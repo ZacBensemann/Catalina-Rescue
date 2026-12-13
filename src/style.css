@@ -36,18 +36,18 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 30%, rgba(10, 29, 44, 0.55), rgba(6, 15, 24, 0.88));
-  backdrop-filter: blur(6px);
+  background: radial-gradient(circle at 50% 25%, rgba(10, 32, 46, 0.52), rgba(5, 14, 22, 0.88));
+  backdrop-filter: blur(7px);
   overflow-y: auto;
 }
 
 .lobby-shell {
-  width: min(1160px, 100%);
-  background: rgba(11, 24, 36, 0.92);
-  border: 1px solid rgba(233, 185, 73, 0.35);
+  width: min(1180px, 100%);
+  background: rgba(9, 23, 34, 0.92);
+  border: 1px solid rgba(233, 185, 73, 0.36);
   border-radius: 14px;
   padding: 22px 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
 }
 
 .lobby-header {
@@ -62,7 +62,7 @@ body {
 
 .lobby-header h1 {
   font-size: 32px;
-  letter-spacing: 2px;
+  letter-spacing: 2.2px;
   color: #f9e4b7;
   margin-top: 6px;
 }
@@ -85,22 +85,22 @@ body {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.8px;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
 }
 
 .tag-gold {
-  background: rgba(233, 185, 73, 0.2);
+  background: rgba(233, 185, 73, 0.18);
   color: #f7c948;
   border: 1px solid rgba(233, 185, 73, 0.45);
 }
 .tag-cyan {
-  background: rgba(56, 189, 248, 0.18);
+  background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
   border: 1px solid rgba(56, 189, 248, 0.4);
 }
 .tag-green {
-  background: rgba(56, 242, 166, 0.16);
+  background: rgba(56, 242, 166, 0.14);
   color: #6ee7b7;
   border: 1px solid rgba(56, 242, 166, 0.4);
 }
@@ -110,7 +110,7 @@ body {
   color: #101820;
   border: none;
   border-radius: 10px;
-  padding: 14px 26px;
+  padding: 14px 28px;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -137,13 +137,13 @@ body {
 }
 
 .panel {
-  background: rgba(16, 34, 50, 0.82);
-  border: 1px solid rgba(158, 197, 216, 0.18);
+  background: rgba(14, 33, 47, 0.82);
+  border: 1px solid rgba(158, 197, 216, 0.2);
   border-radius: 10px;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .panel h2 {
@@ -162,7 +162,7 @@ body {
   background: rgba(8, 20, 31, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
-  padding: 10px;
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -171,8 +171,9 @@ body {
 .seat-title {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
+  color: #eaf4f9;
 }
 
 .seat-sub {
@@ -192,7 +193,7 @@ select {
   border: 1px solid rgba(125, 211, 252, 0.3);
   border-radius: 6px;
   padding: 7px 9px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .field {
@@ -203,11 +204,56 @@ select {
   color: #bfd7e5;
 }
 
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: rgba(8, 20, 31, 0.72);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 8px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+
+.checkbox-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+.checkbox-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #e4f2f8;
+}
+
+.checkbox-text small {
+  font-size: 11px;
+  color: #93b5c7;
+}
+
+.checkbox-text code {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fde68a;
+}
+
+.slider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
 .slider-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .slider-top {
@@ -221,11 +267,11 @@ select {
 }
 
 .stat-bars {
-  margin-top: 4px;
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -256,6 +302,7 @@ select {
   border: 1px dashed rgba(56, 242, 166, 0.3);
   border-radius: 8px;
   padding: 9px 10px;
+  margin-top: auto;
 }
 
 .telemetry-title {
@@ -293,12 +340,21 @@ select {
 
 .controls-card {
   margin-top: auto;
-  background: rgba(8, 20, 31, 0.72);
+  background: rgba(8, 20, 31, 0.78);
+  border: 1px solid rgba(158, 197, 216, 0.16);
   border-radius: 8px;
   padding: 10px;
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: #b8d3e2;
+}
+
+.controls-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #f7c948;
+  margin-bottom: 3px;
 }
 
 .controls-card code {
@@ -306,9 +362,19 @@ select {
   padding: 1px 5px;
   border-radius: 4px;
   color: #fde68a;
+  font-family: Consolas, monospace;
 }
 
-/* ===== IN-GAME HUD ===== */
+.controls-tip {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #8fd9c4;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+/* ===== IN-GAME HUD (MATCHED TO CONCEPT ART) ===== */
 #hud-root {
   position: fixed;
   inset: 0;
@@ -316,72 +382,248 @@ select {
   pointer-events: none;
 }
 
-.hud-top {
+/* Top-Left: Crisp MAYDAY: PACIFIC Naval Emblem */
+.hud-brand {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  top: 16px;
+  left: 20px;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.0;
+  color: rgba(246, 251, 255, 0.95);
+  text-shadow: 0 2px 10px rgba(4, 18, 30, 0.65);
+}
+
+.brand-line-top {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+}
+
+.brand-line-bot {
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 5px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
 }
 
-.hud-mission-pill {
-  background: rgba(10, 24, 36, 0.8);
-  border: 1px solid rgba(247, 201, 72, 0.45);
-  color: #fde68a;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
+.brand-anchor {
+  color: #e6f4fa;
+  filter: drop-shadow(0 2px 6px rgba(4, 18, 30, 0.65));
 }
 
-.hud-mission-pill.ready {
-  border-color: #38f2a6;
-  color: #38f2a6;
-  box-shadow: 0 0 18px rgba(56, 242, 166, 0.35);
-}
-
-.hud-compass {
-  background: rgba(10, 24, 36, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 7px 16px;
-  border-radius: 8px;
+.brand-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-family: Consolas, monospace;
-  font-size: 14px;
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.5px;
+  color: rgba(220, 240, 248, 0.85);
+  text-shadow: 0 1px 6px rgba(4, 16, 26, 0.85);
+}
+
+.fps-readout {
+  color: #79f2c0;
+}
+
+.meta-sep {
+  opacity: 0.5;
+}
+
+.mission-summary.ready {
+  color: #52ffa8;
+  text-shadow: 0 0 10px rgba(56, 242, 166, 0.55);
+}
+
+/* Top-Center: Real Scrolling Horizontal Degree Compass Tape */
+.hud-compass-wrap {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 440px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
 }
 
-.fps-badge {
-  color: #38f2a6;
+.compass-caret {
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 7px solid rgba(245, 251, 255, 0.95);
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
+  margin-bottom: -2px;
+  z-index: 2;
+}
+
+.compass-tape-mask {
+  width: 440px;
+  height: 44px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
+}
+
+#hud-compass-canvas {
+  display: block;
+  width: 440px;
+  height: 44px;
+}
+
+/* Hanging Translucent Objective Badges beneath Compass Tape */
+.compass-badges {
+  position: relative;
+  width: 440px;
+  height: 54px;
+  margin-top: 4px;
+}
+
+.compass-badge {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  min-width: 96px;
+  padding: 5px 11px 6px;
+  border-radius: 6px;
+  text-align: center;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.cb-caret {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+}
+
+.cb-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  line-height: 1.15;
+}
+
+.cb-dist {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.92;
+  margin-top: 1px;
+}
+
+.cb-rescue {
+  background: rgba(58, 52, 26, 0.72);
+  border: 1px solid rgba(246, 206, 88, 0.75);
+  color: #fce28b;
+}
+.cb-rescue .cb-caret {
+  border-bottom: 5px solid #f6ce58;
+}
+
+.cb-mine {
+  background: rgba(74, 24, 24, 0.74);
+  border: 1px solid rgba(240, 92, 82, 0.78);
+  color: #ff9c94;
+}
+.cb-mine .cb-caret {
+  border-bottom: 5px solid #f05c52;
+}
+
+.cb-extract {
+  background: rgba(14, 58, 46, 0.78);
+  border: 1px solid rgba(64, 242, 170, 0.82);
+  color: #79ffca;
+}
+.cb-extract .cb-caret {
+  border-bottom: 5px solid #40f2aa;
+}
+
+/* FPV Center Rescue Callout directly under compass (matches 1_mayday_pacific_fpv.jpg) */
+.fpv-target-callout {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2px;
+  color: #f4fafc;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+.fpv-target-icon {
+  width: 18px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid #f4fafc;
+  margin-bottom: 3px;
+}
+.fpv-target-icon.mine {
+  border-color: #ff7a70;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  width: 11px;
+  height: 11px;
+}
+.fpv-target-icon.extract {
+  border-color: #52ffa8;
+}
+
+.fpv-target-title {
   font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
 }
 
+.fpv-target-dist {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+/* Top-Right: Discreet Utility Buttons */
 .hud-actions {
+  position: absolute;
+  top: 16px;
+  right: 20px;
   display: flex;
-  gap: 8px;
+  gap: 7px;
   pointer-events: auto;
 }
 
 .hud-btn {
-  background: rgba(12, 28, 42, 0.84);
+  background: rgba(9, 25, 34, 0.68);
   color: #e4f2f9;
-  border: 1px solid rgba(158, 197, 216, 0.35);
-  border-radius: 7px;
-  padding: 7px 11px;
-  font-size: 11px;
+  border: 1px solid rgba(154, 212, 224, 0.28);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 10.5px;
   font-weight: 700;
+  letter-spacing: 0.5px;
   cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
 }
 
 .hud-btn:hover {
   border-color: #f7c948;
   color: #fde68a;
+  background: rgba(14, 34, 46, 0.85);
 }
 
 .hud-btn.big {
@@ -389,136 +631,99 @@ select {
   font-size: 14px;
 }
 
-/* Reticle */
-.hud-reticle {
+/* Center Reticle & Subtle Dotted Lead-Line */
+.hud-lead-svg {
   position: absolute;
-  width: 34px;
-  height: 34px;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
-.reticle-ring {
-  width: 100%;
-  height: 100%;
-  border: 2px solid rgba(255, 223, 94, 0.88);
-  border-radius: 50%;
-  box-shadow: 0 0 10px rgba(255, 223, 94, 0.45);
-}
-
-.reticle-dot {
+.hud-reticle {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  background: #ffdf5e;
-  border-radius: 50%;
+  width: 56px;
+  height: 56px;
   transform: translate(-50%, -50%);
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(247, 211, 107, 0.42));
 }
 
-/* 3D World Markers */
+/* Projected Minimal Enemy Markers & Dashed Lead Pips */
 .hud-markers {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
 
-.world-marker {
+.enemy-marker {
   position: absolute;
-  transform: translate(-50%, -130%);
+  transform: translate(-50%, -155%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
 }
 
-.wm-diamond {
-  font-size: 16px;
-  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.8));
-}
-
-.wm-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(8, 20, 31, 0.78);
-  white-space: nowrap;
-}
-
-.m-rescue .wm-label {
-  color: #ffb84d;
-  border: 1px solid rgba(255, 184, 77, 0.5);
-}
-.m-mine .wm-label {
-  color: #ff6b6b;
-  border: 1px solid rgba(255, 107, 107, 0.5);
-}
-.m-extract .wm-label {
-  color: #38f2a6;
-  border: 1px solid rgba(56, 242, 166, 0.5);
-}
-.m-enemy .wm-label {
-  color: #ff7b7b;
-}
-
-.wm-bracket {
-  width: 24px;
-  height: 24px;
-  border: 2px solid rgba(255, 77, 77, 0.85);
-  border-radius: 4px;
-}
-
-.wm-hp {
-  width: 34px;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.6);
+.em-hp {
+  width: 32px;
+  height: 3.5px;
+  background: rgba(10, 16, 22, 0.65);
   border-radius: 2px;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-.wm-hp i {
+.em-hp i {
   display: block;
   height: 100%;
-  background: #ff4d4d;
+  background: #ff4d45;
+}
+
+.em-dist {
+  font-family: Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(255, 190, 180, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
 .lead-pip {
   position: absolute;
-  width: 12px;
-  height: 12px;
-  border: 2px solid #ffdf5e;
+  width: 18px;
+  height: 18px;
+  border: 1.6px dashed rgba(247, 211, 107, 0.88);
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 8px rgba(255, 223, 94, 0.7);
+  box-shadow: 0 0 8px rgba(247, 211, 107, 0.35);
 }
 
-/* Ops Action Progress */
+/* Center Ops Action Progress */
 .hud-ops-banner {
   position: absolute;
-  top: 78px;
+  top: 112px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(9, 24, 36, 0.88);
-  border: 1px solid #38f2a6;
-  border-radius: 10px;
-  padding: 10px 18px;
-  min-width: 260px;
+  background: rgba(9, 25, 34, 0.82);
+  border: 1px solid rgba(56, 242, 166, 0.72);
+  border-radius: 8px;
+  padding: 9px 18px;
+  min-width: 250px;
   text-align: center;
+  backdrop-filter: blur(8px);
 }
 
 #hud-ops-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
-  color: #38f2a6;
+  letter-spacing: 0.7px;
+  color: #52ffa8;
   margin-bottom: 6px;
 }
 
 .ops-bar {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.15);
+  height: 7px;
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 99px;
   overflow: hidden;
 }
@@ -529,147 +734,311 @@ select {
   background: linear-gradient(90deg, #f7c948, #38f2a6);
 }
 
-/* Bottom Left Telemetry */
+/* Bottom-Left: Translucent Dark-Teal Glass Flight Telemetry Card (matches gameplay concept art) */
 .hud-bottom-left {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  width: 296px;
+  background: rgba(9, 25, 34, 0.72);
+  border: 1px solid rgba(154, 212, 224, 0.28);
+  border-radius: 9px;
+  padding: 12px 15px 11px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flight-primary {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 1fr;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(154, 212, 224, 0.16);
+}
+
+.fp-cell small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #93bccb;
+  margin-bottom: 1px;
+}
+
+.fp-val {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  color: #f4fafc;
+}
+
+.fp-val strong {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.fp-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b4d4e0;
+}
+
+.fp-gold strong {
+  color: #f8d468;
+}
+
+.flight-aero-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  color: #8eb5c4;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(154, 212, 224, 0.12);
+}
+
+.flight-aero-strip b {
+  color: #e6f4fa;
+  font-weight: 700;
+}
+
+.flight-aero-strip b.warn {
+  color: #ff6b63;
+}
+
+.seg-row {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.seg-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: #a6c9d6;
+}
+
+.seg-meter {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  height: 7px;
+}
+
+.seg {
+  border-radius: 1.5px;
+  background: rgba(185, 220, 232, 0.16);
+  transition: background 0.08s linear;
+}
+
+.seg.lit.green {
+  background: #52d681;
+  box-shadow: 0 0 6px rgba(82, 214, 129, 0.35);
+}
+
+.seg.lit.amber {
+  background: #ebb644;
+  box-shadow: 0 0 6px rgba(235, 182, 68, 0.35);
+}
+
+.seg.lit.red {
+  background: #ef534a;
+  box-shadow: 0 0 6px rgba(239, 83, 74, 0.45);
+}
+
+.flight-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.status-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.pill-water {
+  color: #8ee5ff;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+}
+
+.pill-stall {
+  color: #ff8e88;
+  background: rgba(239, 68, 68, 0.26);
+  border: 1px solid rgba(248, 113, 113, 0.7);
+  animation: pulseWarn 0.6s infinite alternate;
+}
+
+.pill-inv {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+@keyframes pulseWarn {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
+}
+
+/* Bottom-Left FPV Ultra-Slim Crew Strip (exact match to 1_mayday_pacific_fpv.jpg) */
+.hud-fpv-crew-strip {
+  display: none;
   position: absolute;
   bottom: 18px;
   left: 18px;
-  background: rgba(10, 24, 36, 0.82);
-  border: 1px solid rgba(158, 197, 216, 0.25);
-  border-radius: 10px;
-  padding: 12px 14px;
-  width: 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.inst-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.inst-box {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(10, 20, 24, 0.74);
+  border: 1px solid rgba(170, 210, 205, 0.25);
   border-radius: 6px;
-  padding: 6px;
-  text-align: center;
-}
-
-.inst-box small {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 0.7px;
-  color: #8eb3c7;
-}
-
-.inst-box strong {
-  font-family: Consolas, monospace;
-  font-size: 14px;
-  color: #f8fafc;
-}
-
-.meter-row {
-  display: grid;
-  grid-template-columns: 64px 1fr;
+  padding: 6px 12px;
+  backdrop-filter: blur(6px);
   align-items: center;
-  gap: 8px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #a9cadb;
-}
-
-.meter {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 99px;
-  overflow: hidden;
-}
-
-.meter-fill {
-  height: 100%;
-  width: 100%;
-  transition: width 0.08s linear;
-}
-.meter-fill.green {
-  background: #38f2a6;
-}
-.meter-fill.amber {
-  background: #f59e0b;
-}
-.meter-fill.red {
-  background: #ef4444;
-}
-
-.water-badge {
+  gap: 10px;
   font-size: 11px;
   font-weight: 700;
-  text-align: center;
-  color: #7dd3fc;
-  background: rgba(56, 189, 248, 0.18);
-  border-radius: 6px;
-  padding: 4px;
+  letter-spacing: 0.6px;
+  color: #e4f0ec;
 }
 
-/* Bottom Right Crew + Marine Radar */
-.hud-bottom-right {
-  position: absolute;
-  bottom: 18px;
-  right: 18px;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-.crew-panel {
-  background: rgba(10, 24, 36, 0.82);
-  border: 1px solid rgba(158, 197, 216, 0.25);
-  border-radius: 10px;
-  padding: 10px 12px;
-  min-width: 172px;
-  display: flex;
-  flex-direction: column;
+.fpv-crew-item {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
 }
 
-.crew-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #bfd7e5;
-}
-
-.crew-row strong {
-  color: #fde68a;
-  font-family: Consolas, monospace;
-}
-
-.ops-status {
-  margin-top: 4px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 10px;
+.fpv-crew-item b {
+  color: #ffffff;
   font-weight: 800;
-  color: #38f2a6;
-  text-align: center;
-  letter-spacing: 0.6px;
+}
+
+.crew-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #46e87b;
+  box-shadow: 0 0 6px rgba(70, 232, 123, 0.75);
+}
+
+.fpv-crew-sep {
+  opacity: 0.35;
+}
+
+.fpv-stall-tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.85);
+  color: #fff;
+  font-size: 10px;
+  animation: pulseWarn 0.5s infinite alternate;
+}
+
+/* Bottom-Right: Crew Status Card Docked Beside Circular Marine Radar */
+.hud-bottom-right {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.crew-card {
+  background: rgba(9, 25, 34, 0.74);
+  border: 1px solid rgba(154, 212, 224, 0.28);
+  border-right: none;
+  border-radius: 9px 0 0 9px;
+  padding: 10px 24px 11px 13px;
+  margin-right: -16px;
+  min-width: 215px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crew-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #eef7fa;
+  letter-spacing: 0.3px;
+  margin-bottom: 2px;
+}
+
+.crew-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.55px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.pill-pilot,
+.pill-gunner {
+  background: rgba(84, 72, 34, 0.52);
+  border: 1px solid rgba(235, 198, 92, 0.55);
+  color: #f6dc8d;
+}
+
+.pill-ops {
+  background: rgba(18, 64, 58, 0.62);
+  border: 1px solid rgba(72, 224, 178, 0.58);
+  color: #7df7d2;
+}
+
+.radar-bezel {
+  position: relative;
+  z-index: 2;
+  width: 172px;
+  height: 172px;
+  border-radius: 50%;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48), 0 0 0 2px rgba(154, 212, 224, 0.35);
 }
 
 .hud-radar {
+  display: block;
+  width: 172px;
+  height: 172px;
   border-radius: 50%;
-  border: 2px solid rgba(56, 242, 166, 0.45);
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
 }
 
-/* In FPV Cockpit mode, keep bottom HUD ultra-compact so the 3D working dials & green dash radar shine unobstructed! */
-.fpv-mode .hud-bottom-left {
-  width: 215px;
-  padding: 8px 10px;
-  opacity: 0.82;
+/* ===== FPV COCKPIT MODE (EXACT MATCH TO 1_mayday_pacific_fpv.jpg) ===== */
+.fpv-mode .hud-brand,
+.fpv-mode .hud-bottom-left,
+.fpv-mode .hud-bottom-right,
+.fpv-mode .compass-badges,
+.fpv-mode .hud-lead-svg {
+  display: none !important;
 }
-.fpv-mode .hud-radar {
-  display: none;
+
+.fpv-mode .fpv-target-callout {
+  display: flex;
+}
+
+.fpv-mode .hud-fpv-crew-strip {
+  display: inline-flex;
+}
+
+.fpv-mode .hud-actions {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.fpv-mode .hud-actions:hover {
+  opacity: 1;
 }
 
 /* End Modal */

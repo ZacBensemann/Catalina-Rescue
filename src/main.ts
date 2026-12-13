@@ -21,6 +21,8 @@ const defaultConfig: MissionConfig = {
   rescueCount: 2,
   mineCount: 2,
   difficulty: 'veteran',
+  weather: 'golden_clear',
+  invertPitch: false,
 };
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;

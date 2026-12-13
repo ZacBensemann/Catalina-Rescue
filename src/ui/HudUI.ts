@@ -1,11 +1,32 @@
-import { HudSnapshot, IslandInfo } from '../types';
+import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
+
+function normalizeAngleDelta(deg: number): number {
+  let d = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (d < -180) d += 360;
+  return d;
+}
+
+function bearingToPointDeg(fromX: number, fromZ: number, toX: number, toZ: number): number {
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  // Heading 0° = -Z (North), 90° = +X (East), 180° = +Z (South), 270° = -X (West)
+  const rad = Math.atan2(dx, -dz);
+  return ((rad * 180) / Math.PI + 360) % 360;
+}
 
 export class HudUI {
   private container: HTMLElement;
+  private compassCanvas!: HTMLCanvasElement;
+  private compassCtx!: CanvasRenderingContext2D;
+  private compassBadgesEl!: HTMLElement;
+  private fpvTargetEl!: HTMLElement;
   private radarCanvas!: HTMLCanvasElement;
   private radarCtx!: CanvasRenderingContext2D;
   private markersLayer!: HTMLElement;
+  private leadSvg!: SVGSVGElement;
   private reticleEl!: HTMLElement;
+  private radarSweepRad = 0;
+
   private onToggleCam: () => void;
   private onOpenLobby: () => void;
   private onToggleMute: () => void;
@@ -37,25 +58,69 @@ export class HudUI {
   }
 
   private buildDom(): void {
+    const buildSegments = (id: string) =>
+      `<div class="seg-meter" id="${id}">${Array.from({ length: 10 }, () => `<span class="seg"></span>`).join('')}</div>`;
+
     this.container.innerHTML = `
+      <!-- Projected enemy brackets & lead pips -->
       <div id="hud-markers" class="hud-markers"></div>
+
+      <!-- Subtle golden dotted lead-line from reticle to targeted enemy lead pip -->
+      <svg id="hud-lead-svg" class="hud-lead-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+
+      <!-- Ultra-crisp golden cross-ring turret reticle (matches gameplay concept art) -->
       <div id="hud-reticle" class="hud-reticle">
-        <div class="reticle-ring"></div>
-        <div class="reticle-dot"></div>
+        <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
+          <circle cx="28" cy="28" r="13" fill="none" stroke="rgba(16,24,28,0.65)" stroke-width="3.2"/>
+          <circle cx="28" cy="28" r="13" fill="none" stroke="#f7d36b" stroke-width="1.6"/>
+          <line x1="28" y1="4" x2="28" y2="15" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="28" y1="4" x2="28" y2="15" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="28" y1="41" x2="28" y2="52" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="28" y1="41" x2="28" y2="52" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="4" y1="28" x2="15" y2="28" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="4" y1="28" x2="15" y2="28" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="41" y1="28" x2="52" y2="28" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="41" y1="28" x2="52" y2="28" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="28" cy="28" r="2.1" fill="#fff2b2" stroke="rgba(16,24,28,0.75)" stroke-width="0.9"/>
+        </svg>
       </div>
 
-      <!-- Top Bar: Compass + Mission Objectives + Quick Buttons -->
-      <div class="hud-top">
-        <div class="hud-mission-pill" id="hud-mission-pill">RESCUE 0/2 · MINES 0/2</div>
-        <div class="hud-compass">
-          <span id="hud-heading">HDG 000° N</span>
-          <span class="fps-badge" id="hud-fps">60 FPS</span>
+      <!-- Top-Left: Crisp MAYDAY: PACIFIC Naval Emblem + FPS & Objective Count -->
+      <div class="hud-brand">
+        <div class="brand-wordmark">
+          <div class="brand-line-top">MAYDAY:</div>
+          <div class="brand-line-bot">
+            <svg class="brand-anchor" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="2.2"/>
+              <line x1="12" y1="7.2" x2="12" y2="20"/>
+              <line x1="8" y1="10.5" x2="16" y2="10.5"/>
+              <path d="M5 14c0 3.8 3.2 6.5 7 6.5s7-2.7 7-6.5"/>
+            </svg>
+            <span>PACIFIC</span>
+          </div>
         </div>
-        <div class="hud-actions">
-          <button id="btn-hud-cam" class="hud-btn">CAM: CHASE (V)</button>
-          <button id="btn-hud-mute" class="hud-btn">🔊 AUDIO (M)</button>
-          <button id="btn-hud-lobby" class="hud-btn">LOBBY (ESC)</button>
+        <div class="brand-meta">
+          <span id="hud-fps" class="fps-readout">60 FPS</span>
+          <span class="meta-sep">·</span>
+          <span id="hud-mission-pill" class="mission-summary">RESCUE 0/2 · MINES 0/2</span>
         </div>
+      </div>
+
+      <!-- Top-Center: Real Scrolling Horizontal Degree Compass Tape + Hanging Objective Badges -->
+      <div class="hud-compass-wrap">
+        <div class="compass-caret"></div>
+        <div class="compass-tape-mask">
+          <canvas id="hud-compass-canvas" width="440" height="44"></canvas>
+        </div>
+        <div id="hud-compass-badges" class="compass-badges"></div>
+        <div id="hud-fpv-target" class="fpv-target-callout"></div>
+      </div>
+
+      <!-- Top-Right: Discreet Utility Buttons -->
+      <div class="hud-actions">
+        <button id="btn-hud-cam" class="hud-btn">CHASE (V)</button>
+        <button id="btn-hud-mute" class="hud-btn">AUDIO (M)</button>
+        <button id="btn-hud-lobby" class="hud-btn">LOBBY (ESC)</button>
       </div>
 
       <!-- Center Ops Action Banner (when winching/defusing) -->
@@ -64,34 +129,68 @@ export class HudUI {
         <div class="ops-bar"><div id="hud-ops-fill"></div></div>
       </div>
 
-      <!-- Bottom Left: Flight Instruments -->
+      <!-- Bottom-Left (Chase Mode): Translucent Dark-Teal Flight Telemetry Card -->
       <div class="hud-bottom-left">
-        <div class="inst-row">
-          <div class="inst-box"><small>AIRSPEED</small><strong id="hud-speed">82 KT</strong></div>
-          <div class="inst-box"><small>ALTITUDE</small><strong id="hud-alt">34 m</strong></div>
-          <div class="inst-box"><small>THROTTLE</small><strong id="hud-thr">65%</strong></div>
+        <div class="flight-primary">
+          <div class="fp-cell">
+            <small>AIRSPEED</small>
+            <div class="fp-val"><strong id="hud-speed">118</strong><span class="fp-unit">KT</span></div>
+          </div>
+          <div class="fp-cell">
+            <small>ALT</small>
+            <div class="fp-val"><strong id="hud-alt">45m</strong></div>
+          </div>
+          <div class="fp-cell">
+            <small>THROTTLE</small>
+            <div class="fp-val fp-gold"><strong id="hud-thr">72%</strong></div>
+          </div>
         </div>
-        <div class="meter-row">
-          <span>HULL</span>
-          <div class="meter"><div id="hud-hull-bar" class="meter-fill green"></div></div>
+
+        <div class="flight-aero-strip">
+          <span>FLAPS <b id="hud-flaps">UP</b></span>
+          <span>TRIM <b id="hud-trim">0%</b></span>
+          <span>AoA <b id="hud-aoa">2°</b></span>
+          <span>G <b id="hud-g">1.0</b></span>
+          <span>WIND <b id="hud-wind">8KT</b></span>
         </div>
-        <div class="meter-row">
-          <span>ENG HEAT</span>
-          <div class="meter"><div id="hud-heat-bar" class="meter-fill amber"></div></div>
+
+        <div class="seg-row">
+          <span class="seg-label">HULL</span>
+          ${buildSegments('hud-hull-segs')}
         </div>
-        <div id="hud-water-badge" class="water-badge hidden">🌊 WATER SKIM / PLANING</div>
-        <div id="hud-stall-badge" class="water-badge hidden" style="color:#ff6b6b;background:rgba(239,68,68,0.22)">⚠️ STALL — NOSE DOWN &amp; THROTTLE UP</div>
+        <div class="seg-row">
+          <span class="seg-label">ENGINES</span>
+          ${buildSegments('hud-eng-segs')}
+        </div>
+
+        <div class="flight-pills">
+          <span id="hud-water-badge" class="status-pill pill-water hidden">WATER PLANING</span>
+          <span id="hud-stall-badge" class="status-pill pill-stall hidden">STALL WARNING</span>
+          <span id="hud-inv-badge" class="status-pill pill-inv hidden">INVERTED</span>
+        </div>
       </div>
 
-      <!-- Bottom Right: 3-Seat Crew Status + Circular Marine Radar -->
+      <!-- Bottom-Left (FPV Mode Only): Ultra-Slim Crew Strip matching 1_mayday_pacific_fpv.jpg -->
+      <div class="hud-fpv-crew-strip">
+        <span class="fpv-crew-item"><i class="crew-dot"></i>PILOT: <b id="fpv-pilot-val">KB</b></span>
+        <span class="fpv-crew-sep">|</span>
+        <span class="fpv-crew-item"><i class="crew-dot"></i>GUNNER: <b id="fpv-gunner-val">MOUSE</b></span>
+        <span class="fpv-crew-sep">|</span>
+        <span class="fpv-crew-item"><i class="crew-dot"></i>OPS: <b id="fpv-ops-val">AI</b></span>
+        <span id="fpv-stall-tag" class="fpv-stall-tag hidden">STALL</span>
+      </div>
+
+      <!-- Bottom-Right: Crew Status Card Docked Beside High-Craft Circular Marine Radar -->
       <div class="hud-bottom-right">
-        <div class="crew-panel">
-          <div class="crew-row" id="crew-pilot"><span>✈️ PILOT</span><strong id="crew-pilot-val">KB</strong></div>
-          <div class="crew-row" id="crew-gunner"><span>🎯 GUNNER</span><strong id="crew-gunner-val">MOUSE</strong></div>
-          <div class="crew-row" id="crew-ops"><span>⚓ OPS</span><strong id="crew-ops-val">AI</strong></div>
-          <div class="ops-status" id="hud-ops-status">STANDBY</div>
+        <div class="crew-card">
+          <div class="crew-card-title">Crew Status</div>
+          <div class="crew-pill pill-pilot">PILOT: <strong id="crew-pilot-val">KB</strong></div>
+          <div class="crew-pill pill-gunner">GUNNER: <strong id="crew-gunner-val">MOUSE</strong></div>
+          <div class="crew-pill pill-ops">OPS: <strong id="crew-ops-val">AI</strong> <span id="hud-ops-status">[STANDBY]</span></div>
         </div>
-        <canvas id="hud-radar" width="144" height="144" class="hud-radar"></canvas>
+        <div class="radar-bezel">
+          <canvas id="hud-radar" width="172" height="172" class="hud-radar"></canvas>
+        </div>
       </div>
 
       <!-- Mission End Modal -->
@@ -107,7 +206,12 @@ export class HudUI {
       </div>
     `;
 
+    this.compassCanvas = this.container.querySelector('#hud-compass-canvas')!;
+    this.compassCtx = this.compassCanvas.getContext('2d')!;
+    this.compassBadgesEl = this.container.querySelector('#hud-compass-badges')!;
+    this.fpvTargetEl = this.container.querySelector('#hud-fpv-target')!;
     this.markersLayer = this.container.querySelector('#hud-markers')!;
+    this.leadSvg = this.container.querySelector('#hud-lead-svg')!;
     this.reticleEl = this.container.querySelector('#hud-reticle')!;
     this.radarCanvas = this.container.querySelector('#hud-radar')!;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
@@ -121,40 +225,82 @@ export class HudUI {
 
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
     const q = (id: string) => this.container.querySelector(id) as HTMLElement;
+    const isFpv = snap.cameraMode === 'fpv';
+    this.container.classList.toggle('fpv-mode', isFpv);
 
-    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    const dirLabel = dirs[Math.round(snap.headingDeg / 45) % 8];
-    q('#hud-heading').textContent = `HDG ${String(Math.round(snap.headingDeg)).padStart(3, '0')}° ${dirLabel}`;
+    // Top-Left Brand Meta
     q('#hud-fps').textContent = `${Math.round(snap.fps)} FPS`;
+    const missionPill = q('#hud-mission-pill');
+    missionPill.textContent = snap.extractionReady
+      ? 'EXTRACT TO TENDER'
+      : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
+    missionPill.classList.toggle('ready', snap.extractionReady);
 
-    const missionText = snap.extractionReady
-      ? `✅ ALL OBJECTIVES DONE — RETURN TO TENDER!`
-      : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines} · HOSTILES ${snap.enemies.length}`;
-    q('#hud-mission-pill').textContent = missionText;
-    q('#hud-mission-pill').classList.toggle('ready', snap.extractionReady);
+    // Top-Right Utility Buttons
+    q('#btn-hud-cam').textContent = isFpv ? 'FPV (V)' : 'CHASE (V)';
+    q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
 
-    q('#btn-hud-cam').textContent = `CAM: ${snap.cameraMode === 'fpv' ? 'FPV COCKPIT' : 'CHASE'} (V)`;
-    this.container.classList.toggle('fpv-mode', snap.cameraMode === 'fpv');
-    q('#btn-hud-mute').textContent = snap.muted ? '🔇 MUTED (M)' : '🔊 AUDIO (M)';
+    // Top-Center Scrolling Compass Tape & Hanging Objective Badges
+    this.drawCompassTape(snap.headingDeg);
+    this.updateCompassBadges(snap, isFpv);
 
-    q('#hud-speed').textContent = `${Math.round(snap.speedKnots)} KT`;
-    q('#hud-alt').textContent = `${Math.max(0, Math.round(snap.altitudeMeters))} m`;
+    // Bottom-Left Flight Telemetry Card
+    q('#hud-speed').textContent = `${Math.round(snap.speedKnots)}`;
+    q('#hud-alt').textContent = `${Math.max(0, Math.round(snap.altitudeMeters))}m`;
     q('#hud-thr').textContent = `${Math.round(snap.throttlePct)}%`;
 
-    const hullBar = q('#hud-hull-bar');
-    hullBar.style.width = `${Math.max(0, Math.min(100, snap.hullRatio * 100))}%`;
-    hullBar.className = `meter-fill ${snap.hullRatio > 0.5 ? 'green' : snap.hullRatio > 0.25 ? 'amber' : 'red'}`;
+    const flaps = snap.flaps ?? 0;
+    q('#hud-flaps').textContent = flaps >= 0.75 ? 'LDG' : flaps >= 0.25 ? 'T/O' : 'UP';
+    const trimVal = (snap as HudSnapshot & { trimPitch?: number }).trimPitch ?? 0;
+    const trimPct = Math.round(trimVal * 100);
+    q('#hud-trim').textContent = `${trimPct > 0 ? '+' : ''}${trimPct}%`;
+    const aoa = snap.aoaDeg ?? 0;
+    const aoaEl = q('#hud-aoa');
+    aoaEl.textContent = `${aoa.toFixed(0)}°`;
+    aoaEl.classList.toggle('warn', Math.abs(aoa) > 13 || snap.isStalling);
 
-    q('#hud-heat-bar').style.width = `${Math.min(100, snap.engineHeat * 100)}%`;
-    q('#hud-water-badge').classList.toggle('hidden', !snap.isOnWater);
+    const gForce = snap.gForce ?? 1;
+    const gEl = q('#hud-g');
+    gEl.textContent = gForce.toFixed(1);
+    gEl.classList.toggle('warn', Math.abs(gForce) > 2.8);
+
+    const windKt = Math.round(snap.weather?.windSpeedKnots ?? 0);
+    const windFrom = String(Math.round(snap.weather?.windFromDeg ?? 0)).padStart(3, '0');
+    q('#hud-wind').textContent = `${windKt}KT ${windFrom}°`;
+
+    // Segmented Hull & Engine Bars
+    this.updateSegmentedBar(
+      q('#hud-hull-segs'),
+      Math.max(0, Math.min(1, snap.hullRatio)),
+      snap.hullRatio > 0.5 ? 'green' : snap.hullRatio > 0.25 ? 'amber' : 'red'
+    );
+    const engLevel = Math.max(0.1, Math.min(1, snap.engineHeat > 0.05 ? snap.engineHeat : snap.throttlePct / 100));
+    this.updateSegmentedBar(
+      q('#hud-eng-segs'),
+      engLevel,
+      snap.engineHeat > 0.8 ? 'red' : snap.engineHeat > 0.55 ? 'amber' : 'green'
+    );
+
+    q('#hud-water-badge').classList.toggle('hidden', !(snap.isOnWater || snap.isPlaning));
     q('#hud-stall-badge').classList.toggle('hidden', !snap.isStalling);
+    q('#hud-inv-badge').classList.toggle('hidden', !snap.isInverted);
 
-    q('#crew-pilot-val').textContent = snap.seats.pilot.label;
-    q('#crew-gunner-val').textContent = snap.seats.gunner.label;
-    q('#crew-ops-val').textContent = snap.seats.ops.label;
-    q('#hud-ops-status').textContent = snap.opsStatusText;
+    // Crew Status (both Chase card & FPV single-line strip)
+    const pilotLbl = snap.seats.pilot.label;
+    const gunnerLbl = snap.seats.gunner.label;
+    const opsLbl = snap.seats.ops.label;
 
-    // Ops progress banner
+    q('#crew-pilot-val').textContent = pilotLbl;
+    q('#crew-gunner-val').textContent = gunnerLbl;
+    q('#crew-ops-val').textContent = opsLbl;
+    q('#hud-ops-status').textContent = `[${snap.opsStatusText}]`;
+
+    q('#fpv-pilot-val').textContent = pilotLbl;
+    q('#fpv-gunner-val').textContent = gunnerLbl;
+    q('#fpv-ops-val').textContent = opsLbl;
+    q('#fpv-stall-tag').classList.toggle('hidden', !snap.isStalling);
+
+    // Ops Progress Banner
     const opsBanner = q('#hud-ops-banner');
     if (snap.opsActionProgress > 0.01) {
       opsBanner.classList.remove('hidden');
@@ -164,52 +310,60 @@ export class HudUI {
       opsBanner.classList.add('hidden');
     }
 
-    // Reticle screen position
+    // Reticle position
     this.reticleEl.style.left = `${snap.reticleX * 100}%`;
     this.reticleEl.style.top = `${snap.reticleY * 100}%`;
 
-    // 3D Projected Objective & Enemy Markers
+    // Clean Enemy Brackets + Dotted Golden Lead-Line to Nearest Targeted Enemy
     let markersHtml = '';
-    for (const obj of snap.objectives) {
-      if (obj.completed || !obj.inFront) continue;
-      if (obj.screenX < 0.03 || obj.screenX > 0.97 || obj.screenY < 0.06 || obj.screenY > 0.92) continue;
-      const cls = obj.type === 'rescue' ? 'm-rescue' : obj.type === 'mine' ? 'm-mine' : 'm-extract';
-      const icon = obj.type === 'rescue' ? '🛟' : obj.type === 'mine' ? '💣' : '⚓';
-      markersHtml += `
-        <div class="world-marker ${cls}" style="left:${obj.screenX * 100}%;top:${obj.screenY * 100}%">
-          <div class="wm-diamond">${icon}</div>
-          <div class="wm-label">${obj.label} · ${Math.round(obj.distance)}m</div>
-        </div>
-      `;
-    }
+    let bestLead: { x: number; y: number; dist: number } | null = null;
 
     for (const en of snap.enemies) {
       if (!en.inFront) continue;
-      if (en.screenX >= 0.02 && en.screenX <= 0.98 && en.screenY >= 0.05 && en.screenY <= 0.95) {
+      if (en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
         markersHtml += `
-          <div class="world-marker m-enemy" style="left:${en.screenX * 100}%;top:${en.screenY * 100}%">
-            <div class="wm-bracket"></div>
-            <div class="wm-hp"><i style="width:${Math.max(0, en.hpRatio * 100)}%"></i></div>
-            <div class="wm-label">${en.kind === 'fighter' ? 'FIGHTER' : 'GUNBOAT'} ${Math.round(en.distance)}m</div>
+          <div class="enemy-marker" style="left:${en.screenX * 100}%;top:${en.screenY * 100}%">
+            <div class="em-hp"><i style="width:${Math.max(0, en.hpRatio * 100)}%"></i></div>
+            <div class="em-dist">${Math.round(en.distance)}m</div>
           </div>
         `;
       }
       if (
-        en.distance < 480 &&
-        en.leadScreenX >= 0.03 &&
-        en.leadScreenX <= 0.97 &&
-        en.leadScreenY >= 0.05 &&
-        en.leadScreenY <= 0.95
+        en.distance < 520 &&
+        en.leadScreenX >= 0.04 &&
+        en.leadScreenX <= 0.96 &&
+        en.leadScreenY >= 0.06 &&
+        en.leadScreenY <= 0.94
       ) {
         markersHtml += `<div class="lead-pip" style="left:${en.leadScreenX * 100}%;top:${en.leadScreenY * 100}%"></div>`;
+        const reticleDist = Math.hypot(en.leadScreenX - snap.reticleX, en.leadScreenY - snap.reticleY);
+        if (!bestLead || reticleDist < bestLead.dist) {
+          bestLead = { x: en.leadScreenX, y: en.leadScreenY, dist: reticleDist };
+        }
       }
     }
     this.markersLayer.innerHTML = markersHtml;
 
-    // Draw Circular Marine Radar
-    this.drawRadar(snap, islands);
+    // Draw subtle dotted golden lead-line from reticle to nearest targeted enemy lead pip
+    if (bestLead && !isFpv) {
+      const rx = snap.reticleX * 100;
+      const ry = snap.reticleY * 100;
+      const lx = bestLead.x * 100;
+      const ly = bestLead.y * 100;
+      this.leadSvg.innerHTML = `
+        <line x1="${rx.toFixed(2)}" y1="${ry.toFixed(2)}" x2="${lx.toFixed(2)}" y2="${ly.toFixed(2)}"
+          stroke="rgba(247, 211, 107, 0.72)" stroke-width="0.22" stroke-dasharray="0.7 1.1" stroke-linecap="round" />
+      `;
+    } else {
+      this.leadSvg.innerHTML = '';
+    }
 
-    // End modal
+    // Draw High-Craft Circular Marine Radar (skip when hidden in FPV)
+    if (!isFpv) {
+      this.drawRadar(snap, islands);
+    }
+
+    // Mission End Modal
     const endModal = q('#hud-end-modal');
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
@@ -220,27 +374,227 @@ export class HudUI {
     }
   }
 
+  private updateSegmentedBar(container: HTMLElement, ratio: number, colorClass: 'green' | 'amber' | 'red'): void {
+    const segs = container.children;
+    const lit = Math.round(ratio * segs.length);
+    for (let i = 0; i < segs.length; i++) {
+      const el = segs[i] as HTMLElement;
+      if (i < lit) {
+        // Match gameplay concept art: upper segments shift warm amber when high
+        const segCol = colorClass === 'green' && i >= 7 ? 'amber' : colorClass;
+        el.className = `seg lit ${segCol}`;
+      } else {
+        el.className = 'seg';
+      }
+    }
+  }
+
+  private drawCompassTape(headingDeg: number): void {
+    const ctx = this.compassCtx;
+    const w = this.compassCanvas.width;
+    const h = this.compassCanvas.height;
+    const cx = w / 2;
+    const pxPerDeg = 5.6; // ~78° visible across 440px
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle dark gradient backdrop bar
+    const bgGrad = ctx.createLinearGradient(0, 0, w, 0);
+    bgGrad.addColorStop(0, 'rgba(10, 24, 34, 0)');
+    bgGrad.addColorStop(0.2, 'rgba(10, 24, 34, 0.42)');
+    bgGrad.addColorStop(0.5, 'rgba(10, 24, 34, 0.52)');
+    bgGrad.addColorStop(0.8, 'rgba(10, 24, 34, 0.42)');
+    bgGrad.addColorStop(1, 'rgba(10, 24, 34, 0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 2, w, h - 4);
+
+    // Bottom hairline
+    ctx.strokeStyle = 'rgba(225, 242, 250, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(20, h - 3);
+    ctx.lineTo(w - 20, h - 3);
+    ctx.stroke();
+
+    const startDeg = Math.floor((headingDeg - 44) / 2) * 2;
+    const endDeg = Math.ceil((headingDeg + 44) / 2) * 2;
+    const cardinals: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    for (let d = startDeg; d <= endDeg; d += 2) {
+      const wrapped = ((d % 360) + 360) % 360;
+      const delta = d - headingDeg;
+      const x = cx + delta * pxPerDeg;
+      if (x < 6 || x > w - 6) continue;
+
+      const isMajor = wrapped % 10 === 0;
+      const isMid = wrapped % 5 === 0;
+      const tickH = isMajor ? 10 : isMid ? 7 : 4.5;
+
+      ctx.strokeStyle = isMajor ? 'rgba(244, 250, 255, 0.88)' : 'rgba(220, 238, 248, 0.48)';
+      ctx.lineWidth = isMajor ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, h - 3);
+      ctx.lineTo(x, h - 3 - tickH);
+      ctx.stroke();
+
+      if (isMajor) {
+        const label = cardinals[wrapped] ?? String(wrapped);
+        ctx.font = cardinals[wrapped] ? '700 13px "Segoe UI", system-ui, sans-serif' : '600 12px Consolas, monospace';
+        ctx.fillStyle = cardinals[wrapped] ? '#ffffff' : 'rgba(235, 246, 252, 0.88)';
+        ctx.fillText(label, x, 9);
+      }
+    }
+  }
+
+  private updateCompassBadges(snap: HudSnapshot, isFpv: boolean): void {
+    const active = snap.objectives.filter((o) => !o.completed && (o.type !== 'extract' || snap.extractionReady));
+
+    // In FPV mode, show the single crisp centered nearest rescue/objective callout matching 1_mayday_pacific_fpv.jpg
+    if (isFpv) {
+      this.compassBadgesEl.innerHTML = '';
+      const sorted = [...active].sort((a, b) => a.distance - b.distance);
+      const primary = sorted[0];
+      if (!primary) {
+        this.fpvTargetEl.innerHTML = '';
+        return;
+      }
+      const title = primary.type === 'rescue' ? 'RESCUE' : primary.type === 'mine' ? 'SEA MINE' : 'TENDER';
+      this.fpvTargetEl.innerHTML = `
+        <div class="fpv-target-icon ${primary.type}"></div>
+        <div class="fpv-target-title">${title}</div>
+        <div class="fpv-target-dist">${Math.round(primary.distance)}m</div>
+      `;
+      return;
+    }
+
+    this.fpvTargetEl.innerHTML = '';
+
+    // Pick nearest rescue, nearest mine, and tender (if extractionReady) so the compass stays super clean like gameplay art!
+    const pickNearest = (type: ObjectiveMarker['type']): ObjectiveMarker | undefined =>
+      active.filter((o) => o.type === type).sort((a, b) => a.distance - b.distance)[0];
+
+    const shown: ObjectiveMarker[] = [];
+    const nearRescue = pickNearest('rescue');
+    const nearMine = pickNearest('mine');
+    const tender = snap.extractionReady ? pickNearest('extract') : undefined;
+    if (nearRescue) shown.push(nearRescue);
+    if (nearMine) shown.push(nearMine);
+    if (tender) shown.push(tender);
+
+    // Position horizontally under their relative bearing on the 440px compass tape
+    const pxPerDeg = 5.6;
+    const tapeHalf = 220;
+    const positioned = shown.map((obj) => {
+      const bearing =
+        typeof obj.bearingDeg === 'number' && !Number.isNaN(obj.bearingDeg)
+          ? obj.bearingDeg
+          : bearingToPointDeg(snap.shipX, snap.shipZ, obj.x, obj.z);
+      const delta = normalizeAngleDelta(bearing - snap.headingDeg);
+      const rawX = Math.max(-tapeHalf + 54, Math.min(tapeHalf - 54, delta * pxPerDeg));
+      return { obj, x: rawX };
+    });
+
+    // Gentle anti-overlap spacing if two badges sit close on the compass
+    positioned.sort((a, b) => a.x - b.x);
+    for (let i = 1; i < positioned.length; i++) {
+      const minGap = 112;
+      const diff = positioned[i].x - positioned[i - 1].x;
+      if (diff < minGap) {
+        const push = (minGap - diff) * 0.5;
+        positioned[i - 1].x -= push;
+        positioned[i].x += push;
+      }
+    }
+
+    this.compassBadgesEl.innerHTML = positioned
+      .map(({ obj, x }) => {
+        const cls = obj.type === 'rescue' ? 'cb-rescue' : obj.type === 'mine' ? 'cb-mine' : 'cb-extract';
+        const shortName = obj.type === 'rescue' ? 'RESCUE POD' : obj.type === 'mine' ? 'SEA MINE' : 'SEAPLANE TENDER';
+        return `
+          <div class="compass-badge ${cls}" style="left:calc(50% + ${x.toFixed(1)}px)">
+            <div class="cb-caret"></div>
+            <div class="cb-title">${shortName}</div>
+            <div class="cb-dist">${Math.round(obj.distance)}m</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   private drawRadar(snap: HudSnapshot, islands: IslandInfo[]): void {
     const ctx = this.radarCtx;
     const w = this.radarCanvas.width;
     const h = this.radarCanvas.height;
     const cx = w / 2;
     const cy = h / 2;
-    const r = w / 2 - 4;
-    const range = 1050; // meters
+    const r = w / 2 - 5;
+    const range = 1050;
+
+    this.radarSweepRad = (this.radarSweepRad + 0.045) % (Math.PI * 2);
 
     ctx.clearRect(0, 0, w, h);
 
-    // Radar background
-    ctx.fillStyle = 'rgba(7, 25, 31, 0.86)';
+    // Clip to circular radar aperture
+    ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.clip();
 
-    // Grid rings
-    ctx.strokeStyle = 'rgba(56, 242, 166, 0.25)';
+    // Deep maritime teal-slate radial background
+    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    bg.addColorStop(0, '#0f3842');
+    bg.addColorStop(0.7, '#092630');
+    bg.addColorStop(1, '#061a22');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const toRadar = (wx: number, wz: number) => {
+      const dx = wx - snap.shipX;
+      const dz = wz - snap.shipZ;
+      const cos = Math.cos(snap.shipHeadingRad);
+      const sin = Math.sin(snap.shipHeadingRad);
+      const rx = dx * cos - dz * sin;
+      const rz = dx * sin + dz * cos;
+      const sx = cx + (rx / range) * r;
+      const sy = cy + (rz / range) * r;
+      const d = Math.hypot(sx - cx, sy - cy);
+      if (d > r - 5) {
+        const k = (r - 5) / d;
+        return { x: cx + (sx - cx) * k, y: cy + (sy - cy) * k, clamped: true };
+      }
+      return { x: sx, y: sy, clamped: false };
+    };
+
+    // Islands as sculpted olive-green land contours with pale-mint coastline
+    for (const isl of islands) {
+      const p = toRadar(isl.x, isl.z);
+      if (p.clamped) continue;
+      const ir = Math.max(4, (isl.radius / range) * r);
+      ctx.fillStyle = 'rgba(72, 118, 76, 0.72)';
+      ctx.strokeStyle = 'rgba(145, 206, 152, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      // Organic slightly irregular island contour
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const wobble = 0.84 + 0.24 * Math.sin(k * 2.3 + isl.x * 0.05);
+        const px = p.x + Math.cos(a) * ir * wobble;
+        const py = p.y + Math.sin(a) * ir * wobble;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Concentric range rings & crosshairs
+    ctx.strokeStyle = 'rgba(134, 224, 212, 0.24)';
     ctx.lineWidth = 1;
-    for (const frac of [0.33, 0.66, 1]) {
+    for (const frac of [0.33, 0.66, 0.98]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r * frac, 0, Math.PI * 2);
       ctx.stroke();
@@ -252,64 +606,79 @@ export class HudUI {
     ctx.lineTo(cx, cy + r);
     ctx.stroke();
 
-    const toRadar = (wx: number, wz: number) => {
-      const dx = wx - snap.shipX;
-      const dz = wz - snap.shipZ;
-      // Rotate into ship heading-up coordinates
-      const cos = Math.cos(snap.shipHeadingRad);
-      const sin = Math.sin(snap.shipHeadingRad);
-      const rx = dx * cos - dz * sin;
-      const rz = dx * sin + dz * cos;
-      const sx = cx + (rx / range) * r;
-      const sy = cy + (rz / range) * r;
-      // Clamp inside radar circle
-      const d = Math.hypot(sx - cx, sy - cy);
-      if (d > r - 4) {
-        const k = (r - 4) / d;
-        return { x: cx + (sx - cx) * k, y: cy + (sy - cy) * k };
-      }
-      return { x: sx, y: sy };
-    };
+    // Rotating radar sweep wedge + bright sweep beam
+    const sweepGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    sweepGrad.addColorStop(0, 'rgba(84, 245, 195, 0.28)');
+    sweepGrad.addColorStop(1, 'rgba(84, 245, 195, 0.04)');
+    ctx.fillStyle = sweepGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, this.radarSweepRad - 0.65, this.radarSweepRad);
+    ctx.closePath();
+    ctx.fill();
 
-    // Islands
-    ctx.fillStyle = 'rgba(72, 168, 104, 0.35)';
-    for (const isl of islands) {
-      const p = toRadar(isl.x, isl.z);
-      const ir = Math.max(3, (isl.radius / range) * r);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, ir, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.strokeStyle = 'rgba(116, 255, 212, 0.62)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(this.radarSweepRad) * r, cy + Math.sin(this.radarSweepRad) * r);
+    ctx.stroke();
 
-    // Objectives
+    // Objectives (orange rescue blips, crimson mine blips, emerald tender blip)
+    const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.008);
     for (const obj of snap.objectives) {
       if (obj.completed) continue;
       const p = toRadar(obj.x, obj.z);
-      ctx.fillStyle = obj.type === 'rescue' ? '#ffa62b' : obj.type === 'mine' ? '#ff4d4d' : '#38f2a6';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, obj.type === 'extract' ? 4.5 : 3.5, 0, Math.PI * 2);
-      ctx.fill();
+      if (obj.type === 'rescue') {
+        ctx.fillStyle = `rgba(255, 168, 48, ${0.35 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff9f24';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (obj.type === 'mine') {
+        ctx.strokeStyle = '#ff5449';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#38f2a6';
+        ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
+      }
     }
 
-    // Enemies
-    ctx.fillStyle = '#ff3b30';
+    // Enemy blips (bright red dots with subtle glow)
     for (const en of snap.enemies) {
       const p = toRadar(en.x, en.z);
+      ctx.fillStyle = 'rgba(255, 68, 58, 0.35)';
       ctx.beginPath();
-      ctx.moveTo(p.x, p.y - 4);
-      ctx.lineTo(p.x - 3.5, p.y + 3);
-      ctx.lineTo(p.x + 3.5, p.y + 3);
-      ctx.closePath();
+      ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff443a';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Player icon at center
-    ctx.fillStyle = '#ffffff';
+    // Crisp white Catalina silhouette at radar center (matches gameplay concept art!)
+    ctx.fillStyle = '#f2fbff';
+    // Fuselage
+    ctx.fillRect(cx - 1.2, cy - 7, 2.4, 14);
+    // Broad parasol wing
+    ctx.fillRect(cx - 9, cy - 2.2, 18, 2.4);
+    // Tailplane
+    ctx.fillRect(cx - 4, cy + 5, 8, 1.6);
+
+    ctx.restore();
+
+    // Outer crisp bezel stroke
+    ctx.strokeStyle = 'rgba(136, 208, 214, 0.65)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - 6);
-    ctx.lineTo(cx - 4, cy + 4);
-    ctx.lineTo(cx + 4, cy + 4);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }

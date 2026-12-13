@@ -1,0 +1,708 @@
+#!/usr/bin/env node
+/**
+ * MAYDAY: PACIFIC — Zero-dependency RFC 6455 WebSocket Room Relay Server
+ *
+ * Uses ONLY Node.js built-ins (`node:http` and `node:crypto`).
+ * Default port: 5174 (override via PORT env var).
+ *
+ * Supports:
+ *  - 4-character room codes (e.g. PAC4)
+ *  - Multi-Crew Mode (Host simulates world @20Hz snapshots; remote crew stream inputs @30Hz)
+ *  - Wingman Multi-Ship Mode (Remote players fly escort / second PBY Catalinas @20Hz poses)
+ *  - RFC 6455 framing (fragmentation, masking, ping/pong, close)
+ *  - REST endpoint `GET /rooms` & `GET /health` with CORS headers
+ *
+ * Usage:
+ *   node server/relay.mjs
+ *   PORT=5174 node server/relay.mjs
+ */
+
+import http from 'node:http';
+import crypto from 'node:crypto';
+
+const PORT = Number(process.env.PORT) || 5174;
+const HOST = process.env.HOST || '0.0.0.0';
+const PROTOCOL_VERSION = 1;
+const MAX_ROOM_PLAYERS = 8;
+const MAX_PAYLOAD_BYTES = 256 * 1024;
+const HEARTBEAT_INTERVAL_MS = 15_000;
+const CLIENT_TIMEOUT_MS = 35_000;
+const BACKPRESSURE_LIMIT_BYTES = 64 * 1024;
+
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CREW_ROLES = ['pilot', 'gunner', 'ops'];
+const VALID_SEATS = new Set(['pilot', 'gunner', 'ops', 'wingman', 'none']);
+
+// ---------------------------------------------------------------------------
+// RFC 6455 WebSocket framing
+// ---------------------------------------------------------------------------
+
+const OP_CONT = 0x0;
+const OP_TEXT = 0x1;
+const OP_BINARY = 0x2;
+const OP_CLOSE = 0x8;
+const OP_PING = 0x9;
+const OP_PONG = 0xa;
+
+function encodeFrame(opcode, payload = Buffer.alloc(0)) {
+  const len = payload.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.allocUnsafe(2);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = len;
+  } else if (len < 65536) {
+    header = Buffer.allocUnsafe(4);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.allocUnsafe(10);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return len > 0 ? Buffer.concat([header, payload]) : header;
+}
+
+function sendCloseFrame(socket, code = 1000, reason = '') {
+  if (socket.destroyed || !socket.writable) return;
+  const reasonBuf = Buffer.from(reason, 'utf8').subarray(0, 123);
+  const payload = Buffer.allocUnsafe(2 + reasonBuf.length);
+  payload.writeUInt16BE(code, 0);
+  reasonBuf.copy(payload, 2);
+  try {
+    socket.write(encodeFrame(OP_CLOSE, payload));
+  } catch {
+    // ignore write error on closing socket
+  }
+}
+
+class WsClient {
+  constructor(socket, onMessage, onClose) {
+    this.id = crypto.randomBytes(6).toString('hex');
+    this.socket = socket;
+    this.name = 'Crew';
+    this.roomCode = null;
+    this.seat = 'none';
+    this.alive = true;
+    this.closed = false;
+    this.lastSeen = Date.now();
+
+    this._onMessage = onMessage;
+    this._onClose = onClose;
+    this._rx = Buffer.alloc(0);
+    this._fragOpcode = 0;
+    this._fragChunks = [];
+    this._fragBytes = 0;
+
+    socket.setNoDelay(true);
+    socket.on('data', (chunk) => this._handleData(chunk));
+    socket.on('error', () => this.terminate());
+    socket.on('end', () => this.terminate());
+    socket.on('close', () => this.terminate());
+  }
+
+  sendJson(obj, { droppable = false } = {}) {
+    if (this.closed || this.socket.destroyed || !this.socket.writable) return false;
+    if (droppable && this.socket.writableLength > BACKPRESSURE_LIMIT_BYTES) return false;
+    try {
+      const payload = Buffer.from(JSON.stringify(obj), 'utf8');
+      this.socket.write(encodeFrame(OP_TEXT, payload));
+      return true;
+    } catch {
+      this.terminate();
+      return false;
+    }
+  }
+
+  sendRawText(text, { droppable = false } = {}) {
+    if (this.closed || this.socket.destroyed || !this.socket.writable) return false;
+    if (droppable && this.socket.writableLength > BACKPRESSURE_LIMIT_BYTES) return false;
+    try {
+      this.socket.write(encodeFrame(OP_TEXT, Buffer.from(text, 'utf8')));
+      return true;
+    } catch {
+      this.terminate();
+      return false;
+    }
+  }
+
+  ping() {
+    if (this.closed || this.socket.destroyed || !this.socket.writable) return;
+    try {
+      this.socket.write(encodeFrame(OP_PING, Buffer.from('mp', 'utf8')));
+    } catch {
+      this.terminate();
+    }
+  }
+
+  close(code = 1000, reason = '') {
+    if (this.closed) return;
+    sendCloseFrame(this.socket, code, reason);
+    this.terminate();
+  }
+
+  terminate() {
+    if (this.closed) return;
+    this.closed = true;
+    this._rx = Buffer.alloc(0);
+    this._fragChunks = [];
+    try {
+      this.socket.destroy();
+    } catch {
+      // ignore
+    }
+    this._onClose(this);
+  }
+
+  _handleData(chunk) {
+    if (this.closed) return;
+    this.lastSeen = Date.now();
+    this.alive = true;
+    this._rx = this._rx.length === 0 ? chunk : Buffer.concat([this._rx, chunk]);
+
+    while (this._rx.length >= 2) {
+      const b0 = this._rx[0];
+      const b1 = this._rx[1];
+      const fin = (b0 & 0x80) !== 0;
+      const opcode = b0 & 0x0f;
+      const masked = (b1 & 0x80) !== 0;
+      let payloadLen = b1 & 0x7f;
+      let offset = 2;
+
+      if (payloadLen === 126) {
+        if (this._rx.length < 4) return;
+        payloadLen = this._rx.readUInt16BE(2);
+        offset = 4;
+      } else if (payloadLen === 127) {
+        if (this._rx.length < 10) return;
+        const bigLen = this._rx.readBigUInt64BE(2);
+        if (bigLen > BigInt(MAX_PAYLOAD_BYTES)) {
+          this.close(1009, 'payload_too_large');
+          return;
+        }
+        payloadLen = Number(bigLen);
+        offset = 10;
+      }
+
+      if (payloadLen > MAX_PAYLOAD_BYTES) {
+        this.close(1009, 'payload_too_large');
+        return;
+      }
+
+      const maskLen = masked ? 4 : 0;
+      const frameLen = offset + maskLen + payloadLen;
+      if (this._rx.length < frameLen) return;
+
+      let payload;
+      if (masked) {
+        const m0 = this._rx[offset];
+        const m1 = this._rx[offset + 1];
+        const m2 = this._rx[offset + 2];
+        const m3 = this._rx[offset + 3];
+        const dataStart = offset + 4;
+        payload = Buffer.allocUnsafe(payloadLen);
+        for (let i = 0; i < payloadLen; i++) {
+          const m = (i & 3) === 0 ? m0 : (i & 3) === 1 ? m1 : (i & 3) === 2 ? m2 : m3;
+          payload[i] = this._rx[dataStart + i] ^ m;
+        }
+      } else {
+        // RFC 6455 §5.1 requires client frames to be masked; tolerate unmasked for local tooling
+        payload = this._rx.subarray(offset, offset + payloadLen);
+      }
+
+      this._rx = frameLen === this._rx.length ? Buffer.alloc(0) : this._rx.subarray(frameLen);
+
+      // Control frames (opcode >= 0x8) may appear in the middle of fragmented messages
+      if (opcode === OP_CLOSE) {
+        sendCloseFrame(this.socket, 1000, 'bye');
+        this.terminate();
+        return;
+      }
+      if (opcode === OP_PING) {
+        if (!this.socket.destroyed && this.socket.writable) {
+          try {
+            this.socket.write(encodeFrame(OP_PONG, payload.subarray(0, 125)));
+          } catch {
+            this.terminate();
+            return;
+          }
+        }
+        continue;
+      }
+      if (opcode === OP_PONG) {
+        this.alive = true;
+        continue;
+      }
+
+      // Data frames
+      if (opcode === OP_TEXT || opcode === OP_BINARY) {
+        if (fin) {
+          if (opcode === OP_TEXT) this._onMessage(this, payload.toString('utf8'));
+        } else {
+          this._fragOpcode = opcode;
+          this._fragChunks = [payload];
+          this._fragBytes = payload.length;
+        }
+      } else if (opcode === OP_CONT) {
+        if (this._fragOpcode === 0) {
+          this.close(1002, 'unexpected_continuation');
+          return;
+        }
+        this._fragBytes += payload.length;
+        if (this._fragBytes > MAX_PAYLOAD_BYTES) {
+          this.close(1009, 'payload_too_large');
+          return;
+        }
+        this._fragChunks.push(payload);
+        if (fin) {
+          const full = Buffer.concat(this._fragChunks);
+          const op = this._fragOpcode;
+          this._fragOpcode = 0;
+          this._fragChunks = [];
+          this._fragBytes = 0;
+          if (op === OP_TEXT) this._onMessage(this, full.toString('utf8'));
+        }
+      } else {
+        this.close(1002, 'unsupported_opcode');
+        return;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Room management
+// ---------------------------------------------------------------------------
+
+/** @type {Map<string, WsClient>} */
+const clients = new Map();
+
+/**
+ * @typedef {{
+ *   code: string,
+ *   mode: 'multi_crew' | 'wingman',
+ *   hostId: string,
+ *   createdAt: number,
+ *   players: Map<string, WsClient>,
+ *   seats: { pilot: string | null, gunner: string | null, ops: string | null }
+ * }} Room
+ */
+
+/** @type {Map<string, Room>} */
+const rooms = new Map();
+
+function sanitizeName(name) {
+  const s = typeof name === 'string' ? name.trim().replace(/[\r\n\t]/g, ' ') : '';
+  return (s || 'Aviator').slice(0, 20);
+}
+
+function normalizeCode(code) {
+  return String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+}
+
+function generateRoomCode() {
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const bytes = crypto.randomBytes(4);
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
+    }
+    if (!rooms.has(code)) return code;
+  }
+  return crypto.randomBytes(2).toString('hex').toUpperCase();
+}
+
+function serializeRoomState(room) {
+  const players = [];
+  for (const p of room.players.values()) {
+    players.push({
+      id: p.id,
+      name: p.name,
+      seat: p.seat,
+      host: p.id === room.hostId,
+    });
+  }
+  return {
+    t: 'room',
+    code: room.code,
+    mode: room.mode,
+    hostId: room.hostId,
+    maxPlayers: MAX_ROOM_PLAYERS,
+    players,
+    seats: { ...room.seats },
+  };
+}
+
+function getRoomSummaries() {
+  const list = [];
+  for (const room of rooms.values()) {
+    const host = room.players.get(room.hostId);
+    const openSeats = CREW_ROLES.filter((r) => room.seats[r] === null);
+    list.push({
+      code: room.code,
+      mode: room.mode,
+      hostName: host ? host.name : 'Host',
+      players: room.players.size,
+      maxPlayers: MAX_ROOM_PLAYERS,
+      openSeats,
+      createdAt: room.createdAt,
+    });
+  }
+  list.sort((a, b) => b.createdAt - a.createdAt);
+  return list;
+}
+
+function broadcastRoomState(room) {
+  const raw = JSON.stringify(serializeRoomState(room));
+  for (const p of room.players.values()) {
+    p.sendRawText(raw);
+  }
+}
+
+function clearClientSeats(room, clientId) {
+  for (const r of CREW_ROLES) {
+    if (room.seats[r] === clientId) room.seats[r] = null;
+  }
+}
+
+function leaveCurrentRoom(client, reason = 'host_left') {
+  if (!client.roomCode) return;
+  const code = client.roomCode;
+  const room = rooms.get(code);
+  client.roomCode = null;
+  client.seat = 'none';
+  if (!room) return;
+
+  room.players.delete(client.id);
+  clearClientSeats(room, client.id);
+
+  if (room.hostId === client.id || room.players.size === 0) {
+    const closedMsg = JSON.stringify({ t: 'closed', reason });
+    for (const p of room.players.values()) {
+      p.roomCode = null;
+      p.seat = 'none';
+      p.sendRawText(closedMsg);
+    }
+    rooms.delete(code);
+    log(`Room ${code} closed (${reason})`);
+  } else {
+    broadcastRoomState(room);
+  }
+}
+
+function sendError(client, code, message) {
+  client.sendJson({ t: 'error', code, message });
+}
+
+// ---------------------------------------------------------------------------
+// Message dispatcher
+// ---------------------------------------------------------------------------
+
+function handleMessage(client, rawText) {
+  let msg;
+  try {
+    msg = JSON.parse(rawText);
+  } catch {
+    return;
+  }
+  if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
+
+  switch (msg.t) {
+    case 'ping': {
+      client.sendJson({ t: 'pong', ts: typeof msg.ts === 'number' ? msg.ts : 0, st: Date.now() });
+      return;
+    }
+
+    case 'list': {
+      client.sendJson({ t: 'rooms', rooms: getRoomSummaries() });
+      return;
+    }
+
+    case 'host': {
+      leaveCurrentRoom(client, 'host_left');
+      const mode = msg.mode === 'wingman' ? 'wingman' : 'multi_crew';
+      const code = generateRoomCode();
+      client.name = sanitizeName(msg.name);
+      client.roomCode = code;
+      client.seat = 'pilot';
+
+      /** @type {Room} */
+      const room = {
+        code,
+        mode,
+        hostId: client.id,
+        createdAt: Date.now(),
+        players: new Map([[client.id, client]]),
+        seats: { pilot: client.id, gunner: null, ops: null },
+      };
+      rooms.set(code, room);
+      client.sendJson({ t: 'welcome', id: client.id, code, host: true, v: PROTOCOL_VERSION });
+      broadcastRoomState(room);
+      log(`Room ${code} hosted by "${client.name}" (${mode})`);
+      return;
+    }
+
+    case 'join': {
+      const code = normalizeCode(msg.code);
+      const room = rooms.get(code);
+      if (!room) {
+        sendError(client, 'ROOM_NOT_FOUND', `Room ${code || '????'} does not exist.`);
+        return;
+      }
+      if (client.roomCode !== code && room.players.size >= MAX_ROOM_PLAYERS) {
+        sendError(client, 'ROOM_FULL', `Room ${code} is full (${MAX_ROOM_PLAYERS}/${MAX_ROOM_PLAYERS}).`);
+        return;
+      }
+
+      if (client.roomCode !== code) {
+        leaveCurrentRoom(client, 'host_left');
+      }
+      client.name = sanitizeName(msg.name);
+      client.roomCode = code;
+
+      if (room.mode === 'wingman') {
+        client.seat = 'wingman';
+      } else {
+        // Auto-seat into first available crew role (gunner -> ops -> pilot -> none)
+        const preferred = ['gunner', 'ops', 'pilot'];
+        const open = preferred.find((r) => room.seats[r] === null);
+        if (open) {
+          room.seats[open] = client.id;
+          client.seat = open;
+        } else {
+          client.seat = 'none';
+        }
+      }
+
+      room.players.set(client.id, client);
+      client.sendJson({ t: 'welcome', id: client.id, code, host: false, v: PROTOCOL_VERSION });
+      broadcastRoomState(room);
+      log(`"${client.name}" joined ${code} as ${client.seat} (${room.players.size}/${MAX_ROOM_PLAYERS})`);
+      return;
+    }
+
+    case 'leave': {
+      leaveCurrentRoom(client, 'host_left');
+      return;
+    }
+
+    case 'claim': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room) {
+        sendError(client, 'NOT_IN_ROOM', 'Join a room before claiming a seat.');
+        return;
+      }
+      const role = msg.role;
+      if (!VALID_SEATS.has(role)) {
+        sendError(client, 'INVALID_SEAT', `Unknown seat "${String(role)}".`);
+        return;
+      }
+      if (CREW_ROLES.includes(role)) {
+        const holder = room.seats[role];
+        if (holder && holder !== client.id) {
+          sendError(client, 'SEAT_TAKEN', `Seat "${role}" is already occupied.`);
+          return;
+        }
+        clearClientSeats(room, client.id);
+        room.seats[role] = client.id;
+        client.seat = role;
+      } else {
+        clearClientSeats(room, client.id);
+        client.seat = role;
+      }
+      broadcastRoomState(room);
+      return;
+    }
+
+    case 'input': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room || client.id === room.hostId) return;
+      if (!CREW_ROLES.includes(client.seat)) return;
+      const host = room.players.get(room.hostId);
+      if (!host) return;
+      msg.from = client.id;
+      msg.role = client.seat;
+      host.sendJson(msg, { droppable: true });
+      return;
+    }
+
+    case 'snap': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room || client.id !== room.hostId) return;
+      if (room.players.size < 2) return;
+      for (const p of room.players.values()) {
+        if (p.id !== client.id) p.sendRawText(rawText, { droppable: true });
+      }
+      return;
+    }
+
+    case 'wing': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room || room.players.size < 2) return;
+      msg.from = client.id;
+      const out = JSON.stringify(msg);
+      for (const p of room.players.values()) {
+        if (p.id !== client.id) p.sendRawText(out, { droppable: true });
+      }
+      return;
+    }
+
+    case 'chat': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room) return;
+      const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 200) : '';
+      if (!text) return;
+      const out = JSON.stringify({
+        t: 'chat',
+        text,
+        ch: msg.ch === 'crew' ? 'crew' : 'all',
+        ts: Date.now(),
+        from: client.id,
+        name: client.name,
+      });
+      for (const p of room.players.values()) {
+        p.sendRawText(out);
+      }
+      return;
+    }
+
+    case 'evt': {
+      const room = client.roomCode ? rooms.get(client.roomCode) : null;
+      if (!room) return;
+      msg.from = client.id;
+      const out = JSON.stringify(msg);
+      if (typeof msg.to === 'string' && msg.to) {
+        const target = room.players.get(msg.to);
+        if (target && target.id !== client.id) target.sendRawText(out);
+      } else {
+        for (const p of room.players.values()) {
+          if (p.id !== client.id) p.sendRawText(out);
+        }
+      }
+      return;
+    }
+
+    default:
+      return;
+  }
+}
+
+function handleDisconnect(client) {
+  clients.delete(client.id);
+  leaveCurrentRoom(client, 'host_disconnected');
+}
+
+// ---------------------------------------------------------------------------
+// HTTP + WebSocket Upgrade Server
+// ---------------------------------------------------------------------------
+
+function setCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
+function log(msg) {
+  const ts = new Date().toISOString().slice(11, 19);
+  console.log(`[relay ${ts}] ${msg}`);
+}
+
+const startedAt = Date.now();
+
+export function createRelayServer() {
+  const server = http.createServer((req, res) => {
+    setCors(res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const urlPath = (req.url || '/').split('?')[0];
+    if (req.method === 'GET' && urlPath === '/rooms') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ rooms: getRoomSummaries() }));
+      return;
+    }
+
+    if (req.method === 'GET' && urlPath === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        protocol: PROTOCOL_VERSION,
+        rooms: rooms.size,
+        clients: clients.size,
+        uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+      }));
+      return;
+    }
+
+    if (req.method === 'GET' && urlPath === '/') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        service: 'MAYDAY: PACIFIC WebSocket Relay',
+        protocol: PROTOCOL_VERSION,
+        endpoints: ['/rooms', '/health'],
+        ws: `ws://localhost:${PORT}`,
+      }));
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'not_found' }));
+  });
+
+  server.on('upgrade', (req, socket, head) => {
+    const upgrade = String(req.headers.upgrade || '').toLowerCase();
+    const key = req.headers['sec-websocket-key'];
+    if (upgrade !== 'websocket' || typeof key !== 'string' || !key.trim()) {
+      socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const accept = crypto.createHash('sha1').update(key.trim() + WS_GUID).digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n` +
+      '\r\n',
+    );
+
+    const client = new WsClient(socket, handleMessage, handleDisconnect);
+    clients.set(client.id, client);
+
+    if (head && head.length > 0) {
+      client._handleData(head);
+    }
+  });
+
+  const heartbeatTimer = setInterval(() => {
+    const nowMs = Date.now();
+    for (const client of clients.values()) {
+      if (nowMs - client.lastSeen > CLIENT_TIMEOUT_MS) {
+        client.close(1001, 'heartbeat_timeout');
+      } else {
+        client.ping();
+      }
+    }
+  }, HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref();
+
+  server.on('close', () => clearInterval(heartbeatTimer));
+  return server;
+}
+
+// Start server when executed directly
+const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop());
+if (isMain) {
+  const server = createRelayServer();
+  server.listen(PORT, HOST, () => {
+    log(`MAYDAY: PACIFIC relay listening on ws://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (LAN: ws://<your-ip>:${PORT})`);
+    log(`Room list endpoint: http://localhost:${PORT}/rooms`);
+  });
+}

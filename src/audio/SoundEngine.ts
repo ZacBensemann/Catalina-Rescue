@@ -1,12 +1,44 @@
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private propOsc: OscillatorNode | null = null;
+
+  // Twin-radial engine voices (port + starboard detuned for authentic twin-prop acoustic beat)
+  private propOscPort: OscillatorNode | null = null;
+  private propOscStbd: OscillatorNode | null = null;
   private propSubOsc: OscillatorNode | null = null;
+  private propChopLfo: OscillatorNode | null = null;
+  private propChopGain: GainNode | null = null;
+  private propFilter: BiquadFilterNode | null = null;
   private propGain: GainNode | null = null;
-  private waterGain: GainNode | null = null;
+
+  // Airspeed canopy wind rush
+  private windFilter: BiquadFilterNode | null = null;
+  private windGain: GainNode | null = null;
+
+  // IL-2 inspired aerodynamic stall & high-G airframe buffet rumble
+  private buffetFilter: BiquadFilterNode | null = null;
+  private buffetLfo: OscillatorNode | null = null;
+  private buffetGain: GainNode | null = null;
+
+  // Stall warning horn (pulsing electromechanical buzzer)
+  private stallOscA: OscillatorNode | null = null;
+  private stallOscB: OscillatorNode | null = null;
+  private stallPulseLfo: OscillatorNode | null = null;
+  private stallGain: GainNode | null = null;
+
+  // Tropical rain patter on aluminum hull & canopy
+  private rainGain: GainNode | null = null;
+
+  // Hull water-planing roar (low hull slap + crisp spray hiss)
+  private waterLowGain: GainNode | null = null;
+  private waterSprayGain: GainNode | null = null;
+  private waterSprayFilter: BiquadFilterNode | null = null;
+
+  // Ops winch / mine defuser harmonic hum
   private winchOsc: OscillatorNode | null = null;
   private winchGain: GainNode | null = null;
+
+  private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private initialized = false;
 
@@ -18,62 +50,262 @@ export class SoundEngine {
       return;
     }
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.35;
+    this.masterGain.gain.value = this.muted ? 0 : 0.38;
     this.masterGain.connect(this.ctx.destination);
 
-    // Radial prop drone
+    // Precompute a 2.5s pink-ish/white noise buffer reused across wind, water, buffet, rain & impacts
+    const bufferSize = Math.floor(this.ctx.sampleRate * 2.5);
+    this.noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    this.setupTwinRadialEngines();
+    this.setupWindAndBuffet();
+    this.setupStallWarningHorn();
+    this.setupTropicalRain();
+    this.setupWaterPlaning();
+    this.setupWinchHum();
+
+    this.initialized = true;
+  }
+
+  private setupTwinRadialEngines(): void {
+    if (!this.ctx || !this.masterGain) return;
+
+    this.propFilter = this.ctx.createBiquadFilter();
+    this.propFilter.type = 'lowpass';
+    this.propFilter.frequency.value = 210;
+    this.propFilter.Q.value = 1.6;
+
+    // Gentle prop-blade chop modulation (amplitude flutter)
+    const propMix = this.ctx.createGain();
+    propMix.gain.value = 0.85;
+
+    this.propChopLfo = this.ctx.createOscillator();
+    this.propChopLfo.type = 'sine';
+    this.propChopLfo.frequency.value = 18;
+    this.propChopGain = this.ctx.createGain();
+    this.propChopGain.gain.value = 0.14;
+    this.propChopLfo.connect(this.propChopGain);
+    this.propChopGain.connect(propMix.gain);
+
     this.propGain = this.ctx.createGain();
     this.propGain.gain.value = 0.0;
-    const propFilter = this.ctx.createBiquadFilter();
-    propFilter.type = 'lowpass';
-    propFilter.frequency.value = 180;
 
-    this.propOsc = this.ctx.createOscillator();
-    this.propOsc.type = 'sawtooth';
-    this.propOsc.frequency.value = 54;
+    // Port Pratt & Whitney R-1830 Twin Wasp radial
+    this.propOscPort = this.ctx.createOscillator();
+    this.propOscPort.type = 'sawtooth';
+    this.propOscPort.frequency.value = 54;
 
+    // Starboard radial slightly detuned (+1.6%) for rich twin-engine harmonic thrum
+    this.propOscStbd = this.ctx.createOscillator();
+    this.propOscStbd.type = 'sawtooth';
+    this.propOscStbd.frequency.value = 54.9;
+
+    // Deep firing-order sub fundamental
     this.propSubOsc = this.ctx.createOscillator();
     this.propSubOsc.type = 'triangle';
     this.propSubOsc.frequency.value = 27;
 
-    this.propOsc.connect(propFilter);
-    this.propSubOsc.connect(propFilter);
-    propFilter.connect(this.propGain);
+    const portGain = this.ctx.createGain();
+    portGain.gain.value = 0.34;
+    const stbdGain = this.ctx.createGain();
+    stbdGain.gain.value = 0.32;
+    const subGain = this.ctx.createGain();
+    subGain.gain.value = 0.62;
+
+    this.propOscPort.connect(portGain);
+    this.propOscStbd.connect(stbdGain);
+    this.propSubOsc.connect(subGain);
+
+    portGain.connect(this.propFilter);
+    stbdGain.connect(this.propFilter);
+    subGain.connect(this.propFilter);
+
+    this.propFilter.connect(propMix);
+    propMix.connect(this.propGain);
     this.propGain.connect(this.masterGain);
 
-    this.propOsc.start();
+    this.propOscPort.start();
+    this.propOscStbd.start();
     this.propSubOsc.start();
+    this.propChopLfo.start();
+  }
 
-    // Water skim noise loop
-    const bufferSize = this.ctx.sampleRate * 1.5;
-    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const waterNoise = this.ctx.createBufferSource();
-    waterNoise.buffer = noiseBuffer;
-    waterNoise.loop = true;
+  private setupWindAndBuffet(): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
 
-    const waterFilter = this.ctx.createBiquadFilter();
-    waterFilter.type = 'bandpass';
-    waterFilter.frequency.value = 620;
-    waterFilter.Q.value = 0.7;
+    // 1. Crisp airspeed wind rush across greenhouse canopy struts
+    const windNoise = this.ctx.createBufferSource();
+    windNoise.buffer = this.noiseBuffer;
+    windNoise.loop = true;
 
-    this.waterGain = this.ctx.createGain();
-    this.waterGain.gain.value = 0;
+    this.windFilter = this.ctx.createBiquadFilter();
+    this.windFilter.type = 'bandpass';
+    this.windFilter.frequency.value = 480;
+    this.windFilter.Q.value = 0.85;
 
-    waterNoise.connect(waterFilter);
-    waterFilter.connect(this.waterGain);
-    this.waterGain.connect(this.masterGain);
-    waterNoise.start();
+    this.windGain = this.ctx.createGain();
+    this.windGain.gain.value = 0;
 
-    // Winch / defuser harmonic hum
+    windNoise.connect(this.windFilter);
+    this.windFilter.connect(this.windGain);
+    this.windGain.connect(this.masterGain);
+    windNoise.start();
+
+    // 2. IL-2 style aerodynamic airframe buffet rumble (high-G pull-ups & stall shudder)
+    const buffetNoise = this.ctx.createBufferSource();
+    buffetNoise.buffer = this.noiseBuffer;
+    buffetNoise.loop = true;
+
+    this.buffetFilter = this.ctx.createBiquadFilter();
+    this.buffetFilter.type = 'bandpass';
+    this.buffetFilter.frequency.value = 88;
+    this.buffetFilter.Q.value = 2.4;
+
+    const buffetMod = this.ctx.createGain();
+    buffetMod.gain.value = 0.7;
+
+    this.buffetLfo = this.ctx.createOscillator();
+    this.buffetLfo.type = 'sine';
+    this.buffetLfo.frequency.value = 13.5;
+    const lfoDepth = this.ctx.createGain();
+    lfoDepth.gain.value = 0.35;
+    this.buffetLfo.connect(lfoDepth);
+    lfoDepth.connect(buffetMod.gain);
+
+    this.buffetGain = this.ctx.createGain();
+    this.buffetGain.gain.value = 0;
+
+    buffetNoise.connect(this.buffetFilter);
+    this.buffetFilter.connect(buffetMod);
+    buffetMod.connect(this.buffetGain);
+    this.buffetGain.connect(this.masterGain);
+
+    buffetNoise.start();
+    this.buffetLfo.start();
+  }
+
+  private setupStallWarningHorn(): void {
+    if (!this.ctx || !this.masterGain) return;
+
+    this.stallOscA = this.ctx.createOscillator();
+    this.stallOscA.type = 'sawtooth';
+    this.stallOscA.frequency.value = 620;
+
+    this.stallOscB = this.ctx.createOscillator();
+    this.stallOscB.type = 'square';
+    this.stallOscB.frequency.value = 930;
+
+    const hornFilter = this.ctx.createBiquadFilter();
+    hornFilter.type = 'bandpass';
+    hornFilter.frequency.value = 880;
+    hornFilter.Q.value = 1.8;
+
+    // Pulsing gate (~4.8 Hz urgent warning pulse)
+    const pulseGate = this.ctx.createGain();
+    pulseGate.gain.value = 0.5;
+    this.stallPulseLfo = this.ctx.createOscillator();
+    this.stallPulseLfo.type = 'square';
+    this.stallPulseLfo.frequency.value = 4.8;
+    const pulseDepth = this.ctx.createGain();
+    pulseDepth.gain.value = 0.5;
+    this.stallPulseLfo.connect(pulseDepth);
+    pulseDepth.connect(pulseGate.gain);
+
+    this.stallGain = this.ctx.createGain();
+    this.stallGain.gain.value = 0;
+
+    const oscBGain = this.ctx.createGain();
+    oscBGain.gain.value = 0.45;
+
+    this.stallOscA.connect(hornFilter);
+    this.stallOscB.connect(oscBGain);
+    oscBGain.connect(hornFilter);
+    hornFilter.connect(pulseGate);
+    pulseGate.connect(this.stallGain);
+    this.stallGain.connect(this.masterGain);
+
+    this.stallOscA.start();
+    this.stallOscB.start();
+    this.stallPulseLfo.start();
+  }
+
+  private setupTropicalRain(): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+
+    const rainNoise = this.ctx.createBufferSource();
+    rainNoise.buffer = this.noiseBuffer;
+    rainNoise.loop = true;
+
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1650;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 5400;
+
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0;
+
+    rainNoise.connect(hp);
+    hp.connect(lp);
+    lp.connect(this.rainGain);
+    this.rainGain.connect(this.masterGain);
+    rainNoise.start();
+  }
+
+  private setupWaterPlaning(): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+
+    // Low turbulent hull-chine roar
+    const lowNoise = this.ctx.createBufferSource();
+    lowNoise.buffer = this.noiseBuffer;
+    lowNoise.loop = true;
+
+    const lowFilter = this.ctx.createBiquadFilter();
+    lowFilter.type = 'bandpass';
+    lowFilter.frequency.value = 230;
+    lowFilter.Q.value = 0.9;
+
+    this.waterLowGain = this.ctx.createGain();
+    this.waterLowGain.gain.value = 0;
+
+    lowNoise.connect(lowFilter);
+    lowFilter.connect(this.waterLowGain);
+    this.waterLowGain.connect(this.masterGain);
+    lowNoise.start();
+
+    // Crisp high-speed whitewater spray hiss
+    const sprayNoise = this.ctx.createBufferSource();
+    sprayNoise.buffer = this.noiseBuffer;
+    sprayNoise.loop = true;
+
+    this.waterSprayFilter = this.ctx.createBiquadFilter();
+    this.waterSprayFilter.type = 'bandpass';
+    this.waterSprayFilter.frequency.value = 950;
+    this.waterSprayFilter.Q.value = 0.7;
+
+    this.waterSprayGain = this.ctx.createGain();
+    this.waterSprayGain.gain.value = 0;
+
+    sprayNoise.connect(this.waterSprayFilter);
+    this.waterSprayFilter.connect(this.waterSprayGain);
+    this.waterSprayGain.connect(this.masterGain);
+    sprayNoise.start();
+  }
+
+  private setupWinchHum(): void {
+    if (!this.ctx || !this.masterGain) return;
     this.winchOsc = this.ctx.createOscillator();
     this.winchOsc.type = 'sine';
     this.winchOsc.frequency.value = 340;
@@ -82,14 +314,12 @@ export class SoundEngine {
     this.winchOsc.connect(this.winchGain);
     this.winchGain.connect(this.masterGain);
     this.winchOsc.start();
-
-    this.initialized = true;
   }
 
   public setMuted(m: boolean): void {
     this.muted = m;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(m ? 0 : 0.35, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(m ? 0 : 0.38, this.ctx.currentTime, 0.04);
     }
   }
 
@@ -102,22 +332,73 @@ export class SoundEngine {
     return this.muted;
   }
 
-  public updateContinuous(throttle: number, isOnWater: boolean, speedRatio: number, opsProgress: number, opsActive: boolean): void {
+  public updateContinuous(
+    throttle: number,
+    isOnWater: boolean,
+    speedRatio: number,
+    opsProgress: number,
+    opsActive: boolean,
+    isStalling = false,
+    rainIntensity = 0,
+    gForce = 1
+  ): void {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
+    const clampedThr = Math.max(0, Math.min(1, throttle));
+    const clampedSpd = Math.max(0, Math.min(1.5, speedRatio));
 
-    if (this.propOsc && this.propSubOsc && this.propGain) {
-      const freq = 42 + throttle * 46 + speedRatio * 14;
-      this.propOsc.frequency.setTargetAtTime(freq, now, 0.08);
-      this.propSubOsc.frequency.setTargetAtTime(freq * 0.5, now, 0.08);
-      this.propGain.gain.setTargetAtTime(0.11 + throttle * 0.12, now, 0.08);
+    // 1. Twin-radial Pratt & Whitney engine harmonics
+    if (this.propOscPort && this.propOscStbd && this.propSubOsc && this.propGain && this.propFilter) {
+      const baseFreq = 38 + clampedThr * 52 + clampedSpd * 18;
+      this.propOscPort.frequency.setTargetAtTime(baseFreq, now, 0.07);
+      this.propOscStbd.frequency.setTargetAtTime(baseFreq * 1.016, now, 0.07);
+      this.propSubOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.07);
+      this.propFilter.frequency.setTargetAtTime(160 + clampedThr * 280 + clampedSpd * 110, now, 0.08);
+      this.propGain.gain.setTargetAtTime(0.11 + clampedThr * 0.14, now, 0.08);
+      if (this.propChopLfo) {
+        this.propChopLfo.frequency.setTargetAtTime(13 + clampedThr * 17 + clampedSpd * 5, now, 0.08);
+      }
     }
 
-    if (this.waterGain) {
-      const targetWater = isOnWater ? Math.min(0.24, 0.06 + speedRatio * 0.2) : 0;
-      this.waterGain.gain.setTargetAtTime(targetWater, now, 0.08);
+    // 2. Crisp airspeed wind rush rising quadratically with airspeed
+    if (this.windGain && this.windFilter) {
+      const windLevel = Math.min(0.24, Math.pow(clampedSpd, 1.55) * 0.17);
+      this.windGain.gain.setTargetAtTime(windLevel, now, 0.09);
+      this.windFilter.frequency.setTargetAtTime(340 + clampedSpd * 980, now, 0.09);
     }
 
+    // 3. IL-2 inspired aerodynamic buffet rumble (high-G load + stall shudder)
+    if (this.buffetGain && this.buffetFilter && this.buffetLfo) {
+      const gLoad = Math.abs(gForce);
+      const highGBuffet = Math.max(0, (gLoad - 1.65) / 2.6);
+      const stallBuffet = isStalling ? 0.85 : 0;
+      const buffetIntensity = Math.min(1, Math.max(highGBuffet * 0.72, stallBuffet));
+      this.buffetGain.gain.setTargetAtTime(buffetIntensity * 0.34, now, 0.06);
+      this.buffetFilter.frequency.setTargetAtTime(isStalling ? 76 : 95 + highGBuffet * 45, now, 0.08);
+      this.buffetLfo.frequency.setTargetAtTime(isStalling ? 16.5 : 11 + highGBuffet * 6, now, 0.08);
+    }
+
+    // 4. Cockpit stall warning horn
+    if (this.stallGain) {
+      this.stallGain.gain.setTargetAtTime(isStalling ? 0.085 : 0, now, 0.04);
+    }
+
+    // 5. Tropical rain ambience scaling smoothly with weather.rainIntensity
+    if (this.rainGain) {
+      const rain = Math.max(0, Math.min(1, rainIntensity));
+      this.rainGain.gain.setTargetAtTime(rain * 0.14, now, 0.15);
+    }
+
+    // 6. Dual-layer hull water-planing roar
+    if (this.waterLowGain && this.waterSprayGain && this.waterSprayFilter) {
+      const lowTarget = isOnWater ? Math.min(0.26, 0.06 + clampedSpd * 0.22) : 0;
+      const sprayTarget = isOnWater ? Math.min(0.22, 0.02 + clampedSpd * 0.24) : 0;
+      this.waterLowGain.gain.setTargetAtTime(lowTarget, now, 0.07);
+      this.waterSprayGain.gain.setTargetAtTime(sprayTarget, now, 0.07);
+      this.waterSprayFilter.frequency.setTargetAtTime(750 + clampedSpd * 1150, now, 0.08);
+    }
+
+    // 7. Winch / defuser hum
     if (this.winchOsc && this.winchGain) {
       this.winchOsc.frequency.setTargetAtTime(280 + opsProgress * 360, now, 0.06);
       this.winchGain.gain.setTargetAtTime(opsActive ? 0.08 : 0, now, 0.05);
@@ -128,39 +409,84 @@ export class SoundEngine {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
     this.propGain?.gain.setTargetAtTime(0, now, 0.08);
-    this.waterGain?.gain.setTargetAtTime(0, now, 0.08);
+    this.windGain?.gain.setTargetAtTime(0, now, 0.08);
+    this.buffetGain?.gain.setTargetAtTime(0, now, 0.06);
+    this.stallGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.rainGain?.gain.setTargetAtTime(0, now, 0.1);
+    this.waterLowGain?.gain.setTargetAtTime(0, now, 0.08);
+    this.waterSprayGain?.gain.setTargetAtTime(0, now, 0.08);
     this.winchGain?.gain.setTargetAtTime(0, now, 0.05);
   }
 
-  public playGunshot(heavy = false): void {
+  public playGunshot(heavy = false, flak = false): void {
     if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
 
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = heavy ? 'sawtooth' : 'square';
-    osc.frequency.setValueAtTime(heavy ? 180 : 320, now);
-    osc.frequency.exponentialRampToValueAtTime(45, now + (heavy ? 0.11 : 0.06));
+    // Layer 1: Punchy low-end breech thump
+    const bodyOsc = this.ctx.createOscillator();
+    const bodyGain = this.ctx.createGain();
+    bodyOsc.type = flak ? 'sawtooth' : heavy ? 'sawtooth' : 'triangle';
+    const startFreq = flak ? 145 : heavy ? 210 : 310;
+    const dur = flak ? 0.18 : heavy ? 0.12 : 0.07;
 
-    gain.gain.setValueAtTime(heavy ? 0.24 : 0.15, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.12 : 0.065));
+    bodyOsc.frequency.setValueAtTime(startFreq, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(36, now + dur);
 
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + (heavy ? 0.13 : 0.07));
+    bodyGain.gain.setValueAtTime(flak ? 0.34 : heavy ? 0.28 : 0.19, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.015);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(this.masterGain);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + dur + 0.02);
+
+    // Layer 2: Sharp ballistic muzzle crack (filtered noise transient)
+    if (this.noiseBuffer) {
+      const crack = this.ctx.createBufferSource();
+      crack.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(flak ? 720 : heavy ? 1150 : 1850, now);
+      filter.Q.value = 0.8;
+
+      const crackGain = this.ctx.createGain();
+      const crackDur = flak ? 0.16 : heavy ? 0.095 : 0.055;
+      crackGain.gain.setValueAtTime(flak ? 0.36 : heavy ? 0.26 : 0.2, now);
+      crackGain.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
+
+      crack.connect(filter);
+      filter.connect(crackGain);
+      crackGain.connect(this.masterGain);
+      crack.start(now, Math.random() * 1.2, crackDur + 0.01);
+    }
   }
 
   public playExplosion(big = true): void {
     if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
-    const dur = big ? 0.55 : 0.28;
+    const dur = big ? 0.85 : 0.36;
 
+    // Layer 1: Sub-bass detonation shockwave
+    const subOsc = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(big ? 105 : 140, now);
+    subOsc.frequency.exponentialRampToValueAtTime(22, now + dur * 0.72);
+    subGain.gain.setValueAtTime(big ? 0.52 : 0.28, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.75);
+    subOsc.connect(subGain);
+    subGain.connect(this.masterGain);
+    subOsc.start(now);
+    subOsc.stop(now + dur * 0.78);
+
+    // Layer 2: Thunderous roaring fire & debris tail
     const bufferSize = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.5);
+      const env = Math.pow(1 - i / bufferSize, 1.35);
+      d[i] = (Math.random() * 2 - 1) * env;
     }
 
     const src = this.ctx.createBufferSource();
@@ -168,11 +494,11 @@ export class SoundEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(big ? 380 : 620, now);
-    filter.frequency.exponentialRampToValueAtTime(60, now + dur);
+    filter.frequency.setValueAtTime(big ? 580 : 880, now);
+    filter.frequency.exponentialRampToValueAtTime(55, now + dur);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(big ? 0.45 : 0.25, now);
+    gain.gain.setValueAtTime(big ? 0.56 : 0.3, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
     src.connect(filter);
@@ -184,36 +510,55 @@ export class SoundEngine {
   public playSuccessChime(): void {
     if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99];
+    const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
       if (!this.ctx || !this.masterGain) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
-      const t = now + idx * 0.085;
+      const t = now + idx * 0.075;
       osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.18, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start(t);
-      osc.stop(t + 0.3);
+      osc.stop(t + 0.32);
     });
   }
 
   public playHitWarning(): void {
     if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
+
+    // Metallic hull impact thud
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(60, now + 0.14);
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.frequency.setValueAtTime(175, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.16);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.18);
+
+    // Brief aluminum ping crack
+    if (this.noiseBuffer) {
+      const hit = this.ctx.createBufferSource();
+      hit.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1400;
+      bp.Q.value = 3.0;
+      const hg = this.ctx.createGain();
+      hg.gain.setValueAtTime(0.22, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      hit.connect(bp);
+      bp.connect(hg);
+      hg.connect(this.masterGain);
+      hit.start(now, Math.random() * 1.1, 0.09);
+    }
   }
 }

@@ -1,0 +1,739 @@
+/**
+ * MAYDAY: PACIFIC — Multiplayer client (browser / Quest 3 / phone).
+ *
+ * - Talks to `server/relay.mjs` over a plain WebSocket.
+ * - Multi-Crew: the host simulates the Catalina + world and calls
+ *   `broadcastWorldSnapshot()` every frame (auto-throttled to 20Hz). Remote crew
+ *   call `sendRemoteInput()` every frame (auto-throttled to 30Hz). The host reads
+ *   `getLatestRemoteInputs()` each frame and feeds them into the matching seats.
+ * - Wingman: each wingman simulates its own aircraft locally and calls
+ *   `sendWingmanState()` every frame (auto-throttled to 20Hz). Everyone renders
+ *   remote ships via `getInterpolatedWingmen(performance.now())`.
+ * - Fully offline-safe: every method is a no-op (never throws) when not
+ *   connected, so the game runs 100% locally if the relay isn't running.
+ *
+ * All `nowMs` parameters use the `performance.now()` clock.
+ */
+import type { CrewRole, GunnerInput, OpsInput, PilotInput } from '../types';
+import {
+  CREW_ROLES, INPUT_SEND_HZ, PROTOCOL_VERSION, SNAPSHOT_SEND_HZ, WINGMAN_SEND_HZ,
+  decodeMsg, defaultRelayUrl, encodeMsg, isCrewRole, normalizeRoomCode, relayHttpUrl,
+  packGunnerInput, packOpsInput, packPilotInput, packWingmanState, packWorldSnapshot,
+  unpackGunnerInput, unpackOpsInput, unpackPilotInput, unpackWingmanState, unpackWorldSnapshot,
+} from './MultiplayerProtocol';
+import type {
+  ClientToRelayMsg, ErrorMsg, GameEventMsg, Quat, RadioChannel, RadioChatMsg, RelayToClientMsg,
+  RemoteInputMsg, RoomMode, RoomPlayer, RoomStateMsg, RoomSummary, SeatRole, ShipPose,
+  TurretState, Vec3, WelcomeMsg, WingmanState, WorldSnapshot,
+} from './MultiplayerProtocol';
+
+export type ConnectionStatus = 'offline' | 'connecting' | 'connected' | 'in_room' | 'error';
+
+export interface MultiplayerEventMap {
+  status: ConnectionStatus;
+  welcome: WelcomeMsg;
+  room: RoomStateMsg;
+  roomClosed: string;
+  error: ErrorMsg;
+  chat: RadioChatMsg;
+  snapshot: WorldSnapshot;
+  wingman: WingmanState;
+  wingmanLeft: string;
+  gameEvent: GameEventMsg;
+}
+
+/** Inputs a remote crew member can stream. Only the field matching your seat is sent. */
+export interface RemoteInputPayload {
+  pilot?: PilotInput;
+  gunner?: GunnerInput;
+  ops?: OpsInput;
+}
+
+export interface RemoteSeatInput<T> {
+  playerId: string;
+  playerName: string;
+  input: T;
+  /** ms since the newest packet for this seat arrived. */
+  ageMs: number;
+}
+
+/** What the host sees from remote crew. `null` = seat not remotely controlled (or stale) -> use local/AI. */
+export interface RemoteCrewInputs {
+  pilot: RemoteSeatInput<PilotInput> | null;
+  gunner: RemoteSeatInput<GunnerInput> | null;
+  ops: RemoteSeatInput<OpsInput> | null;
+}
+
+export interface MultiplayerClientOptions {
+  /** Inputs older than this are treated as disconnected (default 600ms). */
+  inputStaleMs?: number;
+  /** Max extrapolation when packets are late (default 250ms). */
+  maxExtrapolateMs?: number;
+  /** Connect / request timeout (default 3500ms). */
+  timeoutMs?: number;
+  /** Log diagnostics to console (default false). */
+  debug?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Math helpers
+// ---------------------------------------------------------------------------
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const lerpAngle = (a: number, b: number, t: number) => {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  else if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+};
+const lerpVec = (a: Vec3, b: Vec3, t: number): Vec3 => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) });
+
+function slerpQuat(a: Quat, b: Quat, t: number): Quat {
+  let bx = b.x, by = b.y, bz = b.z, bw = b.w;
+  let cos = a.x * bx + a.y * by + a.z * bz + a.w * bw;
+  if (cos < 0) { cos = -cos; bx = -bx; by = -by; bz = -bz; bw = -bw; }
+  let s0: number, s1: number;
+  if (cos > 0.9995) {
+    s0 = 1 - t; s1 = t;
+  } else {
+    const theta = Math.acos(clamp(cos, -1, 1));
+    const sin = Math.sin(theta);
+    s0 = Math.sin((1 - t) * theta) / sin;
+    s1 = Math.sin(t * theta) / sin;
+  }
+  const x = a.x * s0 + bx * s1, y = a.y * s0 + by * s1, z = a.z * s0 + bz * s1, w = a.w * s0 + bw * s1;
+  const len = Math.hypot(x, y, z, w) || 1;
+  return { x: x / len, y: y / len, z: z / len, w: w / len };
+}
+
+function lerpPose(a: ShipPose, b: ShipPose, t: number): ShipPose {
+  return {
+    pos: lerpVec(a.pos, b.pos, t),
+    quat: slerpQuat(a.quat, b.quat, t),
+    vel: lerpVec(a.vel, b.vel, t),
+    throttle: lerp(a.throttle, b.throttle, t),
+    hull: lerp(a.hull, b.hull, t),
+    flaps: lerp(a.flaps, b.flaps, t),
+  };
+}
+
+function extrapolatePose(p: ShipPose, dtSec: number): ShipPose {
+  return {
+    ...p,
+    pos: { x: p.pos.x + p.vel.x * dtSec, y: p.pos.y + p.vel.y * dtSec, z: p.pos.z + p.vel.z * dtSec },
+  };
+}
+
+function lerpTurret(a: TurretState, b: TurretState, t: number): TurretState {
+  return { yaw: lerpAngle(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t), firing: t < 0.5 ? a.firing : b.firing };
+}
+
+function lerpWorld(a: WorldSnapshot, b: WorldSnapshot, t: number): WorldSnapshot {
+  const prev = new Map(a.enemies.map((e) => [e.id, e]));
+  return {
+    ...b,
+    ship: lerpPose(a.ship, b.ship, t),
+    turret: lerpTurret(a.turret, b.turret, t),
+    enemies: b.enemies.map((e) => {
+      const pe = prev.get(e.id);
+      return pe ? { ...e, pos: lerpVec(pe.pos, e.pos, t), yaw: lerpAngle(pe.yaw, e.yaw, t), hpRatio: lerp(pe.hpRatio, e.hpRatio, t) } : e;
+    }),
+  };
+}
+
+function extrapolateWorld(s: WorldSnapshot, dtSec: number): WorldSnapshot {
+  return { ...s, ship: extrapolatePose(s.ship, dtSec) };
+}
+
+// ---------------------------------------------------------------------------
+// Adaptive jitter-buffer interpolation
+// ---------------------------------------------------------------------------
+
+interface Sample<T> { st: number; rt: number; v: T; }
+
+/**
+ * Timestamped snapshot buffer. Maps the sender's clock onto ours (min-offset
+ * tracking, so clocks never need to be synced), adapts render delay to measured
+ * jitter, interpolates between bracketing samples and extrapolates briefly when
+ * packets are late. Result: 60fps-smooth motion from 20Hz Wi-Fi packets.
+ */
+export class SnapshotBuffer<T> {
+  private samples: Sample<T>[] = [];
+  private offset = NaN;
+  private jitter = 0;
+  private interval = 50;
+  lastRecvMs = -Infinity;
+
+  constructor(
+    private readonly lerpFn: (a: T, b: T, t: number) => T,
+    private readonly extrapolateFn: (v: T, dtSec: number) => T,
+    private readonly maxExtrapolateMs = 250,
+  ) {}
+
+  push(senderTs: number, recvTs: number, v: T): void {
+    const last = this.samples[this.samples.length - 1];
+    if (last && senderTs <= last.st) {
+      if (senderTs < last.st - 5000) this.reset(); // sender restarted its clock
+      else return; // duplicate / out-of-order
+    }
+    const o = recvTs - senderTs;
+    if (Number.isNaN(this.offset) || o < this.offset) this.offset = o;
+    else this.offset += (o - this.offset) * 0.002; // follow slow clock drift
+    this.jitter += (Math.abs(o - this.offset) - this.jitter) * 0.1;
+    const prev = this.samples[this.samples.length - 1];
+    if (prev) this.interval += (clamp(senderTs - prev.st, 5, 500) - this.interval) * 0.1;
+    this.samples.push({ st: senderTs, rt: recvTs, v });
+    if (this.samples.length > 64) this.samples.splice(0, this.samples.length - 64);
+    this.lastRecvMs = recvTs;
+  }
+
+  /** Current adaptive render delay (ms). */
+  get delayMs(): number {
+    return clamp(this.interval * 1.5 + this.jitter * 2 + 8, 50, 300);
+  }
+
+  get size(): number { return this.samples.length; }
+
+  reset(): void {
+    this.samples = [];
+    this.offset = NaN;
+    this.jitter = 0;
+  }
+
+  sample(nowMs: number): T | null {
+    const s = this.samples;
+    if (s.length === 0) return null;
+    const target = nowMs - this.delayMs - this.offset; // in sender clock
+    if (s.length === 1 || target <= s[0].st) return s[0].v;
+    const last = s[s.length - 1];
+    if (target >= last.st) {
+      const dt = Math.min(target - last.st, this.maxExtrapolateMs);
+      return dt > 0 ? this.extrapolateFn(last.v, dt / 1000) : last.v;
+    }
+    // Drop samples we'll never need again (keep one before target).
+    let i = 0;
+    while (i < s.length - 2 && s[i + 1].st <= target) i++;
+    if (i > 0) s.splice(0, i);
+    const a = s[0], b = s[1];
+    const t = clamp((target - a.st) / Math.max(1, b.st - a.st), 0, 1);
+    return this.lerpFn(a.v, b.v, t);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------
+
+interface InputSample { rt: number; pilot?: PilotInput; gunner?: GunnerInput; ops?: OpsInput; }
+interface SeatInputTrack { from: string; prev: InputSample | null; last: InputSample; }
+
+type Waiter = { match: (m: RelayToClientMsg) => unknown; resolve: (v: unknown) => void; timer: ReturnType<typeof setTimeout> };
+type Listener<K extends keyof MultiplayerEventMap> = (payload: MultiplayerEventMap[K]) => void;
+
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+export class MultiplayerClient {
+  private ws: WebSocket | null = null;
+  private serverUrl: string | null = null;
+  private _status: ConnectionStatus = 'offline';
+  private _playerId: string | null = null;
+  private _room: RoomStateMsg | null = null;
+  private _rttMs = 0;
+  private lastMsgAt = 0;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private waiters: Waiter[] = [];
+  private listeners: { [K in keyof MultiplayerEventMap]?: Set<Listener<K>> } = {};
+
+  private inputSeq = 0;
+  private lastInputSentAt = -Infinity;
+  private lastInputBits = -1;
+  private lastSnapSentAt = -Infinity;
+  private lastWingSentAt = -Infinity;
+  private snapTick = 0;
+
+  private readonly worldBuffer: SnapshotBuffer<WorldSnapshot>;
+  private latestWorld: WorldSnapshot | null = null;
+  private readonly wingmen = new Map<string, { buf: SnapshotBuffer<WingmanState>; latest: WingmanState }>();
+  private readonly seatInputs = new Map<CrewRole, SeatInputTrack>();
+
+  private readonly opts: Required<MultiplayerClientOptions>;
+
+  constructor(options: MultiplayerClientOptions = {}) {
+    this.opts = {
+      inputStaleMs: options.inputStaleMs ?? 600,
+      maxExtrapolateMs: options.maxExtrapolateMs ?? 250,
+      timeoutMs: options.timeoutMs ?? 3500,
+      debug: options.debug ?? false,
+    };
+    this.worldBuffer = new SnapshotBuffer<WorldSnapshot>(lerpWorld, extrapolateWorld, this.opts.maxExtrapolateMs);
+  }
+
+  // ----- state getters -----
+
+  get status(): ConnectionStatus { return this._status; }
+  get isConnected(): boolean { return this._status === 'connected' || this._status === 'in_room'; }
+  get inRoom(): boolean { return this._status === 'in_room' && this._room !== null; }
+  get playerId(): string | null { return this._playerId; }
+  get room(): RoomStateMsg | null { return this._room; }
+  get roomCode(): string | null { return this._room?.code ?? null; }
+  get mode(): RoomMode | null { return this._room?.mode ?? null; }
+  get isHost(): boolean { return !!this._room && this._room.hostId === this._playerId; }
+  get players(): RoomPlayer[] { return this._room?.players ?? []; }
+  get mySeat(): SeatRole { return this.players.find((p) => p.id === this._playerId)?.seat ?? 'none'; }
+  get rttMs(): number { return this._rttMs; }
+  get url(): string | null { return this.serverUrl; }
+
+  // ----- events -----
+
+  on<K extends keyof MultiplayerEventMap>(type: K, cb: Listener<K>): () => void {
+    let set = this.listeners[type] as Set<Listener<K>> | undefined;
+    if (!set) { set = new Set(); (this.listeners as Record<string, unknown>)[type] = set; }
+    set.add(cb);
+    return () => { set!.delete(cb); };
+  }
+
+  off<K extends keyof MultiplayerEventMap>(type: K, cb: Listener<K>): void {
+    (this.listeners[type] as Set<Listener<K>> | undefined)?.delete(cb);
+  }
+
+  private emit<K extends keyof MultiplayerEventMap>(type: K, payload: MultiplayerEventMap[K]): void {
+    const set = this.listeners[type] as Set<Listener<K>> | undefined;
+    if (!set) return;
+    for (const cb of Array.from(set)) {
+      try { cb(payload); } catch (err) { console.error('[mp] listener error', err); }
+    }
+  }
+
+  private setStatus(s: ConnectionStatus): void {
+    if (this._status === s) return;
+    this._status = s;
+    this.emit('status', s);
+  }
+
+  private log(...args: unknown[]): void {
+    if (this.opts.debug) console.log('[mp]', ...args);
+  }
+
+  // ----- connection -----
+
+  /** Connect to a relay (e.g. `ws://192.168.1.20:5174`). Resolves false (never throws) if unreachable. */
+  connect(serverUrl: string = defaultRelayUrl()): Promise<boolean> {
+    if (this.ws && this.serverUrl === serverUrl && this.isConnected) return Promise.resolve(true);
+    this.closeSocket();
+    this.serverUrl = serverUrl;
+    if (typeof WebSocket === 'undefined') { this.setStatus('offline'); return Promise.resolve(false); }
+
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const done = (ok: boolean) => { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } };
+      let sock: WebSocket;
+      try {
+        sock = new WebSocket(serverUrl);
+      } catch (err) {
+        this.log('bad url', err);
+        this.setStatus('error');
+        done(false);
+        return;
+      }
+      this.ws = sock;
+      this.setStatus('connecting');
+      const timer = setTimeout(() => {
+        if (this.ws === sock) { this.closeSocket(); this.setStatus('offline'); }
+        done(false);
+      }, this.opts.timeoutMs);
+
+      sock.onopen = () => {
+        if (this.ws !== sock) return;
+        this.lastMsgAt = now();
+        this.setStatus('connected');
+        this.startHeartbeat();
+        done(true);
+      };
+      sock.onmessage = (ev: MessageEvent) => {
+        if (this.ws !== sock) return;
+        this.lastMsgAt = now();
+        const msg = decodeMsg(ev.data) as RelayToClientMsg | null;
+        if (msg) this.handle(msg);
+      };
+      sock.onerror = () => { /* onclose follows; swallow so nothing is thrown */ };
+      sock.onclose = () => {
+        if (this.ws !== sock) return;
+        const wasInRoom = this._room !== null;
+        this.ws = null;
+        this.stopHeartbeat();
+        this.resetRoomState();
+        this.setStatus('offline');
+        if (wasInRoom) this.emit('roomClosed', 'connection_lost');
+        done(false);
+      };
+    });
+  }
+
+  /** Leave room, close the socket and go fully offline. Safe to call any time. */
+  disconnect(): void {
+    if (this.inRoom) this.send({ t: 'leave' });
+    this.closeSocket();
+    this.resetRoomState();
+    this.setStatus('offline');
+  }
+
+  private closeSocket(): void {
+    this.stopHeartbeat();
+    const sock = this.ws;
+    this.ws = null;
+    if (sock) {
+      sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null;
+      try { sock.close(1000, 'bye'); } catch { /* ignore */ }
+    }
+    for (const w of this.waiters.splice(0)) { clearTimeout(w.timer); w.resolve(null); }
+  }
+
+  private resetRoomState(): void {
+    this._room = null;
+    this.latestWorld = null;
+    this.worldBuffer.reset();
+    this.wingmen.clear();
+    this.seatInputs.clear();
+    this.lastInputBits = -1;
+  }
+
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.heartbeat = setInterval(() => {
+      if (!this.ws) return;
+      if (now() - this.lastMsgAt > 9000) { // half-open Wi-Fi link: give up
+        this.log('heartbeat timeout');
+        const sock = this.ws;
+        sock.onclose?.call(sock, new CloseEvent('close'));
+        this.closeSocket();
+        return;
+      }
+      this.send({ t: 'ping', ts: now() });
+    }, 2000);
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) { clearInterval(this.heartbeat); this.heartbeat = null; }
+  }
+
+  private send(msg: ClientToRelayMsg): boolean {
+    const sock = this.ws;
+    if (!sock || sock.readyState !== 1) return false;
+    try { sock.send(encodeMsg(msg)); return true; } catch { return false; }
+  }
+
+  /** Drop hot-path traffic when the socket is congested (keeps latency low). */
+  private congested(): boolean {
+    return !this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > 64 * 1024;
+  }
+
+  private awaitReply<T>(match: (m: RelayToClientMsg) => T | undefined): Promise<T | null> {
+    return new Promise<T | null>((resolve) => {
+      const w: Waiter = {
+        match,
+        resolve: resolve as (v: unknown) => void,
+        timer: setTimeout(() => {
+          this.waiters = this.waiters.filter((x) => x !== w);
+          resolve(null);
+        }, this.opts.timeoutMs),
+      };
+      this.waiters.push(w);
+    });
+  }
+
+  private async ensureConnected(): Promise<boolean> {
+    if (this.isConnected) return true;
+    return this.connect(this.serverUrl ?? defaultRelayUrl());
+  }
+
+  // ----- rooms -----
+
+  /** Create a room; you become host (seat defaults to `pilot`). Resolves null when offline/failed. */
+  async hostRoom(playerName: string, mode: RoomMode): Promise<RoomStateMsg | null> {
+    if (!(await this.ensureConnected())) return null;
+    const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
+    this.send({ t: 'host', v: PROTOCOL_VERSION, name: playerName, mode });
+    return (await reply) || null;
+  }
+
+  /** Join a room by 4-char code. Resolves null on bad code / full room / offline. */
+  async joinRoom(code: string, playerName: string): Promise<RoomStateMsg | null> {
+    if (!(await this.ensureConnected())) return null;
+    const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
+    this.send({ t: 'join', v: PROTOCOL_VERSION, code: normalizeRoomCode(code), name: playerName });
+    return (await reply) || null;
+  }
+
+  /** Claim a crew seat, `wingman`, or `none` (spectate). Resolves true once the relay confirms. */
+  async claimSeat(role: SeatRole): Promise<boolean> {
+    if (!this.inRoom) return false;
+    if (this.mySeat === role) return true;
+    const reply = this.awaitReply<boolean>((m) => {
+      if (m.t === 'error') return false;
+      if (m.t === 'room') {
+        const me = m.players.find((p) => p.id === this._playerId);
+        if (me && me.seat === role) return true;
+      }
+      return undefined;
+    });
+    this.send({ t: 'claim', role });
+    return (await reply) === true;
+  }
+
+  leaveRoom(): void {
+    if (!this._room) return;
+    this.send({ t: 'leave' });
+    this.resetRoomState();
+    if (this.isConnected) this.setStatus('connected');
+  }
+
+  /** REST room list (`GET /rooms`). Works without an open socket; [] when offline. */
+  async listRooms(serverUrl: string = this.serverUrl ?? defaultRelayUrl()): Promise<RoomSummary[]> {
+    return MultiplayerClient.fetchRoomList(serverUrl, this.opts.timeoutMs);
+  }
+
+  static async fetchRoomList(serverUrl: string, timeoutMs = 3000): Promise<RoomSummary[]> {
+    if (typeof fetch === 'undefined') return [];
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => ctl?.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${relayHttpUrl(serverUrl)}/rooms`, { signal: ctl?.signal });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { rooms?: RoomSummary[] };
+      return Array.isArray(body.rooms) ? body.rooms : [];
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // ----- hot path: sending -----
+
+  /**
+   * Remote crew: stream your seat's live input. Call every frame; it is
+   * throttled to 30Hz (button changes are sent immediately). Returns true if sent.
+   */
+  sendRemoteInput(input: RemoteInputPayload, nowMs: number = now()): boolean {
+    if (!this.inRoom || this.isHost) return false;
+    const seat = this.mySeat;
+    if (!isCrewRole(seat)) return false;
+    const msg: RemoteInputMsg = { t: 'input', ts: Math.round(nowMs), seq: 0 };
+    let bits = 0;
+    if (seat === 'pilot' && input.pilot) {
+      msg.p = packPilotInput(input.pilot);
+      bits = msg.p[5];
+    } else if (seat === 'gunner' && input.gunner) {
+      msg.g = packGunnerInput(input.gunner);
+      bits = msg.g[2];
+    } else if (seat === 'ops' && input.ops) {
+      msg.o = packOpsInput(input.ops);
+      bits = msg.o;
+    } else {
+      return false;
+    }
+    const elapsed = nowMs - this.lastInputSentAt;
+    const buttonsChanged = bits !== this.lastInputBits;
+    if (elapsed < 1000 / INPUT_SEND_HZ - 2 && !(buttonsChanged && elapsed >= 8)) return false;
+    if (this.congested()) return false;
+    msg.seq = ++this.inputSeq;
+    if (!this.send(msg)) return false;
+    this.lastInputSentAt = nowMs;
+    this.lastInputBits = bits;
+    return true;
+  }
+
+  /** Host: broadcast authoritative world state. Call every frame; throttled to 20Hz. */
+  broadcastWorldSnapshot(snapshot: Omit<WorldSnapshot, 'tick'> & { tick?: number }, nowMs: number = now()): boolean {
+    if (!this.inRoom || !this.isHost) return false;
+    if (nowMs - this.lastSnapSentAt < 1000 / SNAPSHOT_SEND_HZ - 2) return false;
+    if (this.players.length < 2 || this.congested()) return false;
+    const tick = snapshot.tick ?? ++this.snapTick;
+    if (!this.send(packWorldSnapshot({ ...snapshot, tick }, nowMs))) return false;
+    this.lastSnapSentAt = nowMs;
+    return true;
+  }
+
+  /** Wingman (or host lead ship in wingman mode): broadcast your own aircraft pose. Throttled to 20Hz. */
+  sendWingmanState(state: Omit<WingmanState, 'id'>, nowMs: number = now()): boolean {
+    if (!this.inRoom) return false;
+    if (nowMs - this.lastWingSentAt < 1000 / WINGMAN_SEND_HZ - 2) return false;
+    if (this.players.length < 2 || this.congested()) return false;
+    if (!this.send(packWingmanState(state, nowMs))) return false;
+    this.lastWingSentAt = nowMs;
+    return true;
+  }
+
+  sendChat(text: string, ch: RadioChannel = 'all'): boolean {
+    const clean = String(text ?? '').trim().slice(0, 200);
+    if (!clean || !this.inRoom) return false;
+    return this.send({ t: 'chat', text: clean, ch, ts: Date.now() });
+  }
+
+  /** One-off gameplay event (e.g. wingman hit report `{kind:'hit', data:{enemyId, dmg}}`, to host id). */
+  sendGameEvent(kind: string, data?: Record<string, unknown>, to?: string): boolean {
+    if (!this.inRoom) return false;
+    const msg: GameEventMsg = { t: 'evt', kind, data };
+    if (to) msg.to = to;
+    return this.send(msg);
+  }
+
+  // ----- hot path: receiving -----
+
+  /** Remote wingmen interpolated for this render frame (excludes yourself). */
+  getInterpolatedWingmen(nowMs: number = now()): WingmanState[] {
+    const out: WingmanState[] = [];
+    for (const [id, w] of this.wingmen) {
+      if (nowMs - w.buf.lastRecvMs > 5000) { this.wingmen.delete(id); this.emit('wingmanLeft', id); continue; }
+      const s = w.buf.sample(nowMs);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  /** Host world state interpolated for this render frame (remote crew / wingmen). null until first snapshot. */
+  getInterpolatedSnapshot(nowMs: number = now()): WorldSnapshot | null {
+    return this.worldBuffer.sample(nowMs);
+  }
+
+  /** Newest raw (non-interpolated) host snapshot. */
+  getLatestSnapshot(): WorldSnapshot | null {
+    return this.latestWorld;
+  }
+
+  /**
+   * Host: latest remote crew inputs, smoothed between packets so remote turret
+   * aim and stick motion look silky at 60fps. Seats that are local/AI, or whose
+   * remote player went silent (> inputStaleMs), return null.
+   */
+  getLatestRemoteInputs(nowMs: number = now()): RemoteCrewInputs {
+    const res: RemoteCrewInputs = { pilot: null, gunner: null, ops: null };
+    const room = this._room;
+    if (!room || !this.isHost) return res;
+    for (const role of CREW_ROLES) {
+      const holder = room.seats[role];
+      const track = this.seatInputs.get(role);
+      if (!holder || holder === this._playerId || !track || track.from !== holder) continue;
+      const age = nowMs - track.last.rt;
+      if (age > this.opts.inputStaleMs) continue;
+      const name = room.players.find((p) => p.id === holder)?.name ?? 'Crew';
+      const prev = track.prev;
+      // Blend from previous to newest sample across one packet interval.
+      const span = prev ? Math.max(16, track.last.rt - prev.rt) : 1;
+      const t = prev ? clamp(age / span, 0, 1) : 1;
+      if (role === 'pilot' && track.last.pilot) {
+        const b = track.last.pilot, a = prev?.pilot ?? b;
+        res.pilot = {
+          playerId: holder, playerName: name, ageMs: age,
+          input: { ...b, pitch: lerp(a.pitch, b.pitch, t), roll: lerp(a.roll, b.roll, t), yaw: lerp(a.yaw, b.yaw, t), throttle: lerp(a.throttle, b.throttle, t) },
+        };
+      } else if (role === 'gunner' && track.last.gunner) {
+        const b = track.last.gunner, a = prev?.gunner ?? b;
+        res.gunner = {
+          playerId: holder, playerName: name, ageMs: age,
+          input: { ...b, aimX: lerp(a.aimX, b.aimX, t), aimY: lerp(a.aimY, b.aimY, t) },
+        };
+      } else if (role === 'ops' && track.last.ops) {
+        res.ops = { playerId: holder, playerName: name, ageMs: age, input: { ...track.last.ops } };
+      }
+    }
+    return res;
+  }
+
+  // ----- dispatch -----
+
+  private handle(msg: RelayToClientMsg): void {
+    const rt = now();
+    switch (msg.t) {
+      case 'welcome':
+        this._playerId = msg.id;
+        this.emit('welcome', msg);
+        break;
+      case 'room': {
+        const prevCode = this._room?.code;
+        if (prevCode && prevCode !== msg.code) this.resetRoomState();
+        this._room = msg;
+        this.setStatus('in_room');
+        const present = new Set(msg.players.map((p) => p.id));
+        for (const id of Array.from(this.wingmen.keys())) {
+          if (!present.has(id)) { this.wingmen.delete(id); this.emit('wingmanLeft', id); }
+        }
+        this.emit('room', msg);
+        break;
+      }
+      case 'closed':
+        this.resetRoomState();
+        if (this.isConnected) this.setStatus('connected');
+        this.emit('roomClosed', msg.reason);
+        break;
+      case 'error':
+        this.log('relay error', msg.code, msg.message);
+        this.emit('error', msg);
+        break;
+      case 'pong':
+        if (typeof msg.ts === 'number') this._rttMs = lerp(this._rttMs || rt - msg.ts, rt - msg.ts, 0.3);
+        break;
+      case 'snap': {
+        const snap = unpackWorldSnapshot(msg);
+        this.latestWorld = snap;
+        this.worldBuffer.push(msg.ts, rt, snap);
+        this.emit('snapshot', snap);
+        break;
+      }
+      case 'wing': {
+        if (!msg.from || msg.from === this._playerId) break;
+        const state = unpackWingmanState(msg);
+        let w = this.wingmen.get(msg.from);
+        if (!w) {
+          w = { buf: new SnapshotBuffer<WingmanState>(lerpWingman, extrapolateWingman, this.opts.maxExtrapolateMs), latest: state };
+          this.wingmen.set(msg.from, w);
+        }
+        w.latest = state;
+        w.buf.push(msg.ts, rt, state);
+        this.emit('wingman', state);
+        break;
+      }
+      case 'input': {
+        if (!this.isHost || !msg.from || !isCrewRole(msg.role)) break;
+        const sample: InputSample = { rt };
+        if (msg.role === 'pilot') sample.pilot = unpackPilotInput(msg.p);
+        else if (msg.role === 'gunner') sample.gunner = unpackGunnerInput(msg.g);
+        else sample.ops = unpackOpsInput(msg.o);
+        const track = this.seatInputs.get(msg.role);
+        if (track && track.from === msg.from) { track.prev = track.last; track.last = sample; }
+        else this.seatInputs.set(msg.role, { from: msg.from, prev: null, last: sample });
+        break;
+      }
+      case 'chat':
+        this.emit('chat', msg);
+        break;
+      case 'evt':
+        this.emit('gameEvent', msg);
+        break;
+      default:
+        break;
+    }
+    if (this.waiters.length) {
+      for (const w of this.waiters.slice()) {
+        const v = w.match(msg);
+        if (v !== undefined) {
+          clearTimeout(w.timer);
+          this.waiters = this.waiters.filter((x) => x !== w);
+          w.resolve(v);
+        }
+      }
+    }
+  }
+}
+
+function lerpWingman(a: WingmanState, b: WingmanState, t: number): WingmanState {
+  return { ...b, pose: lerpPose(a.pose, b.pose, t), turret: lerpTurret(a.turret, b.turret, t) };
+}
+
+function extrapolateWingman(w: WingmanState, dtSec: number): WingmanState {
+  return { ...w, pose: extrapolatePose(w.pose, dtSec) };
+}
+
+/** Shared singleton for convenience (game + lobby UI can both import it). */
+export const multiplayer = new MultiplayerClient();

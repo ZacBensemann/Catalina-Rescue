@@ -7,6 +7,7 @@ import {
   MissionConfig,
   OpsGearVariant,
   TurretVariant,
+  WeatherPreset,
   computeAircraftStats,
 } from '../types';
 
@@ -18,7 +19,11 @@ export class LobbyUI {
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
-    this.config = structuredClone(initialConfig);
+    this.config = {
+      ...structuredClone(initialConfig),
+      weather: initialConfig.weather ?? 'dynamic',
+      invertPitch: initialConfig.invertPitch ?? false,
+    };
     this.onLaunch = onLaunch;
     this.render([]);
   }
@@ -59,7 +64,7 @@ export class LobbyUI {
       .map(
         (gp) => `
         <div class="gp-chip">
-          <div class="gp-name">${gp.isFlightYoke ? '✈️' : '🎮'} [#${gp.index}] ${gp.shortName}</div>
+          <div class="gp-name">${gp.isFlightYoke ? 'YOKE' : 'PAD'} [#${gp.index}] ${gp.shortName}</div>
           <div class="gp-axes">Axes: ${gp.axes.slice(0, 4).map((a) => a.toFixed(2)).join(' · ')} | Btns: ${gp.buttonsPressed}</div>
         </div>`
       )
@@ -77,22 +82,22 @@ export class LobbyUI {
         .map(
           (g) =>
             `<option value="gp:${g.index}" ${currentVal === `gp:${g.index}` ? 'selected' : ''}>${
-              g.isFlightYoke ? '✈️' : '🎮'
+              g.isFlightYoke ? '[YOKE]' : '[PAD]'
             } ${g.shortName} (#${g.index})</option>`
         )
         .join('');
       const kbLabel =
         role === 'pilot'
-          ? '⌨️ Keyboard (WASD / Arrows + Shift/Ctrl)'
+          ? 'Keyboard (WASD / Arrows + Shift/Ctrl)'
           : role === 'gunner'
-          ? '🖱️ Mouse Aim + Click / Space'
-          : '⌨️ Keyboard (F Winch/Defuse · R Repair)';
+          ? 'Mouse Aim + Click / Space'
+          : 'Keyboard (F Winch/Defuse · R Repair)';
 
       return `
         <select class="seat-select" data-role="${role}">
           <option value="keyboard" ${currentVal === 'keyboard' ? 'selected' : ''}>${kbLabel}</option>
           ${gpOptions}
-          <option value="ai" ${currentVal === 'ai' ? 'selected' : ''}>🤖 AI Crewmate (Auto)</option>
+          <option value="ai" ${currentVal === 'ai' ? 'selected' : ''}>AI Crewmate (Auto Backfill)</option>
         </select>
       `;
     };
@@ -102,36 +107,44 @@ export class LobbyUI {
         <header class="lobby-header">
           <div>
             <div class="badge-row">
-              <span class="tag-gold">60 FPS 3D BROWSER</span>
+              <span class="tag-gold">60 FPS 3D PACIFIC SIM</span>
               <span class="tag-cyan">MULTI-CREW + AI BACKFILL</span>
-              <span class="tag-green">YOKE · JOYSTICK · XBOX · KB</span>
+              <span class="tag-green">YOKE · HOTAS · XBOX · KB</span>
             </div>
             <h1>MAYDAY: PACIFIC</h1>
-            <p class="subtitle">WWII Flying-Boat Rescue, Sea-Mine Defusal &amp; Patrol Crew</p>
+            <p class="subtitle">WWII PBY Catalina Flying-Boat Rescue, Sea-Mine Defusal &amp; Patrol Crew</p>
           </div>
           <button id="btn-launch" class="btn-launch">LAUNCH MISSION ▸</button>
         </header>
 
         <div class="lobby-grid">
-          <!-- Column 1: AoE2-Style Crew Seats -->
+          <!-- Column 1: Crew Roster & Flight Preferences -->
           <section class="panel">
             <h2>1. CREW ROSTER (HUMANS + AI)</h2>
-            <p class="panel-hint">Assign controllers or Keyboard to any seat. Leave any seat on <strong>AI Crewmate</strong> to backfill automatically.</p>
+            <p class="panel-hint">Assign USB flight yokes, gamepads, or Keyboard to any seat. Leave any seat on <strong>AI Crewmate</strong> to backfill automatically.</p>
 
             <div class="seat-card">
-              <div class="seat-title"><span>✈️ PILOT (HELM)</span><span class="seat-sub">Flight · Water Landings</span></div>
+              <div class="seat-title"><span>PILOT (HELM)</span><span class="seat-sub">Aerobatics · Water Landings</span></div>
               ${buildSeatSelect('pilot')}
             </div>
 
             <div class="seat-card">
-              <div class="seat-title"><span>🎯 GUNNER (DEFENSE)</span><span class="seat-sub">Turrets · Intercepts</span></div>
+              <div class="seat-title"><span>GUNNER (DEFENSE)</span><span class="seat-sub">Turrets · Fighter Intercepts</span></div>
               ${buildSeatSelect('gunner')}
             </div>
 
             <div class="seat-card">
-              <div class="seat-title"><span>⚓ OPS / RESCUE</span><span class="seat-sub">Winch · Mines · Repairs</span></div>
+              <div class="seat-title"><span>OPS / RESCUE</span><span class="seat-sub">Winch · Mines · Repairs</span></div>
               ${buildSeatSelect('ops')}
             </div>
+
+            <label class="checkbox-row">
+              <input id="chk-invert-pitch" type="checkbox" ${this.config.invertPitch ? 'checked' : ''} />
+              <span class="checkbox-text">
+                <strong>Invert Pitch Axis</strong>
+                <small>Pull back / S = Nose Up (toggle in-flight with <code>I</code>)</small>
+              </span>
+            </label>
 
             <div class="telemetry-box">
               <div class="telemetry-title">LIVE CONTROLLERS DETECTED</div>
@@ -142,13 +155,13 @@ export class LobbyUI {
           <!-- Column 2: Modular Catalina Loadout -->
           <section class="panel">
             <h2>2. PBY CATALINA LOADOUT</h2>
-            <p class="panel-hint">Customize your flying boat — changes both the 3D craft and live performance.</p>
+            <p class="panel-hint">Customize your flying boat — updates both the 3D craft and live aerodynamics.</p>
 
             <label class="field">
               <span>Airframe Variant</span>
               <select id="sel-airframe">
                 <option value="rescue" ${this.config.loadout.airframe === 'rescue' ? 'selected' : ''}>PBY-5 Rescue (Balanced + Fast Winch)</option>
-                <option value="gunship" ${this.config.loadout.airframe === 'gunship' ? 'selected' : ''}>PBY-5A Gunship (+50 Armor)</option>
+                <option value="gunship" ${this.config.loadout.airframe === 'gunship' ? 'selected' : ''}>PBY-5A Gunship (+55 Armor)</option>
                 <option value="scout" ${this.config.loadout.airframe === 'scout' ? 'selected' : ''}>XP-44 Scout (High Speed &amp; Agility)</option>
               </select>
             </label>
@@ -156,17 +169,17 @@ export class LobbyUI {
             <label class="field">
               <span>Turret Armament</span>
               <select id="sel-turret">
-                <option value="fifty_cal" ${this.config.loadout.turret === 'fifty_cal' ? 'selected' : ''}>Twin .50 Cal (Rapid Tracers)</option>
+                <option value="fifty_cal" ${this.config.loadout.turret === 'fifty_cal' ? 'selected' : ''}>Twin .50 Cal (Rapid Golden Tracers)</option>
                 <option value="autocannon" ${this.config.loadout.turret === 'autocannon' ? 'selected' : ''}>20mm Autocannon (High Damage)</option>
-                <option value="flak" ${this.config.loadout.turret === 'flak' ? 'selected' : ''}>Flak Burster (Proximity Splash)</option>
+                <option value="flak" ${this.config.loadout.turret === 'flak' ? 'selected' : ''}>Flak Burster (AA Proximity Splash)</option>
               </select>
             </label>
 
             <label class="field">
-              <span>Engines</span>
+              <span>Twin Radial Engines</span>
               <select id="sel-engines">
-                <option value="standard" ${this.config.loadout.engines === 'standard' ? 'selected' : ''}>Standard Twin Radials</option>
-                <option value="supercharged" ${this.config.loadout.engines === 'supercharged' ? 'selected' : ''}>Supercharged Radials (+Speed)</option>
+                <option value="standard" ${this.config.loadout.engines === 'standard' ? 'selected' : ''}>Standard Twin Wasps</option>
+                <option value="supercharged" ${this.config.loadout.engines === 'supercharged' ? 'selected' : ''}>Supercharged Radials (+Thrust &amp; Speed)</option>
               </select>
             </label>
 
@@ -186,29 +199,17 @@ export class LobbyUI {
             </div>
           </section>
 
-          <!-- Column 3: Mission & Opposing Team -->
+          <!-- Column 3: Sector Weather, Opposing AI & Flight Reference -->
           <section class="panel">
-            <h2>3. SECTOR &amp; OPPOSING AI</h2>
-            <p class="panel-hint">Dial up AI raiders &amp; objectives — set enemies to 0 for pure rescue flight training.</p>
+            <h2>3. SECTOR, WEATHER &amp; AI</h2>
 
-            <label class="slider-field">
-              <div class="slider-top"><span>AI Patrol Fighters</span><strong>${this.config.enemyFighters}</strong></div>
-              <input id="rng-fighters" type="range" min="0" max="6" value="${this.config.enemyFighters}" />
-            </label>
-
-            <label class="slider-field">
-              <div class="slider-top"><span>AI Patrol Gunboats</span><strong>${this.config.enemyGunboats}</strong></div>
-              <input id="rng-gunboats" type="range" min="0" max="3" value="${this.config.enemyGunboats}" />
-            </label>
-
-            <label class="slider-field">
-              <div class="slider-top"><span>Downed Pilots to Rescue</span><strong>${this.config.rescueCount}</strong></div>
-              <input id="rng-rescues" type="range" min="1" max="4" value="${this.config.rescueCount}" />
-            </label>
-
-            <label class="slider-field">
-              <div class="slider-top"><span>Sea Mines to Disarm</span><strong>${this.config.mineCount}</strong></div>
-              <input id="rng-mines" type="range" min="0" max="4" value="${this.config.mineCount}" />
+            <label class="field">
+              <span>Pacific Weather Preset</span>
+              <select id="sel-weather">
+                <option value="golden_clear" ${this.config.weather === 'golden_clear' ? 'selected' : ''}>Golden Hour Clear (Calm Swell &amp; Trade Winds)</option>
+                <option value="tropical_squall" ${this.config.weather === 'tropical_squall' ? 'selected' : ''}>Tropical Squall (Heavy Waves, Gusts &amp; Rain)</option>
+                <option value="dynamic" ${this.config.weather === 'dynamic' ? 'selected' : ''}>Dynamic Pacific Weather (Shifting Fronts)</option>
+              </select>
             </label>
 
             <label class="field">
@@ -216,14 +217,38 @@ export class LobbyUI {
               <select id="sel-diff">
                 <option value="cadet" ${this.config.difficulty === 'cadet' ? 'selected' : ''}>Cadet (Relaxed)</option>
                 <option value="veteran" ${this.config.difficulty === 'veteran' ? 'selected' : ''}>Veteran (Balanced)</option>
-                <option value="ace" ${this.config.difficulty === 'ace' ? 'selected' : ''}>Ace (Intense)</option>
+                <option value="ace" ${this.config.difficulty === 'ace' ? 'selected' : ''}>Ace (Intense Dogfights)</option>
               </select>
             </label>
 
+            <div class="slider-grid">
+              <label class="slider-field">
+                <div class="slider-top"><span>AI Fighters</span><strong>${this.config.enemyFighters}</strong></div>
+                <input id="rng-fighters" type="range" min="0" max="6" value="${this.config.enemyFighters}" />
+              </label>
+
+              <label class="slider-field">
+                <div class="slider-top"><span>AI Gunboats</span><strong>${this.config.enemyGunboats}</strong></div>
+                <input id="rng-gunboats" type="range" min="0" max="3" value="${this.config.enemyGunboats}" />
+              </label>
+
+              <label class="slider-field">
+                <div class="slider-top"><span>Downed Pilots</span><strong>${this.config.rescueCount}</strong></div>
+                <input id="rng-rescues" type="range" min="1" max="4" value="${this.config.rescueCount}" />
+              </label>
+
+              <label class="slider-field">
+                <div class="slider-top"><span>Sea Mines</span><strong>${this.config.mineCount}</strong></div>
+                <input id="rng-mines" type="range" min="0" max="4" value="${this.config.mineCount}" />
+              </label>
+            </div>
+
             <div class="controls-card">
-              <div><strong>Quick Keys In-Flight:</strong></div>
-              <div><code>V</code> Toggle Chase / FPV Cockpit &nbsp;·&nbsp; <code>F1/F2/F3</code> Hot-Swap Role</div>
-              <div><code>WASD</code> Fly &nbsp;·&nbsp; <code>Shift/Ctrl</code> Throttle &nbsp;·&nbsp; <code>Mouse</code> Shoot &nbsp;·&nbsp; <code>F</code> Winch/Defuse &nbsp;·&nbsp; <code>R</code> Repair</div>
+              <div class="controls-title">FLIGHT &amp; CREW CONTROLS (IL-2 STYLE)</div>
+              <div><code>W/S</code> Pitch · <code>A/D</code> Roll · <code>Q/E</code> Rudder · <code>Shift/Ctrl</code> Throttle</div>
+              <div><code>[</code> / <code>]</code> Flaps · <code>U</code>/<code>J</code>/<code>H</code> Trim (Up/Dn/Reset) · <code>I</code> Invert Pitch</div>
+              <div><code>V</code> Chase/FPV · <code>F1–F3</code> Hot-Swap · <code>Mouse</code> Fire · <code>F</code> Winch · <code>R</code> Repair</div>
+              <div class="controls-tip">Aerobatics &amp; Seaplane Tip: Deploy landing flaps (<code>]</code>) for slow wave touchdowns; watch AoA &amp; buffet rumble in tight turns—full loops &amp; rolls supported!</div>
             </div>
           </section>
         </div>
@@ -255,6 +280,14 @@ export class LobbyUI {
           };
         }
       });
+    });
+
+    this.container.querySelector<HTMLInputElement>('#chk-invert-pitch')?.addEventListener('change', (e) => {
+      this.config.invertPitch = (e.target as HTMLInputElement).checked;
+    });
+
+    this.container.querySelector<HTMLSelectElement>('#sel-weather')?.addEventListener('change', (e) => {
+      this.config.weather = (e.target as HTMLSelectElement).value as WeatherPreset;
     });
 
     this.container.querySelector<HTMLSelectElement>('#sel-airframe')?.addEventListener('change', (e) => {

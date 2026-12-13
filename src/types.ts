@@ -5,7 +5,7 @@ export type SeatControlType = 'ai' | 'keyboard' | 'gamepad';
 export interface SeatConfig {
   role: CrewRole;
   control: SeatControlType;
-  gamepadIndex: number; // -1 if not gamepad
+  gamepadIndex: number;
   label: string;
 }
 
@@ -22,6 +22,7 @@ export interface LoadoutConfig {
 }
 
 export type Difficulty = 'cadet' | 'veteran' | 'ace';
+export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
 export interface MissionConfig {
   seats: Record<CrewRole, SeatConfig>;
@@ -31,6 +32,8 @@ export interface MissionConfig {
   rescueCount: number;
   mineCount: number;
   difficulty: Difficulty;
+  weather: WeatherPreset;
+  invertPitch: boolean;
 }
 
 export interface AircraftStats {
@@ -45,28 +48,33 @@ export interface AircraftStats {
   bulletDamage: number;
   bulletSpeed: number;
   splashRadius: number;
+  maxThrust: number;
+  wingArea: number;
+  massKg: number;
 }
 
 export interface PilotInput {
-  pitch: number;    // -1..1 (positive = nose up)
-  roll: number;     // -1..1 (positive = bank right)
-  yaw: number;      // -1..1 (positive = yaw right)
-  throttle: number; // 0..1
-  throttleDelta: number; // -1..1 for keyboard/relative adjustment
+  pitch: number;         // -1..1 (positive = nose up / pull back)
+  roll: number;          // -1..1 (positive = bank right)
+  yaw: number;           // -1..1 (positive = rudder right)
+  throttle: number;      // 0..1
+  throttleDelta: number; // -1..1 for relative adjustment
   useAbsoluteThrottle: boolean;
+  flaps: number;         // 0 (clean), 0.5 (takeoff), 1.0 (landing)
+  trimPitch: number;     // -0.25..0.25 elevator trim
 }
 
 export interface GunnerInput {
-  aimX: number;     // -1..1 screen/turret horizontal
-  aimY: number;     // -1..1 screen/turret vertical
+  aimX: number; // -1..1
+  aimY: number; // -1..1
   fire: boolean;
   altFire: boolean;
 }
 
 export interface OpsInput {
-  interact: boolean; // winch / defuse hold
-  repair: boolean;   // trigger hull/engine patch
-  flare: boolean;    // drop decoy/smoke buoy
+  interact: boolean;
+  repair: boolean;
+  flare: boolean;
 }
 
 export interface ConnectedGamepadInfo {
@@ -87,9 +95,10 @@ export interface ObjectiveMarker {
   x: number;
   y: number;
   z: number;
-  progress: number; // 0..1
+  progress: number;
   completed: boolean;
   distance: number;
+  bearingDeg: number;
   screenX: number;
   screenY: number;
   inFront: boolean;
@@ -117,24 +126,76 @@ export interface IslandInfo {
   peakHeight: number;
 }
 
+export interface WeatherState {
+  preset: WeatherPreset;
+  windX: number;        // m/s
+  windZ: number;        // m/s
+  windSpeedKnots: number;
+  windFromDeg: number;
+  gustStrength: number; // 0..1
+  turbulence: number;   // 0..1
+  cloudCover: number;   // 0.35..0.85
+  rainIntensity: number; // 0..1
+  seaState: number;     // 0.7..1.8 wave height multiplier
+  sunElevation: number; // radians
+  visibilityFog: number;
+}
+
+export interface FlightTelemetry {
+  airspeedMs: number;
+  airspeedKnots: number;
+  verticalSpeedMs: number;
+  altitudeMeters: number;
+  aoaDeg: number;
+  sideslipDeg: number;
+  gForce: number;
+  bankDeg: number;
+  pitchDeg: number;
+  headingDeg: number;
+  flaps: number;
+  trimPitch: number;
+  isStalling: boolean;
+  stallMargin: number; // 0 = stalled, 1 = plenty of margin
+  isOnWater: boolean;
+  isPlaning: boolean;
+  isInverted: boolean;
+  aileronDeflection: number;  // -1..1
+  elevatorDeflection: number; // -1..1
+  rudderDeflection: number;   // -1..1
+}
+
+export interface CockpitRadarBlip {
+  nx: number; // -1..1 ship-relative radar X
+  nz: number; // -1..1 ship-relative radar Z
+  kind: 'rescue' | 'mine' | 'enemy' | 'extract' | 'island';
+  radius?: number;
+}
+
 export type CameraMode = 'chase' | 'fpv';
 
 export interface HudSnapshot {
   fps: number;
   speedKnots: number;
   altitudeMeters: number;
+  verticalSpeedMs: number;
   headingDeg: number;
   throttlePct: number;
+  flaps: number;
+  aoaDeg: number;
+  gForce: number;
   hullRatio: number;
   engineHeat: number;
   isOnWater: boolean;
+  isPlaning: boolean;
   isStalling: boolean;
+  isInverted: boolean;
   invertPitch: boolean;
+  weather: WeatherState;
   cameraMode: CameraMode;
   activeKeyboardRole: CrewRole;
   seats: Record<CrewRole, SeatConfig>;
   opsStatusText: string;
-  opsActionProgress: number; // 0..1
+  opsActionProgress: number;
   opsActionLabel: string;
   repairCooldown: number;
   rescued: number;
@@ -152,53 +213,59 @@ export interface HudSnapshot {
   shipX: number;
   shipZ: number;
   shipHeadingRad: number;
-  reticleX: number; // 0..1 normalized screen
-  reticleY: number; // 0..1 normalized screen
+  reticleX: number;
+  reticleY: number;
   muted: boolean;
 }
 
 export function computeAircraftStats(loadout: LoadoutConfig): AircraftStats {
-  let maxSpeed = 68;
-  let cruiseSpeed = 42;
-  let turnRate = 1.15;
-  let pitchRate = 1.05;
-  let maxHull = 140;
-  let winchSpeed = 0.24;
-  let defuseSpeed = 0.22;
+  let maxSpeed = 76;
+  let cruiseSpeed = 48;
+  let turnRate = 1.25;
+  let pitchRate = 1.15;
+  let maxHull = 145;
+  let winchSpeed = 0.25;
+  let defuseSpeed = 0.23;
   let fireRate = 10;
   let bulletDamage = 14;
-  let bulletSpeed = 240;
+  let bulletSpeed = 250;
   let splashRadius = 0;
+  let maxThrust = 34000; // Newtons (twin Pratt & Whitney R-1830 Twin Wasps scaled for fun+realism)
+  let wingArea = 130;    // m^2 (real PBY Catalina wing area = 130 m^2!)
+  let massKg = 11800;    // kg (loaded Catalina mass)
 
   if (loadout.airframe === 'gunship') {
-    maxHull += 50;
+    maxHull += 55;
     turnRate *= 0.88;
     maxSpeed -= 5;
+    massKg += 1400;
   } else if (loadout.airframe === 'scout') {
-    maxSpeed += 12;
-    turnRate *= 1.2;
-    pitchRate *= 1.18;
+    maxSpeed += 14;
+    turnRate *= 1.24;
+    pitchRate *= 1.22;
     maxHull -= 25;
+    massKg -= 1300;
+    maxThrust += 3500;
   } else {
-    // rescue
-    winchSpeed *= 1.2;
+    winchSpeed *= 1.22;
     maxHull += 15;
   }
 
   if (loadout.turret === 'autocannon') {
     fireRate = 5.5;
     bulletDamage = 28;
-    bulletSpeed = 270;
+    bulletSpeed = 280;
   } else if (loadout.turret === 'flak') {
     fireRate = 2.8;
-    bulletDamage = 38;
-    bulletSpeed = 210;
-    splashRadius = 18;
+    bulletDamage = 40;
+    bulletSpeed = 215;
+    splashRadius = 20;
   }
 
   if (loadout.engines === 'supercharged') {
-    maxSpeed += 10;
-    cruiseSpeed += 6;
+    maxSpeed += 11;
+    cruiseSpeed += 7;
+    maxThrust += 7500;
   }
 
   if (loadout.opsGear === 'fast_winch') {
@@ -221,5 +288,8 @@ export function computeAircraftStats(loadout: LoadoutConfig): AircraftStats {
     bulletDamage,
     bulletSpeed,
     splashRadius,
+    maxThrust,
+    wingArea,
+    massKg,
   };
 }

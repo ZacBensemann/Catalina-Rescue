@@ -7,9 +7,27 @@ import {
   SeatConfig,
 } from '../types';
 
-function applyDeadzone(value: number, dz = 0.1): number {
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function applyDeadzone(value: number, dz = 0.08): number {
   if (Math.abs(value) < dz) return 0;
   return ((Math.abs(value) - dz) / (1 - dz)) * Math.sign(value);
+}
+
+/**
+ * IL-2 Sturmovik style non-linear response curve:
+ * Fine precision around center for gunnery & formation flying, full aerobatic authority at stops.
+ */
+function applyFlightExpo(value: number): number {
+  const a = clamp(Math.abs(value), 0, 1);
+  return Math.sign(value) * (0.45 * a + 0.55 * Math.pow(a, 2.2));
+}
+
+function moveToward(current: number, target: number, maxDelta: number): number {
+  if (Math.abs(target - current) <= maxDelta) return target;
+  return current + Math.sign(target - current) * maxDelta;
 }
 
 function shortenGamepadName(id: string): string {
@@ -25,6 +43,8 @@ function shortenGamepadName(id: string): string {
   return id.split('(')[0].trim().slice(0, 26) || 'USB Gamepad';
 }
 
+const FLAP_STAGES = [0, 0.5, 1.0] as const;
+
 export class InputManager {
   private keys = new Set<string>();
   private mouseNormX = 0; // -1..1
@@ -36,6 +56,20 @@ export class InputManager {
   private onPauseToggle?: () => void;
   private onMuteToggle?: () => void;
   public invertPitch = false;
+
+  // Aircraft secondary flight controls (flaps & elevator trim)
+  private flapStageIndex = 0; // 0 = 0% clean, 1 = 50% takeoff, 2 = 100% landing
+  private trimPitch = 0; // -0.25..0.25
+
+  // Smooth keyboard axis ramp states for weighty IL-2 style keyboard control
+  private kbPitch = 0;
+  private kbRoll = 0;
+  private kbYaw = 0;
+  private lastPilotPollTs = performance.now();
+
+  // Edge detection for gamepad flap buttons
+  private prevGpFlapDown = false;
+  private prevGpFlapUp = false;
 
   constructor(callbacks?: {
     onToggleCamera?: () => void;
@@ -65,10 +99,50 @@ export class InputManager {
     window.removeEventListener('contextmenu', this.handleContextMenu);
   }
 
+  public getFlaps(): number {
+    return FLAP_STAGES[this.flapStageIndex];
+  }
+
+  public setFlaps(value: number): void {
+    if (value >= 0.75) {
+      this.flapStageIndex = 2;
+    } else if (value >= 0.25) {
+      this.flapStageIndex = 1;
+    } else {
+      this.flapStageIndex = 0;
+    }
+  }
+
+  public getTrimPitch(): number {
+    return this.trimPitch;
+  }
+
+  public setTrimPitch(value: number): void {
+    this.trimPitch = clamp(value, -0.25, 0.25);
+  }
+
+  public setInvertPitch(v: boolean): void {
+    this.invertPitch = v;
+  }
+
+  public resetControls(): void {
+    this.flapStageIndex = 0;
+    this.trimPitch = 0;
+    this.kbPitch = 0;
+    this.kbRoll = 0;
+    this.kbYaw = 0;
+  }
+
+  private stepFlaps(delta: number): void {
+    this.flapStageIndex = clamp(this.flapStageIndex + delta, 0, FLAP_STAGES.length - 1);
+  }
+
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const isFirstPress = !this.keys.has(e.code);
     this.keys.add(e.code);
-    if (e.code === 'KeyV') this.onToggleCamera?.();
+
+    if (e.code === 'KeyV' && isFirstPress) this.onToggleCamera?.();
     if (e.code === 'F1') {
       e.preventDefault();
       this.onHotSwapRole?.('pilot');
@@ -81,9 +155,29 @@ export class InputManager {
       e.preventDefault();
       this.onHotSwapRole?.('ops');
     }
-    if (e.code === 'Escape') this.onPauseToggle?.();
-    if (e.code === 'KeyM') this.onMuteToggle?.();
-    if (e.code === 'KeyI') this.invertPitch = !this.invertPitch;
+    if (e.code === 'Escape' && isFirstPress) this.onPauseToggle?.();
+    if (e.code === 'KeyM' && isFirstPress) this.onMuteToggle?.();
+    if (e.code === 'KeyI' && isFirstPress) this.invertPitch = !this.invertPitch;
+
+    // 3-Stage Flaps: [ / ] to step, or 1 / 2 / 3 for 0% / 50% / 100%
+    if (isFirstPress) {
+      if (e.code === 'BracketRight') this.stepFlaps(1);
+      if (e.code === 'BracketLeft') this.stepFlaps(-1);
+      if (e.code === 'Digit1') this.flapStageIndex = 0;
+      if (e.code === 'Digit2') this.flapStageIndex = 1;
+      if (e.code === 'Digit3') this.flapStageIndex = 2;
+
+      // Elevator Trim reset (H) & quick nudge on tap (PageUp/U = nose up, PageDown/J = nose down)
+      if (e.code === 'KeyH') this.trimPitch = 0;
+      if (e.code === 'PageUp' || e.code === 'KeyU') {
+        e.preventDefault();
+        this.trimPitch = clamp(this.trimPitch + 0.015, -0.25, 0.25);
+      }
+      if (e.code === 'PageDown' || e.code === 'KeyJ') {
+        e.preventDefault();
+        this.trimPitch = clamp(this.trimPitch - 0.015, -0.25, 0.25);
+      }
+    }
   };
 
   private handleKeyUp = (e: KeyboardEvent): void => {
@@ -148,49 +242,126 @@ export class InputManager {
     return pads[idx] ?? null;
   }
 
-  private findThrottleQuadrantAxis(): number | null {
-    // If a separate Honeycomb Bravo Throttle Quadrant is plugged in, read its first lever axis automatically!
+  private findThrottleQuadrant(): Gamepad | null {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
       const lower = gp.id.toLowerCase();
       if (lower.includes('bravo') || lower.includes('throttle')) {
-        if (gp.axes.length > 0) {
-          // Typically -1 is full forward or +1 is full forward; normalize 1..-1 -> 0..1
-          return Math.max(0, Math.min(1, (1 - gp.axes[0]) * 0.5));
-        }
+        return gp;
       }
     }
     return null;
   }
 
+  private findThrottleQuadrantAxis(): number | null {
+    const bravo = this.findThrottleQuadrant();
+    if (bravo && bravo.axes.length > 0) {
+      // Typically -1 is full forward or +1 is full aft; normalize 1..-1 -> 0..1
+      return clamp((1 - bravo.axes[0]) * 0.5, 0, 1);
+    }
+    return null;
+  }
+
+  private updateContinuousTrim(dt: number, extraTrimDir = 0): void {
+    let trimDir = extraTrimDir;
+    if (this.keys.has('PageUp') || this.keys.has('KeyU')) trimDir += 1;
+    if (this.keys.has('PageDown') || this.keys.has('KeyJ')) trimDir -= 1;
+    if (trimDir !== 0) {
+      this.trimPitch = clamp(this.trimPitch + trimDir * dt * 0.16, -0.25, 0.25);
+    }
+  }
+
   public getPilotInput(seat: SeatConfig, isActiveKeyboardRole: boolean): PilotInput | null {
     if (seat.control === 'ai') return null;
+
+    const now = performance.now();
+    const dt = clamp((now - this.lastPilotPollTs) / 1000, 0.001, 0.05);
+    this.lastPilotPollTs = now;
 
     if (seat.control === 'gamepad') {
       const gp = this.getGamepadByIndex(seat.gamepadIndex);
       if (!gp) {
-        return { pitch: 0, roll: 0, yaw: 0, throttle: 0.6, throttleDelta: 0, useAbsoluteThrottle: false };
+        this.updateContinuousTrim(dt);
+        return {
+          pitch: 0,
+          roll: 0,
+          yaw: 0,
+          throttle: 0.6,
+          throttleDelta: 0,
+          useAbsoluteThrottle: false,
+          flaps: this.getFlaps(),
+          trimPitch: this.trimPitch,
+        };
       }
 
-      const roll = applyDeadzone(gp.axes[0] ?? 0, 0.08);
-      // Pulling yoke/stick back (+1 on standard gamepad Y) pitches nose UP (invertable with I)
+      const lower = gp.id.toLowerCase();
+      const isXboxStyle = lower.includes('xbox') || lower.includes('xinput') || gp.mapping === 'standard';
+      const isAlphaYoke = lower.includes('alpha') || lower.includes('yoke');
+
+      // Apply deadzone + IL-2 Sturmovik non-linear expo curve on primary flight axes
+      const roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.06));
+      // Pulling yoke/stick back (+1 on standard gamepad Y) pitches nose UP (invertible with I)
       const pitchSign = this.invertPitch ? -1 : 1;
-      const pitch = applyDeadzone(gp.axes[1] ?? 0, 0.08) * pitchSign;
-      // Rudder / yaw on axis 2 or bumpers
-      let yaw = applyDeadzone(gp.axes[2] ?? 0, 0.14);
-      if (gp.buttons[4]?.pressed) yaw -= 0.7;
-      if (gp.buttons[5]?.pressed) yaw += 0.7;
+      const pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.06)) * pitchSign;
+
+      // Rudder / yaw on twist axis 2 or shoulder bumpers (with expo on analog axis)
+      let yaw = applyFlightExpo(applyDeadzone(gp.axes[2] ?? 0, 0.12));
+      if (gp.buttons[4]?.pressed) yaw -= 0.72;
+      if (gp.buttons[5]?.pressed) yaw += 0.72;
+      yaw = clamp(yaw, -1, 1);
+
+      // Gamepad / Yoke / Bravo trim & flap controls
+      let gpTrimDir = 0;
+      let gpFlapDown = false;
+      let gpFlapUp = false;
+
+      if (isXboxStyle) {
+        // D-pad Up/Down = Trim, D-pad Right/Left = Flaps extend/retract
+        if (gp.buttons[12]?.pressed) gpTrimDir += 1;
+        if (gp.buttons[13]?.pressed) gpTrimDir -= 1;
+        gpFlapDown = Boolean(gp.buttons[15]?.pressed);
+        gpFlapUp = Boolean(gp.buttons[14]?.pressed);
+      } else if (isAlphaYoke) {
+        // Honeycomb Alpha left-handle vertical trim rockers (buttons 4/5 or 6/7)
+        if (gp.buttons[6]?.pressed) gpTrimDir -= 1;
+        if (gp.buttons[7]?.pressed) gpTrimDir += 1;
+      }
+
+      // Check Honeycomb Bravo flap toggle switch & trim wheel if connected
+      const bravo = this.findThrottleQuadrant();
+      if (bravo) {
+        if (bravo.buttons[14]?.pressed) gpFlapDown = true;
+        if (bravo.buttons[15]?.pressed) gpFlapUp = true;
+        if (bravo.buttons[21]?.pressed) gpTrimDir += 1;
+        if (bravo.buttons[22]?.pressed) gpTrimDir -= 1;
+      }
+
+      if (gpFlapDown && !this.prevGpFlapDown) this.stepFlaps(1);
+      if (gpFlapUp && !this.prevGpFlapUp) this.stepFlaps(-1);
+      this.prevGpFlapDown = gpFlapDown;
+      this.prevGpFlapUp = gpFlapUp;
+
+      this.updateContinuousTrim(dt, gpTrimDir);
+
+      const flaps = this.getFlaps();
+      const trimPitch = this.trimPitch;
 
       const bravoThrottle = this.findThrottleQuadrantAxis();
       if (bravoThrottle !== null) {
-        return { pitch, roll, yaw, throttle: bravoThrottle, throttleDelta: 0, useAbsoluteThrottle: true };
+        return {
+          pitch,
+          roll,
+          yaw,
+          throttle: bravoThrottle,
+          throttleDelta: 0,
+          useAbsoluteThrottle: true,
+          flaps,
+          trimPitch,
+        };
       }
 
-      // Check flight stick throttle axis (axis 3 on many sticks) vs Xbox triggers (buttons 6 & 7)
-      const lower = gp.id.toLowerCase();
-      const isXboxStyle = lower.includes('xbox') || lower.includes('xinput') || gp.mapping === 'standard';
       if (isXboxStyle) {
         const rt = gp.buttons[7]?.value ?? 0;
         const lt = gp.buttons[6]?.value ?? 0;
@@ -201,14 +372,25 @@ export class InputManager {
           throttle: 0.6,
           throttleDelta: rt - lt,
           useAbsoluteThrottle: false,
+          flaps,
+          trimPitch,
         };
       }
 
-      // Flight stick / yoke with built-in throttle slider on axis 2 or 3
+      // Flight stick with built-in throttle slider on axis 3 (or axis 2 if no twist rudder)
       const sliderAxis = gp.axes.length > 3 ? gp.axes[3] : gp.axes.length > 2 ? gp.axes[2] : null;
-      if (sliderAxis !== null && !lower.includes('alpha')) {
-        const throttle = Math.max(0, Math.min(1, (1 - sliderAxis) * 0.5));
-        return { pitch, roll, yaw: 0, throttle, throttleDelta: 0, useAbsoluteThrottle: true };
+      if (sliderAxis !== null && !isAlphaYoke) {
+        const throttle = clamp((1 - sliderAxis) * 0.5, 0, 1);
+        return {
+          pitch,
+          roll,
+          yaw: gp.axes.length > 3 ? yaw : 0,
+          throttle,
+          throttleDelta: 0,
+          useAbsoluteThrottle: true,
+          flaps,
+          trimPitch,
+        };
       }
 
       // Honeycomb Alpha Yoke without Bravo: use yoke buttons or keyboard Shift/Ctrl for throttle
@@ -216,28 +398,57 @@ export class InputManager {
       if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || gp.buttons[0]?.pressed) throttleDelta += 1;
       if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || gp.buttons[1]?.pressed) throttleDelta -= 1;
 
-      return { pitch, roll, yaw, throttle: 0.65, throttleDelta, useAbsoluteThrottle: false };
+      return {
+        pitch,
+        roll,
+        yaw,
+        throttle: 0.65,
+        throttleDelta,
+        useAbsoluteThrottle: false,
+        flaps,
+        trimPitch,
+      };
     }
 
-    // Keyboard control (works always if seat is keyboard, plus arrow keys even when another seat shares keyboard)
-    let pitch = 0;
-    let roll = 0;
-    let yaw = 0;
+    // Keyboard control with IL-2 style smooth ramp-in / ramp-out so flight feels weighty & precise
+    let rawPitch = 0;
+    let rawRoll = 0;
+    let rawYaw = 0;
     let throttleDelta = 0;
 
     if (isActiveKeyboardRole || seat.control === 'keyboard') {
       const pitchSign = this.invertPitch ? -1 : 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) pitch += 1 * pitchSign;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) pitch -= 1 * pitchSign;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) roll += 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) roll -= 1;
-      if (this.keys.has('KeyE')) yaw += 0.85;
-      if (this.keys.has('KeyQ')) yaw -= 0.85;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) rawPitch += 1 * pitchSign;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) rawPitch -= 1 * pitchSign;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) rawRoll += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) rawRoll -= 1;
+      if (this.keys.has('KeyE')) rawYaw += 0.9;
+      if (this.keys.has('KeyQ')) rawYaw -= 0.9;
       if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('Equal')) throttleDelta += 1;
       if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('Minus')) throttleDelta -= 1;
     }
 
-    return { pitch, roll, yaw, throttle: 0.65, throttleDelta, useAbsoluteThrottle: false };
+    this.updateContinuousTrim(dt);
+
+    // Smooth axis ramp-in (~0.18s to full throw) and brisk self-centering (~0.12s back to neutral)
+    const pitchRate = rawPitch !== 0 ? 5.6 : 8.0;
+    const rollRate = rawRoll !== 0 ? 5.8 : 8.5;
+    const yawRate = rawYaw !== 0 ? 5.2 : 7.5;
+
+    this.kbPitch = moveToward(this.kbPitch, rawPitch, dt * pitchRate);
+    this.kbRoll = moveToward(this.kbRoll, rawRoll, dt * rollRate);
+    this.kbYaw = moveToward(this.kbYaw, rawYaw, dt * yawRate);
+
+    return {
+      pitch: this.kbPitch,
+      roll: this.kbRoll,
+      yaw: this.kbYaw,
+      throttle: 0.65,
+      throttleDelta,
+      useAbsoluteThrottle: false,
+      flaps: this.getFlaps(),
+      trimPitch: this.trimPitch,
+    };
   }
 
   public getGunnerInput(seat: SeatConfig): GunnerInput | null {
