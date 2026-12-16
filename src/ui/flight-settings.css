@@ -1,7 +1,6 @@
 ﻿#hud-root {
   zoom: var(--flight-scale, 1);
-  width: calc(100vw / var(--flight-scale, 1));
-  height: calc(100vh / var(--flight-scale, 1));
+  /* Absolute inset fills the visible frame, including when HUD zoom changes. */
 }
 
 #flight-settings-open, #flight-settings, #flight-settings button {

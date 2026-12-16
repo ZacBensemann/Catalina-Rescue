@@ -1,3 +1,4 @@
+import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
@@ -138,7 +139,7 @@ export class GameEngine {
 
   private resizeTargets() {
     this.renderer.setPixelRatio(this.budget.ratio);
-    this.postFX.setSize(window.innerWidth, window.innerHeight);
+    this.postFX.setSize(viewport.width, viewport.height);
   }
   private lastFrameTs = 0;
   private onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
@@ -159,7 +160,7 @@ export class GameEngine {
     this.budget=new FrameBudget(Math.min(window.devicePixelRatio,Number(graphics.detail)));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.budget.ratio);
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(viewport.width, viewport.height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -167,7 +168,7 @@ export class GameEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.22, 4600);
+    this.camera = new THREE.PerspectiveCamera(64, viewport.width / viewport.height, 0.22, 4600);
     this.envTexture = this.buildTropicalEnvironment();
     this.scene.environment = this.envTexture;
     this.scene.environmentIntensity = 0.88;
@@ -194,7 +195,7 @@ export class GameEngine {
       const value=msg.data?.index;
       if(typeof value==='number' && Number.isInteger(value) && landmarks[value]) this.destination=value;
     });
-    window.addEventListener('resize', this.handleResize);
+    watchViewport(this.handleResize);
     window.addEventListener('gamepadconnected',()=>this.refreshTouch());
     window.addEventListener('gamepaddisconnected',()=>this.refreshTouch());
     matchMedia('(pointer:coarse)').addEventListener('change',()=>this.refreshTouch());
@@ -249,10 +250,10 @@ export class GameEngine {
   }
 
   private handleResize = (): void => {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.aspect = viewport.width / viewport.height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.postFX.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(viewport.width, viewport.height);
+    this.postFX.setSize(viewport.width, viewport.height);
   };
 
   public startMission(config: MissionConfig): void {

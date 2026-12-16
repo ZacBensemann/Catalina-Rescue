@@ -1,3 +1,4 @@
+import {viewport} from '../ui/Viewport';
 import {pads as availablePads,isStandard,standardPad,type PilotMode} from './Devices';
 import {
   ConnectedGamepadInfo,
@@ -357,10 +358,10 @@ export class InputManager {
   };
 
   private handleMouseMove = (e: MouseEvent): void => {
-    const w = window.innerWidth || 1;
-    const h = window.innerHeight || 1;
-    this.mouseNormX = (e.clientX / w) * 2 - 1;
-    this.mouseNormY = -((e.clientY / h) * 2 - 1);
+    const w = viewport.width || 1;
+    const h = viewport.height || 1;
+    this.mouseNormX = ((e.clientX-viewport.left) / w) * 2 - 1;
+    this.mouseNormY = -(((e.clientY-viewport.top) / h) * 2 - 1);
   };
 
   private handleMouseDown = (e: MouseEvent): void => {

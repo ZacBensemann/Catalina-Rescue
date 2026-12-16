@@ -41,3 +41,31 @@ html.touch-flight #hud-root.fpv-mode #run-guide{top:auto;left:50%;bottom:14px;tr
   html.touch-flight #hud-root .hud-bottom-left{zoom:1;bottom:calc(164px + env(safe-area-inset-bottom));width:min(94vw,300px)}
   html.touch-flight #hud-root:not(.fpv-mode) #run-guide{bottom:calc(240px + env(safe-area-inset-bottom))}
 }
+/* Leave a full row for both thumbs when the URL bar is extended. */
+html.touch-flight .short-screen #hud-root {
+  zoom:min(1, var(--flight-scale, 1));
+  .hud-actions { top:5px; right:8px; gap:4px }
+  .hud-btn { min-height:36px; padding:4px 7px }
+  .hud-brand { top:8px; left:10px }
+  .brand-wordmark, .hud-fpv-crew-strip { display:none }
+  .brand-meta {flex-direction:column;align-items:flex-start;gap:2px;max-width:28vw;padding:3px 6px;border-radius:4px;background:#031c2da8;font-size:10px}
+  .meta-sep {display:none}
+  .hud-compass-wrap { top:6px; width:clamp(110px, 100vw - 600px, 290px) }
+  .compass-tape-mask {display:flex;justify-content:center;width:100%;overflow:hidden}
+  #hud-compass-canvas {flex:none}
+  .flight-map:not(.expanded) { width:118px; top:46px; transform:none }
+  .flight-map:not(.expanded) canvas {aspect-ratio:2.1}
+  .flight-map-bar {padding:3px;gap:2px}
+  .flight-map-bar span:first-child {display:none}
+  .flight-map-bar span:nth-child(2){margin-left:0;white-space:nowrap;font-size:9px}
+  #touch-stick { width:106px; height:106px }
+  #touch-power, #touch-stick { bottom:max(9px, env(safe-area-inset-bottom)) }
+  #touch-flaps { bottom:calc(max(9px, env(safe-area-inset-bottom)) + 102px) }
+}
+@media(max-width:690px){
+  html.touch-flight .short-screen #hud-root .hud-compass-wrap {display:none}
+}
+@media(max-height:300px){
+  html.touch-flight .short-screen #hud-root .flight-map:not(.expanded) {width:110px}
+  html.touch-flight .short-screen #hud-root .flight-map:not(.expanded) canvas {aspect-ratio:2.2}
+}
