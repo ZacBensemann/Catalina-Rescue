@@ -52,6 +52,9 @@
 
 ## Flight and environment verification
 
+- [x] ~~Keep flight controls inside the visible screen when mobile browser bars expand or collapse~~ *(Completed 2026-12-17 by Codex — `fac4409`)*
+- [ ] Check Android Brave on hardware with browser and navigation bars visible, then collapsed. Compare both orientations with the viewport.py regression screenshots.
+
 - [x] ~~Automatic Xbox pilot selection, live controller hints and manual input overrides~~ *(Completed 2026-12-17 by Codex — `95dd916`)*
 - [x] ~~Mobile flaps, saved views, in-flight settings and portrait framing~~ *(Completed 2026-12-17 by Codex — `95dd916`)*
 - [ ] Confirm physical Xbox pairing and reconnect on Android, iOS and Windows, including crew stations and browser permission prompts.

@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `fac4409` · Mobile browser bars
+
+- Aligned the camera, HUD and rendering area to the visual viewport, including offset and rotation changes. Short touch landscape layouts cap HUD zoom at 100% to keep controls visible. See [Game design](GAME_DESIGN.md).
+- Changed index.html, src/style.css, src/game/GameEngine.ts, src/input/{InputManager.ts,touch-pilot.css}, src/ui/{Viewport.ts,FlightSettings.ts,flight-settings.css} and tests/viewport.py.
+- Production build and 65 Node tests passed. Edge passed viewport.py, controls.py and mobile.py. Six simulated viewport states covered visible bars, collapsed bars, offsets, rotation, HUD scaling and a left map. Physical Android Brave remains unverified.
+
 ### Codex · `95dd916` · Controller detection and portrait views
 
 - Saved pilot and camera choices, automatic Xbox input, live settings, disconnection fallback, crew gamepad support and mobile flap control. Portrait cameras and HUD now preserve wing clearance and readable instrumentation. See [Game design](GAME_DESIGN.md).

@@ -362,6 +362,8 @@
 
 ## Game Feel
 
+- [x] ~~Browser-aware touch layout~~ *(Implemented 2026-12-17 by Codex — `fac4409`: visible viewport dimensions drive HUD, camera, renderer and pointer coordinates, with compact controls in short landscape windows)*
+
 - [x] ~~Automatic controller handoff~~ *(Implemented 2026-12-17 by Codex — `95dd916`: standard gamepad selection with manual overrides and touch fallback)*
 
 - [x] ~~Cooperative formation flight~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: interpolated aircraft, cyan chart markers and shared encounter state)*
