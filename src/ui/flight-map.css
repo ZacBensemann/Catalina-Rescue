@@ -1,0 +1,53 @@
+.with-flight-map .radar-bezel { display: none; }
+.with-flight-map .crew-card { margin-right: 0; border-radius: 8px; border-right: 1px solid #9ad4e047; }
+.flight-map {
+  position: absolute;
+  top: 47%;
+  left: 20px;
+  transform: translateY(-50%);
+  width: clamp(180px, 16vw, 244px);
+  border: 1px solid #acd8dd59;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 5px 22px #00121f47;
+  background: #071e2beb;
+  pointer-events: auto;
+  color: #fff8e7;
+}
+.flight-map.expanded { width: min(36vw, 52vh, 460px); }
+html[data-map-side=right] .flight-map { left: auto; right: 20px; }
+html[data-map-side=off] .flight-map, .flight-map[hidden] { display: none; }
+.flight-map canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.27;
+  opacity: .92;
+}
+.flight-map-bar { display: flex; align-items: center; padding: 3px 4px 3px 9px; gap: 3px; }
+.flight-map-bar span { font: 700 10px 'Segoe UI',sans-serif; letter-spacing: .06em; }
+.flight-map-bar span:nth-child(2) { color: #b6cfd2; margin-right: auto; margin-left: 4px; font-weight: 500; }
+.flight-map-bar button {
+  background: #c0eafa15;
+  color: #fdfcf4;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 0;
+  font: 600 16px/1 'Segoe UI',sans-serif;
+  cursor: pointer;
+}
+.flight-map-bar button:hover { background: #c0eafa38; }
+.flight-map-bar button:disabled { opacity: .4; }
+@media (max-width: 760px), (max-height: 610px) {
+  .flight-map { width: 137px; left: 10px; top: 44%; }
+  .flight-map.expanded { width: min(46vw, 42vh); }
+  html[data-map-side=right] .flight-map { right: 10px; }
+  .flight-map-bar span:first-child { display: none; }
+  .flight-map-bar { padding-left: 4px; gap: 2px; }
+}
+@media (max-height: 465px) {
+  .flight-map { top: 40%; width: 129px; }
+  .flight-map:not(.expanded) canvas { aspect-ratio: 1.9; }
+}

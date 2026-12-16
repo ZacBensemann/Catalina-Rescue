@@ -7,9 +7,9 @@ import * as THREE from 'three';
  *   aircraft local -Z = forward / nose, +X = starboard (right), +Y = up.
  */
 
-export type ExtendedCameraMode = 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
+export type ExtendedCameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
-const MODE_ORDER: ExtendedCameraMode[] = ['chase', 'fpv', 'blister_gunner', 'winch_cam'];
+const MODE_ORDER: ExtendedCameraMode[] = ['chase', 'fpv', 'blister_gunner', 'winch_cam', 'locked'];
 
 /** Per-frame data the rig needs from the game. Only position/quaternion/speed are required. */
 export interface CameraUpdateContext {
@@ -73,6 +73,8 @@ function damp(current: number, target: number, rate: number, dt: number): number
 }
 
 export class CameraRig {
+  public eye?: THREE.Vector3;
+  public compact = false;
   private mode: ExtendedCameraMode = 'chase';
 
   // --- shake / kick state ---
@@ -146,9 +148,12 @@ export class CameraRig {
 
   public setMode(mode: ExtendedCameraMode): void {
     if (mode === this.mode) return;
+    const external = (m: ExtendedCameraMode) => m === 'locked' || m === 'chase';
+    const canBlend = external(this.mode) && external(mode);
     this.mode = mode;
+    this.blend = 1;
     // Start a smooth cinematic transition from the last rendered pose
-    if (this.hasLastPose) {
+    if (canBlend && this.hasLastPose) {
       this.fromPos.copy(this.lastPos);
       this.fromQuat.copy(this.lastQuat);
       this.fromFov = this.lastFov;
@@ -236,6 +241,13 @@ export class CameraRig {
     // ---- Compute target pose for the active mode
     let fov = 60;
     switch (this.mode) {
+      case 'locked': {
+        const distance = this.compact ? 13 : 27;
+        this._targetPos.set(0, distance * 0.31, distance).applyQuaternion(ctx.quaternion).add(ctx.position);
+        this._targetQuat.copy(ctx.quaternion).multiply(this._q1.setFromAxisAngle(this._v1.set(1,0,0), -0.20));
+        fov = 60;
+        break;
+      }
       case 'chase':
         fov = this.computeChase(dt, ctx, bank, pitch, skim);
         break;
@@ -270,7 +282,7 @@ export class CameraRig {
     const shake = traumaTotal * traumaTotal;
     const fpvLike = this.mode === 'fpv' || this.mode === 'blister_gunner';
     const angMax = fpvLike ? 0.045 : 0.03;
-    const posMax = fpvLike ? 0.07 : 0.55;
+    const posMax = fpvLike ? 0.018 : this.mode === 'locked' ? 0 : 0.55;
     const t = this.shakeTime * (stallBuffet > 0.2 ? 38 : 24);
     if (shake > 1e-5) {
       this._e.set(
@@ -288,7 +300,7 @@ export class CameraRig {
     }
 
     // Recoil: nose-up kick + pull-back along view axis
-    if (Math.abs(this.recoil) > 1e-4) {
+    if (this.mode !== 'blister_gunner' && Math.abs(this.recoil) > 1e-4) {
       this._e.set(this.recoil * 0.012, 0, 0);
       this._q1.setFromEuler(this._e);
       this._targetQuat.multiply(this._q1);
@@ -337,12 +349,11 @@ export class CameraRig {
     this.chaseBank = damp(this.chaseBank, bank, 2.4, dt);
     const lateralTarget = -Math.sin(this.chaseBank) * 4.2 - nose.dot(right) * 5;
     this.chaseLateral = damp(this.chaseLateral, lateralTarget, 2.6, dt);
-    const back = 24.8 + THREE.MathUtils.clamp((ctx.speed / (ctx.maxSpeed ?? 76)) * 2.5, 0, 3);
-    this.chaseRel.copy(axis).multiplyScalar(-back).addScaledVector(up, 9.4).addScaledVector(right, this.chaseLateral - 5.6);
+    const back = this.compact ? 13 : 24.8 + THREE.MathUtils.clamp((ctx.speed / (ctx.maxSpeed ?? 76)) * 2.5, 0, 3);
+    this.chaseRel.copy(axis).multiplyScalar(-back).addScaledVector(up, this.compact ? 4.3 : 9.4);
     const pos = this._targetPos.copy(ctx.position).add(this.chaseRel);
     pos.y = Math.max(pos.y, 2.6);
-    this.lookTarget.copy(ctx.position).addScaledVector(axis, 40).addScaledVector(up, -1.6)
-      .addScaledVector(right, this.chaseLateral * 0.55 + 13);
+    this.lookTarget.copy(ctx.position).addScaledVector(axis, this.compact ? 19 : 40).addScaledVector(up, -1.6);
 
     // Water-skim splash vibration (positional, fine & fast)
     if (skim > 0.01 || ctx.isOnWater) {
@@ -394,7 +405,8 @@ export class CameraRig {
     this.freePitch = damp(this.freePitch, fly * 0.85, 7, dt);
 
     // Eye point in aircraft local space
-    this._v1.set(-0.255, 1.78 + this.headSag + this.jolt * 0.06, -4.045);
+    if (this.eye) this._v1.copy(this.eye);
+    else this._v1.set(-0.255, 1.78 + this.headSag + this.jolt * 0.06, -4.045);
     // Slight forward lean under positive G pull-up is implied by pitch; add small lateral head sway on turns
     this._v1.x += THREE.MathUtils.clamp(bank, -1, 1) * 0.04;
     this._v1.applyQuaternion(ctx.quaternion);
@@ -430,7 +442,7 @@ export class CameraRig {
 
     // Blister gun-sight position looking cleanly out past the starboard waist bubble & spinning wing prop
     const bulge = 0.14;
-    this._v2.set(1.88 * side + dir.x * bulge, 0.68 + dir.y * bulge, 2.75 + dir.z * bulge);
+    this._v2.set(2.55 * side + dir.x * bulge, 0.68 + dir.y * bulge, 2.75 + dir.z * bulge);
 
     // Orientation in local space
     this._m.lookAt(this._v3.set(0, 0, 0), dir, this._up);

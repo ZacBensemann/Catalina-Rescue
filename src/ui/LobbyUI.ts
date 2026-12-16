@@ -148,9 +148,14 @@ export class LobbyUI {
         <div class="dispatch-copy">
           <div class="resume-note">Flight paused &nbsp; / &nbsp; Esc to resume</div><div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
-          <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button></nav>
+          <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
           <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
+          <div id="nz-options" hidden>
+            <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="catalina">PBY Catalina</option></select></label>
+            <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option></select></label>
+            <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
+          </div>
           <button id="btn-run">Fly rescue run &nbsp; →</button>
           <button id="btn-custom">Custom mission</button>
           <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
@@ -389,6 +394,7 @@ export class LobbyUI {
     choices.forEach(button => button.onclick = () => {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
+      this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
         ? ['03  /  Open Pacific', 'No timer, no hostiles. Start at 320 m with manual controls. Roll with A / D, loop with S and turn with Q / E. Watch your speed and stall warning.', 'Start free flight']
@@ -396,6 +402,8 @@ export class LobbyUI {
         ? ['02  /  Island Fury', 'Three fighters over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear all three to win.', 'Fly dogfight']
         : mode === 'circuit'
         ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Full manual flight controls (press B or Btn 5 for optional assist).', 'Race the circuit']
+        : mode === 'tasman'
+        ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
@@ -406,6 +414,15 @@ export class LobbyUI {
         cfg.seats.pilot = stick
           ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
           : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };
+      }
+      if (!this.container.querySelector<HTMLElement>('#nz-options')!.hidden) {
+        const model=this.container.querySelector<HTMLSelectElement>('#nz-plane')!.value as MissionConfig['model'];
+        const spawn=this.container.querySelector<HTMLSelectElement>('#nz-start')!.value;
+        const airSpawn=spawn==='abel' || spawn==='mapua' ? spawn : undefined;
+        const start=spawn==='cold' || spawn==='runway' ? spawn : 'air';
+        this.onLaunch({...cfg,region:'tasman',model,start,airSpawn,sortie:'free',weather:'golden_clear',
+          enemyFighters:0,enemyGunboats:0,rescueCount:0,mineCount:0});
+        return;
       }
       if (sortie) {
         if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};

@@ -1,0 +1,106 @@
+import { MissionConfig } from './types';
+import { GameEngine } from './game/GameEngine';
+import { LobbyUI } from './ui/LobbyUI';
+import { HudUI } from './ui/HudUI';
+
+import { loadTerrain } from './world/Tasman';
+import type { CrewLink } from './ui/CrewLink';
+import { FlightMap } from './ui/FlightMap';
+import { FlightSettings } from './ui/FlightSettings';
+
+export function startGame(crew: CrewLink) {
+  const defaultConfig: MissionConfig = {
+    seats: {
+      pilot: { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' },
+      gunner: { role: 'gunner', control: 'keyboard', gamepadIndex: -1, label: 'MOUSE' },
+      ops: { role: 'ops', control: 'ai', gamepadIndex: -1, label: 'AI' },
+    },
+    loadout: {
+      airframe: 'rescue',
+      turret: 'fifty_cal',
+      engines: 'standard',
+      opsGear: 'fast_winch',
+    },
+    enemyFighters: 3,
+    enemyGunboats: 1,
+    rescueCount: 2,
+    mineCount: 2,
+    difficulty: 'veteran',
+    weather: 'golden_clear',
+    invertPitch: false,
+  };
+
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+  const lobbyRoot = document.getElementById('lobby-root') as HTMLElement;
+  const hudRoot = document.getElementById('hud-root') as HTMLElement;
+
+  let lastConfig = structuredClone(defaultConfig);
+
+  const hud = new HudUI(hudRoot, {
+    onToggleCam: () => engine.toggleCameraMode(),
+    onOpenLobby: () => {
+      engine.setPaused(true);
+      hud.hide();
+      lobby.show(engine.canResume());
+    },
+    onToggleMute: () => engine.toggleMute(),
+    onRestart: () => {
+      engine.startMission({...lastConfig,conditions:settings.conditions});
+    },
+  });
+
+  const flightMap = new FlightMap(hudRoot);
+  const settings = new FlightSettings(c=>engine.setConditions(c));
+  const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
+    if(cfg.region==='tasman'){
+      const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
+      button.disabled=true;button.textContent='Loading Tasman...';
+      try {await loadTerrain();}
+      catch {button.textContent='Retry terrain download';button.disabled=false;return;}
+      button.disabled=false;button.textContent='Fly NZMK';
+    }
+    cfg.conditions=settings.conditions;
+    if(cfg.conditions)cfg.weather=cfg.conditions.weather;
+    lastConfig = cfg;
+    lobby.hide();
+    hud.show();
+    engine.startMission(cfg);
+  });
+
+  const engine = new GameEngine(canvas, {
+    onHudUpdate: (snap, islands) => {
+      hud.update(snap,islands);
+      flightMap.update(snap,islands,engine.chart);
+      crew.update(snap);
+    },
+    onGamepadPoll: (pads) => lobby.updateGamepads(pads),
+    onPauseRequest: () => {
+      if (!engine.canResume()) return;
+      if (lobby.isVisible()) {
+        lobby.hide();
+        hud.show();
+        engine.setPaused(false);
+      } else {
+        engine.setPaused(true);
+        hud.hide();
+        lobby.show(true);
+      }
+    },
+  });
+
+  hud.hide();
+  lobby.show();
+
+  let resumeAfterSettings=false;
+  window.addEventListener('settings-open',()=>{
+    resumeAfterSettings=engine.canResume() && !engine.isPaused;
+    if(resumeAfterSettings)engine.setPaused(true);
+  });
+  window.addEventListener('settings-close',()=>{
+    if(resumeAfterSettings)engine.setPaused(false);
+    resumeAfterSettings=false;
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.code==='KeyO' && !e.repeat && !document.querySelector('dialog[open]'))settings.open();
+  });
+}

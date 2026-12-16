@@ -19,7 +19,10 @@ import { CatalinaAircraft } from '../entities/Catalina';
 import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
-import { FlightDynamics } from '../physics/FlightDynamics';
+import { Tasman, landmarks, course, strip, runwayPosition } from '../world/Tasman';
+import { LandPlane } from '../entities/LandPlane';
+import type { Conditions } from '../types';
+import { FlightDynamics, landStats } from '../physics/FlightDynamics';
 import { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import { RescueWinchSystem } from '../mechanics/RescueWinchSystem';
 import { SeaMineDefusal } from '../mechanics/SeaMineDefusal';
@@ -30,6 +33,16 @@ import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
 export class GameEngine {
+  private tasman?: Tasman;
+  private landPlane?: LandPlane;
+  private destination=0;
+  private parkingBrake=false;
+  private braking=false;
+  private hasFlown=false;
+  private landing='';
+  get chart(){return this.tasman?.chart;}
+  setConditions(conditions:Conditions){if(this.config)this.config.conditions=conditions;this.weatherSystem?.setConditions(conditions);}
+  get isPaused(){return this.paused;}
   private renderer: THREE.WebGLRenderer;
   private postFX: PostFX;
   private scene: THREE.Scene;
@@ -118,7 +131,23 @@ export class GameEngine {
       onMuteToggle: () => this.toggleMute(),
     });
 
+    multiplayer.on('gameEvent',msg=>{
+      if (!multiplayer.isHost || !this.tasman || msg.kind!=='waypoint' || !msg.from) return;
+      const seats=multiplayer.room?.seats;
+      if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
+      const value=msg.data?.index;
+      if(typeof value==='number' && Number.isInteger(value) && landmarks[value]) this.destination=value;
+    });
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', e => {
+      if(!this.tasman || this.paused || !this.canResume() || e.repeat) return;
+      if(e.code==='KeyT') this.destination=(this.destination+1)%landmarks.length;
+      if(e.code==='KeyK') this.flight.engineRunning = !this.flight.engineRunning;
+      if(e.code==='KeyP') this.parkingBrake=!this.parkingBrake;
+      if(e.code==='KeyX') this.braking=true;
+    });
+    window.addEventListener('keyup', e=>{if(e.code==='KeyX')this.braking=false;});
+    window.addEventListener('blur',()=>this.braking=false);
 
     this.lastFrameTs = performance.now();
     this.loop(this.lastFrameTs);
@@ -191,8 +220,17 @@ export class GameEngine {
     resources.forEach(resource => resource.dispose());
     this.scene.clear();
 
-    this.weatherSystem = new WeatherSystem(this.config.weather ?? 'golden_clear');
-    this.world = new PacificWorld(this.scene);
+    this.weatherSystem = new WeatherSystem(this.config.weather ?? 'golden_clear', config.conditions);
+    const nz = config.region === 'tasman';
+    this.camera.far = nz ? 50000 : 4600;
+    this.camera.near = nz ? 0.12 : 0.22;
+    this.camera.updateProjectionMatrix();
+    this.scene.environmentIntensity=0.88;
+    this.world = new PacificWorld(this.scene,nz);
+    this.tasman = nz ? new Tasman(this.scene) : undefined;
+    this.landPlane = undefined;
+    this.cameraRig.eye=undefined;
+    this.cameraRig.compact=false;
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
     if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
     this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats);
@@ -211,7 +249,26 @@ export class GameEngine {
 
     this.impactReason = '';
     this.circuit = undefined;
-    if (config.sortie === 'circuit') {
+    if (nz) {
+      const model=config.model ?? 'cessna', start=config.start ?? 'runway';
+      this.stats=landStats(model,this.stats);
+      const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
+      const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
+        : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
+      this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course);
+      this.destination=0;
+      this.parkingBrake=start==='cold';
+      this.braking=false;
+      this.landing='';
+      this.hasFlown=start==='air';
+      if(start!=='air') this.input.setFlaps(0.5);
+      if(model!=='catalina'){
+        this.aircraft.root.visible=false;
+        this.landPlane=new LandPlane(this.scene,model);
+        this.cameraRig.eye=this.landPlane.eye;
+        this.cameraRig.compact=true;
+      }
+    } else if (config.sortie === 'circuit') {
       this.circuit = new LagoonCircuit();
       this.scene.add(this.circuit.group);
       this.flight.reset(circuitStart);
@@ -318,7 +375,10 @@ export class GameEngine {
   }
 
   public toggleCameraMode(): void {
-    this.cameraRig.cycleMode();
+    if (this.landPlane) {
+      const mode=this.cameraRig.getMode();
+      this.cameraRig.setMode(mode==='chase'?'fpv':mode==='fpv'?'locked':'chase');
+    } else this.cameraRig.cycleMode();
     this.syncAircraftCameraVisibility();
   }
 
@@ -359,7 +419,8 @@ export class GameEngine {
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.repairCooldown = Math.max(0, this.repairCooldown - dt);
 
-    const weather = this.weatherSystem.update(dt, this.simTime);
+    const weather = this.weatherSystem.update(dt, this.simTime, this.flight.position);
+    if(this.config.conditions || this.tasman) this.world.setHour(this.weatherSystem.hour);
     const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
     const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
@@ -376,11 +437,30 @@ export class GameEngine {
     const windAtCraft = this.weatherSystem.getWindAt(this.flight.position, this.simTime, this.world.islands);
     const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
     const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
+    const wasGrounded=this.flight.grounded;
+    if(this.tasman){
+      const {x,z}=this.flight.position;
+      const r=strip(x,z);
+      this.flight.groundHeight=this.tasman.height(x,z);
+      this.flight.onRunway=r.sealed || r.grass;
+      this.flight.wheelBrake=this.parkingBrake || this.braking;
+    }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
     const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
     const physHit = this.flight.step(dt, controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
-    this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
+    if(this.tasman){
+      const {x,y,z}=this.flight.position;
+      const {cross,along}=strip(x,z);
+      this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
+        : physHit.terrainDamage>=100 ? 'Hard ground impact'
+        : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
+        : y<19 && cross>68 && cross<102 && Math.abs(along)<148 ? 'Hangar collision' : '';
+      if(!this.flight.grounded && this.flight.telemetry.altitudeMeters>10){this.hasFlown=true;this.landing='';}
+      if(wasGrounded===false && this.hasFlown && this.flight.grounded && !this.impactReason && this.flight.onRunway){
+        this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
+      }
+    } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       this.simTime, weather.seaState, this.entities.enemies);
     if (this.impactReason || physHit.splashDamage >= 25) {
       this.impactReason ||= 'Hard water impact';
@@ -399,7 +479,10 @@ export class GameEngine {
 
     // Build live Cockpit Radar Blips for the FPV green phosphor CRT!
     const blips = this.buildCockpitRadarBlips();
-    this.aircraft.syncFromFlight(
+    if(this.landPlane){
+      this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
+        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters);
+    } else this.aircraft.syncFromFlight(
       this.flight.position,
       this.flight.quaternion,
       this.flight.velocity,
@@ -441,7 +524,7 @@ export class GameEngine {
       windVector: windAtCraft,
       waveHeight: waveH,
       objectives: this.entities.objectives,
-      tenderPosition: this.world.tenderPosition,
+      tenderPosition: this.tasman ? undefined : this.world.tenderPosition,
       extractionReady,
       time: this.simTime,
     });
@@ -500,6 +583,17 @@ export class GameEngine {
       winchTarget: winchState.active ? winchState.basketPos : null,
       winchExtension: winchState.cableExtension01,
     });
+
+    if(this.tasman){
+      const f=this.flight;
+      this.tasman.update(this.weatherSystem.night,weather.windX,weather.windZ,this.simTime);
+      this.world.update(this.simTime,dt,false,f.position,f.getHeadingRad(),f.telemetry.isOnWater,weather);
+      this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
+      if(f.engineRunning) this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce);
+      else this.sound.stopContinuous();
+      this.emitHud(weather);
+      return;
+    }
 
     // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
     const humanGunner = remoteInputs.gunner?.input ?? this.input.getGunnerInput(this.config.seats.gunner);
@@ -739,7 +833,7 @@ export class GameEngine {
     for (const obj of this.entities.objectives) {
       if (!obj.completed) pushBlip(obj.position.x, obj.position.z, obj.type);
     }
-    pushBlip(this.world.tenderPosition.x, this.world.tenderPosition.z, 'extract');
+    if(!this.tasman) pushBlip(this.world.tenderPosition.x, this.world.tenderPosition.z, 'extract');
     for (const en of this.entities.enemies) pushBlip(en.position.x, en.position.z, 'enemy');
     return blips;
   }
@@ -758,6 +852,17 @@ export class GameEngine {
     const dz = targetZ - this.flight.position.z;
     const rad = Math.atan2(dx, -dz);
     return ((rad * 180) / Math.PI + 360) % 360;
+  }
+
+  private fieldStatus(){
+    const f=this.flight, mins=Math.floor(this.weatherSystem.hour*60);
+    const model=this.config.model==='cessna'?'C172':this.config.model==='spitfire'?'SPITFIRE':'PBY';
+    const clock=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
+    const [destination,x,z]=landmarks[this.destination];
+    const hint=!f.engineRunning?'ENGINE OFF / K TO START':this.parkingBrake?'PARKING BRAKE / P TO RELEASE':
+      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':'RWY 02 / SHIFT POWER / S ROTATE':
+      destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
+    return {model,clock,hint,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
   }
 
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
@@ -785,7 +890,7 @@ export class GameEngine {
     });
 
     const tenderProj = this.projectToScreen(this.world.tenderPosition.clone().add(new THREE.Vector3(0, 22, 0)));
-    objectives.push({
+    if(!this.tasman) objectives.push({
       id: 'extract-tender',
       type: 'extract',
       label: extractionReady ? 'EXTRACT: TENDER' : 'HOME TENDER',
@@ -839,6 +944,7 @@ export class GameEngine {
 
     this.onHudUpdate(
       {
+        airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
         altitudeMeters: this.flight.telemetry.altitudeMeters,
@@ -858,7 +964,11 @@ export class GameEngine {
         weather,
         cameraMode: camMode,
         activeKeyboardRole: this.activeKeyboardRole,
-        seats: hudSeats,
+        seats: {
+          ...hudSeats,
+          ...(multiplayer.room?.seats.gunner ? {gunner:{...hudSeats.gunner,label:'REMOTE'}} : {}),
+          ...(multiplayer.room?.seats.ops ? {ops:{...hudSeats.ops,label:'REMOTE'}} : {}),
+        },
         opsStatusText: statusBanner,
         opsActionProgress: this.opsActionProgress,
         opsActionLabel: this.opsActionLabel,

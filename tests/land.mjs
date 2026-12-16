@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Vector3 } from 'three';
+import { FlightDynamics, landStats } from '../src/physics/FlightDynamics.ts';
+import { computeAircraftStats } from '../src/types.ts';
+
+const base = computeAircraftStats({ airframe: 'rescue' });
+const up = new Vector3(0, 1, 0);
+const calm = new Vector3();
+const neutral = { pitch: 0, yaw: 0, roll: 0, flaps: 0, trimPitch: 0, throttleDelta: 0 };
+const runway = 23;
+const wheelY = runway + 1.5;
+
+function prepare(model, start, altitude = wheelY, hz = 60) {
+  const f = new FlightDynamics();
+  const stats = landStats(model, base);
+  f.configureLand(model, start, new Vector3(3400, altitude, 6200), 0);
+  f.groundHeight = runway;
+  f.onRunway = true;
+  function run(seconds, input = {}) {
+    let damage = 0;
+    for (let i = 0; i < seconds * hz; i++) {
+      const hit = f.step(1/hz, { ...neutral, ...input }, stats, { turbulence: 0 }, calm, 0, up, -10);
+      damage += hit.terrainDamage;
+      assert.ok(!f.telemetry.isOnWater);
+      assert.ok(Math.abs(f.quaternion.length() - 1) < 1e-6);
+    }
+    return damage;
+  }
+  return { f, run };
+}
+
+for (const model of ['cessna', 'spitfire', 'catalina']) {
+  test(model + ' cold start, taxi steering and wheel braking', () => {
+    const { f, run } = prepare(model, 'cold');
+    assert.equal(f.engineRunning, false);
+    const full = { useAbsoluteThrottle: true, throttle: 1 };
+    run(2, full);
+    assert.equal(f.velocity.length(), 0);
+    f.engineRunning = true;
+    run(2, { ...full, throttle: 0.5, yaw: 0.7 });
+    assert.ok(f.velocity.length() > 1);
+    assert.ok(f.telemetry.headingDeg > 1 && f.telemetry.headingDeg < 45);
+    f.wheelBrake = true;
+    run(3, { ...full, throttle: 0 });
+    assert.ok(f.velocity.length() < 0.01);
+    assert.equal(f.position.y, wheelY);
+  });
+
+  for (const hz of [20, 60]) {
+    test(model + ' takes off and climbs at ' + hz + ' Hz', () => {
+      const { f, run } = prepare(model, 'runway', wheelY, hz);
+      const rotate = { pitch: 1, flaps: 0.5, throttle: 1, useAbsoluteThrottle: true };
+      for (let i = 0; i < hz * 24; i++) {
+        if (f.telemetry.altitudeMeters > 12) rotate.pitch = 0;
+        assert.equal(run(1/hz, rotate), 0);
+        assert.ok(!f.telemetry.isStalling);
+      }
+      assert.equal(f.grounded, false);
+      assert.ok(f.position.y > wheelY + 15);
+      assert.ok(Math.abs(f.position.x - 3400) < 0.1);
+    });
+  }
+
+  test(model + ' cruise beyond the original map boundary and ceiling', () => {
+    const { f, run } = prepare(model, 'air', 1250);
+    run(15);
+    assert.ok(Math.abs(f.position.y - 1250) < 10);
+    assert.ok(Math.abs(f.position.x - 3400) < 0.1);
+  });
+
+  test(model + ' gentle landing, hard impact and runway excursion', () => {
+    for (const [sink, paved, crash] of [[2,true,false],[10,true,true],[2,false,true]]) {
+      const { f, run } = prepare(model, 'air', wheelY + 0.1);
+      f.velocity.set(0,-sink,-29);
+      f.onRunway = paved;
+      const damage = run(0.15);
+      assert.equal(damage >= 100, crash);
+      assert.equal(f.grounded, true);
+    }
+  });
+}

@@ -1,6 +1,24 @@
 import * as THREE from 'three';
 import type { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
 
+type LandModel = 'cessna' | 'spitfire' | 'catalina';
+// SI game profiles. Engine and handling coefficients are tuned for keyboard flight.
+const landProfiles = {
+  cessna: { massKg: 1080, wingArea: 16.2, maxThrust: 3050, maxSpeed: 67, cruiseSpeed: 48, turnRate: 0.98, pitchRate: 0.93 },
+  spitfire: { massKg: 3000, wingArea: 22.5, maxThrust: 14100, maxSpeed: 156, cruiseSpeed: 96, turnRate: 1.85, pitchRate: 1.48 },
+  catalina: { massKg: 11800, wingArea: 130, maxThrust: 34000, maxSpeed: 76, cruiseSpeed: 52, turnRate: 0.76, pitchRate: 0.82 },
+};
+
+export function landStats(model: LandModel, base: AircraftStats): AircraftStats {
+  return { ...base, ...landProfiles[model] };
+}
+
+function cruiseAlpha(model: LandModel, height: number) {
+  const p = landProfiles[model];
+  const cl = p.massKg * 9.81 / (0.6125 * p.cruiseSpeed ** 2 * p.wingArea);
+  return (cl * Math.exp(Math.max(0, height) / 8500) / 1.12 - 0.28) / 5.15;
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -28,6 +46,12 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  *   and splashdown impact modeling.
  */
 export class FlightDynamics {
+  public engineRunning = true;
+  public groundHeight: number | null = null;
+  public onRunway = false;
+  public grounded = false;
+  public wheelBrake = false;
+  private landModel: LandModel | null = null;
   public position = new THREE.Vector3(0, 36, 130);
   public velocity = new THREE.Vector3(0, 0, -48);
   public quaternion = new THREE.Quaternion();
@@ -104,6 +128,10 @@ export class FlightDynamics {
    * Resets aircraft state cleanly to `pos` and `headingRad` (Three.js Y-yaw: 0 = North -Z, -PI/2 = East +X).
    */
   public reset(pos: THREE.Vector3, headingRad = 0): void {
+    this.landModel = null;
+    this.groundHeight = null;
+    this.onRunway = this.grounded = this.wheelBrake = false;
+    this.engineRunning = true;
     this.position.copy(pos);
     this.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), headingRad);
     this.angularVelocity.set(0, 0, 0);
@@ -131,6 +159,28 @@ export class FlightDynamics {
     this.updateTelemetry(startSpeed, 0.04, 0, false, 1, this.wasInWater, false, 0);
   }
 
+  public configureLand(model: LandModel, start: 'cold' | 'runway' | 'air', position: THREE.Vector3, headingRad: number) {
+    this.reset(position, headingRad);
+    this.landModel = model;
+    this.wasInWater = false;
+    this.engineRunning = start !== 'cold';
+    this.grounded = start !== 'air';
+    this.onRunway = start === 'runway';
+    this.groundHeight = this.grounded ? position.y - 1.5 : null;
+    const speed = this.grounded ? 0 : landProfiles[model].cruiseSpeed;
+    const angle = this.grounded ? 0 : cruiseAlpha(model, position.y);
+    this.quaternion.setFromAxisAngle(this.tmpVec1.set(0,1,0), headingRad);
+    this.velocity.copy(this.getForwardVector(this.bodyFwd)).multiplyScalar(speed);
+    this.quaternion.multiply(this.deltaQuat.setFromAxisAngle(this.tmpVec1.set(1,0,0), angle));
+    const p = landProfiles[model];
+    const forceScale = 0.6125 * p.wingArea / p.maxThrust;
+    const cd0 = clamp(1 / (forceScale * p.maxSpeed**2) - 0.0045, 0.032, 0.088);
+    const cl = (0.28 + 5.15 * angle) * 1.12;
+    const power = forceScale * speed**2 * (cd0 + 0.048 * cl**2) / (1 + 0.34 * Math.exp(-speed / 26));
+    this.throttle = start === 'cold' ? 0 : this.grounded ? 0.1 : clamp(power, 0, 1);
+    this.updateTelemetry(speed, angle, 0, false, 1, false, false, 0);
+  }
+
   public getForwardVector(out = new THREE.Vector3()): THREE.Vector3 {
     return out.set(0, 0, -1).applyQuaternion(this.quaternion).normalize();
   }
@@ -147,7 +197,7 @@ export class FlightDynamics {
   // The pilot commands bank and climb rate, including during the extraction turn.
   public assistApproach(input: PilotInput, holdAltitude = 22): PilotInput {
     const t = this.telemetry;
-    if (t.isOnWater || t.airspeedMs < 24 || t.isInverted) return input;
+    if (this.grounded || t.isOnWater || t.airspeedMs < 24 || t.isInverted) return input;
     const limit = clamp((t.airspeedMs - 24) * 4, 8, 38);
     const bank = THREE.MathUtils.degToRad(t.bankDeg);
     const turnRate = 9.81 * Math.sin(bank) / t.airspeedMs;
@@ -280,10 +330,15 @@ export class FlightDynamics {
     const gravity = 9.81;
     const mass = stats.massKg;
     const wingArea = stats.wingArea;
-    const massScale = 11800 / mass;
+    const massScale = this.landModel ? 1 : 11800 / mass;
+    const pavement = this.landModel !== null && this.groundHeight !== null;
+    const wheelLine = (this.groundHeight ?? 0) + 1.5;
+    this.grounded = pavement && this.position.y <= wheelLine + 0.005;
 
     // 1. Pilot throttle, flaps & elevator trim updates
-    if (input.useAbsoluteThrottle) {
+    if (!this.engineRunning) {
+      this.throttle = 0;
+    } else if (input.useAbsoluteThrottle) {
       this.throttle = clamp(input.throttle, 0, 1);
     } else {
       this.throttle = clamp(this.throttle + input.throttleDelta * dt * 0.65, 0, 1);
@@ -304,7 +359,8 @@ export class FlightDynamics {
     }
 
     // Smooth hydraulic/cable control surface actuators
-    const cmdElevator = clamp(input.pitch, -1, 1);
+    const rotationLimit = pavement ? lerp(0.22, 1, smoothstep(1, 18, this.position.y - wheelLine)) : 1;
+    const cmdElevator = clamp(input.pitch, -1, rotationLimit);
     const cmdAileron = clamp(input.roll, -1, 1);
     const cmdRudder = clamp(input.yaw, -1, 1);
     this.elevatorDeflection = lerp(this.elevatorDeflection, cmdElevator, Math.min(1, dt * 11.5));
@@ -380,9 +436,10 @@ export class FlightDynamics {
     // 6. Water Contact & Flying-Boat Hydrodynamics
     const waterLineY = waveHeight + 2.15;
     const submersion = waterLineY - this.position.y;
-    const hullInWater = submersion > 0;
+    const hullInWater = !pavement && submersion > 0;
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    const isOnWater = submersion >= -0.03;
+    const isOnWater = !pavement && submersion >= -0.03;
+    if (hullInWater && this.landModel && this.landModel !== 'catalina') terrainDamage = 100;
     const isPlaning = hullInWater && horizSpeed >= 22.0;
 
     // Only the first contact transfers impact energy. Hitting the uphill face
@@ -401,7 +458,7 @@ export class FlightDynamics {
     const airFactor = Math.sqrt(Math.max(0.02, qNorm));
 
     // High-speed WWII control stiffening (heavy stick / compressibility in steep dives above ~68 m/s)
-    const diveExcess = Math.max(0, (airspeed - 68) / 36);
+    const diveExcess = Math.max(0, (airspeed - (this.landModel === 'spitfire' ? 119 : 68)) / 36);
     const highSpeedStiffen = 1 / (1 + Math.pow(diveExcess, 1.65));
 
     // Propwash airflow over horizontal stabilizer & rudder enables low-speed control & water taxiing
@@ -420,7 +477,7 @@ export class FlightDynamics {
 
     // Aerodynamic weathercock stability (pitch into alpha_eq, yaw into zero sideslip)
     // Trim shifts the natural hands-off equilibrium AoA cleanly; flaps add slight nose-down pitch moment
-    const alphaEq = 0.04 + this.trimPitch * 0.52 - this.flaps * 0.025;
+    const alphaEq = (this.landModel ? cruiseAlpha(this.landModel, altMeters) : 0.04) + this.trimPitch * 0.52 - this.flaps * 0.025;
     const pitchStab = -(alpha - alphaEq) * 2.75 * clamp(qNorm, 0.08, 1.8);
     const yawStab = -beta * 3.85 * clamp(qNorm, 0.08, 1.9);
 
@@ -477,14 +534,16 @@ export class FlightDynamics {
     }
 
     // 8. Pre-Stall Buffet, Asymmetric Wing-Drop & IL-2 Spin Recovery
-    const airborne = !hullInWater && !isOnWater;
+    const airborne = !hullInWater && !isOnWater && !this.grounded;
     const isStalling = airborne && liftEval.isStalled && airspeed > 6;
 
     // Stall margin: 1 = plenty of margin, 0 = stalled
     let stallMargin = 1;
     if (airborne) {
       const aoaMargin = clamp(1 - smoothstep(0.55, 1.0, liftEval.stallRatio), 0, 1);
-      const minFlySpeed = 24.5 - this.flaps * 3.8;
+      const minFlySpeed = this.landModel
+        ? Math.sqrt(2 * mass * gravity / (rho * wingArea * (1.7 + this.flaps * 0.7)))
+        : 24.5 - this.flaps * 3.8;
       const spdMargin = clamp((airspeed - minFlySpeed) / 14, 0, 1);
       stallMargin = Math.min(aoaMargin, spdMargin);
     }
@@ -579,6 +638,32 @@ export class FlightDynamics {
       this.angAccelBody.y += waterSteer;
     }
 
+    if (pavement && !this.grounded && input.pitch > 0 && this.position.y < wheelLine + 30) {
+      // Blend out rotation damping once the wheels are safely clear.
+      const noseAngle = Math.asin(clamp(this.getForwardVector(this.bodyFwd).y, -1, 1));
+      const demand = (input.pitch * 0.225 - noseAngle) * 6 - this.angularVelocity.x * 4;
+      const weight = smoothstep(0.12, 0.6, input.pitch) * (1 - smoothstep(10, 30, this.position.y-wheelLine));
+      this.angAccelBody.x = lerp(this.angAccelBody.x, demand, weight);
+    }
+    if (this.grounded && this.landModel) {
+      // Tyre contact supports weight until the wing takes over. The axle
+      // resists cross-track slip and progressively loses steering at speed.
+      const nose = this.getForwardVector(this.bodyFwd);
+      const pitch = Math.asin(clamp(nose.y, -1, 1));
+      const bank = Math.atan2(-this.getRightVector(this.bodyRight).y, this.getUpVector(this.bodyUp).y);
+      const rotation = this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
+      const authority = smoothstep(rotation * 0.6, rotation, airspeed);
+      const targetPitch = Math.max(0, input.pitch) * authority * 0.175;
+      const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'spitfire' ? 0.54 : 0.38;
+      const turn = -input.yaw * steer * clamp(horizSpeed / 4, 0, 1) / (1 + horizSpeed ** 2 / 260);
+      this.angAccelBody.set(
+        (targetPitch - pitch) * 25 - this.angularVelocity.x * 9,
+        (turn - this.angularVelocity.y) * 8,
+        bank * 35 - this.angularVelocity.z * 10
+      );
+      this.forceWorld.y = Math.max(0, this.forceWorld.y);
+    }
+
     // 12. Integrate Linear Acceleration & Velocity
     this.accelWorld.copy(this.forceWorld).divideScalar(mass);
 
@@ -591,6 +676,16 @@ export class FlightDynamics {
     this.smoothedGForce = lerp(this.smoothedGForce, instantG, Math.min(1, dt * 9.0));
 
     this.velocity.addScaledVector(this.accelWorld, dt);
+    if (this.grounded) {
+      const lateral = this.bodyRight.setY(0).normalize();
+      const slip = lateral.dot(this.velocity);
+      this.velocity.addScaledVector(lateral, -clamp(slip, -7 * dt, 7 * dt));
+      const speed = Math.hypot(this.velocity.x, this.velocity.z);
+      const resistance = (this.onRunway ? 0.18 : 0.66) + (this.wheelBrake ? 5.8 : 0);
+      const retained = Math.max(0, 1 - resistance * dt / Math.max(1e-6, speed));
+      this.velocity.x *= retained;
+      this.velocity.z *= retained;
+    }
 
     // Terminal dive speed safety cap (authentic Catalina Vne ~112 m/s / ~218 kt)
     const maxDiveSpeed = Math.max(stats.maxSpeed * 1.45, 110);
@@ -603,7 +698,19 @@ export class FlightDynamics {
 
     // Hard hull bottom safety clamp so waves never swallow the fuselage
     const minHullY = waveHeight + 0.65;
-    if (this.position.y < minHullY) {
+    if (pavement && this.position.y <= wheelLine) {
+      const up = this.getUpVector(this.bodyUp);
+      const nose = this.getForwardVector(this.bodyFwd);
+      const slip = Math.abs(this.velocity.dot(this.getRightVector(this.bodyRight)));
+      const sinkLimit = this.landModel === 'catalina' ? 4.5 : 5.5;
+      if (this.position.y < wheelLine - 0.8 || this.velocity.y < -sinkLimit || up.y < 0.94 ||
+          nose.y < -0.14 || slip > 8 || (!this.onRunway && horizSpeed > 18)) {
+        terrainDamage = 100;
+      }
+      this.grounded = true;
+      this.position.y = wheelLine;
+      this.velocity.y = 0;
+    } else if (!pavement && this.position.y < minHullY) {
       this.position.y = minHullY;
       if (this.velocity.y < 0) this.velocity.y *= -0.15;
     }
@@ -623,7 +730,7 @@ export class FlightDynamics {
     }
 
     // 14. Island Terrain Clearance & Collision Handling
-    if (islandHeight > 0 && this.position.y < islandHeight + 7.0) {
+    if (!this.landModel && islandHeight > 0 && this.position.y < islandHeight + 7.0) {
       const impactPenetration = islandHeight + 7.0 - this.position.y;
       this.position.y = islandHeight + 7.0;
       if (this.velocity.y < 8) {
@@ -635,8 +742,9 @@ export class FlightDynamics {
     }
 
     // 15. Soft Operational Ceiling (generous 580m for big aerobatic loops) & Archipelago Soft Turnback
-    if (this.position.y > 580) {
-      this.position.y = 580;
+    const ceiling = this.landModel ? 10000 : 580;
+    if (this.position.y > ceiling) {
+      this.position.y = ceiling;
       if (this.velocity.y > 0) this.velocity.y *= 0.85;
     }
 
@@ -644,7 +752,7 @@ export class FlightDynamics {
     const dxCenter = this.position.x;
     const dzCenter = this.position.z - sectorCenterZ;
     const distFromCenter = Math.hypot(dxCenter, dzCenter);
-    if (distFromCenter > 1420) {
+    if (!this.landModel && distFromCenter > 1420) {
       const pullStrength = clamp((distFromCenter - 1420) / 220, 0, 1);
       const inwardX = -dxCenter / distFromCenter;
       const inwardZ = -dzCenter / distFromCenter;
@@ -697,7 +805,8 @@ export class FlightDynamics {
       airspeedMs,
       airspeedKnots: airspeedMs * 1.94384,
       verticalSpeedMs: this.velocity.y,
-      altitudeMeters: Math.max(0, this.position.y - (waveHeight + 2.15)),
+      altitudeMeters: Math.max(0, this.position.y - (this.landModel && this.groundHeight !== null
+        ? this.groundHeight + 1.5 : waveHeight + 2.15)),
       aoaDeg: THREE.MathUtils.radToDeg(alphaRad),
       sideslipDeg: THREE.MathUtils.radToDeg(betaRad),
       gForce: this.smoothedGForce,

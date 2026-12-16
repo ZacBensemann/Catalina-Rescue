@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { IslandInfo, WeatherPreset, WeatherState } from '../types';
+import type { Conditions, IslandInfo, WeatherPreset, WeatherState } from '../types';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -37,7 +37,15 @@ export class WeatherSystem {
   // Prevailing Pacific trade wind direction (blowing roughly WSW, from ENE ~068 deg)
   private baseWindDirRad = THREE.MathUtils.degToRad(248);
 
-  constructor(preset: WeatherPreset = 'golden_clear') {
+  private conditions?: Conditions;
+  private readonly frontOffset = Math.random()*Math.PI*2;
+  public hour = 16.7;
+  public get night(): boolean {
+    return this.hour < 6 || this.hour >= 18;
+  }
+
+  constructor(preset: WeatherPreset = 'golden_clear', conditions?: Conditions) {
+    if (conditions) preset = conditions.weather;
     this.preset = preset;
 
     const isSquall = preset === 'tropical_squall';
@@ -53,6 +61,19 @@ export class WeatherSystem {
     this.currentWindZ = -Math.cos(this.baseWindDirRad) * initSpeed;
 
     this.state = this.buildState(isSquall ? 0.65 : 0.16);
+    if (conditions) this.setConditions(conditions);
+  }
+
+  public setConditions(conditions: Conditions): void {
+    this.conditions = { ...conditions };
+    this.hour = ((conditions.hour % 24) + 24) % 24;
+    this.preset = conditions.weather;
+    this.baseWindDirRad = THREE.MathUtils.degToRad(conditions.windFrom + 180);
+    const speed = Math.max(0,conditions.windSpeed) / 1.94384;
+    this.currentWindX = Math.sin(this.baseWindDirRad) * speed;
+    this.currentWindZ = -Math.cos(this.baseWindDirRad) * speed;
+    this.currentSunElev = Math.asin(0.91 * Math.cos((this.hour - 12)*Math.PI/12));
+    this.state = this.buildState(this.state.gustStrength);
   }
 
   public getPreset(): WeatherPreset {
@@ -70,7 +91,9 @@ export class WeatherSystem {
   /**
    * Advances Pacific weather conditions smoothly and returns the updated WeatherState.
    */
-  public update(dt: number, time: number): WeatherState {
+  public update(dt: number, time: number, position?: THREE.Vector3): WeatherState {
+    const controls = this.conditions;
+    if (controls) this.hour = (this.hour + Math.max(0,dt) * controls.timeRate / 3600 + 24) % 24;
     const safeDt = clamp(dt, 0.0001, 0.1);
     const blendRate = Math.min(1, safeDt * 0.45);
 
@@ -86,6 +109,19 @@ export class WeatherSystem {
       stormFactor = smoothstep(0.18, 0.86, cycle);
     }
 
+    // Advect an irregular front across the map. Two waves create successive
+    // showers with dry gaps, so changing course can avoid the band of rain.
+    if (controls && this.preset !== 'golden_clear') {
+      const x = position?.x ?? 0, z = position?.z ?? 0;
+      const along = x*Math.sin(this.baseWindDirRad) - z*Math.cos(this.baseWindDirRad);
+      const across = x*Math.cos(this.baseWindDirRad) + z*Math.sin(this.baseWindDirRad);
+      const phase = this.frontOffset + time * (0.015 + controls.windSpeed*0.001) - along/2150;
+      const bank = Math.cos(phase + 0.57*Math.sin(across/1550 + time*0.007));
+      const streak = Math.sin(phase*2.33 + across/820);
+      const front = smoothstep(-0.7,0.66,-bank + 0.31*streak);
+      stormFactor = this.preset === 'dynamic' ? front : 0.74 + 0.26*front;
+    }
+
     // Multi-sine gust envelope (smooth, organic Pacific trade wind pulses)
     const gustWave1 = Math.sin(time * 0.27) * 0.45;
     const gustWave2 = Math.sin(time * 0.63 + 1.3) * 0.32;
@@ -97,12 +133,14 @@ export class WeatherSystem {
     const dirDrift =
       Math.sin(time * 0.042) * 0.24 +
       Math.sin(time * 0.115 + 0.9) * (0.09 + stormFactor * 0.16);
-    const windDirRad = this.baseWindDirRad + dirDrift;
+    const windDirRad = this.baseWindDirRad + dirDrift * (controls ? stormFactor : 1);
 
     // Base trade wind speed (m/s) + gust surge
     const baseSpeed = lerp(5.2, 11.8, stormFactor);
     const gustBonus = gustStrength * lerp(2.2, 6.4, stormFactor);
-    const windSpeed = baseSpeed + gustBonus;
+    const windSpeed = controls
+      ? Math.max(0,controls.windSpeed) / 1.94384 * (1 + stormFactor * (0.1 + gustStrength*0.38))
+      : baseSpeed + gustBonus;
 
     // In Three.js world space: +X = East, -Z = North
     const targetWindX = Math.sin(windDirRad) * windSpeed;
@@ -135,7 +173,9 @@ export class WeatherSystem {
     this.currentCloudCover = lerp(this.currentCloudCover, targetCloudCover, blendRate);
     this.currentRain = lerp(this.currentRain, targetRain, blendRate * 1.25);
     this.currentSeaState = lerp(this.currentSeaState, targetSeaState, blendRate * 0.8);
-    this.currentSunElev = lerp(this.currentSunElev, targetSunElev, blendRate);
+    this.currentSunElev = controls
+      ? Math.asin(0.91 * Math.cos((this.hour - 12)*Math.PI/12))
+      : lerp(this.currentSunElev, targetSunElev, blendRate);
     this.currentFog = lerp(this.currentFog, targetFog, blendRate);
     this.currentTurbulence = lerp(this.currentTurbulence, targetTurbulence, Math.min(1, safeDt * 1.2));
 
@@ -156,6 +196,7 @@ export class WeatherSystem {
     islands: IslandInfo[],
     out = new THREE.Vector3()
   ): THREE.Vector3 {
+    if (this.conditions && this.conditions.windSpeed === 0) return out.set(0,0,0);
     // Altitude boundary-layer shear: slightly calmer right on wave surface, fuller aloft
     const altShear = 0.78 + 0.32 * smoothstep(2, 95, Math.max(0, pos.y));
     let wx = this.currentWindX * altShear;
@@ -167,7 +208,7 @@ export class WeatherSystem {
     const windDirZ = horizSpeed > 0.01 ? wz / horizSpeed : 0;
 
     // Orographic ridge lift & thermal updrafts near volcanic islands
-    const sunHeating = clamp(1.15 - this.currentCloudCover * 1.25, 0.15, 0.85);
+    const sunHeating = this.night ? 0 : clamp(1.15 - this.currentCloudCover * 1.25, 0.15, 0.85);
     for (let i = 0; i < islands.length; i++) {
       const isl = islands[i];
       const dx = pos.x - isl.x;

@@ -25,6 +25,11 @@ export type Difficulty = 'cadet' | 'veteran' | 'ace';
 export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
 export interface MissionConfig {
+  conditions?: Conditions;
+  airSpawn?: 'abel'|'mapua';
+  region?: 'tasman'|'pacific';
+  model?: 'cessna'|'spitfire'|'catalina';
+  start?: 'cold'|'runway'|'air';
   rescueRun?: boolean;
   sortie?: 'dogfight' | 'free' | 'circuit';
   seats: Record<CrewRole, SeatConfig>;
@@ -173,9 +178,10 @@ export interface CockpitRadarBlip {
   radius?: number;
 }
 
-export type CameraMode = 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
+export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  airfield?: {destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;
   approachAssist: boolean;
@@ -300,4 +306,12 @@ export function computeAircraftStats(loadout: LoadoutConfig): AircraftStats {
     wingArea,
     massKg,
   };
+}
+
+export interface Conditions {
+  hour: number;
+  timeRate: number;
+  windSpeed: number;
+  windFrom: number;
+  weather: WeatherPreset;
 }

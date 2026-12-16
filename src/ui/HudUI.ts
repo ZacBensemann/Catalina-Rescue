@@ -250,6 +250,10 @@ export class HudUI {
         : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies
         : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
+    if (snap.airfield) {
+      missionPill.textContent = snap.airfield.model + ' / ' + snap.airfield.clock;
+      q('#run-guide').textContent = snap.isStalling ? 'STALL / RELEASE BACK PRESSURE' : snap.airfield.hint;
+    }
     if (snap.sortie === 'circuit') {
       const gate = snap.gate;
       missionPill.textContent = 'LAGOON CIRCUIT  /  ' + snap.missionTime.toFixed(1) + ' s';
@@ -295,7 +299,7 @@ export class HudUI {
     }
 
     // Top-Right Utility Buttons
-    q('#btn-hud-cam').textContent = ({fpv:'FPV',chase:'CHASE',blister_gunner:'WAIST',winch_cam:'WINCH'})[snap.cameraMode] + ' (V)';
+    q('#btn-hud-cam').textContent = ({fpv:'FPV',locked:'LOCKED',chase:'CHASE',blister_gunner:'BLISTER',winch_cam:'WINCH'})[snap.cameraMode] + ' (V)';
     q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges

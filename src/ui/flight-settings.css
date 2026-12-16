@@ -1,0 +1,61 @@
+﻿#hud-root {
+  zoom: var(--flight-scale, 1);
+  width: calc(100vw / var(--flight-scale, 1));
+  height: calc(100vh / var(--flight-scale, 1));
+}
+
+#flight-settings-open, #flight-settings, #flight-settings button {
+  background: #081d2a;
+  border: 1px solid #658395;
+  color: #f2fbff;
+  font: 600 14px/1.45 system-ui, sans-serif;
+}
+#flight-settings-open, #flight-settings button {
+  padding: 10px 16px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+#flight-settings-open {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 168px;
+  z-index: 75;
+}
+body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
+#flight-settings-open:hover, #flight-settings button:hover { color: #ffc671; border-color: #ffc671; }
+#flight-settings {
+  margin: auto;
+  padding: clamp(15px, 4vw, 26px);
+  width: min(490px, 96vw);
+  max-height: 95dvh;
+  overflow-y: auto;
+  border-radius: 12px;
+  box-shadow: 0 16px 80px #0009;
+  color-scheme: dark;
+}
+#flight-settings::backdrop { background: #01090fba; backdrop-filter: blur(5px); }
+#flight-settings :is(header,footer) { display: flex; justify-content: space-between; align-items: center; }
+#flight-settings h2 { font-size: 23px; font-weight: 700; }
+#flight-settings #fs-close { padding: 0 10px; font-size: 20px; border-color: transparent; }
+#flight-settings fieldset { margin: 20px 0; border: 0; border-top: 1px solid #345061; min-width: 0; }
+#flight-settings legend { color: #ffc671; text-transform: uppercase; font-size: 11px; letter-spacing: .16em; padding-right: 12px; }
+#flight-settings label { display: block; font-size: 13px; margin-top: 13px; }
+#flight-settings .fs-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+#flight-settings output { float: right; font-variant-numeric: tabular-nums; color: #ffce80; }
+#flight-settings input, #flight-settings select { display: block; width: 100%; margin-top: 6px; accent-color: #ffb443; cursor: pointer; }
+#flight-settings input { min-height: 21px; }
+#flight-settings select { font: inherit; border-radius: 5px; background: #112f40; border: 1px solid #4e7183; color: white; padding: 7px; }
+#flight-settings p { margin-bottom: 18px; font-size: 12px; color: #acc5d3; font-weight: 400; }
+#flight-settings button[type=submit] { color: #081d2a; background: #ffb443; border-color: #ffb443; }
+#flight-settings button[type=submit]:hover { background: #ffd28c; }
+@media (max-width: 630px), (max-height: 620px) {
+  #lobby-root .dispatch, #lobby-root .lobby-shell { padding-top: 66px; }
+}
+@media (max-width: 360px) {
+  #flight-settings .fs-pair { grid-template-columns: 1fr; gap: 0; }
+  #flight-settings-open { right: 136px; padding-inline: 10px; }
+}

@@ -1,0 +1,222 @@
+import type { HudSnapshot, IslandInfo } from '../types';
+import { landmarks, runwayPosition } from '../world/Tasman';
+import './flight-map.css';
+
+const scales = [250, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000];
+const tau = Math.PI * 2;
+const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
+const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
+
+/** North-up chart. The displayed scale is the full width in metres. */
+export class FlightMap {
+  private readonly panel = document.createElement('section');
+  private readonly canvas = document.createElement('canvas');
+  private readonly ctx = this.canvas.getContext('2d')!;
+  private readonly scale = document.createElement('span');
+  private readonly title = document.createElement('span');
+  private readonly expand = document.createElement('button');
+  private readonly plus = document.createElement('button');
+  private readonly minus = document.createElement('button');
+  private zoom = 3;
+  private expanded = false;
+  private chart?: HTMLCanvasElement;
+  private drawnAt = -Infinity;
+  private time = -1;
+  private track: {x:number;z:number;t:number}[] = [];
+
+  constructor(root:HTMLElement) {
+    root.classList.add('with-flight-map');
+    this.panel.className = 'flight-map';
+    this.panel.setAttribute('aria-label','Navigation chart');
+    this.canvas.setAttribute('aria-label','North-up moving map');
+    this.canvas.setAttribute('role','img');
+    const bar = document.createElement('div');
+    bar.className = 'flight-map-bar';
+    this.expand.title = 'Toggle chart size (N)';
+    this.plus.title = 'Zoom in';
+    this.minus.title = 'Zoom out';
+    this.plus.textContent = '+';
+    this.minus.textContent = '\u2212';
+    this.expand.textContent = '\u2922';
+    for(const b of [this.expand,this.plus,this.minus]) {
+      b.type='button';
+      b.setAttribute('aria-label',b.title);
+    }
+    bar.append(this.title,this.scale,this.minus,this.plus,this.expand);
+    this.panel.append(this.canvas,bar);
+    root.append(this.panel);
+    this.expand.onclick = () => this.toggle();
+    this.plus.onclick = () => this.zoomBy(-1);
+    this.minus.onclick = () => this.zoomBy(1);
+    this.panel.onmousedown = e => e.stopPropagation();
+    this.panel.onwheel = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.deltaY) this.zoomBy(Math.sign(e.deltaY));
+    };
+    window.addEventListener('keydown',e=>{
+      if(e.code !== 'KeyN' || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+         !this.panel.getClientRects().length || e.target instanceof HTMLInputElement ||
+         e.target instanceof HTMLSelectElement) return;
+      this.toggle();
+    });
+  }
+
+  private toggle() {
+    this.expanded = !this.expanded;
+    this.panel.classList.toggle('expanded',this.expanded);
+    this.expand.setAttribute('aria-expanded',String(this.expanded));
+    this.expand.textContent = this.expanded ? '\u2921' : '\u2922';
+    this.drawnAt = -Infinity;
+  }
+
+  private zoomBy(change:number) {
+    this.zoom = Math.min(scales.length-1,Math.max(0,this.zoom+change));
+    this.drawnAt = -Infinity;
+  }
+
+  update(snap:HudSnapshot,islands:IslandInfo[],chart?:HTMLCanvasElement):void {
+    if(snap.missionTime < this.time || this.chart !== chart) {
+      this.track = [];
+      this.drawnAt = -Infinity;
+      if(this.chart !== chart) this.zoom = chart ? 5 : 3;
+      this.chart = chart;
+    }
+    this.time = snap.missionTime;
+    this.panel.hidden = snap.missionState !== 'playing';
+    const now = performance.now();
+    if(this.panel.hidden || document.documentElement.dataset.mapSide === 'off' || now-this.drawnAt < 67) return;
+    this.drawnAt = now;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    const dpi = Math.min(2,window.devicePixelRatio || 1);
+    if(this.canvas.width!==Math.round(w*dpi) || this.canvas.height!==Math.round(h*dpi)) {
+      this.canvas.width = Math.round(w*dpi);
+      this.canvas.height = Math.round(h*dpi);
+    }
+    const span = scales[this.zoom], px = w/span;
+    this.title.textContent = chart ? 'TASMAN' : 'PACIFIC';
+    this.scale.textContent = distance(span);
+    this.minus.disabled = this.zoom === scales.length-1;
+    this.plus.disabled = this.zoom === 0;
+    const c = this.ctx;
+    const X = (x:number)=>w/2+(x-snap.shipX)*px;
+    const Y = (z:number)=>h/2+(z-snap.shipZ)*px;
+    const dot = (x:number,y:number,r:number,color:string) => {
+      c.beginPath(); c.arc(x,y,r,0,tau); c.fillStyle=color; c.fill();
+    };
+    const line = (x:number,y:number,x2:number,y2:number) => {
+      c.beginPath(); c.moveTo(x,y); c.lineTo(x2,y2); c.stroke();
+    };
+    c.setTransform(dpi,0,0,dpi,0,0);
+    c.fillStyle = '#123e50';
+    c.fillRect(0,0,w,h);
+    if(chart) {
+      // Texel (300,500) is the runway datum. Offsetting by half a texel
+      // keeps the centre of the DEM sample aligned at taxi zoom levels.
+      c.drawImage(chart,X(-24040),Y(-40040),chart.width*80*px,chart.height*80*px);
+      const [a,b] = airportEnds;
+      c.lineWidth=Math.max(3,18*px);
+      c.strokeStyle='#24333c';
+      line(X(a.x),Y(a.z),X(b.x),Y(b.z));
+      c.lineWidth=Math.max(1,4*px);
+      c.strokeStyle='#fff2c8';
+      c.setLineDash([4,3]);
+      line(X(a.x),Y(a.z),X(b.x),Y(b.z));
+      c.setLineDash([]);
+    } else {
+      for(const island of islands) {
+        const x = X(island.x), y = Y(island.z), r = island.radius*px;
+        dot(x,y,r*1.14,'#247682');
+        dot(x,y,r,'#c4b585');
+        dot(x,y,r*.92,'#648361');
+        dot(x,y,r*.57,'#42634c');
+      }
+    }
+    // Grid follows the terrain, with four divisions across the frame.
+    const spacing = w/4;
+    c.lineWidth=1;
+    c.strokeStyle='#e8f9ff1c';
+    for(let x=X(0)%spacing; x<w; x+=spacing) line(x,0,x,h);
+    for(let y=Y(0)%spacing; y<h; y+=spacing) line(0,y,w,y);
+    const last = this.track.at(-1);
+    if(!last || this.time-last.t>.55) {
+      this.track.push({x:snap.shipX,z:snap.shipZ,t:this.time});
+      if(this.track.length>130) this.track.shift();
+    }
+    c.strokeStyle='#f4eccbaa'; c.lineWidth=1.4;
+    c.beginPath();
+    for(const p of this.track) c.lineTo(X(p.x),Y(p.z));
+    c.stroke();
+    const marker = (x:number,y:number,color:string,kind:string) => {
+      const relativeX = X(x)-w/2, relativeY = Y(y)-h/2;
+      const edge = Math.max(1,Math.abs(relativeX)/(w/2-9),Math.abs(relativeY)/(h/2-10));
+      c.save();
+      c.translate(w/2+relativeX/edge,h/2+relativeY/edge);
+      c.fillStyle=color;
+      c.strokeStyle='#062032';
+      c.lineWidth=1.5;
+      c.beginPath();
+      if(edge>1) {
+        c.rotate(Math.atan2(relativeY,relativeX));
+        c.moveTo(6,0); c.lineTo(-4,-5); c.lineTo(-4,5); c.closePath();
+      } else if(kind==='gate' || kind==='mine') {
+        c.rotate(Math.PI/4); c.rect(-4,-4,8,8);
+      } else if(kind==='extract') {
+        c.rect(-5,-5,10,10);
+      } else c.arc(0,0,kind==='enemy'?3.6:6,0,tau);
+      c.fill(); c.stroke();
+      if(edge===1 && kind==='rescue') {
+        c.strokeStyle='#212728'; c.lineWidth=2;
+        line(-3,0,3,0); line(0,-3,0,3);
+      }
+      c.restore();
+    };
+    if(chart) {
+      const labels: {x:number;y:number;right:number}[] = [];
+      c.font = '600 10px "Segoe UI",sans-serif';
+      c.textAlign='left';
+      c.lineJoin='round';
+      for(const [name,x,z] of landmarks) {
+        const u=X(x),v=Y(z), airport=name==='NZMK';
+        if(airport) marker(x,z,'#ffdb78','extract');
+        if(u<0 || v<10 || u>w || v>h-4)continue;
+        const length=c.measureText(name).width;
+        const left = u+length+12>w ? u-length-10 : u+10;
+        const top = v-6;
+        if(!airport && (labels.some(p=>Math.abs(p.y-top)<13 && left<p.right && left+length>p.x)
+          || (Math.abs(top-h/2)<15 && left<w/2+14 && left+length>w/2-14))) continue;
+        labels.push({x:left,y:top,right:left+length});
+        if(!airport) dot(u,v,2,'#efe7d0');
+        c.strokeStyle='#081f2aaa'; c.lineWidth=3;
+        c.strokeText(name,left,top);
+        c.fillStyle=airport?'#ffda75':'#fcf9ec';
+        c.fillText(name,left,top);
+      }
+    }
+    if(chart && snap.airfield) {
+      const [,x,z]=landmarks[snap.airfield.destination];
+      c.setLineDash([6,4]);
+      c.strokeStyle='#ffcc69';c.lineWidth=1.6;
+      line(w/2,h/2,X(x),Y(z));
+      c.setLineDash([]);
+      marker(x,z,'#ffcc69','gate');
+    }
+    for (const obj of snap.objectives) {
+      if(obj.completed || (obj.type==='extract' && (chart || snap.gate || snap.sortie==='dogfight'))) continue;
+      marker(obj.x,obj.z,obj.type==='extract'?'#6cedb8':obj.type==='rescue'?'#ffd460':'#ff9966',obj.type);
+    }
+    if (snap.gate) marker(snap.gate.x,snap.gate.z,'#ffd05a','gate');
+    for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
+    c.save();
+    c.translate(w/2,h/2);
+    c.rotate(snap.headingDeg*Math.PI/180);
+    c.beginPath();
+    c.moveTo(0,-11);
+    for(const [x,y] of [[2,-8],[2,-3],[10,1],[10,3],[2,2],[1.5,6],[4,8],[4,9],[0,8],[-4,9],[-4,8],[-1.5,6],[-2,2],[-10,3],[-10,1],[-2,-3],[-2,-8]]) c.lineTo(x,y);
+    c.closePath(); c.fillStyle='#fffdf2'; c.strokeStyle='#102733'; c.lineWidth=3;
+    c.stroke(); c.fill(); c.restore();
+    dot(14,14,10,'#041d29ca');
+    c.fillStyle='#f9f5e8'; c.font='bold 10px "Segoe UI"'; c.textAlign='center'; c.fillText('N',14,18);
+  }
+}
