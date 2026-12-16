@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
+import type { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -44,6 +44,7 @@ export class FlightDynamics {
   private elevatorDeflection = 0;
   private aileronDeflection = 0;
   private rudderDeflection = 0;
+  private coordinatedTurn = false;
 
   // Internal simulation state for buffet, wing-drop memory, G-load & splash detection
   private simTime = 0;
@@ -110,15 +111,20 @@ export class FlightDynamics {
     const fwd = this.getForwardVector(this.bodyFwd);
     const startSpeed = pos.y > 6 ? 52 : 10;
     this.velocity.copy(fwd).multiplyScalar(startSpeed);
+    // Establish the initial lift angle without adding climb velocity.
+    if (pos.y > 6) this.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), 0.04));
 
-    this.throttle = pos.y > 6 ? 0.68 : 0.25;
+    this.throttle = pos.y > 6 ? 0.50 : 0.25;
     this.flaps = 0;
     this.trimPitch = 0;
     this.engineHeat = 0;
     this.elevatorDeflection = 0;
     this.aileronDeflection = 0;
     this.rudderDeflection = 0;
-    this.wasInWater = pos.y <= 4;
+    this.coordinatedTurn = false;
+    this.stallWingDropSign = 1;
+    this.simTime = 0;
+    this.wasInWater = pos.y <= 2.15;
     this.smoothedGForce = 1;
     this.lastValidHeadingRad = headingRad;
 
@@ -137,10 +143,34 @@ export class FlightDynamics {
     return out.set(0, 1, 0).applyQuaternion(this.quaternion).normalize();
   }
 
-  /**
-   * Returns aircraft yaw/heading in radians matching Three.js convention (0 = North -Z, -PI/2 = East +X).
-   * Remains stable even during vertical climbs/dives at the top/bottom of a loop.
-   */
+  // Assisted flying uses the same control surfaces and lift limits as manual flight.
+  // The pilot commands bank and climb rate, including during the extraction turn.
+  public assistApproach(input: PilotInput, holdAltitude = 22): PilotInput {
+    const t = this.telemetry;
+    if (t.isOnWater || t.airspeedMs < 24 || t.isInverted) return input;
+    const limit = clamp((t.airspeedMs - 24) * 4, 8, 38);
+    const bank = THREE.MathUtils.degToRad(t.bankDeg);
+    const turnRate = 9.81 * Math.sin(bank) / t.airspeedMs;
+    const climb = input.pitch * 8 + clamp((holdAltitude - t.altitudeMeters) * 0.19, -2, 3);
+    const pitchRate = (climb - t.verticalSpeedMs) * 0.055 + turnRate * Math.tan(clamp(bank,-0.8,0.8));
+    return {
+      ...input,
+      roll: clamp((input.roll * limit - t.bankDeg) * 0.046 + this.angularVelocity.z * 0.38, -1, 1),
+      pitch: clamp(1.5 * pitchRate - this.angularVelocity.x * 0.53, -0.55, t.aoaDeg > 14 ? 0 : 0.55),
+      yaw: clamp(input.yaw * 0.65 + turnRate * 1.65 + this.angularVelocity.y * 0.4, -1, 1),
+    };
+  }
+
+  public configureApproach(wind: THREE.Vector3): void {
+    // Start on final at 64 kt indicated. Crab into the crosswind.
+    this.flaps = 1;
+    this.throttle = 0.49;
+    const crab = Math.asin(THREE.MathUtils.clamp(wind.x / 33, -0.5, 0.5));
+    this.quaternion.setFromEuler(new THREE.Euler(0.015, crab, 0, 'YXZ'));
+    this.velocity.set(0, 0, -33 * Math.cos(crab) + wind.z);
+  }
+
+  /** Radians, north along -Z. Retain the last usable heading near vertical. */
   public getHeadingRad(): number {
     const fwd = this.getForwardVector(this.tmpVec1);
     const horizLen = Math.hypot(fwd.x, fwd.z);
@@ -205,7 +235,7 @@ export class FlightDynamics {
 
   /**
    * Advances 6-DOF flight and flying-boat hydrodynamics by `dt` seconds.
-   * Uses two sub-steps when `dt > 0.025` for crisp numerical stability at lower framerates.
+   * Limits each sub-step to 1/120 s for crisp numerical stability at lower framerates.
    */
   public step(
     dt: number,
@@ -218,7 +248,7 @@ export class FlightDynamics {
     islandHeight: number
   ): { terrainDamage: number; splashDamage: number } {
     const safeDt = clamp(dt, 0.0005, 0.05);
-    const subSteps = safeDt > 0.024 ? 2 : 1;
+    const subSteps = Math.ceil(safeDt * 120);
     const h = safeDt / subSteps;
 
     let totalTerrainDamage = 0;
@@ -274,7 +304,7 @@ export class FlightDynamics {
     }
 
     // Smooth hydraulic/cable control surface actuators
-    const cmdElevator = clamp(input.pitch + this.trimPitch, -1, 1);
+    const cmdElevator = clamp(input.pitch, -1, 1);
     const cmdAileron = clamp(input.roll, -1, 1);
     const cmdRudder = clamp(input.yaw, -1, 1);
     this.elevatorDeflection = lerp(this.elevatorDeflection, cmdElevator, Math.min(1, dt * 11.5));
@@ -352,12 +382,17 @@ export class FlightDynamics {
     const submersion = waterLineY - this.position.y;
     const hullInWater = submersion > 0;
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    const isOnWater = this.position.y <= waveHeight + 3.35;
+    const isOnWater = submersion >= -0.03;
     const isPlaning = hullInWater && horizSpeed >= 22.0;
 
-    // Splashdown impact damage check only when vertical sink rate exceeds -12 m/s
-    if (hullInWater && !this.wasInWater && this.velocity.y < -12.0) {
-      splashDamage = Math.min(35, Math.abs(this.velocity.y + 12.0) * 2.2);
+    // Only the first contact transfers impact energy. Hitting the uphill face
+    // of a swell, burying the bow or skidding sideways all increase hull load.
+    if (hullInWater && !this.wasInWater) {
+      const sink = Math.max(0, -this.velocity.dot(waveNormal));
+      const bow = Math.max(0, -this.getForwardVector(this.bodyFwd).dot(waveNormal) - 0.06);
+      const skid = Math.abs(this.velocity.dot(this.getRightVector(this.bodyRight)));
+      const impact = sink + bow * horizSpeed * 0.6 + Math.max(0, skid - 4) * 0.35;
+      splashDamage = Math.min(35, Math.max(0, impact ** 2 - 4.8 ** 2) * 0.2);
     }
     this.wasInWater = hullInWater;
 
@@ -380,12 +415,12 @@ export class FlightDynamics {
 
     // Primary control angular accelerations (body frame: +X nose up, -Y nose right, -Z bank right)
     const pitchCtrl = this.elevatorDeflection * stats.pitchRate * 3.85 * effPitch * massScale;
-    const rollCtrl = -this.aileronDeflection * stats.turnRate * 5.6 * effRoll * massScale;
+    const rollCtrl = -this.aileronDeflection * stats.turnRate * (5.6 + 3.9 * (1 - this.flaps)) * effRoll * massScale;
     const yawCtrl = -this.rudderDeflection * stats.turnRate * 2.4 * effYaw * massScale;
 
     // Aerodynamic weathercock stability (pitch into alpha_eq, yaw into zero sideslip)
     // Trim shifts the natural hands-off equilibrium AoA cleanly; flaps add slight nose-down pitch moment
-    const alphaEq = 0.042 + this.trimPitch * 0.52 - this.flaps * 0.025;
+    const alphaEq = 0.04 + this.trimPitch * 0.52 - this.flaps * 0.025;
     const pitchStab = -(alpha - alphaEq) * 2.75 * clamp(qNorm, 0.08, 1.8);
     const yawStab = -beta * 3.85 * clamp(qNorm, 0.08, 1.9);
 
@@ -405,6 +440,42 @@ export class FlightDynamics {
       yawCtrl + yawStab + adverseYaw + yawDamp,
       rollCtrl + dihedralRoll + rollDamp
     );
+
+    // Clean-wing elevator loading progressively resists an accelerated stall.
+    // At low speed that feedback fades, so forcing the nose high can still break lift.
+    const clean = 1 - this.flaps;
+    const load = smoothstep(30, 46, airspeed) * clean;
+    if (alpha * this.elevatorDeflection > 0) {
+      this.angAccelBody.x -= pitchCtrl * load * smoothstep(0.56, 1.0, liftEval.stallRatio);
+    }
+
+    // Sustained full rudder calls for a coordinated turn. Use the banked lift
+    // vector to change course instead of slewing the aircraft through the air.
+    // Explicit stick movement overrides the linkage, as does a stall.
+    if (isOnWater || this.flaps > 0.1 || airspeed < 25 || liftEval.isStalled
+      || Math.abs(this.telemetry.bankDeg) > 75 || Math.abs(this.telemetry.pitchDeg) > 45
+      || Math.abs(cmdAileron) > 0.2 || Math.abs(cmdElevator) > 0.2) {
+      this.coordinatedTurn = false;
+    } else if (Math.abs(this.rudderDeflection) > 0.8) {
+      this.coordinatedTurn = true;
+    } else if (Math.abs(this.telemetry.bankDeg) < 1 && Math.abs(this.rudderDeflection) < 0.05) {
+      this.coordinatedTurn = false;
+    }
+    const linkage = clean * (this.coordinatedTurn ? 1 : 0)
+      * (1 - smoothstep(0.06, 0.4, Math.abs(this.aileronDeflection)))
+      * (1 - smoothstep(0.06, 0.4, Math.abs(this.elevatorDeflection)))
+      * smoothstep(23, 36, airspeed) * (1 - smoothstep(0.8, 1, liftEval.stallRatio));
+    if (linkage > 0 && !isOnWater) {
+      const { bankDeg, verticalSpeedMs } = this.telemetry;
+      const bank = THREE.MathUtils.degToRad(bankDeg);
+      const targetBank = this.rudderDeflection * smoothstep(25, 49, airspeed) * 1.02;
+      const rate = gravity * Math.sin(bank) / airspeed;
+      const pitchRate = rate * Math.tan(clamp(bank, -1.1, 1.1)) - verticalSpeedMs * 0.047;
+      const accel = this.angAccelBody;
+      accel.z = lerp(accel.z, clamp(bank - targetBank, -0.55, 0.55) * 10 + rollDamp, linkage);
+      accel.x = lerp(accel.x, pitchRate * 5.4 + pitchDamp + pitchStab, linkage);
+      accel.y = lerp(accel.y, -rate * 4.2 + yawDamp + yawStab, linkage);
+    }
 
     // 8. Pre-Stall Buffet, Asymmetric Wing-Drop & IL-2 Spin Recovery
     const airborne = !hullInWater && !isOnWater;

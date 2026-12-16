@@ -25,6 +25,8 @@ export type Difficulty = 'cadet' | 'veteran' | 'ace';
 export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
 export interface MissionConfig {
+  rescueRun?: boolean;
+  sortie?: 'dogfight' | 'free' | 'circuit';
   seats: Record<CrewRole, SeatConfig>;
   loadout: LoadoutConfig;
   enemyFighters: number;
@@ -171,9 +173,15 @@ export interface CockpitRadarBlip {
   radius?: number;
 }
 
-export type CameraMode = 'chase' | 'fpv';
+export type CameraMode = 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
+  impactReason?: string;
+  approachAssist: boolean;
+  trimPitch: number;
+  rescueRun?: boolean;
+  sortie?: 'dogfight' | 'free' | 'circuit';
   fps: number;
   speedKnots: number;
   altitudeMeters: number;

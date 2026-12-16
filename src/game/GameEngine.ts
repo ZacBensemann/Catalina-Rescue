@@ -1,3 +1,5 @@
+import { AirframeContacts } from '../physics/AirframeContacts';
+import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
 import {
   AircraftStats,
@@ -43,6 +45,9 @@ export class GameEngine {
   private world!: PacificWorld;
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
+  private circuit?: LagoonCircuit;
+  private contacts = new AirframeContacts();
+  private impactReason = '';
   private enemyAI = new EnemyTacticsAI();
   private winchSystem!: RescueWinchSystem;
   private mineDefusal!: SeaMineDefusal;
@@ -115,12 +120,6 @@ export class GameEngine {
 
     window.addEventListener('resize', this.handleResize);
 
-    // Scenic Pacific lobby flyover backdrop
-    this.weatherSystem = new WeatherSystem('golden_clear');
-    this.world = new PacificWorld(this.scene);
-    this.camera.position.set(0, 62, 220);
-    this.camera.lookAt(0, 12, -260);
-
     this.lastFrameTs = performance.now();
     this.loop(this.lastFrameTs);
   }
@@ -173,20 +172,35 @@ export class GameEngine {
     this.config = structuredClone(config);
     this.stats = computeAircraftStats(this.config.loadout);
     this.input.setInvertPitch(Boolean(this.config.invertPitch));
-    this.input.resetControls();
+    this.input.resetControls(config.rescueRun);
 
-    while (this.scene.children.length > 0) {
-      this.scene.remove(this.scene.children[0]);
-    }
+    // Release mission GPU allocations before rebuilding the world on retry.
+    const resources = new Set<{ dispose(): void }>();
+    this.scene.traverse(node => {
+      if (node instanceof THREE.DirectionalLight || node instanceof THREE.InstancedMesh) resources.add(node);
+      if (!(node instanceof THREE.Mesh || node instanceof THREE.Line || node instanceof THREE.Points || node instanceof THREE.Sprite)) return;
+      if (!(node instanceof THREE.Sprite)) resources.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (resources.has(material)) continue;
+        resources.add(material);
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture && value !== this.envTexture) resources.add(value);
+        }
+      }
+    });
+    resources.forEach(resource => resource.dispose());
+    this.scene.clear();
 
     this.weatherSystem = new WeatherSystem(this.config.weather ?? 'golden_clear');
     this.world = new PacificWorld(this.scene);
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
+    if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
     this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats);
+    this.cameraRig.setMode('chase');
     this.cameraRig.reset();
     this.syncAircraftCameraVisibility();
 
-    this.entities = new MissionEntities(this.scene, this.world);
+    this.entities = new MissionEntities(this.scene, this.world, this.enemyAI);
     this.entities.spawnMission(
       this.config.rescueCount,
       this.config.mineCount,
@@ -195,6 +209,27 @@ export class GameEngine {
       this.config.difficulty
     );
 
+    this.impactReason = '';
+    this.circuit = undefined;
+    if (config.sortie === 'circuit') {
+      this.circuit = new LagoonCircuit();
+      this.scene.add(this.circuit.group);
+      this.flight.reset(circuitStart);
+      this.flight.velocity.setLength(40);
+      this.flight.throttle = 0.505;
+      this.flight.flaps = 0.5;
+      this.input.setFlaps(0.5);
+      this.input.approachAssist = true;
+    } else if (config.sortie) {
+      this.flight.reset(new THREE.Vector3(0, config.sortie === 'free' ? 320 : 155, 130));
+      this.flight.velocity.setLength(72);
+      this.flight.throttle = 0.86;
+      this.entities.enemies.forEach((enemy,index) => {
+        enemy.position.set((index - 1) * 95, 145 + index * 23, -235 - index * 75);
+        enemy.yaw = Math.PI;
+        enemy.mesh.position.copy(enemy.position);
+      });
+    }
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
 
@@ -204,7 +239,7 @@ export class GameEngine {
     this.winchSystem = new RescueWinchSystem(this.scene, {
       onRescueComplete: (objId, mode, bonus) => {
         const obj = this.entities.objectives.find((o) => o.id === objId);
-        if (obj && !obj.completed) {
+        if (obj) {
           obj.completed = true;
           obj.progress = 1;
           this.score += Math.round((500 + bonus) * this.coopCrew.getSynergy().scoreMultiplier);
@@ -274,6 +309,10 @@ export class GameEngine {
     if (p) this.sound.stopContinuous();
   }
 
+  public canResume(): boolean {
+    return this.running && this.missionState === 'playing';
+  }
+
   public isRunning(): boolean {
     return this.running;
   }
@@ -295,25 +334,14 @@ export class GameEngine {
 
   private loop = (ts: number): void => {
     requestAnimationFrame(this.loop);
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - this.lastFrameTs) / 1000));
+    const frameTime = Math.max(0.001, (ts - this.lastFrameTs) / 1000);
+    const rawDt = Math.min(0.05, frameTime);
     this.lastFrameTs = ts;
-    this.smoothedFps = this.smoothedFps * 0.9 + (1 / rawDt) * 0.1;
+    this.smoothedFps = this.smoothedFps * 0.9 + (1 / frameTime) * 0.1;
 
     this.onGamepadPoll(this.input.getConnectedGamepads());
 
-    if (!this.running || this.paused) {
-      const t = ts * 0.00022;
-      const wState = this.weatherSystem.update(rawDt, ts * 0.001);
-      this.world.update(ts * 0.001, rawDt, false, undefined, 0, false, wState);
-      if (!this.running) {
-        this.camera.position.set(Math.sin(t) * 260, 72, 160 + Math.cos(t) * 140);
-        this.camera.lookAt(0, 18, -320);
-      }
-      this.postFX.updateEffects(rawDt, 1.0, 0, ts * 0.001);
-      this.postFX.render();
-      return;
-    }
-
+    if (this.paused || !this.running) return;
     this.stepSimulation(rawDt);
     this.postFX.render();
   };
@@ -334,7 +362,7 @@ export class GameEngine {
     const weather = this.weatherSystem.update(dt, this.simTime);
     const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
-    const extractionReady = rescued >= this.config.rescueCount && defused >= this.config.mineCount;
+    const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
 
     // 1. Pilot Input (Remote LAN > Local Human > AI Crewmate Backfill)
     const remoteInputs = multiplayer.getLatestRemoteInputs();
@@ -348,9 +376,21 @@ export class GameEngine {
     const windAtCraft = this.weatherSystem.getWindAt(this.flight.position, this.simTime, this.world.islands);
     const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
     const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
-    const islandH = this.world.getIslandCollisionHeight(this.flight.position.x, this.flight.position.z);
+    this.contacts.begin(this.flight.position, this.flight.quaternion);
 
-    const physHit = this.flight.step(dt, pilotInput, this.stats, weather, windAtCraft, waveH, waveN, islandH);
+    const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
+    const physHit = this.flight.step(dt, controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
+      this.simTime, weather.seaState, this.entities.enemies);
+    if (this.impactReason || physHit.splashDamage >= 25) {
+      this.impactReason ||= 'Hard water impact';
+      this.aircraft.hull = 0;
+      this.missionState = 'defeat';
+      this.sound.playExplosion(true);
+      this.postFX.triggerDamageFlash(1);
+      this.emitHud(weather);
+      return;
+    }
     const totalImpact = physHit.terrainDamage + physHit.splashDamage;
     if (totalImpact > 0.2) {
       this.aircraft.hull = Math.max(1, this.aircraft.hull - totalImpact);
@@ -374,6 +414,8 @@ export class GameEngine {
     // 2. Ops / Rescue Winch & Sea-Mine Defusal
     const humanOps = remoteInputs.ops?.input ?? this.input.getOpsInput(this.config.seats.ops);
     const opsInput = humanOps ?? this.crewAI.computeOpsInput(this.aircraft, this.entities.objectives, this.repairCooldown);
+    if (this.input.isPilotInteractPressed()) opsInput.interact = true;
+    if (this.input.isPilotRepairPressed()) opsInput.repair = true;
 
     if (opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
       this.aircraft.hull = Math.min(this.aircraft.maxHull, this.aircraft.hull + this.aircraft.maxHull * 0.28);
@@ -437,6 +479,7 @@ export class GameEngine {
     }
 
     // 3. AAA 4-Station Camera Rig update BEFORE projecting gunner aim
+    const freeLook = this.input.getFreeLook();
     this.cameraRig.update(this.camera, dt, {
       position: this.flight.position,
       quaternion: this.flight.quaternion,
@@ -452,11 +495,13 @@ export class GameEngine {
       turbulence: weather.turbulence,
       aimX: this.lastAimX,
       aimY: this.lastAimY,
+      freeLookX: freeLook.x,
+      freeLookY: freeLook.y,
       winchTarget: winchState.active ? winchState.basketPos : null,
       winchExtension: winchState.cableExtension01,
     });
 
-    // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill)
+    // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
     const humanGunner = remoteInputs.gunner?.input ?? this.input.getGunnerInput(this.config.seats.gunner);
     let fireDir: THREE.Vector3 | null = null;
     let wantsFire = false;
@@ -467,8 +512,13 @@ export class GameEngine {
       this.reticleNormX = THREE.MathUtils.clamp((humanGunner.aimX + 1) * 0.5, 0.05, 0.95);
       this.reticleNormY = THREE.MathUtils.clamp((1 - humanGunner.aimY) * 0.5, 0.05, 0.95);
       wantsFire = humanGunner.fire;
-      const ndc = new THREE.Vector3(humanGunner.aimX, humanGunner.aimY, 0.5).unproject(this.camera);
-      fireDir = ndc.sub(this.camera.position).normalize();
+      if (this.input.isPilotTriggerPressed() && this.config.seats.gunner.control === 'keyboard') {
+        // When solo pilot pulls the joystick trigger, fire forward along the Catalina's nose bore!
+        fireDir = this.flight.getForwardVector();
+      } else {
+        const ndc = new THREE.Vector3(humanGunner.aimX, humanGunner.aimY, 0.5).unproject(this.camera);
+        fireDir = ndc.sub(this.camera.position).normalize();
+      }
     } else {
       const aiGun = this.crewAI.computeGunnerAimAndFire(
         this.aircraft,
@@ -480,8 +530,8 @@ export class GameEngine {
       this.lastAimY = aiGun.input.aimY;
       this.reticleNormX = THREE.MathUtils.clamp((aiGun.input.aimX + 1) * 0.5, 0.1, 0.9);
       this.reticleNormY = THREE.MathUtils.clamp((1 - aiGun.input.aimY) * 0.5, 0.1, 0.9);
-      wantsFire = aiGun.input.fire;
-      fireDir = aiGun.worldTargetDir;
+      wantsFire = aiGun.input.fire || this.input.isPilotTriggerPressed();
+      fireDir = aiGun.worldTargetDir ?? (this.input.isPilotTriggerPressed() ? this.flight.getForwardVector() : null);
     }
 
     if (wantsFire && fireDir && this.fireCooldown <= 0) {
@@ -546,7 +596,7 @@ export class GameEngine {
       this.aircraft.hull = Math.max(1, this.aircraft.hull - dmgCtrl.fireDamagePerSec * dt);
     }
 
-    this.director.update(dt, {
+    if (!this.config.sortie) this.director.update(dt, {
       time: this.simTime,
       pos: this.flight.position,
       home: this.world.tenderPosition,
@@ -636,6 +686,21 @@ export class GameEngine {
       weather
     );
 
+    if (this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
+      this.missionState = 'victory';
+      this.score += 1000;
+      this.sound.playSuccessChime();
+    }
+
+    if (this.circuit) {
+      const points = this.circuit.advance(this.flight.position);
+      if (points) {
+        this.score += points;
+        this.sound.playSuccessChime();
+        if (this.circuit.index === this.circuit.gates.length) this.missionState = 'victory';
+      }
+    }
+
     // 7. Audio & Cinematic PostFX updates
     const wetness = Math.max(weather.rainIntensity, this.flight.telemetry.isOnWater ? 0.55 : 0);
     this.postFX.updateEffects(dt, this.flight.telemetry.gForce, wetness, this.simTime);
@@ -698,7 +763,7 @@ export class GameEngine {
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
     const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
-    const extractionReady = rescued >= this.config.rescueCount && defused >= this.config.mineCount;
+    const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
 
     const objectives: ObjectiveMarker[] = this.entities.objectives.map((o) => {
       const proj = this.projectToScreen(o.position.clone().add(new THREE.Vector3(0, 6, 0)));
@@ -759,7 +824,18 @@ export class GameEngine {
 
     const latestRadio = this.coopCrew.getLatestMessage();
     const statusBanner = latestRadio && this.simTime - latestRadio.time < 5.5 ? latestRadio.formatted : this.opsStatusText;
-    const camMode: CameraMode = this.cameraRig.getMode() === 'fpv' ? 'fpv' : 'chase';
+    const camMode: CameraMode = this.cameraRig.getMode();
+
+    const stickLabel = this.input.getActiveStickLabel();
+    const hudSeats = stickLabel
+      ? {
+          ...this.config.seats,
+          pilot: {
+            ...this.config.seats.pilot,
+            label: stickLabel.includes('Extreme 3D') ? '3D PRO' : stickLabel.slice(0, 12).toUpperCase(),
+          },
+        }
+      : this.config.seats;
 
     this.onHudUpdate(
       {
@@ -782,7 +858,7 @@ export class GameEngine {
         weather,
         cameraMode: camMode,
         activeKeyboardRole: this.activeKeyboardRole,
-        seats: this.config.seats,
+        seats: hudSeats,
         opsStatusText: statusBanner,
         opsActionProgress: this.opsActionProgress,
         opsActionLabel: this.opsActionLabel,
@@ -796,6 +872,12 @@ export class GameEngine {
         extractionReady,
         missionState: this.missionState,
         missionTime: this.simTime,
+        rescueRun: this.config.rescueRun,
+        sortie: this.config.sortie,
+        gate: this.circuit?.guidance(this.flight.position),
+        impactReason: this.impactReason,
+        approachAssist: this.input.approachAssist,
+        trimPitch: this.flight.trimPitch,
         score: this.score,
         objectives,
         enemies,

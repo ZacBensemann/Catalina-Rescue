@@ -16,6 +16,8 @@ export class LobbyUI {
   private config: MissionConfig;
   private onLaunch: (config: MissionConfig) => void;
   private lastGamepadSig = '';
+  private userOverrodePilotSeat = false;
+  private currentGamepads: ConnectedGamepadInfo[] = [];
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -28,7 +30,8 @@ export class LobbyUI {
     this.render([]);
   }
 
-  public show(): void {
+  public show(paused = false): void {
+    this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
   }
 
@@ -42,6 +45,21 @@ export class LobbyUI {
 
   public updateGamepads(gamepads: ConnectedGamepadInfo[]): void {
     if (!this.isVisible()) return;
+    this.currentGamepads = gamepads;
+
+    // Auto-assign a newly detected USB flight stick / yoke (e.g. Logitech Extreme 3D Pro) to Pilot!
+    if (!this.userOverrodePilotSeat && this.config.seats.pilot.control === 'keyboard') {
+      const flightStick = gamepads.find((g) => g.isFlightYoke);
+      if (flightStick) {
+        this.config.seats.pilot = {
+          role: 'pilot',
+          control: 'gamepad',
+          gamepadIndex: flightStick.index,
+          label: flightStick.shortName.slice(0, 12).toUpperCase(),
+        };
+      }
+    }
+
     const sig = gamepads.map((g) => `${g.index}:${g.shortName}`).join('|');
     if (sig !== this.lastGamepadSig) {
       this.lastGamepadSig = sig;
@@ -54,20 +72,43 @@ export class LobbyUI {
     if (telemetryEl) {
       telemetryEl.innerHTML = this.buildGamepadTelemetryHtml(gamepads);
     }
+    const dispatchStickEl = this.container.querySelector('#dispatch-stick-status');
+    if (dispatchStickEl) {
+      dispatchStickEl.innerHTML = this.buildDispatchStickHtml(gamepads);
+    }
+  }
+
+  private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
+    const stick = gamepads.find((g) => g.isFlightYoke) ?? gamepads[0];
+    if (!stick) {
+      return `W / S &nbsp; Pitch &nbsp; · &nbsp; A / D &nbsp; Bank &nbsp; · &nbsp; Q / E &nbsp; Rudder<br>Shift / Ctrl &nbsp; Power &nbsp; · &nbsp; B &nbsp; Assist &nbsp; · &nbsp; V &nbsp; Camera &nbsp; · &nbsp; Esc &nbsp; Pause<br><span style="opacity:0.75">USB Joystick plugged in? Move the stick or pull the trigger to wake it.</span>`;
+    }
+    const roll = stick.axes[0] ?? 0;
+    const pitch = stick.axes[1] ?? 0;
+    const yaw = stick.axes.length >= 7 ? (stick.axes[5] ?? 0) : (stick.axes[2] ?? 0);
+    const thrRaw = stick.axes.length >= 7 ? (stick.axes[6] ?? 0) : (stick.axes[3] ?? 0);
+    const thrPct = Math.round(Math.max(0, Math.min(1, (1 - thrRaw) * 0.5)) * 100);
+    return `<strong style="color:#6ee7b7">● ${stick.shortName.toUpperCase()} READY (PILOT)</strong><br>Stick: Roll/Pitch (${roll.toFixed(2)}, ${pitch.toFixed(2)}) · Twist Rudder (${yaw.toFixed(2)}) · Throttle ${thrPct}%<br>Trigger: Fire · Btn 2: Winch · Btn 3/4: Flaps · Btn 5: Assist · Btn 6: Camera · Hat: Trim`;
   }
 
   private buildGamepadTelemetryHtml(gamepads: ConnectedGamepadInfo[]): string {
     if (gamepads.length === 0) {
-      return `<div class="muted-note">No USB controllers detected yet — plug in Honeycomb Yoke, Joystick, or Xbox controller and press any button (or fly immediately with Keyboard + Mouse).</div>`;
+      return `<div class="muted-note">No USB controllers active yet — move your Logitech Extreme 3D Pro, Honeycomb Yoke, or Xbox controller (or press any button) to wake it, or fly immediately with Keyboard + Mouse.</div>`;
     }
     return gamepads
-      .map(
-        (gp) => `
+      .map((gp) => {
+        const isTenAxis = gp.axes.length >= 7;
+        const roll = gp.axes[0] ?? 0;
+        const pitch = gp.axes[1] ?? 0;
+        const yaw = isTenAxis ? (gp.axes[5] ?? 0) : (gp.axes[2] ?? 0);
+        const thrRaw = isTenAxis ? (gp.axes[6] ?? 0) : (gp.axes[3] ?? 0);
+        const thrPct = Math.round(Math.max(0, Math.min(1, (1 - thrRaw) * 0.5)) * 100);
+        return `
         <div class="gp-chip">
-          <div class="gp-name">${gp.isFlightYoke ? 'YOKE' : 'PAD'} [#${gp.index}] ${gp.shortName}</div>
-          <div class="gp-axes">Axes: ${gp.axes.slice(0, 4).map((a) => a.toFixed(2)).join(' · ')} | Btns: ${gp.buttonsPressed}</div>
-        </div>`
-      )
+          <div class="gp-name">${gp.isFlightYoke ? 'STICK' : 'PAD'} [#${gp.index}] ${gp.shortName}</div>
+          <div class="gp-axes">Roll ${roll.toFixed(2)} · Pitch ${pitch.toFixed(2)} · Rudder ${yaw.toFixed(2)} · Thr ${thrPct}% | Btns: ${gp.buttonsPressed}</div>
+        </div>`;
+      })
       .join('');
   }
 
@@ -103,11 +144,23 @@ export class LobbyUI {
     };
 
     this.container.innerHTML = `
+      <section class="dispatch">
+        <div class="dispatch-copy">
+          <div class="resume-note">Flight paused &nbsp; / &nbsp; Esc to resume</div><div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
+          <h1>MAYDAY<span>PACIFIC</span></h1>
+          <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button></nav>
+          <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
+          <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
+          <button id="btn-run">Fly rescue run &nbsp; →</button>
+          <button id="btn-custom">Custom mission</button>
+          <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
+        </div>
+      </section>
       <div class="lobby-shell">
         <header class="lobby-header">
           <div>
             <div class="badge-row">
-              <span class="tag-gold">60 FPS 3D PACIFIC SIM</span>
+              <button id="btn-back">← BACK</button>
               <span class="tag-cyan">MULTI-CREW + AI BACKFILL</span>
               <span class="tag-green">YOKE · HOTAS · XBOX · KB</span>
             </div>
@@ -259,6 +312,7 @@ export class LobbyUI {
     this.container.querySelectorAll<HTMLSelectElement>('.seat-select').forEach((sel) => {
       sel.addEventListener('change', () => {
         const role = sel.dataset.role as CrewRole;
+        if (role === 'pilot') this.userOverrodePilotSeat = true;
         const val = sel.value;
         if (val === 'ai') {
           this.config.seats[role] = { role, control: 'ai', gamepadIndex: -1, label: 'AI' };
@@ -321,6 +375,49 @@ export class LobbyUI {
     bindSlider('#rng-rescues', 'rescueCount');
     bindSlider('#rng-mines', 'mineCount');
 
+    this.container.querySelector('#btn-custom')?.addEventListener('click', () => {
+      this.container.classList.add('custom');
+      this.container.scrollTop = 0;
+    });
+    this.container.querySelector('#btn-back')?.addEventListener('click', () => this.container.classList.remove('custom'));
+    const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;
+    const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
+    const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
+    const original = [title.textContent!, briefing.textContent!, run.textContent!];
+    let sortie: MissionConfig['sortie'];
+    const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
+    choices.forEach(button => button.onclick = () => {
+      choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      const mode = button.dataset.sortie;
+      sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
+      [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
+        ? ['03  /  Open Pacific', 'No timer, no hostiles. Start at 320 m with manual controls. Roll with A / D, loop with S and turn with Q / E. Watch your speed and stall warning.', 'Start free flight']
+        : mode === 'dogfight'
+        ? ['02  /  Island Fury', 'Three fighters over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear all three to win.', 'Fly dogfight']
+        : mode === 'circuit'
+        ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Flight assist starts on.', 'Race the circuit']
+        : original;
+    });
+    this.container.querySelector('#btn-run')?.addEventListener('click', () => {
+      const cfg = structuredClone(this.config);
+      cfg.seats.ops = {role:'ops', control:'ai', label:'AI', gamepadIndex:-1};
+      if (cfg.seats.pilot.control === 'ai') {
+        const stick = this.currentGamepads.find((g) => g.isFlightYoke);
+        cfg.seats.pilot = stick
+          ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
+          : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };
+      }
+      if (sortie) {
+        if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
+        else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
+        this.onLaunch({...cfg, sortie, rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? 3 : 0,
+          enemyGunboats:0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
+        return;
+      }
+      this.onLaunch({...cfg, rescueRun:true, rescueCount:1, mineCount:0, enemyFighters:0, enemyGunboats:0,
+        difficulty:'cadet', weather:'golden_clear',
+        loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
+    });
     this.container.querySelector('#btn-launch')?.addEventListener('click', () => {
       this.onLaunch(structuredClone(this.config));
     });

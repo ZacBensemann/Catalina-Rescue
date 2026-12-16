@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Difficulty, IslandInfo } from '../types';
+import type { Difficulty, IslandInfo } from '../types';
 
 export type TacticalRole = 'leader' | 'wingman' | 'interceptor';
 

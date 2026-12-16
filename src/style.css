@@ -1081,3 +1081,54 @@ select {
   justify-content: center;
   gap: 12px;
 }
+
+#lobby-root {
+  align-items: flex-start;
+  padding: 0;
+  background: linear-gradient(90deg,#04131ff5,rgba(4,19,31,.77) 29%,transparent 74%),
+    linear-gradient(0deg,#03121ece,transparent 42%),url('../concepts/1_mayday_pacific_concept.jpg') center / cover;
+  backdrop-filter:none;
+}
+#lobby-root:not(.custom) .lobby-shell, .custom .dispatch {display:none}
+.lobby-shell {margin:auto; background:#071923f5}
+.dispatch {width:100%; margin:auto; padding:6vh 7vw}
+.dispatch-copy {max-width:420px; text-shadow:0 2px 14px #04121f}
+.squadron,.dispatch button,#btn-back {font:bold 12px 'Segoe UI',sans-serif;letter-spacing:2px;color:#ffc66b;text-transform:uppercase}
+.dispatch h1 {font:1000 clamp(60px,8vw,132px)/.88 system-ui; letter-spacing:-.055em;margin:4vh 0 6vh;color:ivory}
+.dispatch h1 span {display:block;color:#ffae44}
+.dispatch h2 {font:700 23px system-ui;margin:0}
+.dispatch p {font:16px/1.5 'Segoe UI';max-width:360px;margin:12px 0 25px}
+.dispatch button,#btn-back {padding:16px;cursor:pointer;border:1px solid #ffffff66;background:#061c28bb;color:white;letter-spacing:1px}
+#btn-run {background:#ffb443;color:#081e29;border-color:#ffb443}
+.dispatch button:hover,#btn-back:hover {filter:brightness(1.2);border-color:white}
+.dispatch small {display:block;margin-top:4vh;line-height:1.85;font-weight:600}
+.crew-card {width:235px;min-width:0}
+.crew-pill {white-space:normal;line-height:1.3}
+@media(max-width:1150px){.hud-bottom-right,.hud-bottom-left{zoom:.82}}
+@media(max-width:760px){.crew-card{display:none}.hud-bottom-right,.hud-bottom-left{zoom:.68}.lobby-header{flex-wrap:wrap}}
+
+#run-guide,.rescue-run #hud-reticle,.rescue-run .crew-card {display:none!important}
+.rescue-run #run-guide {display:block!important;position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:11px 16px;background:#061c28dd;border-bottom:2px solid #ffb443;color:#ffda94;font:700 12px 'Segoe UI';letter-spacing:1px;text-align:center;max-width:40vw}
+@media(max-width:1050px){.rescue-run #run-guide{left:54%;max-width:31vw;font-size:11px}}
+.resume-note{display:none}.paused .resume-note{display:block;color:white;font-weight:bold;margin-bottom:16px}
+.sorties{display:flex;gap:18px;margin-bottom:2vh}
+.dispatch .sorties button{border:0;border-bottom:2px solid #ffffff40;background:transparent;padding:8px 0;color:#dbe6ed}
+.dispatch .sorties button[aria-pressed=true]{border-color:#ffae44;color:#ffbe66}
+.dispatch h1{margin:3vh 0}
+.dispatch p{min-height:4.5em}
+.free-flight #hud-reticle,.sortie .crew-card{display:none!important}
+.sortie #run-guide{display:block!important;position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#071c28db;color:#ffcc83;font:bold 12px system-ui;padding:10px 16px;letter-spacing:1px}
+/* Keep the instruments and yoke clear in the pilot seat. */
+.fpv-mode #run-guide {
+  top: 16px;
+  left: 16px;
+  bottom: auto;
+  max-width: 24vw;
+  transform: none;
+  text-align: left;
+  font-size: 11px;
+  padding: 8px 10px;
+}
+@media(max-width:920px) {
+  .fpv-mode #run-guide {top: 72px; max-width: 29vw}
+}

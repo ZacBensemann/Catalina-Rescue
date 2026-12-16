@@ -1,3 +1,4 @@
+import type { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
 import { Difficulty, ObjectiveType, WeatherState } from '../types';
 import { PacificWorld } from '../world/PacificWorld';
@@ -66,28 +67,42 @@ function createBillowingSmokeTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.clearRect(0, 0, size, size);
-
-  // Multi-lobed painterly cumulus puff with sunlit top-left & deeper warm core
-  const lobes: Array<[number, number, number, string, string]> = [
-    [128, 132, 92, 'rgba(235, 225, 220, 0.72)', 'rgba(180, 165, 160, 0.0)'],
-    [94, 114, 72, 'rgba(255, 250, 245, 0.85)', 'rgba(240, 225, 215, 0.0)'],
-    [156, 108, 68, 'rgba(255, 248, 240, 0.82)', 'rgba(230, 215, 205, 0.0)'],
-    [126, 86, 66, 'rgba(255, 255, 252, 0.90)', 'rgba(245, 235, 225, 0.0)'],
-    [104, 152, 58, 'rgba(215, 198, 192, 0.70)', 'rgba(170, 155, 150, 0.0)'],
-    [154, 148, 56, 'rgba(210, 194, 188, 0.68)', 'rgba(165, 150, 145, 0.0)'],
-  ];
-
-  for (const [cx, cy, r, c0, c1] of lobes) {
-    const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
-    grad.addColorStop(0, c0);
-    grad.addColorStop(0.55, c0.replace(/[\d.]+\)$/, '0.38)'));
-    grad.addColorStop(1, c1);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+  // Bake a turbulent density field once. Sample its gradient for self-shadowing
+  // so large nearby billows keep detail without per-frame fragment noise.
+  const field = new Float32Array(size * size);
+  const lattice = new Float32Array(128 * 128);
+  let seed = 93;
+  for (let i = 0; i < lattice.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    lattice[i] = seed / 4294967296;
   }
+  const at = (x: number, y: number) => lattice[(x & 127) + (y & 127) * 128];
+  function noise(x: number, y: number) {
+    const u = Math.floor(x), v = Math.floor(y);
+    const a = THREE.MathUtils.smoothstep(x - u, 0, 1);
+    const b = THREE.MathUtils.smoothstep(y - v, 0, 1);
+    return THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(at(u,v), at(u+1,v), a),
+      THREE.MathUtils.lerp(at(u,v+1), at(u+1,v+1), a), b);
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x / size - 0.5, dy = y / size - 0.5;
+      const radius = Math.hypot(dx, dy);
+      let turbulence = 0;
+      for (let f = 4; f <= 128; f *= 2) {
+        turbulence += (noise(dx * f + 6.4, dy * f + 9.8) - 0.5) * 3 / f;
+      }
+      field[y * size + x] = THREE.MathUtils.smoothstep(0.38 - radius + turbulence * 0.58, 0, 0.31)
+        * (1 - THREE.MathUtils.smoothstep(radius, 0.37, 0.495));
+    }
+  }
+  const pixels = ctx.createImageData(size, size);
+  for (let i = size; i < field.length - size; i++) {
+    const shade = 210 + (field[i + size] - field[i - size]) * 420 + 26 * field[i];
+    pixels.data.set([shade, shade * 0.96, shade * 0.91, 255 * field[i]], 4 * i);
+  }
+  ctx.putImageData(pixels, 0, 0);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -232,7 +247,7 @@ export class MissionEntities {
   private waterSprayTex: THREE.CanvasTexture;
   private propBlurTex: THREE.CanvasTexture;
 
-  constructor(scene: THREE.Scene, world: PacificWorld) {
+  constructor(scene: THREE.Scene, world: PacificWorld, private tactics: EnemyTacticsAI) {
     this.scene = scene;
     this.world = world;
     this.billowSmokeTex = createBillowingSmokeTexture();
@@ -287,18 +302,18 @@ export class MissionEntities {
       return new THREE.Vector3((Math.random() - 0.5) * 600, 0, -280 - Math.random() * 400);
     };
 
+    this.plumeReady = false;
     // Place hero rescue raft directly ahead so the iconic billowing orange smoke plume greets the player!
     if (rescueCount >= 1) {
       const heroRaftPos = new THREE.Vector3(28, 0, -245);
       usedPositions.push({ x: heroRaftPos.x, z: heroRaftPos.z });
       this.createRescueRaft('rescue-1', 'RESCUE POD #1', heroRaftPos);
-      this.preseedRescuePlume(heroRaftPos);
+
     }
 
     for (let i = 1; i < rescueCount; i++) {
       const pos = pickClearWaterSpot(280, 780);
       this.createRescueRaft(`rescue-${i + 1}`, `RESCUE POD #${i + 1}`, pos);
-      this.preseedRescuePlume(pos);
     }
 
     for (let i = 0; i < mineCount; i++) {
@@ -319,28 +334,24 @@ export class MissionEntities {
     }
   }
 
-  private preseedRescuePlume(raftPos: THREE.Vector3): void {
-    const flareOriginX = raftPos.x - 4.4;
-    const flareOriginZ = raftPos.z + 1.2;
-    for (let s = 0; s < 14; s++) {
-      const frac = s / 13;
-      const px = flareOriginX + frac * 34 + (Math.random() - 0.5) * 3.0;
-      const py = 2.0 + frac * 76;
-      const pz = flareOriginZ - frac * 16 + (Math.random() - 0.5) * 3.0;
-      const col = s < 3 ? 0xff7b1f : s < 8 ? 0xff5e14 : 0xee6b2b;
-      this.spawnEffect({
-        pos: new THREE.Vector3(px, py, pz),
-        tex: this.billowSmokeTex,
-        colorHex: col,
-        startScale: 4.5 + frac * 18,
-        endScale: 14 + frac * 22,
-        life: 1.8 + (1 - frac) * 4.2,
-        opacity: 0.78 - frac * 0.22,
-        vel: new THREE.Vector3(5.6, 12.5 - frac * 2.5, -2.5),
-        rotSpeed: (Math.random() - 0.5) * 0.45,
-        fadeInFrac: 0.08,
-      });
-    }
+  private plumeReady = false;
+
+  private emitSignal(origin: THREE.Vector3, windX: number, windZ: number, age = 0): void {
+    const gust = (Math.random() - 0.5) * 3;
+    const velocity = new THREE.Vector3(windX * 1.25 + gust, 12 + Math.random() * 3, windZ * 1.25 - gust);
+    this.spawnEffect({
+      pos: origin.clone().addScaledVector(velocity, age),
+      tex: this.billowSmokeTex,
+      colorHex: Math.random() > 0.4 ? 0xff5e0c : 0xff8426,
+      startScale: 5,
+      endScale: 34 + Math.random() * 10,
+      life: 6.2,
+      initialAge: age,
+      opacity: 0.86,
+      vel: velocity,
+      rotSpeed: (Math.random() - 0.5) * 0.65,
+      fadeInFrac: 0.035,
+    });
   }
 
   private createRescueRaft(id: string, label: string, pos: THREE.Vector3): void {
@@ -816,6 +827,7 @@ export class MissionEntities {
     rotSpeed?: number;
     gravity?: number;
     drag?: number;
+    initialAge?: number;
     fadeInFrac?: number;
   }): void {
     // Keep active particle count bounded for locked 60 FPS
@@ -843,7 +855,7 @@ export class MissionEntities {
     this.effects.push({
       sprite: sp,
       velocity: opts.vel ? opts.vel.clone() : new THREE.Vector3(),
-      life: opts.life,
+      life: opts.life - (opts.initialAge ?? 0),
       maxLife: opts.life,
       startScale: opts.startScale,
       endScale: opts.endScale,
@@ -1020,9 +1032,14 @@ export class MissionEntities {
           obj.flareCanister.rotation.z = Math.sin(time * 2.8) * 0.18;
         }
 
+        // Seed with the live wind so the plume never splits when the mission starts.
+        if (!this.plumeReady) {
+          const origin = obj.position.clone().add(new THREE.Vector3(-4.3, 1.25, 1.2));
+          for (let age = 0; age < 6.1; age += 0.14) this.emitSignal(origin, windX, windZ, age);
+        }
         obj.smokeTimer += dt;
-        if (obj.smokeTimer > 0.12) {
-          obj.smokeTimer = 0;
+        if (obj.smokeTimer >= 0.14) {
+          obj.smokeTimer -= 0.14;
           // Emit directly from floating orange flare canister beside the raft
           const emitPos = new THREE.Vector3(
             obj.position.x - 4.3 + (Math.random() - 0.5) * 0.7,
@@ -1044,24 +1061,7 @@ export class MissionEntities {
             rotSpeed: (Math.random() - 0.5) * 1.2,
           });
 
-          // Dense billowing sunlit orange smoke cloud drifting realistically downwind
-          const smokeTint = Math.random() > 0.4 ? 0xff6216 : 0xff7b26;
-          this.spawnEffect({
-            pos: emitPos.clone().add(new THREE.Vector3(0, 1.0, 0)),
-            tex: this.billowSmokeTex,
-            colorHex: smokeTint,
-            startScale: 4.0,
-            endScale: 28 + Math.random() * 6,
-            life: 5.4,
-            opacity: 0.76,
-            vel: new THREE.Vector3(
-              windX * 1.15 + (Math.random() - 0.5) * 2.8,
-              13.5 + Math.random() * 3.5,
-              windZ * 1.15 + (Math.random() - 0.5) * 2.8
-            ),
-            rotSpeed: (Math.random() - 0.5) * 0.55,
-            fadeInFrac: 0.08,
-          });
+          this.emitSignal(emitPos, windX, windZ);
         }
       } else if (obj.type === 'mine') {
         const ringMat = obj.ring.material as THREE.MeshBasicMaterial;
@@ -1069,10 +1069,20 @@ export class MissionEntities {
       }
     }
 
+    this.plumeReady = true;
+
     // 2. Update enemies
     const fireRateMult = difficulty === 'ace' ? 0.7 : difficulty === 'veteran' ? 1.0 : 1.45;
     const enemyDmg = difficulty === 'ace' ? 8 : difficulty === 'veteran' ? 6 : 4;
 
+    // Damage from the mission director can also remove an aircraft.
+    for (let i=this.enemies.length-1;i>=0;i--) {
+      const lost=this.enemies[i];
+      if (lost.hp>0) continue;
+      this.scene.remove(lost.mesh);
+      this.enemies.splice(i,1);
+      onEnemyKilled(lost);
+    }
     for (const enemy of this.enemies) {
       const toPlayer = playerPos.clone().sub(enemy.position);
       const dist = toPlayer.length();
@@ -1109,33 +1119,14 @@ export class MissionEntities {
       if (enemy.kind === 'fighter') {
         if (enemy.prop) enemy.prop.rotation.z += dt * 46;
 
-        const desiredPos = playerPos.clone();
-        if (dist < 135) {
-          desiredPos.x += Math.cos(time * 0.8 + enemy.orbitOffset) * 270;
-          desiredPos.z += Math.sin(time * 0.8 + enemy.orbitOffset) * 270;
-          desiredPos.y = Math.max(48, playerPos.y + 38);
-        } else {
-          desiredPos.y = Math.max(38, playerPos.y + 12);
-        }
-
-        const toTarget = desiredPos.sub(enemy.position);
-        const desiredYaw = Math.atan2(-toTarget.x, -toTarget.z);
-        const yawDiff = Math.atan2(Math.sin(desiredYaw - enemy.yaw), Math.cos(desiredYaw - enemy.yaw));
-        enemy.yaw += THREE.MathUtils.clamp(yawDiff, -1.6 * dt, 1.6 * dt);
-
-        const horizDist = Math.hypot(toTarget.x, toTarget.z) + 0.01;
-        const desiredPitch = THREE.MathUtils.clamp(Math.atan2(toTarget.y, horizDist), -0.45, 0.45);
-        enemy.pitch = THREE.MathUtils.lerp(enemy.pitch, desiredPitch, Math.min(1, dt * 2.5));
-        enemy.bank = THREE.MathUtils.lerp(enemy.bank, -THREE.MathUtils.clamp(yawDiff * 1.5, -0.95, 0.95), Math.min(1, dt * 5));
-
-        const speed = 55;
-        enemy.velocity.set(
-          -Math.sin(enemy.yaw) * Math.cos(enemy.pitch) * speed,
-          Math.sin(enemy.pitch) * speed,
-          -Math.cos(enemy.yaw) * Math.cos(enemy.pitch) * speed
-        );
-        enemy.position.addScaledVector(enemy.velocity, dt);
-        enemy.position.y = Math.max(24, enemy.position.y);
+        const next = this.tactics.stepFighter(enemy, dt, time, playerPos, playerVel, difficulty, this.world.islands);
+        enemy.yaw = next.yaw;
+        enemy.pitch = next.pitch;
+        enemy.bank = next.roll;
+        enemy.velocity.copy(next.velocity);
+        enemy.position.copy(next.position);
+        const clearance = this.world.getIslandCollisionHeight(enemy.position.x, enemy.position.z) + 9;
+        enemy.position.y = Math.max(clearance, enemy.position.y);
 
         enemy.mesh.position.copy(enemy.position);
         enemy.mesh.rotation.order = 'YXZ';

@@ -13,6 +13,8 @@ import {
   createCockpitFramePBRMaps,
   createPropBlurTexture,
   createRoundelTexture,
+  createWingSkin,
+  createFinSkin,
   createSoftParticleTexture,
 } from '../graphics/CatalinaTextures';
 
@@ -115,6 +117,13 @@ export class CatalinaAircraft {
     scene.add(this.root);
   }
 
+  /** Revolve the longitudinal profiles about the local fore/aft axis. */
+  private shell(profile: [number,number][], segments = 28): THREE.LatheGeometry {
+    const geometry = new THREE.LatheGeometry(profile.map(([z,r]) => new THREE.Vector2(r,z)), segments);
+    geometry.rotateX(Math.PI / 2);
+    return geometry;
+  }
+
   private buildHeroExterior(loadout: LoadoutConfig): void {
     const pbr = createCatalinaPBRMaps(loadout.airframe);
     const roundelTex = createRoundelTexture();
@@ -128,8 +137,8 @@ export class CatalinaAircraft {
       bumpMap: pbr.bumpMap,
       bumpScale: 0.09,
       roughnessMap: pbr.roughnessMap,
-      roughness: 0.86,
-      metalness: 0.54,
+      roughness: 0.93,
+      metalness: 0.47,
     });
     const bellyMat = new THREE.MeshStandardMaterial({
       color: 0xd9e3e8,
@@ -332,12 +341,21 @@ export class CatalinaAircraft {
     this.exteriorGroup.add(pylon);
 
     // True Airfoil-Profiled Parasol Wing (center section + slightly tapered outer wings)
+    const wingSkin = hullMat.clone();
+    wingSkin.map = createWingSkin(pbr.map, roundelTex, accentColor);
+    const skinWing = (geo: THREE.BufferGeometry, x: number, z: number) => {
+      const { position, uv } = geo.attributes;
+      for (let i = 0; i < position.count; i++) {
+        uv.setXY(i, 0.5 + (x + position.getX(i)) * 112 / 3072,
+          1 - (373 + (z + position.getZ(i)) * 112) / 512);
+      }
+    };
     const airfoil = new THREE.Shape();
-    airfoil.moveTo(-2.1, 0);
-    airfoil.quadraticCurveTo(-1.35, 0.46, 0.15, 0.30);
-    airfoil.quadraticCurveTo(1.15, 0.16, 1.55, 0.04); // leaves trailing edge space for hinged flaps/ailerons
-    airfoil.lineTo(1.55, -0.06);
-    airfoil.quadraticCurveTo(0.25, -0.14, -2.1, 0);
+    airfoil.moveTo(2.1, 0);
+    airfoil.quadraticCurveTo(1.35, 0.46, -0.15, 0.30);
+    airfoil.quadraticCurveTo(-1.15, 0.16, -1.55, 0.04); // leaves trailing edge space for hinged flaps/ailerons
+    airfoil.lineTo(-1.55, -0.06);
+    airfoil.quadraticCurveTo(-0.25, -0.14, 2.1, 0);
 
     const centerWingGeo = new THREE.ExtrudeGeometry(airfoil, {
       depth: 13.6,
@@ -348,7 +366,8 @@ export class CatalinaAircraft {
     });
     centerWingGeo.rotateY(Math.PI / 2);
     centerWingGeo.translate(-6.8, 3.34, -1.1);
-    const centerWing = new THREE.Mesh(centerWingGeo, hullMat);
+    skinWing(centerWingGeo, 0, 0);
+    const centerWing = new THREE.Mesh(centerWingGeo, wingSkin);
     this.exteriorGroup.add(centerWing);
 
     // Tapered outer wing panels (port & starboard)
@@ -369,11 +388,12 @@ export class CatalinaAircraft {
         const spanT = side === 1 ? t : 1 - t;
         const chordScale = 1 - spanT * 0.22;
         const thickScale = 1 - spanT * 0.25;
-        posAttr.setZ(i, posAttr.getZ(i) * chordScale);
+        posAttr.setZ(i, 1.55 + (posAttr.getZ(i) - 1.55) * chordScale);
         posAttr.setY(i, posAttr.getY(i) * thickScale);
       }
       outerWingGeo.computeVertexNormals();
-      const outerWing = new THREE.Mesh(outerWingGeo, hullMat);
+      skinWing(outerWingGeo, side === 1 ? 6.75 : -13.15, -1.1);
+      const outerWing = new THREE.Mesh(outerWingGeo, wingSkin);
       outerWing.position.set(side === 1 ? 6.75 : -13.15, 3.34, -1.1);
       this.exteriorGroup.add(outerWing);
     }
@@ -384,42 +404,35 @@ export class CatalinaAircraft {
 
     this.leftFlap = new THREE.Group();
     this.leftFlap.position.set(-4.3, 3.32, 0.46);
-    this.leftFlap.add(new THREE.Mesh(flapGeo, hullMat));
+    const leftFlapGeo = flapGeo.clone();
+    skinWing(leftFlapGeo, this.leftFlap.position.x, this.leftFlap.position.z);
+    this.leftFlap.add(new THREE.Mesh(leftFlapGeo, wingSkin));
     this.exteriorGroup.add(this.leftFlap);
 
     this.rightFlap = new THREE.Group();
     this.rightFlap.position.set(4.3, 3.32, 0.46);
-    this.rightFlap.add(new THREE.Mesh(flapGeo, hullMat));
+    const rightFlapGeo = flapGeo.clone();
+    skinWing(rightFlapGeo, this.rightFlap.position.x, this.rightFlap.position.z);
+    this.rightFlap.add(new THREE.Mesh(rightFlapGeo, wingSkin));
     this.exteriorGroup.add(this.rightFlap);
 
     // Hinged Outer Ailerons (deflect oppositely with telemetry.aileronDeflection)
-    const aileronGeo = new THREE.BoxGeometry(5.2, 0.13, 0.62);
+    const aileronGeo = new THREE.BoxGeometry(6.04, 0.13, 0.62);
     aileronGeo.translate(0, 0, 0.31);
 
     this.leftAileron = new THREE.Group();
-    this.leftAileron.position.set(-9.8, 3.32, 0.38);
-    this.leftAileron.add(new THREE.Mesh(aileronGeo, hullMat));
+    this.leftAileron.position.set(-9.24, 3.32, 0.50);
+    const leftAileronGeo = aileronGeo.clone();
+    skinWing(leftAileronGeo, this.leftAileron.position.x, this.leftAileron.position.z);
+    this.leftAileron.add(new THREE.Mesh(leftAileronGeo, wingSkin));
     this.exteriorGroup.add(this.leftAileron);
 
     this.rightAileron = new THREE.Group();
-    this.rightAileron.position.set(9.8, 3.32, 0.38);
-    this.rightAileron.add(new THREE.Mesh(aileronGeo, hullMat));
+    this.rightAileron.position.set(9.24, 3.32, 0.50);
+    const rightAileronGeo = aileronGeo.clone();
+    skinWing(rightAileronGeo, this.rightAileron.position.x, this.rightAileron.position.z);
+    this.rightAileron.add(new THREE.Mesh(rightAileronGeo, wingSkin));
     this.exteriorGroup.add(this.rightAileron);
-
-    // Dedicated dark carbon exhaust soot fanning across top of wing behind BOTH engines!
-    const sootTex = createSoftParticleTexture('rgba(16,14,12,0.72)', 'rgba(26,22,18,0.28)');
-    const sootMat = new THREE.MeshBasicMaterial({
-      map: sootTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.72,
-    });
-    for (const side of [-1, 1]) {
-      const sootDecal = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3.4), sootMat);
-      sootDecal.rotation.x = -Math.PI / 2;
-      sootDecal.position.set(side * 3.9, 3.79, -0.55);
-      this.exteriorGroup.add(sootDecal);
-    }
 
     // US Navy Star-and-Bar Roundels, Wingtip Floats, Bracing Struts & Nav Lights
     const roundelMat = new THREE.MeshBasicMaterial({
@@ -428,34 +441,33 @@ export class CatalinaAircraft {
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
+    const pontoonGeo = this.shell([[-2.12,0.015],[-1.96,0.22],[-1.62,0.36],[-1.04,0.4],
+      [0.64,0.38],[1.23,0.29],[1.66,0.15],[1.84,0.015]], 16);
+    pontoonGeo.scale(1,0.81,1);
+    const collarGeo = new THREE.TorusGeometry(0.4,0.022,6,18);
+    const collars = new THREE.InstancedMesh(collarGeo,darkMetal,4);
+    this.exteriorGroup.add(collars);
     for (const side of [-1, 1]) {
-      const wingRoundel = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.3), roundelMat);
-      wingRoundel.rotation.x = -Math.PI / 2;
-      wingRoundel.position.set(side * 9.2, 3.74, -1.1);
-      this.exteriorGroup.add(wingRoundel);
-
       const sideRoundel = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), roundelMat);
       sideRoundel.rotation.y = side * (Math.PI / 2);
       sideRoundel.position.set(side * 1.49, 0.44, 0.55);
       this.fuselageOnlyGroup.add(sideRoundel);
 
       // Streamlined retractable-style wingtip float pods (matching gameplay & concept!)
-      const pontoonGeo = new THREE.CapsuleGeometry(0.36, 2.75, 8, 12);
-      pontoonGeo.rotateX(Math.PI / 2);
+      for(let j=0;j<2;j++) {
+        const transform = new THREE.Matrix4().makeScale(j ? 0.95 : 1, j ? 0.77 : 0.81, 1);
+        transform.setPosition(side*13.15,3.16,j ? -0.46 : -2.14);
+        collars.setMatrixAt((side+1)+j,transform);
+      }
       const pontoon = new THREE.Mesh(pontoonGeo, bellyMat);
       pontoon.position.set(side * 13.15, 3.16, -1.1);
       this.exteriorGroup.add(pontoon);
-
-      // High-visibility wingtip band
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 3.15), accentMat);
-      band.position.set(side * 12.1, 3.35, -1.1);
-      this.exteriorGroup.add(band);
 
       // Twin diagonal wing support struts (iconic PBY V-struts)
       for (const zOff of [-2.15, -0.05]) {
         const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 5.4, 8), darkMetal);
         strut.position.set(side * 3.45, 1.88, zOff);
-        strut.rotation.z = side * 0.90;
+        strut.rotation.z = -side * 0.96;
         this.exteriorGroup.add(strut);
       }
 
@@ -494,19 +506,54 @@ export class CatalinaAircraft {
     });
     vTailGeo.rotateY(Math.PI / 2);
     vTailGeo.translate(-0.17, 0.72, 8.75);
-    const vTail = new THREE.Mesh(vTailGeo, hullMat);
+    const finMat = hullMat.clone();
+    finMat.map = createFinSkin(pbr.map, accentColor);
+    const finUV = (geo: THREE.BufferGeometry,y: number,z: number) => {
+      const {position,uv} = geo.attributes;
+      for (let i=0;i<position.count;i++) {
+        const u = (position.getZ(i)+z-6.35)/4.25;
+        uv.setXY(i, position.getX(i)>0 ? 1-u : u, (position.getY(i)+y-0.55)/5.47);
+      }
+    };
+    finUV(vTailGeo,0,0);
+    const vTail = new THREE.Mesh(vTailGeo,finMat);
     this.exteriorGroup.add(vTail);
 
     // Hinged Rudder at trailing edge of vertical fin
     this.rudderPivot = new THREE.Group();
     this.rudderPivot.position.set(0, 3.15, 8.85);
-    const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.55, 1.15), hullMat);
-    rudderMesh.position.set(0, 0, 0.58);
+    const rudderProfile = new THREE.Shape();
+    rudderProfile.moveTo(0, -2.26);
+    rudderProfile.lineTo(-0.65, -2.26);
+    rudderProfile.quadraticCurveTo(-1.22, -2.24, -1.22, -1.6);
+    rudderProfile.lineTo(-1.22, 1.48);
+    rudderProfile.quadraticCurveTo(-1.22, 2.63, 0, 2.63);
+    rudderProfile.closePath();
+    const rudderGeo = new THREE.ExtrudeGeometry(rudderProfile, {
+      depth: 0.12, bevelSize: 0.046, bevelThickness: 0.046,
+    });
+    rudderGeo.rotateY(Math.PI / 2);
+    rudderGeo.translate(-0.06, 0, 0);
+    finUV(rudderGeo,3.15,8.85);
+    const rudderMesh = new THREE.Mesh(rudderGeo,finMat);
     this.rudderPivot.add(rudderMesh);
     this.exteriorGroup.add(this.rudderPivot);
 
     // Horizontal Stabilizer (mounted high on vertical tail — cruciform!)
-    const hTail = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.28, 1.55), hullMat);
+    const tailPlan = new THREE.Shape();
+    tailPlan.moveTo(0, 1.05);
+    tailPlan.lineTo(3.88, 0.56);
+    tailPlan.quadraticCurveTo(4.8, 0.45, 4.8, -0.72);
+    tailPlan.lineTo(-4.8, -0.72);
+    tailPlan.quadraticCurveTo(-4.8, 0.45, -3.88, 0.56);
+    tailPlan.closePath();
+    const tailGeo = new THREE.ExtrudeGeometry(tailPlan, {
+      depth: 0.12, bevelSize: 0.062, bevelThickness: 0.062,
+    });
+    tailGeo.rotateX(-Math.PI / 2);
+    tailGeo.translate(0, -0.06, 0);
+    skinWing(tailGeo, 0, -1.38);
+    const hTail = new THREE.Mesh(tailGeo, hullMat);
     hTail.position.set(0, 3.38, 7.55);
     this.exteriorGroup.add(hTail);
 
@@ -517,6 +564,25 @@ export class CatalinaAircraft {
     elevatorMesh.position.set(0, 0, 0.39);
     this.elevatorPivot.add(elevatorMesh);
     this.exteriorGroup.add(this.elevatorPivot);
+
+    // Aerial and fairings along the dorsal spine.
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.065, 1.15, 8), darkMetal);
+    mast.position.set(0, 4.1, -1.72);
+    this.exteriorGroup.add(mast);
+    const rigging = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 4.64, -1.72), new THREE.Vector3(0, 5.64, 7.74),
+      new THREE.Vector3(0, 2.05, 1.4), new THREE.Vector3(0, 5.04, 2.07),
+    ]), new THREE.LineBasicMaterial({ color: 0x2e3336, transparent: true, opacity: 0.58 }));
+    this.exteriorGroup.add(rigging);
+    const cap = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 1.31, 4, 8), accentMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(0, 5.76, 7.61);
+    this.exteriorGroup.add(cap);
+    const hinges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.07, 0.35), darkMetal, 6);
+    for (let i = 0; i < 6; i++) {
+      hinges.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i < 3 ? -1 : 1) * (0.74 + (i % 3) * 1.61), 3.477, 8.33));
+    }
+    this.exteriorGroup.add(hinges);
 
     // =========================================================================
     // 8. ICONIC FRAMED WAIST BLISTER GUN BUBBLES + TWIN .50-CAL MGs & GUNNERS
@@ -578,9 +644,10 @@ export class CatalinaAircraft {
     engineGroup.position.set(x, y, z);
 
     // Streamlined nacelle body blended into wing
-    const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 2.9, 18), hullMat);
-    nacelle.rotation.x = Math.PI / 2;
-    nacelle.position.z = 0.95;
+    const nacelle = new THREE.Mesh(this.shell([
+      [-0.51,0.77],[-0.37,0.94],[0.01,0.96],[0.36,0.94],[0.52,0.94],
+      [0.58,0.87],[1.12,0.84],[1.85,0.71],[2.55,0.53],[3.13,0.28],[3.59,0.05]
+    ]),hullMat);
     engineGroup.add(nacelle);
 
     // Sculpted NACA cowling lip + painted yellow/tan band (like Image 1!)
@@ -593,29 +660,33 @@ export class CatalinaAircraft {
     cowlingLip.position.z = -0.58;
     engineGroup.add(cowlingLip);
 
-    // Cooling louver gills around rear of cowling
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const gill = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.28), darkMat);
-      gill.position.set(Math.cos(a) * 0.91, Math.sin(a) * 0.91, -0.05);
-      gill.rotation.z = a;
-      engineGroup.add(gill);
+    // One instanced batch each for the cooling gills and cylinder bank.
+    const gills = new THREE.InstancedMesh(new THREE.BoxGeometry(0.044,0.25,0.43),darkMat,20);
+    const local = new THREE.Object3D();
+    for (let i=0; i<20; i++) {
+      const a = i * Math.PI / 10;
+      local.position.set(Math.cos(a)*0.95,Math.sin(a)*0.95,0.47);
+      local.rotation.set(0,0.14,a,'ZXY');
+      local.updateMatrix();
+      gills.setMatrixAt(i, local.matrix);
     }
-
-    // Visible 9-cylinder Pratt & Whitney R-1830 radial star-bank inside cowling front!
-    const crankcase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.45, 12), darkMat);
-    crankcase.rotation.x = Math.PI / 2;
-    crankcase.position.z = -0.45;
+    engineGroup.add(gills);
+    const crankcase = new THREE.Mesh(this.shell([[-0.74,0.18],[-0.58,0.33],[-0.21,0.36]]),darkMat);
     engineGroup.add(crankcase);
 
-    const cylMat = new THREE.MeshStandardMaterial({ color: 0x3b4248, roughness: 0.52, metalness: 0.78 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.56, 8), cylMat);
-      cyl.position.set(Math.cos(a) * 0.52, Math.sin(a) * 0.52, -0.42);
-      cyl.rotation.z = a - Math.PI / 2;
-      engineGroup.add(cyl);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x71787c, roughness: 0.36, metalness: 0.76 });
+    const cylinders = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.15,0.5,12),metal,14);
+    for(let i=0;i<14;i++) {
+      const a = i*Math.PI/7;
+      local.position.set(Math.cos(a)*0.52, Math.sin(a)*0.52, i%2 ? -0.49 : -0.19);
+      local.rotation.set(0,0,a-Math.PI/2);
+      local.updateMatrix();
+      cylinders.setMatrixAt(i,local.matrix);
     }
+    engineGroup.add(cylinders);
+    const cowlSeam = new THREE.Mesh(new THREE.TorusGeometry(0.826,0.025,6,28),darkMat);
+    cowlSeam.position.z = 1.24;
+    engineGroup.add(cowlSeam);
 
     // Oil cooler chin scoop beneath nacelle
     const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 1.35), darkMat);
@@ -645,20 +716,17 @@ export class CatalinaAircraft {
     hub.rotation.x = -Math.PI / 2;
     spinnerGroup.add(hub);
 
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x15191c, roughness: 0.38, metalness: 0.68 });
-    const tipMat = new THREE.MeshBasicMaterial({ color: 0xf7c948 });
-    for (let i = 0; i < 3; i++) {
-      const bladeHolder = new THREE.Group();
-      bladeHolder.rotation.z = (i * Math.PI * 2) / 3;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.72, 0.042), bladeMat);
-      blade.rotation.y = 0.22; // realistic blade pitch twist
-      bladeHolder.add(blade);
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.24, 0.046), tipMat);
-      tip.position.y = 1.24;
-      tip.rotation.y = 0.22;
-      bladeHolder.add(tip);
-      spinnerGroup.add(bladeHolder);
+    // The running prop is integrated over the shutter interval in the disc
+    // texture. A solid full-span box here produced six strobing blades.
+    const bladeRoots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.044,0.078,0.43,8),metal,3);
+    for (let i=0;i<3;i++) {
+      const a = i * Math.PI*2/3;
+      local.position.set(Math.cos(a)*0.29,Math.sin(a)*0.29,0);
+      local.rotation.set(0,0,a-Math.PI/2);
+      local.updateMatrix();
+      bladeRoots.setMatrixAt(i,local.matrix);
     }
+    spinnerGroup.add(bladeRoots);
 
     // Layered radial motion-blur disc with yellow tip ring!
     const blurMat = new THREE.MeshBasicMaterial({
@@ -668,7 +736,7 @@ export class CatalinaAircraft {
       side: THREE.DoubleSide,
       opacity: 0.88,
     });
-    const blurDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), blurMat);
+    const blurDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.78, 3.78), blurMat);
     blurDisc.position.z = -0.02;
     spinnerGroup.add(blurDisc);
 
@@ -680,8 +748,14 @@ export class CatalinaAircraft {
   private buildDetailedFpvCockpit(): void {
     // Authentic WWII Olive-Drab riveted canopy interior matched directly to 1_mayday_pacific_fpv.jpg!
     const framePBR = createCockpitFramePBRMaps();
+    // Warm bounce off the instrument hood, falling off within the cabin.
+    const bounce = new THREE.PointLight(0xffd59a, 1.31, 1.85, 2);
+    bounce.position.set(-0.61, 1.96, -4.27);
+    this.cockpitGroup.add(bounce);
     const oliveFrame = new THREE.MeshStandardMaterial({
       map: framePBR.map,
+      color: 0xffe2b0,
+      emissive: 0x211c14,
       bumpMap: framePBR.bumpMap,
       bumpScale: 0.045,
       roughnessMap: framePBR.roughnessMap,
@@ -689,7 +763,7 @@ export class CatalinaAircraft {
       metalness: 0.42,
     });
     const dashMat = new THREE.MeshStandardMaterial({
-      color: 0x141918,
+      color: 0x37362f,
       roughness: 0.74,
       metalness: 0.32,
     });
@@ -699,17 +773,17 @@ export class CatalinaAircraft {
       metalness: 0.84,
     });
     const steelMat = new THREE.MeshStandardMaterial({
-      color: 0x5c6460,
+      color: 0x87817a,
       roughness: 0.36,
       metalness: 0.86,
     });
     const leatherMat = new THREE.MeshStandardMaterial({
-      color: 0x201d1a,
+      color: 0x43362a,
       roughness: 0.86,
       metalness: 0.08,
     });
     const rivetMat = new THREE.MeshStandardMaterial({
-      color: 0x7c866e,
+      color: 0xaba18c,
       roughness: 0.38,
       metalness: 0.72,
     });
@@ -717,17 +791,17 @@ export class CatalinaAircraft {
     // 1. Sealed lower side coamings, window sills & cockpit floor (zero ocean gaps!)
     for (const s of [-1, 1]) {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 2.55), oliveFrame);
-      sideWall.position.set(s * 1.24, 1.05, -4.65);
+      sideWall.position.set(s * 1.24, 0.85, -4.65);
       this.cockpitGroup.add(sideWall);
 
       const sill = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.085, 2.45), oliveFrame);
-      sill.position.set(s * 1.14, 1.56, -4.65);
+      sill.position.set(s * 1.14, 1.41, -4.65);
       this.cockpitGroup.add(sill);
 
       // Raised 3D rivets along side window sills (signature Image-3 close-up detail!)
       for (let rz = -5.35; rz <= -3.95; rz += 0.14) {
         const riv = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), rivetMat);
-        riv.position.set(s * 1.07, 1.605, rz);
+        riv.position.set(s * 1.07, 1.455, rz);
         this.cockpitGroup.add(riv);
       }
     }
@@ -738,26 +812,37 @@ export class CatalinaAircraft {
 
     // Subtle bow nose deck visible right outside the lower windshield center (like Image 3!)
     const outerBowCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.68, 1.8, 14, 1, false, -Math.PI * 0.5, Math.PI),
+      new THREE.CylinderGeometry(0.32, 0.39, 1.8, 20),
       oliveFrame
     );
-    outerBowCap.rotation.z = Math.PI / 2;
-    outerBowCap.rotation.y = Math.PI / 2;
+    outerBowCap.rotation.x = Math.PI / 2;
     outerBowCap.position.set(0, 1.26, -6.25);
     this.cockpitGroup.add(outerBowCap);
 
     // 2. Curved Matte-Black WWII Dashboard + Padded Glareshield + Whiskey Compass
-    const dashBody = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.72, 0.66), dashMat);
-    dashBody.position.set(0, 1.24, -5.50);
+    const hoodProfile = new THREE.Shape();
+    hoodProfile.moveTo(-1.16, 0.66);
+    hoodProfile.lineTo(-1.16, 1.13);
+    hoodProfile.bezierCurveTo(-1.1, 1.45, -0.78, 1.60, 0, 1.60);
+    hoodProfile.bezierCurveTo(0.78, 1.60, 1.1, 1.45, 1.16, 1.13);
+    hoodProfile.lineTo(1.16, 0.66);
+    hoodProfile.closePath();
+    const dashBody = new THREE.Mesh(new THREE.ExtrudeGeometry(hoodProfile, {
+      depth: 0.64, bevelSize: 0.016, bevelThickness: 0.022, bevelSegments: 3,
+    }), dashMat);
+    dashBody.position.z = -5.83;
     this.cockpitGroup.add(dashBody);
-
-    const glareFlat = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.055, 0.64), leatherMat);
-    glareFlat.position.set(0, 1.60, -5.46);
-    this.cockpitGroup.add(glareFlat);
+    const hoodArc = new THREE.CatmullRomCurve3(hoodProfile.getPoints(24).slice(1,-2)
+      .map(v => new THREE.Vector3(v.x, v.y, -5.12)));
+    const piping = new THREE.Mesh(new THREE.TubeGeometry(hoodArc, 50, 0.035, 10, false), leatherMat);
+    this.cockpitGroup.add(piping);
+    const seam = new THREE.Mesh(new THREE.TubeGeometry(hoodArc, 50, 0.003, 6, false), brassMat);
+    seam.position.z = 0.035;
+    this.cockpitGroup.add(seam);
 
     // Mounted Whiskey Magnetic Compass Housing on top of glareshield (like Image 3!)
     const compassGroup = new THREE.Group();
-    compassGroup.position.set(0.01, 1.675, -5.28);
+    compassGroup.position.set(0.01, 1.674, -5.07);
     const compassBox = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.105, 0.10), dashMat);
     compassGroup.add(compassBox);
     const compassFace = new THREE.Mesh(
@@ -772,15 +857,51 @@ export class CatalinaAircraft {
     );
     compassLine.position.z = 0.054;
     compassGroup.add(compassLine);
+    const compassRing = new THREE.Mesh(new THREE.TorusGeometry(0.041,0.004,8,32), brassMat);
+    compassRing.position.z = 0.052;
+    compassGroup.add(compassRing);
     this.cockpitGroup.add(compassGroup);
 
     // 3. 1024x512 Live 12-Dial + Real-Blip Green Marine Radar CRT Instrument Panel!
     // Framed directly for eye (-0.08, 1.72, -4.18) -> 100% sharp & unobstructed!
     const instMat = new THREE.MeshBasicMaterial({ map: this.cockpitInstruments.texture });
-    const instPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 0.56), instMat);
-    instPlane.position.set(-0.02, 1.32, -5.16);
+    const instPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.51, 0.59), instMat);
+    instPlane.position.set(-0.02, 1.205, -5.108);
     instPlane.rotation.x = -0.09;
     this.cockpitGroup.add(instPlane);
+
+    // The instrument canvas is wider than its source aspect. Map the raised
+    // metal bezels and fasteners in the same pixel coordinates as each dial.
+    const dialLayout = [
+      [106,144,68], [276,148,78], [446,144,68], [106,304,62], [276,308,66],
+      [446,304,62], [140,432,46], [276,432,46], [666,206,86], [854,118,62],
+      [952,218,54], [834,258,52], [894,392,56],
+    ];
+    const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.045, 8, 48), steelMat, dialLayout.length);
+    const bolts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0042, 8, 6), rivetMat, dialLayout.length * 4);
+    const sx = 1.51 / 1024, sy = 0.59 / 512;
+    dialLayout.forEach(([cx, cy, r], i) => {
+      const x = (cx - 512) * sx, y = (256 - cy) * sy;
+      rims.setMatrixAt(i, new THREE.Matrix4().makeScale((r + 2) * sx, (r + 2) * sy, 0.1).setPosition(x, y, 0.004));
+      for (let j = 0; j < 4; j++) {
+        const dx = j % 2 ? 1 : -1;
+        const dy = j < 2 ? 1 : -1;
+        bolts.setMatrixAt(4*i+j, new THREE.Matrix4().makeTranslation(x + dx*r*sx*0.84, y + dy*r*sy*0.84, 0.005));
+      }
+    });
+    instPlane.add(rims, bolts);
+
+    // Reinforcing strips on the mullions and the cockpit roof stringers
+    // give the canopy thickness at the edges of the pilot's view.
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.48,0.058,0.085), oliveFrame);
+      rail.position.set(side*1.27,2.078,-4.74);
+      rail.rotation.y = -side*0.68;
+      this.cockpitGroup.add(rail);
+      const inset = new THREE.Mesh(new THREE.BoxGeometry(1.48,0.012,0.089), steelMat);
+      inset.position.y = -0.019;
+      rail.add(inset);
+    }
 
     // 4. Iconic Curved Olive-Drab Riveted Arched Greenhouse Canopy (Image 3!)
     const mainArch = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.056, 10, 28, Math.PI), oliveFrame);
@@ -808,6 +929,12 @@ export class CatalinaAircraft {
       m.position.set(x, y, z);
       m.rotation.set(rx, ry, rz);
       this.cockpitGroup.add(m);
+      const channel = new THREE.Mesh(new THREE.BoxGeometry(0.024,h,0.012), steelMat);
+      channel.position.z = 0.033;
+      m.add(channel);
+      const bolts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0075,6,6), rivetMat, 7);
+      for (let i=0; i<7; i++) bolts.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,(i-3)*h/7,0.04));
+      m.add(bolts);
     }
 
     // Horizontal upper-windshield eyebrow crossbar (fitted cleanly between the A-pillars!)
@@ -823,35 +950,45 @@ export class CatalinaAircraft {
 
     // 5. Animated WWII Open-Top / U-Shaped Pilot Control Yoke (Lower-Left, like Image 3!)
     this.fpvYokeColumn = new THREE.Group();
-    this.fpvYokeColumn.position.set(-0.34, 1.36, -4.86);
+    this.fpvYokeColumn.position.set(-0.44, 1.325, -4.86);
 
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.48, 10), dashMat);
     col.position.y = -0.24;
     this.fpvYokeColumn.add(col);
 
     this.fpvYokeWheel = new THREE.Group();
-    // Sculpted U-shaped WWII yoke rim (open at top so gauges stay 100% readable!)
-    const wheelArc = new THREE.Mesh(
-      new THREE.TorusGeometry(0.165, 0.024, 10, 22, Math.PI * 1.38),
-      leatherMat
-    );
-    wheelArc.rotation.z = Math.PI * 0.81;
-    this.fpvYokeWheel.add(wheelArc);
-
-    // Gripped horn tips on left & right of U-yoke
-    for (const s of [-1, 1]) {
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.14, 10), leatherMat);
-      grip.position.set(s * 0.16, 0.045, 0);
-      grip.rotation.z = -s * 0.14;
+    // Twin posts, diagonal braces, ribbed leather grips and machined hub.
+    const spokeGeo = new THREE.CylinderGeometry(0.013,0.018,0.174,12);
+    const cuffGeo = new THREE.TorusGeometry(0.022,0.0023,5,16);
+    const grips = new THREE.InstancedMesh(cuffGeo, leatherMat, 24);
+    this.fpvYokeWheel.add(grips);
+    for (const side of [-1,1]) {
+      const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022,0.167,5,14), leatherMat);
+      grip.position.set(side*0.154,0,0.006);
       this.fpvYokeWheel.add(grip);
+      for (let i=0;i<12;i++) {
+        const matrix = new THREE.Matrix4().makeRotationX(Math.PI/2);
+        matrix.setPosition(side*0.154,(i-5.5)*0.012,0.006);
+        grips.setMatrixAt(i+(side===1?12:0),matrix);
+      }
+      for (const sign of [-1,1]) {
+        const brace = new THREE.Mesh(spokeGeo,steelMat);
+        brace.position.set(side*0.078,sign*0.04,0);
+        brace.rotation.z = -side*sign*1.09;
+        this.fpvYokeWheel.add(brace);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,0.022,16),steelMat);
+        cap.position.set(side*0.154,sign*0.086,0.006);
+        this.fpvYokeWheel.add(cap);
+      }
     }
-
-    const spokeBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.034, 0.026), steelMat);
-    this.fpvYokeWheel.add(spokeBar);
-
-    const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.042, 14), brassMat);
-    hubCap.rotation.x = Math.PI / 2;
-    this.fpvYokeWheel.add(hubCap);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.046,0.051,0.072,24),steelMat);
+    hub.rotation.x = Math.PI/2;
+    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(0.037,0.004,8,24),brassMat);
+    hubRing.position.z = 0.038;
+    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.017,0.019,0.015,6),rivetMat);
+    spindle.rotation.x = Math.PI/2;
+    spindle.position.z = 0.039;
+    this.fpvYokeWheel.add(hub, hubRing, spindle);
 
     this.fpvYokeColumn.add(this.fpvYokeWheel);
     this.cockpitGroup.add(this.fpvYokeColumn);
@@ -874,10 +1011,10 @@ export class CatalinaAircraft {
     const knobConfigs: Array<{ x: number; color: number; isThrottle: boolean; isProp: boolean }> = [
       { x: -0.095, color: 0x1b1f22, isThrottle: true, isProp: false },
       { x: -0.055, color: 0x1b1f22, isThrottle: true, isProp: false },
-      { x: -0.005, color: 0x265b9e, isThrottle: false, isProp: true },
-      { x: 0.035, color: 0x265b9e, isThrottle: false, isProp: true },
-      { x: 0.080, color: 0xb83428, isThrottle: false, isProp: false },
-      { x: 0.112, color: 0xb83428, isThrottle: false, isProp: false },
+      { x: -0.005, color: 0x41546a, isThrottle: false, isProp: true },
+      { x: 0.035, color: 0x41546a, isThrottle: false, isProp: true },
+      { x: 0.080, color: 0x87372b, isThrottle: false, isProp: false },
+      { x: 0.112, color: 0x87372b, isThrottle: false, isProp: false },
     ];
     for (const cfg of knobConfigs) {
       const leverPivot = new THREE.Group();
@@ -988,8 +1125,8 @@ export class CatalinaAircraft {
 
     // 2. Deflect exterior aerodynamic control surfaces live from FlightTelemetry!
     const aileronRad = THREE.MathUtils.clamp(telemetry.aileronDeflection, -1, 1) * 0.42;
-    this.leftAileron.rotation.x = -aileronRad;
-    this.rightAileron.rotation.x = aileronRad;
+    this.leftAileron.rotation.x = aileronRad;
+    this.rightAileron.rotation.x = -aileronRad;
 
     const flapRad = THREE.MathUtils.clamp(telemetry.flaps, 0, 1) * 0.68;
     this.leftFlap.rotation.x = flapRad;

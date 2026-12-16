@@ -73,7 +73,8 @@ export class PacificWorld {
     uFogDensity: { value: number };
     uAircraftPos: { value: THREE.Vector3 };
     uAircraftHeading: { value: number };
-    uOnWater: { value: number };
+    uWake: { value: THREE.Vector4[] };
+    uWakeBounds: { value: THREE.Vector4 };
     uIslands: { value: THREE.Vector4[] };
   };
   private tenderBeaconRing!: THREE.Mesh;
@@ -119,7 +120,7 @@ export class PacificWorld {
         varying vec3 vDir;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          vDir = normalize(wp.xyz);
+          vDir = normalize(wp.xyz - cameraPosition);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -161,9 +162,9 @@ export class PacificWorld {
           float y = max(d.y, 0.0);
 
           // Crisp tropical Pacific cerulean sky shifting smoothly into dramatic storm slate during squalls
-          vec3 zenithClear = vec3(0.11, 0.41, 0.78);
-          vec3 midClear = vec3(0.35, 0.68, 0.89);
-          vec3 horizonClear = vec3(0.86, 0.91, 0.90);
+          vec3 zenithClear = vec3(0.025, 0.13, 0.36);
+          vec3 midClear = vec3(0.048, 0.25, 0.55);
+          vec3 horizonClear = vec3(0.49, 0.665, 0.77);
 
           vec3 zenithStorm = vec3(0.14, 0.21, 0.30);
           vec3 midStorm = vec3(0.28, 0.36, 0.44);
@@ -173,46 +174,72 @@ export class PacificWorld {
           vec3 midSky = mix(midClear, midStorm, uStorminess);
           vec3 horizon = mix(horizonClear, horizonStorm, uStorminess);
 
-          vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, y));
+          vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.135, y));
           col = mix(col, zenith, smoothstep(0.22, 0.86, y));
 
           float sunDot = max(dot(d, sunDir), 0.0);
-          float sunVis = 1.0 - uStorminess * 0.65;
-          col += vec3(1.0, 0.84, 0.58) * pow(sunDot, 7.0) * 0.26 * sunVis;
-          col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 50.0) * 0.38 * sunVis;
-          col += vec3(1.42, 1.26, 0.96) * smoothstep(0.9988, 0.9996, sunDot) * sunVis;
+          float sunVis = 1.0 - uStorminess * 0.86;
+          col += vec3(1.0, 0.84, 0.58) * pow(sunDot, 7.0) * 0.11 * sunVis;
+          col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 55.0) * 0.27 * sunVis;
+          col += vec3(1.42, 1.26, 0.96) * smoothstep(0.99946, 0.99978, sunDot) * sunVis;
 
           // Sculptural Volumetric-Style Towering Cumulus Thunderheads + Crepuscular Sunbeams
           if (d.y > 0.01) {
-            vec2 cloudUV = d.xz / (d.y + 0.16);
-            vec2 drift = vec2(uTime * 0.006, -uTime * 0.003);
-            float base = fbm(cloudUV * 0.68 + drift);
-            float billow = fbm(cloudUV * 1.92 - drift * 1.25);
-            float shape = base * 0.70 + billow * 0.36;
-            float thresh = mix(0.51, 0.33, clamp(uCloudCover, 0.3, 0.9));
-            float density = smoothstep(thresh, thresh + 0.22, shape);
-
-            // Multi-step directional sun self-shadowing for dramatic 3D thunderhead depth
-            vec2 sunStep = sunDir.xz / (max(sunDir.y, 0.24) + 0.16) * 0.14;
-            float sh1 = fbm((cloudUV + sunStep * 0.55) * 0.68 + drift);
-            float sh2 = fbm((cloudUV + sunStep * 1.25) * 0.68 + drift);
-            float lit = clamp(1.18 - smoothstep(thresh - 0.02, thresh + 0.32, (sh1 * 0.6 + sh2 * 0.4)) * 0.88, 0.22, 1.0);
-
-            vec3 cloudDark = mix(vec3(0.46, 0.54, 0.66), vec3(0.20, 0.24, 0.31), uStorminess);
-            vec3 cloudLit = mix(vec3(1.04, 0.97, 0.88), vec3(0.84, 0.78, 0.70), uStorminess);
+            // Cumulus decks seen along converging sight lines, drifting at different altitudes.
+            vec2 drift = vec2(uTime * 0.005, -uTime * 0.003);
+            // A distant ring of updrafts at the trade-wind inversion. Map azimuth
+            // around a circle to avoid a seam as the aircraft turns through north.
+            if (d.y < 0.30) {
+              vec2 dir = normalize(d.xz);
+              vec2 az = dir * 6.4 + drift * 0.47;
+              float towers = vnoise(az);
+              vec2 point = dir * (8.0 + 8.0*d.y) + drift;
+              float detail = fbm(point * 1.63 + towers * 0.62);
+              float tufts = vnoise(point * 5.9 + detail*1.41);
+              float height = 0.042 + 0.139*towers*towers + 0.163*(detail-0.43)
+                + 0.034*(tufts-0.50);
+              float cap = height - d.y;
+              float cloud = smoothstep(-0.012,0.014,cap) *
+                smoothstep(0.024,0.069,d.y) * smoothstep(0.29,0.68,towers+detail*0.21);
+              float shade = smoothstep(0.05,0.21,d.y) * 0.87 + (detail-0.48)*1.72 + 0.3*(tufts-0.5);
+              float silver = (1.0-smoothstep(0.0,0.025,cap))*sunVis;
+              vec3 baseCol = mix(vec3(0.29,0.36,0.46),vec3(0.13,0.18,0.24),uStorminess);
+              vec3 capCol = mix(vec3(1.18,1.10,0.95),vec3(0.48,0.54,0.61),uStorminess);
+              vec3 deck = mix(baseCol, capCol, clamp(shade+silver*0.46,0.0,1.0));
+              col = mix(col, deck, cloud*0.86);
+            }
+            vec2 wind = sunDir.xz * 0.24;
+            vec2 uv = d.xz / (d.y + 0.22) + cameraPosition.xz / 3400.0;
+            float high = fbm(uv * vec2(1.6, 3.6) - drift);
+            col = mix(col, horizon, smoothstep(0.52,0.78,high) * 0.37);
+            vec2 q = uv * vec2(1.48,1.06) + drift;
+            float mass = fbm(q);
+            float billow = fbm(q * 3.8 + drift * 0.44 + mass * 0.85);
+            float shape = mass * 0.74 + billow * 0.32;
+            float thresh = mix(0.765, 0.39, uCloudCover);
+            float density = smoothstep(thresh - 0.027, thresh + 0.045, shape);
+            float occlusion = fbm(q + wind);
+            float edge = smoothstep(-0.10, 0.15, mass - occlusion + (billow - 0.5) * 0.26);
+            // Deep undersides below the sunward lobes and a thin scattering rim.
+            float relief = smoothstep(0.28,0.72,billow) - smoothstep(0.42,0.78,occlusion);
+            float lit = clamp(0.48 + edge * 0.66 - density * 0.40 + relief*0.36, 0.0, 1.0);
+            vec3 cloudDark = mix(vec3(0.22,0.30,0.43), vec3(0.045,0.072,0.105), uStorminess);
+            vec3 cloudLit = mix(vec3(1.15,1.04,0.86),vec3(0.54,0.61,0.68), uStorminess);
             vec3 cloudCol = mix(cloudDark, cloudLit, lit);
+            cloudCol += vec3(0.90,0.69,0.44)*pow(sunDot,12.0)*(1.0-density*0.90)*sunVis;
+            col = mix(col, cloudCol, density * smoothstep(0.07,0.19,d.y));
 
-            // Golden backlit silver-lining rim around sun
-            cloudCol += vec3(0.65, 0.45, 0.22) * pow(sunDot, 10.0) * (1.0 - density * 0.42) * sunVis;
-
-            // Crepuscular god-ray shafts fanning down from sun through cloud gaps!
-            float rayAngle = atan(d.y - sunDir.y, length(d.xz - sunDir.xz));
-            float rayPattern = 0.5 + 0.5 * sin(rayAngle * 14.0 + base * 5.0);
-            float godRays = pow(sunDot, 5.0) * rayPattern * smoothstep(0.02, 0.35, d.y) * (1.0 - density * 0.5) * 0.22 * sunVis;
-            col += vec3(1.0, 0.86, 0.62) * godRays;
-
-            float hFade = smoothstep(0.01, 0.12, d.y);
-            col = mix(col, cloudCol, density * hFade * 0.95);
+            // Project a moving strip of cloud cover onto the fan of directions
+            // below the sun. Forward scattering fades with cloud opacity.
+            if (sunDot > 0.64 && d.y < sunDir.y) {
+              float side = dot(d.xz,normalize(vec2(-sunDir.z,sunDir.x)));
+              float slope = side / max(0.055, sunDir.y-d.y);
+              vec2 strip = vec2(slope*3.5 + uTime*0.045, uTime*0.025 + 2.76);
+              float gaps = 0.66*vnoise(strip) + 0.34*vnoise(strip*3.4);
+              float shaft = smoothstep(0.34,0.78,gaps) * smoothstep(0.68,0.98,sunDot);
+              shaft *= smoothstep(0.025,0.16,sunDir.y-d.y)*smoothstep(0.01,0.08,d.y);
+              col += vec3(0.125,0.095,0.061) * shaft * (1.0-density*0.84) * sunVis;
+            }
           }
 
           float hMist = exp(-abs(d.y) * 18.0);
@@ -223,10 +250,10 @@ export class PacificWorld {
     });
     this.group.add(new THREE.Mesh(skyGeo, skyMat));
 
-    this.hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x166e7d, 1.05);
+    this.hemiLight = new THREE.HemisphereLight(0xd6eaff, 0x21596a, 1.10);
     this.group.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 2.55);
+    this.sunLight = new THREE.DirectionalLight(0xffe8c0, 2.55);
     this.sunLight.position.copy(this.sunDirection).multiplyScalar(320);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 2048;
@@ -247,9 +274,51 @@ export class PacificWorld {
     this.group.add(bounce);
   }
 
+  private oceanMesh!: THREE.Mesh;
+  private lastWakeSample = -1;
+  private lastHullPos = new THREE.Vector3();
+  private wakeSpeed = 0;
+
+  private recordWake(position: THREE.Vector3, time: number, dt: number, onWater: boolean): void {
+    const wake = this.oceanUniforms.uWake.value;
+    const distance = Math.hypot(position.x-this.lastHullPos.x,position.z-this.lastHullPos.z);
+    if (this.lastWakeSample < 0 || distance > 15 || time < this.lastWakeSample) {
+      for (const point of wake) point.set(position.x,position.z,time,0);
+      this.wakeSpeed = 0;
+      this.lastWakeSample = time;
+    } else if (dt > 0) {
+      this.wakeSpeed = THREE.MathUtils.damp(this.wakeSpeed,distance/dt,9,dt);
+    }
+    this.lastHullPos.copy(position);
+    // Index zero follows the hull. Older points stay fixed in world space so
+    // the wake curls through turns and fades naturally after liftoff.
+    const strength = onWater ? THREE.MathUtils.smoothstep(this.wakeSpeed,0.6,18) : 0;
+    wake[0].set(position.x,position.z,time,strength);
+    if (time - this.lastWakeSample >= 0.21) {
+      for (let i=wake.length-1; i>0; i--) wake[i].copy(wake[i-1]);
+      this.lastWakeSample = time;
+    }
+    const bounds = this.oceanUniforms.uWakeBounds.value;
+    bounds.set(1e5,1e5,-1e5,-1e5);
+    for (const pt of wake) {
+      if (pt.w <= 0 || time-pt.z > 4) continue;
+      bounds.x = Math.min(bounds.x,pt.x-32);
+      bounds.y = Math.min(bounds.y,pt.y-32);
+      bounds.z = Math.max(bounds.z,pt.x+32);
+      bounds.w = Math.max(bounds.w,pt.y+32);
+    }
+  }
+
   private buildAAAOcean(): void {
-    const oceanGeo = new THREE.PlaneGeometry(6000, 6000, 148, 148);
+    // A dense central patch travels with the plane. The outer rows stretch
+    // to the horizon without the cost of tessellating the whole Pacific.
+    const oceanGeo = new THREE.PlaneGeometry(384, 384, 384, 384);
     oceanGeo.rotateX(-Math.PI / 2);
+    const grid = oceanGeo.attributes.position;
+    const spread = (v:number) => v * (1.25 + 17 * (v/192)**4);
+    for (let i=0;i<grid.count;i++) {
+      grid.setXYZ(i,spread(grid.getX(i)),0,spread(grid.getZ(i)));
+    }
 
     const islandVecs = ISLAND_DEFS.map((d) => new THREE.Vector4(d.x, d.z, d.r, d.h));
 
@@ -264,7 +333,8 @@ export class PacificWorld {
       uFogDensity: { value: 0.00027 },
       uAircraftPos: { value: new THREE.Vector3(0, 36, 130) },
       uAircraftHeading: { value: 0 },
-      uOnWater: { value: 0 },
+      uWake: { value: Array.from({ length: 19 }, () => new THREE.Vector4(0,0,-10,0)) },
+      uWakeBounds: { value: new THREE.Vector4() },
       uIslands: { value: islandVecs },
     };
 
@@ -283,7 +353,7 @@ export class PacificWorld {
           float z = wp.z;
           float ss = uSeaState;
 
-          // 6-wave directional Pacific swell (matched identically in CPU getWaveHeight/getWaveNormal)
+          // 8-wave directional Pacific swell (matched identically in CPU getWaveHeight/getWaveNormal)
           float p1 = x * 0.017 + z * 0.008 + uTime * 1.45;
           float p2 = -x * 0.009 + z * 0.021 + uTime * 1.18;
           float p3 = (x + z) * 0.013 - uTime * 0.92;
@@ -291,13 +361,19 @@ export class PacificWorld {
           float p5 = (-x * 0.024 - z * 0.031) + uTime * 1.72;
           float p6 = (x * 0.052 + z * 0.015) - uTime * 2.45;
 
+          // Bend the wave fronts with the passing swell. Filter the shorter
+          // wavelengths as the mesh coarsens beyond the interaction zone.
+          float weight = 1.0 - smoothstep(100.0, 310.0, length(position.xz));
+          float p7 = x*0.109 + z*0.237 - uTime*1.60 + 1.45*sin(p4);
+          float p8 = x*0.308 - z*0.142 + uTime*1.82 + 1.27*cos(p5);
+          float chopHeight = weight*(0.25*sin(p7) + 0.15*cos(p8));
           float h = (
             sin(p1) * 0.90 +
             cos(p2) * 0.72 +
             sin(p3) * 0.48 +
             sin(p4) * 0.22 +
             cos(p5) * 0.18 +
-            sin(p6) * 0.10
+            sin(p6) * 0.10 + chopHeight
           ) * ss;
           wp.y += h;
 
@@ -307,7 +383,9 @@ export class PacificWorld {
             cos(p3) * 0.013 * 0.48 +
             cos(p4) * 0.036 * 0.22 +
             sin(p5) * 0.024 * 0.18 +
-            cos(p6) * 0.052 * 0.10
+            cos(p6) * 0.052 * 0.10 + weight*(
+              0.25*cos(p7)*(0.109 + 0.0522*cos(p4)) -
+              0.15*sin(p8)*(0.308 + 0.03048*sin(p5)))
           ) * ss;
           float dhdz = (
             cos(p1) * 0.008 * 0.90 -
@@ -315,11 +393,13 @@ export class PacificWorld {
             cos(p3) * 0.013 * 0.48 -
             cos(p4) * 0.028 * 0.22 +
             sin(p5) * 0.031 * 0.18 +
-            cos(p6) * 0.015 * 0.10
+            cos(p6) * 0.015 * 0.10 + weight*(
+              0.25*cos(p7)*(0.237 - 0.0406*cos(p4)) -
+              0.15*sin(p8)*(-0.142 + 0.03937*sin(p5)))
           ) * ss;
 
           vNormal = normalize(vec3(-dhdx * 1.85, 1.0, -dhdz * 1.85));
-          vWaveCrest = clamp((h / max(ss, 0.5) + 1.8) / 3.8, 0.0, 1.0);
+          vWaveCrest = clamp(0.47 + h / max(ss,0.5)*0.12 + chopHeight*0.67,0.0,1.0);
           vWorldPos = wp.xyz;
 
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -336,7 +416,8 @@ export class PacificWorld {
         uniform float uFogDensity;
         uniform vec3 uAircraftPos;
         uniform float uAircraftHeading;
-        uniform float uOnWater;
+        uniform vec4 uWake[19];
+        uniform vec4 uWakeBounds;
         uniform vec4 uIslands[8];
 
         varying vec3 vWorldPos;
@@ -374,12 +455,21 @@ export class PacificWorld {
 
           float detailFade = 1.0 / (1.0 + dist * dist * 0.0000075);
           vec2 p = vWorldPos.xz;
+          // Long swells are sampled in world space above. Rotate the capillary
+          // wave fronts independently, fading frequencies beyond pixel resolution.
           float eps = 0.35;
           float h0 = oceanMicro(p);
           float hx = oceanMicro(p + vec2(eps, 0.0)) - h0;
           float hz = oceanMicro(p + vec2(0.0, eps)) - h0;
 
-          vec3 N = normalize(vNormal + vec3(-hx, 0.0, -hz) * (0.98 * detailFade));
+          vec2 chop = vec2(hx,hz) * 2.42;
+          vec2 fronts = mat2(0.83,-0.56,0.56,0.83) * p;
+          chop += vec2(0.033,0.057)*cos(fronts.y*1.85 + uTime*3.7 + h0*6.0)
+            * (1.0-smoothstep(65.0,225.0,dist));
+          vec3 N = normalize(vNormal - vec3(chop.x,0.0,chop.y)*detailFade*sqrt(uSeaState));
+          vec3 R = reflect(-V, N);
+          vec2 viewDir = R.xz / max(length(R.xz),0.001);
+          float reflectedLand = 0.0;
 
           // Dynamic shallow turquoise lagoon & breaking shore-surf around all 8 volcanic islands!
           float shallow = 0.0;
@@ -388,16 +478,22 @@ export class PacificWorld {
             vec2 delta = p - uIslands[i].xy;
             float dIsl = length(delta);
             float rad = uIslands[i].z;
+            // Approximate reflected relief without a second world render.
+            float along = dot(-delta,viewDir);
+            float crossTrack = abs(dot(delta,vec2(-viewDir.y,viewDir.x)));
+            float ridge = uIslands[i].w * max(0.0,1.0-crossTrack/rad);
+            float rayY = abs(R.y)*along/max(length(R.xz),0.001);
+            reflectedLand = max(reflectedLand, step(0.0,along)*smoothstep(0.0,24.0,ridge-rayY));
             float band = 1.0 - smoothstep(rad * 0.85, rad * 1.45, dIsl);
             shallow = max(shallow, band);
-            float surfWave = sin((dIsl - rad) * 0.35 - uTime * 2.6) * 0.5 + 0.5;
-            float surfBand = smoothstep(rad * 1.16, rad * 0.94, dIsl) * smoothstep(rad * 0.78, rad * 0.92, dIsl);
-            shoreSurf = max(shoreSurf, surfBand * smoothstep(0.45, 0.92, surfWave + (h0 - 0.5) * 0.45));
+            float surfWave = sin((dIsl - rad) * 0.35 + uTime * 2.6 + h0*4.0) * 0.5 + 0.5;
+            float surfBand = (1.0 - smoothstep(rad * 0.94, rad * 1.16, dIsl)) * smoothstep(rad * 0.78, rad * 0.92, dIsl);
+            shoreSurf = max(shoreSurf, surfBand * smoothstep(0.38, 0.82, surfWave + (h0 - 0.5) * 0.45));
           }
 
-          vec3 deepOcean = vec3(0.022, 0.19, 0.33);
-          vec3 midTurquoise = vec3(0.04, 0.44, 0.54);
-          vec3 crestEmerald = vec3(0.14, 0.73, 0.70);
+          vec3 deepOcean = vec3(0.007, 0.072, 0.096);
+          vec3 midTurquoise = vec3(0.015, 0.175, 0.185);
+          vec3 crestEmerald = vec3(0.017, 0.31, 0.28);
           vec3 lagoonAqua = vec3(0.16, 0.82, 0.78);
 
           float NdotL = max(dot(N, L), 0.0);
@@ -406,24 +502,39 @@ export class PacificWorld {
           waterBody = mix(waterBody, crestEmerald, clamp(backLight * 0.5 + vWaveCrest * 0.34, 0.0, 0.85) * (0.45 + 0.55 * detailFade));
           waterBody = mix(waterBody, lagoonAqua, shallow * 0.68);
 
-          float F0 = 0.025;
-          float fresnel = F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-          vec3 R = reflect(-V, N);
+          // Submerged reef shelves and drifting cloud shadows
+          float shelf = vnoise(p * 0.013 + h0 * 0.6) + 0.32 * vnoise(p * 0.06);
+          waterBody = mix(waterBody, vec3(0.022,0.37,0.35), smoothstep(0.75,1.14,shelf)*detailFade*0.78);
+          waterBody *= 0.64 + 0.44*smoothstep(0.24,0.7,vnoise(p*0.006 + uTime*0.023));
+          float F0 = 0.042;
+          float fresnel = F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 3.8);
           vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, smoothstep(0.0, 0.55, max(R.y, 0.0)));
-          skyRefl += uSunColor * pow(max(dot(R, L), 0.0), 12.0) * 0.34;
+          skyRefl += uSunColor * pow(max(dot(R, L), 0.0), 21.0) * 0.18;
 
+          skyRefl = mix(skyRefl,vec3(0.045,0.105,0.085),reflectedLand*0.83);
           vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.84, 0.04, 0.86));
 
           // Sunlit ocean glitter path
           vec3 H = normalize(L + V);
           float NdotH = max(dot(N, H), 0.0);
-          col += uSunColor * (pow(NdotH, 60.0) * 0.34 + pow(NdotH, 520.0) * 2.15);
+          // Split the broad sky reflection from smaller glittering highlights.
+          // A softer lobe past the pixel footprint reduces horizon shimmer.
+          float gleam = pow(NdotH,85.0)*0.13 +
+            pow(NdotH,mix(260.0,870.0,detailFade)) * (0.32+1.24*detailFade);
+          col += uSunColor * gleam * (1.0-reflectedLand*0.84);
 
           // Wind-streaked whitecaps + breaking shore surf
           float foamNoise = vnoise(p * 0.30 + vec2(uTime * 0.35, -uTime * 0.22));
           float foamStreak = vnoise(vec2(p.x * 0.14, p.y * 0.45) + vec2(uTime * 0.25, 0.0));
-          float whitecap = smoothstep(0.72 - (uSeaState - 1.0) * 0.08, 0.92, vWaveCrest + (foamNoise - 0.42) * 0.34 + (foamStreak - 0.5) * 0.18) * detailFade;
-          float totalFoam = clamp(whitecap * 0.72 + shoreSurf * 0.88, 0.0, 0.94);
+          float whitecap = smoothstep(0.68 - (uSeaState - 1.0) * 0.10, 0.89, vWaveCrest + (foamNoise - 0.42) * 0.34 + (foamStreak - 0.5) * 0.18) * detailFade;
+          float lace = smoothstep(0.76,0.91,h0 + 0.28*foamStreak);
+          whitecap = max(whitecap,lace*detailFade*smoothstep(0.5,0.85,foamNoise));
+          vec2 shear = fronts*vec2(0.37,1.75)+vec2(uTime*0.23, h0*3.0-uTime*0.64);
+          float bubbles = vnoise(shear) * 0.7 + vnoise(shear*2.85)*0.3;
+          float filaments = smoothstep(0.39,0.72,bubbles + (foamStreak-0.5)*0.36);
+          float spindrift = smoothstep(0.64,0.84,vWaveCrest+0.27*(bubbles-0.5));
+          float breaker = shoreSurf * (0.64+0.52*filaments);
+          float totalFoam = clamp(whitecap*(0.13+filaments)+breaker+0.24*spindrift*detailFade,0.0,0.94);
 
           // Real-time Catalina silhouette shadow + white V-wake foam on the ocean waves!
           float cH = cos(uAircraftHeading);
@@ -437,20 +548,33 @@ export class PacificWorld {
           float fuseMask = (1.0 - smoothstep(1.5 * altScale, 3.8 * altScale, abs(localSh.x))) * (1.0 - smoothstep(6.5 * altScale, 11.0 * altScale, abs(localSh.y)));
           float shAlpha = clamp(max(wingMask, fuseMask), 0.0, 1.0) * clamp(1.0 - uAircraftPos.y / 115.0, 0.0, 0.55);
 
-          // V-wake foam behind Catalina when skimming/planing low over water
-          vec2 relCraft = vWorldPos.xz - uAircraftPos.xz;
-          vec2 localCraft = vec2(relCraft.x * cH - relCraft.y * sH, relCraft.x * sH + relCraft.y * cH);
           float wakeAlpha = 0.0;
-          if (localCraft.y > 0.0 && localCraft.y < 85.0 && uAircraftPos.y < 14.0) {
-            float halfWidth = 2.2 + localCraft.y * 0.22;
-            float edge = exp(-pow((abs(localCraft.x) - halfWidth * 0.75) / (2.5 + localCraft.y * 0.05), 2.0));
-            float centerWash = exp(-pow(localCraft.x / (3.2 + localCraft.y * 0.08), 2.0)) * 0.65;
-            float fadeTail = (1.0 - localCraft.y / 85.0) * clamp(1.0 - (uAircraftPos.y - 2.0) / 12.0, 0.0, 1.0);
-            wakeAlpha = clamp((edge + centerWash) * fadeTail * (0.65 + foamNoise * 0.55), 0.0, 0.85);
+          if (all(greaterThan(p,uWakeBounds.xy)) && all(lessThan(p,uWakeBounds.zw))) {
+            float best = 1e5;
+            vec2 sampleZW = vec2(0.0);
+            for (int i=0; i<18; i++) {
+              vec4 a = uWake[i], b = uWake[i+1];
+              vec2 d = b.xy-a.xy;
+              float t = clamp(dot(p-a.xy,d)/max(0.001,dot(d,d)),0.0,1.0);
+              vec2 delta = p - (a.xy + t*d);
+              float ds = dot(delta,delta);
+              if (ds < best) {
+                best = ds;
+                sampleZW = mix(a.zw,b.zw,t);
+              }
+            }
+            float age = max(0.0,uTime-sampleZW.x);
+            float strength = sampleZW.y * (1.0-smoothstep(0.18,3.7,age));
+            float lateral = sqrt(best) + (foamNoise-0.5)*(1.5+age);
+            float halfWidth = 1.6 + age*5.6;
+            float edge = 1.0-smoothstep(0.4,1.9+age*0.74,abs(lateral-halfWidth));
+            float churn = 1.0-smoothstep(0.0,4.5+age*2.2,lateral);
+            wakeAlpha = strength*(edge + churn*0.84);
+            col = mix(col,vec3(0.14,0.62,0.56),strength*churn*0.55);
           }
 
           col *= (1.0 - shAlpha);
-          col = mix(col, vec3(0.95, 0.99, 1.0), clamp(totalFoam + wakeAlpha, 0.0, 0.95));
+          col = mix(col, vec3(0.95, 0.99, 1.0), clamp(totalFoam + wakeAlpha*(0.65+filaments), 0.0, 0.95));
 
           float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -459,8 +583,8 @@ export class PacificWorld {
       `,
     });
 
-    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-    this.group.add(oceanMesh);
+    this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    this.group.add(this.oceanMesh);
   }
 
   public getWaveHeight(x: number, z: number, time: number, seaState = 1.0): number {
@@ -476,7 +600,9 @@ export class PacificWorld {
         Math.sin(p3) * 0.48 +
         Math.sin(p4) * 0.22 +
         Math.cos(p5) * 0.18 +
-        Math.sin(p6) * 0.1) *
+        Math.sin(p6) * 0.1 +
+        0.25*Math.sin(x*0.109 + z*0.237 - time*1.60 + 1.45*Math.sin(p4)) +
+        0.15*Math.cos(x*0.308 - z*0.142 + time*1.82 + 1.27*Math.cos(p5))) *
       seaState
     );
   }
@@ -496,11 +622,13 @@ export class PacificWorld {
     return out.set((hL - hR) / (2 * eps), 1, (hD - hU) / (2 * eps)).normalize();
   }
 
+  private terrainGrids: { x:number; z:number; size:number; segs:number; pos:THREE.BufferAttribute }[] = [];
+
   private buildVolcanicIslands(): void {
     const terrainMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       bumpMap: this.textures.bumpMap,
-      bumpScale: 2.1,
+      bumpScale: 0.76,
       roughnessMap: this.textures.roughnessMap,
       roughness: 0.9,
       metalness: 0.02,
@@ -509,15 +637,17 @@ export class PacificWorld {
     const palmTrunkMatrices: THREE.Matrix4[] = [];
     const palmFrondMatrices: THREE.Matrix4[] = [];
     const bushMatrices: THREE.Matrix4[] = [];
+    const crownColors: THREE.Color[] = [];
     const boulderMatrices: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
 
     for (const d of ISLAND_DEFS) {
-      const segs = 48;
+      const segs = 88;
       const geo = new THREE.PlaneGeometry(d.r * 2.15, d.r * 2.15, segs, segs);
       geo.rotateX(-Math.PI / 2);
 
       const pos = geo.attributes.position as THREE.BufferAttribute;
+      this.terrainGrids.push({x:d.x, z:d.z, size:d.r * 2.15, segs, pos});
       const colors = new Float32Array(pos.count * 3);
       const col = new THREE.Color();
 
@@ -534,7 +664,7 @@ export class PacificWorld {
           const t = Math.max(0, 1 - effR / 1.05);
           const ridge = fbm2((lx + d.seed * 53) * 0.018, (lz + d.seed * 29) * 0.018);
           const crag = fbm2((lx - d.seed * 19) * 0.048, (lz + d.seed * 41) * 0.048);
-          h = -4 + Math.pow(t, 1.38) * d.h * (0.66 + ridge * 0.6) + crag * 18 * t;
+          h = -4 + Math.pow(t, 1.38) * d.h * (0.30 + ridge * 1.26) + crag * 32 * t + Math.sin(lx*0.073 + ridge*6.0)*t*12;
           if (effR < 0.16 && h > d.h * 0.65) h -= (0.16 - effR) * 78;
         }
         pos.setY(i, h);
@@ -542,11 +672,11 @@ export class PacificWorld {
         if (h < 0.5) col.setHex(0x1db8b2);
         else if (h < 2.5) col.setHex(0xb89e76);
         else if (h < 6.4) col.setHex(0xebd4a2);
-        else if (h < d.h * 0.58) {
+        else if (h < d.h * (0.46 + 0.39 * fbm2(lx*0.041,lz*0.041))) {
           const lush = fbm2(lx * 0.055, lz * 0.055);
-          col.setRGB(0.1 + lush * 0.11, 0.27 + lush * 0.22, 0.09 + lush * 0.06);
+          col.setRGB(0.018 + lush ** 3 * 0.24, 0.052 + lush ** 2 * 0.31, 0.018 + lush * 0.038);
         } else {
-          const rock = 0.2 + fbm2(lx * 0.09, lz * 0.09) * 0.16;
+          const rock = 0.036 + fbm2(lx * 0.09, lz * 0.09) ** 2 * 0.34;
           col.setRGB(rock, rock * 0.96, rock * 0.89);
         }
         colors[i * 3] = col.r;
@@ -563,18 +693,8 @@ export class PacificWorld {
           boulderMatrices.push(dummy.matrix.clone());
         }
 
-        // Dense tropical jungle canopy clusters on mid-slopes (low-slung organic foliage!)
-        if (h > 7 && h < d.h * 0.52 && i % 11 === 0 && hash2(lx + 7, lz + d.seed) > 0.4) {
-          const cs = 5.2 + hash2(lx, lz + 9) * 6.5;
-          dummy.position.set(d.x + lx, h + cs * 0.14, d.z + lz);
-          dummy.rotation.set(0, hash2(lx, lz) * 6, 0);
-          dummy.scale.set(cs * 1.15, cs * 0.36, cs * 1.15);
-          dummy.updateMatrix();
-          bushMatrices.push(dummy.matrix.clone());
-        }
-
         // Arched 6-frond coconut palms along beaches & lower ridges
-        if (h > 3.8 && h < d.h * 0.36 && i % 9 === 0 && hash2(lx + d.seed, lz) > 0.44) {
+        if (h > 3.8 && h < d.h * 0.18 && i % 8 === 0 && hash2(lx + d.seed, lz) > 0.44) {
           const scale = 0.85 + hash2(lz, lx + d.seed) * 0.85;
           const leanX = (hash2(lx, lz + 3) - 0.5) * 0.36;
           const leanZ = (hash2(lz, lx + 7) - 0.5) * 0.36;
@@ -586,12 +706,11 @@ export class PacificWorld {
           dummy.updateMatrix();
           palmTrunkMatrices.push(dummy.matrix.clone());
 
-          const topX = d.x + lx + Math.sin(leanZ) * 8.0 * scale;
-          const topY = h + 8.0 * scale;
-          const topZ = d.z + lz + Math.sin(leanX) * 8.0 * scale;
-          for (let f = 0; f < 6; f++) {
-            dummy.position.set(topX, topY, topZ);
-            dummy.rotation.set(0.42, baseYaw + (f * Math.PI * 2) / 6, 0);
+          // Anchor the crown to the transformed trunk tip, including lean and yaw.
+          const tip = new THREE.Vector3(0, 8.92, 0).applyMatrix4(dummy.matrix);
+          for (let f = 0; f < 8; f++) {
+            dummy.position.copy(tip);
+            dummy.rotation.set(-0.48 + 0.8*hash2(f,lx), baseYaw + f*Math.PI/4, 0, 'YXZ');
             dummy.scale.set(scale, scale, scale);
             dummy.updateMatrix();
             palmFrondMatrices.push(dummy.matrix.clone());
@@ -601,6 +720,46 @@ export class PacificWorld {
 
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
+      // Expose weathered basalt along sharply cut ridges, with warm sandy margins.
+      const basalt = new THREE.Color(0x625c50);
+      for (let i=0; i<pos.count; i++) {
+        if (pos.getY(i) < 4) continue;
+        const lx = pos.getX(i), lz = pos.getZ(i), h = pos.getY(i);
+        const slope = 1 - geo.attributes.normal.getY(i);
+        const sun = this.sunDirection;
+        // Bake soft ridge shadows from the same height grid used for collisions.
+        // The sun direction is fixed even when a squall changes its intensity.
+        let occlusion = 0;
+        for (let step = 2; step < segs; step += 2) {
+          const u = i % (segs+1) + Math.round(step*sun.x);
+          const v = Math.floor(i / (segs+1)) + Math.round(step*sun.z);
+          if (u < 0 || u > segs || v < 0 || v > segs) break;
+          const rise = pos.getY(v*(segs+1)+u) - h;
+          const range = step * d.r * 2.15 / segs;
+          occlusion = Math.max(occlusion, (rise-1.5)/range - sun.y);
+          if (occlusion > 0.42) break;
+        }
+        const light = 1 - 0.68 * THREE.MathUtils.smoothstep(occlusion,0,0.42);
+        const shade = 0.51 + hash2(i,d.seed)*0.36;
+        col.fromArray(colors,i*3).lerp(basalt,THREE.MathUtils.smoothstep(slope,0.12,0.42))
+          .multiplyScalar(shade * light).toArray(colors,i*3);
+
+        // Leave steep cliff faces bare. Group forest by moisture and aspect,
+        // with smaller wind-pruned trees near exposed ridges.
+        const moisture = fbm2((lx+d.seed)*0.037, lz*0.037);
+        const cover = THREE.MathUtils.smoothstep(moisture,0.16,0.66)
+          * (1 - THREE.MathUtils.smoothstep(slope,0.13,0.43));
+        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*0.89) continue;
+        const cs = (2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
+        dummy.position.set(d.x+lx, h+cs*0.32, d.z+lz);
+        dummy.rotation.set(0, hash2(lx,lz)*6,0);
+        dummy.scale.set(cs*1.14,cs*(0.65+hash2(lx+3,lz)*0.65),cs);
+        dummy.updateMatrix();
+        bushMatrices.push(dummy.matrix.clone());
+        const warmth = THREE.MathUtils.clamp(0.72 - moisture + hash2(lz,lx)*0.52,0,1);
+        crownColors.push(new THREE.Color().setRGB(0.77+warmth*1.7,0.83+warmth*0.48,0.87-warmth*0.46)
+          .multiplyScalar(light*(0.62+hash2(i,33)*0.86)));
+      }
 
       const mesh = new THREE.Mesh(geo, terrainMat);
       mesh.position.set(d.x, 0, d.z);
@@ -638,14 +797,27 @@ export class PacificWorld {
 
     // Instanced tropical jungle canopy clusters
     if (bushMatrices.length > 0) {
-      const bushGeo = new THREE.IcosahedronGeometry(1, 1);
+      const bushGeo = new THREE.IcosahedronGeometry(1, 0);
+      const crown = bushGeo.attributes.position;
+      const tint = new Float32Array(crown.count*3);
+      for (let i=0;i<crown.count;i++) {
+        const y = crown.getY(i);
+        const s = 0.19 + (y+1)*0.72;
+        tint.set([s*1.18,s,s*0.84],i*3);
+        bushGeo.attributes.normal.setXYZ(i,crown.getX(i),y,crown.getZ(i));
+      }
+      bushGeo.setAttribute('color',new THREE.BufferAttribute(tint,3));
       const bushMat = new THREE.MeshStandardMaterial({
         map: this.textures.canopyMap,
-        color: 0x3f8a44,
+        color: 0xffefbe,
+        vertexColors: true,
         roughness: 0.88,
       });
       const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushMatrices.length);
-      bushMatrices.forEach((m, idx) => bushInst.setMatrixAt(idx, m));
+      bushMatrices.forEach((m, idx) => {
+        bushInst.setMatrixAt(idx, m);
+        bushInst.setColorAt(idx, crownColors[idx]);
+      });
       bushInst.instanceMatrix.needsUpdate = true;
       this.group.add(bushInst);
     }
@@ -665,10 +837,10 @@ export class PacificWorld {
       for (let i = 0; i < fp.count; i++) {
         const py = fp.getY(i) + 3.1;
         const t = py / 6.2;
-        fp.setXYZ(i, fp.getX(i) * Math.sin(t * Math.PI), -Math.pow(t, 1.9) * 2.4, py);
+        fp.setXYZ(i, fp.getX(i) * Math.sin(t * Math.PI), Math.sin(t*Math.PI)*1.2 - Math.pow(t, 1.9)*1.65 - Math.abs(fp.getX(i))*0.31, py);
       }
       frondGeo.computeVertexNormals();
-      const frondMat = new THREE.MeshStandardMaterial({ color: 0x2c7538, roughness: 0.78, side: THREE.DoubleSide });
+      const frondMat = new THREE.MeshStandardMaterial({ color: 0x648238, roughness: 0.78, side: THREE.DoubleSide });
       const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palmFrondMatrices.length);
       palmFrondMatrices.forEach((m, idx) => frondInst.setMatrixAt(idx, m));
       frondInst.instanceMatrix.needsUpdate = true;
@@ -792,15 +964,19 @@ export class PacificWorld {
 
   public getIslandCollisionHeight(x: number, z: number): number {
     let maxH = -10;
-    for (const isl of this.islands) {
-      const dx = x - isl.x;
-      const dz = z - isl.z;
-      const dist = Math.sqrt(dx * dx + dz * dz);
-      if (dist < isl.radius) {
-        const t = 1 - dist / isl.radius;
-        const h = Math.pow(t, 1.35) * isl.peakHeight * 0.9;
-        if (h > maxH) maxH = h;
-      }
+    // Sample the same two triangles per cell as PlaneGeometry, including coastal inlets.
+    for (const grid of this.terrainGrids) {
+      const {segs, pos} = grid;
+      const u = ((x - grid.x) / grid.size + 0.5) * segs;
+      const v = ((z - grid.z) / grid.size + 0.5) * segs;
+      if (u < 0 || v < 0 || u >= segs || v >= segs) continue;
+      const a = Math.floor(v) * (segs + 1) + Math.floor(u);
+      const b = a + segs + 1;
+      const dx = u % 1, dz = v % 1;
+      const height = dx + dz <= 1
+        ? pos.getY(a)*(1-dx-dz) + pos.getY(a+1)*dx + pos.getY(b)*dz
+        : pos.getY(b+1)*(dx+dz-1) + pos.getY(b)*(1-dx) + pos.getY(a+1)*(1-dz);
+      maxH = Math.max(maxH, height);
     }
     return maxH;
   }
@@ -822,7 +998,10 @@ export class PacificWorld {
     this.oceanUniforms.uTime.value = time;
     this.oceanUniforms.uSeaState.value = seaState;
     this.oceanUniforms.uAircraftHeading.value = aircraftHeadingRad;
-    this.oceanUniforms.uOnWater.value = isOnWater ? 1 : 0;
+    if (focusTarget) {
+      this.recordWake(focusTarget,time,dt,isOnWater);
+      this.oceanMesh.position.set(Math.round(focusTarget.x/1.25)*1.25,0,Math.round(focusTarget.z/1.25)*1.25);
+    }
 
     this.skyUniforms.uTime.value = time;
     this.skyUniforms.uCloudCover.value = cloudCover;
@@ -830,15 +1009,21 @@ export class PacificWorld {
 
     if (weather) {
       this.windVector.set(weather.windX, 0, weather.windZ);
-      this.oceanUniforms.uFogDensity.value = weather.visibilityFog;
+      this.oceanUniforms.uFogDensity.value = weather.visibilityFog + 0.00032;
       const fogCol = new THREE.Color(0xb8dce8).lerp(new THREE.Color(0x7c8f9b), storminess * 0.7);
       this.oceanUniforms.uFogColor.value.copy(fogCol);
       this.oceanUniforms.uSkyHorizon.value.copy(fogCol);
       if (this.scene.fog instanceof THREE.FogExp2) {
         this.scene.fog.color.copy(fogCol);
-        this.scene.fog.density = weather.visibilityFog;
+        this.scene.fog.density = weather.visibilityFog + 0.00032;
       }
-      this.sunLight.intensity = 2.55 * (1 - storminess * 0.42);
+      const elevation = weather.sunElevation;
+      const scale = Math.cos(elevation) / Math.hypot(0.54,0.78);
+      this.sunDirection.set(0.54 * scale, Math.sin(elevation), -0.78 * scale);
+      this.skyUniforms.uSunDir.value.copy(this.sunDirection);
+      this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
+      this.oceanUniforms.uSunColor.value.setHex(0xffe7be).multiplyScalar(1 - storminess*0.87);
+      this.sunLight.intensity = 2.55 * (1 - storminess * 0.55);
     }
 
     if (focusTarget) {

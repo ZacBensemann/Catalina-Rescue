@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs",
     "dev": "vite --host",
     "build": "tsc && vite build",
     "preview": "vite preview --host"

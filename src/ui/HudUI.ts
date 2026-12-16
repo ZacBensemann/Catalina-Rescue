@@ -63,6 +63,7 @@ export class HudUI {
 
     this.container.innerHTML = `
       <!-- Projected enemy brackets & lead pips -->
+      <div id="run-guide"></div>
       <div id="hud-markers" class="hud-markers"></div>
 
       <!-- Subtle golden dotted lead-line from reticle to targeted enemy lead pip -->
@@ -223,6 +224,8 @@ export class HudUI {
     this.container.querySelector('#btn-end-lobby')?.addEventListener('click', () => this.onOpenLobby());
   }
 
+  private runResult = '';
+
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
     const q = (id: string) => this.container.querySelector(id) as HTMLElement;
     const isFpv = snap.cameraMode === 'fpv';
@@ -230,14 +233,69 @@ export class HudUI {
 
     // Top-Left Brand Meta
     q('#hud-fps').textContent = `${Math.round(snap.fps)} FPS`;
+    q('#hud-fps').textContent += snap.approachAssist ? '  /  ASSIST [B]' : '  /  MANUAL [B]';
     const missionPill = q('#hud-mission-pill');
     missionPill.textContent = snap.extractionReady
       ? 'EXTRACT TO TENDER'
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
+    if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
+    if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     missionPill.classList.toggle('ready', snap.extractionReady);
 
+    this.container.classList.toggle('rescue-run', !!snap.rescueRun);
+    this.container.classList.toggle('sortie', !!snap.sortie);
+    this.container.classList.toggle('free-flight', snap.sortie === 'free' || snap.sortie === 'circuit');
+    if (snap.sortie) {
+      q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
+        : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies
+        : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+    }
+    if (snap.sortie === 'circuit') {
+      const gate = snap.gate;
+      missionPill.textContent = 'LAGOON CIRCUIT  /  ' + snap.missionTime.toFixed(1) + ' s';
+      if (gate && !snap.isStalling) {
+        const angle = (gate.bearing - snap.headingDeg + 540) % 360 - 180;
+        const turn = Math.abs(angle)<6 ? 'AHEAD' : (angle<0?'LEFT ':'RIGHT ') + Math.round(Math.abs(angle)) + ' deg';
+        const height = Math.abs(gate.height)<12 ? '' : (gate.height>0?'  /  CLIMB':'  /  DESCEND');
+        const cue = gate.missed ? 'MISSED - CIRCLE BACK' : turn + height;
+        q('#run-guide').textContent = 'GATE ' + gate.number + '/' + gate.total + '  /  ' + cue + '  /  ' + Math.round(gate.distance) + 'm';
+      }
+    }
+    if (snap.rescueRun) {
+      const returning = snap.extractionReady;
+      const target = snap.objectives.find(o => o.type === (returning ? 'extract' : 'rescue'));
+      missionPill.textContent = 'ORANGE SMOKE  /  ' + snap.missionTime.toFixed(1) + ' s';
+      if (target) {
+        const angle = (target.bearingDeg - snap.headingDeg + 540) % 360 - 180;
+        const turn = Math.abs(angle) < 6 ? 'AHEAD' : (angle < 0 ? 'LEFT ' : 'RIGHT ') + Math.round(Math.abs(angle)) + '°';
+        const cue = returning
+          ? snap.altitudeMeters > 65 ? 'DESCEND BELOW 65 M' : 'RETURN TO TENDER'
+          : snap.isOnWater ? 'TAXI BELOW 35 KT'
+          : snap.altitudeMeters >= 48 ? 'DESCEND BELOW 48 M'
+          : snap.speedKnots > 75 ? 'REDUCE TO 75 KT'
+          : target.progress > 0 ? 'HOISTING  ' + Math.round(target.progress * 100) + '%'
+          : 'HOLD BELOW 48 M  /  75 KT';
+        q('#run-guide').textContent = cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm';
+      }
+    }
+    if (snap.rescueRun || snap.sortie === 'circuit') {
+      if (snap.missionState === 'playing') this.runResult = '';
+      if (snap.missionState === 'victory' && !this.runResult) {
+        const seconds = snap.missionTime;
+        this.runResult = seconds.toFixed(1) + ' s';
+        try {
+          const key = snap.rescueRun ? 'mayday.orangeSmoke.best' : 'mayday.circuit.best';
+          const best = Number(localStorage.getItem(key)) || Infinity;
+          if (seconds < best) {
+            localStorage.setItem(key, String(seconds));
+            this.runResult += '  /  New personal best';
+          } else this.runResult += '  /  Best ' + best.toFixed(1) + ' s';
+        } catch { /* Storage is optional in private browsing. */ }
+      }
+    }
+
     // Top-Right Utility Buttons
-    q('#btn-hud-cam').textContent = isFpv ? 'FPV (V)' : 'CHASE (V)';
+    q('#btn-hud-cam').textContent = ({fpv:'FPV',chase:'CHASE',blister_gunner:'WAIST',winch_cam:'WINCH'})[snap.cameraMode] + ' (V)';
     q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
@@ -251,7 +309,7 @@ export class HudUI {
 
     const flaps = snap.flaps ?? 0;
     q('#hud-flaps').textContent = flaps >= 0.75 ? 'LDG' : flaps >= 0.25 ? 'T/O' : 'UP';
-    const trimVal = (snap as HudSnapshot & { trimPitch?: number }).trimPitch ?? 0;
+    const trimVal = snap.trimPitch;
     const trimPct = Math.round(trimVal * 100);
     q('#hud-trim').textContent = `${trimPct > 0 ? '+' : ''}${trimPct}%`;
     const aoa = snap.aoaDeg ?? 0;
@@ -367,8 +425,8 @@ export class HudUI {
     const endModal = q('#hud-end-modal');
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
-      q('#end-title').textContent = snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : 'AIRCRAFT LOST';
-      q('#end-summary').textContent = `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
+      q('#end-title').textContent = snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
+      q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {
       endModal.classList.add('hidden');
     }
@@ -648,6 +706,15 @@ export class HudUI {
         ctx.fillStyle = '#38f2a6';
         ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
       }
+    }
+
+    if (snap.gate) {
+      const p = toRadar(snap.gate.x, snap.gate.z);
+      ctx.strokeStyle = '#ffbc43';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,5,0,Math.PI*2);
+      ctx.stroke();
     }
 
     // Enemy blips (bright red dots with subtle glow)

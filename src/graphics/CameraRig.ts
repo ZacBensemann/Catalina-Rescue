@@ -49,7 +49,6 @@ export interface CameraUpdateContext {
   winchExtension?: number;
 }
 
-const TAU = Math.PI * 2;
 
 /** Cheap smooth pseudo-noise in [-1, 1], continuous in t. */
 function noise1(t: number, seed: number): number {
@@ -71,13 +70,6 @@ function smoothstep01(x: number): number {
 
 function damp(current: number, target: number, rate: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-rate * dt));
-}
-
-function dampAngle(current: number, target: number, rate: number, dt: number): number {
-  let d = (target - current) % TAU;
-  if (d > Math.PI) d -= TAU;
-  if (d < -Math.PI) d += TAU;
-  return current + d * (1 - Math.exp(-rate * dt));
 }
 
 export class CameraRig {
@@ -102,9 +94,8 @@ export class CameraRig {
   // --- chase state (spring in aircraft-relative space) ---
   private chaseNeedsSnap = true;
   private chaseRel = new THREE.Vector3();
-  private chaseRelVel = new THREE.Vector3();
-  private chaseYaw = 0;
-  private chasePitch = 0;
+  private chaseForward = new THREE.Vector3();
+  private chaseUp = new THREE.Vector3();
   private chaseBank = 0;
   private chaseLateral = 0;
   private chaseFov = 58;
@@ -211,7 +202,7 @@ export class CameraRig {
     const fwd = this._v2.set(0, 0, -1).applyQuaternion(ctx.quaternion);
     const bank = Math.asin(THREE.MathUtils.clamp(-right.y, -1, 1)); // + = banked right
     const pitch = Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1)); // + = nose up
-    const yaw = Math.atan2(-fwd.x, -fwd.z);
+
 
     // ---- Continuous trauma sources
     const onWater = !!ctx.isOnWater;
@@ -246,7 +237,7 @@ export class CameraRig {
     let fov = 60;
     switch (this.mode) {
       case 'chase':
-        fov = this.computeChase(dt, ctx, bank, pitch, yaw, skim);
+        fov = this.computeChase(dt, ctx, bank, pitch, skim);
         break;
       case 'fpv':
         fov = this.computeFpv(dt, ctx, bank, pitch);
@@ -323,51 +314,35 @@ export class CameraRig {
     ctx: CameraUpdateContext,
     bank: number,
     pitch: number,
-    yaw: number,
     skim: number
   ): number {
-    // Yaw-rate (rad/s) for turn anticipation
+    // Transport the view frame along the nose vector. Heading becomes
+    // undefined at the top of a vertical climb, but these vectors stay continuous.
+    const nose = this._v1.set(0, 0, -1).applyQuaternion(ctx.quaternion);
     if (this.chaseNeedsSnap) {
-      this.chaseYaw = yaw;
-      this.chasePitch = pitch * 0.4;
+      this.chaseForward.copy(nose);
+      this.chaseUp.copy(this._up);
+      if (Math.abs(nose.y) > 0.95) this.chaseUp.set(0, 1, 0).applyQuaternion(ctx.quaternion);
       this.chaseBank = bank;
       this.chaseLateral = 0;
     }
-    let dYaw = yaw - this.chaseYaw;
-    dYaw = ((dYaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
-
-    // Camera heading lags behind aircraft heading → wing silhouette swings into view during turns
-    this.chaseYaw = dampAngle(this.chaseYaw, yaw, 3.6, dt);
-    this.chasePitch = damp(this.chasePitch, pitch * 0.45, 3.2, dt);
+    const axis = this.chaseForward.lerp(nose, 1 - Math.exp(-5.6 * dt)).normalize();
+    const up = this.chaseUp.addScaledVector(axis, -this.chaseUp.dot(axis)).normalize();
+    const right = this._v2.crossVectors(axis, up);
+    const horizon = Math.hypot(axis.x, axis.z);
+    const error = Math.atan2(right.y, up.y);
+    // Limit the return rate after a loop so the horizon never snaps through pi.
+    up.applyAxisAngle(axis, THREE.MathUtils.clamp(error * 4, -1.9, 1.9) * horizon * dt);
+    right.crossVectors(axis, up);
     this.chaseBank = damp(this.chaseBank, bank, 2.4, dt);
-
-    // Lateral shift to the outside of the turn (banked right → camera drifts left, showing the upper port wing)
-    const lateralTarget = THREE.MathUtils.clamp(-Math.sin(this.chaseBank) * 4.2 + dYaw * 5.0, -5.5, 5.5);
+    const lateralTarget = -Math.sin(this.chaseBank) * 4.2 - nose.dot(right) * 5;
     this.chaseLateral = damp(this.chaseLateral, lateralTarget, 2.6, dt);
-
-    // Camera basis from lagged heading (horizon stays stable, no roll)
-    this._e.set(this.chasePitch, this.chaseYaw, 0, 'YXZ');
-    this._q1.setFromEuler(this._e);
-
-    const lift = THREE.MathUtils.clamp(this.chasePitch * -3.5, -2.5, 3.5);
-    const back = 24.5 + THREE.MathUtils.clamp((ctx.speed / (ctx.maxSpeed ?? 76)) * 2.5, 0, 3);
-    const height = 6.6 + lift + Math.abs(Math.sin(this.chaseBank)) * 1.3;
-    const desiredRel = this._v1.set(this.chaseLateral, height, back).applyQuaternion(this._q1);
-
-    if (this.chaseNeedsSnap) {
-      this.chaseRel.copy(desiredRel);
-      this.chaseRelVel.set(0, 0, 0);
-    } else {
-      // Damped spring on the camera's offset from the aircraft (lag from rotation only, never speed)
-      const k = 58;
-      const c = 2 * Math.sqrt(k) * 0.92;
-      this._v2.copy(desiredRel).sub(this.chaseRel).multiplyScalar(k);
-      this._v2.addScaledVector(this.chaseRelVel, -c);
-      this.chaseRelVel.addScaledVector(this._v2, dt);
-      this.chaseRel.addScaledVector(this.chaseRelVel, dt);
-    }
-
+    const back = 24.8 + THREE.MathUtils.clamp((ctx.speed / (ctx.maxSpeed ?? 76)) * 2.5, 0, 3);
+    this.chaseRel.copy(axis).multiplyScalar(-back).addScaledVector(up, 9.4).addScaledVector(right, this.chaseLateral - 5.6);
     const pos = this._targetPos.copy(ctx.position).add(this.chaseRel);
+    pos.y = Math.max(pos.y, 2.6);
+    this.lookTarget.copy(ctx.position).addScaledVector(axis, 40).addScaledVector(up, -1.6)
+      .addScaledVector(right, this.chaseLateral * 0.55 + 13);
 
     // Water-skim splash vibration (positional, fine & fast)
     if (skim > 0.01 || ctx.isOnWater) {
@@ -377,15 +352,7 @@ export class CameraRig {
       pos.x += noise1(tt, 8.1) * s * 0.6;
     }
 
-    // Look target: ahead of the aircraft along the lagged heading, slightly above
-    this._v3.set(0, 0, -1).applyQuaternion(this._q1);
-    this.lookTarget.copy(ctx.position).addScaledVector(this._v3, 40);
-    this.lookTarget.y += 3.2; // keeps aircraft in the lower third of frame
-    // Bias look toward the aircraft laterally so the lateral shift shows the wing, not an empty horizon
-    this.lookTarget.addScaledVector(this._v2.set(1, 0, 0).applyQuaternion(this._q1), this.chaseLateral * 0.55);
-
-    // Build orientation with gentle bank-lean (25% of aircraft bank)
-    this._m.lookAt(pos, this.lookTarget, this._up);
+    this._m.lookAt(pos, this.lookTarget, up);
     this._targetQuat.setFromRotationMatrix(this._m);
     this._q2.setFromAxisAngle(this._v2.set(0, 0, 1), -this.chaseBank * 0.25);
     this._targetQuat.multiply(this._q2);
@@ -427,14 +394,14 @@ export class CameraRig {
     this.freePitch = damp(this.freePitch, fly * 0.85, 7, dt);
 
     // Eye point in aircraft local space
-    this._v1.set(-0.08, 1.72 + this.headSag + this.jolt * 0.06, -4.18);
+    this._v1.set(-0.255, 1.78 + this.headSag + this.jolt * 0.06, -4.045);
     // Slight forward lean under positive G pull-up is implied by pitch; add small lateral head sway on turns
     this._v1.x += THREE.MathUtils.clamp(bank, -1, 1) * 0.04;
     this._v1.applyQuaternion(ctx.quaternion);
     this._targetPos.copy(ctx.position).add(this._v1);
 
     // Head rotation relative to airframe
-    this._e.set(this.headPitch + this.freePitch + this.jolt * 0.05, this.headYaw + this.freeYaw, this.headRoll, 'YXZ');
+    this._e.set(this.headPitch - 0.06 + this.freePitch + this.jolt * 0.05, this.headYaw + this.freeYaw, this.headRoll, 'YXZ');
     this._q1.setFromEuler(this._e);
     this._targetQuat.copy(ctx.quaternion).multiply(this._q1);
 

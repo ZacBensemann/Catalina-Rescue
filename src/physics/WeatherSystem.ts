@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IslandInfo, WeatherPreset, WeatherState } from '../types';
+import type { IslandInfo, WeatherPreset, WeatherState } from '../types';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));

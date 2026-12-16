@@ -70,7 +70,7 @@ export function createCatalinaPBRMaps(variant: AirframeVariant): CatalinaPBRMaps
       ? { base: [44, 55, 65], dark: [31, 40, 48], light: [62, 74, 86], accent: '#b53c2e' }
       : variant === 'scout'
         ? { base: [44, 78, 106], dark: [32, 60, 84], light: [64, 102, 132], accent: '#e8b620' }
-        : { base: [76, 102, 120], dark: [57, 79, 96], light: [98, 126, 145], accent: '#e24a38' };
+        : { base: [108, 127, 137], dark: [57, 79, 96], light: [98, 126, 145], accent: '#e24a38' };
 
   aCtx.fillStyle = `rgb(${palette.base[0]},${palette.base[1]},${palette.base[2]})`;
   aCtx.fillRect(0, 0, size, size);
@@ -92,7 +92,7 @@ export function createCatalinaPBRMaps(variant: AirframeVariant): CatalinaPBRMaps
     for (let c = -1; c <= cols; c++) {
       const px = c * cellW + stagger;
       const py = r * cellH;
-      const delta = (rand() - 0.5) * 16;
+      const delta = (rand() - 0.5) * 23;
       const cr = Math.max(0, Math.min(255, Math.round(palette.base[0] + delta)));
       const cg = Math.max(0, Math.min(255, Math.round(palette.base[1] + delta)));
       const cb = Math.max(0, Math.min(255, Math.round(palette.base[2] + delta * 1.05)));
@@ -403,7 +403,7 @@ export function createPropBlurTexture(): THREE.CanvasTexture {
       const frac = 1 - Math.abs(s) / 11;
       const a0 = baseAngle + s * 0.042;
       const a1 = a0 + 0.055;
-      ctx.fillStyle = `rgba(18, 22, 26, ${(0.24 * frac * frac).toFixed(3)})`;
+      ctx.fillStyle = `rgba(18, 22, 26, ${(0.53 * frac * frac).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, maxR * 0.96, a0, a1);
@@ -415,8 +415,8 @@ export function createPropBlurTexture(): THREE.CanvasTexture {
   // Iconic WWII yellow warning tip ring!
   const tipGrad = ctx.createRadialGradient(cx, cy, maxR * 0.84, cx, cy, maxR * 0.99);
   tipGrad.addColorStop(0, 'rgba(247, 201, 72, 0)');
-  tipGrad.addColorStop(0.35, 'rgba(247, 201, 72, 0.46)');
-  tipGrad.addColorStop(0.75, 'rgba(255, 220, 96, 0.54)');
+  tipGrad.addColorStop(0.35, 'rgba(247, 201, 72, 0.23)');
+  tipGrad.addColorStop(0.75, 'rgba(255, 220, 96, 0.31)');
   tipGrad.addColorStop(1, 'rgba(247, 201, 72, 0)');
   ctx.fillStyle = tipGrad;
   ctx.beginPath();
@@ -462,7 +462,7 @@ export function createCockpitFramePBRMaps(): CatalinaPBRMaps {
   const rCtx = roughC.getContext('2d')!;
 
   // Authentic US Navy WWII Interior Zinc-Chromate Olive Drab
-  aCtx.fillStyle = '#434d39';
+  aCtx.fillStyle = '#645f48';
   aCtx.fillRect(0, 0, size, size);
 
   bCtx.fillStyle = '#808080';
@@ -639,9 +639,9 @@ export class CockpitInstrumentsCanvas {
 
     // 1. Matte black-olive weathered steel panel backing
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
-    bgGrad.addColorStop(0, '#181e1c');
-    bgGrad.addColorStop(0.5, '#121716');
-    bgGrad.addColorStop(1, '#0d1110');
+    bgGrad.addColorStop(0, '#474039');
+    bgGrad.addColorStop(0.5, '#36312d');
+    bgGrad.addColorStop(1, '#232321');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1024, 512);
 
@@ -840,6 +840,18 @@ export class CockpitInstrumentsCanvas {
       { greenArc: [0.22, 1.0], redArc: [0, 0.18], ticks: 12 }
     );
 
+    // Skylight drifting across the dial glass as the aircraft banks.
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const x = 320 + 190 * Math.sin(telemetry.bankDeg * Math.PI / 180);
+    const glare = ctx.createLinearGradient(x-400, 0, x+190, 512);
+    glare.addColorStop(0, 'rgba(255,213,149,0.15)');
+    glare.addColorStop(0.3, 'rgba(255,226,193,0.04)');
+    glare.addColorStop(0.32, 'rgba(255,240,199,0.07)');
+    glare.addColorStop(0.6, 'rgba(196,210,216,0)');
+    ctx.fillStyle = glare;
+    ctx.fillRect(0,0,1024,512);
+    ctx.restore();
     this.texture.needsUpdate = true;
   }
 
@@ -869,8 +881,8 @@ export class CockpitInstrumentsCanvas {
 
     // Dark backlit instrument face
     const faceGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-    faceGrad.addColorStop(0, '#131b19');
-    faceGrad.addColorStop(1, '#070b0a');
+    faceGrad.addColorStop(0, '#2a2622');
+    faceGrad.addColorStop(1, '#101414');
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = faceGrad;
@@ -1348,4 +1360,106 @@ export class CockpitInstrumentsCanvas {
     }
     ctx.restore();
   }
+}
+
+/** Single continuous paint layer shared by the wing and hinged surfaces. */
+export function createWingSkin(base: THREE.CanvasTexture, roundel: THREE.CanvasTexture, accent: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 3072;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  const paint = '#' + accent.toString(16).padStart(6, '0');
+  for (let i = 0; i < 6; i++) ctx.drawImage(base.image, 0, 1380, 2048, 668, i * 512, 0, 512, 512);
+  // UV layout in aircraft metres, aligned with the wing centreline.
+  ctx.translate(1536, 373);
+  ctx.scale(112, 112);
+  // Faded leading edge, chipped paint and wind-driven streaks.
+  const daylight = ctx.createLinearGradient(0,-3.24,0,1.20);
+  daylight.addColorStop(0,'rgba(217,231,242,.66)');
+  daylight.addColorStop(0.11,'rgba(205,221,232,.15)');
+  daylight.addColorStop(0.72,'rgba(151,167,173,.08)');
+  daylight.addColorStop(1,'rgba(15,25,30,.24)');
+  ctx.fillStyle = daylight;
+  ctx.fillRect(-13.6,-3.3,27.2,4.6);
+  const random = seededRand(54);
+  for (let i=0; i<4200; i++) {
+    ctx.fillStyle = i%3 ? 'rgba(211,225,235,.17)' : 'rgba(33,30,26,.17)';
+    ctx.fillRect(random()*27-13.5, -3.23+random()**2*4.2, 0.005+random()*0.025, random()*0.31);
+  }
+  for (let rib = -24; rib <= 24; rib++) {
+    const x = rib * 0.54;
+    ctx.fillStyle = 'rgba(12,26,31,.46)';
+    ctx.fillRect(x, -3.3, 0.014, 4.6);
+    ctx.fillStyle = 'rgba(230,239,247,.25)';
+    ctx.fillRect(x + 0.016, -3.3, 0.01, 4.6);
+    for (let i = 0; i < 48; i++) ctx.fillRect(x + 0.043, i * 0.095 - 3.3, 0.015, 0.016);
+  }
+  for (const side of [-1, 1]) {
+    ctx.drawImage(roundel.image, side * 9.25 - 1.48, -2.86, 2.96, 2.96);
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.fillStyle = paint;
+    ctx.fillRect(12.05, -3.3, 0.52, 4.6);
+    ctx.fillRect(11.88, -3.3, 0.055, 4.6);
+    ctx.fillStyle = '#253036';
+    ctx.fillRect(2.12, -2.9, 0.55, 3.3);
+    ctx.fillRect(0, 0.39, 12.7, 0.045);
+    ctx.strokeStyle = '#cca95a';
+    ctx.lineWidth = 0.027;
+    ctx.strokeRect(2.17, -2.85, 0.45, 3.2);
+    // Cowl exhaust streaks narrow near the engine and feather into the slipstream.
+    for (let j = -1; j <= 1; j++) {
+      ctx.save();
+      ctx.translate(3.9 + j * 0.39, -2.42);
+      ctx.scale(0.65, 3.9);
+      const soot = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      soot.addColorStop(0, '#1b120dd8');
+      soot.addColorStop(1, '#20170e00');
+      ctx.fillStyle = soot;
+      ctx.fillRect(-1, 0, 2, 1);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#e9e4d8';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 0.41px Arial';
+    ctx.fillText('P-54', side * 5.84, -0.38);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+/** Fin and rudder share the same fixed-scale paint and seam layout. */
+export function createFinSkin(base: THREE.CanvasTexture, accent: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 768;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(base.image, 0, 1310, 1024, 738, 0, 0, 768, 768);
+  ctx.fillStyle = '#c0cbd3';
+  ctx.globalAlpha = 0.22;
+  ctx.fillRect(0, 0, 768, 768);
+  ctx.globalAlpha = 1;
+  const paint = '#' + accent.toString(16).padStart(6,'0');
+  ctx.fillStyle = paint;
+  ctx.fillRect(0, 0, 768, 67);
+  ctx.fillRect(0, 79, 768, 8);
+  ctx.fillStyle = 'rgba(13,25,31,.76)';
+  ctx.fillRect(442,0,12,768);
+  for (let i=0; i<10; i++) {
+    ctx.fillStyle = 'rgba(14,23,29,.42)';
+    ctx.fillRect(0, i*82+8, 768, 3);
+    ctx.fillStyle = 'rgba(242,248,252,.40)';
+    ctx.fillRect(0, i*82+11, 768, 2);
+  }
+  ctx.fillStyle = '#172833';
+  ctx.font = '900 134px Arial';
+  ctx.fillText('54', 230, 251);
+  ctx.font = 'bold 29px Arial';
+  ctx.fillText('PBY  •  VP',241,286);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

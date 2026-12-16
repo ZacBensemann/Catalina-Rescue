@@ -36,7 +36,7 @@ const hud = new HudUI(hudRoot, {
   onOpenLobby: () => {
     engine.setPaused(true);
     hud.hide();
-    lobby.show();
+    lobby.show(engine.canResume());
   },
   onToggleMute: () => engine.toggleMute(),
   onRestart: () => {
@@ -55,7 +55,7 @@ const engine = new GameEngine(canvas, {
   onHudUpdate: (snap, islands) => hud.update(snap, islands),
   onGamepadPoll: (pads) => lobby.updateGamepads(pads),
   onPauseRequest: () => {
-    if (!engine.isRunning()) return;
+    if (!engine.canResume()) return;
     if (lobby.isVisible()) {
       lobby.hide();
       hud.show();
@@ -63,7 +63,7 @@ const engine = new GameEngine(canvas, {
     } else {
       engine.setPaused(true);
       hud.hide();
-      lobby.show();
+      lobby.show(true);
     }
   },
 });
