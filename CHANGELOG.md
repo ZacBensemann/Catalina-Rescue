@@ -13,7 +13,25 @@
 
 ---
 
+## 2026-12-17
+
+### Backlog & Handoff Ledger Update
+- **Agent:** Neon
+- **Changes:** Added three user-requested priorities to [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md): (1) unified Free-Flight 6-DOF physics & unrestricted aerobatics across Dogfight, Circuit, Tasman, and Rescue with per-aircraft handling, (2) scannable QR code join URL + dedicated browser-tab Crew Host session, and (3) expanded multi-player Dogfight + friendly AI wingmen. Also recorded unlogged commit `0102942` below and refreshed [`HANDOFF.md`](./HANDOFF.md).
+- **Files:** `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
+
+---
+
 ## 2026-12-16
+
+### Tasman Bay (NZMK), Three Flyable Aircraft, Weather/Time Settings, Flight Map & Shared LAN Crew Link (`0102942`)
+- **Agent:** Human / Astra
+- **Changes:**
+  - Added Tasman Bay (NZMK) scenery with Mapzen terrain mesh (`src/world/Tasman.ts`, `public/tasman.bin`, `src/world/landmarks.ts`) and runway/hangar/airborne spawns.
+  - Added Cessna 172 and Spitfire (`src/entities/LandPlane.ts`) alongside the PBY Catalina, with per-aircraft profiles (`landStats`) and ground/runway taxi, steering, and wheel braking in `FlightDynamics.ts`.
+  - Added live weather/time settings (`src/ui/FlightSettings.ts`), interactive flight map (`src/ui/FlightMap.ts`), and shared LAN Crew Link dialog + preview/relay launcher (`src/ui/CrewLink.ts`, `server/lan.mjs`), plus regression tests (`tests/land.mjs`, `tests/conditions.mjs`).
+- **Files:** `src/world/Tasman.ts`, `src/world/landmarks.ts`, `public/tasman.bin`, `src/entities/LandPlane.ts`, `src/physics/FlightDynamics.ts`, `src/physics/WeatherSystem.ts`, `src/game/GameEngine.ts`, `src/ui/CrewLink.ts`, `src/ui/FlightMap.ts`, `src/ui/FlightSettings.ts`, `server/lan.mjs`, `tests/land.mjs`, `tests/conditions.mjs`.
+- **Verification:** `npm test` (50/50 passing).
 
 ### Multi-Agent Handoff Ledger & Orchestration Protocol
 - **Agent:** Neon
