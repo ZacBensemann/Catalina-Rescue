@@ -215,11 +215,11 @@ export class GameEngine {
       this.circuit = new LagoonCircuit();
       this.scene.add(this.circuit.group);
       this.flight.reset(circuitStart);
-      this.flight.velocity.setLength(40);
-      this.flight.throttle = 0.505;
+      this.flight.velocity.setLength(44);
+      this.flight.throttle = 0.56;
       this.flight.flaps = 0.5;
       this.input.setFlaps(0.5);
-      this.input.approachAssist = true;
+      this.input.approachAssist = false;
     } else if (config.sortie) {
       this.flight.reset(new THREE.Vector3(0, config.sortie === 'free' ? 320 : 155, 130));
       this.flight.velocity.setLength(72);

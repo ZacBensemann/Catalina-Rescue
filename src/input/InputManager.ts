@@ -293,7 +293,8 @@ export class InputManager {
 
   public resetControls(onFinal = false): void {
     this.releaseControls();
-    this.approachAssist = onFinal;
+    // Always start in true manual 6-DOF flight; Flight Assist is strictly opt-in (B or Joystick Btn 5)
+    this.approachAssist = false;
     this.flapStageIndex = onFinal ? 2 : 0;
     this.trimPitch = 0;
     this.lastSliderValue = null;

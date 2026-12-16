@@ -395,7 +395,7 @@ export class LobbyUI {
         : mode === 'dogfight'
         ? ['02  /  Island Fury', 'Three fighters over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear all three to win.', 'Fly dogfight']
         : mode === 'circuit'
-        ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Flight assist starts on.', 'Race the circuit']
+        ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Full manual flight controls (press B or Btn 5 for optional assist).', 'Race the circuit']
         : original;
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {

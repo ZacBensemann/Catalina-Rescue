@@ -441,20 +441,19 @@ export class FlightDynamics {
       rollCtrl + dihedralRoll + rollDamp
     );
 
-    // Clean-wing elevator loading progressively resists an accelerated stall.
-    // At low speed that feedback fades, so forcing the nose high can still break lift.
+    // High-energy stick-force stiffening at fast dive/loop speeds only (>54 m/s);
+    // at normal cruise and climb speeds the pilot has full elevator authority to pull right into an authentic stall!
     const clean = 1 - this.flaps;
-    const load = smoothstep(30, 46, airspeed) * clean;
+    const load = smoothstep(54, 72, airspeed) * clean * 0.42;
     if (alpha * this.elevatorDeflection > 0) {
-      this.angAccelBody.x -= pitchCtrl * load * smoothstep(0.56, 1.0, liftEval.stallRatio);
+      this.angAccelBody.x -= pitchCtrl * load * smoothstep(0.65, 1.0, liftEval.stallRatio);
     }
 
-    // Sustained full rudder calls for a coordinated turn. Use the banked lift
-    // vector to change course instead of slewing the aircraft through the air.
-    // Explicit stick movement overrides the linkage, as does a stall.
+    // Sustained full rudder (with stick centered) coordinates a gentle turn;
+    // any stick roll or pitch deflection (> 0.08) immediately hands 100% pure unassisted 6-DOF control to the pilot!
     if (isOnWater || this.flaps > 0.1 || airspeed < 25 || liftEval.isStalled
       || Math.abs(this.telemetry.bankDeg) > 75 || Math.abs(this.telemetry.pitchDeg) > 45
-      || Math.abs(cmdAileron) > 0.2 || Math.abs(cmdElevator) > 0.2) {
+      || Math.abs(cmdAileron) > 0.08 || Math.abs(cmdElevator) > 0.08) {
       this.coordinatedTurn = false;
     } else if (Math.abs(this.rudderDeflection) > 0.8) {
       this.coordinatedTurn = true;

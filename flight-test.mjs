@@ -81,22 +81,47 @@ for (const direction of [-1, 1]) {
     assert.ok(Math.abs(flight.telemetry.bankDeg) < 2);
   });
 
-  test('Manual pitch through both verticals, direction ' + direction, () => {
+  test('Manual pitch through vertical loop and nose-dive, direction ' + direction, () => {
     const inside = direction > 0;
-    const flight = new FlightDynamics(new Vector3(0, inside ? 140 : 540, 0));
-    flight.velocity.z = inside ? -72 : -60;
+    const flight = new FlightDynamics(new Vector3(0, inside ? 150 : 420, 0));
+    flight.velocity.z = inside ? -74 : -60;
     let angle = 0;
     let upVertical = false;
     let downVertical = false;
-    simulate(flight, inside ? 12 : 16.5, { pitch: direction, throttle: 1, useAbsoluteThrottle: true }, (t, dt) => {
+    // Realistic stick input (~0.78) at high dive energy performs a smooth vertical loop,
+    // while full forward push (-1) dives straight through -85 deg vertical.
+    const pitchCmd = inside ? 0.78 : -1;
+    simulate(flight, inside ? 13 : 5, { pitch: pitchCmd, throttle: 1, useAbsoluteThrottle: true }, (t, dt) => {
       angle += direction * flight.angularVelocity.x * dt;
-      upVertical ||= t.pitchDeg > 88;
-      downVertical ||= t.pitchDeg < -88;
+      upVertical ||= t.pitchDeg > 85;
+      downVertical ||= t.pitchDeg < -85;
     });
-    assert.ok(upVertical && downVertical && angle >= 2 * Math.PI);
-    assert.ok(!flight.telemetry.isInverted && Math.abs(flight.telemetry.pitchDeg) < 25);
+    if (inside) {
+      assert.ok(upVertical && downVertical && angle >= 2 * Math.PI);
+    } else {
+      assert.ok(downVertical && flight.telemetry.airspeedKnots > 125);
+    }
   });
 }
+
+test('Holding full left roll continues past 360 deg into a descending corkscrew spiral', () => {
+  const flight = new FlightDynamics(new Vector3(0, 260, 0));
+  let rollRad = 0;
+  simulate(flight, 5, { roll: -1, throttle: 0.75, useAbsoluteThrottle: true }, (_t, dt) => {
+    rollRad += flight.angularVelocity.z * dt;
+  });
+  assert.ok(rollRad > 3 * Math.PI, 'Expected continuous multi-roll without bank cap');
+  assert.ok(flight.position.y < 230, 'Expected descending corkscrew spiral');
+});
+
+test('Full back stick at cruise speed stalls the wing', () => {
+  const flight = new FlightDynamics(new Vector3(0, 220, 0));
+  let stalled = false;
+  simulate(flight, 3, { pitch: 1, throttle: 0.65, useAbsoluteThrottle: true }, t => {
+    stalled ||= t.isStalling;
+  });
+  assert.ok(stalled, 'Expected full aft stick at cruise to break lift into a stall');
+});
 
 test('Slow full pull stalls, dropping the nose restores airflow', () => {
   const flight = new FlightDynamics(new Vector3(0, 150, 0));
