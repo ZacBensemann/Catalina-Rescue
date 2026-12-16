@@ -362,6 +362,8 @@
 
 ## Game Feel
 
+- [x] ~~Formation pause and touch resume~~ *(Implemented 2026-12-17 by Codex — `5c71910`: separate local menu state from the lead’s hold and wait for matching flight updates before moving again)*
+
 - [x] ~~Browser-aware touch layout~~ *(Implemented 2026-12-17 by Codex — `fac4409`: visible viewport dimensions drive HUD, camera, renderer and pointer coordinates, with compact controls in short landscape windows)*
 
 - [x] ~~Automatic controller handoff~~ *(Implemented 2026-12-17 by Codex — `95dd916`: standard gamepad selection with manual overrides and touch fallback)*

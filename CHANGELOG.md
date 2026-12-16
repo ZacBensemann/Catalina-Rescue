@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `5c71910` · Shared flight pause and mobile resume
+
+- Wingmen hold when the lead pauses, flight types differ or the shared flight stops updating. Resume flight works from the dispatch menu on touchscreens. See [Game design](GAME_DESIGN.md).
+- Changed src/game/{GameEngine,FormationHold}.ts, src/startGame.ts, src/style.css, src/ui/LobbyUI.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- Verified 66 passing Node tests, production build with the existing bundle warning and four Edge sessions. The wingman altitude held steady during pause and allied aircraft returned on resume.
+
 ### Codex · `fac4409` · Mobile browser bars
 
 - Aligned the camera, HUD and rendering area to the visual viewport, including offset and rotation changes. Short touch landscape layouts cap HUD zoom at 100% to keep controls visible. See [Game design](GAME_DESIGN.md).
