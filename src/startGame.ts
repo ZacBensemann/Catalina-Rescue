@@ -94,6 +94,13 @@ export function startGame(crew: CrewLink) {
   lobby.show();
 
   document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
+  lobbyRoot.addEventListener('click',event=>{
+    if(!(event.target instanceof Element) || !event.target.closest('.resume-note') || !engine.canResume())return;
+    lobby.hide();
+    hud.show();
+    engine.setPaused(false);
+  });
+
   let resumeAfterSettings=false;
   window.addEventListener('settings-open',()=>{
     resumeAfterSettings=engine.canResume() && !engine.isPaused;

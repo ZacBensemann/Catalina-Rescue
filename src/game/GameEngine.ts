@@ -1,3 +1,4 @@
+import {FormationHold} from './FormationHold';
 import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
@@ -65,6 +66,29 @@ export class GameEngine {
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
   private formation?: Formation;
+  private leadHold = new FormationHold();
+  private holdBanner = document.createElement('div');
+
+  private announceFlight(){
+    if(!multiplayer.isHost || !this.running)return;
+    const mode=this.formation?this.config.sortie:'other';
+    for(const player of multiplayer.players){
+      if(player.seat==='wingman')multiplayer.sendGameEvent('leadFlight',{mode,paused:this.paused},player.id);
+    }
+  }
+
+  private waitingForLead(){
+    const waiting=this.formation && this.missionState==='playing' && multiplayer.mySeat==='wingman'
+      ? this.leadHold.message(this.config.sortie!,performance.now()) : '';
+    if(this.holdBanner.textContent!==waiting){
+      this.holdBanner.textContent=waiting;
+      if(waiting){
+        this.sound.stopContinuous();
+        this.touch?.reset();
+      }
+    }
+    return !!waiting;
+  }
   private circuit?: LagoonCircuit;
   private contacts = new AirframeContacts();
   private impactReason = '';
@@ -186,7 +210,18 @@ export class GameEngine {
       onMuteToggle: () => this.toggleMute(),
     });
 
+    this.holdBanner.id='formation-hold';
+    this.holdBanner.setAttribute('role','status');
+    document.getElementById('hud-root')!.append(this.holdBanner);
+    multiplayer.on('room',()=>{
+      if(multiplayer.mySeat!=='wingman')this.leadHold.clear();
+      this.announceFlight();
+    });
+    multiplayer.on('roomClosed',()=>this.leadHold.clear());
+    multiplayer.on('snapshot',snap=>this.leadHold.snapshot(snap.extra?.sortie,performance.now()));
     multiplayer.on('gameEvent',msg=>{
+      if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
+        this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.kind==='wingHit' && this.canResume() && !this.paused)
         this.formation?.hit(msg.from,msg.data?.id,this.entities);
       if (!multiplayer.isHost || !this.tasman || msg.kind!=='waypoint' || !msg.from) return;
@@ -421,10 +456,12 @@ export class GameEngine {
     this.missionState = 'playing';
     this.running = true;
     this.paused = false;
+    this.announceFlight();
   }
 
   public setPaused(p: boolean): void {
     this.paused = p;
+    this.announceFlight();
     if(p)this.touch?.reset();
     if (p) this.sound.stopContinuous();
   }
@@ -468,7 +505,7 @@ export class GameEngine {
       this.onGamepadPoll(this.input.getConnectedGamepads());
     }
 
-    if (this.paused || !this.running) return;
+    if (this.paused || !this.running || this.waitingForLead()) return;
     if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
       this.resizeTargets();
     }

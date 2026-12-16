@@ -148,7 +148,7 @@ export class LobbyUI {
     this.container.innerHTML = `
       <section class="dispatch">
         <div class="dispatch-copy">
-          <div class="resume-note">Flight paused &nbsp; / &nbsp; Esc to resume</div><div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
+          <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button><div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
           <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>

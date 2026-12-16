@@ -128,3 +128,21 @@ test('Escorts contribute game projectiles and stop when a target disappears', ()
   for (let i=0;i<180;i++) group.update(1/60,lead,q,entities);
   assert.equal(effects.length,2);
 });
+
+import {FormationHold} from '../src/game/FormationHold.ts';
+test('Wingmen wait for matching fresh snapshots, including after a lead pause',()=>{
+  const hold=new FormationHold();
+  assert.match(hold.message('free',0),/Waiting/);
+  hold.snapshot('dogfight',100);
+  assert.match(hold.message('free',120),/Dogfight/);
+  assert.equal(hold.message('dogfight',120),'');
+  hold.announce('dogfight',true);
+  assert.match(hold.message('dogfight',160),/paused/);
+  hold.announce('dogfight',false);
+  assert.match(hold.message('dogfight',180),/Waiting/);
+  hold.snapshot('dogfight',200);
+  assert.equal(hold.message('dogfight',201),'');
+  assert.match(hold.message('dogfight',4100),/Waiting/);
+  hold.clear();
+  assert.match(hold.message('free',4101),/Waiting/);
+});
