@@ -313,6 +313,8 @@
 
 ## Animation & Characters
 
+- [x] ~~Formation aircraft animation~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: animated twin props on a shared three-draw aircraft model)*
+
 - [ ] Skeletal Animation
 - [ ] Control Rig
 - [ ] IK (Inverse Kinematics)
@@ -357,6 +359,10 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Cooperative formation flight~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: interpolated aircraft, cyan chart markers and shared encounter state)*
+
+- [x] ~~Touch flight controls~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: independent thumbstick, rudder, power and ground actions)*
 
 - [x] ~~Flight control parity~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: full airborne control authority at low level and through dives)*
 
@@ -415,6 +421,10 @@
 - [ ] Clutter / Props
 
 ## Performance
+
+- [x] ~~Controller bandwidth~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: omit formation streams for phone-only crew)*
+
+- [x] ~~Mobile rendering presets~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: cap render scale before GPU initialization and bypass expensive passes on touch devices)*
 
 - [x] ~~Frame Budget~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: rolling frame samples and delayed quality recovery targeting 60 fps)*
 - [ ] GPU Profiling

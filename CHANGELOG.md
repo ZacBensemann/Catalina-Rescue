@@ -16,6 +16,14 @@
 
 ## 2026-12-17
 
+### Codex · `12bf9c2` · Mobile rendering and mixed crews
+
+- Touch devices default to Mobile. Choose a render scale, shadows and effects independently. The adaptive frame budget affects the scene while the HUD retains CSS resolution. A two-thumb interface supports piloting. Phone controllers skip the 3D module and formation traffic.
+- Wingmen share Pacific Free Flight or Dogfight with pilot and phone crew. The lead owns enemy poses and team score. Select zero to three friendly AI aircraft. See [Game design](GAME_DESIGN.md) for animation, controls and performance.
+- Files include server/relay.mjs, src/startGame.ts, style.css, types.ts, entities/{FormationPlane,MissionEntities}, game/{Escorts,Formation,GameEngine}, graphics/{FrameBudget,Graphics}, input/TouchPilot and CSS, ui/{CrewLink,FlightMap,FlightSettings,HudUI,LobbyUI}, crew and settings CSS, tests/{conditions.mjs,mixedcrew.py,mobile.py}.
+- `npm test` passed 65/65. Production build passed with a large game chunk warning. Edge tests passed for mixedcrew, mobile and LAN. Confirmed instruments without 3D messages on both controller sessions. Mobile emulation exercised 3× density, portrait/landscape, settings persistence, reduced power and stick input. The observed FPS sample is not a sustained hardware benchmark.
+
+
 ### Codex · `6dfda84` · QR crew sessions, flight parity and Tasman contacts
 
 - The LAN launcher starts both processes. A dedicated host tab displays QR invites, room roles and relay latency.

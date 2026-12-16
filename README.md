@@ -12,6 +12,16 @@ After dependency installation run `npm run build` then `npm run lan`. Keep that 
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
 3. Choose **Gunner** or **Operations** and watch the pilot's screen. The phone receives instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
+### Fly a separate aircraft
+
+Join the same room in a second full browser with the four-character code. Select **Wingman → Choose matching flight** and launch the same Pacific Free Flight or Island Fury sortie as the host. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. For now, coordinate pauses and restarts manually and choose matching weather.
+
+### Rendering and touch
+
+Open **Settings → Rendering** in the lobby or press **O** during flight. Mobile caps 3D resolution at 85% of CSS size and disables dynamic shadows and post-processing. Balanced keeps shadows and color grading. High detail includes bloom. Custom lets you change each setting. Adaptive targets 60 fps while Fixed keeps the chosen resolution up to the screen's pixel ratio. The controller-only phone page skips 3D entirely. Relay milliseconds indicate round-trip time to the server.
+
+On a touch screen, drag the right stick sideways to bank or down to pull up. Hold **+** or **−** for power and use the left and right arrows for rudder. The runway action changes between engine start, parking brake release and braking. Landscape is recommended.
+
 ## Fly Tasman Bay
 
 Choose the Cessna 172, Spitfire or Catalina. Start cold, running, on final or over Abel Tasman or Māpua. For a cold start use **K** for engine and **P** to release the parking brake. Hold **Shift** for power, **S** to rotate and **X** to brake. **1** retracts flaps. **B** toggles assistance. **V** cycles views including horizon-stable chase and aircraft-relative locked chase. **T** changes destination. **O** opens weather, wind, time, UI, chart and adaptive resolution controls.

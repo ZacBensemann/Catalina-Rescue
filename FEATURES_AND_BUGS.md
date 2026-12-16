@@ -18,7 +18,7 @@
 
 - [x] ~~**Unified Free-Flight 6-DOF Physics & Aerobatics Across All Modes (Dogfight, Circuit, Tasman, Rescue):** Match Free Flight's unassisted 6-DOF physics, control feel, and unrestricted aerobatics (full rolls, corkscrew spirals, loops, stalls, dives — no banking caps) across Dogfight, Lagoon Circuit, Tasman Bay, and Rescue, while preserving distinct per-aircraft characteristics (Cessna 172, Spitfire, PBY Catalina & loadouts). Investigate `FlightDynamics.ts` (`rotationLimit` & low-altitude pitch clamp in `pavement` mode, `coordinatedTurn` rudder-bank linkage, high-speed pitch stiffness), `GameEngine.ts` (initial `0.5` flap / low-airspeed spawns in Circuit & Tasman), and Dogfight camera/assist behavior so every mode handles cleanly like Free Flight.~~ *(Completed 2026-12-17 by Codex — `6dfda84`)*
 - [x] ~~**QR Code Crew Link & Dedicated Browser-Tab Host Mode:** Render a scannable QR code in `src/ui/CrewLink.ts` encoding the live join URL (`?crew=1&code=<ROOM>`) so phones/tablets can scan and jump straight into the crew room without typing URLs or room codes. Upgrade Host Crew so hosting opens/runs in a dedicated separate browser tab that holds the game session alive for all players as long as that host tab stays open (eliminating manual CLI relay juggling where possible).~~ *(Completed 2026-12-17 by Codex — `6dfda84`)*
-- [ ] **Expanded Dogfight Multiplayer & Friendly AI Wingmen:** Allow more human players in Dogfight (multi-ship wingmen + multi-crew seats in the same sortie) and add friendly AI wingmen flying and fighting alongside the player against enemy fighters/gunboats (with configurable ally count).
+- [x] ~~**Expanded Dogfight Multiplayer & Friendly AI Wingmen:** Allow more human players in Dogfight (multi-ship wingmen + multi-crew seats in the same sortie) and add friendly AI wingmen flying and fighting alongside the player against enemy fighters/gunboats (with configurable ally count).~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 
 ## Graphics & Rendering Roadmap
 
@@ -37,8 +37,8 @@
 
 ## Multiplayer, Co-Op & VR
 
-- [ ] **Live LAN / Online Multiplayer Lobby UI:** Wire Host/Join room codes, player roster, seat claiming (`Pilot` / `Gunner` / `Ops` / `Wingman`), and latency readout in `LobbyUI.ts` to `MultiplayerClient.ts` + `server/relay.mjs`. *(QR join, relay RTT, pilot, gunner, operations and navigator controls shipped in `0102942` and `6dfda84`. Wingman seat UI and multi-ship play remain.)*
-- [ ] **Wingman Multi-Ship Rendering:** Render remote players' aircraft in 3D using `MultiplayerClient.getInterpolatedWingmen()` at 60 FPS.
+- [x] ~~**Live LAN / Online Multiplayer Lobby UI:** Wire Host/Join room codes, player roster, seat claiming (`Pilot` / `Gunner` / `Ops` / `Wingman`), and latency readout in `LobbyUI.ts` to `MultiplayerClient.ts` + `server/relay.mjs`.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
+- [x] ~~**Wingman Multi-Ship Rendering:** Render remote players' aircraft in 3D using `MultiplayerClient.getInterpolatedWingmen()` at 60 FPS.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [ ] **Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.
 - [ ] **Mission Director Acts & WWII Medals Debrief UI:** Wire Act II/III reinforcement spawns and the `MissionDirector.computeDebrief()` medal/MVP breakdown into the end-of-sortie screen.
 - [ ] **Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.
@@ -57,3 +57,9 @@
 - [ ] Validate simultaneous physical phone controls on iOS and Android, including interruptions and screen rotation.
 - [ ] Profile sustained 60 FPS at Motueka, in storms and during busy Pacific flights. Test quality recovery on integrated graphics.
 - [ ] Add split-screen crew views and compare the frame cost with controller-only phones.
+
+- [x] ~~Mobile, Balanced, High detail and Custom graphics presets with saved render scale, effects and shadows~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
+- [x] ~~Touch steering, rudder, throttle and ground controls plus reduced phone traffic~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
+- [ ] Synchronize host restart, pause, weather and late joins across multiple aircraft. Add explicit waiting state on mismatched sorties.
+- [ ] Add damage for AI allies, friendly collision checks and shared opponent reactions to wingmen. Current enemies focus on the lead.
+- [ ] Test physical multi-touch, low-power mode and sustained mobile frame times. Expand touch access to flaps and camera adjustments.

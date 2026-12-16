@@ -9,7 +9,7 @@
 ## 1. Current State (Verified Green)
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **63 / 63 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **65 / 65 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
@@ -39,11 +39,11 @@
 
 ## 3. Recommended Next Pickups (See `FEATURES_AND_BUGS.md`)
 
-Current checkpoint `6dfda84` ships airborne control parity, QR host tabs, adaptive resolution, foliage animation and individual Tasman scenery contacts. Start the built game and relay together with `npm run lan`. See README for phone setup.
+Current checkpoint `12bf9c2` adds mixed-crew multiplayer, escorts and mobile graphics. Prior checkpoint `6dfda84` ships airborne control parity, QR host tabs, adaptive resolution, foliage animation and individual Tasman scenery contacts. Start the built game and relay together with `npm run lan`. See README for phone setup.
 
 1. **Real device QA** — Check QR join and reconnect on phones.
 2. **Frame pacing** — Profile sustained performance on the target GPU.
-3. **Expanded Dogfight Multiplayer & Friendly AI Wingmen:** Support more human players in Dogfight plus friendly AI wingmen fighting alongside the player.
+3. **Formation follow-up** — Synchronize restart, pause and weather. Add friendly contacts and AI ally damage. Test with `python tests/mixedcrew.py` against `npm run lan`.
 4. **Graphics Leap & Controller Remapper:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`, and in-Lobby axis/button remapper (`localStorage`).
 
 ---
