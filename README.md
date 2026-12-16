@@ -4,6 +4,22 @@
 
 A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring an **Age of Empires II-style Crew & AI Lobby**, live multi-controller support (**Honeycomb Alpha Yoke & Bravo Throttle, Joysticks, Xbox One controllers, and Keyboard/Mouse**), toggleable **Chase Cam & FPV Cockpit Cam**, rescue winching, sea-mine defusal, and AI patrol fighters & gunboats.
 
+## Play together over trusted Wi-Fi
+
+After dependency installation run `npm run build` then `npm run lan`. Keep that process running for the game on port 4173 and the room relay on 5174. Open [the lobby](http://localhost:4173/) on the host computer.
+
+1. Choose **Crew link → Host crew in a new tab**. Fly in the new tab and keep it open. Closing the launcher is fine.
+2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
+3. Choose **Gunner** or **Operations** and watch the pilot's screen. The phone receives instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
+
+## Fly Tasman Bay
+
+Choose the Cessna 172, Spitfire or Catalina. Start cold, running, on final or over Abel Tasman or Māpua. For a cold start use **K** for engine and **P** to release the parking brake. Hold **Shift** for power, **S** to rotate and **X** to brake. **1** retracts flaps. **B** toggles assistance. **V** cycles views including horizon-stable chase and aircraft-relative locked chase. **T** changes destination. **O** opens weather, wind, time, UI, chart and adaptive resolution controls.
+
+### Terrain credits
+
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) accessed 2026-12-16, resampled by `tools/terrain.py` to an 80 m local grid. New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved). Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. [Source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Runway dimensions reference the [Tasman District Council report](https://www.tasman.govt.nz/document/serve/B09%2054%20Green%20Lane%20-%20OLS%20Report%20-%20Mike%20Haines.pdf?DocID=34045#page=3). Airport terrain is flattened and scenery generated for play. Unsuitable for navigation.
+
 ## Run Locally
 
 ```bash
@@ -21,7 +37,7 @@ V cycles chase, cockpit, waist and winch cameras. Each new flight starts in chas
 
 ## Orange Smoke
 
-Choose **Fly rescue run** for a timed single rescue. The Catalina starts on final with landing flaps and flight assist engaged. Keep the raft within 70 m, below 48 m altitude and at or below 75 kt while the crew hoists the survivor. When the tender appears, hold D for a right turn. Release near the indicated bearing, correct for wind and pass within 115 m of the tender below 65 m. The fastest completed time is saved in this browser.
+Choose **Fly rescue run** for a timed single rescue. The Catalina starts on final with landing flaps and manual controls. Press B for approach assist. Keep the raft within 70 m, below 48 m altitude and at or below 75 kt while the crew hoists the survivor. When the tender appears, hold D for a right turn. Release near the indicated bearing, correct for wind and pass within 115 m of the tender below 65 m. The fastest completed time is saved in this browser.
 
 Press B to toggle coordinated banking and altitude assistance. Press V to switch views and Escape to pause or resume. Custom Mission opens the original crew, weather and equipment settings.
 

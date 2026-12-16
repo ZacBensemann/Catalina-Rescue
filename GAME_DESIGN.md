@@ -156,7 +156,7 @@
 - [ ] Subsurface Scattering (SSS)
 - [ ] Screen-Space Subsurface Scattering
 - [ ] Translucency
-- [ ] Two-Sided Foliage Shading
+- [x] ~~Two-Sided Foliage Shading~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: double-sided grass blades)*
 - [ ] Transmission
 - [ ] Multi-Scatter Energy Compensation
 - [ ] GGX / Microfacet BRDF
@@ -248,19 +248,19 @@
 
 ## Foliage & Nature
 
-- [ ] Foliage Wind Animation
-- [ ] Vertex Wind
+- [x] ~~Foliage Wind Animation~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: Pacific and Tasman vegetation responds to wind)*
+- [x] ~~Vertex Wind~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: per-vertex flex and world-space gusts)*
 - [ ] Pivot Painter
-- [ ] Grass Instancing
+- [x] ~~Grass Instancing~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: NZMK runway verges)*
 - [ ] Grass Interaction
 - [ ] Tree Impostors
 - [ ] Foliage Translucency
 - [ ] Leaf Backlighting
 - [ ] Alpha-to-Coverage
 - [ ] Dithered LOD Transition
-- [ ] Procedural Scattering
+- [x] ~~Procedural Scattering~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: terrain-aware trees and shelterbelts)*
 - [ ] Biome Rules
-- [ ] Ground Cover
+- [x] ~~Ground Cover~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: tufts along grass strips and apron)*
 - [ ] Rocks & Debris Scattering
 - [ ] Terrain Blending
 - [ ] Landscape Layers
@@ -308,7 +308,7 @@
 - [ ] Temporal Reprojection
 - [ ] Jitter
 - [ ] Motion Vectors
-- [ ] Dynamic Resolution
+- [x] ~~Dynamic Resolution~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: adaptive 3D pixel ratio with full quality override)*
 - [ ] Frame Generation
 
 ## Animation & Characters
@@ -357,6 +357,12 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Flight control parity~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: full airborne control authority at low level and through dives)*
+
+- [x] ~~Horizon-stable chase~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: centred roll framing and terrain clearance)*
+
+- [x] ~~Swept scenery contacts~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: airframe sections against indexed scenery)*
 
 - [ ] Hit Stop
 - [x] ~~Screen Shake~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: trauma-based screen shake & recoil kick in CameraRig.ts)*
@@ -410,7 +416,7 @@
 
 ## Performance
 
-- [ ] Frame Budget
+- [x] ~~Frame Budget~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: rolling frame samples and delayed quality recovery targeting 60 fps)*
 - [ ] GPU Profiling
 - [ ] Draw Call Batching
 - [ ] Async Compute

@@ -1,6 +1,6 @@
 # Quick Agent Handoff — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
-**Last Updated:** 2026-12-17 · **Last Agent:** Neon · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-17 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 > **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), tick off any shipped visual/audio/feel/physics/performance prompts in [`GAME_DESIGN.md`](./GAME_DESIGN.md), and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md).
 
@@ -9,7 +9,7 @@
 ## 1. Current State (Verified Green)
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **50 / 50 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **63 / 63 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
@@ -39,8 +39,10 @@
 
 ## 3. Recommended Next Pickups (See `FEATURES_AND_BUGS.md`)
 
-1. **Unified Free-Flight 6-DOF Physics Across All Modes:** Apply Free Flight's unassisted 6-DOF aerobatics & control feel (full rolls, spirals, loops, stalls, dives — no banking caps) to Dogfight, Circuit, Tasman, and Rescue while keeping per-aircraft characteristics.
-2. **QR Code Crew Link & Dedicated Browser-Tab Host Mode:** Add scannable QR join URLs in `CrewLink.ts` and open Host Crew in a dedicated browser tab that keeps the room/game alive while open.
+Current checkpoint `6dfda84` ships airborne control parity, QR host tabs, adaptive resolution, foliage animation and individual Tasman scenery contacts. Start the built game and relay together with `npm run lan`. See README for phone setup.
+
+1. **Real device QA** — Check QR join and reconnect on phones.
+2. **Frame pacing** — Profile sustained performance on the target GPU.
 3. **Expanded Dogfight Multiplayer & Friendly AI Wingmen:** Support more human players in Dogfight plus friendly AI wingmen fighting alongside the player.
 4. **Graphics Leap & Controller Remapper:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`, and in-Lobby axis/button remapper (`localStorage`).
 

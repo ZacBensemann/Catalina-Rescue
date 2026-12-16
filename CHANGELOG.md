@@ -16,6 +16,15 @@
 
 ## 2026-12-17
 
+### Codex · `6dfda84` · QR crew sessions, flight parity and Tasman contacts
+
+- The LAN launcher starts both processes. A dedicated host tab displays QR invites, room roles and relay latency.
+- Circuit enters clean at Free Flight speed. Takeoff shaping ends when the player releases or manoeuvres. Chase stays centred through rolls. Each Tasman hangar, tree, mast and building has its own collision bounds.
+- [Game design](GAME_DESIGN.md) records vertex wind, ground cover, adaptive rendering, camera and flight changes.
+- Files include package manifests, server/lan.mjs, src/startGame.ts, game/GameEngine, graphics/CameraRig and FrameBudget, physics/FlightDynamics, ui/CrewLink and its CSS, FlightSettings, world/PacificWorld, Tasman and SceneryContacts, tests/browser.py, conditions.mjs, crewlink.py, land.mjs and lan.py.
+- Verification passed for 63 Node tests and production build. Edge passed browser.py, tasman.py and lan.py including QR image decoding, independent touch contexts, selection of Kaiteriteri, storms, rescue pickup and first gate. Physical phones and sustained 60 FPS remain unverified. Vite warns about the 895 kB game chunk.
+
+
 ### Game Design Prompt Checklist (`GAME_DESIGN.md`) & Multi-Agent Discovery Wiring
 - **Agent:** Neon
 - **Changes:**
