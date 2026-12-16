@@ -1,0 +1,61 @@
+# Central Change Log — MAYDAY: PACIFIC (`Catalina-Rescue`)
+
+> ## MANDATORY AGENT HANDOFF PROTOCOL (ASTRA / NEON / ALL AGENTS)
+>
+> This is the **single source of truth** for completed work across all agents and platforms (**Astra**, **Neon**, and human contributors).
+>
+> **Rules for every agent before committing & pushing:**
+> 1. **Read this file and [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) first** to understand what the previous agent completed and what is next.
+> 2. **Every time you implement a feature or fix a bug:**
+>    - **Tick it off and cross it out** (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md).
+>    - **Append a dated entry below** listing the agent name, commit hash (or PR), summary of changes, and verification results (`npm test` / `npm run build`).
+> 3. **Never leave completed items unticked** in `FEATURES_AND_BUGS.md`, and never duplicate work already checked off here.
+
+---
+
+## 2026-12-16
+
+### Multi-Agent Handoff Ledger & Orchestration Protocol
+- **Agent:** Neon
+- **Changes:** Added central [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), [`CHANGELOG.md`](./CHANGELOG.md), and [`AGENTS.md`](./AGENTS.md) with mandatory tick-off/strikethrough rules so Astra and Neon can hand off features and bug fixes cleanly across platforms.
+- **Files:** `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `AGENTS.md`, `README.md`.
+
+### True Unassisted 6-DOF Roll, Pitch, Stall & Dive Physics (`68e7155`)
+- **Agent:** Neon
+- **Changes:**
+  - Disabled auto-enabled Flight Assist (`approachAssist = false`) on Rescue Run and Lagoon Circuit so all sorties launch in true manual 6-DOF control (Flight Assist remains opt-in via `B` or Joystick Btn 5).
+  - Removed the cruise-speed clean-wing accelerated-stall cancellation in `FlightDynamics.ts` and tightened rudder-assist override (`> 0.08` stick input immediately disables rudder-bank linkage).
+  - Holding full roll now continues past 360° into a true descending corkscrew spiral; pulling full aft stick at cruise speed genuinely stalls the wing; pushing full forward dives cleanly through vertical.
+  - Added regression tests for continuous multi-roll corkscrew spirals and cruise-speed full-pull stalls.
+- **Files:** `src/physics/FlightDynamics.ts`, `src/input/InputManager.ts`, `src/game/GameEngine.ts`, `src/ui/LobbyUI.ts`, `flight-test.mjs`.
+- **Verification:** `npm test` (31/31 passing), `npm run build` (0 errors).
+
+### Plug-and-Play Logitech Extreme 3D Pro USB Joystick Support & Latest Sortie Sync (`3f601e4`)
+- **Agent:** Neon
+- **Changes:**
+  - Added native **Logitech Extreme 3D Pro** (`VID_046D&PID_C215`) support with Windows Chromium 10-axis DirectInput mapping (`axes[0]` Roll, `axes[1]` Pitch, `axes[5]` Twist Rudder, `axes[6]` Throttle Slider, `axes[9]` 8-way POV Hat) plus 4-axis fallback.
+  - Auto-assigned detected USB flight sticks to Pilot with seamless hybrid keyboard/stick control, trigger fire, thumb winch/defuse, stick flaps/assist/camera buttons, POV hat trim & FPV free-look, and live Dispatch axis telemetry.
+  - Synced local Lagoon Circuit, Airframe Contacts, Dispatch modes, and 29 flight/circuit/AI tests to `Catalina-Rescue`, and ignored temporary `screenshots/`.
+- **Files:** `src/input/InputManager.ts`, `src/ui/LobbyUI.ts`, `src/game/GameEngine.ts`, `src/game/LagoonCircuit.ts`, `src/physics/AirframeContacts.ts`, `tests/`, `README.md`, `.gitignore`.
+- **Verification:** Live browser check confirmed real hardware axis/throttle telemetry & zero console errors; `npm test` (29/29 passing); `npm run build` (0 errors).
+
+---
+
+## 2026-12-13
+
+### AAA 9-Specialist Swarm Overhaul (`8dccca0`)
+- **Agent:** Neon (Swarm Coordinator + 9 specialist workers)
+- **Changes:**
+  - Built 6-DOF IL-2 Sturmovik quaternion flight dynamics (`FlightDynamics.ts`) & dynamic Pacific weather (`WeatherSystem.ts`).
+  - Created 2048×2048 weathered PBR Catalina textures (`CatalinaTextures.ts`), moving control surfaces, amphibious wheel wells, high-G wingtip vortices, and 12-dial + live green radar CRT FPV cockpit (`Catalina.ts`).
+  - Upgraded Pacific ocean shader with 6-wave swells, shallow turquoise island lagoons, breaking surf, volumetric cumulus sky + god-rays, coastal boulders, valley mist, 6-frond palms, and squall rain (`PacificWorld.ts`, `EnvironmentTextures.ts`).
+  - Added 4-station `CameraRig.ts`, `PostFX.ts`, `EnemyTacticsAI.ts`, `RescueWinchSystem.ts`, `SeaMineDefusal.ts`, `CoopCrewSystem.ts`, `MissionDirector.ts`, Image-1 compass-tape `HudUI.ts`, procedural `SoundEngine.ts`, and LAN WebSocket relay (`server/relay.mjs`, `src/net/`).
+- **Verification:** `npm run build` (0 errors), browser QA verified zero console/WebGL errors.
+
+---
+
+## 2026-12-12
+
+### Initial Playable Prototype — MAYDAY: PACIFIC (`62396c9`)
+- **Agent:** Neon
+- **Changes:** Scaffolded Vite + TypeScript + Three.js 60 FPS flying-boat co-op prototype with AoE2-style 3-seat Crew Lobby, AI backfill, PBY Catalina exterior/FPV, rescue rafts, sea mines, enemy patrol fighters/gunboats, marine radar HUD, and concept art renders (`concepts/`).

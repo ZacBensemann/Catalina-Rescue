@@ -1,5 +1,7 @@
 # MAYDAY: PACIFIC — Multi-User Flying-Boat Co-Op
 
+> **Multi-Agent Handoff & Backlog:** See [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) for planned features & known bugs, [`CHANGELOG.md`](./CHANGELOG.md) for the central completed change log, and [`AGENTS.md`](./AGENTS.md) for the mandatory cross-agent handoff protocol (Astra / Neon). Every implemented feature or bug fix **must** be crossed off in `FEATURES_AND_BUGS.md` and recorded in `CHANGELOG.md`.
+
 A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring an **Age of Empires II-style Crew & AI Lobby**, live multi-controller support (**Honeycomb Alpha Yoke & Bravo Throttle, Joysticks, Xbox One controllers, and Keyboard/Mouse**), toggleable **Chase Cam & FPV Cockpit Cam**, rescue winching, sea-mine defusal, and AI patrol fighters & gunboats.
 
 ## Run Locally

@@ -1,0 +1,45 @@
+# Features & Bugs Backlog — MAYDAY: PACIFIC (`Catalina-Rescue`)
+
+> ## MANDATORY AGENT ORCHESTRATION RULE (READ FIRST — ASTRA / NEON / ALL AGENTS)
+>
+> This file and [`CHANGELOG.md`](./CHANGELOG.md) are the **central handoff ledger** enabling seamless multi-agent orchestration across platforms (so **Astra** can pick up where **Neon** left off, and **Neon** can pick up where **Astra** left off).
+>
+> **Whenever you implement ANY feature or fix ANY bug from this list, you MUST:**
+> 1. **Cross it off in this file (`FEATURES_AND_BUGS.md`)**: change `- [ ]` to `- [x]` and wrap the item in strikethrough (`~~...~~`) with the date, agent name, and commit hash.
+> 2. **Record it as completed in [`CHANGELOG.md`](./CHANGELOG.md)** under the current date with:
+>    - Agent name (e.g., `Neon`, `Astra`, `Human`)
+>    - Summary of what changed and key files touched
+>    - Verification status (`npm test`, `npm run build`, browser QA)
+> 3. **Keep newly requested features/bugs added to the open sections below** before ending a session so the next agent has an accurate queue.
+
+---
+
+## Graphics & Rendering Roadmap
+
+- [ ] **WebGPU Renderer Upgrade:** Migrate Three.js renderer to `THREE.WebGPURenderer` (with automatic WebGL2 fallback) + TSL volumetric 3D clouds and GPU compute FFT ocean waves.
+- [ ] **4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.
+- [ ] **Sculpted `.glb` 3D Asset Pipeline:** Add `GLTFLoader` support to swap procedural meshes for sculpted PBR `.glb` models (PBY-5A Catalina, Zero fighter, Seaplane Tender, tropical palms, coastal boulders) while preserving moving props, control surfaces, and hitboxes.
+- [ ] **Post-Processing Polish:** Integrate `pmndrs/postprocessing` (`SMAA` anti-aliasing + `N8AO` ambient occlusion) for crisp edges and grounded cockpit/wing contact shadows at 60 FPS.
+
+## Flight Physics, Hardware & Controls
+
+- [ ] **In-Lobby Axis & Button Remapper:** Add an interactive controller binding UI (saved to `localStorage`) for custom axis mapping, deadzones, expo curves, and button assignments across Logitech Extreme 3D Pro, Honeycomb Alpha/Bravo, and Xbox controllers.
+- [ ] **Honeycomb Bravo Multi-Lever Mapping:** Map separate Throttle 1/2, Prop Pitch, and Mixture levers + physical Flap/Trim switches on the Honeycomb Bravo Throttle Quadrant.
+- [ ] **Engine & Propeller Depth:** Add differential twin-engine thrust (single-engine failure / asymmetric yaw) and optional prop-pitch / radiator cowl-flap heat management.
+- [x] ~~**Plug-and-Play Logitech Extreme 3D Pro USB Joystick (`VID_046D&PID_C215`):** 10-axis Windows DirectInput (`axes[5]` twist rudder, `axes[6]` throttle slider, `axes[9]` POV hat) + 4-axis fallback, auto-assign to Pilot, trigger fire, winch/flaps/assist/cam buttons, and live Dispatch telemetry.~~ *(Completed 2026-12-16 by Neon — `3f601e4`, logged in `CHANGELOG.md`)*
+- [x] ~~**True Unassisted 6-DOF Roll/Pitch/Stall/Dive Physics:** Removed forced Flight Assist on Rescue & Circuit sorties and cruise-speed stall blocker so full roll spirals continuously without a bank cap, full aft pitch stalls cleanly, and full forward push dives vertically.~~ *(Completed 2026-12-16 by Neon — `68e7155`, logged in `CHANGELOG.md`)*
+
+## Multiplayer, Co-Op & VR
+
+- [ ] **Live LAN / Online Multiplayer Lobby UI:** Wire Host/Join room codes, player roster, seat claiming (`Pilot` / `Gunner` / `Ops` / `Wingman`), and latency readout in `LobbyUI.ts` to `MultiplayerClient.ts` + `server/relay.mjs`.
+- [ ] **Wingman Multi-Ship Rendering:** Render remote players' aircraft in 3D using `MultiplayerClient.getInterpolatedWingmen()` at 60 FPS.
+- [ ] **Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.
+- [ ] **Mission Director Acts & WWII Medals Debrief UI:** Wire Act II/III reinforcement spawns and the `MissionDirector.computeDebrief()` medal/MVP breakdown into the end-of-sortie screen.
+- [ ] **Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.
+
+## Known Bugs & Polish Queue
+
+- [ ] **Camera Mode Button Label:** Verify `#btn-hud-cam` clearly reflects all 4 camera stations (`CHASE`, `FPV`, `BLISTER`, `WINCH`) when cycling with `V` or Joystick Btn 6.
+- [ ] **Aircraft Shadow Contrast on Ocean:** Strengthen the real-time Catalina silhouette shadow projected on the waves between 15m–55m altitude so it matches the Chase Cam concept render.
+- [ ] **Water-Skim & Spray Tuning:** Add dynamic foam wake persistence behind the hull when planing "on the step" during water landings and takeoffs.
+- [ ] **Bundle Size Code-Splitting:** Split Three.js vendor chunk via Vite `manualChunks` to clear the >500 kB build warning and speed up initial page load.
