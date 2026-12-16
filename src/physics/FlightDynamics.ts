@@ -69,6 +69,8 @@ export class FlightDynamics {
   private aileronDeflection = 0;
   private rudderDeflection = 0;
   private coordinatedTurn = false;
+  private rotationHold = 0;
+  private rotationHeight = 0;
 
   // Internal simulation state for buffet, wing-drop memory, G-load & splash detection
   private simTime = 0;
@@ -150,6 +152,7 @@ export class FlightDynamics {
     this.aileronDeflection = 0;
     this.rudderDeflection = 0;
     this.coordinatedTurn = false;
+    this.rotationHold = 0;
     this.stallWingDropSign = 1;
     this.simTime = 0;
     this.wasInWater = pos.y <= 2.15;
@@ -359,8 +362,19 @@ export class FlightDynamics {
     }
 
     // Smooth hydraulic/cable control surface actuators
-    const rotationLimit = pavement ? lerp(0.22, 1, smoothstep(1, 18, this.position.y - wheelLine)) : 1;
-    const cmdElevator = clamp(input.pitch, -1, rotationLimit);
+    // A held keyboard pull from the ground is a takeoff rotation gesture.
+    // Release or manoeuvre to assume full authority immediately. Flying
+    // low over hills or the runway never activates this on its own.
+    if (input.pitch < 0.9 || Math.abs(input.roll) > 0.01 || Math.abs(input.yaw) > 0.01) {
+      this.rotationHold = 0;
+    } else if (this.grounded) {
+      this.rotationHold = 8;
+      this.rotationHeight = wheelLine;
+    } else {
+      this.rotationHold = this.position.y > this.rotationHeight + 20 ? 0 : Math.max(0, this.rotationHold - dt);
+    }
+    const rotation = smoothstep(0, 1, this.rotationHold) * (1 - smoothstep(12, 20, this.position.y - this.rotationHeight));
+    const cmdElevator = clamp(input.pitch, -1, 1) * lerp(1, 0.22, rotation);
     const cmdAileron = clamp(input.roll, -1, 1);
     const cmdRudder = clamp(input.yaw, -1, 1);
     this.elevatorDeflection = lerp(this.elevatorDeflection, cmdElevator, Math.min(1, dt * 11.5));
@@ -457,9 +471,10 @@ export class FlightDynamics {
     const qNorm = clamp(qDyn / 1450, 0, 2.5);
     const airFactor = Math.sqrt(Math.max(0.02, qNorm));
 
-    // High-speed WWII control stiffening (heavy stick / compressibility in steep dives above ~68 m/s)
-    const diveExcess = Math.max(0, (airspeed - (this.landModel === 'spitfire' ? 119 : 68)) / 36);
-    const highSpeedStiffen = 1 / (1 + Math.pow(diveExcess, 1.65));
+    // Scale stick forces to each airframe. Keep enough authority to recover
+    // from a power dive even at the upper end of the simulated speed range.
+    const diveExcess = Math.max(0, (airspeed - stats.maxSpeed * 0.9) / (stats.maxSpeed * 0.48));
+    const highSpeedStiffen = Math.max(0.52, 1 / (1 + Math.pow(diveExcess, 1.65)));
 
     // Propwash airflow over horizontal stabilizer & rudder enables low-speed control & water taxiing
     const propWash = 0.24 * this.throttle * (1 - clamp(airspeed / 36, 0, 1));
@@ -498,19 +513,19 @@ export class FlightDynamics {
       rollCtrl + dihedralRoll + rollDamp
     );
 
-    // High-energy stick-force stiffening at fast dive/loop speeds only (>54 m/s);
+    // High-energy stick-force stiffening at fast dive/loop speeds only;
     // at normal cruise and climb speeds the pilot has full elevator authority to pull right into an authentic stall!
     const clean = 1 - this.flaps;
-    const load = smoothstep(54, 72, airspeed) * clean * 0.42;
+    const load = smoothstep(stats.cruiseSpeed * 1.04, stats.cruiseSpeed * 1.38, airspeed) * clean * 0.42;
     if (alpha * this.elevatorDeflection > 0) {
       this.angAccelBody.x -= pitchCtrl * load * smoothstep(0.65, 1.0, liftEval.stallRatio);
     }
 
     // Sustained full rudder (with stick centered) coordinates a gentle turn;
-    // any stick roll or pitch deflection (> 0.08) immediately hands 100% pure unassisted 6-DOF control to the pilot!
+    // any stick roll or pitch deflection (> 0.008) immediately hands 100% pure unassisted 6-DOF control to the pilot!
     if (isOnWater || this.flaps > 0.1 || airspeed < 25 || liftEval.isStalled
       || Math.abs(this.telemetry.bankDeg) > 75 || Math.abs(this.telemetry.pitchDeg) > 45
-      || Math.abs(cmdAileron) > 0.08 || Math.abs(cmdElevator) > 0.08) {
+      || Math.abs(cmdAileron) > 0.008 || Math.abs(cmdElevator) > 0.008) {
       this.coordinatedTurn = false;
     } else if (Math.abs(this.rudderDeflection) > 0.8) {
       this.coordinatedTurn = true;
@@ -638,12 +653,10 @@ export class FlightDynamics {
       this.angAccelBody.y += waterSteer;
     }
 
-    if (pavement && !this.grounded && input.pitch > 0 && this.position.y < wheelLine + 30) {
-      // Blend out rotation damping once the wheels are safely clear.
+    if (!this.grounded && this.rotationHold > 0) {
       const noseAngle = Math.asin(clamp(this.getForwardVector(this.bodyFwd).y, -1, 1));
       const demand = (input.pitch * 0.225 - noseAngle) * 6 - this.angularVelocity.x * 4;
-      const weight = smoothstep(0.12, 0.6, input.pitch) * (1 - smoothstep(10, 30, this.position.y-wheelLine));
-      this.angAccelBody.x = lerp(this.angAccelBody.x, demand, weight);
+      this.angAccelBody.x = lerp(this.angAccelBody.x, demand, rotation);
     }
     if (this.grounded && this.landModel) {
       // Tyre contact supports weight until the wing takes over. The axle
@@ -651,8 +664,8 @@ export class FlightDynamics {
       const nose = this.getForwardVector(this.bodyFwd);
       const pitch = Math.asin(clamp(nose.y, -1, 1));
       const bank = Math.atan2(-this.getRightVector(this.bodyRight).y, this.getUpVector(this.bodyUp).y);
-      const rotation = this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
-      const authority = smoothstep(rotation * 0.6, rotation, airspeed);
+      const rotationSpeed = this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
+      const authority = smoothstep(rotationSpeed * 0.6, rotationSpeed, airspeed);
       const targetPitch = Math.max(0, input.pitch) * authority * 0.175;
       const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'spitfire' ? 0.54 : 0.38;
       const turn = -input.yaw * steer * clamp(horizSpeed / 4, 0, 1) / (1 + horizSpeed ** 2 / 260);

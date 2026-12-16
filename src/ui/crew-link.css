@@ -44,6 +44,10 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #crew-link form label { min-width: 0; flex:1; }
 #crew-link #link-status { color: #ffd694; }
 #link-remote { user-select: none; -webkit-user-select: none; }
+#link-host-help { text-align: center; }
+#link-qr { display: block; margin: auto; max-width: 100%; border-radius: 8px; image-rendering: pixelated; }
+#link-address { margin: 10px auto 0; padding: 6px 12px; border-radius: 6px; }
+#link-url { overflow-wrap: anywhere; font-size: 13px; }
 #link-room-code { font: bold 24px monospace; color: #ffbe65; letter-spacing: .16em; }
 .link-band { margin-top: 12px; }
 #link-host, #link-back, #link-retry, #link-gunner button { width: 100%; }

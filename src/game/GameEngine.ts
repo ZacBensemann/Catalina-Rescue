@@ -1,3 +1,4 @@
+import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
@@ -89,6 +90,16 @@ export class GameEngine {
   private lastAimY = 0;
 
   private smoothedFps = 60;
+  private budget = new FrameBudget(Math.min(window.devicePixelRatio, 1.75));
+
+  setAdaptiveResolution(enabled: boolean) {
+    if (this.budget.configure(enabled)) this.resizeTargets();
+  }
+
+  private resizeTargets() {
+    this.renderer.setPixelRatio(this.budget.ratio);
+    this.postFX.setSize(window.innerWidth, window.innerHeight);
+  }
   private lastFrameTs = 0;
   private onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
   private onGamepadPoll: (pads: ReturnType<InputManager['getConnectedGamepads']>) => void;
@@ -105,7 +116,7 @@ export class GameEngine {
     this.onGamepadPoll = callbacks.onGamepadPoll;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.budget.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -268,17 +279,13 @@ export class GameEngine {
         this.cameraRig.eye=this.landPlane.eye;
         this.cameraRig.compact=true;
       }
-    } else if (config.sortie === 'circuit') {
-      this.circuit = new LagoonCircuit();
-      this.scene.add(this.circuit.group);
-      this.flight.reset(circuitStart);
-      this.flight.velocity.setLength(44);
-      this.flight.throttle = 0.56;
-      this.flight.flaps = 0.5;
-      this.input.setFlaps(0.5);
-      this.input.approachAssist = false;
     } else if (config.sortie) {
-      this.flight.reset(new THREE.Vector3(0, config.sortie === 'free' ? 320 : 155, 130));
+      // All airborne Pacific sorties enter with the same clean energy state.
+      if (config.sortie === 'circuit') {
+        this.circuit = new LagoonCircuit();
+        this.scene.add(this.circuit.group);
+      }
+      this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' ? 320 : 155, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
       this.entities.enemies.forEach((enemy,index) => {
@@ -402,6 +409,9 @@ export class GameEngine {
     this.onGamepadPoll(this.input.getConnectedGamepads());
 
     if (this.paused || !this.running) return;
+    if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
+      this.resizeTargets();
+    }
     this.stepSimulation(rawDt);
     this.postFX.render();
   };
@@ -443,6 +453,7 @@ export class GameEngine {
       const r=strip(x,z);
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
+      this.tasman.contacts.begin(this.flight.position,this.flight.quaternion);
       this.flight.wheelBrake=this.parkingBrake || this.braking;
     }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
@@ -451,11 +462,10 @@ export class GameEngine {
     const physHit = this.flight.step(dt, controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
     if(this.tasman){
       const {x,y,z}=this.flight.position;
-      const {cross,along}=strip(x,z);
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
         : physHit.terrainDamage>=100 ? 'Hard ground impact'
         : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
-        : y<19 && cross>68 && cross<102 && Math.abs(along)<148 ? 'Hangar collision' : '';
+        : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
       if(!this.flight.grounded && this.flight.telemetry.altitudeMeters>10){this.hasFlown=true;this.landing='';}
       if(wasGrounded===false && this.hasFlown && this.flight.grounded && !this.impactReason && this.flight.onRunway){
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
@@ -564,6 +574,7 @@ export class GameEngine {
     // 3. AAA 4-Station Camera Rig update BEFORE projecting gunner aim
     const freeLook = this.input.getFreeLook();
     this.cameraRig.update(this.camera, dt, {
+      terrain: this.tasman,
       position: this.flight.position,
       quaternion: this.flight.quaternion,
       speed: this.flight.telemetry.airspeedMs,

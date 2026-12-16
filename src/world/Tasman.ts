@@ -1,3 +1,4 @@
+import { SceneryContacts } from './SceneryContacts.ts';
 import * as T from 'three';
 
 // Local tangent plane, X east, -Z north. NZMK airfield datum ~11 m ASL.
@@ -21,7 +22,35 @@ export function strip(x:number,z:number){
     grass:Math.abs(cross+32)<=15 && Math.abs(along)<366.5};
 }
 
+/** One velocity/time uniform shared by every instanced plant on a map.
+ * Displace after the instance transform so rotated plants agree on wind direction.
+ * Mesh origins stay in scene coordinates. Flex is metres at maximum wind. */
+export class FoliageWind {
+  private readonly field={value:new T.Vector3()};
+  update(x:number,z:number,t:number){
+    const scale=1/Math.max(18,Math.hypot(x,z));
+    this.field.value.set(x*scale,z*scale,t);
+  }
+  bind(geo:T.BufferGeometry,mat:T.MeshStandardMaterial,flex:(y:number,z:number)=>number){
+    const p=geo.attributes.position;
+    const weights=Float32Array.from({length:p.count},(_,i)=>flex(p.getY(i),p.getZ(i)));
+    geo.setAttribute('flex',new T.BufferAttribute(weights,1));
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.groveWind=this.field;
+      shader.vertexShader='uniform vec3 groveWind; attribute float flex;\n'+shader.vertexShader.replace(
+        '#include <project_vertex>',T.ShaderChunk.project_vertex.replace(
+          'mvPosition = modelViewMatrix * mvPosition;',`
+          float phase=dot(mvPosition.xz,vec2(.113,.079));
+          float gust=.64+.30*sin(phase-groveWind.z*2.2)+.15*sin(phase*3.7+groveWind.z*4.4);
+          mvPosition.xz+=groveWind.xy*flex*gust;
+          mvPosition = modelViewMatrix * mvPosition;`));
+    };
+  }
+}
+
 export class Tasman {
+  readonly contacts = new SceneryContacts();
+  private readonly wind=new FoliageWind();
   private grid=new Float32Array(601*801);
   private lights=new T.Group();
   readonly chart=document.createElement('canvas');
@@ -146,12 +175,14 @@ export class Tasman {
     asphalt.rotation.x=-Math.PI/2;asphalt.position.set(0,.069,15);airport.add(asphalt);
     for(let i=0;i<7;i++){
       const z=i*42-118;
+      this.contacts.add('Hangar collision', runwayPosition(85,-z,14.65),34,7.3,32,course);
       box(32,7,31,85,3.5,z,i%2?0xc8c7b7:0x868e8c);
       box(34,.55,32,85,7,z,0x606e77);
       box(.4,5,23,68.9,2.6,z,0x323e45);
     }
     // A lightweight windsock anchored on the grass west of the apron.
     box(.17,7,.17,-63,3.5,-102,0xf3efe0);
+    this.contacts.add('Windsock strike', runwayPosition(-63,102,14.5),.17,7,.17);
     this.sock.position.set(-63,7,-102);
     for(let i=0;i<5;i++){
       const part=new T.Mesh(new T.CylinderGeometry(.55-.06*i,.49-.06*i,.72,12,1,true),
@@ -170,24 +201,67 @@ export class Tasman {
       const h=this.height(x,z);
       if(h===null || h<2)continue;
       dummy.position.set(x,h+1.9,z);dummy.scale.set(10+rand()*10,4+rand()*3,13+rand()*9);dummy.updateMatrix();
+      this.contacts.add('Building collision',dummy.position,dummy.scale.x,dummy.scale.y,dummy.scale.z);
       houses.setMatrixAt(n,dummy.matrix);houses.setColorAt(n++,color.setHex([0xc6c3b5,0x727878,0xab7661,0x999b88][i%4]));
     }
     houses.count=n;scene.add(houses);
-    const trees=new T.InstancedMesh(new T.ConeGeometry(3,12,6),new T.MeshStandardMaterial({color:0x375734}),8000);
+    // Single indexed silhouette with layered, uneven branch skirts and dark undersides.
+    const pine=new T.BufferGeometry(), branches:number[]=[], shades:number[]=[], faces:number[]=[];
+    for(const [layer,[y,r,light]] of [[0,.48,.21],[2,3.4,.5],[5,2,.82],[4,2.8,.57],[8,1.4,.91],[7,2,.65],[13,0,1.24]].entries()){
+      for(let j=0;j<5;j++){
+        const angle=j*Math.PI*.4+layer*.14;
+        const k=layer*5+j,next=layer*5+(j+1)%5;
+        branches.push(r*Math.sin(angle),y+rand()*r*.3,r*Math.cos(angle));
+        shades.push(light,light,light*.94);
+        if(layer>0)faces.push(k-5,next-5,k,k,next-5,next);
+      }
+    }
+    pine.setAttribute('position',new T.Float32BufferAttribute(branches,3));
+    pine.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+    pine.setIndex(faces);pine.computeVertexNormals();
+    const needles=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
+    this.wind.bind(pine,needles,y=>1.65*(y/13)**2);
+    const trees=new T.InstancedMesh(pine,needles,8000);
     n=0;
     for(let i=0;i<8000;i++){
-      const x=(rand()-.5)*9000,z=(rand()-.5)*9000;
+      // Dense farm shelterbelts frame the field without blocking either approach.
+      const belt=i<400;
+      const {x,z}=belt?runwayPosition((i%2?1:-1)*(170+rand()*6),Math.floor(i/2)*5-490):
+        {x:(rand()-.5)*9000,z:(rand()-.5)*9000};
       const {cross,along}=strip(x,z);
       if(Math.abs(cross)<160 && Math.abs(along)<920)continue;
       const h=this.height(x,z);
       if(!h || h<2)continue;
-      dummy.position.set(x,h+4,z);dummy.scale.setScalar(.65+rand()*.8);dummy.updateMatrix();
+      dummy.position.set(x,h-.4,z);dummy.rotation.y=rand()*6.28;
+      dummy.scale.setScalar(.65+rand()*.8);dummy.updateMatrix();
+      trees.setColorAt(n,color.setHex([0x476c39,0x365d39,0x335446,0x5b7033][i%4]));
+      const size=dummy.scale.x;
+      this.contacts.add('Tree strike',new T.Vector3(x,h+5*size,z),4.2*size,11*size,4.2*size);
       trees.setMatrixAt(n++,dummy.matrix);
     }
     trees.count=n;scene.add(trees);
+    // Narrow bands of rough grass between the strips and along the apron.
+    const tuft=new T.BufferGeometry(), blades:number[]=[];
+    for(let j=0;j<7;j++){
+      const a=j*2.4,x=Math.cos(a),z=Math.sin(a);
+      blades.push(.19*x-.04*z,0,.19*z+.04*x,.19*x+.04*z,0,.19*z-.04*x,
+        .36*x,.18+rand()*.24,.36*z);
+    }
+    tuft.setAttribute('position',new T.Float32BufferAttribute(blades,3));tuft.computeVertexNormals();
+    const straw=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:1});
+    this.wind.bind(tuft,straw,y=>y*.83);
+    const fringe=new T.InstancedMesh(tuft,straw,4600);
+    for(let i=0;i<fringe.count;i++){
+      dummy.position.copy(runwayPosition((i%2?1:-1)*(8+rand()*6),rand()*830-415,11.018));
+      dummy.rotation.y=rand()*6.28;dummy.scale.setScalar(.48+rand()*.82);dummy.updateMatrix();
+      fringe.setMatrixAt(i,dummy.matrix);
+      fringe.setColorAt(i,color.setHex(i%4?0x8e993e:0xb6ae61));
+    }
+    scene.add(fringe);
   }
   private sock=new T.Group();
   update(night:boolean,windX:number,windZ:number,t:number){
+    this.wind.update(windX,windZ,t);
     this.lights.visible=night;
     this.sock.rotation.set(-1.45/(1+Math.hypot(windX,windZ)*.45)+Math.sin(t*6)*.04,
       Math.atan2(-windX,-windZ)-course+Math.sin(t*2)*.08,0,'YXZ');

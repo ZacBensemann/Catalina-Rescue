@@ -20,12 +20,14 @@ function valid(c?: Conditions): c is Conditions {
 export class FlightSettings {
   public conditions?: Conditions;
   private panel = document.createElement('dialog');
+  public resolution = "auto";
   private scale = 100;
   private side: MapSide = 'right';
 
   constructor(private onApply: (c: Conditions) => void) {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+      if (saved.resolution === "full") this.resolution = "full";
       if (valid(saved.conditions)) this.conditions = saved.conditions;
       if (inRange(saved.scale, 70, 135)) this.scale = saved.scale;
       if (mapSides.includes(saved.side)) this.side = saved.side;
@@ -77,6 +79,12 @@ export class FlightSettings {
         </fieldset>
         <fieldset>
           <legend>Flight display</legend>
+          <label>3D resolution
+            <select name="resolution">
+              <option value="auto">Adaptive · target 60 fps</option>
+              <option value="full">Full quality</option>
+            </select>
+          </label>
           <div class="fs-pair">
             <label>HUD size <output id="fs-size"></output>
               <input type="range" name="scale" min="70" max="135" step="5">
@@ -102,6 +110,7 @@ export class FlightSettings {
     panel.querySelector<HTMLButtonElement>('#fs-reset')!.onclick = () => {
       this.conditions = undefined;
       this.side = 'right';
+      this.resolution = "auto";
       this.scale = 100;
       try { localStorage.removeItem(key); } catch { /* Use session only. */ }
       this.display();
@@ -121,10 +130,11 @@ export class FlightSettings {
         windSpeed: Number(values.get('windSpeed')),
         weather: values.get('weather') as Conditions['weather'],
       };
+      this.resolution = String(values.get('resolution'));
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
-      const { conditions, scale, side } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side })); } catch { /* Session only. */ }
+      const { conditions, scale, side, resolution } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, resolution })); } catch { /* Session only. */ }
       this.display();
       this.onApply({ ...conditions });
       panel.close();
@@ -134,7 +144,7 @@ export class FlightSettings {
   public open(): void {
     if (this.panel.open) return;
     const c = this.conditions ?? defaults;
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side };
+    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, resolution: this.resolution };
     const form = this.panel.querySelector('form')!;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);

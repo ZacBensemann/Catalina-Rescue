@@ -13,6 +13,7 @@ const MODE_ORDER: ExtendedCameraMode[] = ['chase', 'fpv', 'blister_gunner', 'win
 
 /** Per-frame data the rig needs from the game. Only position/quaternion/speed are required. */
 export interface CameraUpdateContext {
+  terrain?: { height(x: number, z: number): number | null };
   /** Aircraft world position (aircraft.position / root.position). */
   position: THREE.Vector3;
   /** Aircraft world orientation (aircraft.root.quaternion). */
@@ -98,8 +99,6 @@ export class CameraRig {
   private chaseRel = new THREE.Vector3();
   private chaseForward = new THREE.Vector3();
   private chaseUp = new THREE.Vector3();
-  private chaseBank = 0;
-  private chaseLateral = 0;
   private chaseFov = 58;
   private lookTarget = new THREE.Vector3();
 
@@ -249,7 +248,7 @@ export class CameraRig {
         break;
       }
       case 'chase':
-        fov = this.computeChase(dt, ctx, bank, pitch, skim);
+        fov = this.computeChase(dt, ctx, pitch, skim);
         break;
       case 'fpv':
         fov = this.computeFpv(dt, ctx, bank, pitch);
@@ -324,7 +323,6 @@ export class CameraRig {
   private computeChase(
     dt: number,
     ctx: CameraUpdateContext,
-    bank: number,
     pitch: number,
     skim: number
   ): number {
@@ -335,8 +333,6 @@ export class CameraRig {
       this.chaseForward.copy(nose);
       this.chaseUp.copy(this._up);
       if (Math.abs(nose.y) > 0.95) this.chaseUp.set(0, 1, 0).applyQuaternion(ctx.quaternion);
-      this.chaseBank = bank;
-      this.chaseLateral = 0;
     }
     const axis = this.chaseForward.lerp(nose, 1 - Math.exp(-5.6 * dt)).normalize();
     const up = this.chaseUp.addScaledVector(axis, -this.chaseUp.dot(axis)).normalize();
@@ -345,14 +341,10 @@ export class CameraRig {
     const error = Math.atan2(right.y, up.y);
     // Limit the return rate after a loop so the horizon never snaps through pi.
     up.applyAxisAngle(axis, THREE.MathUtils.clamp(error * 4, -1.9, 1.9) * horizon * dt);
-    right.crossVectors(axis, up);
-    this.chaseBank = damp(this.chaseBank, bank, 2.4, dt);
-    const lateralTarget = -Math.sin(this.chaseBank) * 4.2 - nose.dot(right) * 5;
-    this.chaseLateral = damp(this.chaseLateral, lateralTarget, 2.6, dt);
     const back = this.compact ? 13 : 24.8 + THREE.MathUtils.clamp((ctx.speed / (ctx.maxSpeed ?? 76)) * 2.5, 0, 3);
     this.chaseRel.copy(axis).multiplyScalar(-back).addScaledVector(up, this.compact ? 4.3 : 9.4);
     const pos = this._targetPos.copy(ctx.position).add(this.chaseRel);
-    pos.y = Math.max(pos.y, 2.6);
+    pos.y = Math.max(pos.y, 2.6 + (ctx.terrain?.height(pos.x, pos.z) ?? 0));
     this.lookTarget.copy(ctx.position).addScaledVector(axis, this.compact ? 19 : 40).addScaledVector(up, -1.6);
 
     // Water-skim splash vibration (positional, fine & fast)
@@ -365,8 +357,6 @@ export class CameraRig {
 
     this._m.lookAt(pos, this.lookTarget, up);
     this._targetQuat.setFromRotationMatrix(this._m);
-    this._q2.setFromAxisAngle(this._v2.set(0, 0, 1), -this.chaseBank * 0.25);
-    this._targetQuat.multiply(this._q2);
 
     this.chaseNeedsSnap = false;
 

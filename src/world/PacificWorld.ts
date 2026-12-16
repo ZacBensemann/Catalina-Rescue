@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FoliageWind } from './Tasman';
 import { IslandInfo, WeatherState } from '../types';
 import { createEnvironmentTextures, EnvironmentTextureBundle } from '../graphics/EnvironmentTextures';
 
@@ -51,6 +52,7 @@ export class PacificWorld {
   public readonly tenderRadius = 115;
   public readonly sunDirection = new THREE.Vector3(0.54, 0.32, -0.78).normalize();
   public readonly windVector = new THREE.Vector3(4.5, 0, -2.2);
+  private readonly foliageWind = new FoliageWind();
   public sunLight!: THREE.DirectionalLight;
 
   private scene: THREE.Scene;
@@ -736,7 +738,7 @@ export class PacificWorld {
           boulderMatrices.push(dummy.matrix.clone());
         }
 
-        // Arched 6-frond coconut palms along beaches & lower ridges
+        // Arched 8-frond coconut palms along beaches & lower ridges
         if (h > 3.8 && h < d.h * 0.18 && i % 8 === 0 && hash2(lx + d.seed, lz) > 0.44) {
           const scale = 0.85 + hash2(lz, lx + d.seed) * 0.85;
           const leanX = (hash2(lx, lz + 3) - 0.5) * 0.36;
@@ -856,6 +858,7 @@ export class PacificWorld {
         vertexColors: true,
         roughness: 0.88,
       });
+      this.foliageWind.bind(bushGeo,bushMat,y=>.64*((y+1)*.5)**2);
       const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushMatrices.length);
       bushMatrices.forEach((m, idx) => {
         bushInst.setMatrixAt(idx, m);
@@ -865,7 +868,7 @@ export class PacificWorld {
       this.group.add(bushInst);
     }
 
-    // Instanced coconut palm trunks + arched 6-frond crowns
+    // Instanced coconut palm trunks + arched 8-frond crowns
     if (palmTrunkMatrices.length > 0) {
       const trunkGeo = new THREE.CylinderGeometry(0.24, 0.56, 9.0, 6);
       trunkGeo.translate(0, 4.5, 0);
@@ -875,15 +878,21 @@ export class PacificWorld {
       trunkInst.instanceMatrix.needsUpdate = true;
       this.group.add(trunkInst);
 
-      const frondGeo = new THREE.PlaneGeometry(1.5, 6.2, 2, 5);
+      const frondGeo = new THREE.PlaneGeometry(1.65, 6.2, 2, 10);
       const fp = frondGeo.attributes.position as THREE.BufferAttribute;
+      const tint = new Float32Array(fp.count*3);
       for (let i = 0; i < fp.count; i++) {
-        const py = fp.getY(i) + 3.1;
+        const py = THREE.MathUtils.clamp(fp.getY(i) + 3.1,0,6.2);
         const t = py / 6.2;
-        fp.setXYZ(i, fp.getX(i) * Math.sin(t * Math.PI), Math.sin(t*Math.PI)*1.2 - Math.pow(t, 1.9)*1.65 - Math.abs(fp.getX(i))*0.31, py);
+        const edge = fp.getX(i)*Math.sin(t*Math.PI)*(i%2 ? .78 : 1.12);
+        fp.setXYZ(i,edge,Math.sin(t*Math.PI)*1.2 - Math.pow(t,1.9)*1.65 - Math.abs(edge)*.4,py);
+        const s=.39+t*.72+(i%3===1 ? .36 : 0);
+        tint.set([s*(.7+t*.6),s,s*.78],i*3);
       }
+      frondGeo.setAttribute('color',new THREE.BufferAttribute(tint,3));
       frondGeo.computeVertexNormals();
-      const frondMat = new THREE.MeshStandardMaterial({ color: 0x648238, roughness: 0.78, side: THREE.DoubleSide });
+      const frondMat = new THREE.MeshStandardMaterial({ color: 0x648238, vertexColors:true, roughness: 0.78, side: THREE.DoubleSide });
+      this.foliageWind.bind(frondGeo,frondMat,(_,z)=>1.95*(z/6.2)**1.5);
       const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palmFrondMatrices.length);
       palmFrondMatrices.forEach((m, idx) => frondInst.setMatrixAt(idx, m));
       frondInst.instanceMatrix.needsUpdate = true;
@@ -1079,6 +1088,7 @@ export class PacificWorld {
 
     if (weather) {
       this.windVector.set(weather.windX, 0, weather.windZ);
+      this.foliageWind.update(weather.windX,weather.windZ,time);
       const day = this.lightLevel.value;
       const density = this.tasman ? weather.visibilityFog * (0.205 + storminess*0.74)
         : weather.visibilityFog + 0.00032;

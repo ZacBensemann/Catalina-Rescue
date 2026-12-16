@@ -80,3 +80,31 @@ for (const model of ['cessna', 'spitfire', 'catalina']) {
     }
   });
 }
+
+for (const model of ['cessna', 'spitfire', 'catalina']) {
+  test(model + ' has equal pitch and roll authority over runway and open water', () => {
+    const inland = prepare(model, 'air', wheelY + 4);
+    const coast = prepare(model, 'air', wheelY + 4);
+    coast.f.groundHeight = null;
+    for (const sim of [inland, coast]) {
+      sim.run(0.4, { pitch: 1, roll: 0.25 });
+      assert.ok(sim.f.telemetry.elevatorDeflection > 0.98);
+    }
+    assert.ok(inland.f.angularVelocity.distanceTo(coast.f.angularVelocity) < 1e-8);
+  });
+
+  for (const axis of ['pitch', 'roll']) {
+    test(model + ' completes a full ' + axis + ' revolution at high energy', () => {
+      const { f, run } = prepare(model, 'air', 600);
+      f.velocity.z = -landStats(model, base).maxSpeed;
+      const input = { [axis]: axis === 'roll' ? 1 : 0.8, throttle: 1, useAbsoluteThrottle: true };
+      let radians = 0, inverted = false;
+      for (let i = 0; i < 60 * 15 && radians < 2 * Math.PI; i++) {
+        assert.equal(run(1 / 60, input), 0);
+        inverted ||= f.telemetry.isInverted;
+        radians += (axis === 'roll' ? -f.angularVelocity.z : f.angularVelocity.x) / 60;
+      }
+      assert.ok(inverted && radians >= 2 * Math.PI);
+    });
+  }
+}

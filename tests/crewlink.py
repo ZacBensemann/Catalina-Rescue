@@ -8,7 +8,7 @@ errors = []
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
     def device(width, height, touch):
-        page = browser.new_page(viewport={'width':width, 'height':height}, has_touch=touch, is_mobile=touch)
+        page = browser.new_context(viewport={'width':width, 'height':height}, has_touch=touch, is_mobile=touch).new_page()
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(URL + ('/?crew=1' if touch else '/'))
         page.evaluate("""async () => {
@@ -23,7 +23,15 @@ with sync_playwright() as p:
 
     host = device(1280,720,False)
     host.click('#crew-link-open')
-    host.click('#link-host')
+    launcher = host
+    with launcher.expect_popup() as popup:
+        launcher.click('#link-host')
+    host = popup.value
+    host.on('pageerror', lambda error: errors.append(str(error)))
+    host.evaluate("""async () => {
+        window.net = (await import('/src/net/MultiplayerClient.ts')).multiplayer;
+    }""")
+    launcher.close()
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
     assert len(code) == 4

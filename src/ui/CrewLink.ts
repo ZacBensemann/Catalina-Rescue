@@ -15,6 +15,8 @@ export class CrewLink {
   private code = '';
   private savedSeat?: Station;
   private busy = false;
+  private invitation = '';
+  private hostTab?: Window;
   private aim = { aimX: 0, aimY: 0 };
   private held = new Map<number, string>();
 
@@ -27,8 +29,8 @@ export class CrewLink {
       <header><strong id="link-title">Crew link</strong><button id="link-close" aria-label="Close crew link">×</button></header>
       <p id="link-status" role="status"></p>
       <section id="link-start">
-        <p>Keep the game on the laptop. Connect phones or tablets to the same Wi-Fi and open the laptop’s Network URL from Vite, with <b>?crew=1</b> at the end.</p>
-        <button id="link-host">Host crew on this laptop</button>
+        <p>Use the same Wi-Fi as the pilot. Scan the invitation on the pilot’s screen or enter the room code.</p>
+        <button id="link-host">Host crew in a new tab</button>
         <form><label>Room code<input id="link-code" maxlength="4" required pattern="[A-Za-z0-9]{4}" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
           <button id="link-join">Join crew</button></form>
         <button id="link-retry" hidden>Reconnect</button>
@@ -36,10 +38,12 @@ export class CrewLink {
       </section>
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
-        <p id="link-roster"></p>
+        <p><span id="link-roster"></span> <small id="link-latency"></small></p>
         <div id="link-host-help">
-          <p>Share the code and open the controller link on your crew?s devices. They can join during flight. Keep this tab open.</p>
-          <p id="link-url"></p><button id="link-back">Return to cockpit menu</button>
+          <p>Fly in this tab and keep it open. Crew can scan on the same Wi-Fi at any time.</p>
+          <img hidden id="link-qr" alt="Scan to join the crew">
+          <select hidden id="link-address" aria-label="Wi-Fi address"></select>
+          <p id="link-url"></p><button id="link-back">Choose flight</button>
         </div>
         <div id="link-remote">
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
@@ -69,7 +73,21 @@ export class CrewLink {
       this.render();
     };
     this.panel.onkeydown = event => event.stopPropagation();
-    this.field('#link-host').onclick = () => void this.connect(true);
+    const params = new URLSearchParams(location.search);
+    const hostMode = params.get('host') === '1';
+    this.field('#link-host').onclick = () => {
+      if (hostMode) return void this.connect(true);
+      if (!this.hostTab || this.hostTab.closed) {
+        this.hostTab = window.open('?host=1', '_blank') ?? undefined;
+      }
+      if (this.hostTab) {
+        this.hostTab.focus();
+        this.status('Fly from the host tab. You can close this original tab.');
+      } else {
+        this.status('New tab blocked. Hosting in this tab instead.');
+        void this.connect(true);
+      }
+    };
     this.field('form').onsubmit = event => {
       event.preventDefault();
       this.code = normalizeRoomCode(this.field<HTMLInputElement>('#link-code').value);
@@ -113,6 +131,11 @@ export class CrewLink {
     }
     this.bindTouches();
     window.setInterval(() => {
+      if(this.panel.open && net.inRoom && !document.hidden) {
+        this.field('#link-latency').textContent = net.rttMs > 0 ? ' / Relay ' + Math.round(net.rttMs) + ' ms' : '';
+      }
+    }, 1000);
+    window.setInterval(() => {
       if (!this.panel.open || !net.inRoom || net.isHost || document.hidden) return;
       this.stream();
       if (this.received && performance.now() - this.received > 2500) {
@@ -120,9 +143,62 @@ export class CrewLink {
         this.field('#link-objective').textContent = '';
       }
     }, 34);
-    if (new URLSearchParams(location.search).get('crew') === '1') {
+    if (params.get('crew') === '1') {
       this.field('#link-host').hidden = true;
       this.open();
+      const code = params.get('code') ?? '';
+      if (/^[a-z0-9]{4}$/i.test(code)) {
+        this.code = normalizeRoomCode(code);
+        this.field<HTMLInputElement>('#link-code').value = this.code;
+        void this.connect(false);
+      }
+    } else if (hostMode) {
+      document.title = 'Crew host · MAYDAY';
+      this.field('#link-host').textContent = 'Start a new room';
+      this.open();
+      void this.connect(true);
+    }
+  }
+
+  private async invite(code: string) {
+    this.invitation = code;
+    const qr = this.field<HTMLImageElement>('#link-qr');
+    const address = this.field<HTMLSelectElement>('#link-address');
+    const label = this.field('#link-url');
+    qr.hidden = address.hidden = true;
+    label.textContent = 'Preparing invitation…';
+    const url = new URL(location.pathname, location.origin);
+    url.search = new URLSearchParams({crew:'1',code}).toString();
+    if (['localhost','127.0.0.1','[::1]','0.0.0.0'].includes(location.hostname)) {
+      try {
+        const hosts: string[] = await (await fetch('/__crew-addresses.json')).json();
+        if (code !== this.invitation) return;
+        if (!hosts.length) throw Error('No Wi-Fi address');
+        address.replaceChildren(...hosts.map(host => new Option(host, host)));
+        address.hidden = hosts.length === 1;
+        url.hostname = address.value;
+      } catch {
+        label.textContent = 'Open the Network URL printed by Vite on your phone and enter the room code.';
+        return;
+      }
+    }
+    label.textContent = url.href;
+    try {
+      const { default: encode } = await import('qrcode-generator');
+      if (code !== this.invitation) return;
+      const draw = () => {
+        if (!address.hidden) url.hostname = address.value;
+        label.textContent = url.href;
+        const symbol = encode(0,'M');
+        symbol.addData(url.href);
+        symbol.make();
+        qr.src = symbol.createDataURL(5,20);
+        qr.hidden = false;
+      };
+      address.onchange = draw;
+      draw();
+    } catch {
+      this.status('Use the link below to join manually.');
     }
   }
 
@@ -170,15 +246,14 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     this.status('');
     if (!room) {
+      this.invitation = '';
       this.received = 0;
       this.field('#link-instruments').textContent = 'Waiting for the pilot';
       this.field('#link-objective').textContent = '';
       return;
     }
     this.field('#link-room-code').textContent = room.code;
-    this.field('#link-url').textContent = ['localhost','127.0.0.1'].includes(location.hostname)
-      ? 'Use the Network address printed by the host, followed by /?crew=1'
-      : location.origin + '/?crew=1';
+    if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
     this.field('#link-host-help').hidden = !net.isHost;
     this.field('#link-remote').hidden = net.isHost;
     this.field('#link-roster').textContent = ['Pilot', room.seats.gunner && 'Gunner', room.seats.ops && 'Operations'].filter(Boolean).join('  ·  ');
