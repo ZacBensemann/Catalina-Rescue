@@ -1,3 +1,4 @@
+import {modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
 import type { Conditions } from '../types';
@@ -21,6 +22,10 @@ function valid(c?: Conditions): c is Conditions {
 export class FlightSettings {
   public conditions?: Conditions;
   private panel = document.createElement('dialog');
+  public controls:PilotMode='auto';
+  public applied=false;
+  public liveView?:StartView;
+  public view:StartView='chase';
   public graphics = defaultGraphics();
   private weatherChanged = false;
   private scale = 100;
@@ -29,6 +34,8 @@ export class FlightSettings {
   constructor(private onApply: (c: Conditions) => void) {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+      if(modes.includes(saved.controls))this.controls=saved.controls;
+      if(views.includes(saved.view))this.view=saved.view;
       if (saved.graphics) this.graphics = readGraphics(saved.graphics);
       else if(saved.resolution==='full') this.graphics=readGraphics({resolution:'full'});
       if (valid(saved.conditions)) this.conditions = saved.conditions;
@@ -52,6 +59,25 @@ export class FlightSettings {
           <h2 id="flight-settings-title">Flight settings</h2>
           <button type="button" id="fs-close" aria-label="Cancel changes">&times;</button>
         </header>
+        <fieldset id="fs-pilot">
+          <legend>Pilot</legend>
+          <div class="fs-pair">
+            <label>Controls
+              <select name="controls">
+                <option value="auto">Automatic</option><option value="touch">Touch</option>
+                <option value="gamepad">Xbox / gamepad</option><option value="keyboard">Keyboard</option>
+              </select>
+            </label>
+            <label>Camera
+              <select name="view">
+                <option value="chase">Chase · level</option>
+                <option value="locked">Chase · bank with plane</option>
+                <option value="fpv">Cockpit</option>
+              </select>
+            </label>
+          </div>
+          <p id="fs-pad" role="status"></p>
+        </fieldset>
         <fieldset id="fs-graphics">
           <legend>Rendering</legend>
           <label>Graphics preset
@@ -127,12 +153,16 @@ export class FlightSettings {
       </form>`;
     document.body.append(button, panel);
 
+    window.setInterval(()=>{if(panel.open)this.deviceHint();},500);
     panel.onkeydown = e => e.stopPropagation();
     panel.onclose = () => window.dispatchEvent(new Event('settings-close'));
     panel.querySelector<HTMLButtonElement>('#fs-close')!.onclick = () => panel.close();
     panel.querySelector<HTMLButtonElement>('#fs-reset')!.onclick = () => {
+      this.applied=true;
       this.conditions = undefined;
       this.side = 'right';
+      this.view='chase';
+      this.controls='auto';
       this.graphics = defaultGraphics();
       this.scale = 100;
       try { localStorage.removeItem(key); } catch { /* Use session only. */ }
@@ -155,6 +185,7 @@ export class FlightSettings {
       this.readouts();
     };
     form.onsubmit = e => {
+      this.applied=true;
       e.preventDefault();
       const values = new FormData(form);
       if(this.weatherChanged) this.conditions = {
@@ -167,8 +198,10 @@ export class FlightSettings {
       this.graphics = readGraphics(Object.fromEntries(values) as Partial<Graphics>);
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
-      const { conditions, scale, side, graphics } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics })); } catch { /* Session only. */ }
+      this.controls=values.get('controls') as PilotMode;
+      this.view=values.get('view') as StartView;
+      const { conditions, scale, side, graphics, controls, view } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -177,9 +210,10 @@ export class FlightSettings {
 
   public open(): void {
     if (this.panel.open) return;
+    this.applied=false;
     this.weatherChanged=false;
     const c = this.conditions ?? defaults;
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, ...this.graphics };
+    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:this.liveView??this.view, ...this.graphics };
     const form = this.panel.querySelector('form')!;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);
@@ -195,7 +229,20 @@ export class FlightSettings {
     document.documentElement.style.setProperty('--flight-scale', String(this.scale / 100));
   }
 
+  private deviceHint(){
+    const choice=this.panel.querySelector<HTMLSelectElement>('[name=controls]')!.value;
+    const pad=standardPad();
+    const touch='Drag the right stick to bank. Pull down to climb. Use + / − for power.';
+    const keys='W/S pitch · A/D roll · Q/E rudder · Shift/Ctrl power · V camera.';
+    const status=choice==='touch'?touch:choice==='keyboard'?keys:pad?
+      'Connected · '+pad.id.slice(0,38)+' · Left stick pitch/roll · right stick rudder · triggers power · Y camera · A ground · B assist · D-pad flaps/trim.':
+      (touchDevice()?touch:keys)+' '+(!navigator.getGamepads?'Gamepads unavailable here. Try HTTPS or localhost.':'Pair a controller, then press a button to connect.');
+    const label=this.panel.querySelector('#fs-pad')!;
+    if(label.textContent!==status)label.textContent=status;
+  }
+
   private readouts(): void {
+    this.deviceHint();
     const values = new FormData(this.panel.querySelector('form')!);
     const ratio=Math.min(devicePixelRatio,Number(values.get('detail')));
     this.panel.querySelector('#fs-preview')!.textContent =

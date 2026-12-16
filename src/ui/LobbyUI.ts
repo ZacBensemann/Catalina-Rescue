@@ -80,6 +80,8 @@ export class LobbyUI {
 
   private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
     const stick = gamepads.find((g) => g.isFlightYoke) ?? gamepads[0];
+    if(document.documentElement.classList.contains('touch-flight')) return 'Drag the right stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
+    if(stick?.standard) return 'Gamepad connected · Left stick pitch/roll · Right stick rudder · RT/LT power · Y camera · A ground · B assist · D-pad flaps/trim';
     if (!stick) {
       return `W / S &nbsp; Pitch &nbsp; · &nbsp; A / D &nbsp; Bank &nbsp; · &nbsp; Q / E &nbsp; Rudder<br>Shift / Ctrl &nbsp; Power &nbsp; · &nbsp; B &nbsp; Assist &nbsp; · &nbsp; V &nbsp; Camera &nbsp; · &nbsp; Esc &nbsp; Pause<br><span style="opacity:0.75">USB Joystick plugged in? Move the stick or pull the trigger to wake it.</span>`;
     }

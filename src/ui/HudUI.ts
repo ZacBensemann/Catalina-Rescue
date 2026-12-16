@@ -120,6 +120,7 @@ export class HudUI {
       <!-- Top-Right: Discreet Utility Buttons -->
       <div class="hud-actions">
         <button id="btn-hud-cam" class="hud-btn">CHASE (V)</button>
+        <button id="btn-hud-settings" aria-label="Flight settings" class="hud-btn">⚙</button>
         <button id="btn-hud-mute" class="hud-btn">AUDIO (M)</button>
         <button id="btn-hud-lobby" class="hud-btn">LOBBY (ESC)</button>
       </div>

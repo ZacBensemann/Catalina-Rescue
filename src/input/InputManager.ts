@@ -1,3 +1,4 @@
+import {pads as availablePads,isStandard,standardPad,type PilotMode} from './Devices';
 import {
   ConnectedGamepadInfo,
   CrewRole,
@@ -196,6 +197,8 @@ export class InputManager {
   private pilotStickFlare = false;
   private pilotFreeLookX = 0;
   private pilotFreeLookY = 0;
+  public mode:PilotMode='auto';
+  public padGround=false;
   private activeStickLabel: string | null = null;
 
   constructor(callbacks?: {
@@ -375,7 +378,7 @@ export class InputManager {
   };
 
   public getConnectedGamepads(): ConnectedGamepadInfo[] {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pads = availablePads();
     const list: ConnectedGamepadInfo[] = [];
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
@@ -392,6 +395,7 @@ export class InputManager {
         axes: Array.from(gp.axes).slice(0, 10).map((a) => Number(a.toFixed(2))),
         buttonsPressed: pressed,
         isFlightYoke,
+        standard:isStandard(gp),
       });
     }
     return list;
@@ -399,7 +403,7 @@ export class InputManager {
 
   private getGamepadByIndex(idx: number): Gamepad | null {
     if (idx < 0 || !navigator.getGamepads) return null;
-    const pads = navigator.getGamepads();
+    const pads = availablePads();
     return pads[idx] ?? null;
   }
 
@@ -408,7 +412,7 @@ export class InputManager {
    * Honeycomb Alpha, Thrustmaster, etc.) excluding standalone throttle quadrants.
    */
   public findPrimaryFlightStick(): Gamepad | null {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pads = availablePads();
     let fallback: Gamepad | null = null;
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
@@ -422,7 +426,7 @@ export class InputManager {
   }
 
   private findThrottleQuadrant(): Gamepad | null {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pads = availablePads();
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
@@ -556,6 +560,10 @@ export class InputManager {
       yaw = clamp(yaw, -1, 1);
 
       if (isXboxStyle) {
+        this.padGround=!!gp.buttons[0]?.pressed;
+        const assist=!!gp.buttons[1]?.pressed;
+        if(assist && !this.prevStickAssist)this.approachAssist=!this.approachAssist;
+        this.prevStickAssist=assist;
         if (gp.buttons[12]?.pressed) gpTrimDir += 1;
         if (gp.buttons[13]?.pressed) gpTrimDir -= 1;
         gpFlapDown = Boolean(gp.buttons[15]?.pressed);
@@ -679,6 +687,7 @@ export class InputManager {
   }
 
   public getPilotInput(seat: SeatConfig, isActiveKeyboardRole: boolean): PilotInput | null {
+    this.padGround=false;
     if (seat.control === 'ai') {
       this.pilotStickFire = false;
       this.pilotStickInteract = false;
@@ -691,7 +700,11 @@ export class InputManager {
     const dt = clamp((now - this.lastPilotPollTs) / 1000, 0.001, 0.05);
     this.lastPilotPollTs = now;
 
-    if (seat.control === 'gamepad') {
+    if(this.mode==='gamepad'){
+      const pad=standardPad();
+      if(pad)return this.readGamepadPilotInput(pad,dt);
+    }
+    if (this.mode==='auto' && seat.control === 'gamepad') {
       const gp = this.getGamepadByIndex(seat.gamepadIndex) ?? this.findPrimaryFlightStick();
       if (gp) {
         return this.readGamepadPilotInput(gp, dt);
@@ -700,7 +713,7 @@ export class InputManager {
 
     // Seamless Plug-and-Play Hybrid: if Pilot is on keyboard, automatically fly with a plugged-in
     // USB flight stick (e.g. Logitech Extreme 3D Pro) whenever keyboard flight keys aren't held!
-    const autoStick = this.findPrimaryFlightStick();
+    const autoStick = this.mode==='auto' ? (this.findPrimaryFlightStick() ?? standardPad()) : null;
     if (autoStick && !this.hasActiveKeyboardFlightInput()) {
       return this.readGamepadPilotInput(autoStick, dt);
     }
@@ -713,6 +726,7 @@ export class InputManager {
     this.pilotFreeLookY = 0;
     this.activeStickLabel = null;
 
+    this.prevStickCam=this.prevStickAssist=this.prevGpFlapUp=this.prevGpFlapDown=false;
     // Keyboard control with IL-2 style smooth ramp-in / ramp-out so flight feels weighty & precise
     let rawPitch = 0;
     let rawRoll = 0;

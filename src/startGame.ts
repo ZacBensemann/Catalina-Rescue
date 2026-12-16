@@ -69,6 +69,7 @@ export function startGame(crew: CrewLink) {
 
   const engine = new GameEngine(canvas, {
     onHudUpdate: (snap, islands) => {
+      settings.liveView=snap.missionState==='playing' && (snap.cameraMode==='locked'||snap.cameraMode==='fpv'||snap.cameraMode==='chase') ? snap.cameraMode : undefined;
       hud.update(snap,islands);
       flightMap.update(snap,islands,engine.chart);
       crew.update(snap);
@@ -87,10 +88,12 @@ export function startGame(crew: CrewLink) {
       }
     },
   },settings.graphics);
+  engine.setControls(settings.controls,settings.view);
 
   hud.hide();
   lobby.show();
 
+  document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
   let resumeAfterSettings=false;
   window.addEventListener('settings-open',()=>{
     resumeAfterSettings=engine.canResume() && !engine.isPaused;
@@ -98,6 +101,7 @@ export function startGame(crew: CrewLink) {
   });
   window.addEventListener('settings-close',()=>{
     engine.setGraphics(settings.graphics);
+    if(settings.applied)engine.setControls(settings.controls,settings.view);
     if(resumeAfterSettings)engine.setPaused(false);
     resumeAfterSettings=false;
   });

@@ -1,3 +1,4 @@
+import {standardPad} from '../input/Devices';
 import './crew-link.css';
 import { landmarks } from '../world/landmarks';
 import { multiplayer as net } from '../net/MultiplayerClient';
@@ -54,7 +55,7 @@ export class CrewLink {
             <p>Your aircraft stays linked when you close this panel. Select the same Dogfight or Free Flight sortie as the lead pilot.</p>
             <button id="link-dispatch">Choose matching flight</button>
           </section>
-          <p id="link-instruments">Waiting for the pilot</p>
+          <small id="link-controller"></small><p id="link-instruments">Waiting for the pilot</p>
           <div id="link-objective" aria-live="polite"></div>
           <section id="link-navigation" hidden>
             <p>Choose a destination for the pilot. The gold course line updates on the flight map.</p>
@@ -141,6 +142,7 @@ export class CrewLink {
     this.bindTouches();
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
+        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?'Gamepad · A assist · X repair':net.mySeat==='gunner'?'Gamepad · Left stick aim · RT fire':'';
         this.field('#link-latency').textContent = net.rttMs > 0 ? ' / Relay ' + Math.round(net.rttMs) + ' ms' : '';
       }
     }, 1000);
@@ -326,6 +328,22 @@ export class CrewLink {
   private stream() {
     if (!net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
+    const pad=this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
+    if(pad){
+      if(net.mySeat==='gunner'){
+        const x=pad.axes[0]??0,y=pad.axes[1]??0;
+        if(Math.hypot(x,y)>.12){
+          const limit=(n:number)=>Math.max(-1,Math.min(1,n));
+          this.aim={aimX:limit(this.aim.aimX+x*.052),aimY:limit(this.aim.aimY-y*.052)};
+          this.field('#link-pad i').style.left=(this.aim.aimX+1)*50+'%';
+          this.field('#link-pad i').style.top=(1-this.aim.aimY)*50+'%';
+        }
+        if(pad.buttons[7]?.pressed)keys.push('fire');
+      } else if(net.mySeat==='ops'){
+        if(pad.buttons[0]?.pressed)keys.push('interact');
+        if(pad.buttons[2]?.pressed)keys.push('repair');
+      }
+    }
     net.sendRemoteInput({
       gunner: { ...this.aim, fire: keys.includes('fire'), altFire: false },
       ops: { interact: keys.includes('interact'), repair: keys.includes('repair'), flare: false },

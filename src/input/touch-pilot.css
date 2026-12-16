@@ -1,5 +1,5 @@
 #touch-pilot{display:none}
-@media(pointer:coarse){
+html.touch-flight {
   #touch-pilot {display:block;pointer-events:none;touch-action:none;user-select:none;-webkit-touch-callout:none}
   #touch-power,#touch-stick {position:absolute;bottom:max(16px,env(safe-area-inset-bottom));pointer-events:auto;touch-action:none}
   #touch-power {left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(2,54px);gap:5px}
@@ -14,9 +14,30 @@
   #hud-root #run-guide {bottom:61px;max-width:45vw;font-size:10px;left:50%}
   #hud-root .flight-map:not(.expanded){top:32%;width:122px}
 }
-@media(pointer:coarse) and (max-width:560px){
-  #hud-root .hud-bottom-left {bottom:155px}
+@media(max-width:560px){
+  html.touch-flight #hud-root .hud-bottom-left {bottom:155px}
   #hud-root #run-guide {bottom:215px;max-width:94vw}
   #hud-root .hud-brand {top:65px}
   #hud-root .hud-compass-wrap{display:none}
+}
+html.touch-flight #touch-flaps{position:absolute;pointer-events:auto;touch-action:manipulation;left:max(14px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 106px);background:#031c2dbb;color:white;border:1px solid #ceecffc4;border-radius:8px;width:113px;height:36px;font:600 13px system-ui}
+html.touch-flight #touch-power:has([data-input=ground]:not([hidden])) + #touch-flaps{display:none}
+@media(max-height:470px){
+  html.touch-flight #hud-root .flight-map:not(.expanded){top:30%;width:110px}
+  html.touch-flight #hud-root .hud-actions{top:8px;right:9px;gap:3px}
+  html.touch-flight #hud-root .hud-btn{min-height:36px;padding:4px 7px}
+}
+html.touch-flight #hud-root.fpv-mode .hud-fpv-crew-strip{display:none}
+html.touch-flight #hud-root.fpv-mode .hud-actions{opacity:1}
+html.touch-flight #hud-root.fpv-mode #run-guide{top:auto;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;text-align:center}
+@media(max-width:560px){
+  #hud-root.fpv-mode #run-guide,html.touch-flight #hud-root.fpv-mode #run-guide{top:62px;bottom:auto;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;text-align:center}
+  html.touch-flight #hud-root:not(.fpv-mode) #run-guide{bottom:214px;width:max-content;max-width:91vw}
+}
+@media(max-height:440px){
+  html.touch-flight #hud-root .flight-map:not(.expanded){top:34%;width:124px}
+}
+@media(max-width:560px){
+  html.touch-flight #hud-root .hud-bottom-left{zoom:1;bottom:calc(164px + env(safe-area-inset-bottom));width:min(94vw,300px)}
+  html.touch-flight #hud-root:not(.fpv-mode) #run-guide{bottom:calc(240px + env(safe-area-inset-bottom))}
 }

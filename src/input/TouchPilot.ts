@@ -10,7 +10,7 @@ export class TouchPilot {
   private knob: HTMLElement;
   private action: HTMLButtonElement;
   private pad=document.createElement('div');
-  constructor(){
+  constructor(flaps:()=>number){
     this.pad.id='touch-pilot';
     this.pad.innerHTML=`
       <div id="touch-power">
@@ -20,8 +20,12 @@ export class TouchPilot {
         <button data-input="right" aria-label="Right rudder">▶</button>
         <button data-input="ground" hidden></button>
       </div>
+      <button id="touch-flaps">Flaps</button>
       <div id="touch-stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
     document.querySelector('#hud-root')!.append(this.pad);
+    const flap=this.pad.querySelector<HTMLButtonElement>('#touch-flaps')!;
+    flap.onclick=()=>{flap.textContent='Flaps '+Math.round(flaps()*100)+'%';};
+    flap.onmousedown=e=>e.stopPropagation();
     const stick=this.pad.querySelector<HTMLElement>('#touch-stick')!;
     this.knob=stick.querySelector('i')!;
     this.action=this.pad.querySelector<HTMLButtonElement>('[data-input=ground]')!;
@@ -57,7 +61,11 @@ export class TouchPilot {
     this.roll=this.pitch=0;
     this.knob.style.transform='';
   }
-  reset(){this.held.clear();this.center();}
+  reset(){
+    this.held.clear();
+    this.center();
+    this.pad.querySelector('#touch-flaps')!.textContent='Flaps';
+  }
   ground(running:boolean,parked:boolean,grounded:boolean){
     const label=!running?'Start engine':parked?'Release brake':grounded?'Brake':'';
     this.action.hidden=!label;

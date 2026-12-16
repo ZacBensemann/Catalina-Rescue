@@ -92,6 +92,7 @@ export interface ConnectedGamepadInfo {
   axes: number[];
   buttonsPressed: number;
   isFlightYoke: boolean;
+  standard?: boolean;
 }
 
 export type ObjectiveType = 'rescue' | 'mine' | 'extract';

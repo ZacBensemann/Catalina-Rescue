@@ -1,3 +1,4 @@
+import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
 import { Formation } from './Formation';
@@ -95,7 +96,34 @@ export class GameEngine {
 
   private smoothedFps = 60;
   private budget: FrameBudget;
-  private touch=matchMedia('(pointer: coarse)').matches ? new TouchPilot() : undefined;
+  private touch?: TouchPilot;
+  private view:StartView='chase';
+  private showTouch=false;
+  private nextDevicePoll=0;
+
+  setControls(mode:PilotMode,view:StartView){
+    this.input.mode=mode;
+    this.refreshTouch();
+    if(this.view!==view || this.cameraRig.getMode()!==view){
+      this.view=view;
+      this.cameraRig.setMode(view);
+      this.syncAircraftCameraVisibility();
+    }
+  }
+
+  private refreshTouch(){
+    const mode=this.input.mode;
+    const active=mode==='touch'||(mode!=='keyboard' && touchDevice() && !standardPad());
+    if(active===this.showTouch)return;
+    this.showTouch=active;
+    this.touch?.reset();
+    if(active && !this.touch)this.touch=new TouchPilot(()=>{
+      const value=this.input.getFlaps();
+      this.input.setFlaps(value===1?0:value+.5);
+      return this.input.getFlaps();
+    });
+    document.documentElement.classList.toggle('touch-flight',active);
+  }
   private touchGroundHeld=false;
 
   setGraphics(g:Graphics) {
@@ -167,6 +195,9 @@ export class GameEngine {
       if(typeof value==='number' && Number.isInteger(value) && landmarks[value]) this.destination=value;
     });
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('gamepadconnected',()=>this.refreshTouch());
+    window.addEventListener('gamepaddisconnected',()=>this.refreshTouch());
+    matchMedia('(pointer:coarse)').addEventListener('change',()=>this.refreshTouch());
     window.addEventListener('keydown', e => {
       if(!this.tasman || this.paused || !this.canResume() || e.repeat) return;
       if(e.code==='KeyT') this.destination=(this.destination+1)%landmarks.length;
@@ -265,7 +296,7 @@ export class GameEngine {
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
     if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
     this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats);
-    this.cameraRig.setMode('chase');
+    this.cameraRig.setMode(this.view);
     this.cameraRig.reset();
     this.syncAircraftCameraVisibility();
 
@@ -430,7 +461,11 @@ export class GameEngine {
     this.lastFrameTs = ts;
     this.smoothedFps = this.smoothedFps * 0.9 + (1 / frameTime) * 0.1;
 
-    this.onGamepadPoll(this.input.getConnectedGamepads());
+    if(ts>=this.nextDevicePoll){
+      this.nextDevicePoll=ts+120;
+      this.refreshTouch();
+      this.onGamepadPoll(this.input.getConnectedGamepads());
+    }
 
     if (this.paused || !this.running) return;
     if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
@@ -479,7 +514,7 @@ export class GameEngine {
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
       this.tasman.contacts.begin(this.flight.position,this.flight.quaternion);
-      const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) ?? false;
+      const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) || this.input.padGround;
       if(ground && !this.touchGroundHeld){
         if(!this.flight.engineRunning)this.flight.engineRunning=true;
         else if(this.parkingBrake)this.parkingBrake=false;

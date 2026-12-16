@@ -65,3 +65,11 @@ body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
   #flight-settings :is(select,button) { min-height:44px; font-size:16px }
   #flight-settings .fs-pair { gap:8px }
 }
+#flight-settings #fs-pad{margin:10px 0 0;line-height:1.5;color:#a0e1db}
+#btn-hud-settings{font:17px/1 system-ui;padding:3px 8px}
+@media(max-width:560px){
+  #hud-root .hud-actions{left:10px;right:10px;top:10px;justify-content:space-between}
+  #hud-root .hud-btn{min-height:40px;padding:5px 8px}
+  #hud-root .hud-compass-wrap{display:none}
+  #hud-root .hud-brand{top:60px}
+}

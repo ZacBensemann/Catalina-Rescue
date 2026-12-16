@@ -261,6 +261,18 @@ export class CameraRig {
         break;
     }
 
+    // A portrait viewport otherwise crops both wingtips. Extend the boom
+    // along the existing sightline without changing the aircraft-relative roll.
+    if(camera.aspect<1){
+      if(this.mode==='locked'||this.mode==='chase'){
+        const extra=Math.min(2.6,1/camera.aspect)-1;
+        this._targetPos.addScaledVector(this._v3.set(0,0,1).applyQuaternion(this._targetQuat),extra*(this.compact?13:27));
+        fov+=Math.min(16,extra*20);
+      } else if(this.mode==='fpv'){
+        fov=Math.min(101,fov+42*(1-camera.aspect));
+      }
+    }
+
     // ---- Smooth mode-to-mode transition
     if (this.blend < 1) {
       this.blend = Math.min(1, this.blend + dt / 0.55);
