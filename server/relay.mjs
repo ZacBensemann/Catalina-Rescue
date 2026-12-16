@@ -534,6 +534,9 @@ function handleMessage(client, rawText) {
       if (!room || client.id !== room.hostId) return;
       if (room.players.size < 2) return;
       for (const p of room.players.values()) {
+        // Controller phones receive the compact instruments event at 5 Hz.
+        // Send formation data only to devices rendering the 3D scene.
+        if (msg.x?.sortie && p.seat !== 'wingman') continue;
         if (p.id !== client.id) p.sendRawText(rawText, { droppable: true });
       }
       return;
@@ -545,6 +548,7 @@ function handleMessage(client, rawText) {
       msg.from = client.id;
       const out = JSON.stringify(msg);
       for (const p of room.players.values()) {
+        if (p.id !== room.hostId && p.seat !== 'wingman') continue;
         if (p.id !== client.id) p.sendRawText(out, { droppable: true });
       }
       return;

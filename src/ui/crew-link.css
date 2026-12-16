@@ -72,3 +72,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link #link-remote small { display:none; }
 }
 #crew-link #link-remote.navigating :is(#link-ops,#link-gunner,.link-grid:not(#link-destinations)){display:none}
+#crew-link [data-station="wingman"], #link-dispatch { width:100%; margin-top:10px; }
+#crew-link #link-dispatch { background:#ffb952; color:#122331; }
+#crew-link #link-sortie { color:#ffcf8e; }
+#crew-link #link-sortie:empty, #crew-link #link-remote.wingman :is(small,#link-navigation,#link-instruments,#link-objective) { display:none; }

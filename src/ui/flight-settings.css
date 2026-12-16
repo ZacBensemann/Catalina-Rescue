@@ -59,3 +59,9 @@ body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
   #flight-settings .fs-pair { grid-template-columns: 1fr; gap: 0; }
   #flight-settings-open { right: 136px; padding-inline: 10px; }
 }
+#flight-settings #fs-preview { margin:12px 0 0; font-variant-numeric:tabular-nums; color:#87e4cf }
+#flight-settings footer { position:sticky; bottom:-1px; padding:10px 0; background:#081d2a; box-shadow:0 12px 0 12px #081d2a }
+@media(pointer:coarse) {
+  #flight-settings :is(select,button) { min-height:44px; font-size:16px }
+  #flight-settings .fs-pair { gap:8px }
+}

@@ -151,6 +151,11 @@ export class LobbyUI {
           <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
           <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
+          <div id="escort-options" hidden>
+            <label>Friendly AI wingmen
+              <select id="escort-count"><option value="0">Solo</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
+            </label>
+          </div>
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option></select></label>
@@ -394,6 +399,7 @@ export class LobbyUI {
     choices.forEach(button => button.onclick = () => {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
+      this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
@@ -427,7 +433,7 @@ export class LobbyUI {
       if (sortie) {
         if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
-        this.onLaunch({...cfg, sortie, rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? 3 : 0,
+        this.onLaunch({...cfg, sortie, escorts:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? 3 : 0,
           enemyGunboats:0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }

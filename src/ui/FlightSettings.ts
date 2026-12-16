@@ -1,3 +1,4 @@
+import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
 import type { Conditions } from '../types';
 
@@ -20,14 +21,16 @@ function valid(c?: Conditions): c is Conditions {
 export class FlightSettings {
   public conditions?: Conditions;
   private panel = document.createElement('dialog');
-  public resolution = "auto";
+  public graphics = defaultGraphics();
+  private weatherChanged = false;
   private scale = 100;
   private side: MapSide = 'right';
 
   constructor(private onApply: (c: Conditions) => void) {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-      if (saved.resolution === "full") this.resolution = "full";
+      if (saved.graphics) this.graphics = readGraphics(saved.graphics);
+      else if(saved.resolution==='full') this.graphics=readGraphics({resolution:'full'});
       if (valid(saved.conditions)) this.conditions = saved.conditions;
       if (inRange(saved.scale, 70, 135)) this.scale = saved.scale;
       if (mapSides.includes(saved.side)) this.side = saved.side;
@@ -49,7 +52,33 @@ export class FlightSettings {
           <h2 id="flight-settings-title">Flight settings</h2>
           <button type="button" id="fs-close" aria-label="Cancel changes">&times;</button>
         </header>
-        <fieldset>
+        <fieldset id="fs-graphics">
+          <legend>Rendering</legend>
+          <label>Graphics preset
+            <select name="preset">
+              <option value="mobile">Mobile · low latency</option>
+              <option value="balanced">Balanced</option>
+              <option value="high">High detail</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          <div class="fs-pair">
+            <label>3D resolution
+              <select name="resolution"><option value="auto">Adaptive · 60 fps</option><option value="full">Fixed</option></select>
+            </label>
+            <label>Render scale limit
+              <select name="detail"><option value="0.65">65%</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.75">175%</option></select>
+            </label>
+            <label>Dynamic shadows
+              <select name="shadows"><option value="on">On</option><option value="off">Off</option></select>
+            </label>
+            <label>Post-processing
+              <select name="effects"><option value="bloom">Color + bloom</option><option value="grade">Color only</option><option value="off">Off</option></select>
+            </label>
+          </div>
+          <p id="fs-preview"></p>
+        </fieldset>
+        <fieldset id="fs-weather">
           <legend>Sky &amp; weather</legend>
           <div class="fs-pair">
             <label>Weather
@@ -79,12 +108,6 @@ export class FlightSettings {
         </fieldset>
         <fieldset>
           <legend>Flight display</legend>
-          <label>3D resolution
-            <select name="resolution">
-              <option value="auto">Adaptive · target 60 fps</option>
-              <option value="full">Full quality</option>
-            </select>
-          </label>
           <div class="fs-pair">
             <label>HUD size <output id="fs-size"></output>
               <input type="range" name="scale" min="70" max="135" step="5">
@@ -110,7 +133,7 @@ export class FlightSettings {
     panel.querySelector<HTMLButtonElement>('#fs-reset')!.onclick = () => {
       this.conditions = undefined;
       this.side = 'right';
-      this.resolution = "auto";
+      this.graphics = defaultGraphics();
       this.scale = 100;
       try { localStorage.removeItem(key); } catch { /* Use session only. */ }
       this.display();
@@ -119,32 +142,44 @@ export class FlightSettings {
     };
 
     const form = panel.querySelector('form')!;
-    form.oninput = () => this.readouts();
+    form.oninput = event => {
+      const field=event.target as HTMLInputElement;
+      if(field.closest('#fs-weather')) this.weatherChanged=true;
+      if(field.closest('#fs-graphics')){
+        if(field.name==='preset'){
+          if(field.value!=='custom') for(const [key,value] of Object.entries(graphicsPresets[field.value as keyof typeof graphicsPresets])){
+            (form.elements.namedItem(key) as HTMLSelectElement).value=value;
+          }
+        } else (form.elements.namedItem('preset') as HTMLSelectElement).value='custom';
+      }
+      this.readouts();
+    };
     form.onsubmit = e => {
       e.preventDefault();
       const values = new FormData(form);
-      this.conditions = {
+      if(this.weatherChanged) this.conditions = {
         hour: Number(values.get('minutes')) / 60,
         timeRate: Number(values.get('timeRate')),
         windFrom: Number(values.get('windFrom')),
         windSpeed: Number(values.get('windSpeed')),
         weather: values.get('weather') as Conditions['weather'],
       };
-      this.resolution = String(values.get('resolution'));
+      this.graphics = readGraphics(Object.fromEntries(values) as Partial<Graphics>);
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
-      const { conditions, scale, side, resolution } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, resolution })); } catch { /* Session only. */ }
+      const { conditions, scale, side, graphics } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics })); } catch { /* Session only. */ }
       this.display();
-      this.onApply({ ...conditions });
+      if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
     };
   }
 
   public open(): void {
     if (this.panel.open) return;
+    this.weatherChanged=false;
     const c = this.conditions ?? defaults;
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, resolution: this.resolution };
+    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, ...this.graphics };
     const form = this.panel.querySelector('form')!;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);
@@ -162,6 +197,9 @@ export class FlightSettings {
 
   private readouts(): void {
     const values = new FormData(this.panel.querySelector('form')!);
+    const ratio=Math.min(devicePixelRatio,Number(values.get('detail')));
+    this.panel.querySelector('#fs-preview')!.textContent =
+      (values.get('resolution')==='auto'?'Up to ':'')+Math.floor(innerWidth*ratio)+' × '+Math.floor(innerHeight*ratio)+' px · HUD stays sharp';
     const minutes = Number(values.get('minutes'));
     const bearing = Number(values.get('windFrom'));
     const direction = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];

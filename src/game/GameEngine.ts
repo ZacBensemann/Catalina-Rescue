@@ -1,3 +1,6 @@
+import {TouchPilot} from '../input/TouchPilot';
+import type {Graphics} from '../graphics/Graphics';
+import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
@@ -59,6 +62,7 @@ export class GameEngine {
   private world!: PacificWorld;
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
+  private formation?: Formation;
   private circuit?: LagoonCircuit;
   private contacts = new AirframeContacts();
   private impactReason = '';
@@ -90,10 +94,18 @@ export class GameEngine {
   private lastAimY = 0;
 
   private smoothedFps = 60;
-  private budget = new FrameBudget(Math.min(window.devicePixelRatio, 1.75));
+  private budget: FrameBudget;
+  private touch=matchMedia('(pointer: coarse)').matches ? new TouchPilot() : undefined;
+  private touchGroundHeld=false;
 
-  setAdaptiveResolution(enabled: boolean) {
-    if (this.budget.configure(enabled)) this.resizeTargets();
+  setGraphics(g:Graphics) {
+    const ceiling=Math.min(window.devicePixelRatio,Number(g.detail));
+    if (this.budget.ceiling!==ceiling) this.budget=new FrameBudget(ceiling);
+    this.budget.configure(g.resolution==='auto');
+    if(this.renderer.getPixelRatio()!==this.budget.ratio) this.resizeTargets();
+    this.renderer.shadowMap.enabled=g.shadows==='on';
+    this.postFX.setEnabled(g.effects!=='off');
+    this.postFX.bloomPass.enabled=g.effects==='bloom';
   }
 
   private resizeTargets() {
@@ -110,11 +122,13 @@ export class GameEngine {
       onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
       onGamepadPoll: (pads: ReturnType<InputManager['getConnectedGamepads']>) => void;
       onPauseRequest: () => void;
-    }
+    },
+    graphics:Graphics
   ) {
     this.onHudUpdate = callbacks.onHudUpdate;
     this.onGamepadPoll = callbacks.onGamepadPoll;
 
+    this.budget=new FrameBudget(Math.min(window.devicePixelRatio,Number(graphics.detail)));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.budget.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -131,6 +145,7 @@ export class GameEngine {
     this.scene.environmentIntensity = 0.88;
 
     this.postFX = new PostFX(this.renderer, this.scene, this.camera);
+    this.setGraphics(graphics);
     this.sound = new SoundEngine();
 
     this.input = new InputManager({
@@ -143,6 +158,8 @@ export class GameEngine {
     });
 
     multiplayer.on('gameEvent',msg=>{
+      if(msg.from && msg.kind==='wingHit' && this.canResume() && !this.paused)
+        this.formation?.hit(msg.from,msg.data?.id,this.entities);
       if (!multiplayer.isHost || !this.tasman || msg.kind!=='waypoint' || !msg.from) return;
       const seats=multiplayer.room?.seats;
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
@@ -213,6 +230,9 @@ export class GameEngine {
     this.stats = computeAircraftStats(this.config.loadout);
     this.input.setInvertPitch(Boolean(this.config.invertPitch));
     this.input.resetControls(config.rescueRun);
+    this.touch?.reset();
+    this.touch?.ground(true,false,false);
+    this.touchGroundHeld=false;
 
     // Release mission GPU allocations before rebuilding the world on retry.
     const resources = new Set<{ dispose(): void }>();
@@ -294,6 +314,9 @@ export class GameEngine {
         enemy.mesh.position.copy(enemy.position);
       });
     }
+    this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
+      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z))
+      : undefined;
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
 
@@ -370,6 +393,7 @@ export class GameEngine {
 
   public setPaused(p: boolean): void {
     this.paused = p;
+    if(p)this.touch?.reset();
     if (p) this.sound.stopContinuous();
   }
 
@@ -440,6 +464,7 @@ export class GameEngine {
     const humanPilot =
       remoteInputs.pilot?.input ??
       this.input.getPilotInput(this.config.seats.pilot, this.activeKeyboardRole === 'pilot');
+    if(humanPilot && !remoteInputs.pilot) this.touch?.blend(humanPilot,!!this.config.invertPitch);
     const pilotInput =
       humanPilot ??
       this.crewAI.computePilotInput(this.aircraft, this.entities.objectives, this.world, extractionReady, this.flight);
@@ -454,7 +479,13 @@ export class GameEngine {
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
       this.tasman.contacts.begin(this.flight.position,this.flight.quaternion);
-      this.flight.wheelBrake=this.parkingBrake || this.braking;
+      const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) ?? false;
+      if(ground && !this.touchGroundHeld){
+        if(!this.flight.engineRunning)this.flight.engineRunning=true;
+        else if(this.parkingBrake)this.parkingBrake=false;
+      }
+      this.touchGroundHeld=ground;
+      this.flight.wheelBrake=this.parkingBrake || this.braking || ground;
     }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
@@ -759,6 +790,7 @@ export class GameEngine {
       weather
     );
 
+    const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);
     this.entities.update(
       dt,
       this.simTime,
@@ -788,10 +820,15 @@ export class GameEngine {
         this.sound.playExplosion(true);
         this.coopCrew.onBanditSplash(enemy.kind);
       },
-      weather
+      weather,
+      shared ? {enemies:shared.enemies,hit:id=>multiplayer.sendGameEvent('wingHit',{id},multiplayer.room?.hostId)} : undefined
     );
 
-    if (this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
+    if(shared){
+      this.score=shared.mission.score;
+      this.enemiesDestroyed=shared.mission.enemiesDestroyed;
+      this.missionState=shared.mission.state;
+    } else if (this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
       this.missionState = 'victory';
       this.score += 1000;
       this.sound.playSuccessChime();
@@ -953,8 +990,12 @@ export class GameEngine {
         }
       : this.config.seats;
 
+    this.formation?.publish(this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities,{
+      state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
+    });
     this.onHudUpdate(
       {
+        allies:this.formation?.allies,
         airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
@@ -977,8 +1018,8 @@ export class GameEngine {
         activeKeyboardRole: this.activeKeyboardRole,
         seats: {
           ...hudSeats,
-          ...(multiplayer.room?.seats.gunner ? {gunner:{...hudSeats.gunner,label:'REMOTE'}} : {}),
-          ...(multiplayer.room?.seats.ops ? {ops:{...hudSeats.ops,label:'REMOTE'}} : {}),
+          ...(multiplayer.isHost && multiplayer.room?.seats.gunner ? {gunner:{...hudSeats.gunner,label:'REMOTE'}} : {}),
+          ...(multiplayer.isHost && multiplayer.room?.seats.ops ? {ops:{...hudSeats.ops,label:'REMOTE'}} : {}),
         },
         opsStatusText: statusBanner,
         opsActionProgress: this.opsActionProgress,

@@ -240,6 +240,7 @@ export class HudUI {
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
     if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
+    if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
     missionPill.classList.toggle('ready', snap.extractionReady);
 
     this.container.classList.toggle('rescue-run', !!snap.rescueRun);

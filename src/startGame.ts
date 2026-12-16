@@ -86,9 +86,8 @@ export function startGame(crew: CrewLink) {
         lobby.show(true);
       }
     },
-  });
+  },settings.graphics);
 
-  engine.setAdaptiveResolution(settings.resolution === "auto");
   hud.hide();
   lobby.show();
 
@@ -98,7 +97,7 @@ export function startGame(crew: CrewLink) {
     if(resumeAfterSettings)engine.setPaused(true);
   });
   window.addEventListener('settings-close',()=>{
-    engine.setAdaptiveResolution(settings.resolution === "auto");
+    engine.setGraphics(settings.graphics);
     if(resumeAfterSettings)engine.setPaused(false);
     resumeAfterSettings=false;
   });

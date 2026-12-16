@@ -1,0 +1,22 @@
+#touch-pilot{display:none}
+@media(pointer:coarse){
+  #touch-pilot {display:block;pointer-events:none;touch-action:none;user-select:none;-webkit-touch-callout:none}
+  #touch-power,#touch-stick {position:absolute;bottom:max(16px,env(safe-area-inset-bottom));pointer-events:auto;touch-action:none}
+  #touch-power {left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(2,54px);gap:5px}
+  #touch-power button,#touch-stick {color:white;background:#031c2d9c;border:1px solid #ceecffc4;box-shadow:0 2px 8px #02152744}
+  #touch-power button {border-radius:10px;font:700 21px system-ui;height:46px;touch-action:none}
+  #touch-power button:active {background:#a5670d}
+  #touch-power [data-input=ground]{grid-column:1/-1;font-size:13px;background:#664217e8}
+  #touch-stick {right:max(16px,env(safe-area-inset-right));width:116px;height:116px;border-radius:50%;background:linear-gradient(transparent 49%,#fff5 50%,transparent 51%),linear-gradient(90deg,transparent 49%,#fff5 50%,transparent 51%),#031c2d73}
+  #touch-stick i {position:absolute;pointer-events:none;inset:32.5%;border-radius:50%;background:#ffc260cb;border:2px solid ivory}
+  #hud-root .hud-bottom-left {bottom:6px;left:50%;transform:translateX(-50%);padding:6px 10px;zoom:.72}
+  #hud-root .hud-bottom-left :is(.seg-row,.flight-aero-strip),#hud-root .crew-card {display:none}
+  #hud-root #run-guide {bottom:61px;max-width:45vw;font-size:10px;left:50%}
+  #hud-root .flight-map:not(.expanded){top:32%;width:122px}
+}
+@media(pointer:coarse) and (max-width:560px){
+  #hud-root .hud-bottom-left {bottom:155px}
+  #hud-root #run-guide {bottom:215px;max-width:94vw}
+  #hud-root .hud-brand {top:65px}
+  #hud-root .hud-compass-wrap{display:none}
+}

@@ -1,0 +1,99 @@
+import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
+import type { EnemyUnit, MissionEntities } from '../entities/MissionEntities';
+
+/** Dogfight companions. Keep a horizon-relative formation even when the player rolls. */
+export class Escorts {
+  readonly ships;
+  private readonly lastLead: Vector3;
+  private readonly heading = new Vector3(0,0,-1);
+  private readonly velocity = new Vector3();
+  private readonly goal = new Vector3();
+  private readonly nose = new Vector3();
+  private readonly aim = new Vector3();
+  private readonly attitude = new Euler(0,0,0,'YXZ');
+  private readonly claimed = new Set<EnemyUnit>();
+
+  private readonly terrain: (x:number,z:number)=>number;
+
+  constructor(count: number, lead: Vector3, terrain: (x:number,z:number)=>number = () => 0) {
+    this.terrain = terrain;
+    this.lastLead = lead.clone();
+    this.ships = Array.from({length: count}, (_, i) => {
+      const rank = 1 + Math.floor(i / 2);
+      const offset = (i % 2 ? 1 : -1) * rank * 43;
+      const trail = 42 * rank;
+      const position = new Vector3(offset, 9 * rank, trail).add(lead);
+      position.y = Math.max(position.y, this.floor(position.x,position.z));
+      return { position, offset, trail, rank, quaternion: new Quaternion(),
+        yaw: 0, pitch: 0, bank: 0, speed: 52, cooldown: 0.6 + i * 0.25 };
+    });
+  }
+
+  private floor(x:number,z:number) {
+    return Math.max(22, this.terrain(x,z) + 14);
+  }
+
+  update(dt:number, lead:Vector3, rotation:Quaternion, entities:MissionEntities):void {
+    if (dt <= 0 || !this.ships.length) return;
+    const {heading,velocity,nose,goal,aim} = this;
+    velocity.subVectors(lead, this.lastLead).divideScalar(dt).clampLength(0,110);
+    this.lastLead.copy(lead);
+    nose.set(0,0,-1).applyQuaternion(rotation).setY(0);
+    if (nose.lengthSq() > 0.02) heading.copy(nose).normalize();
+    this.claimed.clear();
+    for (const ship of this.ships) {
+      const p = ship.position;
+      let target: EnemyUnit | undefined;
+      let best = Infinity;
+      if (p.distanceTo(lead) < 530) {
+        for (const e of entities.enemies) {
+          if (e.hp <= 0 || e.position.distanceToSquared(lead) > 460 ** 2) continue;
+          const score = p.distanceTo(e.position) + (this.claimed.has(e) ? 180 : 0);
+          if (score < best) { best = score; target = e; }
+        }
+      }
+      if (target) {
+        this.claimed.add(target);
+        goal.copy(target.position).addScaledVector(target.velocity, 0.7);
+        goal.y = Math.max(goal.y, 39);
+      } else {
+        goal.copy(lead).addScaledVector(heading, -ship.trail).addScaledVector(velocity, 1.25);
+        goal.x -= heading.z * ship.offset;
+        goal.z += heading.x * ship.offset;
+        goal.y += ship.rank * 9;
+      }
+      for (const other of this.ships) {
+        if (other === ship || p.distanceToSquared(other.position) >= 32 ** 2) continue;
+        goal.y += ship.offset > other.offset ? 28 : -28;
+      }
+      // Sample ahead of the actual path as well as the destination.
+      nose.set(0,0,-1).applyQuaternion(ship.quaternion);
+      const ahead = this.floor(p.x + nose.x * 75, p.z + nose.z * 75);
+      goal.y = Math.max(goal.y, this.floor(goal.x, goal.z), ahead);
+      goal.sub(p);
+      const desiredYaw = Math.atan2(-goal.x, -goal.z);
+      const error = desiredYaw - ship.yaw;
+      const turn = Math.atan2(Math.sin(error), Math.cos(error));
+      const pitch = Math.atan2(goal.y, Math.max(10, Math.hypot(goal.x,goal.z)));
+      ship.yaw += MathUtils.clamp(turn,-dt*1.08,dt*1.08);
+      ship.pitch = MathUtils.damp(ship.pitch, MathUtils.clamp(pitch,-0.6,0.75), 3,dt);
+      ship.bank = MathUtils.damp(ship.bank, MathUtils.clamp(turn*1.65,-1.04,1.04), 4,dt);
+      ship.quaternion.setFromEuler(this.attitude.set(ship.pitch,ship.yaw,ship.bank));
+      nose.set(0,0,-1).applyQuaternion(ship.quaternion);
+      const speed = target ? 65 : MathUtils.clamp(goal.length()/1.25,30,99);
+      ship.speed = MathUtils.damp(ship.speed, speed, 2,dt);
+      p.addScaledVector(nose,ship.speed*dt);
+      p.y = Math.max(p.y,this.floor(p.x,p.z));
+      ship.cooldown -= dt;
+      if (target && ship.cooldown <= 0) {
+        const distance = p.distanceTo(target.position);
+        if (distance > 245) continue;
+        aim.subVectors(target.position,p).addScaledVector(target.velocity,distance/270).normalize();
+        if (nose.dot(aim) > 0.84) {
+          entities.spawnPlayerProjectile(goal.copy(p).addScaledVector(nose,5),aim,270,6,0);
+          ship.cooldown = 0.7;
+        }
+      }
+    }
+  }
+}

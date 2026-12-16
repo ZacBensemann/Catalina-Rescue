@@ -1005,7 +1005,8 @@ export class MissionEntities {
     difficulty: Difficulty,
     onPlayerHit: (dmg: number) => void,
     onEnemyKilled: (enemy: EnemyUnit) => void,
-    weather?: WeatherState
+    weather?: WeatherState,
+    shared?: {enemies: import('../net/MultiplayerProtocol').EnemySnapshot[],hit:(id:string)=>void}
   ): void {
     const windX = weather ? weather.windX : 5.4;
     const windZ = weather ? weather.windZ : -2.4;
@@ -1076,6 +1077,16 @@ export class MissionEntities {
     const enemyDmg = difficulty === 'ace' ? 8 : difficulty === 'veteran' ? 6 : 4;
 
     // Damage from the mission director can also remove an aircraft.
+    if(shared) for(const enemy of this.enemies){
+      const snap=shared.enemies.find(e=>e.id===enemy.id);
+      if(!snap){enemy.hp=0;continue;}
+      enemy.velocity.copy(snap.pos).sub(enemy.position).multiplyScalar(1/Math.max(.001,dt)).clampLength(0,160);
+      enemy.position.copy(snap.pos);
+      enemy.yaw=snap.yaw;
+      enemy.hp=Math.max(.001,enemy.maxHp*snap.hpRatio);
+      enemy.mesh.position.copy(enemy.position);
+      enemy.mesh.rotation.set(0,enemy.yaw,0,'YXZ');
+    }
     for (let i=this.enemies.length-1;i>=0;i--) {
       const lost=this.enemies[i];
       if (lost.hp>0) continue;
@@ -1119,6 +1130,7 @@ export class MissionEntities {
       if (enemy.kind === 'fighter') {
         if (enemy.prop) enemy.prop.rotation.z += dt * 46;
 
+        if(shared) continue;
         const next = this.tactics.stepFighter(enemy, dt, time, playerPos, playerVel, difficulty, this.world.islands);
         enemy.yaw = next.yaw;
         enemy.pitch = next.pitch;
@@ -1232,7 +1244,8 @@ export class MissionEntities {
           const enemy = this.enemies[eIdx];
           const hitRadius = (enemy.kind === 'gunboat' ? 14.5 : 10.5) + p.splashRadius;
           if (p.position.distanceTo(enemy.position) < hitRadius) {
-            enemy.hp -= p.damage;
+            if(shared) shared.hit(enemy.id);
+            else enemy.hp -= p.damage;
             if (p.splashRadius > 0) {
               this.spawnFlakBurst(p.position, 1.15);
             } else {

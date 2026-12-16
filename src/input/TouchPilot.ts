@@ -1,0 +1,78 @@
+import './touch-pilot.css';
+import type {PilotInput} from '../types';
+
+/** Local axes only. No key emulation or dependency on the crew relay. */
+export class TouchPilot {
+  private stick=-1;
+  private pitch=0;
+  private roll=0;
+  private held=new Map<number,string>();
+  private knob: HTMLElement;
+  private action: HTMLButtonElement;
+  private pad=document.createElement('div');
+  constructor(){
+    this.pad.id='touch-pilot';
+    this.pad.innerHTML=`
+      <div id="touch-power">
+        <button data-input="reduce" aria-label="Reduce power">−</button>
+        <button data-input="add" aria-label="Add power">+</button>
+        <button data-input="left" aria-label="Left rudder">◀</button>
+        <button data-input="right" aria-label="Right rudder">▶</button>
+        <button data-input="ground" hidden></button>
+      </div>
+      <div id="touch-stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
+    document.querySelector('#hud-root')!.append(this.pad);
+    const stick=this.pad.querySelector<HTMLElement>('#touch-stick')!;
+    this.knob=stick.querySelector('i')!;
+    this.action=this.pad.querySelector<HTMLButtonElement>('[data-input=ground]')!;
+    const move=(e:PointerEvent)=>{
+      if(e.pointerId!==this.stick)return;
+      const box=stick.getBoundingClientRect(),r=box.width*.35;
+      const x=(e.clientX-box.left-box.width/2)/r,y=(e.clientY-box.top-box.height/2)/r;
+      const len=Math.max(1,Math.hypot(x,y));
+      this.roll=x/len;
+      this.pitch=y/len;
+      this.knob.style.transform='translate('+this.roll*100+'%,'+this.pitch*100+'%)';
+    };
+    this.pad.onpointerdown=e=>{
+      e.preventDefault();
+      const target=e.target as HTMLElement;
+      if(target===stick && this.stick===-1) {
+        this.stick=e.pointerId;
+        move(e);
+      } else if(target.dataset.input) this.held.set(e.pointerId,target.dataset.input);
+      else return;
+      target.setPointerCapture(e.pointerId);
+    };
+    this.pad.onpointermove=move;
+    this.pad.onlostpointercapture=this.pad.onpointercancel=this.pad.onpointerup=e=>{
+      if(this.stick===e.pointerId)this.center();
+      this.held.delete(e.pointerId);
+    };
+    window.addEventListener('blur',()=>this.reset());
+    document.addEventListener('visibilitychange',()=>this.reset());
+  }
+  private center(){
+    this.stick=-1;
+    this.roll=this.pitch=0;
+    this.knob.style.transform='';
+  }
+  reset(){this.held.clear();this.center();}
+  ground(running:boolean,parked:boolean,grounded:boolean){
+    const label=!running?'Start engine':parked?'Release brake':grounded?'Brake':'';
+    this.action.hidden=!label;
+    if(this.action.textContent!==label)this.action.textContent=label;
+    return this.has('ground');
+  }
+  private has(key:string){for(const value of this.held.values())if(value===key)return true;return false;}
+  blend(input:PilotInput,inverted:boolean){
+    if(this.stick>=0){
+      input.pitch=this.pitch*(inverted?-1:1);
+      input.roll=this.roll;
+    }
+    const yaw=Number(this.has('right'))-Number(this.has('left'));
+    if(yaw)input.yaw=yaw;
+    const power=Number(this.has('add'))-Number(this.has('reduce'));
+    if(power){input.useAbsoluteThrottle=false;input.throttleDelta=power;}
+  }
+}

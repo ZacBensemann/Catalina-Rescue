@@ -4,7 +4,7 @@ import { multiplayer as net } from '../net/MultiplayerClient';
 import { normalizeRoomCode } from '../net/MultiplayerProtocol';
 import type { HudSnapshot } from '../types';
 
-type Station = 'gunner' | 'ops';
+type Station = 'gunner' | 'ops' | 'wingman';
 
 export class CrewLink {
   private panel = document.createElement('dialog');
@@ -16,6 +16,7 @@ export class CrewLink {
   private savedSeat?: Station;
   private busy = false;
   private invitation = '';
+  private controllerOnly = new URLSearchParams(location.search).get('crew') === '1';
   private hostTab?: Window;
   private aim = { aimX: 0, aimY: 0 };
   private held = new Map<number, string>();
@@ -39,14 +40,20 @@ export class CrewLink {
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
         <p><span id="link-roster"></span> <small id="link-latency"></small></p>
+        <p id="link-sortie"></p>
         <div id="link-host-help">
-          <p>Fly in this tab and keep it open. Crew can scan on the same Wi-Fi at any time.</p>
+          <p>Keep this tab open. Phones scan below. Other pilots enter the room code on their computer and select Wingman.</p>
           <img hidden id="link-qr" alt="Scan to join the crew">
           <select hidden id="link-address" aria-label="Wi-Fi address"></select>
           <p id="link-url"></p><button id="link-back">Choose flight</button>
         </div>
         <div id="link-remote">
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
+          <button data-station="wingman">Wingman · Fly your own aircraft</button>
+          <section id="link-wingman" hidden>
+            <p>Your aircraft stays linked when you close this panel. Select the same Dogfight or Free Flight sortie as the lead pilot.</p>
+            <button id="link-dispatch">Choose matching flight</button>
+          </section>
           <p id="link-instruments">Waiting for the pilot</p>
           <div id="link-objective" aria-live="polite"></div>
           <section id="link-navigation" hidden>
@@ -66,10 +73,11 @@ export class CrewLink {
       </section>`;
     document.body.append(this.toggle, this.panel);
     this.toggle.onclick = () => this.open();
-    this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
+    this.field('[data-station="wingman"]').hidden = this.controllerOnly;
+    this.field('#link-dispatch').onclick = this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
     this.panel.onclose = () => {
       this.release();
-      if (net.inRoom && !net.isHost) net.leaveRoom();
+      if (net.inRoom && !net.isHost && net.mySeat !== 'wingman') net.leaveRoom();
       this.render();
     };
     this.panel.onkeydown = event => event.stopPropagation();
@@ -117,6 +125,7 @@ export class CrewLink {
     net.on('gameEvent', msg => {
       if (msg.kind !== 'instruments' || !net.inRoom || msg.from !== net.room?.hostId || !msg.data) return;
       this.received = performance.now();
+      this.field('#link-sortie').textContent = 'Lead flight · ' + String(msg.data.sortie ?? 'Waiting');
       const navigation=msg.data.navigation===true;
       this.field('#link-navigation').hidden=!navigation;
       this.field('#link-remote').classList.toggle('navigating',navigation);
@@ -231,7 +240,7 @@ export class CrewLink {
         net.leaveRoom();
         return;
       }
-      if (!host && seat && !room.seats[seat]) await net.claimSeat(seat);
+      if (!host && seat && (seat === 'wingman' || !room.seats[seat])) await net.claimSeat(seat);
       this.render();
     } finally {
       this.busy = false;
@@ -247,6 +256,9 @@ export class CrewLink {
     this.status('');
     if (!room) {
       this.invitation = '';
+      this.field('#link-sortie').textContent = '';
+      this.field('#link-navigation').hidden = true;
+      this.field('#link-remote').classList.remove('navigating');
       this.received = 0;
       this.field('#link-instruments').textContent = 'Waiting for the pilot';
       this.field('#link-objective').textContent = '';
@@ -256,16 +268,21 @@ export class CrewLink {
     if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
     this.field('#link-host-help').hidden = !net.isHost;
     this.field('#link-remote').hidden = net.isHost;
-    this.field('#link-roster').textContent = ['Pilot', room.seats.gunner && 'Gunner', room.seats.ops && 'Operations'].filter(Boolean).join('  ·  ');
-    for (const role of ['gunner', 'ops'] as const) {
+    const count = room.players.filter(p => p.seat === 'wingman').length;
+    this.field('#link-roster').textContent = ['Pilot', room.seats.gunner && 'Gunner', room.seats.ops && 'Operations',
+      count && (count === 1 ? '1 wingman' : count + ' wingmen')].filter(Boolean).join('  ·  ');
+    this.field('#link-remote').classList.toggle('wingman', net.mySeat === 'wingman');
+    for (const role of ['gunner', 'ops', 'wingman'] as const) {
       const current = net.mySeat === role;
       const button = this.field<HTMLButtonElement>('[data-station="' + role + '"]');
-      button.disabled = !!room.seats[role] && !current;
+      button.disabled = role !== 'wingman' && !!room.seats[role] && !current;
       button.setAttribute('aria-pressed', String(current));
       this.field('#link-' + role).hidden = !current;
       if (current) this.savedSeat = role;
     }
-    if (!net.isHost && net.mySeat === 'none') this.status('Both seats are occupied. Wait for a seat to open.');
+    if (!net.isHost && net.mySeat === 'none') this.status(this.controllerOnly
+      ? 'Both seats are occupied. Wait for a seat to open.'
+      : 'Both crew seats are occupied. Select Wingman to fly alongside the pilot.');
   }
 
   private bindTouches() {
@@ -307,7 +324,7 @@ export class CrewLink {
   }
 
   private stream() {
-    if (!net.inRoom || net.isHost) return;
+    if (!net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
     net.sendRemoteInput({
       gunner: { ...this.aim, fire: keys.includes('fire'), altFire: false },
@@ -326,6 +343,10 @@ export class CrewLink {
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
-    net.sendGameEvent('instruments', { flight, goal, navigation:!!snap.airfield });
+    const sortie = snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+      : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Lagoon Circuit'
+      : snap.rescueRun ? 'Rescue' : 'Custom Mission';
+    this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
+    net.sendGameEvent('instruments', { flight, goal, sortie, navigation:!!snap.airfield });
   }
 }

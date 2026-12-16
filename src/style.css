@@ -1138,3 +1138,5 @@ select {
 #nz-options select{margin-top:5px;color:white;background:#0c2431;border:1px solid #829aa6;width:100%;padding:9px 4px}
 #nz-options span{grid-column:1/-1;color:#d0dfe5;font:11px system-ui}
 @media(max-height:800px){.dispatch{padding-top:65px}.dispatch h1{font-size:clamp(42px,10vh,76px)}.dispatch p{margin:6px 0 12px}.dispatch small{margin-top:12px}}
+#escort-options:not([hidden]){margin:0 0 14px;color:#ffcf85;font-size:13px}
+#escort-count{background:#0c2431;color:white;padding:7px;border:1px solid #829aa6;border-radius:5px;margin-left:12px}

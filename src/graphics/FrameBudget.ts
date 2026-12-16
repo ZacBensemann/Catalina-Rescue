@@ -39,7 +39,7 @@ export class FrameBudget {
     this.elapsed = this.count = 0;
     this.stable = fps >= 58 ? this.stable + 1 : 0;
     if (fps < 51) {
-      const floor = Math.min(this.ceiling, 0.75);
+      const floor = this.ceiling < 1 ? Math.max(this.ceiling * .7, Math.min(this.ceiling,.55)) : .75;
       return this.change(Math.max(floor, this.ratio - (fps < 36 ? 0.25 : 0.125)));
     }
     if (this.stable >= 8) return this.change(Math.min(this.ceiling, this.ratio + 0.125));

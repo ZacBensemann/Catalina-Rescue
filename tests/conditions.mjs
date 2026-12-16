@@ -94,3 +94,37 @@ test('Airport buildings leave open space between rotated roofs', () => {
   assert.equal(scene.check(p,q,'cessna'),'');
   assert.equal(scene.check(new Vector3(0,3,3).applyQuaternion(q),q,'cessna'),'roof');
 });
+
+import { Escorts } from '../src/game/Escorts.ts';
+
+test('Escorts hold loose formation through lead rolls and climb over scenery', () => {
+  const lead = new Vector3(0, 34, 0), q = new Quaternion(), axis = new Vector3(0,0,1);
+  const terrain = (x,z) => z < -120 && z > -300 ? 70 : 0;
+  const group = new Escorts(2,lead,terrain);
+  for (let i=0;i<960;i++) {
+    lead.z -= 52 / 60;
+    group.update(1/60,lead,q.setFromAxisAngle(axis,i/40),{enemies:[]});
+    for (const ship of group.ships) {
+      assert.ok(ship.position.y >= terrain(ship.position.x,ship.position.z) + 14);
+      assert.ok(Math.abs(ship.quaternion.length()-1) < 1e-6);
+    }
+  }
+  for (const ship of group.ships) {
+    assert.ok(Math.abs(ship.position.z - lead.z - 42) < 5);
+    assert.ok(Math.abs(Math.abs(ship.position.x) - 43) < 5);
+  }
+});
+
+test('Escorts contribute game projectiles and stop when a target disappears', () => {
+  const lead = new Vector3(0,80,0), q = new Quaternion();
+  const group = new Escorts(2,lead);
+  const enemies = [-43,43].map(x=>({position:new Vector3(x,78,-150),velocity:new Vector3(),hp:10}));
+  const effects = [];
+  const entities = { enemies, spawnPlayerProjectile(p,v){effects.push([p.clone(),v.clone()]);} };
+  for (let i=0;i<60;i++) group.update(1/60,lead,q,entities);
+  assert.equal(effects.length,2);
+  assert.ok(effects.every(([p,v])=>Math.abs(v.length()-1)<1e-6 && p.y>0));
+  for (const enemy of enemies) enemy.hp=0;
+  for (let i=0;i<180;i++) group.update(1/60,lead,q,entities);
+  assert.equal(effects.length,2);
+});
