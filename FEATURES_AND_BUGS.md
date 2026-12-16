@@ -2,7 +2,7 @@
 
 > ## MANDATORY AGENT ORCHESTRATION RULE (READ FIRST — ASTRA / NEON / ALL AGENTS)
 >
-> This file and [`CHANGELOG.md`](./CHANGELOG.md) are the **central handoff ledger** enabling seamless multi-agent orchestration across platforms (so **Astra** can pick up where **Neon** left off, and **Neon** can pick up where **Astra** left off).
+> This file, [`CHANGELOG.md`](./CHANGELOG.md), and [`GAME_DESIGN.md`](./GAME_DESIGN.md) are the **central handoff & design ledger** enabling seamless multi-agent orchestration across platforms (so **Astra** can pick up where **Neon** left off, and **Neon** can pick up where **Astra** left off).
 >
 > **Whenever you implement ANY feature or fix ANY bug from this list, you MUST:**
 > 1. **Cross it off in this file (`FEATURES_AND_BUGS.md`)**: change `- [ ]` to `- [x]` and wrap the item in strikethrough (`~~...~~`) with the date, agent name, and commit hash.

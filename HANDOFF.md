@@ -2,7 +2,7 @@
 
 **Last Updated:** 2026-12-17 · **Last Agent:** Neon · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
-> **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md).
+> **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), tick off any shipped visual/audio/feel/physics/performance prompts in [`GAME_DESIGN.md`](./GAME_DESIGN.md), and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md).
 
 ---
 

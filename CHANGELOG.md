@@ -2,18 +2,27 @@
 
 > ## MANDATORY AGENT HANDOFF PROTOCOL (ASTRA / NEON / ALL AGENTS)
 >
-> This is the **single source of truth** for completed work across all agents and platforms (**Astra**, **Neon**, and human contributors).
+> This is the **single source of truth** for completed work across all agents and platforms (**Astra**, **Neon**, **Claude**, **Codex**, **Gemini**, and human contributors).
 >
 > **Rules for every agent before committing & pushing:**
-> 1. **Read this file and [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) first** to understand what the previous agent completed and what is next.
+> 1. **Read this file, [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), [`GAME_DESIGN.md`](./GAME_DESIGN.md), and [`AGENTS.md`](./AGENTS.md) first** to understand what the previous agent completed, design techniques to apply, and what is next.
 > 2. **Every time you implement a feature or fix a bug:**
 >    - **Tick it off and cross it out** (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md).
+>    - **Tick off and cross out implemented visual, audio, animation, physics, game-feel, world-building, or performance items** in [`GAME_DESIGN.md`](./GAME_DESIGN.md) (`- [x] ~~Item~~ *(Implemented YYYY-MM-DD by <Agent/Provider> — `<short-commit>`: brief note)*`), and cross-reference major design upgrades here.
 >    - **Append a dated entry below** listing the agent name, commit hash (or PR), summary of changes, and verification results (`npm test` / `npm run build`).
-> 3. **Never leave completed items unticked** in `FEATURES_AND_BUGS.md`, and never duplicate work already checked off here.
+> 3. **Never leave completed items unticked** in `FEATURES_AND_BUGS.md` or `GAME_DESIGN.md`, and never duplicate work already checked off here.
 
 ---
 
 ## 2026-12-17
+
+### Game Design Prompt Checklist (`GAME_DESIGN.md`) & Multi-Agent Discovery Wiring
+- **Agent:** Neon
+- **Changes:**
+  - Installed the full 17-category, 345-item [`GAME_DESIGN.md`](./GAME_DESIGN.md) visual, audio, animation, VFX/physics, game-feel, world-building, and performance prompt checklist (with 28 already-implemented core rendering, weather, ocean, flight-physics, camera-feel, and procedural-audio items ticked off against commits `8dccca0`, `3f601e4`, and `0102942`).
+  - Added [`CLAUDE.md`](./CLAUDE.md) and wired [`GAME_DESIGN.md`](./GAME_DESIGN.md) discovery into [`AGENTS.md`](./AGENTS.md), [`CHANGELOG.md`](./CHANGELOG.md), [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), [`HANDOFF.md`](./HANDOFF.md), and [`README.md`](./README.md).
+- **Files:** `GAME_DESIGN.md`, `CLAUDE.md`, `AGENTS.md`, `CHANGELOG.md`, `FEATURES_AND_BUGS.md`, `HANDOFF.md`, `README.md`.
+- **Verification:** Verified `GAME_DESIGN.md` contains all 17 categories (18 `##` headings), 345 checklist items (28 implemented ticked), and 0 remaining template placeholders.
 
 ### Backlog & Handoff Ledger Update
 - **Agent:** Neon

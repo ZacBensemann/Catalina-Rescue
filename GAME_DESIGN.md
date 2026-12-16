@@ -1,0 +1,423 @@
+# Game Design Prompt Checklist — MAYDAY: PACIFIC (`Catalina-Rescue`)
+
+> ## MANDATORY MULTI-AGENT DESIGN PROMPT REFERENCE (ALL PROVIDERS)
+>
+> Every agent across **Neon**, **Astra**, **Claude**, **Codex**, **Gemini**, and
+> human contributors MUST read this file alongside [`AGENTS.md`](./AGENTS.md)
+> and [`CHANGELOG.md`](./CHANGELOG.md) before designing or upgrading rendering,
+> materials, lighting, audio, animation, VFX/physics, game feel, world-building,
+> or performance systems.
+>
+> **How to track prompts (NEVER delete items):**
+> - **Open / Candidate:** `- [ ] Item`
+> - **Implemented:** `- [x] ~~Item~~ *(Implemented YYYY-MM-DD by <Agent/Provider> — `<short-commit>`: brief note)*`
+> - **Deferred / Inapplicable:** `- [ ] Item *(N/A — brief reason)*`
+
+---
+
+## Target Platform & Rendering Profile
+
+| Field | Value |
+| :--- | :--- |
+| **Target Engine / Renderer** | Browser Three.js WebGL2 (WebGPU upgrade planned) |
+| **Target Frame Rate** | 60–120 FPS desktop browser |
+| **Art Direction** | WWII Pacific Maritime & Tasman Bay Stylized-Realistic PBR |
+| **Last Reviewed By / Date** | Neon (2026-12-17) |
+
+---
+
+## Lighting
+
+- [ ] Global Illumination (GI)
+- [ ] Real-time GI
+- [ ] Baked GI
+- [ ] Lightmaps
+- [ ] Light Probes
+- [ ] Irradiance Volumes
+- [ ] DDGI (Dynamic Diffuse Global Illumination)
+- [ ] Radiance Cache
+- [ ] Surfel GI
+- [ ] Voxel GI (VXGI)
+- [ ] Screen-Space GI (SSGI)
+- [ ] Lumen-style Hybrid GI
+- [ ] Multi-Bounce Indirect Light
+- [ ] Color Bleeding
+- [ ] Sky Light
+- [ ] Skylight Occlusion
+- [ ] Bent Normals
+- [ ] Spherical Harmonics (SH) Lighting
+- [x] ~~Image-Based Lighting (IBL)~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: PMREM environment map in GameEngine.ts)*
+- [ ] HDRI Environment Lighting
+- [ ] Physical Sun & Sky
+- [x] ~~Directional Light~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: Pacific sun light in PacificWorld.ts)*
+- [ ] Point / Spot / Rect / Area Lights
+- [ ] LTC Area Lights
+- [ ] IES Light Profiles
+- [ ] Light Functions / Gobos / Cookies
+- [ ] Emissive Lighting
+- [ ] Practical Lights
+- [ ] Motivated Lighting
+- [ ] Three-Point Lighting
+- [ ] Rim Light
+- [ ] Bounce Card / Fill Light
+- [ ] Light Portals
+- [ ] Clustered Forward / Deferred Lighting
+- [ ] Tiled Lighting
+- [ ] Many-Light Sampling
+- [ ] ReSTIR
+- [ ] MegaLights-style Stochastic Lighting
+- [ ] Light Leaking Prevention
+- [ ] Physically Based Light Units (Lux, Lumens, Candela)
+- [ ] Kelvin Color Temperature
+- [x] ~~Time-of-Day Lighting~~ *(Implemented 2026-12-16 by Human / Astra — `0102942`: live hour-of-day sun/sky lighting in WeatherSystem.ts / PacificWorld.ts)*
+
+## Shadows & Occlusion
+
+- [x] ~~Shadow Maps~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: Three.js shadow maps enabled in GameEngine.ts)*
+- [ ] Cascaded Shadow Maps (CSM)
+- [ ] Cascade Blending
+- [ ] Virtual Shadow Maps
+- [x] ~~PCF Soft Shadows~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: THREE.PCFSoftShadowMap in GameEngine.ts)*
+- [ ] PCSS (Percentage-Closer Soft Shadows)
+- [ ] Contact Shadows
+- [ ] Screen-Space Shadows
+- [ ] Distance Field Shadows
+- [ ] Capsule Shadows
+- [ ] Ray-Traced Shadows
+- [ ] Cloud Shadows
+- [ ] Shadow Bias / Slope Bias
+- [ ] Ambient Occlusion (AO)
+- [ ] SSAO
+- [ ] HBAO+
+- [ ] GTAO
+- [ ] Ray-Traced AO (RTAO)
+- [ ] Distance Field AO
+- [ ] Baked AO
+- [ ] Specular Occlusion
+- [ ] Micro-Shadowing
+- [ ] Horizon-Based Occlusion
+
+## Reflections
+
+- [ ] Screen-Space Reflections (SSR)
+- [ ] Hi-Z SSR
+- [ ] Reflection Probes
+- [ ] Reflection Captures
+- [ ] Box-Projected / Parallax-Corrected Cubemaps
+- [ ] Planar Reflections
+- [ ] Ray-Traced Reflections
+- [ ] Hybrid Reflections (SSR + RT Fallback)
+- [ ] Stochastic SSR
+- [ ] Glossy Reflections
+- [ ] Fresnel
+- [ ] Specular Highlights
+- [ ] Specular Anti-Aliasing
+
+## Ray Tracing & Path Tracing
+
+- [ ] Hardware Ray Tracing
+- [ ] Ray Queries / Inline Ray Tracing
+- [ ] BVH (Bounding Volume Hierarchy)
+- [ ] TLAS / BLAS
+- [ ] RT Global Illumination (RTGI)
+- [ ] RT Reflections
+- [ ] RT Shadows
+- [ ] RT Translucency
+- [ ] RT Caustics
+- [ ] Path Tracing
+- [ ] Denoising
+- [ ] SVGF / Temporal Denoiser
+- [ ] NRD-style Denoising
+- [ ] Importance Sampling
+- [ ] Blue Noise Sampling
+
+## Materials & Surfaces
+
+- [x] ~~PBR (Physically Based Rendering)~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: 2048px weathered PBR Catalina & aircraft materials)*
+- [x] ~~Metallic / Roughness Workflow~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: PBR metalness/roughness textures in CatalinaTextures.ts)*
+- [ ] Albedo / Base Color
+- [ ] Normal Maps
+- [ ] Detail Normal Maps
+- [ ] Roughness Maps
+- [ ] Height Maps
+- [ ] Parallax Occlusion Mapping (POM)
+- [ ] Displacement
+- [ ] Tessellation
+- [ ] Micro-Displacement
+- [ ] Triplanar Mapping
+- [ ] Layered Materials
+- [ ] Material Blending
+- [ ] Vertex Color Blending
+- [ ] Height-Based Blending
+- [ ] Clear Coat
+- [ ] Anisotropy
+- [ ] Sheen
+- [ ] Thin-Film Iridescence
+- [ ] Subsurface Scattering (SSS)
+- [ ] Screen-Space Subsurface Scattering
+- [ ] Translucency
+- [ ] Two-Sided Foliage Shading
+- [ ] Transmission
+- [ ] Multi-Scatter Energy Compensation
+- [ ] GGX / Microfacet BRDF
+- [ ] Detail Textures
+- [ ] Texture Atlases
+- [ ] Trim Sheets
+- [ ] Tileable Textures
+- [ ] Texture Bombing / Anti-Tiling
+- [ ] Stochastic Texturing
+- [ ] Decals
+- [ ] Deferred Decals
+- [ ] Mesh Decals
+- [ ] Wear & Tear / Edge Wear
+- [x] ~~Weathering~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: weathered riveted hull/panel textures in CatalinaTextures.ts)*
+- [ ] Grime / Dirt Masks
+- [ ] Curvature Maps
+- [ ] Wetness / Rain Puddles
+- [ ] Snow Accumulation
+- [ ] Moss / Age Layers
+- [x] ~~Procedural Materials~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: procedural PBR canvas & ocean/sky shaders)*
+
+## Geometry & Detail
+
+- [ ] Level of Detail (LOD)
+- [ ] HLOD (Hierarchical LOD)
+- [ ] Virtual Geometry (Nanite-style)
+- [ ] Meshlets / Cluster Culling
+- [ ] GPU-Driven Rendering
+- [ ] Indirect Draw
+- [x] ~~Instancing~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: instanced foliage/world props in PacificWorld.ts)*
+- [ ] Hierarchical Instanced Meshes
+- [ ] Impostors
+- [ ] Octahedral Impostors
+- [ ] Billboards
+- [ ] Mesh Simplification
+- [ ] Bevel / Chamfer Edges
+- [ ] Weighted Normals
+- [ ] Smoothing Groups
+- [ ] Silhouette Detail
+- [ ] Kitbashing
+- [ ] Modular Assets
+- [ ] Frustum Culling
+- [ ] Occlusion Culling
+- [ ] Hi-Z Occlusion
+- [ ] Distance Culling
+- [ ] Streaming
+- [ ] Virtual Texturing
+- [ ] Runtime Virtual Texturing
+- [ ] Mipmapping
+- [ ] Texture Streaming
+
+## Atmosphere & Sky
+
+- [ ] Physical Sky Atmosphere
+- [ ] Rayleigh Scattering
+- [ ] Mie Scattering
+- [ ] Aerial Perspective
+- [ ] Height Fog
+- [ ] Exponential Height Fog
+- [ ] Volumetric Fog
+- [ ] Froxel Fog
+- [x] ~~God Rays / Light Shafts~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: golden-hour volumetric sky & god-rays in PacificWorld.ts)*
+- [ ] Crepuscular Rays
+- [ ] Volumetric Clouds
+- [ ] Cloud Shadows
+- [x] ~~Sky Dome~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: procedural sky dome in PacificWorld.ts)*
+- [ ] Star Field / Night Sky
+- [ ] Moonlight
+- [x] ~~Weather System~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: dynamic Pacific weather + 0102942 live weather controls in WeatherSystem.ts)*
+- [x] ~~Rain / Snow Particles~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: tropical squall rain particles in PacificWorld.ts)*
+- [x] ~~Wind System~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: directional wind & gusts in WeatherSystem.ts)*
+- [ ] Dust / Haze
+- [ ] Heat Shimmer
+
+## Water
+
+- [ ] FFT Ocean
+- [x] ~~Gerstner Waves~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: 6-wave directional ocean swells in PacificWorld.ts)*
+- [ ] Water Caustics
+- [ ] Underwater Fog
+- [ ] Refraction
+- [x] ~~Foam~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: shoreline surf & ocean wave foam in PacificWorld.ts)*
+- [ ] Shoreline Waves
+- [ ] Flow Maps
+- [x] ~~Depth-Based Water Color~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: shallow turquoise island lagoons vs deep Pacific in PacificWorld.ts)*
+- [ ] Water Reflections
+- [ ] Wet Surfaces
+- [ ] Ripples
+
+## Foliage & Nature
+
+- [ ] Foliage Wind Animation
+- [ ] Vertex Wind
+- [ ] Pivot Painter
+- [ ] Grass Instancing
+- [ ] Grass Interaction
+- [ ] Tree Impostors
+- [ ] Foliage Translucency
+- [ ] Leaf Backlighting
+- [ ] Alpha-to-Coverage
+- [ ] Dithered LOD Transition
+- [ ] Procedural Scattering
+- [ ] Biome Rules
+- [ ] Ground Cover
+- [ ] Rocks & Debris Scattering
+- [ ] Terrain Blending
+- [ ] Landscape Layers
+
+## Post-Processing & Camera
+
+- [ ] HDR Rendering
+- [x] ~~Tone Mapping~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: renderer tone mapping in GameEngine.ts)*
+- [x] ~~ACES~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: THREE.ACESFilmicToneMapping in GameEngine.ts)*
+- [ ] Filmic Tone Curve
+- [ ] AgX
+- [ ] Color Grading
+- [ ] LUTs
+- [ ] Auto-Exposure / Eye Adaptation
+- [ ] EV100 Exposure
+- [ ] Local Exposure
+- [ ] Bloom
+- [ ] Lens Flare
+- [ ] Anamorphic Flare
+- [ ] Depth of Field (DoF)
+- [ ] Bokeh
+- [ ] Motion Blur
+- [ ] Per-Object Motion Blur
+- [ ] Chromatic Aberration
+- [ ] Vignette
+- [ ] Film Grain
+- [ ] Lens Distortion
+- [ ] Sharpening
+- [ ] Physical Camera (Aperture, Shutter, ISO)
+- [ ] Cine Camera
+- [ ] Focal Length / Sensor Size
+- [x] ~~Camera Shake~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: trauma/recoil/touchdown/stall buffet camera shake in CameraRig.ts)*
+- [ ] White Balance
+
+## Anti-Aliasing & Upscaling
+
+- [ ] TAA (Temporal Anti-Aliasing)
+- [ ] TSR (Temporal Super Resolution)
+- [ ] DLSS
+- [ ] FSR
+- [ ] XeSS
+- [ ] MSAA
+- [ ] FXAA
+- [ ] SMAA
+- [ ] Temporal Reprojection
+- [ ] Jitter
+- [ ] Motion Vectors
+- [ ] Dynamic Resolution
+- [ ] Frame Generation
+
+## Animation & Characters
+
+- [ ] Skeletal Animation
+- [ ] Control Rig
+- [ ] IK (Inverse Kinematics)
+- [ ] Full-Body IK
+- [ ] Foot IK / Foot Placement
+- [ ] Motion Matching
+- [ ] Animation Blending
+- [ ] Blend Spaces
+- [ ] State Machines
+- [ ] Root Motion
+- [ ] Motion Warping
+- [ ] Procedural Animation
+- [ ] Additive Animation
+- [ ] Ragdoll
+- [ ] Physical Animation
+- [ ] Cloth Simulation
+- [ ] Hair / Groom
+- [ ] Strand Hair
+- [ ] Facial Animation
+- [ ] Blend Shapes / Morph Targets
+- [ ] Eye Shading
+- [ ] Skin Shading
+- [ ] Secondary Motion
+- [ ] Retargeting
+
+## VFX & Physics
+
+- [x] ~~Particle Systems~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: flare smoke, spray, flak & explosion particles in MissionEntities.ts)*
+- [ ] GPU Particles
+- [ ] Niagara-style VFX
+- [ ] Flipbook Textures
+- [ ] Soft Particles
+- [ ] Fluid Simulation
+- [ ] Smoke / Fire Simulation
+- [ ] Destruction
+- [ ] Fracture
+- [ ] Rigid Body Physics
+- [x] ~~Vehicle Physics~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: 6-DOF quaternion flight dynamics & flying-boat hydrodynamics in FlightDynamics.ts)*
+- [ ] Soft Body
+- [ ] Debris
+- [ ] Impact Effects
+- [ ] Screen-Space Effects
+
+## Game Feel
+
+- [ ] Hit Stop
+- [x] ~~Screen Shake~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: trauma-based screen shake & recoil kick in CameraRig.ts)*
+- [x] ~~Camera Lag / Smoothing~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: spring-damped chase camera & mode transition blending in CameraRig.ts)*
+- [ ] Camera Look-Ahead
+- [ ] Coyote Time
+- [ ] Input Buffering
+- [ ] Animation Canceling
+- [ ] Juice
+- [ ] Haptics / Rumble
+- [x] ~~Responsive Controls~~ *(Implemented 2026-12-16 by Neon — `3f601e4`: IL-2 expo curves + plug-and-play USB joystick/keyboard hybrid in InputManager.ts)*
+- [ ] Easing Curves
+- [ ] Squash & Stretch
+- [ ] Anticipation
+- [ ] Follow-Through
+
+## Audio
+
+- [ ] Spatial Audio
+- [ ] HRTF
+- [ ] Occlusion / Obstruction
+- [ ] Reverb Zones
+- [ ] Convolution Reverb
+- [ ] Ambisonics
+- [x] ~~Procedural Audio~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: procedural Web Audio engine/gun/explosion/chime synth in SoundEngine.ts)*
+- [ ] Adaptive Music
+- [ ] Dynamic Mixing
+- [ ] Footstep Surface Detection
+- [ ] Doppler Effect
+- [x] ~~Ambient Soundscapes~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: continuous engine, water, rain & stall buffet audio in SoundEngine.ts)*
+
+## World Building
+
+- [ ] World Partition / Streaming
+- [ ] Open World Streaming
+- [ ] Procedural Content Generation (PCG)
+- [ ] Data Layers
+- [ ] Level Instances
+- [ ] Landscape Sculpting
+- [ ] Spline Tools
+- [ ] Road Generation
+- [ ] Set Dressing
+- [ ] Environmental Storytelling
+- [ ] Composition
+- [ ] Leading Lines
+- [ ] Value Hierarchy
+- [ ] Color Scripting
+- [ ] Silhouette Readability
+- [ ] Scale Reference
+- [ ] Clutter / Props
+
+## Performance
+
+- [ ] Frame Budget
+- [ ] GPU Profiling
+- [ ] Draw Call Batching
+- [ ] Async Compute
+- [ ] Shader Caching
+- [ ] PSO Precaching
+- [ ] Variable Rate Shading
+- [ ] Overdraw Reduction
+- [ ] Memory Streaming
+- [ ] Bindless Rendering
+- [ ] Render Graph
