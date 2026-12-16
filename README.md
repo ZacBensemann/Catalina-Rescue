@@ -18,6 +18,10 @@ Join the same room in a second full browser with the four-character code. Select
 
 ### Rendering and touch
 
+Choose **Settings → Pilot** or the in-flight gear. Automatic uses a detected gamepad or touch on phones. Select Touch, Xbox / gamepad or Keyboard to override. Choose level chase, banking chase or cockpit and apply to save. Touch Flaps cycles through retracted, half and full.
+
+Pair a compatible Xbox controller to the device running the browser. Focus the game and press a button. Check for the connected indicator in Settings. Browser access may require HTTPS or localhost. Left stick controls pitch and roll, right stick horizontal controls rudder, RT increases power and LT reduces it. Y cycles cameras, A handles engine start and brakes, B toggles assistance, D-pad left/right changes flaps and up/down changes trim.
+
 Open **Settings → Rendering** in the lobby or press **O** during flight. Mobile caps 3D resolution at 85% of CSS size and disables dynamic shadows and post-processing. Balanced keeps shadows and color grading. High detail includes bloom. Custom lets you change each setting. Adaptive targets 60 fps while Fixed keeps the chosen resolution up to the screen's pixel ratio. The controller-only phone page skips 3D entirely. Relay milliseconds indicate round-trip time to the server.
 
 On a touch screen, drag the right stick sideways to bank or down to pull up. Hold **+** or **−** for power and use the left and right arrows for rudder. The runway action changes between engine start, parking brake release and braking. Landscape is recommended.

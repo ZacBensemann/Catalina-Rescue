@@ -267,6 +267,8 @@
 
 ## Post-Processing & Camera
 
+- [x] ~~Portrait flight framing~~ *(Implemented 2026-12-17 by Codex — `95dd916`: extend external camera boom and widen cockpit field of view on narrow screens)*
+
 - [ ] HDR Rendering
 - [x] ~~Tone Mapping~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: renderer tone mapping in GameEngine.ts)*
 - [x] ~~ACES~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: THREE.ACESFilmicToneMapping in GameEngine.ts)*
@@ -359,6 +361,8 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Automatic controller handoff~~ *(Implemented 2026-12-17 by Codex — `95dd916`: standard gamepad selection with manual overrides and touch fallback)*
 
 - [x] ~~Cooperative formation flight~~ *(Implemented 2026-12-17 by Codex — `12bf9c2`: interpolated aircraft, cyan chart markers and shared encounter state)*
 

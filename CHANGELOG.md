@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `95dd916` · Controller detection and portrait views
+
+- Saved pilot and camera choices, automatic Xbox input, live settings, disconnection fallback, crew gamepad support and mobile flap control. Portrait cameras and HUD now preserve wing clearance and readable instrumentation. See [Game design](GAME_DESIGN.md).
+- Changed src/game/GameEngine.ts, graphics/CameraRig.ts, input/{Devices,InputManager,TouchPilot,touch-pilot.css}, startGame.ts, types.ts, ui/{CrewLink,FlightSettings,HudUI,LobbyUI,flight-settings.css} and tests/controls.py.
+- 65 Node tests and production build passed. Edge controls.py passed with a simulated standard Xbox pad, including camera persistence, trigger input, touch fallback and portrait overlap assertions. mobile.py and lan.py passed during integration. Physical Bluetooth testing remains open.
+
 ### Codex · `12bf9c2` · Mobile rendering and mixed crews
 
 - Touch devices default to Mobile. Choose a render scale, shadows and effects independently. The adaptive frame budget affects the scene while the HUD retains CSS resolution. A two-thumb interface supports piloting. Phone controllers skip the 3D module and formation traffic.

@@ -52,6 +52,10 @@
 
 ## Flight and environment verification
 
+- [x] ~~Automatic Xbox pilot selection, live controller hints and manual input overrides~~ *(Completed 2026-12-17 by Codex — `95dd916`)*
+- [x] ~~Mobile flaps, saved views, in-flight settings and portrait framing~~ *(Completed 2026-12-17 by Codex — `95dd916`)*
+- [ ] Confirm physical Xbox pairing and reconnect on Android, iOS and Windows, including crew stations and browser permission prompts.
+
 - [x] ~~Tasman terrain, airport, three aircraft, engine starts, weather, chart and body-fixed camera~~ *(Completed 2026-12-17 by Codex — `0102942`)*
 - [x] ~~Adaptive resolution, wind-driven foliage, individual Tasman obstacles and swept wingtip contacts~~ *(Completed 2026-12-17 by Codex — `6dfda84`)*
 - [ ] Validate simultaneous physical phone controls on iOS and Android, including interruptions and screen rotation.
@@ -62,4 +66,4 @@
 - [x] ~~Touch steering, rudder, throttle and ground controls plus reduced phone traffic~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [ ] Synchronize host restart, pause, weather and late joins across multiple aircraft. Add explicit waiting state on mismatched sorties.
 - [ ] Add damage for AI allies, friendly collision checks and shared opponent reactions to wingmen. Current enemies focus on the lead.
-- [ ] Test physical multi-touch, low-power mode and sustained mobile frame times. Expand touch access to flaps and camera adjustments.
+- [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.

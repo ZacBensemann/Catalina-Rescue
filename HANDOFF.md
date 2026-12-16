@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
+
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
 - **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **65 / 65 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
