@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Friendly aircraft contacts~~ *(Implemented 2026-12-17 by Codex — `4ebb7f0`: A strike shakes the camera and warns the pilot. Human pilots lose 25% of maximum hull down to a floor of one point to prevent friendly kills. AI escorts lose 35 points per contact.)*
+
 - [x] ~~AI escort damage feedback~~ *(Implemented 2026-12-17 by Codex — `372a765`: smoke and amber markers at half health, critical disengagement and shared escort loss state)*
 
 - [x] ~~Late formation entry and synchronized retries~~ *(Implemented 2026-12-17 by Codex — `3ad4339`: join level behind the lead's current track with terrain clearance and separate allied slots. Clear old flight interpolation on restart.)*

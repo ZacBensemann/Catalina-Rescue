@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `4ebb7f0` · Friendly aircraft contacts
+
+- The lead checks swept hull, wing and tail boxes for formation aircraft and sends targeted damage events. Sustained overlaps register once. Poses older than half a second drop out. See [Game design](GAME_DESIGN.md).
+- Changed src/game/{Formation,FriendlyContacts,GameEngine}.ts, src/net/MultiplayerClient.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- All 71 Node tests and production build passed with the existing chunk warning. Edge mixedcrew.py passed with four browsers and a simulated collision after a host restart. Both pilots took damage.
+
 ### Codex · `372a765` · AI escort damage
 
 - Island Fury opponents can pursue nearby AI escorts. Damaged allies trail smoke and turn amber on the chart at 50% health. At 30% they break off and follow the lead. The host shares surviving escorts and their health. See [Game design](GAME_DESIGN.md).

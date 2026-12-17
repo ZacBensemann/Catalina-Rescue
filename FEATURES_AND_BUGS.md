@@ -72,5 +72,6 @@
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*
-- [ ] Add friendly aircraft collision checks and shared opponent reactions to human wingmen. Current enemies engage the lead and AI escorts.
+- [x] ~~Friendly aircraft collision checks in Free Flight and Dogfight~~ *(Completed 2026-12-17 by Codex — `4ebb7f0`)*
+- [ ] Add shared opponent reactions to human wingmen. Current enemies engage the lead and AI escorts.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.
