@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `9b53e99` · Duel shot registration and simultaneous hits
+
+- The referee resolves all projectile hits for one step together. Opposing lethal fire in the same step draws. Pilot hit counters exclude collisions and AI damage. Wingman rounds tolerate two closely delivered packets while checking firing intervals and sustained rate. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/game/{Duel,Formation,GameEngine,SharedShots}.ts`, `src/entities/MissionEntities.ts`, `src/types.ts`, `src/ui/HudUI.ts`, `tests/{conditions.mjs,duel.py}`.
+- Passed 106/106 tests and production build (large bundle warning). Local Edge multiplayer verified both eight-hit wins, paired shot delivery and matching collision draws with simulated jitter. Simultaneous lethal projectile hits were tested at referee level in both processing orders. No public deployment or real WAN test.
+
 ### Codex · `d4b643f` · Needle Pass and Reef Run
 
 - Added two courses to Circuit, each with a dispatch preview, route on the moving chart and separate best time. Original Lagoon Circuit records keep their existing storage key. See [Game Feel](GAME_DESIGN.md#game-feel).

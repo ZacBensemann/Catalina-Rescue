@@ -89,8 +89,9 @@
 - [x] ~~Show co-op standings and duel results on crew station screens.~~ *(Completed 2026-12-18 by Codex — `4985b03`)*
 - [x] ~~Respawn a downed co-op wingman with their crew and show final team standings if the host finishes during recovery.~~ *(Completed 2026-12-18 by Codex — `5b013ae`)*
 - [ ] Preserve credit across pilot reconnections. Test recovery under long Wi-Fi interruptions and tune the six-second delay after playtesting.
-- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous projectile hits and high latency.
-- [ ] Verify collision draws in two live browsers with network jitter. The current automated collision draw test exercises the referee directly.
+- [x] ~~Track confirmed duel hits, resolve simultaneous lethal shots fairly and tolerate delayed pairs of wingman shots.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
+- [x] ~~Verify collision draws in two live browsers with simulated network jitter.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
+- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Measure hit registration under sustained real-world latency and packet loss.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
 - [x] ~~Bound crew camera queues and adapt frame size and rate independently per viewer.~~ *(Completed 2026-12-18 by Codex — `f3c4a9d`)*
 - [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.

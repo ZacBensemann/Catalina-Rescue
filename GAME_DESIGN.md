@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Make duel hits visible and resolve mutual fire fairly~~ *(Implemented 2026-12-18 by Codex — `9b53e99`: Sweep tracers relative to moving aircraft, show pilot-confirmed hits and apply both sides' projectile damage together at the end of each simulation step.)*
+
 - [x] ~~Give each Pacific map a distinct race route and live navigation~~ *(Implemented 2026-12-18 by Codex — `d4b643f`: Needle Pass loops around the eastern cliffs through 12 gates. Reef Run follows the western reef through 14. Preview the course at dispatch and follow the remaining gates on the moving chart.)*
 
 - [x] ~~Let the host pick a Pacific combat or rescue region~~ *(Implemented 2026-12-18 by Codex — `149035c`: Twin Spires has steep volcanic shoulders and a central channel. Coral Crown has a shallow reef shelf, breakers and low palm islands. Each region shares one island layout across terrain, ocean, collision, AI and navigation.)*
