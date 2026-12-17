@@ -54,6 +54,7 @@ export class CrewLink {
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
         <p><span id="link-roster"></span> <small id="link-latency"></small></p>
+        <div id="link-plan" hidden role="status"></div>
         <div id="link-names"></div>
         <p id="link-sortie"></p>
         <div id="link-host-help">
@@ -210,6 +211,13 @@ export class CrewLink {
     });
     net.on('gameEvent', msg => {
       if(!net.inRoom || !msg.data || !msg.from)return;
+      if(msg.kind==='flightPlan'){
+        if(msg.from!==net.room?.hostId || typeof msg.data.brief!=='string')return;
+        const plan=this.field('#link-plan');
+        plan.hidden=!msg.data.brief;
+        plan.textContent=plan.hidden?'':'Host selection · '+msg.data.brief.slice(0,160);
+        return;
+      }
       if(msg.kind==='stationFrame'){
         const image=msg.data.image;
         if(this.resultVisible || msg.from!==this.pilot() || msg.data.view!==this.field<HTMLSelectElement>('#link-view').value ||
@@ -509,6 +517,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
+      this.field('#link-plan').hidden=true;
       this.invitation = '';
       this.station='';
       this.setResult();

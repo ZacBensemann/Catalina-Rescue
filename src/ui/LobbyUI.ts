@@ -1,3 +1,4 @@
+import {multiplayer as net} from '../net/MultiplayerClient';
 import {courses,start} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
@@ -33,15 +34,51 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
+    net.on('room',()=>this.updatePlan());
+    net.on('status',()=>{if(!net.inRoom)this.updatePlan();});
+    this.container.addEventListener('change',()=>this.updatePlan());
+    this.container.addEventListener('click',event=>{
+      if(event.target instanceof Element && event.target.closest('[data-sortie],#btn-custom,#btn-back'))this.updatePlan();
+    });
   }
 
   public show(paused = false): void {
     this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
+    this.updatePlan();
   }
 
   public hide(): void {
     this.container.classList.add('hidden');
+    if(net.isHost)net.sendGameEvent('flightPlan',{brief:''});
+  }
+
+  // Only the host advertises a draft. Actual launch still requires a ready
+  // roster and an authoritative flight snapshot.
+  private updatePlan(){
+    const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
+    status.hidden=!net.isHost;
+    if(!net.isHost || !this.isVisible())return;
+    const choice=this.container.querySelector<HTMLButtonElement>('[data-sortie][aria-pressed=true]')!;
+    const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
+    const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
+    const label=(id:string)=>select(id).selectedOptions[0].text;
+    const duel=mode==='dogfight' && select('fight-rules').value==='duel';
+    const wings=net.players.filter(p=>p.seat==='wingman').length;
+    const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
+    const reason=duel && wings!==1 ? 'Duel needs exactly one wingman'
+      : wings && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
+      : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
+    status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
+    status.classList.toggle('waiting',!!reason);
+    const parts=mode==='custom'?['Custom mission']
+      : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
+      : [choice.textContent!,label('pacific-map')];
+    if(mode==='dogfight'){
+      parts.push(duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
+      if(!duel)parts.push(select('escort-count').value+' friendly AI');
+    }
+    net.sendGameEvent('flightPlan',{brief:parts.join(' · ')});
   }
 
   public isVisible(): boolean {
@@ -121,6 +158,11 @@ export class LobbyUI {
 
   private map:PacificMap='lagoon';
   private render(gamepads: ConnectedGamepadInfo[]): void {
+    // A controller change or loadout edit rebuilds the lobby. Preserve the
+    // advertised sortie and options so the host launches the same match.
+    const previousMode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+    const previousOptions=Array.from(this.container.querySelectorAll<HTMLSelectElement>('.dispatch select'),
+      field=>({id:field.id,value:field.value}));
     const stats = computeAircraftStats(this.config.loadout);
 
     const buildSeatSelect = (role: CrewRole): string => {
@@ -183,6 +225,7 @@ export class LobbyUI {
             <span>Spitfire gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
+          <div id="dispatch-ready" hidden role="status"></div>
           <button id="btn-run">Fly rescue run &nbsp; →</button>
           <button id="btn-custom">Custom mission</button>
           <button id="btn-controls">Controls &amp; Keybinds</button>
@@ -460,15 +503,16 @@ export class LobbyUI {
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
-    rules.onchange=()=>{
+    const applyRules=()=>{
       const duel=rules.value==='duel';
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
       briefing.textContent=duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
+    rules.onchange=applyRules;
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
-    choices.forEach(button => button.onclick = () => {
+    const choose=(button:HTMLButtonElement)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
@@ -486,7 +530,17 @@ export class LobbyUI {
         : original;
       preview();
       if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
-    });
+    };
+    choices.forEach(button=>button.onclick=()=>choose(button));
+    if(previousMode){
+      for(const {id,value} of previousOptions){
+        const field=this.container.querySelector<HTMLSelectElement>('#'+id)!;
+        field.value=value;
+        if(field===rules)applyRules();
+      }
+      const selected=Array.from(choices).find(button=>button.dataset.sortie===previousMode);
+      if(selected)choose(selected);
+    }
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);
       cfg.pacificMap=maps.hidden ? undefined : this.map;
@@ -521,6 +575,7 @@ export class LobbyUI {
         difficulty:'cadet', weather:'golden_clear',
         loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
     });
+    this.updatePlan();
     this.container.querySelector('#btn-launch')?.addEventListener('click', () => {
       this.onLaunch(structuredClone(this.config));
     });
