@@ -16,6 +16,13 @@
 
 ## 2026-12-17
 
+### Neon · Fly.io Production Deployment (`mayday-pacific.fly.dev`, v3)
+- **Agent:** Neon
+- **Changes:**
+  - Deployed commit `1c3dda4` (Honeycomb Alpha/Bravo/Charlie + Xbox drivers, pre-flight Controls & Keybindings Remapper, and latest multiplayer/crew builds) to Fly.io (`fly deploy --ha=false`) keeping a single `shared-cpu-1x:512MB` Machine (`7845740ad01628` in `sin`).
+  - Built and pushed 57 MB image `registry.fly.io/mayday-pacific:deployment-01MA1GPYN71JEKDDBX8DTY45P1` (release v3).
+- **Verification:** `fly status` & `fly machines list` confirmed 1 Machine in `sin`; `GET https://mayday-pacific.fly.dev/health` returned `200 OK` (`{"ok":true,"protocol":1,"rooms":0,"clients":0}`); `GET https://mayday-pacific.fly.dev/` returned `200 OK` serving `/assets/index-RTaSa2uI.js`.
+
 ### Neon · Pre-Flight Controls & Keybindings Remapper + Honeycomb Pitch-to-Throttle Fix
 - **Agent:** Neon
 - **Changes:**

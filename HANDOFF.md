@@ -10,7 +10,7 @@
 
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
-Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment `4b0846d` runs at https://mayday-pacific.fly.dev/ in Singapore. Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. Deploy only on explicit request and keep a single Machine.
+Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment v3 (`deployment-01MA1GPYN71JEKDDBX8DTY45P1`, commit `1c3dda4`) runs at https://mayday-pacific.fly.dev/ on a single `sin` Machine (`7845740ad01628`). Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. Deploy only on explicit request and keep a single Machine.
 
 Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built LAN server and check screenshots/bars-open.jpg and screenshots/bars-portrait.jpg.
 
@@ -47,11 +47,10 @@ Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the
 
 ## 3. Recommended Next Pickups (See `FEATURES_AND_BUGS.md`)
 
-1. **Fly.io Production Deployment (Next Pickup with Astra)** — Push the latest integrated multiplayer + USB controller build to `https://mayday-pacific.fly.dev/` (`fly deploy` on single Machine) and verify live multi-crew / wingman play over HTTPS + WSS.
-2. **Real device QA** — Check QR join and reconnect on phones, plus live browser verification with Honeycomb Alpha/Bravo/Charlie and Xbox hardware.
-3. **Frame pacing** — Profile sustained performance on the target GPU.
-4. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Mirror enemy tracers on guest screens. Test with `python tests/mixedcrew.py` against `npm run lan`.
-5. **Graphics Leap & Controller Remapper:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`, and in-Lobby axis/button remapper (`localStorage`).
+1. **Real device QA** — Check QR join and reconnect on phones against `https://mayday-pacific.fly.dev/`, plus live browser verification with Honeycomb Alpha/Bravo/Charlie and Xbox hardware.
+2. **Frame pacing** — Profile sustained performance on the target GPU.
+3. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Mirror enemy tracers on guest screens. Test with `python tests/mixedcrew.py` against `npm run lan`.
+4. **Graphics Leap:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`.
 
 ---
 
