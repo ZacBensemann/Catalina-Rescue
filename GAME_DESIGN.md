@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Adapt crew camera delivery to slow viewers~~ *(Implemented 2026-12-18 by Codex — `f3c4a9d`: Limit outstanding images, reduce resolution and cadence after delayed display feedback and restore detail after sustained recovery. Skip congested captures before rendering.)*
+
 - [x] ~~Manual Spitfire undercarriage with independent wing hinges and a fixed tailwheel.~~ *(Implemented 2026-12-18 by Codex — `90d40af`: Two seconds of reversible travel, proportional drag, a ground interlock and an approach warning. Touchdown requires both legs locked down.)*
 
 - [x] ~~Fullscreen crew stations and unobstructed gunner sight~~ *(Implemented 2026-12-18 by Codex — `dbe7172`: Aim on hover, hold left click to fire and change seats in flight. Hide the own-aircraft model for station renders only. Share one encode for matching cameras and discard slow encodes.)*

@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `f3c4a9d` · Adaptive crew video
+
+- Each station acknowledges decoded images on a rendering tick. The pilot limits outstanding frames to three per viewer, or two at reduced detail. A stalled link falls back to 320×180 at up to 10 fps. Twelve consecutive fast replies restore 512×288. Older viewers retain the original stream. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/graphics/{CrewCamera,FrameWindow}.ts`, `src/net/MultiplayerClient.ts`, `src/ui/CrewLink.ts`, `tests/{stations.py,mixedcrew.py,room.mjs}`.
+- Passed 90/90 tests, production build (large bundle warning) and `python tests/hosted.py` in Edge including suppressed display feedback, fullscreen transfers, two-pilot duel, four-player lobby, shots and damage. Hardware phone latency remains unmeasured. Local only.
+
 ### Codex · `90d40af` · Pilot-controlled Spitfire gear
 
 - Stalls and low passes no longer deploy the wheels. Runway and final starts have gear down. Abel Tasman and Māpua starts have gear up. The Bravo lever now selects gear position without pulsing the brakes. See [Game Feel](GAME_DESIGN.md#game-feel).
