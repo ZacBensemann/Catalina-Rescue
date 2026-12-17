@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Let the host pick a Pacific combat or rescue region~~ *(Implemented 2026-12-18 by Codex — `149035c`: Twin Spires has steep volcanic shoulders and a central channel. Coral Crown has a shallow reef shelf, breakers and low palm islands. Each region shares one island layout across terrain, ocean, collision, AI and navigation.)*
+
 - [x] ~~Fly and fire with opposite thumbs in Pacific Free Flight and Dogfight~~ *(Implemented 2026-12-18 by Codex — `813d977`: Project a forward sight at 250 m, keep the gunner in control when crewed, and leave observation cameras available on unarmed rescues.)*
 
 - [x] ~~Return a downed co-op wingman and crew to the fight together~~ *(Implemented 2026-12-18 by Codex — `5b013ae`: Count six seconds on the lead's flight clock. Spawn behind the moving lead with terrain and traffic clearance. The team result overrides the timer.)*

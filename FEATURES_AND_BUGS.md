@@ -98,7 +98,9 @@
 - [x] ~~Give Pacific Free Flight and Dogfight pilots the same firing controls, including touch Fire, and disable unnecessary rescue gunfire.~~ *(Completed 2026-12-18 by Codex — `813d977`)*
 - [ ] Verify flight-control parity on physical phones and controllers across all missions, including two-thumb aim at different HUD scales.
 - [ ] Check Spitfire gear on physical Xbox and Bravo hardware and tune approach drag with pilot feedback.
-- [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
+- [x] ~~Choose between three Pacific regions for Rescue, Free Flight, co-op Dogfight and duels with synchronized terrain and charts.~~ *(Completed 2026-12-18 by Codex — `149035c`)*
+- [ ] Design new circuit gate routes for Twin Spires and Coral Crown. Add Tasman combat starts and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
+- [ ] Replace circular island chart symbols with surveyed procedural coastlines and check AI clearance on extended high-cliff pursuits.
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*

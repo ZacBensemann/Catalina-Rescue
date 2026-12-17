@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `149035c` · Twin Spires and Coral Crown
+
+- Added two fictional Pacific maps alongside the original islands. Dispatch previews, host-selected map replication, chart labels and independent rescue records support switching regions. Circuit and Tasman keep their original routes. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/world/{PacificMaps,PacificWorld}.ts`, `src/game/{GameEngine,Formation}.ts`, `src/ui/{LobbyUI,HudUI,FlightMap,CrewLink}.ts`, `src/{startGame.ts,style.css,types.ts}`, `tests/{conditions.mjs,maps.py,mixedcrew.py}`.
+- Passed 98/98 tests and production build (large bundle warning). Inspected local Edge screenshots of Coral Crown Free Flight and Twin Spires Rescue. Four-browser multiplayer verified the host changing regions on restart and the wingman and crew receiving the region. Hardware FPS and extended AI clearance still need field testing. Local only.
+
 ### Codex · `813d977` · Two-thumb firing and rescue observation
 
 - Added a hold-to-fire pilot button alongside flaps. Free Flight now defaults to the same mouse and keyboard gunner as Dogfight. Remote gunners retain priority. Unopposed rescues, Lagoon Circuit and Tasman have no gunfire. Custom missions with enemies keep defensive fire. See [Game Feel](GAME_DESIGN.md#game-feel).

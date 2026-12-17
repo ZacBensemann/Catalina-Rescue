@@ -30,6 +30,12 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
 3. Choose **Gunner** or **Operations** to see the aircraft camera, instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
+### Choose a Pacific map
+
+In **Rescue**, **Free Flight** or **Dogfight**, use **Map** at dispatch. Island Fury keeps the original island chain. Twin Spires puts steep cliffs on both sides of a sea channel. Coral Crown opens into a shallow reef surrounded by low palm islands. These are fictional Pacific locations. The host selects the region for all pilots, including duels. Rescue personal bests are separate for each map.
+
+Lagoon Circuit uses its original gates. Choose **Tasman** for Motueka Airport and the New Zealand coastline.
+
 ### Co-op dogfight scores
 
 If your wing aircraft goes down, you and your crew rejoin behind the lead with full hull after six seconds of flight time. Your kills and assists carry over. The countdown pauses with the lead. If the team wins or the lead goes down first, everyone sees the final result instead.
