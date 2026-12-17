@@ -95,7 +95,8 @@
 - [x] ~~Bound crew camera queues and adapt frame size and rate independently per viewer.~~ *(Completed 2026-12-18 by Codex — `f3c4a9d`)*
 - [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.
 - [x] ~~Give Spitfire pilots manual gear control independent of stalls.~~ *(Completed 2026-12-18 by Codex — `90d40af`)*
-- [ ] Verify mission control parity after the shared flight physics changes and disable rescue gunfire when unnecessary.
+- [x] ~~Give Pacific Free Flight and Dogfight pilots the same firing controls, including touch Fire, and disable unnecessary rescue gunfire.~~ *(Completed 2026-12-18 by Codex — `813d977`)*
+- [ ] Verify flight-control parity on physical phones and controllers across all missions, including two-thumb aim at different HUD scales.
 - [ ] Check Spitfire gear on physical Xbox and Bravo hardware and tune approach drag with pilot feedback.
 - [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*

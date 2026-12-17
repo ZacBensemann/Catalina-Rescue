@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `813d977` · Two-thumb firing and rescue observation
+
+- Added a hold-to-fire pilot button alongside flaps. Free Flight now defaults to the same mouse and keyboard gunner as Dogfight. Remote gunners retain priority. Unopposed rescues, Lagoon Circuit and Tasman have no gunfire. Custom missions with enemies keep defensive fire. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/game/GameEngine.ts`, `src/input/{InputManager.ts,TouchPilot.ts,touch-pilot.css}`, `src/{startGame.ts,style.css,types.ts}`, `src/ui/{CrewLink,HudUI,LobbyUI}.ts`, `tests/{land.mjs,crewlink.py,hosted.py,pilotfire.py}`.
+- Passed 97/97 tests and production build (large bundle warning). Isolated Edge hosted suite tested the unarmed rescue observer, simultaneous touch stick and Fire, replicated shots, release, and portrait flaps. Phone emulation only. The separate legacy Vite crewlink script was updated but not run. Local only.
+
 ### Codex · `5b013ae` · Co-op wingman recovery
 
 - Downed wingmen and their stations share a six-second countdown before joining the moving formation with full hull and existing credit. A team finish during recovery updates points and standings for the whole aircraft. Reset pose interpolation across losses to avoid false collision paths. Lead losses and competitive duels still end the round. See [Game Feel](GAME_DESIGN.md#game-feel).

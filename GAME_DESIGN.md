@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Fly and fire with opposite thumbs in Pacific Free Flight and Dogfight~~ *(Implemented 2026-12-18 by Codex — `813d977`: Project a forward sight at 250 m, keep the gunner in control when crewed, and leave observation cameras available on unarmed rescues.)*
+
 - [x] ~~Return a downed co-op wingman and crew to the fight together~~ *(Implemented 2026-12-18 by Codex — `5b013ae`: Count six seconds on the lead's flight clock. Spawn behind the moving lead with terrain and traffic clearance. The team result overrides the timer.)*
 
 - [x] ~~Bring dogfight results to the gunner and operations stations~~ *(Implemented 2026-12-18 by Codex — `4985b03`: Highlight the crew's aircraft on the same standings as pilots. Pause the feed and clear held actions while results are shown. Restore the selected camera or controls-only setting for the rematch.)*
