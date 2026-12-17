@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `29bc77d` · Single-port hosting preview
+
+- Added a combined game and relay listener, compressed build assets and same-origin QR invitations. LAN mode remains separate. See [Game design](GAME_DESIGN.md).
+- Changed Dockerfile, .dockerignore, package.json, server/{hosted,relay}.mjs, src/net/MultiplayerProtocol.ts, src/ui/CrewLink.ts and tests/{hosted,mixedcrew}.py. README covers setup.
+- All 71 tests and production build passed with the existing large chunk warning. Four Edge sessions passed on both hosted loopback and LAN launchers. Hosted routing and origin checks passed. Docker unavailable locally. No public deployment or external HTTPS test.
+
 ### Codex · `4ebb7f0` · Friendly aircraft contacts
 
 - The lead checks swept hull, wing and tail boxes for formation aircraft and sends targeted damage events. Sustained overlaps register once. Poses older than half a second drop out. See [Game design](GAME_DESIGN.md).

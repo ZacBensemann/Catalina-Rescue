@@ -364,6 +364,7 @@
 
 ## Game Feel
 
+- [x] ~~Hosted crew invitations and compressed game delivery~~ *(Implemented 2026-12-17 by Codex — `29bc77d`: The phone uses the pilot's site for both the game and crew link. The hosted listener precompresses scripts and terrain and caches hashed assets.)*
 - [x] ~~Friendly aircraft contacts~~ *(Implemented 2026-12-17 by Codex — `4ebb7f0`: A strike shakes the camera and warns the pilot. Human pilots lose 25% of maximum hull down to a floor of one point to prevent friendly kills. AI escorts lose 35 points per contact.)*
 
 - [x] ~~AI escort damage feedback~~ *(Implemented 2026-12-17 by Codex — `372a765`: smoke and amber markers at half health, critical disengagement and shared escort loss state)*

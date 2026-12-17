@@ -4,6 +4,14 @@
 
 A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring an **Age of Empires II-style Crew & AI Lobby**, live multi-controller support (**Honeycomb Alpha Yoke & Bravo Throttle, Joysticks, Xbox One controllers, and Keyboard/Mouse**), toggleable **Chase Cam & FPV Cockpit Cam**, rescue winching, sea-mine defusal, and AI patrol fighters & gunboats.
 
+## Single-port hosting preview
+
+Run `npm ci`, `npm run build` and `npm start` with Node 24. Open http://127.0.0.1:8080/ for a local test. The default listener accepts loopback connections only. For phones on home Wi-Fi use the LAN launcher below.
+
+For a private staging service set `PUBLIC_ORIGIN` to its exact HTTPS origin (for example `https://game.example.org`) and `PORT` to the internal port (default 8080). The Dockerfile packages the same launcher. Forward HTTP and WebSocket upgrades at the root through the TLS proxy. Use GET `/health` for readiness. Keep one running instance because room data lives in memory. Restarting ends sessions.
+
+Hosted invitations use the page origin. Room codes are short and anyone with a code can join. Keep staging access restricted until join throttling and access controls are in place. Run `python tests/hosted.py` after a build for an isolated local multiplayer check using Playwright and Edge.
+
 ## Play together over trusted Wi-Fi
 
 After dependency installation run `npm run build` then `npm run lan`. Keep that process running for the game on port 4173 and the room relay on 5174. Open [the lobby](http://localhost:4173/) on the host computer.
