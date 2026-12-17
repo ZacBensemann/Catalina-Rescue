@@ -7,6 +7,16 @@ import {
   type PilotMode,
 } from './Devices.ts';
 import {
+  CONTROL_BINDINGS_EVENT,
+  deviceKeyForGamepad,
+  getEffectiveKey,
+  loadControlBindings,
+  type AxisAction,
+  type ButtonAction,
+  type ControlBindingsState,
+  type KeyAction,
+} from './ControlBindings.ts';
+import {
   decodePovHat,
   formatControllerTelemetry,
   identifyController,
@@ -113,6 +123,14 @@ export class InputManager {
   private lastSliderValue: number | null = null;
   private sliderActive = true;
 
+  // User-customizable keyboard, axis & button bindings (persisted in localStorage)
+  public bindings: ControlBindingsState = loadControlBindings();
+  private prevCustomBtn: Partial<Record<ButtonAction, boolean>> = {};
+  private customBrakeBaselines: Partial<Record<'leftBrake' | 'rightBrake', { key: string; rest: number }>> = {};
+  private handleBindingsChanged = (): void => {
+    this.reloadBindings();
+  };
+
   // Exposed pilot-stick hotkeys for solo stick gameplay (Fire, Winch/Defuse, Repair, Free-look)
   private pilotStickFire = false;
   private pilotStickInteract = false;
@@ -142,6 +160,7 @@ export class InputManager {
     window.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mouseup', this.handleMouseUp);
     window.addEventListener('contextmenu', this.handleContextMenu);
+    window.addEventListener(CONTROL_BINDINGS_EVENT, this.handleBindingsChanged);
   }
 
   public dispose(): void {
@@ -152,6 +171,39 @@ export class InputManager {
     window.removeEventListener('mousedown', this.handleMouseDown);
     window.removeEventListener('mouseup', this.handleMouseUp);
     window.removeEventListener('contextmenu', this.handleContextMenu);
+    window.removeEventListener(CONTROL_BINDINGS_EVENT, this.handleBindingsChanged);
+  }
+
+  public reloadBindings(): void {
+    this.bindings = loadControlBindings();
+    this.prevCustomBtn = {};
+    this.customBrakeBaselines = {};
+  }
+
+  public setBindings(next: ControlBindingsState): void {
+    this.bindings = {
+      version: 1,
+      axes: { ...next.axes },
+      buttons: { ...next.buttons },
+      keys: { ...next.keys },
+    };
+    this.prevCustomBtn = {};
+    this.customBrakeBaselines = {};
+  }
+
+  private keyCode(action: KeyAction): string {
+    return getEffectiveKey(this.bindings, action);
+  }
+
+  private isKeyReassignedElsewhere(code: string, expected: KeyAction): boolean {
+    for (const [act, bound] of Object.entries(this.bindings.keys)) {
+      if (act !== expected && bound === code) return true;
+    }
+    return false;
+  }
+
+  private isAutoBtn(action: ButtonAction): boolean {
+    return !this.bindings.buttons[action];
   }
 
   public getFlaps(): number {
@@ -237,6 +289,8 @@ export class InputManager {
     this.pedalDeviceKey = '';
     this.pedalBaselineL = null;
     this.pedalBaselineR = null;
+    this.prevCustomBtn = {};
+    this.customBrakeBaselines = {};
   }
 
   private stepFlaps(delta: number): void {
@@ -248,8 +302,8 @@ export class InputManager {
     const isFirstPress = !this.keys.has(e.code);
     this.keys.add(e.code);
 
-    if (e.code === 'KeyB' && isFirstPress) this.approachAssist = !this.approachAssist;
-    if (e.code === 'KeyV' && isFirstPress) this.onToggleCamera?.();
+    if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
+    if (e.code === this.keyCode('camera') && isFirstPress) this.onToggleCamera?.();
     if (e.code === 'F1') {
       e.preventDefault();
       this.onHotSwapRole?.('pilot');
@@ -262,25 +316,25 @@ export class InputManager {
       e.preventDefault();
       this.onHotSwapRole?.('ops');
     }
-    if (e.code === 'Escape' && isFirstPress) this.onPauseToggle?.();
-    if (e.code === 'KeyM' && isFirstPress) this.onMuteToggle?.();
-    if (e.code === 'KeyI' && isFirstPress) this.invertPitch = !this.invertPitch;
+    if (e.code === this.keyCode('pause') && isFirstPress) this.onPauseToggle?.();
+    if (e.code === this.keyCode('mute') && isFirstPress) this.onMuteToggle?.();
+    if (e.code === this.keyCode('invertPitch') && isFirstPress) this.invertPitch = !this.invertPitch;
 
-    // 3-Stage Flaps: [ / ] to step, or 1 / 2 / 3 for 0% / 50% / 100%
+    // 3-Stage Flaps: bound keys (default [ / ]) to step, or 1 / 2 / 3 for 0% / 50% / 100%
     if (isFirstPress) {
-      if (e.code === 'BracketRight') this.stepFlaps(1);
-      if (e.code === 'BracketLeft') this.stepFlaps(-1);
-      if (e.code === 'Digit1') this.flapStageIndex = 0;
-      if (e.code === 'Digit2') this.flapStageIndex = 1;
-      if (e.code === 'Digit3') this.flapStageIndex = 2;
+      if (e.code === this.keyCode('flapsDown')) this.stepFlaps(1);
+      if (e.code === this.keyCode('flapsUp')) this.stepFlaps(-1);
+      if (e.code === 'Digit1' && !this.isKeyReassignedElsewhere('Digit1', 'flapsUp')) this.flapStageIndex = 0;
+      if (e.code === 'Digit2' && !this.isKeyReassignedElsewhere('Digit2', 'flapsUp')) this.flapStageIndex = 1;
+      if (e.code === 'Digit3' && !this.isKeyReassignedElsewhere('Digit3', 'flapsUp')) this.flapStageIndex = 2;
 
-      // Elevator Trim reset (H) & quick nudge on tap (PageUp/U = nose up, PageDown/J = nose down)
-      if (e.code === 'KeyH') this.trimPitch = 0;
-      if (e.code === 'PageUp' || e.code === 'KeyU') {
+      // Elevator Trim reset & quick nudge on tap
+      if (e.code === this.keyCode('trimReset')) this.trimPitch = 0;
+      if (e.code === this.keyCode('trimUp') || (e.code === 'PageUp' && !this.isKeyReassignedElsewhere('PageUp', 'trimUp'))) {
         e.preventDefault();
         this.trimPitch = clamp(this.trimPitch + 0.015, -0.25, 0.25);
       }
-      if (e.code === 'PageDown' || e.code === 'KeyJ') {
+      if (e.code === this.keyCode('trimDown') || (e.code === 'PageDown' && !this.isKeyReassignedElsewhere('PageDown', 'trimDown'))) {
         e.preventDefault();
         this.trimPitch = clamp(this.trimPitch - 0.015, -0.25, 0.25);
       }
@@ -436,22 +490,24 @@ export class InputManager {
     // Throttle calculation: twin-lever (L2+L3) averages thrust + differential yaw; else active single lever
     let throttle: number | null = null;
     let diffYaw = 0;
-    const t1Active = this.bravoActiveLevers[1] && sample.lever2 !== null;
-    const t2Active = this.bravoActiveLevers[2] && sample.lever3 !== null;
-    const l1Active = this.bravoActiveLevers[0] && sample.lever1 !== null;
-    if (t1Active && t2Active) {
-      throttle = 0.5 * (sample.lever2! + sample.lever3!);
-      diffYaw = clamp((sample.lever2! - sample.lever3!) * 0.18, -0.18, 0.18);
-    } else if (t1Active) {
-      throttle = sample.lever2!;
-    } else if (l1Active) {
-      throttle = sample.lever1!;
-    } else if (t2Active) {
-      throttle = sample.lever3!;
+    if (!this.bindings.axes.throttle && !this.bindings.axes.throttle2) {
+      const t1Active = this.bravoActiveLevers[1] && sample.lever2 !== null;
+      const t2Active = this.bravoActiveLevers[2] && sample.lever3 !== null;
+      const l1Active = this.bravoActiveLevers[0] && sample.lever1 !== null;
+      if (t1Active && t2Active) {
+        throttle = 0.5 * (sample.lever2! + sample.lever3!);
+        diffYaw = clamp((sample.lever2! - sample.lever3!) * 0.18, -0.18, 0.18);
+      } else if (t1Active) {
+        throttle = sample.lever2!;
+      } else if (l1Active) {
+        throttle = sample.lever1!;
+      } else if (t2Active) {
+        throttle = sample.lever3!;
+      }
     }
 
     // Lever 6 (axes[2]) analog 3-stage flaps once moved > 6% from rest
-    if (sample.lever6 !== null) {
+    if (!this.bindings.axes.flapsAxis && sample.lever6 !== null) {
       if (this.bravoFlapRest === null) this.bravoFlapRest = sample.lever6;
       else if (Math.abs(sample.lever6 - this.bravoFlapRest) > 0.06) this.bravoFlapLeverActive = true;
       if (this.bravoFlapLeverActive) {
@@ -461,8 +517,8 @@ export class InputManager {
     }
 
     // Physical Flap Rocker, Trim Wheel, AP Button, TO/GA Red Button, Gear Lever
-    const flapDown = Boolean(bravo.buttons[14]?.pressed);
-    const flapUp = Boolean(bravo.buttons[15]?.pressed);
+    const flapDown = this.isAutoBtn('flapsDown') && Boolean(bravo.buttons[14]?.pressed);
+    const flapUp = this.isAutoBtn('flapsUp') && Boolean(bravo.buttons[15]?.pressed);
     if (flapDown && !this.prevBravoFlapDown) {
       this.bravoFlapLeverActive = false;
       this.stepFlaps(1);
@@ -475,17 +531,17 @@ export class InputManager {
     this.prevBravoFlapUp = flapUp;
 
     let trimDir = 0;
-    if (bravo.buttons[21]?.pressed) trimDir -= 1; // Nose Down
-    if (bravo.buttons[22]?.pressed) trimDir += 1; // Nose Up
+    if (this.isAutoBtn('trimDown') && bravo.buttons[21]?.pressed) trimDir -= 1; // Nose Down
+    if (this.isAutoBtn('trimUp') && bravo.buttons[22]?.pressed) trimDir += 1; // Nose Up
 
-    const assistBtn = Boolean(bravo.buttons[7]?.pressed);
+    const assistBtn = this.isAutoBtn('assist') && Boolean(bravo.buttons[7]?.pressed);
     if (assistBtn && !this.prevBravoAssist) this.approachAssist = !this.approachAssist;
     this.prevBravoAssist = assistBtn;
 
-    if (bravo.buttons[28]?.pressed) this.pilotStickInteract = true;
+    if (this.isAutoBtn('interact') && bravo.buttons[28]?.pressed) this.pilotStickInteract = true;
 
     const gearDown = Boolean(bravo.buttons[31]?.pressed);
-    if (gearDown !== this.prevBravoGearDown) this.padGround = true;
+    if (this.isAutoBtn('groundBrake') && gearDown !== this.prevBravoGearDown) this.padGround = true;
     this.prevBravoGearDown = gearDown;
 
     return { throttle, diffYaw, trimDir, flapUp: false, flapDown: false, label: 'Bravo' };
@@ -506,40 +562,124 @@ export class InputManager {
       if (this.pedalBaselineR === null && sample.rightBrakeRaw !== null) this.pedalBaselineR = sample.rightBrakeRaw;
     }
 
-    const yawRaw = applyDeadzone(sample.rudder, 0.06);
+    const yawRaw = !this.bindings.axes.yaw ? applyDeadzone(sample.rudder, 0.06) : 0;
     const yaw = yawRaw !== 0 ? applyFlightExpo(yawRaw) : null;
 
-    const leftBrake = computeBrakeDepression(sample.leftBrakeRaw, this.pedalBaselineL);
-    const rightBrake = computeBrakeDepression(sample.rightBrakeRaw, this.pedalBaselineR);
-    const braking = leftBrake > 0.28 || rightBrake > 0.28;
-    const diffBrakeYaw = leftBrake > 0.08 || rightBrake > 0.08
-      ? clamp((rightBrake - leftBrake) * 0.35, -0.35, 0.35)
-      : 0;
+    let braking = false;
+    let diffBrakeYaw = 0;
+    if (!this.bindings.axes.leftBrake && !this.bindings.axes.rightBrake) {
+      const leftBrake = computeBrakeDepression(sample.leftBrakeRaw, this.pedalBaselineL);
+      const rightBrake = computeBrakeDepression(sample.rightBrakeRaw, this.pedalBaselineR);
+      braking = leftBrake > 0.28 || rightBrake > 0.28;
+      diffBrakeYaw = leftBrake > 0.08 || rightBrake > 0.08
+        ? clamp((rightBrake - leftBrake) * 0.35, -0.35, 0.35)
+        : 0;
+    }
 
     return { yaw, diffBrakeYaw, braking, label: profile.id === 'honeycomb_charlie' ? 'Charlie' : profile.shortName };
   }
 
+  private findConnectedByDeviceKey(deviceKey: string): Gamepad | null {
+    for (const gp of availablePads()) {
+      if (gp && gp.connected && deviceKeyForGamepad(gp) === deviceKey) {
+        return gp;
+      }
+    }
+    return null;
+  }
+
+  public sampleCustomAxisValue(action: AxisAction, unipolar: boolean): number | null {
+    const binding = this.bindings.axes[action];
+    if (!binding) return null;
+    const gp = this.findConnectedByDeviceKey(binding.deviceKey);
+    if (!gp) return null;
+    const raw = gp.axes?.[binding.axisIndex];
+    if (raw === undefined || !Number.isFinite(raw)) return null;
+
+    if (unipolar) {
+      if (action === 'leftBrake' || action === 'rightBrake') {
+        const bKey = `${binding.deviceKey}:${binding.axisIndex}`;
+        let base = this.customBrakeBaselines[action];
+        if (!base || base.key !== bKey) {
+          base = { key: bKey, rest: raw };
+          this.customBrakeBaselines[action] = base;
+        }
+        const dep = binding.inverted
+          ? computeBrakeDepression(-raw, -base.rest)
+          : computeBrakeDepression(raw, base.rest);
+        return applyDeadzone(dep, binding.deadzone);
+      }
+      return binding.inverted ? clamp((1 + raw) * 0.5, 0, 1) : clamp((1 - raw) * 0.5, 0, 1);
+    }
+
+    const directed = binding.inverted ? -raw : raw;
+    const dz = applyDeadzone(directed, binding.deadzone);
+    const a = Math.abs(dz);
+    const expo = clamp(binding.expo, 0, 1);
+    return Math.sign(dz) * ((1 - expo) * a + expo * Math.pow(a, 2.2));
+  }
+
+  private isCustomButtonPressed(action: ButtonAction): boolean {
+    const binding = this.bindings.buttons[action];
+    if (!binding) return false;
+    const gp = this.findConnectedByDeviceKey(binding.deviceKey);
+    return Boolean(gp?.buttons?.[binding.buttonIndex]?.pressed);
+  }
+
+  private applyCustomButtons(): number {
+    let extraTrimDir = 0;
+    const entries = Object.entries(this.bindings.buttons) as [ButtonAction, NonNullable<ControlBindingsState['buttons'][ButtonAction]>][];
+    for (const [action, binding] of entries) {
+      const gp = this.findConnectedByDeviceKey(binding.deviceKey);
+      const pressed = Boolean(gp?.buttons?.[binding.buttonIndex]?.pressed);
+      const prev = Boolean(this.prevCustomBtn[action]);
+      const rising = pressed && !prev;
+      this.prevCustomBtn[action] = pressed;
+
+      switch (action) {
+        case 'fire': if (pressed) this.pilotStickFire = true; break;
+        case 'interact': if (pressed) this.pilotStickInteract = true; break;
+        case 'repair': if (pressed) this.pilotStickRepair = true; break;
+        case 'groundBrake': if (pressed) this.padGround = true; break;
+        case 'trimUp': if (pressed) extraTrimDir += 1; break;
+        case 'trimDown': if (pressed) extraTrimDir -= 1; break;
+        case 'assist': if (rising) this.approachAssist = !this.approachAssist; break;
+        case 'camera': if (rising) this.onToggleCamera?.(); break;
+        case 'flapsDown': if (rising) this.stepFlaps(1); break;
+        case 'flapsUp': if (rising) this.stepFlaps(-1); break;
+        case 'trimReset': if (rising) this.trimPitch = 0; break;
+        case 'invertPitch': if (rising) this.invertPitch = !this.invertPitch; break;
+        case 'pause': if (rising) this.onPauseToggle?.(); break;
+        case 'mute': if (rising) this.onMuteToggle?.(); break;
+      }
+    }
+    return extraTrimDir;
+  }
+
   private updateContinuousTrim(dt: number, extraTrimDir = 0): void {
     let trimDir = extraTrimDir;
-    if (this.keys.has('PageUp') || this.keys.has('KeyU')) trimDir += 1;
-    if (this.keys.has('PageDown') || this.keys.has('KeyJ')) trimDir -= 1;
+    if (this.keys.has(this.keyCode('trimUp')) || (this.keys.has('PageUp') && !this.isKeyReassignedElsewhere('PageUp', 'trimUp'))) {
+      trimDir += 1;
+    }
+    if (this.keys.has(this.keyCode('trimDown')) || (this.keys.has('PageDown') && !this.isKeyReassignedElsewhere('PageDown', 'trimDown'))) {
+      trimDir -= 1;
+    }
     if (trimDir !== 0) {
       this.trimPitch = clamp(this.trimPitch + trimDir * dt * 0.16, -0.25, 0.25);
     }
   }
 
   private hasActiveKeyboardFlightInput(): boolean {
+    const k = (action: KeyAction, secondary: string) =>
+      this.keys.has(this.keyCode(action)) ||
+      (this.keys.has(secondary) && !this.isKeyReassignedElsewhere(secondary, action));
     return (
-      this.keys.has('KeyW') ||
-      this.keys.has('KeyS') ||
-      this.keys.has('KeyA') ||
-      this.keys.has('KeyD') ||
-      this.keys.has('KeyQ') ||
-      this.keys.has('KeyE') ||
-      this.keys.has('ArrowUp') ||
-      this.keys.has('ArrowDown') ||
-      this.keys.has('ArrowLeft') ||
-      this.keys.has('ArrowRight')
+      k('pitchDown', 'ArrowUp') ||
+      k('pitchUp', 'ArrowDown') ||
+      k('rollLeft', 'ArrowLeft') ||
+      k('rollRight', 'ArrowRight') ||
+      this.keys.has(this.keyCode('yawLeft')) ||
+      this.keys.has(this.keyCode('yawRight'))
     );
   }
 
@@ -577,42 +717,42 @@ export class InputManager {
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Logitech Extreme 3D Pro / Standard 12-button Flight Stick layout:
-      this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
-      this.pilotStickInteract = Boolean(gp.buttons[1]?.pressed);
-      gpFlapUp = Boolean(gp.buttons[2]?.pressed);
-      gpFlapDown = Boolean(gp.buttons[3]?.pressed);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
+      if (this.isAutoBtn('interact')) this.pilotStickInteract = Boolean(gp.buttons[1]?.pressed);
+      if (this.isAutoBtn('flapsUp')) gpFlapUp = Boolean(gp.buttons[2]?.pressed);
+      if (this.isAutoBtn('flapsDown')) gpFlapDown = Boolean(gp.buttons[3]?.pressed);
 
-      const assistBtn = Boolean(gp.buttons[4]?.pressed);
+      const assistBtn = this.isAutoBtn('assist') && Boolean(gp.buttons[4]?.pressed);
       if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assistBtn;
 
-      const camBtn = Boolean(gp.buttons[5]?.pressed);
+      const camBtn = this.isAutoBtn('camera') && Boolean(gp.buttons[5]?.pressed);
       if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
       this.prevStickCam = camBtn;
 
-      this.pilotStickRepair = Boolean(gp.buttons[6]?.pressed);
+      if (this.isAutoBtn('repair')) this.pilotStickRepair = Boolean(gp.buttons[6]?.pressed);
 
-      const trimResetBtn = Boolean(gp.buttons[7]?.pressed);
+      const trimResetBtn = this.isAutoBtn('trimReset') && Boolean(gp.buttons[7]?.pressed);
       if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
       this.prevStickTrimReset = trimResetBtn;
 
-      const invertBtn = Boolean(gp.buttons[8]?.pressed);
+      const invertBtn = this.isAutoBtn('invertPitch') && Boolean(gp.buttons[8]?.pressed);
       if (invertBtn && !this.prevStickInvert) this.invertPitch = !this.invertPitch;
       this.prevStickInvert = invertBtn;
 
-      const pauseBtn = Boolean(gp.buttons[9]?.pressed);
+      const pauseBtn = this.isAutoBtn('pause') && Boolean(gp.buttons[9]?.pressed);
       if (pauseBtn && !this.prevStickPause) this.onPauseToggle?.();
       this.prevStickPause = pauseBtn;
 
-      if (gp.buttons[10]?.pressed) gpTrimDir -= 1;
-      if (gp.buttons[11]?.pressed) gpTrimDir += 1;
+      if (this.isAutoBtn('trimDown') && gp.buttons[10]?.pressed) gpTrimDir -= 1;
+      if (this.isAutoBtn('trimUp') && gp.buttons[11]?.pressed) gpTrimDir += 1;
     } else if (isYoke) {
       roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.055));
       pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.055)) * pitchSign;
 
       // Keyboard Q/E yaw fallback if flying yoke without pedals
-      if (this.keys.has('KeyE')) yaw += 1;
-      if (this.keys.has('KeyQ')) yaw -= 1;
+      if (this.keys.has(this.keyCode('yawRight'))) yaw += 1;
+      if (this.keys.has(this.keyCode('yawLeft'))) yaw -= 1;
 
       const hatRaw = gp.axes.length > 9 ? gp.axes[9] : gp.axes.length === 3 ? gp.axes[2] : undefined;
       const hat = decodePovHat(hatRaw);
@@ -621,34 +761,34 @@ export class InputManager {
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Honeycomb Alpha (VID_294B PID_1900) & Yoke button bindings
-      this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
 
-      const assistBtn = Boolean(gp.buttons[1]?.pressed);
+      const assistBtn = this.isAutoBtn('assist') && Boolean(gp.buttons[1]?.pressed);
       if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assistBtn;
 
-      const camBtn = Boolean(gp.buttons[2]?.pressed);
+      const camBtn = this.isAutoBtn('camera') && Boolean(gp.buttons[2]?.pressed);
       if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
       this.prevStickCam = camBtn;
 
-      this.pilotStickInteract = Boolean(gp.buttons[3]?.pressed);
+      if (this.isAutoBtn('interact')) this.pilotStickInteract = Boolean(gp.buttons[3]?.pressed);
 
       if (profile.id === 'honeycomb_alpha') {
-        if (gp.buttons[4]?.pressed || gp.buttons[6]?.pressed) gpTrimDir -= 1;
-        if (gp.buttons[5]?.pressed || gp.buttons[7]?.pressed) gpTrimDir += 1;
-        const trimResetBtn = Boolean(gp.buttons[8]?.pressed);
+        if (this.isAutoBtn('trimDown') && (gp.buttons[4]?.pressed || gp.buttons[6]?.pressed)) gpTrimDir -= 1;
+        if (this.isAutoBtn('trimUp') && (gp.buttons[5]?.pressed || gp.buttons[7]?.pressed)) gpTrimDir += 1;
+        const trimResetBtn = this.isAutoBtn('trimReset') && Boolean(gp.buttons[8]?.pressed);
         if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
         this.prevStickTrimReset = trimResetBtn;
-        gpFlapUp = Boolean(gp.buttons[9]?.pressed);
-        gpFlapDown = Boolean(gp.buttons[10]?.pressed);
-        this.pilotStickRepair = Boolean(gp.buttons[11]?.pressed);
-        if (gp.buttons[34]?.pressed) this.padGround = true;
+        if (this.isAutoBtn('flapsUp')) gpFlapUp = Boolean(gp.buttons[9]?.pressed);
+        if (this.isAutoBtn('flapsDown')) gpFlapDown = Boolean(gp.buttons[10]?.pressed);
+        if (this.isAutoBtn('repair')) this.pilotStickRepair = Boolean(gp.buttons[11]?.pressed);
+        if (this.isAutoBtn('groundBrake') && gp.buttons[34]?.pressed) this.padGround = true;
       } else {
-        if (gp.buttons[6]?.pressed) gpTrimDir -= 1;
-        if (gp.buttons[7]?.pressed) gpTrimDir += 1;
+        if (this.isAutoBtn('trimDown') && gp.buttons[6]?.pressed) gpTrimDir -= 1;
+        if (this.isAutoBtn('trimUp') && gp.buttons[7]?.pressed) gpTrimDir += 1;
       }
-    } else {
-      // Xbox / PlayStation / Standard Gamepad
+    } else if (isXboxStyle) {
+      // Xbox / PlayStation / Standard Gamepad (never run on throttle or pedal hardware!)
       roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.06));
       pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.06)) * pitchSign;
       yaw = applyFlightExpo(applyDeadzone(gp.axes[2] ?? 0, 0.12));
@@ -659,31 +799,31 @@ export class InputManager {
       this.pilotFreeLookX = 0;
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, applyDeadzone(gp.axes[3] ?? 0, 0.18) * -0.55, dt * 5.5);
 
-      this.padGround = Boolean(gp.buttons[0]?.pressed);
-      this.pilotStickInteract = Boolean(gp.buttons[0]?.pressed);
-      this.pilotStickFire = Boolean(gp.buttons[2]?.pressed);
-      this.pilotStickRepair = Boolean(gp.buttons[8]?.pressed);
+      if (this.isAutoBtn('groundBrake')) this.padGround = Boolean(gp.buttons[0]?.pressed);
+      if (this.isAutoBtn('interact')) this.pilotStickInteract = Boolean(gp.buttons[0]?.pressed);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = Boolean(gp.buttons[2]?.pressed);
+      if (this.isAutoBtn('repair')) this.pilotStickRepair = Boolean(gp.buttons[8]?.pressed);
 
-      const assist = Boolean(gp.buttons[1]?.pressed);
+      const assist = this.isAutoBtn('assist') && Boolean(gp.buttons[1]?.pressed);
       if (assist && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assist;
 
-      const camBtn = Boolean(gp.buttons[3]?.pressed); // Y button cycles camera
+      const camBtn = this.isAutoBtn('camera') && Boolean(gp.buttons[3]?.pressed); // Y button cycles camera
       if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
       this.prevStickCam = camBtn;
 
-      const pauseBtn = Boolean(gp.buttons[9]?.pressed);
+      const pauseBtn = this.isAutoBtn('pause') && Boolean(gp.buttons[9]?.pressed);
       if (pauseBtn && !this.prevStickPause) this.onPauseToggle?.();
       this.prevStickPause = pauseBtn;
 
-      const trimResetBtn = Boolean(gp.buttons[10]?.pressed);
+      const trimResetBtn = this.isAutoBtn('trimReset') && Boolean(gp.buttons[10]?.pressed);
       if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
       this.prevStickTrimReset = trimResetBtn;
 
-      if (gp.buttons[12]?.pressed) gpTrimDir += 1;
-      if (gp.buttons[13]?.pressed) gpTrimDir -= 1;
-      gpFlapDown = Boolean(gp.buttons[15]?.pressed);
-      gpFlapUp = Boolean(gp.buttons[14]?.pressed);
+      if (this.isAutoBtn('trimUp') && gp.buttons[12]?.pressed) gpTrimDir += 1;
+      if (this.isAutoBtn('trimDown') && gp.buttons[13]?.pressed) gpTrimDir -= 1;
+      if (this.isAutoBtn('flapsDown')) gpFlapDown = Boolean(gp.buttons[15]?.pressed);
+      if (this.isAutoBtn('flapsUp')) gpFlapUp = Boolean(gp.buttons[14]?.pressed);
     }
 
     if (gpFlapDown && !this.prevGpFlapDown) this.stepFlaps(1);
@@ -691,10 +831,14 @@ export class InputManager {
     this.prevGpFlapDown = gpFlapDown;
     this.prevGpFlapUp = gpFlapUp;
 
-    // Allow keyboard Shift/Ctrl throttle adjustment even while flying on joystick
+    // Allow keyboard Shift/Ctrl (or bound keys) throttle adjustment even while flying on joystick
     let kbThrottleDelta = 0;
-    if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('Equal')) kbThrottleDelta += 1;
-    if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('Minus')) kbThrottleDelta -= 1;
+    if (this.keys.has(this.keyCode('throttleUp')) || (this.keys.has('Equal') && !this.isKeyReassignedElsewhere('Equal', 'throttleUp'))) {
+      kbThrottleDelta += 1;
+    }
+    if (this.keys.has(this.keyCode('throttleDown')) || (this.keys.has('Minus') && !this.isKeyReassignedElsewhere('Minus', 'throttleDown'))) {
+      kbThrottleDelta -= 1;
+    }
     if (kbThrottleDelta !== 0) {
       this.sliderActive = false;
     }
@@ -719,6 +863,29 @@ export class InputManager {
       }
     }
 
+    // Apply user custom controller axis & button bindings (take precedence over auto profiles)
+    const customRoll = this.sampleCustomAxisValue('roll', false);
+    if (customRoll !== null) roll = customRoll;
+    const customPitch = this.sampleCustomAxisValue('pitch', false);
+    if (customPitch !== null) pitch = customPitch * pitchSign;
+    const customYaw = this.sampleCustomAxisValue('yaw', false);
+    if (customYaw !== null) yaw = customYaw;
+
+    const customFlaps = this.sampleCustomAxisValue('flapsAxis', true);
+    if (customFlaps !== null) this.setFlaps(1 - customFlaps);
+
+    const customLB = this.sampleCustomAxisValue('leftBrake', true);
+    const customRB = this.sampleCustomAxisValue('rightBrake', true);
+    if (customLB !== null || customRB !== null) {
+      const lb = customLB ?? 0;
+      const rb = customRB ?? 0;
+      if (lb > 0.28 || rb > 0.28) this.padGround = true;
+      if (lb > 0.08 || rb > 0.08) yaw = clamp(yaw + clamp((rb - lb) * 0.35, -0.35, 0.35), -1, 1);
+    }
+
+    gpTrimDir += this.applyCustomButtons();
+    if (this.keys.has(this.keyCode('groundBrake'))) this.padGround = true;
+
     this.updateContinuousTrim(dt, gpTrimDir);
 
     const rig = summarizeFlightRig(this.getConnectedGamepads());
@@ -735,6 +902,27 @@ export class InputManager {
 
     const flaps = this.getFlaps();
     const trimPitch = this.trimPitch;
+
+    const customT1 = this.sampleCustomAxisValue('throttle', true);
+    const customT2 = this.sampleCustomAxisValue('throttle2', true);
+    if (customT1 !== null || customT2 !== null) {
+      const thr = customT1 !== null && customT2 !== null
+        ? 0.5 * (customT1 + customT2)
+        : (customT1 ?? customT2)!;
+      if (customT1 !== null && customT2 !== null) {
+        yaw = clamp(yaw + clamp((customT1 - customT2) * 0.18, -0.18, 0.18), -1, 1);
+      }
+      return {
+        pitch,
+        roll,
+        yaw,
+        throttle: thr,
+        throttleDelta: 0,
+        useAbsoluteThrottle: true,
+        flaps,
+        trimPitch,
+      };
+    }
 
     if (bravo && bravo.throttle !== null) {
       return {
@@ -836,7 +1024,13 @@ export class InputManager {
       if (pad) return this.readGamepadPilotInput(pad, dt);
     }
     if (this.mode === 'auto' && seat.control === 'gamepad') {
-      const gp = this.getGamepadByIndex(seat.gamepadIndex) ?? this.findPrimaryFlightStick();
+      let gp = this.getGamepadByIndex(seat.gamepadIndex);
+      if (gp) {
+        const role = identifyController(gp).role;
+        // Root-cause guard: never route standalone throttle quadrants or rudder pedals into Roll/Pitch!
+        if (role === 'throttle' || role === 'pedals') gp = null;
+      }
+      gp ??= this.findPrimaryFlightStick() ?? standardPad() ?? null;
       if (gp) {
         return this.readGamepadPilotInput(gp, dt);
       }
@@ -866,14 +1060,30 @@ export class InputManager {
 
     if (isActiveKeyboardRole || seat.control === 'keyboard') {
       const pitchSign = this.invertPitch ? -1 : 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) rawPitch += 1 * pitchSign;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) rawPitch -= 1 * pitchSign;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) rawRoll += 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) rawRoll -= 1;
-      if (this.keys.has('KeyE')) rawYaw += 1;
-      if (this.keys.has('KeyQ')) rawYaw -= 1;
-      if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('Equal')) throttleDelta += 1;
-      if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('Minus')) throttleDelta -= 1;
+      const k = (action: KeyAction, secondary: string) =>
+        this.keys.has(this.keyCode(action)) ||
+        (this.keys.has(secondary) && !this.isKeyReassignedElsewhere(secondary, action));
+      if (k('pitchUp', 'ArrowDown')) rawPitch += 1 * pitchSign;
+      if (k('pitchDown', 'ArrowUp')) rawPitch -= 1 * pitchSign;
+      if (k('rollRight', 'ArrowRight')) rawRoll += 1;
+      if (k('rollLeft', 'ArrowLeft')) rawRoll -= 1;
+      if (this.keys.has(this.keyCode('yawRight'))) rawYaw += 1;
+      if (this.keys.has(this.keyCode('yawLeft'))) rawYaw -= 1;
+      if (
+        this.keys.has(this.keyCode('throttleUp')) ||
+        (this.keys.has('ShiftRight') && !this.isKeyReassignedElsewhere('ShiftRight', 'throttleUp')) ||
+        (this.keys.has('Equal') && !this.isKeyReassignedElsewhere('Equal', 'throttleUp'))
+      ) {
+        throttleDelta += 1;
+      }
+      if (
+        this.keys.has(this.keyCode('throttleDown')) ||
+        (this.keys.has('ControlRight') && !this.isKeyReassignedElsewhere('ControlRight', 'throttleDown')) ||
+        (this.keys.has('Minus') && !this.isKeyReassignedElsewhere('Minus', 'throttleDown'))
+      ) {
+        throttleDelta -= 1;
+      }
+      if (this.keys.has(this.keyCode('groundBrake'))) this.padGround = true;
     }
 
     const pitchRate = rawPitch !== 0 ? 7.8 : 11;
@@ -884,6 +1094,8 @@ export class InputManager {
     this.kbRoll = moveToward(this.kbRoll, rawRoll, dt * rollRate);
     this.kbYaw = moveToward(this.kbYaw, rawYaw, dt * yawRate);
 
+    let kbPitchOut = this.kbPitch;
+    let kbRollOut = this.kbRoll;
     let kbYawOut = this.kbYaw;
     let extraTrim = 0;
     let kbThrottle = 0.65;
@@ -908,11 +1120,47 @@ export class InputManager {
       if (pedals.braking) this.padGround = true;
     }
 
+    // Apply user custom axes & buttons even when flying in keyboard / companion-hardware mode
+    if (this.mode !== 'keyboard') {
+      const pitchSign = this.invertPitch ? -1 : 1;
+      const customRoll = this.sampleCustomAxisValue('roll', false);
+      if (customRoll !== null && rawRoll === 0) kbRollOut = customRoll;
+      const customPitch = this.sampleCustomAxisValue('pitch', false);
+      if (customPitch !== null && rawPitch === 0) kbPitchOut = customPitch * pitchSign;
+      const customYaw = this.sampleCustomAxisValue('yaw', false);
+      if (customYaw !== null && rawYaw === 0) kbYawOut = customYaw;
+
+      const customFlaps = this.sampleCustomAxisValue('flapsAxis', true);
+      if (customFlaps !== null) this.setFlaps(1 - customFlaps);
+
+      const customLB = this.sampleCustomAxisValue('leftBrake', true);
+      const customRB = this.sampleCustomAxisValue('rightBrake', true);
+      if (customLB !== null || customRB !== null) {
+        const lb = customLB ?? 0;
+        const rb = customRB ?? 0;
+        if (lb > 0.28 || rb > 0.28) this.padGround = true;
+        if (lb > 0.08 || rb > 0.08) kbYawOut = clamp(kbYawOut + clamp((rb - lb) * 0.35, -0.35, 0.35), -1, 1);
+      }
+
+      const customT1 = this.sampleCustomAxisValue('throttle', true);
+      const customT2 = this.sampleCustomAxisValue('throttle2', true);
+      if (customT1 !== null || customT2 !== null) {
+        kbThrottle = customT1 !== null && customT2 !== null
+          ? 0.5 * (customT1 + customT2)
+          : (customT1 ?? customT2)!;
+        kbAbsThrottle = true;
+        if (customT1 !== null && customT2 !== null) {
+          kbYawOut = clamp(kbYawOut + clamp((customT1 - customT2) * 0.18, -0.18, 0.18), -1, 1);
+        }
+      }
+    }
+
+    extraTrim += this.applyCustomButtons();
     this.updateContinuousTrim(dt, extraTrim);
 
     return {
-      pitch: this.kbPitch,
-      roll: this.kbRoll,
+      pitch: kbPitchOut,
+      roll: kbRollOut,
       yaw: kbYawOut,
       throttle: kbThrottle,
       throttleDelta: kbAbsThrottle ? 0 : throttleDelta,
@@ -932,16 +1180,16 @@ export class InputManager {
       const hasRightStick = !isStick && gp.axes.length >= 4 && (Math.abs(gp.axes[2]) > 0.12 || Math.abs(gp.axes[3]) > 0.12);
       const aimX = applyDeadzone(hasRightStick ? gp.axes[2] : gp.axes[0] ?? 0, 0.1);
       const aimY = -applyDeadzone(hasRightStick ? gp.axes[3] : gp.axes[1] ?? 0, 0.1);
-      const fire = Boolean(gp.buttons[7]?.pressed || gp.buttons[0]?.pressed || gp.buttons[5]?.pressed);
+      const fire = Boolean(gp.buttons[7]?.pressed || gp.buttons[0]?.pressed || gp.buttons[5]?.pressed) || this.isCustomButtonPressed('fire');
       const altFire = Boolean(gp.buttons[6]?.pressed || gp.buttons[1]?.pressed);
       return { aimX, aimY, fire, altFire };
     }
 
-    // Mouse + Spacebar (+ pilot joystick trigger!)
+    // Mouse + bound fire key (default Space) + pilot joystick / custom fire button
     return {
       aimX: this.mouseNormX,
       aimY: this.mouseNormY,
-      fire: this.mouseDownLeft || this.keys.has('Space') || this.pilotStickFire,
+      fire: this.mouseDownLeft || this.keys.has(this.keyCode('fire')) || this.pilotStickFire || this.isCustomButtonPressed('fire'),
       altFire: this.mouseDownRight,
     };
   }
@@ -953,15 +1201,22 @@ export class InputManager {
       const gp = this.getGamepadByIndex(seat.gamepadIndex);
       if (!gp) return { interact: false, repair: false, flare: false };
       return {
-        interact: Boolean(gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[2]?.pressed || gp.buttons[7]?.pressed),
-        repair: Boolean(gp.buttons[3]?.pressed || gp.buttons[4]?.pressed || gp.buttons[6]?.pressed),
+        interact: Boolean(gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[2]?.pressed || gp.buttons[7]?.pressed) || this.isCustomButtonPressed('interact'),
+        repair: Boolean(gp.buttons[3]?.pressed || gp.buttons[4]?.pressed || gp.buttons[6]?.pressed) || this.isCustomButtonPressed('repair'),
         flare: Boolean(gp.buttons[5]?.pressed),
       };
     }
 
     return {
-      interact: this.keys.has('KeyF') || this.keys.has('Enter') || this.pilotStickInteract,
-      repair: this.keys.has('KeyR') || this.pilotStickRepair,
+      interact:
+        this.keys.has(this.keyCode('interact')) ||
+        (this.keys.has('Enter') && !this.isKeyReassignedElsewhere('Enter', 'interact')) ||
+        this.pilotStickInteract ||
+        this.isCustomButtonPressed('interact'),
+      repair:
+        this.keys.has(this.keyCode('repair')) ||
+        this.pilotStickRepair ||
+        this.isCustomButtonPressed('repair'),
       flare: this.keys.has('KeyG') || this.pilotStickFlare,
     };
   }

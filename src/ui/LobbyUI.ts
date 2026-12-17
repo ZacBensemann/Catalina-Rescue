@@ -1,4 +1,5 @@
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
+import { ControlRemapper } from './ControlRemapper';
 import {
   AirframeVariant,
   ConnectedGamepadInfo,
@@ -19,6 +20,7 @@ export class LobbyUI {
   private lastGamepadSig = '';
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
+  private remapper = new ControlRemapper();
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -166,6 +168,7 @@ export class LobbyUI {
           </div>
           <button id="btn-run">Fly rescue run &nbsp; →</button>
           <button id="btn-custom">Custom mission</button>
+          <button id="btn-controls">Controls &amp; Keybinds</button>
           <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
         </div>
       </section>
@@ -215,6 +218,7 @@ export class LobbyUI {
             <div class="telemetry-box">
               <div class="telemetry-title">LIVE CONTROLLERS DETECTED</div>
               <div id="gamepad-telemetry">${this.buildGamepadTelemetryHtml(gamepads)}</div>
+              <button type="button" id="btn-lobby-remap" class="remap-btn" style="margin-top:8px;width:100%">Remap Keys, Axes &amp; Buttons</button>
             </div>
           </section>
 
@@ -391,6 +395,12 @@ export class LobbyUI {
     this.container.querySelector('#btn-custom')?.addEventListener('click', () => {
       this.container.classList.add('custom');
       this.container.scrollTop = 0;
+    });
+    this.container.querySelector('#btn-controls')?.addEventListener('click', () => {
+      this.remapper.open();
+    });
+    this.container.querySelector('#btn-lobby-remap')?.addEventListener('click', () => {
+      this.remapper.open();
     });
     this.container.querySelector('#btn-back')?.addEventListener('click', () => this.container.classList.remove('custom'));
     const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;

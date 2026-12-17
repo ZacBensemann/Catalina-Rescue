@@ -1,17 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// Minimal DOM/Navigator shim so InputManager & Viewport can run cleanly in Node 24
+// Minimal DOM/Navigator/Storage shim so InputManager & ControlBindings run cleanly in Node 24
 let mockPads = [];
 const windowListeners = new Map();
+const storageMap = new Map();
+globalThis.localStorage = {
+  getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+  setItem(k, v) { storageMap.set(k, String(v)); },
+  removeItem(k) { storageMap.delete(k); },
+};
 globalThis.innerWidth = 1280;
 globalThis.innerHeight = 720;
 globalThis.window = {
   innerWidth: 1280,
   innerHeight: 720,
   visualViewport: { width: 1280, height: 720, offsetLeft: 0, offsetTop: 0 },
-  addEventListener(ev, fn) { windowListeners.set(ev, fn); },
-  removeEventListener(ev) { windowListeners.delete(ev); },
+  addEventListener(ev, fn) {
+    if (!windowListeners.has(ev)) windowListeners.set(ev, new Set());
+    windowListeners.get(ev).add(fn);
+  },
+  removeEventListener(ev, fn) {
+    windowListeners.get(ev)?.delete(fn);
+  },
+  dispatchEvent(ev) {
+    for (const fn of windowListeners.get(ev.type) ?? []) fn(ev);
+    return true;
+  },
 };
 globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, 'navigator', {
@@ -26,6 +41,15 @@ const {
   extractVidPid,
   summarizeFlightRig,
 } = await import('../src/input/ControllerDrivers.ts');
+const {
+  deviceKeyForGamepad,
+  loadControlBindings,
+  saveControlBindings,
+  resetControlBindings,
+  snapshotGamepadState,
+  detectMovedAxis,
+  detectNewButtonPress,
+} = await import('../src/input/ControlBindings.ts');
 const { isStandard } = await import('../src/input/Devices.ts');
 const { InputManager } = await import('../src/input/InputManager.ts');
 
@@ -257,4 +281,178 @@ test('Xbox controller pilot, gunner, and ops controls work seamlessly', () => {
 
   const opsOut = input.getOpsInput(opsSeat);
   assert.equal(opsOut.interact, true);
+});
+
+test('Bravo Throttle at index 0 NEVER drives Pitch or Roll even if assigned to Pilot seat', () => {
+  const input = new InputManager();
+  const bravoSeat = { role: 'pilot', control: 'gamepad', gamepadIndex: 0, label: 'BRAVO' };
+
+  const bravo = makePad({
+    index: 0,
+    id: 'Bravo Throttle Quadrant (Vendor: 294b Product: 1901)',
+    axes: [0.9, -0.95, 0, 0, 0, 0], // hard axis deflections on Bravo axes[0] & axes[1]
+    buttonCount: 48,
+  });
+  mockPads = [bravo];
+
+  // With only Bravo connected, Pitch & Roll MUST remain 0
+  let out = input.getPilotInput(bravoSeat, true);
+  assert.equal(out.pitch, 0);
+  assert.equal(out.roll, 0);
+
+  // With Alpha at index 1 and Bravo still at index 0 assigned to seat, Pitch & Roll come from Alpha
+  const alpha = makePad({
+    index: 1,
+    id: 'Alpha Flight Controls (Vendor: 294b Product: 1900)',
+    axes: [0.4, 0.5, 3.2857],
+    buttonCount: 35,
+  });
+  mockPads = [bravo, alpha];
+  out = input.getPilotInput(bravoSeat, true);
+  assert.ok(out.roll > 0.1);
+  assert.ok(out.pitch > 0.15);
+});
+
+test('ControlBindings persistence, axis capture, and switch-safe button capture', () => {
+  resetControlBindings();
+  const bravo = makePad({
+    index: 0,
+    id: 'Bravo Throttle Quadrant (Vendor: 294b Product: 1901)',
+    axes: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    buttonCount: 48,
+  });
+  const alpha = makePad({
+    index: 1,
+    id: 'Alpha Flight Controls (Vendor: 294b Product: 1900)',
+    axes: [0.0, 0.0, 3.2857],
+    buttonCount: 35,
+  });
+  // Simulate latching toggle switches already held ON before capture starts
+  setBtn(alpha, 20, true);
+  setBtn(bravo, 32, true);
+  mockPads = [bravo, alpha];
+
+  assert.equal(deviceKeyForGamepad(alpha), 'vid:294b:1900');
+
+  const snap = snapshotGamepadState(mockPads);
+  // Held toggle switches must NOT trigger button capture
+  assert.equal(detectNewButtonPress(mockPads, snap), null);
+  assert.equal(detectMovedAxis(mockPads, snap), null);
+
+  // Moving Bravo axis 0 past threshold captures Bravo Axis 0
+  bravo.axes[0] = -0.75;
+  const axCap = detectMovedAxis(mockPads, snap);
+  assert.equal(axCap?.deviceKey, 'vid:294b:1901');
+  assert.equal(axCap?.axisIndex, 0);
+
+  // Pressing a new button (Alpha btn 15) captures Alpha Btn 15
+  setBtn(alpha, 15, true);
+  const btnCap = detectNewButtonPress(mockPads, snap);
+  assert.equal(btnCap?.deviceKey, 'vid:294b:1900');
+  assert.equal(btnCap?.buttonIndex, 15);
+
+  // Persistence round-trip
+  const state = loadControlBindings();
+  state.keys.camera = 'KeyC';
+  state.axes.pitch = {
+    deviceKey: 'vid:294b:1900',
+    deviceName: 'Honeycomb Alpha Yoke',
+    axisIndex: 1,
+    inverted: true,
+    deadzone: 0.05,
+    expo: 0.55,
+  };
+  saveControlBindings(state);
+  const reloaded = loadControlBindings();
+  assert.equal(reloaded.keys.camera, 'KeyC');
+  assert.equal(reloaded.axes.pitch?.inverted, true);
+
+  resetControlBindings();
+});
+
+test('Custom axis, keyboard key, and controller button remaps override defaults in InputManager', () => {
+  resetControlBindings();
+  let camCount = 0;
+  const input = new InputManager({ onToggleCamera: () => { camCount++; } });
+  const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
+
+  const bravo = makePad({
+    index: 0,
+    id: 'Bravo Throttle Quadrant (Vendor: 294b Product: 1901)',
+    axes: [-0.8, 0.0, 0.0, 0.0, 0.0, 0.0], // Axis 0 pushed forward (90%)
+    buttonCount: 48,
+  });
+  const alpha = makePad({
+    index: 1,
+    id: 'Alpha Flight Controls (Vendor: 294b Product: 1900)',
+    axes: [0.0, 0.8, 3.2857],
+    buttonCount: 35,
+  });
+  mockPads = [bravo, alpha];
+
+  // Bind inverted pitch -> Alpha axis 1, throttle -> Bravo axis 0, fire -> Bravo btn 12, camera -> Alpha btn 15,
+  // plus custom keys: camera -> KeyC, fire -> KeyZ, pitchUp -> KeyK
+  saveControlBindings({
+    version: 1,
+    axes: {
+      pitch: {
+        deviceKey: 'vid:294b:1900',
+        deviceName: 'Honeycomb Alpha Yoke',
+        axisIndex: 1,
+        inverted: true,
+        deadzone: 0.05,
+        expo: 0.55,
+      },
+      throttle: {
+        deviceKey: 'vid:294b:1901',
+        deviceName: 'Honeycomb Bravo Throttle',
+        axisIndex: 0,
+        inverted: false,
+        deadzone: 0.02,
+        expo: 0,
+      },
+    },
+    buttons: {
+      fire: { deviceKey: 'vid:294b:1901', deviceName: 'Honeycomb Bravo Throttle', buttonIndex: 12 },
+      camera: { deviceKey: 'vid:294b:1900', deviceName: 'Honeycomb Alpha Yoke', buttonIndex: 15 },
+    },
+    keys: {
+      camera: 'KeyC',
+      fire: 'KeyZ',
+      pitchUp: 'KeyK',
+    },
+  });
+
+  // Verify live reload via window event: inverted pitch is negative for +0.8, throttle is 0.90 from Bravo Axis 0
+  setBtn(bravo, 12, true);
+  setBtn(alpha, 15, true);
+  let out = input.getPilotInput(seat, true);
+  assert.ok(out.pitch < -0.4);
+  assert.equal(out.useAbsoluteThrottle, true);
+  assert.ok(Math.abs(out.throttle - 0.9) < 1e-6);
+  assert.equal(input.isPilotTriggerPressed(), true);
+  assert.equal(camCount, 1);
+
+  // Release controller buttons and test remapped keyboard keys (KeyC -> camera, KeyZ -> fire, KeyK -> pitchUp)
+  setBtn(bravo, 12, false);
+  setBtn(alpha, 15, false);
+  const keydown = [...windowListeners.get('keydown')].at(-1);
+  const keyup = [...windowListeners.get('keyup')].at(-1);
+
+  keydown({ code: 'KeyC', target: null, preventDefault() {} });
+  assert.equal(camCount, 2);
+  keyup({ code: 'KeyC' });
+
+  keydown({ code: 'KeyZ', target: null, preventDefault() {} });
+  const gun = input.getGunnerInput({ role: 'gunner', control: 'keyboard', gamepadIndex: -1, label: 'MOUSE' });
+  assert.equal(gun.fire, true);
+  keyup({ code: 'KeyZ' });
+
+  keydown({ code: 'KeyK', target: null, preventDefault() {} });
+  alpha.axes[1] = 0; // neutral yoke while testing KeyK override
+  out = input.getPilotInput(seat, true);
+  assert.ok(out.pitch > 0);
+  keyup({ code: 'KeyK' });
+
+  resetControlBindings();
 });

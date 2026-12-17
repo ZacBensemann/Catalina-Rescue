@@ -29,7 +29,7 @@
 
 ## Flight Physics, Hardware & Controls
 
-- [ ] **In-Lobby Axis & Button Remapper:** Add an interactive controller binding UI (saved to `localStorage`) for custom axis mapping, deadzones, expo curves, and button assignments across Logitech Extreme 3D Pro, Honeycomb Alpha/Bravo, and Xbox controllers.
+- [x] ~~**In-Lobby Axis & Button Remapper:** Add an interactive controller binding UI (saved to `localStorage`) for custom axis mapping, deadzones, expo curves, and button assignments across Logitech Extreme 3D Pro, Honeycomb Alpha/Bravo, and Xbox controllers.~~ *(Completed 2026-12-17 by Neon — `src/input/ControlBindings.ts`, `src/ui/ControlRemapper.ts`, `InputManager.ts`, `LobbyUI.ts`, `tests/controllers.mjs` 82/82 passing)*
 - [x] ~~**Honeycomb Bravo Multi-Lever Mapping:** Map separate Throttle 1/2, Prop Pitch, and Mixture levers + physical Flap/Trim switches on the Honeycomb Bravo Throttle Quadrant.~~ *(Completed 2026-12-17 by Neon — `src/input/ControllerDrivers.ts` + `InputManager.ts`)*
 - [x] ~~**Honeycomb Alpha/Bravo/Charlie + Xbox + Standard Flight Controller Auto-Detection Driver Suite:** Auto-detects plugged-in USB hardware by VID/PID (`294b:1900` Alpha Yoke, `294b:1901` Bravo Throttle, `294b:1903` Charlie Rudder Pedals, `045e:*` Xbox, `046d:c215` Logitech E3D, Thrustmaster, Saitek, VKB, CH), fuses yoke + twin-lever thrust + rudder + auto-calibrating toe brakes, and displays rig telemetry in `LobbyUI.ts`.~~ *(Completed 2026-12-17 by Neon — `tests/controllers.mjs` 79/79 passing)*
 - [ ] **Engine & Propeller Depth:** Add differential twin-engine thrust (single-engine failure / asymmetric yaw) and optional prop-pitch / radiator cowl-flap heat management.

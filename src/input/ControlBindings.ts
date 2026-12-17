@@ -1,0 +1,411 @@
+import {
+  extractVidPid,
+  identifyController,
+  type ControllerProfile,
+} from './ControllerDrivers.ts';
+
+export const CONTROL_BINDINGS_KEY = 'mayday.controlBindings.v1';
+export const CONTROL_BINDINGS_EVENT = 'mayday-bindings-changed';
+
+export type AxisAction =
+  | 'roll'
+  | 'pitch'
+  | 'yaw'
+  | 'throttle'
+  | 'throttle2'
+  | 'flapsAxis'
+  | 'leftBrake'
+  | 'rightBrake';
+
+export type ButtonAction =
+  | 'fire'
+  | 'interact'
+  | 'repair'
+  | 'assist'
+  | 'camera'
+  | 'flapsDown'
+  | 'flapsUp'
+  | 'trimUp'
+  | 'trimDown'
+  | 'trimReset'
+  | 'groundBrake'
+  | 'invertPitch'
+  | 'pause'
+  | 'mute';
+
+export type KeyboardFlightAction =
+  | 'pitchUp'
+  | 'pitchDown'
+  | 'rollLeft'
+  | 'rollRight'
+  | 'yawLeft'
+  | 'yawRight'
+  | 'throttleUp'
+  | 'throttleDown';
+
+export type KeyAction = ButtonAction | KeyboardFlightAction;
+
+export interface AxisBinding {
+  deviceKey: string;
+  deviceName: string;
+  axisIndex: number;
+  inverted: boolean;
+  deadzone: number;
+  expo: number;
+}
+
+export interface ControllerButtonBinding {
+  deviceKey: string;
+  deviceName: string;
+  buttonIndex: number;
+}
+
+export interface ControlBindingsState {
+  version: 1;
+  axes: Partial<Record<AxisAction, AxisBinding>>;
+  buttons: Partial<Record<ButtonAction, ControllerButtonBinding>>;
+  keys: Partial<Record<KeyAction, string>>;
+}
+
+export const DEFAULT_KEYS: Record<KeyAction, string> = {
+  pitchUp: 'KeyS',
+  pitchDown: 'KeyW',
+  rollLeft: 'KeyA',
+  rollRight: 'KeyD',
+  yawLeft: 'KeyQ',
+  yawRight: 'KeyE',
+  throttleUp: 'ShiftLeft',
+  throttleDown: 'ControlLeft',
+  fire: 'Space',
+  interact: 'KeyF',
+  repair: 'KeyR',
+  assist: 'KeyB',
+  camera: 'KeyV',
+  flapsDown: 'BracketRight',
+  flapsUp: 'BracketLeft',
+  trimUp: 'KeyU',
+  trimDown: 'KeyJ',
+  trimReset: 'KeyH',
+  groundBrake: 'KeyX',
+  invertPitch: 'KeyI',
+  pause: 'Escape',
+  mute: 'KeyM',
+};
+
+export interface AxisActionMeta {
+  action: AxisAction;
+  label: string;
+  description: string;
+  unipolar: boolean;
+  defaultDeadzone: number;
+  defaultExpo: number;
+}
+
+export const AXIS_META: readonly AxisActionMeta[] = [
+  {
+    action: 'roll',
+    label: 'Roll (Ailerons)',
+    description: 'Bank left / right',
+    unipolar: false,
+    defaultDeadzone: 0.055,
+    defaultExpo: 0.55,
+  },
+  {
+    action: 'pitch',
+    label: 'Pitch (Elevator)',
+    description: 'Nose up / nose down',
+    unipolar: false,
+    defaultDeadzone: 0.055,
+    defaultExpo: 0.55,
+  },
+  {
+    action: 'yaw',
+    label: 'Yaw (Rudder)',
+    description: 'Pedals / twist rudder',
+    unipolar: false,
+    defaultDeadzone: 0.06,
+    defaultExpo: 0.55,
+  },
+  {
+    action: 'throttle',
+    label: 'Throttle 1 (Main Power)',
+    description: 'Primary engine power lever',
+    unipolar: true,
+    defaultDeadzone: 0.02,
+    defaultExpo: 0,
+  },
+  {
+    action: 'throttle2',
+    label: 'Throttle 2 (Twin Engine)',
+    description: 'Right engine lever (averages + diff yaw)',
+    unipolar: true,
+    defaultDeadzone: 0.02,
+    defaultExpo: 0,
+  },
+  {
+    action: 'flapsAxis',
+    label: 'Flaps Lever (Analog)',
+    description: 'Maps lever travel to 0% / 50% / 100%',
+    unipolar: true,
+    defaultDeadzone: 0.02,
+    defaultExpo: 0,
+  },
+  {
+    action: 'leftBrake',
+    label: 'Left Toe Brake',
+    description: 'Wheel brake & left ground turn',
+    unipolar: true,
+    defaultDeadzone: 0.05,
+    defaultExpo: 0,
+  },
+  {
+    action: 'rightBrake',
+    label: 'Right Toe Brake',
+    description: 'Wheel brake & right ground turn',
+    unipolar: true,
+    defaultDeadzone: 0.05,
+    defaultExpo: 0,
+  },
+];
+
+export interface KeyActionMeta {
+  action: KeyAction;
+  label: string;
+  description: string;
+  supportsButton: boolean;
+}
+
+export const ACTION_META: readonly KeyActionMeta[] = [
+  { action: 'pitchUp', label: 'Pitch Up (Pull)', description: 'Keyboard nose up', supportsButton: false },
+  { action: 'pitchDown', label: 'Pitch Down (Push)', description: 'Keyboard nose down', supportsButton: false },
+  { action: 'rollLeft', label: 'Roll Left', description: 'Keyboard bank left', supportsButton: false },
+  { action: 'rollRight', label: 'Roll Right', description: 'Keyboard bank right', supportsButton: false },
+  { action: 'yawLeft', label: 'Rudder Left', description: 'Keyboard yaw left', supportsButton: false },
+  { action: 'yawRight', label: 'Rudder Right', description: 'Keyboard yaw right', supportsButton: false },
+  { action: 'throttleUp', label: 'Throttle Up', description: 'Increase power', supportsButton: false },
+  { action: 'throttleDown', label: 'Throttle Down', description: 'Decrease power', supportsButton: false },
+  { action: 'fire', label: 'Fire Guns', description: 'Trigger / fire turrets', supportsButton: true },
+  { action: 'interact', label: 'Winch / Mine Defuse', description: 'Ops hoist & mine disarm', supportsButton: true },
+  { action: 'repair', label: 'Hull Repair', description: 'Emergency field patch', supportsButton: true },
+  { action: 'assist', label: 'Flight Assist Toggle', description: 'Coordinated bank & hold', supportsButton: true },
+  { action: 'camera', label: 'Cycle Camera', description: 'Chase / FPV / Blister / Winch', supportsButton: true },
+  { action: 'flapsDown', label: 'Flaps Down', description: 'Extend flaps (0 -> 50 -> 100%)', supportsButton: true },
+  { action: 'flapsUp', label: 'Flaps Up', description: 'Retract flaps', supportsButton: true },
+  { action: 'trimUp', label: 'Trim Nose Up', description: 'Pitch trim up', supportsButton: true },
+  { action: 'trimDown', label: 'Trim Nose Down', description: 'Pitch trim down', supportsButton: true },
+  { action: 'trimReset', label: 'Reset Trim', description: 'Center elevator trim', supportsButton: true },
+  { action: 'groundBrake', label: 'Wheel Brakes / Start', description: 'Brake on runway / release park', supportsButton: true },
+  { action: 'invertPitch', label: 'Invert Pitch Toggle', description: 'Flip pitch axis direction', supportsButton: true },
+  { action: 'pause', label: 'Pause / Dispatch', description: 'Open crew lobby & pause', supportsButton: true },
+  { action: 'mute', label: 'Mute Audio', description: 'Toggle game sound', supportsButton: true },
+];
+
+export function formatKeyCode(code: string): string {
+  if (!code) return 'Unbound';
+  if (code.startsWith('Key') && code.length === 4) return code.slice(3);
+  if (code.startsWith('Digit') && code.length === 6) return code.slice(5);
+  const map: Record<string, string> = {
+    Space: 'Space',
+    ShiftLeft: 'L-Shift',
+    ShiftRight: 'R-Shift',
+    ControlLeft: 'L-Ctrl',
+    ControlRight: 'R-Ctrl',
+    AltLeft: 'L-Alt',
+    AltRight: 'R-Alt',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Backslash: '\\',
+    Semicolon: ';',
+    Quote: "'",
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Minus: '-',
+    Equal: '=',
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    Escape: 'Esc',
+    Enter: 'Enter',
+    Backspace: 'Backspace',
+    Tab: 'Tab',
+    PageUp: 'PgUp',
+    PageDown: 'PgDn',
+  };
+  return map[code] ?? code;
+}
+
+export function deviceKeyForGamepad(gp: Pick<Gamepad, 'id'>): string {
+  const vp = extractVidPid(gp.id ?? '');
+  if (vp) return `vid:${vp.vid}:${vp.pid}`;
+  return `id:${(gp.id ?? '').trim().toLowerCase()}`;
+}
+
+export function createEmptyBindings(): ControlBindingsState {
+  return { version: 1, axes: {}, buttons: {}, keys: {} };
+}
+
+export function loadControlBindings(): ControlBindingsState {
+  const fallback = createEmptyBindings();
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(CONTROL_BINDINGS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<ControlBindingsState>;
+    if (!parsed || parsed.version !== 1) return fallback;
+    return {
+      version: 1,
+      axes: parsed.axes && typeof parsed.axes === 'object' ? { ...parsed.axes } : {},
+      buttons: parsed.buttons && typeof parsed.buttons === 'object' ? { ...parsed.buttons } : {},
+      keys: parsed.keys && typeof parsed.keys === 'object' ? { ...parsed.keys } : {},
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveControlBindings(state: ControlBindingsState): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CONTROL_BINDINGS_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // Storage is optional (e.g. private mode or Node tests).
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event !== 'undefined') {
+      window.dispatchEvent(new Event(CONTROL_BINDINGS_EVENT));
+    }
+  } catch {
+    // Ignore event dispatch failure in headless test shims.
+  }
+}
+
+export function resetControlBindings(): ControlBindingsState {
+  const empty = createEmptyBindings();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(CONTROL_BINDINGS_KEY);
+    }
+  } catch {
+    // Storage is optional.
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event !== 'undefined') {
+      window.dispatchEvent(new Event(CONTROL_BINDINGS_EVENT));
+    }
+  } catch {
+    // Ignore.
+  }
+  return empty;
+}
+
+export function getEffectiveKey(state: ControlBindingsState, action: KeyAction): string {
+  return state.keys[action] ?? DEFAULT_KEYS[action];
+}
+
+export interface GamepadCaptureSnapshot {
+  axesByKey: Map<string, number[]>;
+  pressedByKey: Map<string, Set<number>>;
+}
+
+export function snapshotGamepadState(pads: readonly (Gamepad | null)[]): GamepadCaptureSnapshot {
+  const axesByKey = new Map<string, number[]>();
+  const pressedByKey = new Map<string, Set<number>>();
+  for (const gp of pads) {
+    if (!gp || !gp.connected) continue;
+    const key = deviceKeyForGamepad(gp);
+    axesByKey.set(key, Array.from(gp.axes ?? []));
+    const pressed = new Set<number>();
+    const buttons = gp.buttons ?? [];
+    for (let i = 0; i < buttons.length; i++) {
+      if (buttons[i]?.pressed) pressed.add(i);
+    }
+    pressedByKey.set(key, pressed);
+  }
+  return { axesByKey, pressedByKey };
+}
+
+export interface CapturedAxis {
+  pad: Gamepad;
+  profile: ControllerProfile;
+  deviceKey: string;
+  axisIndex: number;
+  delta: number;
+}
+
+export function detectMovedAxis(
+  pads: readonly (Gamepad | null)[],
+  baseline: GamepadCaptureSnapshot,
+  threshold = 0.32
+): CapturedAxis | null {
+  let best: CapturedAxis | null = null;
+  for (const gp of pads) {
+    if (!gp || !gp.connected) continue;
+    const key = deviceKeyForGamepad(gp);
+    let baseAxes = baseline.axesByKey.get(key);
+    if (!baseAxes) {
+      // Newly awakened device during capture: record baseline first so initial resting values aren't misread
+      baseline.axesByKey.set(key, Array.from(gp.axes ?? []));
+      continue;
+    }
+    const axes = gp.axes ?? [];
+    for (let i = 0; i < axes.length; i++) {
+      const val = axes[i];
+      if (!Number.isFinite(val)) continue;
+      // Ignore unpressed POV hat resting sentinels (> 1.15) unless moved into [-1..1] cleanly
+      const base = baseAxes[i] ?? 0;
+      if (Math.abs(val) > 1.15 || Math.abs(base) > 1.15) continue;
+      const delta = Math.abs(val - base);
+      if (delta >= threshold && (!best || delta > best.delta)) {
+        best = {
+          pad: gp,
+          profile: identifyController(gp),
+          deviceKey: key,
+          axisIndex: i,
+          delta,
+        };
+      }
+    }
+  }
+  return best;
+}
+
+export interface CapturedButton {
+  pad: Gamepad;
+  profile: ControllerProfile;
+  deviceKey: string;
+  buttonIndex: number;
+}
+
+export function detectNewButtonPress(
+  pads: readonly (Gamepad | null)[],
+  baseline: GamepadCaptureSnapshot
+): CapturedButton | null {
+  for (const gp of pads) {
+    if (!gp || !gp.connected) continue;
+    const key = deviceKeyForGamepad(gp);
+    let held = baseline.pressedByKey.get(key);
+    if (!held) {
+      held = new Set<number>();
+      baseline.pressedByKey.set(key, held);
+    }
+    const buttons = gp.buttons ?? [];
+    for (let i = 0; i < buttons.length; i++) {
+      const pressed = Boolean(buttons[i]?.pressed);
+      if (!pressed) {
+        // Once a switch is turned off, allow it to be captured if turned back on!
+        held.delete(i);
+      } else if (!held.has(i)) {
+        return {
+          pad: gp,
+          profile: identifyController(gp),
+          deviceKey: key,
+          buttonIndex: i,
+        };
+      }
+    }
+  }
+  return null;
+}

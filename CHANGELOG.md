@@ -16,6 +16,17 @@
 
 ## 2026-12-17
 
+### Neon · Pre-Flight Controls & Keybindings Remapper + Honeycomb Pitch-to-Throttle Fix
+- **Agent:** Neon
+- **Changes:**
+  - Fixed the root cause where a throttle quadrant (e.g., Honeycomb Bravo at gamepad index `0`) could be passed into `readGamepadPilotInput()` and route levers onto Pitch/Roll: `InputManager.ts` now rejects `throttle` / `pedals` devices from Pilot Roll/Pitch routing and redirects to the primary yoke/stick.
+  - Created [`src/input/ControlBindings.ts`](./src/input/ControlBindings.ts) with `localStorage` persistence (`mayday.controlBindings.v1`), stable VID:PID `deviceKeyForGamepad`, live reload events, and switch-safe axis/button capture (`snapshotGamepadState`, `detectMovedAxis`, `detectNewButtonPress` ignoring already-held Honeycomb latching switches).
+  - Updated [`src/input/InputManager.ts`](./src/input/InputManager.ts) to support custom remapping of all keyboard flight/crew keys, analog flight axes (Roll, Pitch, Yaw, Throttle 1/2, Flaps Lever, Left/Right Toe Brakes with Invert + Deadzone + Expo), and controller buttons across Honeycomb Alpha/Bravo/Charlie, Xbox, Logitech E3D, and any connected USB controller.
+  - Created [`src/ui/ControlRemapper.ts`](./src/ui/ControlRemapper.ts) + [`src/ui/control-remapper.css`](./src/ui/control-remapper.css) and wired **Controls & Keybinds** (`#btn-controls`) on the Dispatch screen and **Remap Keys, Axes & Buttons** (`#btn-lobby-remap`) inside Custom Mission in [`src/ui/LobbyUI.ts`](./src/ui/LobbyUI.ts), complete with a live USB hardware monitor.
+  - Expanded [`tests/controllers.mjs`](./tests/controllers.mjs) with regression tests for Bravo-at-index-0 pitch/roll isolation, persistence/capture, and custom axis/key/button overrides.
+- **Files:** `src/input/ControlBindings.ts`, `src/input/InputManager.ts`, `src/ui/ControlRemapper.ts`, `src/ui/control-remapper.css`, `src/ui/LobbyUI.ts`, `tests/controllers.mjs`, `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Verification:** `npm test` (82/82 passing), `npm run build` (`tsc && vite build`, 0 errors).
+
 ### Neon · USB Flight Hardware & Xbox Controller Auto-Detection Driver Suite (Honeycomb Alpha / Bravo / Charlie)
 - **Agent:** Neon
 - **Changes:**
