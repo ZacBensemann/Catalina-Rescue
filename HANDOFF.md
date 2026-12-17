@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Local lobby preview `aab169b` sends flightPlan from the host while choosing a sortie. Selection changes preserve ready flags. Test with tests/mixedcrew.py. Fly v4 predates this change.
+
 Crew camera `a4c85f2` adds per-viewer Data saver and roster video statistics. Compare camera round trip and frame rate on physical phones with Data saver on and off.
 
 Duel shot timing `9b53e99` uses two-round burst tolerance and per-step damage. Run `python tests/hosted.py` for confirmed shot counts, jittered collision draws and rematches.

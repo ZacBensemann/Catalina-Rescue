@@ -81,6 +81,7 @@
 - [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
 - [x] ~~Xbox crew camera cycling and reticle centring~~ *(Completed 2026-12-17 by Codex — `2683147`)*
+- [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
 - [x] ~~Competitive two-pilot hull damage, win/loss and individual round scoring alongside cooperative dogfights~~ *(Completed 2026-12-17 by Codex — `7ec3969`)*

@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `aab169b` · Shared match preview
+
+- The host sees readiness and launch blockers while selecting a flight. Guests see the proposed sortie and map with dogfight rules and AI counts. Switching settings preserves readiness. Custom missions show a generic label. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Updated src/ui/LobbyUI.ts, src/ui/CrewLink.ts, src/ui/crew-link.css and tests/mixedcrew.py. Lobby rebuilds preserve the selected flight and options.
+- Passed 108 npm tests, npm run build (large chunk warning) and python tests/hosted.py in Edge including draft changes, loadout rebuild, automatic starts and gameplay. Local only.
+
 ### Codex · `e5f5380` · Fly.io v4
 
 - Deployed the full game and relay to https://mayday-pacific.fly.dev/ on the existing Singapore Machine. Updated HANDOFF.md and FEATURES_AND_BUGS.md.
