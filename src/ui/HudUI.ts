@@ -262,7 +262,7 @@ export class HudUI {
     const personal=snap.standings?.rows.find(row=>row.id===snap.standings?.pilot);
     if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
-        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  AI '+snap.enemies.length
+        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+'  /  AI '+snap.enemies.length
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
@@ -474,7 +474,7 @@ export class HudUI {
       }
       if(snap.duel?.result){
         const result=snap.duel.result;
-        q('#end-summary').textContent=result==='draw'?'Both aircraft lost in the collision · 0 points':
+        q('#end-summary').textContent=result==='draw'?'Both aircraft lost together · 0 points':
           result==='forfeit'?'Opponent left · 1000 points · Invite a wingman for a rematch':
           'Pilot connection lost · Round cancelled · Return to the lobby to reconnect';
         return;

@@ -278,7 +278,7 @@ test('A human wing remains a target with AI escorts switched off',()=>{
   assert.equal(group.opponent(1,origin),undefined);
 });
 
-import {readShot,wingShotAllowed} from '../src/game/SharedShots.ts';
+import {readShot,wingShotAllowed,WingCadence} from '../src/game/SharedShots.ts';
 
 test('Formation shot checks isolate flights and reject invalid tracer data',()=>{
   const packet=[5,170,-2,0,0,-1,250,1];
@@ -288,11 +288,10 @@ test('Formation shot checks isolate flights and reject invalid tracer data',()=>
     assert.equal(readShot(invalid,3,3),undefined);
   const shot=readShot(packet,3,3);
   const pilot=new Vector3(0,170,0);
-  assert.ok(wingShotAllowed(shot,pilot,100));
-  assert.ok(!wingShotAllowed(shot,pilot,30));
-  assert.ok(!wingShotAllowed(shot,new Vector3(),200));
-  assert.ok(!wingShotAllowed({...shot,kind:0},pilot,100));
-  assert.ok(!wingShotAllowed({...shot,speed:280},pilot,100));
+  assert.ok(wingShotAllowed(shot,pilot));
+  assert.ok(!wingShotAllowed(shot,new Vector3()));
+  assert.ok(!wingShotAllowed({...shot,kind:0},pilot));
+  assert.ok(!wingShotAllowed({...shot,speed:280},pilot));
 });
 
 import {Duel,crossedHull} from '../src/game/Duel.ts';
@@ -409,4 +408,51 @@ test('Pacific maps share the eight-island shader budget and keep all starts clea
       }
     }
   }
+});
+
+test('Delayed shot pairs survive jitter without duplicate or sustained excess fire',()=>{
+  const clock=new WingCadence();
+  assert.ok(clock.accept(300,10));
+  assert.ok(clock.accept(301,110));
+  assert.ok(!clock.accept(302,210));
+  assert.ok(!clock.accept(450,110));
+  assert.ok(!clock.accept(450,NaN));
+  assert.ok(clock.accept(500,210));
+  assert.ok(clock.accept(501,310));
+  const old=new WingCadence();
+  assert.ok(old.accept(0));
+  assert.ok(!old.accept(30));
+  assert.ok(old.accept(100));
+});
+
+test('Duel exchanges on one step produce a draw in either tracer order',()=>{
+  for(const first of ['lead','rival']){
+    const match=new Duel();
+    match.hit('lead',90);
+    match.hit('rival',90);
+    match.queueShot(first,14,true);
+    match.queueShot(first==='lead'?'rival':'lead',14,true);
+    match.resolveShots();
+    assert.ok(match.draw);
+    assert.deepEqual(match.hits,{lead:1,rival:1});
+    assert.ok(!match.queueShot(first,14,true));
+  }
+});
+
+test('AI damage does not count as confirmed pilot hits',()=>{
+  const match=new Duel();
+  match.queueShot('lead',7);
+  match.queueShot('rival',14,true);
+  match.resolveShots();
+  match.resolveShots();
+  assert.deepEqual([match.lead,match.rival],[93,86]);
+  assert.deepEqual(match.hits,{lead:1,rival:0});
+});
+
+test('Relative sweeps detect crossing aircraft and reject parallel misses',()=>{
+  const end=new Vector3(0,0,-10),velocity=new Vector3(0,0,-250);
+  const centre=new Vector3(11,0,0);
+  assert.ok(!crossedHull(end,velocity,.05,centre));
+  assert.ok(crossedHull(end,velocity,.05,centre,new Vector3(100,0,0)));
+  assert.ok(!crossedHull(end,velocity,.05,centre,velocity));
 });

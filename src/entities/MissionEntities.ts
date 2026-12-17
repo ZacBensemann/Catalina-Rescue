@@ -1,3 +1,4 @@
+import {crossedHull} from '../game/Duel';
 import type {Escorts} from '../game/Escorts';
 import type { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
@@ -1260,7 +1261,7 @@ export class MissionEntities {
         for (let eIdx = this.enemies.length - 1; eIdx >= 0; eIdx--) {
           const enemy = this.enemies[eIdx];
           const hitRadius = (enemy.kind === 'gunboat' ? 14.5 : 10.5) + p.splashRadius;
-          if (p.position.distanceTo(enemy.position) < hitRadius) {
+          if (crossedHull(p.position,p.velocity,dt,enemy.position,enemy.velocity,hitRadius)) {
             if(!shared && p.damage>0){
               enemy.hp -= p.damage;
               this.onFighterHit?.(enemy.id,p.shooter,enemy.hp<=0);
@@ -1283,7 +1284,7 @@ export class MissionEntities {
       } else if (!remove && !p.fromPlayer) {
         if (escorts?.absorb(p.position,p.velocity,dt,p.damage,this)) {
           remove=true;
-        } else if (p.position.distanceTo(playerPos) < 10.5) {
+        } else if (crossedHull(p.position,p.velocity,dt,playerPos,playerVel,10.5)) {
           if(!shared && p.damage>0)onPlayerHit(p.damage);
           this.spawnExplosion(p.position, 0xff4d4d, 5, 3.4);
           remove = true;

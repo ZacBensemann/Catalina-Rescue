@@ -199,7 +199,7 @@ export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
-  duel?:{opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
+  duel?:{hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   allies?: {x:number,z:number,integrity:number}[];
   airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;

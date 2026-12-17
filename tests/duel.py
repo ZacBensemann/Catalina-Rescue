@@ -36,7 +36,7 @@ with sync_playwright() as driver:
     # real projectile travel, authoritative damage, snapshot and victory paths.
     wing.evaluate("""()=>{
         const send=WebSocket.prototype.send;
-        let lead;
+        let lead,held,step=0;
         WebSocket.prototype.send=function(frame){
             const msg=JSON.parse(frame);
             if(msg.t==='wing'){
@@ -51,12 +51,27 @@ with sync_playwright() as driver:
                     msg.s[0]=lead[0];
                     msg.s[1]=lead[1]+3;
                     msg.s[2]=lead[2]+(window.reverse?80:-80);
+                    if(window.ram){
+                        // Sweep through the interpolated lead repeatedly with uneven
+                        // network delivery. Use the real contact and scoring paths.
+                        for(let i=0;i<10;i++)msg.s[i]=lead[i];
+                        const ahead=(step++%16)*.046;
+                        for(let i=0;i<3;i++)msg.s[i]+=lead[i+7]*ahead;
+                        const delay=[0,24,7,32,3][step%5];
+                        setTimeout(()=>send.call(this,JSON.stringify(msg)),delay);
+                        return;
+                    }
                     frame=JSON.stringify(msg);
                 }
             }
             if(window.reverse && msg.kind==='wingShot' && lead?.length){
                 // Align the test camera with the substituted aircraft position.
                 msg.data.shot=[lead[0],lead[1],lead[2]+76,0,0,-1,250,1];
+                // Emulate a delayed relay delivering two distinct shots in one burst.
+                if(!held){held=msg;return;}
+                send.call(this,JSON.stringify(held));
+                held=undefined;
+                window.pairs=(window.pairs||0)+1;
                 frame=JSON.stringify(msg);
             }
             return send.call(this,frame);
@@ -67,27 +82,41 @@ with sync_playwright() as driver:
     host.keyboard.down('Space')
     expect(host.locator('#end-title')).to_have_text('DUEL WON')
     host.keyboard.up('Space')
+    expect(host.locator('#run-guide')).to_contain_text('HITS 8')
     expect(wing.locator('#end-title')).to_have_text('DUEL LOST')
     expect(wing.locator('#btn-end-restart')).to_be_hidden()
     expect(extra.locator('#link-result h2')).to_have_text('DUEL WON')
     expect(extra.locator('#link-result p')).to_have_text('1000 points')
     expect(extra.locator('#link-result table')).to_be_hidden()
+    # Set up the opposite firing lane before the new flight. Moving from -80 to
+    # +80 during play would interpolate through the host and apply ram damage.
+    wing.evaluate('window.reverse=true')
     host.click('#btn-end-restart')
     for page in (host,wing):
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         expect(page.locator('#hud-mission-pill')).to_contain_text('100%')
     expect(extra.locator('#link-result')).to_be_hidden()
-    wing.evaluate('window.reverse=true')
     wing.bring_to_front()
     wing.keyboard.down('Space')
     expect(wing.locator('#end-title')).to_have_text('DUEL WON')
     wing.keyboard.up('Space')
+    expect(wing.locator('#run-guide')).to_contain_text('HITS 8')
+    assert wing.evaluate('window.pairs')>=4
+    print('Both pilot hit counters confirmed, including delayed wing shot pairs')
     expect(host.locator('#end-title')).to_have_text('DUEL LOST')
     expect(extra.locator('#link-result h2')).to_have_text('DUEL LOST')
     expect(extra.locator('#link-result p')).to_have_text('0 points')
     extra.close()
     print('Operations station received both duel results and scores')
     host.bring_to_front()
+    host.click('#btn-end-restart')
+    expect(wing.locator('#hud-end-modal')).to_be_hidden()
+    wing.evaluate('window.ram=true')
+    for page in (host,wing):
+        expect(page.locator('#end-title')).to_have_text('DUEL DRAW',timeout=55000)
+        expect(page.locator('#end-summary')).to_contain_text('0 points')
+    print('Both browsers agree on a zero-point collision draw under simulated jitter')
+    wing.evaluate('window.ram=false')
     host.click('#btn-end-restart')
     expect(wing.locator('#hud-end-modal')).to_be_hidden()
     wing.close()

@@ -417,7 +417,7 @@ export class GameEngine {
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
       : undefined;
-    this.formation?.bindCombat(this.entities,this.flight.position);
+    this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
@@ -1022,7 +1022,7 @@ export class GameEngine {
       this.flight.velocity,
       this.config.difficulty,
       dmg=>{
-        if(this.formation?.duel)this.formation.duel.hit('lead',dmg);
+        if(this.formation?.duel)this.formation.duel.queueShot('lead',dmg);
         else this.enemyDamage(dmg);
       },
       (enemy) => {
@@ -1041,6 +1041,7 @@ export class GameEngine {
     const duel=this.formation?.duel;
     if(duel){
       const lead=multiplayer.isHost;
+      if(lead)duel.resolveShots();
       const remaining=lead?duel.lead:duel.rival;
       const opponent=lead?duel.rival:duel.lead;
       const nextHull=this.aircraft.maxHull*remaining/100;
@@ -1231,6 +1232,7 @@ export class GameEngine {
         }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,
+          hits:multiplayer.isHost?this.formation.duel.hits.lead:this.formation.duel.hits.rival,
           result:this.formation.duel.interruption ?? (this.formation.duel.draw?'draw':undefined),
           opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
           hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
