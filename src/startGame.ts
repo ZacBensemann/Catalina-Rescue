@@ -110,7 +110,6 @@ export function startGame(crew: CrewLink) {
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
     cfg.enemyGunboats=cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;
-    if(mode==='free')cfg.seats.gunner={role:'gunner',control:'ai',label:'AI',gamepadIndex:-1};
     lastConfig=cfg;
     crew.enterFlight();
     lobby.hide();

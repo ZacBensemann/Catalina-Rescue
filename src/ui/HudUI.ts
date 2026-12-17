@@ -398,6 +398,7 @@ export class HudUI {
     }
 
     // Reticle position
+    this.reticleEl.hidden=!snap.armed;
     this.reticleEl.style.left = `${snap.reticleX * 100}%`;
     this.reticleEl.style.top = `${snap.reticleY * 100}%`;
 

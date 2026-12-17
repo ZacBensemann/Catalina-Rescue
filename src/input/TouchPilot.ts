@@ -21,6 +21,7 @@ export class TouchPilot {
         <button data-input="ground" hidden></button>
       </div>
       <button id="touch-flaps">Flaps</button>
+      <button id="touch-fire" data-input="fire" aria-label="Hold to fire forward" hidden>Fire</button>
       <div id="touch-stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
     document.querySelector('#hud-root')!.append(this.pad);
     const flap=this.pad.querySelector<HTMLButtonElement>('#touch-flaps')!;
@@ -28,6 +29,7 @@ export class TouchPilot {
     flap.onmousedown=e=>e.stopPropagation();
     const stick=this.pad.querySelector<HTMLElement>('#touch-stick')!;
     this.knob=stick.querySelector('i')!;
+    this.fire=this.pad.querySelector('#touch-fire')!;
     this.action=this.pad.querySelector<HTMLButtonElement>('[data-input=ground]')!;
     const move=(e:PointerEvent)=>{
       if(e.pointerId!==this.stick)return;
@@ -63,6 +65,7 @@ export class TouchPilot {
   }
   reset(){
     this.held.clear();
+    this.fire.hidden=true;
     this.center();
     this.pad.querySelector('#touch-flaps')!.textContent='Flaps';
   }
@@ -71,6 +74,11 @@ export class TouchPilot {
     this.action.hidden=!label;
     if(this.action.textContent!==label)this.action.textContent=label;
     return this.has('ground');
+  }
+  private fire:HTMLButtonElement;
+  trigger(available:boolean){
+    if(this.fire.hidden===available)this.fire.hidden=!available;
+    return available && this.has('fire');
   }
   private has(key:string){for(const value of this.held.values())if(value===key)return true;return false;}
   blend(input:PilotInput,inverted:boolean){

@@ -69,3 +69,16 @@ html.touch-flight .short-screen #hud-root {
   html.touch-flight .short-screen #hud-root .flight-map:not(.expanded) {width:110px}
   html.touch-flight .short-screen #hud-root .flight-map:not(.expanded) canvas {aspect-ratio:2.2}
 }
+
+html.touch-flight #touch-flaps:has(+ #touch-fire:not([hidden])) {
+  width:54px;height:44px;font-size:12px;line-height:1.1;padding:0 4px;
+}
+html.touch-flight #touch-fire {
+  position:absolute;left:calc(max(14px,env(safe-area-inset-left)) + 59px);
+  bottom:calc(max(16px,env(safe-area-inset-bottom)) + 106px);
+  width:54px;height:44px;pointer-events:auto;touch-action:none;
+  background:#922f20db;color:white;border:1px solid #ffd0a6;border-radius:9px;
+  font:700 14px system-ui;
+}
+html.touch-flight #touch-fire:active {background:#e46521}
+html.touch-flight .short-screen #hud-root #touch-fire {bottom:calc(max(9px,env(safe-area-inset-bottom)) + 102px)}

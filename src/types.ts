@@ -45,6 +45,13 @@ export interface MissionConfig {
   invertPitch: boolean;
 }
 
+// Unopposed rescues, racing and civilian field flights use observation cameras.
+export function gunsEnabled(mission:MissionConfig){
+  if(mission.region==='tasman' || mission.sortie==='circuit')return false;
+  return mission.sortie==='free' || mission.sortie==='dogfight' ||
+    mission.enemyFighters>0 || mission.enemyGunboats>0;
+}
+
 export interface AircraftStats {
   maxSpeed: number;
   cruiseSpeed: number;
@@ -188,6 +195,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  armed:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   allies?: {x:number,z:number,integrity:number}[];

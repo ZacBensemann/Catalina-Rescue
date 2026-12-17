@@ -433,7 +433,7 @@ export class LobbyUI {
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
-        ? ['03  /  Open Pacific', 'No timer, no hostiles. Start at 320 m with manual controls. Roll with A / D, loop with S and turn with Q / E. Watch your speed and stall warning.', 'Start free flight']
+        ? ['03  /  Open Pacific', 'Start at 320 m. Roll with A / D, loop with S and turn with Q / E. Practice shooting with the mouse, Space, Xbox X or touch Fire.', 'Start free flight']
         : mode === 'dogfight'
         ? ['02  /  Island Fury', 'Choose your opposition over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear the skies to win.', 'Fly dogfight']
         : mode === 'circuit'
@@ -464,7 +464,7 @@ export class LobbyUI {
         return;
       }
       if (sortie) {
-        if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
+        if (sortie === 'circuit') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         const duel=sortie==='dogfight' && rules.value==='duel';
         if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};

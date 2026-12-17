@@ -9,6 +9,7 @@ import { AirframeContacts } from '../physics/AirframeContacts';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
 import {
+  gunsEnabled,
   AircraftStats,
   CameraMode,
   CockpitRadarBlip,
@@ -844,6 +845,10 @@ export class GameEngine {
 
     // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
     const localGunner = localSeat(this.config.seats.gunner);
+    const armed=gunsEnabled(this.config);
+    const touchFire=this.touch?.trigger(armed && !crewSeats?.gunner && localGunner.control!=='gamepad');
+    const forwardFire=touchFire || this.input.isPilotTriggerPressed() ||
+      (localGunner.control==='ai' && this.input.pilotFireKey());
     const humanGunner = crewSeats?.gunner
       ? remoteInputs.gunner?.input ?? {aimX:this.lastAimX,aimY:this.lastAimY,fire:false,altFire:false}
       : this.input.getGunnerInput(localGunner);
@@ -851,17 +856,25 @@ export class GameEngine {
     let fireDir: THREE.Vector3 | null = null;
     let wantsFire = false;
 
-    if (humanGunner) {
+    if(!armed){
+      this.lastAimX=this.lastAimY=0;
+    } else if(!crewSeats?.gunner && localGunner.control!=='gamepad' &&
+        (forwardFire || (this.showTouch && localGunner.control==='keyboard'))){
+      // A pilot can steer and fire with opposite thumbs. Project the bore at 250 m.
+      this.lastAimX=this.lastAimY=0;
+      fireDir=this.flight.getForwardVector();
+      const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
+      this.reticleNormX=sight.x;
+      this.reticleNormY=sight.y;
+      wantsFire=!!forwardFire || this.input.pilotFireKey();
+    } else if (humanGunner) {
       this.lastAimX = humanGunner.aimX;
       this.lastAimY = humanGunner.aimY;
       this.reticleNormX = THREE.MathUtils.clamp((humanGunner.aimX + 1) * 0.5, 0.05, 0.95);
       this.reticleNormY = THREE.MathUtils.clamp((1 - humanGunner.aimY) * 0.5, 0.05, 0.95);
       wantsFire = humanGunner.fire;
       if(remoteRay)fireDir=remoteRay.direction;
-      else if (!crewSeats?.gunner && this.input.isPilotTriggerPressed() && localGunner.control === 'keyboard') {
-        // When solo pilot pulls the joystick trigger, fire forward along the Catalina's nose bore!
-        fireDir = this.flight.getForwardVector();
-      } else {
+      else {
         const ndc = new THREE.Vector3(humanGunner.aimX, humanGunner.aimY, 0.5).unproject(this.camera);
         fireDir = ndc.sub(this.camera.position).normalize();
       }
@@ -876,8 +889,8 @@ export class GameEngine {
       this.lastAimY = aiGun.input.aimY;
       this.reticleNormX = THREE.MathUtils.clamp((aiGun.input.aimX + 1) * 0.5, 0.1, 0.9);
       this.reticleNormY = THREE.MathUtils.clamp((1 - aiGun.input.aimY) * 0.5, 0.1, 0.9);
-      wantsFire = aiGun.input.fire || this.input.isPilotTriggerPressed();
-      fireDir = aiGun.worldTargetDir ?? (this.input.isPilotTriggerPressed() ? this.flight.getForwardVector() : null);
+      wantsFire = aiGun.input.fire;
+      fireDir = aiGun.worldTargetDir ?? null;
     }
 
     if (wantsFire && fireDir && this.fireCooldown <= 0) {
@@ -1261,6 +1274,7 @@ export class GameEngine {
         extractionReady,
         missionState: this.missionState,
         missionTime: this.simTime,
+        armed:gunsEnabled(this.config),
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
         gate: this.circuit?.guidance(this.flight.position),

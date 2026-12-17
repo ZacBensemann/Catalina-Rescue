@@ -243,6 +243,10 @@ export class InputManager {
     return this.pilotStickFire;
   }
 
+  public pilotFireKey(){
+    return this.keys.has(this.keyCode('fire'));
+  }
+
   public isPilotInteractPressed(): boolean {
     return this.pilotStickInteract;
   }
@@ -358,6 +362,7 @@ export class InputManager {
   };
 
   private handleMouseDown = (e: MouseEvent): void => {
+    if(e.target instanceof Element && e.target.closest('button,select,input,dialog,.flight-map,#touch-pilot'))return;
     if (e.button === 0) this.mouseDownLeft = true;
     if (e.button === 2) this.mouseDownRight = true;
   };

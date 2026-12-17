@@ -1124,7 +1124,7 @@ select {
 .dispatch .sorties button[aria-pressed=true]{border-color:#ffae44;color:#ffbe66}
 .dispatch h1{margin:3vh 0}
 .dispatch p{min-height:4.5em}
-.free-flight #hud-reticle,.sortie .crew-card{display:none!important}
+.sortie .crew-card{display:none!important}
 .sortie #run-guide{display:block!important;position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#071c28db;color:#ffcc83;font:bold 12px system-ui;padding:10px 16px;letter-spacing:1px}
 /* Keep the instruments and yoke clear in the pilot seat. */
 .fpv-mode #run-guide {

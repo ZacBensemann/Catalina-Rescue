@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
 import { FlightDynamics, landStats } from '../src/physics/FlightDynamics.ts';
-import { computeAircraftStats } from '../src/types.ts';
+import { computeAircraftStats, gunsEnabled } from '../src/types.ts';
 
 const base = computeAircraftStats({ airframe: 'rescue' });
 const up = new Vector3(0, 1, 0);
@@ -154,4 +154,14 @@ test('Spitfire gear commands leave other aircraft alone', () => {
     assert.equal(f.gearState, undefined);
     assert.equal(f.gearExtension, 1);
   }
+});
+
+test('Pilot, crew and AI share one armament rule across missions',()=>{
+  const rescue={rescueRun:true,enemyFighters:0,enemyGunboats:0};
+  assert.equal(gunsEnabled(rescue),false);
+  assert.equal(gunsEnabled({...rescue,rescueRun:false,enemyGunboats:1}),true);
+  assert.equal(gunsEnabled({sortie:'circuit'}),false);
+  assert.equal(gunsEnabled({sortie:'free',region:'tasman'}),false);
+  assert.equal(gunsEnabled({sortie:'free'}),true);
+  assert.equal(gunsEnabled({sortie:'dogfight',duel:true}),true);
 });
