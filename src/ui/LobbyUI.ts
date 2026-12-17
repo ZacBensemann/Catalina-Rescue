@@ -170,6 +170,7 @@ export class LobbyUI {
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option></select></label>
+            <span>Spitfire gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
           <button id="btn-run">Fly rescue run &nbsp; →</button>

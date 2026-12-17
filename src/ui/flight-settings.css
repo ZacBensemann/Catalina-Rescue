@@ -72,3 +72,10 @@ body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
   #hud-root .hud-compass-wrap{display:none}
   #hud-root .hud-brand{top:60px}
 }
+
+#btn-hud-gear[data-state=DOWN]{color:#84ffd0}
+#btn-hud-gear:is([data-state=LOWERING],[data-state=RAISING]){color:#ffcf77}
+@media(max-width:480px){
+  html #hud-root .hud-actions:has(#btn-hud-gear:not([hidden])){gap:2px}
+  html #hud-root .hud-actions:has(#btn-hud-gear:not([hidden])) .hud-btn{padding-inline:4px;font-size:9px;white-space:nowrap}
+}

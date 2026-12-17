@@ -35,6 +35,7 @@ export class HudUI {
   constructor(
     container: HTMLElement,
     callbacks: {
+      onToggleGear: () => void;
       onToggleCam: () => void;
       onOpenLobby: () => void;
       onToggleMute: () => void;
@@ -47,6 +48,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.container.querySelector('#btn-hud-gear')?.addEventListener('click', callbacks.onToggleGear);
   }
 
   public show(): void {
@@ -119,6 +121,7 @@ export class HudUI {
 
       <!-- Top-Right: Discreet Utility Buttons -->
       <div class="hud-actions">
+        <button id="btn-hud-gear" hidden class="hud-btn"></button>
         <button id="btn-hud-cam" class="hud-btn">CHASE (V)</button>
         <button id="btn-hud-settings" aria-label="Flight settings" class="hud-btn">⚙</button>
         <button id="btn-hud-mute" class="hud-btn">AUDIO (M)</button>
@@ -253,6 +256,18 @@ export class HudUI {
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  AI '+snap.enemies.length
         : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies
         : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+    }
+    const gear = q('#btn-hud-gear') as HTMLButtonElement;
+    const state = snap.airfield?.gear;
+    gear.hidden = !state;
+    if (state) {
+      gear.disabled = !!snap.airfield?.grounded;
+      if (gear.dataset.state !== state) {
+        gear.dataset.state = state;
+        gear.textContent = 'GEAR ' + (state === 'LOWERING' ? '↓…' : state === 'RAISING' ? '↑…' : state);
+        gear.title = 'Landing gear ' + state.toLowerCase() + ' · Tap or click right stick to toggle';
+        gear.setAttribute('aria-label', 'Landing gear ' + state.toLowerCase());
+      }
     }
     if (snap.airfield) {
       missionPill.textContent = snap.airfield.model + ' / ' + snap.airfield.clock;

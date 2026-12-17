@@ -28,6 +28,7 @@ export type ButtonAction =
   | 'trimUp'
   | 'trimDown'
   | 'trimReset'
+  | 'gear'
   | 'groundBrake'
   | 'invertPitch'
   | 'pause'
@@ -86,6 +87,7 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
   trimUp: 'KeyU',
   trimDown: 'KeyJ',
   trimReset: 'KeyH',
+  gear: 'KeyG',
   groundBrake: 'KeyX',
   invertPitch: 'KeyI',
   pause: 'Escape',
@@ -194,6 +196,7 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'trimUp', label: 'Trim Nose Up', description: 'Pitch trim up', supportsButton: true },
   { action: 'trimDown', label: 'Trim Nose Down', description: 'Pitch trim down', supportsButton: true },
   { action: 'trimReset', label: 'Reset Trim', description: 'Center elevator trim', supportsButton: true },
+  { action: 'gear', label: 'Landing Gear', description: 'Raise or lower Spitfire wheels', supportsButton: true },
   { action: 'groundBrake', label: 'Wheel Brakes / Start', description: 'Brake on runway / release park', supportsButton: true },
   { action: 'invertPitch', label: 'Invert Pitch Toggle', description: 'Flip pitch axis direction', supportsButton: true },
   { action: 'pause', label: 'Pause / Dispatch', description: 'Open crew lobby & pause', supportsButton: true },

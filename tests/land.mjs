@@ -11,10 +11,10 @@ const neutral = { pitch: 0, yaw: 0, roll: 0, flaps: 0, trimPitch: 0, throttleDel
 const runway = 23;
 const wheelY = runway + 1.5;
 
-function prepare(model, start, altitude = wheelY, hz = 60) {
+function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   const f = new FlightDynamics();
   const stats = landStats(model, base);
-  f.configureLand(model, start, new Vector3(3400, altitude, 6200), 0);
+  f.configureLand(model, start, new Vector3(3400, altitude, 6200), 0, approach);
   f.groundHeight = runway;
   f.onRunway = true;
   function run(seconds, input = {}) {
@@ -71,7 +71,7 @@ for (const model of ['cessna', 'spitfire', 'catalina']) {
 
   test(model + ' gentle landing, hard impact and runway excursion', () => {
     for (const [sink, paved, crash] of [[2,true,false],[10,true,true],[2,false,true]]) {
-      const { f, run } = prepare(model, 'air', wheelY + 0.1);
+      const { f, run } = prepare(model, 'air', wheelY + 0.1, 60, true);
       f.velocity.set(0,-sink,-29);
       f.onRunway = paved;
       const damage = run(0.15);
@@ -108,3 +108,50 @@ for (const model of ['cessna', 'spitfire', 'catalina']) {
     });
   }
 }
+
+test('Spitfire gear stays up through a stall and reverses mid-travel on command', () => {
+  for (const hz of [20, 60]) {
+    const { f, run } = prepare('spitfire', 'air', 1200, hz);
+    f.velocity.set(0, -12, -15);
+    run(0.2);
+    assert.ok(f.telemetry.isStalling);
+    run(2);
+    assert.equal(f.gearState, 'UP');
+    f.toggleGear();
+    run(1);
+    assert.equal(f.gearState, 'LOWERING');
+    assert.ok(Math.abs(f.gearExtension - 0.5) < 1e-6);
+    f.toggleGear();
+    assert.equal(f.gearState, 'RAISING');
+    run(1);
+    assert.equal(f.gearState, 'UP');
+    f.toggleGear();
+    run(2);
+    assert.equal(f.gearState, 'DOWN');
+  }
+});
+
+test('Spitfire needs locked wheels at touchdown and cannot retract on the runway', () => {
+  for (const lower of [true, false]) {
+    const { f, run } = prepare('spitfire', 'air', wheelY + 0.1);
+    if (lower) f.toggleGear();
+    f.velocity.set(0,-2,-29);
+    assert.ok(run(0.15) >= 100);
+  }
+  for (const start of ['cold', 'runway']) {
+    const { f, run } = prepare('spitfire', start);
+    f.toggleGear();
+    run(3);
+    assert.equal(f.gearState, 'DOWN');
+  }
+});
+
+test('Spitfire gear commands leave other aircraft alone', () => {
+  for (const model of ['cessna', 'catalina']) {
+    const { f, run } = prepare(model, 'air', 600);
+    f.toggleGear();
+    run(3);
+    assert.equal(f.gearState, undefined);
+    assert.equal(f.gearExtension, 1);
+  }
+});

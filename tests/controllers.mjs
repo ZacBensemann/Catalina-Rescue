@@ -101,7 +101,8 @@ test('Auto-detects Honeycomb Alpha/Bravo/Charlie, Xbox, PlayStation, Logitech, T
 
 test('Honeycomb Alpha + Bravo + Charlie rig in Windows enumeration order [Bravo, Alpha, Charlie]', () => {
   let camToggles = 0;
-  const input = new InputManager({ onToggleCamera: () => { camToggles++; } });
+  const lever = [];
+  const input = new InputManager({ onToggleCamera: () => { camToggles++; }, onToggleGear: down => lever.push(down) });
   const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
 
   const bravo = makePad({
@@ -189,11 +190,14 @@ test('Honeycomb Alpha + Bravo + Charlie rig in Windows enumeration order [Bravo,
   assert.ok(Math.abs(out.throttle - 0.8) < 1e-6);
   assert.ok(out.yaw > 0.05); // L2 > L3 -> positive differential yaw
 
-  // Bravo gear lever transition pulses padGround once and releases next poll
+  // Gear changes request the lever position once without applying brakes.
   setBtn(bravo, 31, true);
   input.getPilotInput(seat, true);
-  assert.equal(input.padGround, true);
+  assert.equal(input.padGround, false);
   input.getPilotInput(seat, true);
+  setBtn(bravo, 31, false);
+  input.getPilotInput(seat, true);
+  assert.deepEqual(lever, [true, false]);
   assert.equal(input.padGround, false);
 
   // Charlie rudder (axes[2]) + toe brake (axes[0] depressed from +1 to -1)
@@ -243,7 +247,8 @@ test('Charlie toe brakes auto-calibrate across -1 and 0 resting polarities witho
 
 test('Xbox controller pilot, gunner, and ops controls work seamlessly', () => {
   let camToggles = 0;
-  const input = new InputManager({ onToggleCamera: () => { camToggles++; } });
+  let gearToggles = 0;
+  const input = new InputManager({ onToggleCamera: () => { camToggles++; }, onToggleGear: () => gearToggles++ });
   const pilotSeat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
   const gunnerSeat = { role: 'gunner', control: 'gamepad', gamepadIndex: 0, label: 'XBOX' };
   const opsSeat = { role: 'ops', control: 'gamepad', gamepadIndex: 0, label: 'XBOX' };
@@ -263,6 +268,7 @@ test('Xbox controller pilot, gunner, and ops controls work seamlessly', () => {
   setBtn(xbox, 6, true, 0.2); // LT -> throttle down
   setBtn(xbox, 15, true); // D-Pad Right -> flaps down
 
+  setBtn(xbox, 11, true); // right stick press
   mockPads = [xbox];
   const pilotOut = input.getPilotInput(pilotSeat, true);
   assert.ok(pilotOut.roll > 0.2);
@@ -275,6 +281,8 @@ test('Xbox controller pilot, gunner, and ops controls work seamlessly', () => {
   assert.equal(input.isPilotTriggerPressed(), true);
   assert.equal(camToggles, 1);
 
+  input.getPilotInput(pilotSeat, true);
+  assert.equal(gearToggles, 1);
   const gunOut = input.getGunnerInput(gunnerSeat);
   assert.ok(gunOut.aimX > 0.2);
   assert.equal(gunOut.fire, true);

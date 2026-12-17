@@ -78,6 +78,8 @@ export class InputManager {
   private mouseNormY = 0; // -1..1
   private mouseDownLeft = false;
   private mouseDownRight = false;
+  private prevGearBtn = false;
+  private onToggleGear?: (down?: boolean) => void;
   private onToggleCamera?: () => void;
   private onHotSwapRole?: (role: CrewRole) => void;
   private onPauseToggle?: () => void;
@@ -143,11 +145,13 @@ export class InputManager {
   private activeStickLabel: string | null = null;
 
   constructor(callbacks?: {
+    onToggleGear?: (down?: boolean) => void;
     onToggleCamera?: () => void;
     onHotSwapRole?: (role: CrewRole) => void;
     onPauseToggle?: () => void;
     onMuteToggle?: () => void;
   }) {
+    this.onToggleGear = callbacks?.onToggleGear;
     this.onToggleCamera = callbacks?.onToggleCamera;
     this.onHotSwapRole = callbacks?.onHotSwapRole;
     this.onPauseToggle = callbacks?.onPauseToggle;
@@ -303,6 +307,7 @@ export class InputManager {
     this.keys.add(e.code);
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
+    if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();
     if (e.code === this.keyCode('camera') && isFirstPress) this.onToggleCamera?.();
     if (e.code === 'F1') {
       e.preventDefault();
@@ -541,7 +546,7 @@ export class InputManager {
     if (this.isAutoBtn('interact') && bravo.buttons[28]?.pressed) this.pilotStickInteract = true;
 
     const gearDown = Boolean(bravo.buttons[31]?.pressed);
-    if (this.isAutoBtn('groundBrake') && gearDown !== this.prevBravoGearDown) this.padGround = true;
+    if (this.isAutoBtn('gear') && gearDown !== this.prevBravoGearDown) this.onToggleGear?.(gearDown);
     this.prevBravoGearDown = gearDown;
 
     return { throttle, diffYaw, trimDir, flapUp: false, flapDown: false, label: 'Bravo' };
@@ -640,6 +645,7 @@ export class InputManager {
         case 'fire': if (pressed) this.pilotStickFire = true; break;
         case 'interact': if (pressed) this.pilotStickInteract = true; break;
         case 'repair': if (pressed) this.pilotStickRepair = true; break;
+        case 'gear': if (rising) this.onToggleGear?.(); break;
         case 'groundBrake': if (pressed) this.padGround = true; break;
         case 'trimUp': if (pressed) extraTrimDir += 1; break;
         case 'trimDown': if (pressed) extraTrimDir -= 1; break;
@@ -815,6 +821,10 @@ export class InputManager {
       const pauseBtn = this.isAutoBtn('pause') && Boolean(gp.buttons[9]?.pressed);
       if (pauseBtn && !this.prevStickPause) this.onPauseToggle?.();
       this.prevStickPause = pauseBtn;
+
+      const gearBtn = this.isAutoBtn('gear') && Boolean(gp.buttons[11]?.pressed);
+      if (gearBtn && !this.prevGearBtn) this.onToggleGear?.();
+      this.prevGearBtn = gearBtn;
 
       const trimResetBtn = this.isAutoBtn('trimReset') && Boolean(gp.buttons[10]?.pressed);
       if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;

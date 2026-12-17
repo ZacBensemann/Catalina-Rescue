@@ -50,6 +50,20 @@ export class FlightDynamics {
   public groundHeight: number | null = null;
   public onRunway = false;
   public grounded = false;
+  private gearDown = true;
+  public gearExtension = 1;
+
+  public get gearState() {
+    if (this.landModel !== 'spitfire') return undefined;
+    if (this.gearDown) return this.gearExtension === 1 ? 'DOWN' : 'LOWERING';
+    return this.gearExtension === 0 ? 'UP' : 'RAISING';
+  }
+
+  public toggleGear(down = !this.gearDown) {
+    if (this.landModel !== 'spitfire' || this.grounded) return;
+    this.gearDown = down;
+  }
+
   public wheelBrake = false;
   private landModel: LandModel | null = null;
   public position = new THREE.Vector3(0, 36, 130);
@@ -131,6 +145,8 @@ export class FlightDynamics {
    */
   public reset(pos: THREE.Vector3, headingRad = 0): void {
     this.landModel = null;
+    this.gearDown = true;
+    this.gearExtension = 1;
     this.groundHeight = null;
     this.onRunway = this.grounded = this.wheelBrake = false;
     this.engineRunning = true;
@@ -162,12 +178,14 @@ export class FlightDynamics {
     this.updateTelemetry(startSpeed, 0.04, 0, false, 1, this.wasInWater, false, 0);
   }
 
-  public configureLand(model: LandModel, start: 'cold' | 'runway' | 'air', position: THREE.Vector3, headingRad: number) {
+  public configureLand(model: LandModel, start: 'cold' | 'runway' | 'air', position: THREE.Vector3, headingRad: number, approach = false) {
     this.reset(position, headingRad);
     this.landModel = model;
     this.wasInWater = false;
     this.engineRunning = start !== 'cold';
     this.grounded = start !== 'air';
+    this.gearDown = this.grounded || model !== 'spitfire' || approach;
+    this.gearExtension = Number(this.gearDown);
     this.onRunway = start === 'runway';
     this.groundHeight = this.grounded ? position.y - 1.5 : null;
     const speed = this.grounded ? 0 : landProfiles[model].cruiseSpeed;
@@ -335,6 +353,11 @@ export class FlightDynamics {
     const wingArea = stats.wingArea;
     const massScale = this.landModel ? 1 : 11800 / mass;
     const pavement = this.landModel !== null && this.groundHeight !== null;
+    // Two seconds from stop to stop, reversible even during a stall.
+    if (this.gearExtension !== Number(this.gearDown)) {
+      const remaining = Number(this.gearDown) - this.gearExtension;
+      this.gearExtension += Math.abs(remaining) <= dt / 2 + 1e-9 ? remaining : Math.sign(remaining) * dt / 2;
+    }
     const wheelLine = (this.groundHeight ?? 0) + 1.5;
     this.grounded = pavement && this.position.y <= wheelLine + 0.005;
 
@@ -412,7 +435,8 @@ export class FlightDynamics {
     const kInduced = 0.048; // AR ~8.5 parasol wing
     const postStallDrag = liftEval.isStalled ? 1.15 * Math.sin(alpha) * Math.sin(alpha) : 0;
     const sideslipDrag = 0.28 * Math.sin(beta) * Math.sin(beta);
-    const cd = cd0 + flapDrag + kInduced * liftEval.cl * liftEval.cl + postStallDrag + sideslipDrag;
+    const gearDrag = this.landModel === 'spitfire' ? 0.012 * this.gearExtension : 0;
+    const cd = cd0 + gearDrag + flapDrag + kInduced * liftEval.cl * liftEval.cl + postStallDrag + sideslipDrag;
 
     if (airspeed > 0.5) {
       // Normalized airflow velocity direction in body frame
@@ -716,7 +740,7 @@ export class FlightDynamics {
       const nose = this.getForwardVector(this.bodyFwd);
       const slip = Math.abs(this.velocity.dot(this.getRightVector(this.bodyRight)));
       const sinkLimit = this.landModel === 'catalina' ? 4.5 : 5.5;
-      if (this.position.y < wheelLine - 0.8 || this.velocity.y < -sinkLimit || up.y < 0.94 ||
+      if (this.gearExtension < 1 || this.position.y < wheelLine - 0.8 || this.velocity.y < -sinkLimit || up.y < 0.94 ||
           nose.y < -0.14 || slip > 8 || (!this.onRunway && horizSpeed > 18)) {
         terrainDamage = 100;
       }

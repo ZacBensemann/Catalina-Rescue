@@ -38,6 +38,7 @@ export function startGame(crew: CrewLink) {
   let lastConfig = structuredClone(defaultConfig);
 
   const hud = new HudUI(hudRoot, {
+    onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onOpenLobby: () => {
       engine.setPaused(true);

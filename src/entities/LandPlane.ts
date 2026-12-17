@@ -132,7 +132,7 @@ export class LandPlane {
   private readonly blades = new THREE.Group();
   private readonly cessna:boolean;
   private panelTime = 1;
-  private gearTravel = 0;
+  private readonly legs: {pivot: THREE.Group, side: number}[] = [];
   private previousValid = false;
 
   constructor(scene: THREE.Scene, model:Model) {
@@ -267,20 +267,33 @@ export class LandPlane {
 
   private landingGear(side:number) {
     const c = this.cessna;
+    // Preserve the model-space wheel coordinates inside each wing hinge.
+    let assembly = this.gear;
+    if (!c) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side*1.41,-.21,-.51);
+      this.gear.add(pivot);
+      assembly = new THREE.Group();
+      assembly.position.copy(pivot.position).negate();
+      pivot.add(assembly);
+      this.legs.push({pivot, side});
+    }
     const wheel = (x:number,z:number,r:number) => {
       const y = -1.5+r;
-      const tire = this.part(new THREE.TorusGeometry(r*.685,r*.315,12,24),this.rubber,[x,y,z],this.gear);
+      const tire = this.part(new THREE.TorusGeometry(r*.685,r*.315,12,24),this.rubber,[x,y,z],assembly);
       tire.rotation.y = Math.PI/2;
-      this.rod([x-r*.3,y,z],[x+r*.3,y,z],r*.46,this.alloy,this.gear);
-      this.rod([x-r*.33,y,z],[x+r*.33,y,z],r*.23,this.trim,this.gear);
+      this.rod([x-r*.3,y,z],[x+r*.3,y,z],r*.46,this.alloy,assembly);
+      this.rod([x-r*.33,y,z],[x+r*.33,y,z],r*.23,this.trim,assembly);
     };
     const x = (c?1.22:.95)*side, z = c?.62:-.92;
     wheel(x,z,c?.29:.33);
-    this.rod([x,-1.2,z],[side*(c?.39:1.41),-.21,c?.3:-.51],.058,this.alloy,this.gear);
+    this.rod([x,-1.2,z],[side*(c?.39:1.41),-.21,c?.3:-.51],.058,this.alloy,assembly);
     if(!c) {
-      const door = this.box([.066,.89,.39],[x+side*.25,-.78,-.72],this.trim,this.gear);
+      const door = this.box([.066,.89,.39],[x+side*.25,-.78,-.72],this.trim,assembly);
       door.rotation.z = -side*.41;
       door.rotation.x = .38;
+      this.batch(assembly);
+      assembly = this.gear; // fixed tail wheel
     }
     if(side<0) {
       if(c) {
@@ -419,7 +432,7 @@ export class LandPlane {
   }
 
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
-       cockpit:boolean, night:boolean, speed:number, altitude:number):void {
+       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number):void {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilot.visible=!cockpit;
@@ -428,11 +441,10 @@ export class LandPlane {
     if(running) this.prop.rotation.z += dt*(13+power*27);
     this.beam.intensity=night&&running?3200:0;
     this.glow.color.setHex(night && running ? 0xffefd0 : 0x937568);
-    if(!this.cessna) {
-      const destination = altitude>14 && speed>28 ? 1 : 0;
-      this.gearTravel += THREE.MathUtils.clamp(destination-this.gearTravel,-dt*.66,dt*.66);
-      this.gear.position.y = this.gearTravel*1.12;
-      this.gear.visible = this.gearTravel<.91;
+    const travel = 1 - gearExtension;
+    for (const {pivot, side} of this.legs) {
+      pivot.rotation.z = side * 2.03 * travel * travel * (3 - 2 * travel);
+      pivot.visible = gearExtension > .04;
     }
     if(this.previousValid && dt>0) {
       const delta = this.rate.copy(this.previous).invert().multiply(quaternion);

@@ -190,7 +190,7 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 export interface HudSnapshot {
   duel?:{opponent:string,hull:number,lead:boolean};
   allies?: {x:number,z:number,integrity:number}[];
-  airfield?: {destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
+  airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;
   approachAssist: boolean;

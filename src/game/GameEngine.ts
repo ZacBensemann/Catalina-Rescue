@@ -214,6 +214,7 @@ export class GameEngine {
     this.sound = new SoundEngine();
 
     this.input = new InputManager({
+      onToggleGear: down => this.toggleGear(down),
       onToggleCamera: () => this.toggleCameraMode(),
       onHotSwapRole: (role) => {
         this.activeKeyboardRole = role;
@@ -384,7 +385,7 @@ export class GameEngine {
       const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
-      this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course);
+      this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course,!abel && !mapua);
       this.destination=0;
       this.parkingBrake=start==='cold';
       this.braking=false;
@@ -497,6 +498,10 @@ export class GameEngine {
     this.announceFlight();
     if(p)this.touch?.reset();
     if (p) this.sound.stopContinuous();
+  }
+
+  public toggleGear(down?: boolean) {
+    if (this.tasman && this.canResume() && !this.paused) this.flight.toggleGear(down);
   }
 
   public canResume(): boolean {
@@ -646,7 +651,7 @@ export class GameEngine {
     if(this.tasman){
       const {x,y,z}=this.flight.position;
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
-        : physHit.terrainDamage>=100 ? 'Hard ground impact'
+        : physHit.terrainDamage>=100 ? (this.flight.grounded && this.flight.gearExtension < 1 ? 'Landing gear not locked down' : 'Hard ground impact')
         : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
       if(!this.flight.grounded && this.flight.telemetry.altitudeMeters>10){this.hasFlown=true;this.landing='';}
@@ -676,7 +681,7 @@ export class GameEngine {
     const blips = this.buildCockpitRadarBlips();
     if(this.landPlane){
       this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
-        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters);
+        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension);
     } else this.aircraft.syncFromFlight(
       this.flight.position,
       this.flight.quaternion,
@@ -1078,8 +1083,9 @@ export class GameEngine {
     const [destination,x,z]=landmarks[this.destination];
     const hint=!f.engineRunning?'ENGINE OFF / K TO START':this.parkingBrake?'PARKING BRAKE / P TO RELEASE':
       f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':'RWY 02 / SHIFT POWER / S ROTATE':
+      f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
       destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
-    return {model,clock,hint,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
+    return {model,clock,hint,gear:f.gearState,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
   }
 
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
