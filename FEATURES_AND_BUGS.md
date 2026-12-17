@@ -83,7 +83,8 @@
 - [x] ~~Xbox crew camera cycling and reticle centring~~ *(Completed 2026-12-17 by Codex — `2683147`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
-- [ ] Add competitive pilot-versus-pilot hull damage, kills and team or individual scoring alongside cooperative dogfights.
+- [x] ~~Competitive two-pilot hull damage, win/loss and individual round scoring alongside cooperative dogfights~~ *(Completed 2026-12-17 by Codex — `7ec3969`)*
+- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous losses, pilot disconnects and high latency.
 - [ ] Add fullscreen crew controls with mouse aiming, direct role changes and lower camera latency.
 - [ ] Unify flight controls across missions, disable rescue gunfire when unnecessary and give Spitfire pilots manual gear control independent of stalls.
 - [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.

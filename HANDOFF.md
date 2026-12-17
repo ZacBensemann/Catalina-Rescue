@@ -8,7 +8,7 @@
 
 ## 1. Current State (Verified Green)
 
-Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Next priority is competitive damage and scoring.
+Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Local duel mode `7ec3969` supports two pilots plus crew. Run tests/hosted.py after the build. Larger team and free-for-all modes remain open.
 
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
@@ -19,7 +19,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **83 / 83 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **85 / 85 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

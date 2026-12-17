@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Competitive two-aircraft duel~~ *(Implemented 2026-12-17 by Codex — `7ec3969`: Opposing starts, matching Catalina loadouts and 100 hull per aircraft. The host resolves swept hits and both pilots see opposing results and a fresh rematch.)*
+
 - [x] ~~Share gunfire across formation aircraft~~ *(Implemented 2026-12-17 by Codex — `fb492de`: The lead simulates incoming wingman rounds, then relays shots to other pilots. Local muzzle flashes remain immediate. Visual replicas cannot deal damage twice.)*
 
 - [x] ~~Share the browser game online and open local play in one step~~ *(Implemented 2026-12-17 by Codex — `4b0846d`: One Fly Machine runs the game and relay. Windows launcher reuses a running LAN server.)*

@@ -30,6 +30,10 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
 3. Choose **Gunner** or **Operations** to see the aircraft camera, instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
+### Duel another pilot locally
+
+Host a room with exactly one other player in the Wingman seat. Either aircraft can carry a gunner and operations crew. Once all players are ready, choose **Dogfight → Rules → Duel**. Choose zero to six optional hostile AI fighters. The two Catalinas start facing each other with identical equipment. Repairs and friendly AI escorts are disabled. The red marker shows the opposing pilot. The first aircraft lost ends the round, the winner earns 1,000 points and the host can start a rematch. Choose **Co-op** to fly together again.
+
 ### Fly a separate aircraft
 
 Join the same room and select **Wingman**. Wait for the host to launch. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. At half health AI escorts trail smoke and turn amber. At 30% they break off and return to formation. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. The host sets weather and local time for the formation. Wingmen can see shared conditions in Settings and choose their own graphics and controls. Late arrivals start behind the lead. Restarting the same sortie resets participating wingmen. A wingman who is in the lobby joins the new flight on resume. The next Pacific Free Flight or Dogfight starts automatically for ready wingmen.

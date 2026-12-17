@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `7ec3969` · Two-pilot duels
+
+- Added opt-in host versus wingman duels with independent crews, 0–6 hostile AI fighters, red rival markers, shared hull damage and a host rematch. Co-op remains the default. See [Game design](GAME_DESIGN.md).
+- Changed src/{startGame.ts,style.css,types.ts}, src/entities/MissionEntities.ts, src/game/{Duel,Formation,GameEngine}.ts, src/ui/{CrewLink,FlightMap,HudUI,LobbyUI}.ts and tests/{conditions.mjs,duel.py,hosted.py}.
+- 85 tests and build passed with existing bundle warning. Edge hosted.py verified both win directions and a rematch with controlled test poses and shot alignment, a third player joining crew, then the four-browser co-op regression. Local only.
+
 ### Codex · `fb492de` · Formation gunfire
 
 - Lead, crew, wingman and AI shots share tracer events. The host validates standard wing turret shots and computes AI damage and kills. The shooter skips its own echo. See [Game design](GAME_DESIGN.md).
