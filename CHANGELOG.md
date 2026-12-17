@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `29a9c41` · Co-op pilot reconnection
+
+- A disconnected wingman can choose Reconnect in the same tab and retain aircraft credit. The relay remembers the last 64 departures per room. Private one-use tickets grant no seat or lock privileges. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Updated server/relay.mjs, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, src/game/{Formation,GameEngine}.ts, src/startGame.ts, src/ui/{CrewLink,HudUI}.ts, tests/room.mjs and tests/standings.py.
+- Passed 107 npm tests, npm run build (large chunk warning) and python tests/hosted.py in Edge. Four clients verified a fresh socket, retained kill credit, crew reassignment and clean rematch. Long Wi-Fi outages on physical phones remain untested.
+
 ### Codex · `9b53e99` · Duel shot registration and simultaneous hits
 
 - The referee resolves all projectile hits for one step together. Opposing lethal fire in the same step draws. Pilot hit counters exclude collisions and AI damage. Wingman rounds tolerate two closely delivered packets while checking firing intervals and sustained rate. See [Game Feel](GAME_DESIGN.md#game-feel).

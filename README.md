@@ -52,6 +52,8 @@ Host a room with exactly one other player in the Wingman seat. Either aircraft c
 
 Join the same room and select **Wingman**. Wait for the host to launch. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. At half health AI escorts trail smoke and turn amber. At 30% they break off and return to formation. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. The host sets weather and local time for the formation. Wingmen can see shared conditions in Settings and choose their own graphics and controls. Late arrivals start behind the lead. Restarting the same sortie resets participating wingmen. A wingman who is in the lobby joins the new flight on resume. The next Pacific Free Flight or Dogfight starts automatically for ready wingmen.
 
+If a co-op wingman loses connection, keep the same tab open and choose **Reconnect**. Your aircraft keeps its score for this round if the room still exists and accepts you. Ask the host to unlock it if needed. Seats are released on disconnect, so crew may need to select the aircraft again. Reloading the page loses your return ticket.
+
 ### Rendering and touch
 
 In Tasman Bay, use **G**, click the **right stick** or tap **GEAR** to move the Spitfire wheels. Allow two seconds for **GEAR DOWN** before touchdown. The wheels stay down on the runway and on a final approach start. Abel Tasman and Māpua flights start with wheels up.

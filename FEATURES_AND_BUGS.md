@@ -88,7 +88,8 @@
 - [x] ~~Cooperative dogfight kills, assists and shared aircraft standings.~~ *(Completed 2026-12-18 by Codex — `5b9ddee`)*
 - [x] ~~Show co-op standings and duel results on crew station screens.~~ *(Completed 2026-12-18 by Codex — `4985b03`)*
 - [x] ~~Respawn a downed co-op wingman with their crew and show final team standings if the host finishes during recovery.~~ *(Completed 2026-12-18 by Codex — `5b013ae`)*
-- [ ] Preserve credit across pilot reconnections. Test recovery under long Wi-Fi interruptions and tune the six-second delay after playtesting.
+- [x] ~~Preserve co-op credit across same-tab pilot reconnections.~~ *(Completed 2026-12-18 by Codex — `29a9c41`)*
+- [ ] Test recovery under long Wi-Fi interruptions and tune the six-second delay after playtesting.
 - [x] ~~Track confirmed duel hits, resolve simultaneous lethal shots fairly and tolerate delayed pairs of wingman shots.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
 - [x] ~~Verify collision draws in two live browsers with simulated network jitter.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
 - [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Measure hit registration under sustained real-world latency and packet loss.
