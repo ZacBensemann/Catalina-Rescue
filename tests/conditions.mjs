@@ -341,3 +341,30 @@ test('A duel forfeit never invents damage or accepts late shots',()=>{
   assert.equal(match.rival,100);
   assert.equal(match.lead,100);
 });
+
+import {FlightScores,escortsId} from '../src/game/FlightScores.ts';
+
+test('Formation scoring credits the finishing aircraft and each contributor once',()=>{
+  const scores=new FlightScores();
+  scores.register('lead','Kea');
+  scores.register('wing','Tui');
+  scores.register(escortsId,'AI escorts');
+  scores.hit('enemy1','lead',false);
+  scores.hit('enemy1','lead',false);
+  scores.hit('enemy1',escortsId,false);
+  scores.hit('enemy1','wing',true);
+  scores.hit('enemy1','lead',true);
+  scores.register('wing','Tui');
+  assert.deepEqual(scores.rows.map(r=>[r.name,r.kills,r.assists]),[['Tui',1,0],['Kea',0,1],['AI escorts',0,1]]);
+  scores.hit('enemy2','lead',true);
+  assert.equal(scores.rows[0].name,'Kea');
+});
+
+test('Late wingman gets authoritative standings and rematch clears them',()=>{
+  const guest=new FlightScores();
+  const rows=[{id:'a',name:'Tui',kills:2,assists:1}];
+  guest.sync([...rows,null,{id:3},{...rows[0],kills:-2}]);
+  assert.deepEqual(guest.rows,rows);
+  guest.sync([]);
+  assert.deepEqual(guest.rows,[]);
+});

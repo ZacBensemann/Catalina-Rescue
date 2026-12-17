@@ -1,3 +1,4 @@
+import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed} from './SharedShots';
 import {Duel,crossedHull} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
@@ -29,7 +30,14 @@ export class Formation {
   }
   private rivalPosition?:Vector3;
 
-  bindDuel(entities:MissionEntities,lead:Vector3){
+  readonly scores?:FlightScores;
+
+  bindCombat(entities:MissionEntities,lead:Vector3){
+    if(this.scores && net.isHost){
+      const scores=this.scores;
+      const lead=net.playerId!;
+      entities.onFighterHit=(enemy,shooter,destroyed)=>scores.hit(enemy,shooter??lead,destroyed);
+    }
     const duel=this.duel;
     if(!duel || !net.isHost)return;
     entities.onDuelShot=(shot,dt)=>{
@@ -80,6 +88,10 @@ export class Formation {
   constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false) {
     this.scene=scene;
     this.mode=mode;
+    if(!duel && mode==='dogfight' && net.inRoom){
+      this.scores=new FlightScores();
+      if(net.isHost && count>0)this.scores.register(escortsId,'AI escorts');
+    }
     if(duel){
       this.duel=new Duel();
       this.duelist=net.isHost?net.players.find(p=>p.seat==='wingman')?.id:net.playerId??undefined;
@@ -127,7 +139,7 @@ export class Formation {
       const now=performance.now();
       if(!pilot || pilot.pose.hull<=0 || !wingShotAllowed(shot,pilot.pose.pos,now-(this.hits.get(from)??-Infinity)))return;
       this.hits.set(from,now);
-      entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true,true);
+      entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true,true,from);
       this.distribute(data.shot as number[],from);
       return;
     }
@@ -149,7 +161,13 @@ export class Formation {
     const guest=net.mySeat==='wingman';
     const world=guest?net.getInterpolatedSnapshot():null;
     const shared=world?.extra?.sortie===this.mode?world:null;
+    if(this.scores && net.isHost){
+      for(const player of net.players){
+        if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.id,player.name);
+      }
+    }
     if(guest && shared){
+      if(shared.extra?.flightId===this.joinedId)this.scores?.sync(shared.extra?.scores);
       if(this.duel && typeof shared.extra?.rivalHull==='number'){
         // Mission results are discrete, but pose interpolation can leave the
         // referee's hull above zero on the first terminal snapshot.
@@ -224,7 +242,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

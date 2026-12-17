@@ -416,7 +416,7 @@ export class GameEngine {
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel)
       : undefined;
-    this.formation?.bindDuel(this.entities,this.flight.position);
+    this.formation?.bindCombat(this.entities,this.flight.position);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
@@ -1185,6 +1185,9 @@ export class GameEngine {
     },this.weatherSystem);
     this.onHudUpdate(
       {
+        standings:this.formation?.scores ? {
+          rows:this.formation.scores.rows, pilot:multiplayer.playerId, lead:multiplayer.isHost
+        }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,
           result:this.formation.duel.interruption ?? (this.formation.duel.draw?'draw':undefined),

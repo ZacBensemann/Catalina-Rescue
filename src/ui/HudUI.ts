@@ -203,6 +203,10 @@ export class HudUI {
         <div class="end-card">
           <h2 id="end-title">MISSION COMPLETE</h2>
           <p id="end-summary"></p>
+          <table id="flight-scores" hidden>
+            <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
+            <tbody></tbody>
+          </table>
           <div class="end-buttons">
             <button id="btn-end-restart" class="btn-launch">FLY AGAIN</button>
             <button id="btn-end-lobby" class="hud-btn big">CREW LOBBY</button>
@@ -251,10 +255,11 @@ export class HudUI {
     this.container.classList.toggle('rescue-run', !!snap.rescueRun);
     this.container.classList.toggle('sortie', !!snap.sortie);
     this.container.classList.toggle('free-flight', snap.sortie === 'free' || snap.sortie === 'circuit');
+    const personal=snap.standings?.rows.find(row=>row.id===snap.standings?.pilot);
     if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  AI '+snap.enemies.length
-        : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies
+        : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
@@ -448,7 +453,22 @@ export class HudUI {
     const endModal = q('#hud-end-modal');
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
-      q('#btn-end-restart').hidden=!!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      const table=q('#flight-scores');
+      table.hidden=!snap.standings?.rows.length;
+      if(snap.standings && endModal.dataset.scored!=='yes'){
+        endModal.dataset.scored='yes';
+        const body=table.querySelector('tbody')!;
+        body.replaceChildren();
+        for(const row of snap.standings.rows){
+          const tr=body.insertRow();
+          const own=row.id===snap.standings.pilot;
+          tr.classList.toggle('own',own);
+          tr.insertCell().textContent=row.name+(own?' · You':'');
+          tr.insertCell().textContent=String(row.kills);
+          tr.insertCell().textContent=String(row.assists);
+        }
+      }
+      q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
       if(snap.duel?.result){
         const result=snap.duel.result;
         q('#end-title').textContent=result==='draw'?'DUEL DRAW':result==='forfeit'?'DUEL WON':'DUEL INTERRUPTED';
@@ -460,6 +480,7 @@ export class HudUI {
       q('#end-title').textContent = snap.duel ? (snap.missionState==='victory'?'DUEL WON':'DUEL LOST') : snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
       q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {
+      delete endModal.dataset.scored;
       endModal.classList.add('hidden');
     }
   }

@@ -188,6 +188,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  standings?:{rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   allies?: {x:number,z:number,integrity:number}[];
   airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};

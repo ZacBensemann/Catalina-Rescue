@@ -1,3 +1,4 @@
+import {escortsId} from './FlightScores.ts';
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import type { EnemyUnit, MissionEntities } from '../entities/MissionEntities';
 
@@ -145,7 +146,7 @@ export class Escorts {
         if (distance > 245) continue;
         aim.subVectors(target.position,p).addScaledVector(target.velocity,distance/270).normalize();
         if (nose.dot(aim) > 0.84) {
-          entities.spawnPlayerProjectile(goal.copy(p).addScaledVector(nose,5),aim,270,6,0);
+          entities.spawnPlayerProjectile(goal.copy(p).addScaledVector(nose,5),aim,270,6,0,false,false,escortsId);
           ship.cooldown = 0.7;
         }
       }

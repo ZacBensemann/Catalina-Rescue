@@ -38,6 +38,7 @@ export interface EnemyUnit {
 
 export interface Projectile {
   rival?:boolean;
+  shooter?:string;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
   fromPlayer: boolean;
@@ -204,6 +205,7 @@ function createPropBlurTexture(): THREE.CanvasTexture {
 }
 
 export class MissionEntities {
+  onFighterHit?:(enemy:string,shooter:string|undefined,destroyed:boolean)=>void;
   onDuelShot?:(shot:Projectile,dt:number)=>boolean;
   onShot?:(origin:THREE.Vector3,direction:THREE.Vector3,speed:number,kind:number)=>void;
   public objectives: WorldObjective[] = [];
@@ -765,7 +767,7 @@ export class MissionEntities {
     speed: number,
     damage: number,
     splashRadius: number,
-    replay=false, rival=false
+    replay=false, rival=false, shooter?:string
   ): void {
     if(!replay)this.onShot?.(origin,direction,speed,splashRadius>0?2:1);
     const isFlak = splashRadius > 0;
@@ -791,7 +793,7 @@ export class MissionEntities {
     this.projectiles.push({
       position: origin.clone(),
       velocity: direction.clone().normalize().multiplyScalar(speed),
-      fromPlayer: true, rival,
+      fromPlayer: true, rival, shooter,
       damage,
       splashRadius,
       life: isFlak ? 1.75 : 2.3,
@@ -1259,7 +1261,10 @@ export class MissionEntities {
           const enemy = this.enemies[eIdx];
           const hitRadius = (enemy.kind === 'gunboat' ? 14.5 : 10.5) + p.splashRadius;
           if (p.position.distanceTo(enemy.position) < hitRadius) {
-            if(!shared) enemy.hp -= p.damage;
+            if(!shared && p.damage>0){
+              enemy.hp -= p.damage;
+              this.onFighterHit?.(enemy.id,p.shooter,enemy.hp<=0);
+            }
             if (p.splashRadius > 0) {
               this.spawnFlakBurst(p.position, 1.15);
             } else {

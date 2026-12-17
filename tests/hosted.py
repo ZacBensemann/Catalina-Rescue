@@ -27,6 +27,7 @@ try:
         assert connection.recv(256).startswith(b'HTTP/1.1 403')
     print('Hosted routing, health and origin checks passed',flush=True)
     subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('stations.py'))],env=env,check=True)
+    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('standings.py'))],env=env,check=True)
     subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('duel.py'))],env=env,check=True)
     subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('mixedcrew.py'))],env=env,check=True)
 finally:
