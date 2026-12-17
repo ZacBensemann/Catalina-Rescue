@@ -676,6 +676,11 @@ export class MultiplayerClient {
         break;
       case 'snap': {
         const snap = unpackWorldSnapshot(msg);
+        // Never interpolate from the final frame of the previous flight.
+        if(this.latestWorld?.extra?.flightId!==snap.extra?.flightId){
+          this.worldBuffer.reset();
+          this.wingmen.clear();
+        }
         this.latestWorld = snap;
         this.worldBuffer.push(msg.ts, rt, snap);
         this.emit('snapshot', snap);
@@ -689,6 +694,7 @@ export class MultiplayerClient {
           w = { buf: new SnapshotBuffer<WingmanState>(lerpWingman, extrapolateWingman, this.opts.maxExtrapolateMs), latest: state };
           this.wingmen.set(msg.from, w);
         }
+        if(w.latest.flightId!==state.flightId)w.buf.reset();
         w.latest = state;
         w.buf.push(msg.ts, rt, state);
         this.emit('wingman', state);

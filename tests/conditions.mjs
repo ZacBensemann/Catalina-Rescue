@@ -166,3 +166,20 @@ test('Joining a formation copies live storm, clock, sea state and air motion',()
   assert.equal(wing.getWindAt(location,12,[]).length(),0);
   assert.equal(wing.night,false);
 });
+
+import {joinPosition} from '../src/game/JoinPosition.ts';
+test('Late join follows live lead track, clears terrain and avoids occupied slots',()=>{
+  const lead={pos:new Vector3(900,18,300),vel:new Vector3(68,0,0),quat:new Quaternion(0,0,1,0)};
+  const floor=(x,z)=>x>900&&z>375?190:0;
+  const one=joinPosition(lead,0,floor,[]);
+  assert.deepEqual(one.pos.toArray(),[790,240,363]);
+  assert.deepEqual(one.velocity.toArray(),[68,0,0]);
+  assert.equal(one.heading,-Math.PI/2);
+  const two=joinPosition(lead,1,floor,[]);
+  assert.equal(two.pos.z,237);
+  assert.ok(two.pos.y>=75);
+  const reuse=joinPosition(lead,0,floor,[one.pos]);
+  assert.ok(one.pos.distanceTo(reuse.pos)>=45);
+  const parked=joinPosition({...lead,vel:new Vector3()},0,floor,[]);
+  assert.ok(parked.velocity.length()>=56);
+});

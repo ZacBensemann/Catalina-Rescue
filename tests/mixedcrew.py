@@ -1,4 +1,5 @@
 """Exercise one lead, two controllers and a separate pilot in the same LAN room."""
+import json, math, time
 from playwright.sync_api import sync_playwright, expect
 
 URL = 'http://127.0.0.1:4173/'
@@ -29,7 +30,19 @@ with sync_playwright() as p:
         remote = open_game('?crew=1&code=' + code)
         expect(remote.locator('#link-' + role)).to_be_visible()
         expect(remote.locator(pilots)).to_be_hidden()
+    leads,guests=[],[]
+    def collect(frame,kind,store):
+        msg=json.loads(frame)
+        if msg['t']==kind:store.append(msg)
+    def wait_for(page,condition):
+        deadline=time.monotonic()+35
+        while not condition() and time.monotonic()<deadline:page.wait_for_timeout(100)
+        assert condition(), 'Expected formation snapshot missing'
     wing = open_game()
+    def track(ws):
+        ws.on('framereceived',lambda frame:collect(frame,'snap',leads))
+        ws.on('framesent',lambda frame:collect(frame,'wing',guests))
+    wing.on('websocket',track)
     wing.click('#crew-link-open')
     wing.fill('#link-code', code)
     wing.click('#link-join')
@@ -51,10 +64,17 @@ with sync_playwright() as p:
     expect(wing.locator('#link-sortie')).to_contain_text('Dogfight')
     expect(wing.locator(pilots)).to_have_attribute('aria-pressed', 'true')
     wing.click('#link-dispatch')
+    wait_for(wing,lambda:leads and leads[-1]['m'][1]>=1.8)
     wing.click('[data-sortie=dogfight]')
     wing.click('#btn-run')
     for page in [host,wing]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
+    wait_for(wing,lambda:bool(guests))
+    flight=guests[0]['flightId']
+    assert flight==leads[-1]['x']['flightId']
+    assert guests[0]['s'][2]<130,guests[0]['s']
+    assert min(math.dist(guests[0]['s'][:3],r['s'][:3]) for r in leads)<190
+    print('Late join behind moving lead passed')
     expect(wing.locator('#hud-wind')).to_contain_text('0KT ')
     wing.screenshot(path='screenshots/wingman-night.jpg')
     wing.click('#btn-hud-settings')
@@ -82,6 +102,15 @@ with sync_playwright() as p:
     expect(hold).to_be_hidden()
     expect(wing.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     print('Lead pause and touch resume passed')
+    host.click('#btn-hud-lobby')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#escort-count','0')
+    host.click('#btn-run')
+    wait_for(wing,lambda:guests[-1]['flightId']!=flight)
+    assert guests[-1]['flightId']==leads[-1]['x']['flightId']
+    for page in [host,wing]:
+        expect(page.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
+    print('Host restart and refreshed allied count passed')
     wing.keyboard.press('Escape')
     wing.click('#crew-link-open')
     wing.click('#link-leave')

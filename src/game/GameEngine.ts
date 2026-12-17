@@ -525,6 +525,20 @@ export class GameEngine {
     }
 
     if (this.paused || !this.running || this.waitingForLead()) return;
+    if(this.formation && multiplayer.mySeat==='wingman'){
+      const world=multiplayer.getLatestSnapshot();
+      const id=world?.extra?.flightId;
+      if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie){
+        if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
+          // Recreate objectives, damage state and enemies on a same-mode host retry.
+          this.startMission(this.config);
+        }
+        if(this.formation?.joinedId===undefined){
+          this.formation?.join(this.flight,world,(x,z)=>this.world.getIslandCollisionHeight(x,z));
+          this.cameraRig.reset();
+        }
+      }
+    }
     if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
       this.resizeTargets();
     }
