@@ -932,7 +932,8 @@ export class GameEngine {
         this.coopCrew.onBanditSplash(enemy.kind);
       },
       weather,
-      shared ? {enemies:shared.enemies,hit:id=>multiplayer.sendGameEvent('wingHit',{id},multiplayer.room?.hostId)} : undefined
+      shared ? {enemies:shared.enemies,hit:id=>multiplayer.sendGameEvent('wingHit',{id},multiplayer.room?.hostId)} : undefined,
+      shared ? undefined : this.formation?.escorts
     );
 
     if(shared){

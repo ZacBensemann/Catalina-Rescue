@@ -14,7 +14,8 @@ type Mode = 'dogfight'|'free';
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
   private models: FormationPlane[] = [];
-  private escorts: Escorts;
+  readonly escorts: Escorts;
+  private smokeDelay=0;
   private scene: Scene;
   private mode: Mode;
   private hits = new Map<string,number>();
@@ -39,14 +40,14 @@ export class Formation {
     this.joinedId=id;
   }
 
-  readonly allies: Vector3[] = [];
+  readonly allies: {x:number,z:number,integrity:number}[] = [];
   constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number) {
     this.scene=scene;
     this.mode=mode;
     this.escorts=new Escorts(net.mySeat!=='wingman' && mode==='dogfight'?count:0,position,height);
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100){
     if(this.models.length===this.used){
       const model=new FormationPlane();
       this.scene.add(model.root);
@@ -57,7 +58,7 @@ export class Formation {
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
     model.update(dt,power);
-    this.allies.push(model.root.position);
+    this.allies.push({x:position.x,z:position.z,integrity});
   }
 
   hit(from:string, id:unknown, entities:MissionEntities) {
@@ -73,20 +74,25 @@ export class Formation {
 
   update(dt:number,f:FlightDynamics,hull:number,entities:MissionEntities):WorldSnapshot|null{
     this.used=this.allies.length=0;
+    this.smokeDelay-=dt;
+    const smoke=this.smokeDelay<=0;
+    if(smoke)this.smokeDelay=.095;
     const guest=net.mySeat==='wingman';
     const world=guest?net.getInterpolatedSnapshot():null;
     const shared=world?.extra?.sortie===this.mode?world:null;
     if(guest && shared){
       this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle);
       const poses=shared.extra?.escorts;
-      if(Array.isArray(poses)) for(const row of poses.slice(0,3)){
+      const health=shared.extra?.escortHealth;
+      if(Array.isArray(poses)) for(const [index,row] of poses.slice(0,3).entries()){
         if(!Array.isArray(row)||row.length!==7||!row.every(Number.isFinite))continue;
-        this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75);
+        const hp=Array.isArray(health)&&Number.isFinite(health[index])?health[index]:100;
+        this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75,hp);
       }
       net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:'rescue',pose:this.pose(f,hull),turret:idle});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
-      for(const ship of this.escorts.ships)this.draw(dt,ship.position,ship.quaternion,.75);
+      for(const ship of this.escorts.ships)if(ship.integrity>0)this.draw(dt,ship.position,ship.quaternion,.75,ship.integrity);
     }
     if(net.isHost || shared){
       for(const w of net.getInterpolatedWingmen()){
@@ -94,6 +100,13 @@ export class Formation {
         this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle);
       }
     }
+    if(smoke)this.allies.forEach((ally,index)=>{
+      if(ally.integrity<=50){
+        const root=this.models[index].root;
+        const engine=new Vector3(-3.6,1.7,1).applyQuaternion(root.quaternion).add(root.position);
+        entities.spawnSoftSmoke(engine,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
+      }
+    });
     for(let i=this.used;i<this.models.length;i++)this.models[i].root.visible=false;
     return shared;
   }
@@ -104,10 +117,11 @@ export class Formation {
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
     if(!net.isHost || !net.players.some(p=>p.seat==='wingman'))return;
+    const survivors=this.escorts.ships.filter(s=>s.integrity>0);
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,flightId:this.flightId,sky:weather.formationSample(mission.missionTime),escorts:this.escorts.ships.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,flightId:this.flightId,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

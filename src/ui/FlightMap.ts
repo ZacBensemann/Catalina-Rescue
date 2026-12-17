@@ -207,7 +207,7 @@ export class FlightMap {
       marker(obj.x,obj.z,obj.type==='extract'?'#6cedb8':obj.type==='rescue'?'#ffd460':'#ff9966',obj.type);
     }
     if (snap.gate) marker(snap.gate.x,snap.gate.z,'#ffd05a','gate');
-    for(const ally of snap.allies ?? []) marker(ally.x,ally.z,'#41deff','ally');
+    for(const ally of snap.allies ?? []) marker(ally.x,ally.z,ally.integrity<=50?'#ffb03a':'#41deff','ally');
     for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     c.save();
     c.translate(w/2,h/2);

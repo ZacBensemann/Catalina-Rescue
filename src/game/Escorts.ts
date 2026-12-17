@@ -25,8 +25,45 @@ export class Escorts {
       const position = new Vector3(offset, 9 * rank, trail).add(lead);
       position.y = Math.max(position.y, this.floor(position.x,position.z));
       return { position, offset, trail, rank, quaternion: new Quaternion(),
+        integrity:100, velocity:new Vector3(0,0,-52),
         yaw: 0, pitch: 0, bank: 0, speed: 52, cooldown: 0.6 + i * 0.25 };
     });
+  }
+
+  // One bandit in each pair can break off to engage a nearby escort.
+  opponent(index:number,position:Vector3){
+    if(index%2===0 || !this.ships.length)return;
+    let nearest=500**2;
+    let selected:typeof this.ships[number]|undefined;
+    for(const ship of this.ships){
+      const distance=position.distanceToSquared(ship.position);
+      if(ship.integrity>0 && distance<nearest){
+        nearest=distance;
+        selected=ship;
+      }
+    }
+    return selected;
+  }
+
+  // Test the whole tracer step so a slow frame cannot skip a companion.
+  absorb(end:Vector3,velocity:Vector3,dt:number,damage:number,entities:MissionEntities){
+    const length2=velocity.lengthSq();
+    let closest=Infinity;
+    let struck:typeof this.ships[number]|undefined;
+    for(const ship of this.ships){
+      if(ship.integrity<=0)continue;
+      const relative=this.aim.subVectors(ship.position,end);
+      const t=length2 ? MathUtils.clamp(relative.dot(velocity)/length2,-dt,0) : 0;
+      if(t<closest && relative.addScaledVector(velocity,-t).lengthSq()<8**2){
+        struck=ship;
+        closest=t;
+      }
+    }
+    if(!struck)return false;
+    struck.integrity=Math.max(0,struck.integrity-damage);
+    if(struck.integrity===0)entities.spawnExplosion(struck.position.clone(),0xff7835,22,8);
+    else entities.spawnFireFlash(end.clone(),0xffbe69,2.5,.18);
+    return true;
   }
 
   private floor(x:number,z:number) {
@@ -42,10 +79,11 @@ export class Escorts {
     if (nose.lengthSq() > 0.02) heading.copy(nose).normalize();
     this.claimed.clear();
     for (const ship of this.ships) {
+      if(ship.integrity<=0)continue;
       const p = ship.position;
       let target: EnemyUnit | undefined;
       let best = Infinity;
-      if (p.distanceTo(lead) < 530) {
+      if (ship.integrity>30 && p.distanceTo(lead) < 530) {
         for (const e of entities.enemies) {
           if (e.hp <= 0 || e.position.distanceToSquared(lead) > 460 ** 2) continue;
           const score = p.distanceTo(e.position) + (this.claimed.has(e) ? 180 : 0);
@@ -63,7 +101,7 @@ export class Escorts {
         goal.y += ship.rank * 9;
       }
       for (const other of this.ships) {
-        if (other === ship || p.distanceToSquared(other.position) >= 32 ** 2) continue;
+        if (other.integrity<=0 || other === ship || p.distanceToSquared(other.position) >= 32 ** 2) continue;
         goal.y += ship.offset > other.offset ? 28 : -28;
       }
       // Sample ahead of the actual path as well as the destination.
@@ -82,7 +120,8 @@ export class Escorts {
       nose.set(0,0,-1).applyQuaternion(ship.quaternion);
       const speed = target ? 65 : MathUtils.clamp(goal.length()/1.25,30,99);
       ship.speed = MathUtils.damp(ship.speed, speed, 2,dt);
-      p.addScaledVector(nose,ship.speed*dt);
+      ship.velocity.copy(nose).multiplyScalar(ship.speed);
+      p.addScaledVector(ship.velocity,dt);
       p.y = Math.max(p.y,this.floor(p.x,p.z));
       ship.cooldown -= dt;
       if (target && ship.cooldown <= 0) {

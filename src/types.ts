@@ -183,7 +183,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
-  allies?: {x:number,z:number}[];
+  allies?: {x:number,z:number,integrity:number}[];
   airfield?: {destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;

@@ -70,6 +70,8 @@ with sync_playwright() as p:
     for page in [host,wing]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     wait_for(wing,lambda:bool(guests))
+    assert leads[0]['x']['escortHealth']==[100]
+    assert all(len(row['x']['escortHealth'])==len(row['x']['escorts']) for row in leads)
     flight=guests[0]['flightId']
     assert flight==leads[-1]['x']['flightId']
     assert guests[0]['s'][2]<130,guests[0]['s']
@@ -110,6 +112,7 @@ with sync_playwright() as p:
     assert guests[-1]['flightId']==leads[-1]['x']['flightId']
     for page in [host,wing]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
+    assert leads[-1]['x']['escortHealth']==[]
     print('Host restart and refreshed allied count passed')
     wing.keyboard.press('Escape')
     wing.click('#crew-link-open')

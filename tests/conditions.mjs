@@ -183,3 +183,36 @@ test('Late join follows live lead track, clears terrain and avoids occupied slot
   const parked=joinPosition({...lead,vel:new Vector3()},0,floor,[]);
   assert.ok(parked.velocity.length()>=56);
 });
+
+test('Formation escorts take swept hits, disengage when critical and leave play once',()=>{
+  const lead=new Vector3(0,110,0);
+  const group=new Escorts(2,lead);
+  const [a,b]=group.ships;
+  const location=a.position.clone();
+  const pass=new Vector3(0,0,-800);
+  const end=location.clone().add(new Vector3(0,0,-20));
+  const effects=[];
+  const scene={
+    enemies:[{hp:10,position:location.clone().add(new Vector3(0,0,-125)),velocity:new Vector3()}],
+    spawnFireFlash:()=>effects.push('hit'),
+    spawnExplosion:()=>effects.push('lost'),
+    spawnPlayerProjectile:()=>effects.push('active'),
+  };
+  assert.equal(group.opponent(0,location),undefined);
+  assert.equal(group.opponent(1,location),a);
+  assert.equal(group.opponent(1,new Vector3(1000,0,0)),undefined);
+  assert.equal(group.absorb(end.clone().add(new Vector3(10,0,0)),pass,.05,72,scene),false);
+  assert.equal(group.absorb(end,pass,.05,72,scene),true);
+  assert.equal(a.integrity,28);
+  assert.equal(b.integrity,100);
+  a.cooldown=0;
+  group.update(1/60,lead,new Quaternion(),scene);
+  assert.deepEqual(effects,['hit']);
+  assert.equal(group.absorb(end,pass,.05,40,scene),true);
+  assert.equal(group.absorb(end,pass,.05,40,scene),false);
+  assert.equal(group.opponent(1,location),b);
+  const last=a.position.clone();
+  group.update(1/60,lead,new Quaternion(),scene);
+  assert.deepEqual(a.position,last);
+  assert.deepEqual(effects,['hit','lost']);
+});

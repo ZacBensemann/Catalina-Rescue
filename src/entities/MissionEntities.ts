@@ -1,3 +1,4 @@
+import type {Escorts} from '../game/Escorts';
 import type { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
 import { Difficulty, ObjectiveType, WeatherState } from '../types';
@@ -1006,7 +1007,8 @@ export class MissionEntities {
     onPlayerHit: (dmg: number) => void,
     onEnemyKilled: (enemy: EnemyUnit) => void,
     weather?: WeatherState,
-    shared?: {enemies: import('../net/MultiplayerProtocol').EnemySnapshot[],hit:(id:string)=>void}
+    shared?: {enemies: import('../net/MultiplayerProtocol').EnemySnapshot[],hit:(id:string)=>void},
+    escorts?:Escorts
   ): void {
     const windX = weather ? weather.windX : 5.4;
     const windZ = weather ? weather.windZ : -2.4;
@@ -1095,7 +1097,10 @@ export class MissionEntities {
       onEnemyKilled(lost);
     }
     for (const enemy of this.enemies) {
-      const toPlayer = playerPos.clone().sub(enemy.position);
+      const escort=enemy.kind==='fighter'&&!shared ? escorts?.opponent(Number(enemy.id.split('-')[1])-1,enemy.position) : undefined;
+      const targetPos=escort?.position??playerPos;
+      const targetVel=escort?.velocity??playerVel;
+      const toPlayer = targetPos.clone().sub(enemy.position);
       const dist = toPlayer.length();
 
       // Heavy black oil-smoke + flame trail when below 50% HP!
@@ -1131,7 +1136,7 @@ export class MissionEntities {
         if (enemy.prop) enemy.prop.rotation.z += dt * 46;
 
         if(shared) continue;
-        const next = this.tactics.stepFighter(enemy, dt, time, playerPos, playerVel, difficulty, this.world.islands);
+        const next = this.tactics.stepFighter(enemy, dt, time, targetPos, targetVel, difficulty, this.world.islands);
         enemy.yaw = next.yaw;
         enemy.pitch = next.pitch;
         enemy.bank = next.roll;
@@ -1171,7 +1176,7 @@ export class MissionEntities {
           const forward = enemy.velocity.clone().normalize();
           const dirToPlayer = toPlayer.clone().normalize();
           if (forward.dot(dirToPlayer) > 0.72) {
-            const leadPos = playerPos.clone().addScaledVector(playerVel, (dist / 185) * 0.55);
+            const leadPos = targetPos.clone().addScaledVector(targetVel, (dist / 185) * 0.55);
             const aimDir = leadPos.sub(enemy.position).normalize();
             aimDir.x += (Math.random() - 0.5) * 0.06;
             aimDir.y += (Math.random() - 0.5) * 0.06;
@@ -1262,7 +1267,9 @@ export class MissionEntities {
           }
         }
       } else if (!remove && !p.fromPlayer) {
-        if (p.position.distanceTo(playerPos) < 10.5) {
+        if (escorts?.absorb(p.position,p.velocity,dt,p.damage,this)) {
+          remove=true;
+        } else if (p.position.distanceTo(playerPos) < 10.5) {
           onPlayerHit(p.damage);
           this.spawnExplosion(p.position, 0xff4d4d, 5, 3.4);
           remove = true;
