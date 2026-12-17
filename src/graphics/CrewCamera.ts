@@ -36,12 +36,13 @@ export class CrewCamera {
         return;
       }
       const current=this.feeds.get(msg.from);
-      if(current && current.view===view){
+      const saver=msg.data?.saver===true;
+      if(current && current.view===view && !!current.window?.saver===saver){
         current.until=performance.now()+3200;
         return;
       }
       this.feeds.set(msg.from,{view,until:performance.now()+3200,next:0,
-        window:msg.data?.feedback===true ? new FrameWindow() : undefined});
+        window:msg.data?.feedback===true ? new FrameWindow(saver) : undefined});
     });
     net.on('roomClosed',()=>this.feeds.clear());
   }
@@ -88,7 +89,7 @@ export class CrewCamera {
       if(feed.view!==due.view || !!feed.window?.compact!==compact || feed.next>now ||
           (feed.window && !feed.window.available(now)))continue;
       viewers.set(id,feed);
-      feed.next=now+(compact?100:65);
+      feed.next=now+(feed.window?.intervalMs??65);
     }
     this.last=now;
     const canvas=renderer.domElement;
@@ -129,7 +130,7 @@ export class CrewCamera {
         if(!active || performance.now()-now>250)return;
         for(const [id,feed] of viewers){
           if((active.gunner===id || active.ops===id) && this.feeds.get(id)===feed &&
-              net.sendGameEvent('stationFrame',{view,image:reader.result,stamp:now},id)){
+              net.sendGameEvent('stationFrame',{view,image:reader.result,stamp:now,roundTripMs:feed.window?.roundTripMs},id)){
             feed.window?.sent(now);
           }
         }

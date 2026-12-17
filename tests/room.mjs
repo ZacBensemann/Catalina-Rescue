@@ -84,6 +84,23 @@ test('Wingmen have independent crew seats, input routing and pilot departure', {
 
 import { FrameWindow } from '../src/graphics/FrameWindow.ts';
 
+test('data saver keeps fast camera cadence at low resolution until the viewer stalls', () => {
+  const feed=new FrameWindow(true);
+  for(let i=0;i<14;i++){
+    feed.sent(i*70);
+    feed.displayed(i*70,i*70+42);
+  }
+  assert.equal(feed.roundTripMs,42);
+  assert.equal(feed.compact,true);
+  assert.equal(feed.intervalMs,65);
+  feed.sent(1100);
+  feed.sent(1170);
+  assert.equal(feed.available(1200),false);
+  assert.equal(feed.available(2000),true);
+  assert.equal(feed.roundTripMs,undefined);
+  assert.equal(feed.intervalMs,100);
+});
+
 test('camera feedback bounds in-flight images and tolerates skipped decodes', () => {
   const window = new FrameWindow();
   for (const stamp of [10, 80, 150]) window.sent(stamp);

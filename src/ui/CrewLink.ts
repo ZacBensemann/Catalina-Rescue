@@ -23,6 +23,9 @@ export class CrewLink {
   private invitation = '';
   private aircraft='';
   private lastFrame=0;
+  private displayedFrames=0;
+  private sampleFrom=performance.now();
+  private cameraRtt?:number;
   private armed=true;
   private resultVisible=false;
   private resultKey='';
@@ -75,6 +78,7 @@ export class CrewLink {
           <select id="link-aircraft" aria-label="Choose aircraft"></select>
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
           <button data-station="wingman">Wingman · Fly your own aircraft</button>
+          <label id="link-saver-row" hidden><input type="checkbox" id="link-saver"> Data saver · 320 × 180</label>
           <section id="link-wingman" hidden>
             <p>Your aircraft stays linked when you close this panel. Select the same Dogfight or Free Flight sortie as the lead pilot.</p>
 
@@ -118,6 +122,12 @@ export class CrewLink {
     this.field<HTMLSelectElement>('#link-aircraft').onchange=event=>{
       this.aircraft=(event.target as HTMLSelectElement).value;
       this.render();
+    };
+    const saver=this.field<HTMLInputElement>('#link-saver');
+    try{saver.checked=localStorage.getItem('mayday.crewSaver')==='1';}catch{}
+    saver.onchange=()=>{
+      try{localStorage.setItem('mayday.crewSaver',saver.checked?'1':'0');}catch{}
+      this.requestView(true);
     };
     this.field('#link-view').onchange=()=>{
       if(this.savedSeat)this.savedSeat.view=this.field<HTMLSelectElement>('#link-view').value;
@@ -206,11 +216,14 @@ export class CrewLink {
           typeof image!=='string'||!image.startsWith('data:image/jpeg;base64,'))return;
         const video=this.field<HTMLImageElement>('#link-video');
         if(!this.lastFrame && matchMedia('(orientation:landscape) and (max-height:540px)').matches)this.focusView(true);
-        const pilot=msg.from, stamp=msg.data.stamp;
+        const pilot=msg.from, stamp=msg.data.stamp, rtt=msg.data.roundTripMs;
         // Acknowledge decoded images on a rendering tick, not network arrival.
         video.onload=typeof stamp==='number' ? () => {
           requestAnimationFrame(()=>{
-            if(!video.hidden && pilot===this.pilot())net.sendGameEvent('stationDisplayed',{stamp},pilot);
+            if(video.hidden || pilot!==this.pilot() || video.src!==image)return;
+            this.displayedFrames++;
+            this.cameraRtt=typeof rtt==='number' ? rtt : undefined;
+            net.sendGameEvent('stationDisplayed',{stamp},pilot);
           });
         } : null;
         video.src=image;
@@ -246,7 +259,18 @@ export class CrewLink {
       if(this.panel.open && net.inRoom && !document.hidden) {
         this.requestView();
         this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?'LB/RB view · A assist · X repair':net.mySeat==='gunner'?(this.armed?'LB/RB view · LS aim/click to centre · RT fire':'LB/RB view · Guns safe'):'';
-        this.field('#link-latency').textContent = net.rttMs > 0 ? ' / Relay ' + Math.round(net.rttMs) + ' ms' : '';
+        const video=this.field<HTMLImageElement>('#link-video');
+        const now=performance.now();
+        const stats=[];
+        if(net.rttMs>0)stats.push('Relay '+Math.round(net.rttMs)+' ms');
+        if(!video.hidden && this.displayedFrames){
+          const fps=Math.round(1000*this.displayedFrames/Math.max(1,now-this.sampleFrom));
+          stats.push(video.naturalWidth+'×'+video.naturalHeight+' · '+fps+' fps');
+          if(this.cameraRtt!==undefined)stats.push('Camera round trip '+this.cameraRtt+' ms');
+        }
+        this.field('#link-latency').textContent=stats.join(' · ');
+        this.displayedFrames=0;
+        this.sampleFrom=now;
       }
     }, 1000);
     window.setInterval(() => {
@@ -350,7 +374,13 @@ export class CrewLink {
     this.field('#link-pad i').hidden=role!=='gunner' || observer;
     this.field('#link-pad span').textContent=live?'Waiting for live view':observer?'Observer · Guns safe':'Drag to aim';
     if(reset || !live || performance.now()-this.lastFrame>2200)this.field('#link-video').hidden=true;
-    if(active)net.sendGameEvent('stationView',{view:live?view.value:'off',feedback:true},pilot);
+    this.field('#link-saver-row').hidden=!live;
+    if(reset || !live){
+      this.displayedFrames=0;
+      this.sampleFrom=performance.now();
+    }
+    const saver=this.field<HTMLInputElement>('#link-saver').checked;
+    if(active)net.sendGameEvent('stationView',{view:live?view.value:'off',feedback:true,saver},pilot);
   }
 
   private async invite(code: string) {

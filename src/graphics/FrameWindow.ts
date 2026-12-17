@@ -4,14 +4,22 @@ export class FrameWindow {
   private pending: number[] = [];
   private slow = 0;
   private fast = 0;
-  compact = false;
+  private adaptive = false;
+  roundTripMs?: number;
+
+  readonly saver: boolean;
+  constructor(saver = false) { this.saver = saver; }
+
+  get compact() { return this.saver || this.adaptive; }
+  get intervalMs() { return this.adaptive ? 100 : 65; }
 
   available(now: number) {
     if (this.pending.length && now - this.pending[0] >= 900) {
       // Lost frames / background tab. Probe at low resolution until feedback resumes.
       this.pending.length = 0;
-      this.compact = true;
+      this.adaptive = true;
       this.fast = 0;
+      this.roundTripMs = undefined;
     }
     return this.pending.length < (this.compact ? 2 : 3);
   }
@@ -25,9 +33,10 @@ export class FrameWindow {
     if (i < 0) return;
     this.pending.splice(0, i + 1);
     const elapsed = now - stamp;
+    this.roundTripMs = Math.round(elapsed);
     this.slow = elapsed > 220 ? this.slow + 1 : 0;
     this.fast = elapsed < 150 ? this.fast + 1 : 0;
-    if (this.slow >= 2) this.compact = true;
-    if (this.fast >= 12) this.compact = false;
+    if (this.slow >= 2) this.adaptive = true;
+    if (this.fast >= 12) this.adaptive = false;
   }
 }
