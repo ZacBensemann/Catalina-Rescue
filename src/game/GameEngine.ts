@@ -31,6 +31,7 @@ import { LandPlane } from '../entities/LandPlane';
 import type { Conditions } from '../types';
 import { FlightDynamics, landStats } from '../physics/FlightDynamics';
 import { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
+import { localSeat } from '../ui/FlightSettings';
 import { RescueWinchSystem } from '../mechanics/RescueWinchSystem';
 import { SeaMineDefusal } from '../mechanics/SeaMineDefusal';
 import { CoopCrewSystem } from '../coop/CoopCrewSystem';
@@ -39,7 +40,9 @@ import { CameraRig, ExtendedCameraMode } from '../graphics/CameraRig';
 import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
+import {CrewCamera} from '../graphics/CrewCamera';
 export class GameEngine {
+  private crewCamera=new CrewCamera();
   private tasman?: Tasman;
   private landPlane?: LandPlane;
   private destination=0;
@@ -550,6 +553,7 @@ export class GameEngine {
       this.resizeTargets();
     }
     this.stepSimulation(rawDt);
+    this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion);
     this.postFX.render();
   };
 
@@ -680,7 +684,11 @@ export class GameEngine {
     );
 
     // 2. Ops / Rescue Winch & Sea-Mine Defusal
-    const humanOps = remoteInputs.ops?.input ?? this.input.getOpsInput(this.config.seats.ops);
+    // Occupied seats stay neutral during packet gaps. AI may resume only on release.
+    const crewSeats = multiplayer.playerId ? multiplayer.crewSeats(multiplayer.playerId) : undefined;
+    const humanOps = crewSeats?.ops
+      ? remoteInputs.ops?.input ?? {interact:false,repair:false,flare:false}
+      : this.input.getOpsInput(localSeat(this.config.seats.ops));
     const opsInput = humanOps ?? this.crewAI.computeOpsInput(this.aircraft, this.entities.objectives, this.repairCooldown);
     if (this.input.isPilotInteractPressed()) opsInput.interact = true;
     if (this.input.isPilotRepairPressed()) opsInput.repair = true;
@@ -782,7 +790,11 @@ export class GameEngine {
     }
 
     // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
-    const humanGunner = remoteInputs.gunner?.input ?? this.input.getGunnerInput(this.config.seats.gunner);
+    const localGunner = localSeat(this.config.seats.gunner);
+    const humanGunner = crewSeats?.gunner
+      ? remoteInputs.gunner?.input ?? {aimX:this.lastAimX,aimY:this.lastAimY,fire:false,altFire:false}
+      : this.input.getGunnerInput(localGunner);
+    const remoteRay=remoteInputs.gunner && this.crewCamera.aim(remoteInputs.gunner.playerId,remoteInputs.gunner.input.aimX,remoteInputs.gunner.input.aimY,this.flight.position,this.flight.quaternion);
     let fireDir: THREE.Vector3 | null = null;
     let wantsFire = false;
 
@@ -792,7 +804,8 @@ export class GameEngine {
       this.reticleNormX = THREE.MathUtils.clamp((humanGunner.aimX + 1) * 0.5, 0.05, 0.95);
       this.reticleNormY = THREE.MathUtils.clamp((1 - humanGunner.aimY) * 0.5, 0.05, 0.95);
       wantsFire = humanGunner.fire;
-      if (this.input.isPilotTriggerPressed() && this.config.seats.gunner.control === 'keyboard') {
+      if(remoteRay)fireDir=remoteRay.direction;
+      else if (!crewSeats?.gunner && this.input.isPilotTriggerPressed() && localGunner.control === 'keyboard') {
         // When solo pilot pulls the joystick trigger, fire forward along the Catalina's nose bore!
         fireDir = this.flight.getForwardVector();
       } else {
@@ -821,7 +834,7 @@ export class GameEngine {
       fireDir.z += (Math.random() - 0.5) * spread;
       fireDir.normalize();
 
-      const muzzlePos = this.flight.position.clone().addScaledVector(this.flight.getForwardVector(), 4.5);
+      const muzzlePos = remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(), 4.5);
       this.entities.spawnPlayerProjectile(
         muzzlePos,
         fireDir,
@@ -1112,6 +1125,7 @@ export class GameEngine {
     const camMode: CameraMode = this.cameraRig.getMode();
 
     const stickLabel = this.input.getActiveStickLabel();
+    const crewSeats = multiplayer.playerId ? multiplayer.crewSeats(multiplayer.playerId) : undefined;
     const hudSeats = stickLabel
       ? {
           ...this.config.seats,
@@ -1150,8 +1164,8 @@ export class GameEngine {
         activeKeyboardRole: this.activeKeyboardRole,
         seats: {
           ...hudSeats,
-          ...(multiplayer.isHost && multiplayer.room?.seats.gunner ? {gunner:{...hudSeats.gunner,label:'REMOTE'}} : {}),
-          ...(multiplayer.isHost && multiplayer.room?.seats.ops ? {ops:{...hudSeats.ops,label:'REMOTE'}} : {}),
+          gunner:crewSeats?.gunner ? {...hudSeats.gunner,label:'REMOTE'} : localSeat(hudSeats.gunner),
+          ops:crewSeats?.ops ? {...hudSeats.ops,label:'REMOTE'} : localSeat(hudSeats.ops),
         },
         opsStatusText: statusBanner,
         opsActionProgress: this.opsActionProgress,

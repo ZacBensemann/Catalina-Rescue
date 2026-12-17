@@ -76,3 +76,48 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #crew-link #link-dispatch { background:#ffb952; color:#122331; }
 #crew-link #link-sortie { color:#ffcf8e; }
 #crew-link #link-sortie:empty, #crew-link #link-remote.wingman :is(small,#link-navigation,#link-instruments,#link-objective) { display:none; }
+
+#link-aircraft, #link-view {
+  width:100%; margin:6px 0; padding:9px; border:1px solid #477186; border-radius:6px;
+  color:#fff; background:#102f42; font:inherit;
+}
+#link-pad { width:100%; aspect-ratio:16/9; height:auto; }
+#link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#link-pad i { pointer-events:none; box-shadow:0 0 2px #000,inset 0 0 3px #000; }
+#link-pad i::after { content:''; position:absolute; width:4px; height:4px; border-radius:50%; background:#ffb952; top:calc(50% - 2px); left:calc(50% - 2px); }
+#link-gunner { grid-template-columns:1fr; }
+#crew-link:has(#link-room:not([hidden]) #link-monitor:not([hidden])) { width:min(660px,96vw); }
+@media (orientation:landscape) and (max-height:540px) {
+  #crew-link:has(#link-room:not([hidden]) #link-monitor:not([hidden])) { width:98vw; }
+  #crew-link:has(#link-monitor:not([hidden])) #link-room:not([hidden]) { display:block; }
+  #link-remote:has(#link-monitor:not([hidden])) { display:grid; grid-template-columns:minmax(156px,1fr) 2fr; gap:4px 10px; }
+  #link-remote #link-monitor { grid-column:2; grid-row:1/8; align-self:start; }
+  #link-remote #link-monitor #link-pad { max-width:125dvh; margin:auto; }
+  #link-remote:has(#link-monitor:not([hidden])) > :not(#link-monitor) { grid-column:1; }
+  #crew-link #link-remote button { padding:5px; min-height:36px; }
+  #crew-link #link-remote [data-action] { min-height:50px; }
+  #crew-link:has(#link-monitor:not([hidden])) .link-band { margin:0; }
+}
+
+#crew-link.viewing { width:min(98vw,1080px); padding:8px; max-height:98dvh; }
+#crew-link.viewing > header, #crew-link.viewing #link-room > :not(#link-remote),
+#crew-link.viewing #link-remote > :is(#link-aircraft,[data-station],.link-grid:not(#link-ops),small:last-child) { display:none; }
+#crew-link.viewing #link-room:not([hidden]) { display:block; }
+#crew-link.viewing #link-focus { width:100%; }
+#crew-link.viewing #link-pad { max-width:125dvh; margin:auto; }
+#crew-link.viewing #link-monitor { margin:5px 0; }
+#crew-link.viewing #link-gunner button { background:#9b3726; }
+@media (orientation:landscape) {
+  #crew-link.viewing #link-remote { display:grid; grid-template-columns:minmax(155px,1fr) 2.4fr; gap:5px 10px; }
+  #crew-link.viewing #link-remote > :not(#link-monitor) { grid-column:1; margin:0; }
+  #crew-link.viewing #link-monitor { grid-column:2; grid-row:1/10; margin:0; align-self:center; }
+  #crew-link.viewing #link-remote #link-pad { max-width:calc(168dvh - 42px); }
+  #crew-link.viewing #link-focus { grid-row:1; }
+  #crew-link.viewing #link-view { grid-row:2; }
+  #crew-link.viewing :is(#link-gunner,#link-ops) { grid-row:3; }
+  #crew-link.viewing #link-ops { grid-template-columns:1fr; gap:4px; }
+  #crew-link.viewing :is(#link-instruments,#link-objective) { font-size:12px; }
+}
+@media (orientation:landscape) and (max-height:355px) {
+  #crew-link.viewing #link-objective { display:none; }
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createRelayServer} from '../server/relay.mjs';
 
-test('Hosted room access, listing and join limits', {timeout:5000}, async t=>{
+async function roomServer(t){
   const server=createRelayServer({serveGame:(_,res)=>res.end()});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -16,22 +16,29 @@ test('Hosted room access, listing and join limits', {timeout:5000}, async t=>{
     const socket=new WebSocket('ws://127.0.0.1:'+server.address().port);
     players.push(socket);
     await once(socket,'open');
-    return async (msg,type)=>{
+    const request=async (msg,type,match=()=>true)=>{
       const reply=new Promise(resolve=>{
         const receive=event=>{
           const data=JSON.parse(event.data);
-          if(data.t!==type)return;
+          if(data.t!==type || !match(data))return;
           // The previous join may still be broadcasting an unlocked roster.
-          if(type==='room' && msg.t==='lock' && data.locked!==msg.locked)return;
+          if(type==='room' && msg?.t==='lock' && data.locked!==msg.locked)return;
           socket.removeEventListener('message',receive);
           resolve(data);
         };
         socket.addEventListener('message',receive);
       });
-      socket.send(JSON.stringify(msg));
+      if(msg)socket.send(JSON.stringify(msg));
       return reply;
     };
+    request.send=msg=>socket.send(JSON.stringify(msg));
+    return request;
   }
+  return open;
+}
+
+test('Hosted room access, listing and join limits', {timeout:5000}, async t=>{
+  const open=await roomServer(t);
   const host=await open(),crew=await open(),visitor=await open();
   const {code}=await host({t:'host'},'room');
   assert.deepEqual((await visitor({t:'list'},'rooms')).rooms,[]);
@@ -43,4 +50,33 @@ test('Hosted room access, listing and join limits', {timeout:5000}, async t=>{
   }
   assert.equal((await visitor({t:'join',code},'error')).code,'JOIN_LIMIT');
   assert.equal((await host({t:'lock',locked:false},'room')).players.length,2);
+});
+
+test('Wingmen have independent crew seats, input routing and pilot departure', {timeout:5000}, async t=>{
+  const open=await roomServer(t);
+  const host=await open(),wing=await open(),phone=await open(),other=await open();
+  const {code,hostId}=await host({t:'host'},'room');
+  const {id}=await wing({t:'join',code},'welcome');
+  await wing({t:'claim',role:'wingman'},'room',r=>r.players.some(p=>p.seat==='wingman'));
+  const {id:gunner}=await phone({t:'join',code},'welcome');
+  const {id:ops}=await other({t:'join',code},'welcome');
+  const claim={t:'claim',role:'gunner',aircraftId:id};
+  const moved=await phone(claim,'room',r=>r.players.some(p=>p.aircraftId===id));
+  assert.equal(moved.seats.gunner,null);
+  assert.equal((await other(claim,'error')).code,'SEAT_TAKEN');
+  assert.equal((await wing(claim,'error')).code,'NO_AIRCRAFT');
+  const roster=await other({...claim,role:'ops'},'room',r=>r.players.find(p=>p.id===ops)?.aircraftId===id);
+  assert.equal(roster.seats.ops,null);
+  const input=wing(null,'input');
+  phone.send({t:'input',g:[0,0,1],aircraftId:hostId,role:'ops'});
+  const received=await input;
+  assert.equal(received.from,gunner);
+  assert.equal(received.role,'gunner');
+  const release=phone(null,'room',r=>!r.players.some(p=>p.id===id));
+  wing.send({t:'leave'});
+  const left=await release;
+  for(const p of left.players.filter(p=>p.id!==hostId)){
+    assert.equal(p.seat,'none');
+    assert.equal(p.aircraftId,undefined);
+  }
 });

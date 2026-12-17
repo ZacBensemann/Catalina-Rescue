@@ -14,13 +14,8 @@ with sync_playwright() as p:
     host.on('console', lambda m:errors.append(m.text[:400]) if m.type=='error' else None)
     host.goto(base)
     host.click('#crew-link-open')
-    launcher = host
-    with launcher.expect_popup() as popup:
-        launcher.click('#link-host')
-    host = popup.value
-    host.on('pageerror', lambda e:errors.append(str(e)))
-    host.on('console', lambda m:errors.append(m.text[:400]) if m.type=='error' else None)
-    launcher.close()
+    host.click('#link-host')
+    assert len(host.context.pages)==1
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
     Path('screenshots').mkdir(exist_ok=True)

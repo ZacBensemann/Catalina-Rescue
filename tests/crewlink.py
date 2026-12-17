@@ -23,15 +23,8 @@ with sync_playwright() as p:
 
     host = device(1280,720,False)
     host.click('#crew-link-open')
-    launcher = host
-    with launcher.expect_popup() as popup:
-        launcher.click('#link-host')
-    host = popup.value
-    host.on('pageerror', lambda error: errors.append(str(error)))
-    host.evaluate("""async () => {
-        window.net = (await import('/src/net/MultiplayerClient.ts')).multiplayer;
-    }""")
-    launcher.close()
+    host.click('#link-host')
+    assert len(host.context.pages)==1
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
     assert len(code) == 4

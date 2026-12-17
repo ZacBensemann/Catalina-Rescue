@@ -324,6 +324,7 @@ function serializeRoomState(room) {
       name: p.name,
       seat: p.seat,
       host: p.id === room.hostId,
+      aircraftId: p.aircraftId,
     });
   }
   return {
@@ -366,6 +367,13 @@ function broadcastRoomState(room) {
 }
 
 function clearClientSeats(room, clientId) {
+  // Losing a wing pilot releases their passengers to the seat picker.
+  for (const player of room.players.values()) {
+    if (player.aircraftId === clientId) {
+      player.seat = 'none';
+      player.aircraftId = undefined;
+    }
+  }
   for (const r of CREW_ROLES) {
     if (room.seats[r] === clientId) room.seats[r] = null;
   }
@@ -376,6 +384,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   const code = client.roomCode;
   const room = rooms.get(code);
   client.roomCode = null;
+  client.aircraftId = undefined;
   client.seat = 'none';
   if (!room) return;
 
@@ -386,6 +395,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
     const closedMsg = JSON.stringify({ t: 'closed', reason });
     for (const p of room.players.values()) {
       p.roomCode = null;
+      p.aircraftId = undefined;
       p.seat = 'none';
       p.sendRawText(closedMsg);
     }
@@ -487,9 +497,11 @@ function handleMessage(client, rawText) {
         return;
       }
 
-      if (client.roomCode !== code) {
-        leaveCurrentRoom(client, 'host_left');
+      if (room.players.has(client.id)) {
+        client.sendJson(serializeRoomState(room));
+        return;
       }
+      leaveCurrentRoom(client, 'host_left');
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
 
@@ -501,6 +513,7 @@ function handleMessage(client, rawText) {
         const open = preferred.find((r) => room.seats[r] === null);
         if (open) {
           room.seats[open] = client.id;
+          client.aircraftId = room.hostId;
           client.seat = open;
         } else {
           client.seat = 'none';
@@ -530,18 +543,29 @@ function handleMessage(client, rawText) {
         sendError(client, 'INVALID_SEAT', `Unknown seat "${String(role)}".`);
         return;
       }
-      if (CREW_ROLES.includes(role)) {
-        const holder = room.seats[role];
-        if (holder && holder !== client.id) {
-          sendError(client, 'SEAT_TAKEN', `Seat "${role}" is already occupied.`);
+      if (client.id === room.hostId || role === 'pilot') {
+        sendError(client, 'HOST_PILOT', 'The lead pilot stays in the host seat.');
+        return;
+      }
+      const aircraftId = CREW_ROLES.includes(role) ? msg.aircraftId ?? room.hostId : undefined;
+      if (aircraftId !== undefined) {
+        const pilot = room.players.get(aircraftId);
+        if (!pilot || pilot === client || (pilot.id !== room.hostId && pilot.seat !== 'wingman')) {
+          sendError(client, 'NO_AIRCRAFT', 'Choose an active aircraft.');
           return;
         }
+        for (const other of room.players.values()) {
+          if (other !== client && other.aircraftId === aircraftId && other.seat === role) {
+            sendError(client, 'SEAT_TAKEN', 'That seat is already occupied.');
+            return;
+          }
+        }
+      }
+      if (client.seat !== role || client.aircraftId !== aircraftId) {
         clearClientSeats(room, client.id);
-        room.seats[role] = client.id;
+        client.aircraftId = aircraftId;
         client.seat = role;
-      } else {
-        clearClientSeats(room, client.id);
-        client.seat = role;
+        if (aircraftId === room.hostId) room.seats[role] = client.id;
       }
       broadcastRoomState(room);
       return;
@@ -551,7 +575,7 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || client.id === room.hostId) return;
       if (!CREW_ROLES.includes(client.seat)) return;
-      const host = room.players.get(room.hostId);
+      const host = room.players.get(client.aircraftId);
       if (!host) return;
       msg.from = client.id;
       msg.role = client.seat;
@@ -573,6 +597,7 @@ function handleMessage(client, rawText) {
     }
 
     case 'wing': {
+      if (client.seat !== 'wingman') return;
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || room.players.size < 2) return;
       msg.from = client.id;
@@ -606,6 +631,13 @@ function handleMessage(client, rawText) {
     case 'evt': {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
+      if (msg.kind === 'stationFrame') {
+        const target = room.players.get(msg.to);
+        if (target?.aircraftId !== client.id) return;
+        msg.from = client.id;
+        target.sendRawText(JSON.stringify(msg), {droppable:true});
+        return;
+      }
       msg.from = client.id;
       const out = JSON.stringify(msg);
       if (typeof msg.to === 'string' && msg.to) {

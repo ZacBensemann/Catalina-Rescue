@@ -470,18 +470,28 @@ export class MultiplayerClient {
     return this.isHost && this.send({t:'lock',locked});
   }
 
-  async claimSeat(role: SeatRole): Promise<boolean> {
-    if (!this.inRoom) return false;
-    if (this.mySeat === role) return true;
+  crewSeats(id:string):Record<CrewRole,string|null> {
+    if (this._room?.hostId === id) return this._room.seats;
+    const seats:Record<CrewRole,string|null> = {pilot:null,gunner:null,ops:null};
+    for (const p of this.players) {
+      if (p.id === id && p.seat === 'wingman') seats.pilot = id;
+      if (p.aircraftId === id && (p.seat === 'gunner' || p.seat === 'ops')) seats[p.seat] = p.id;
+    }
+    return seats;
+  }
+
+  async claimSeat(role: SeatRole, aircraftId?:string): Promise<boolean> {
+    if (!this.inRoom || !this._room) return false;
+    const target = isCrewRole(role) ? aircraftId ?? this._room.hostId : undefined;
+    const matches = (room:RoomStateMsg) => room.players.some(p =>
+      p.id === this._playerId && p.seat === role && (!target || (p.aircraftId ?? room.hostId) === target));
+    if (matches(this._room)) return true;
     const reply = this.awaitReply<boolean>((m) => {
       if (m.t === 'error') return false;
-      if (m.t === 'room') {
-        const me = m.players.find((p) => p.id === this._playerId);
-        if (me && me.seat === role) return true;
-      }
+      if (m.t === 'room' && matches(m)) return true;
       return undefined;
     });
-    this.send({ t: 'claim', role });
+    this.send({ t: 'claim', role, aircraftId:target });
     return (await reply) === true;
   }
 
@@ -578,6 +588,7 @@ export class MultiplayerClient {
   /** One-off gameplay event (e.g. wingman hit report `{kind:'hit', data:{enemyId, dmg}}`, to host id). */
   sendGameEvent(kind: string, data?: Record<string, unknown>, to?: string): boolean {
     if (!this.inRoom) return false;
+    if(kind==='stationFrame' && this.congested())return false;
     const msg: GameEventMsg = { t: 'evt', kind, data };
     if (to) msg.to = to;
     return this.send(msg);
@@ -608,16 +619,17 @@ export class MultiplayerClient {
   }
 
   /**
-   * Host: latest remote crew inputs, smoothed between packets so remote turret
+   * Pilot: latest remote crew inputs, smoothed between packets so remote turret
    * aim and stick motion look silky at 60fps. Seats that are local/AI, or whose
    * remote player went silent (> inputStaleMs), return null.
    */
   getLatestRemoteInputs(nowMs: number = now()): RemoteCrewInputs {
     const res: RemoteCrewInputs = { pilot: null, gunner: null, ops: null };
     const room = this._room;
-    if (!room || !this.isHost) return res;
+    if (!room || !this._playerId || (!this.isHost && this.mySeat !== 'wingman')) return res;
+    const seats = this.crewSeats(this._playerId);
     for (const role of CREW_ROLES) {
-      const holder = room.seats[role];
+      const holder = seats[role];
       const track = this.seatInputs.get(role);
       if (!holder || holder === this._playerId || !track || track.from !== holder) continue;
       const age = nowMs - track.last.rt;
@@ -659,8 +671,12 @@ export class MultiplayerClient {
         const prevCode = this._room?.code;
         if (prevCode && prevCode !== msg.code) this.resetRoomState();
         this._room = msg;
+        const seats = this.crewSeats(this._playerId ?? '');
+        for (const [role, track] of this.seatInputs) {
+          if (seats[role] !== track.from) this.seatInputs.delete(role);
+        }
         this.setStatus('in_room');
-        const present = new Set(msg.players.map((p) => p.id));
+        const present = new Set(msg.players.filter(p=>p.seat==='wingman').map(p=>p.id));
         for (const id of Array.from(this.wingmen.keys())) {
           if (!present.has(id)) { this.wingmen.delete(id); this.emit('wingmanLeft', id); }
         }
@@ -706,7 +722,8 @@ export class MultiplayerClient {
         break;
       }
       case 'input': {
-        if (!this.isHost || !msg.from || !isCrewRole(msg.role)) break;
+        if (!this._playerId || !msg.from || !isCrewRole(msg.role) ||
+          this.crewSeats(this._playerId)[msg.role] !== msg.from) break;
         const sample: InputSample = { rt };
         if (msg.role === 'pilot') sample.pilot = unpackPilotInput(msg.p);
         else if (msg.role === 'gunner') sample.gunner = unpackGunnerInput(msg.g);

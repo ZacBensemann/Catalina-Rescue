@@ -95,6 +95,7 @@ export interface WingmanState {
 }
 
 export interface RoomPlayer {
+  aircraftId?: string;
   id: string;
   name: string;
   seat: SeatRole;
@@ -109,7 +110,7 @@ export interface HostRoomMsg { t: 'host'; v: number; name: string; mode: RoomMod
 export interface JoinRoomMsg { t: 'join'; v: number; code: string; name: string; }
 export interface LeaveRoomMsg { t: 'leave'; }
 export interface RoomLockMsg { t: 'lock'; locked: boolean; }
-export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; }
+export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; aircraftId?: string; }
 export interface PingMsg { t: 'ping'; ts: number; }
 export interface ListRoomsMsg { t: 'list'; }
 

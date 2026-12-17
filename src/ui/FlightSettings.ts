@@ -2,7 +2,7 @@ import {viewport} from './Viewport';
 import {modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
-import type { Conditions } from '../types';
+import type { Conditions, SeatConfig } from '../types';
 
 const key = 'mayday.flightSettings.v1';
 const defaults: Conditions = { hour: 16.5, timeRate: 1, windSpeed: 10, windFrom: 68, weather: 'golden_clear' };
@@ -10,6 +10,23 @@ const rates = [0, 1, 10, 60, 300, 900];
 const presets = ['golden_clear', 'dynamic', 'tropical_squall'];
 const mapSides = ['left', 'right', 'off'] as const;
 type MapSide = typeof mapSides[number];
+
+type Assistance = 'mission' | 'ai' | 'manual';
+const assistance: Record<'gunner'|'ops',Assistance> = {gunner:'mission',ops:'mission'};
+function readAssistance(value:unknown):Assistance {
+  return value==='ai' || value==='manual' ? value : 'mission';
+}
+
+// Leave the mission roster intact so the pilot can return to its original bindings.
+export function localSeat(seat:SeatConfig):SeatConfig {
+  if(seat.role==='pilot') return seat;
+  const mode=assistance[seat.role];
+  if(mode==='ai' && seat.control!=='ai')return {...seat,control:'ai',label:'AI'};
+  if(mode==='manual' && seat.control==='ai'){
+    return {...seat,control:'keyboard',label:seat.role==='gunner'?'MOUSE':'KB'};
+  }
+  return seat;
+}
 
 function inRange(n: unknown, low: number, high: number): n is number {
   return typeof n === 'number' && n >= low && n <= high;
@@ -37,6 +54,8 @@ export class FlightSettings {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
       if(modes.includes(saved.controls))this.controls=saved.controls;
       if(views.includes(saved.view))this.view=saved.view;
+      assistance.gunner=readAssistance(saved.assistance?.gunner);
+      assistance.ops=readAssistance(saved.assistance?.ops);
       if (saved.graphics) this.graphics = readGraphics(saved.graphics);
       else if(saved.resolution==='full') this.graphics=readGraphics({resolution:'full'});
       if (valid(saved.conditions)) this.conditions = saved.conditions;
@@ -78,6 +97,26 @@ export class FlightSettings {
             </label>
           </div>
           <p id="fs-pad" role="status"></p>
+        </fieldset>
+        <fieldset id="fs-crew">
+          <legend>My aircraft · crew assistance</legend>
+          <div class="fs-pair">
+            <label>Gunner
+              <select name="gunner">
+                <option value="mission">Mission default</option>
+                <option value="ai">AI on</option>
+                <option value="manual">AI off · manual</option>
+              </select>
+            </label>
+            <label>Operations
+              <select name="ops">
+                <option value="mission">Mission default</option>
+                <option value="ai">AI on</option>
+                <option value="manual">AI off · manual</option>
+              </select>
+            </label>
+          </div>
+          <p>Connected crew take priority. When they leave, these settings resume. With AI off, use your assigned controls or the mouse to fire, F to assist and R to repair.</p>
         </fieldset>
         <fieldset id="fs-graphics">
           <legend>Rendering</legend>
@@ -165,6 +204,7 @@ export class FlightSettings {
       this.side = 'right';
       this.view='chase';
       this.controls='auto';
+      assistance.gunner=assistance.ops='mission';
       this.graphics = defaultGraphics();
       this.scale = 100;
       try { localStorage.removeItem(key); } catch { /* Use session only. */ }
@@ -202,8 +242,10 @@ export class FlightSettings {
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
       this.view=values.get('view') as StartView;
+      assistance.gunner=readAssistance(values.get('gunner'));
+      assistance.ops=readAssistance(values.get('ops'));
       const { conditions, scale, side, graphics, controls, view } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view })); } catch { /* Session only. */ }
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -222,7 +264,7 @@ export class FlightSettings {
     this.applied=false;
     this.weatherChanged=false;
     const c = this.conditions ?? defaults;
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:this.liveView??this.view, ...this.graphics };
+    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:this.liveView??this.view, ...this.graphics, ...assistance };
     const form = this.panel.querySelector('form')!;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);

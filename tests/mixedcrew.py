@@ -17,19 +17,24 @@ with sync_playwright() as p:
     def open_game(query=''):
         page = browser.new_page(viewport={'width':1024, 'height':720})
         page.on('pageerror', lambda error: errors.append(str(error)))
-        if 'crew=1' in query:
+        if 'crew=1&code=' in query:
             page.on("websocket",lambda ws: ws.on("framereceived",record))
         page.goto(URL + query)
         return page
 
-    host = open_game('?host=1')
+    host = open_game()
+    host.click('#crew-link-open')
+    host.click('#link-host')
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
     pilots = '[data-station=wingman]'
+    stations={}
     for role in ['gunner', 'ops']:
         remote = open_game('?crew=1&code=' + code)
+        stations[role]=remote
+        remote.set_viewport_size({'width':844,'height':390})
         expect(remote.locator('#link-' + role)).to_be_visible()
-        expect(remote.locator(pilots)).to_be_hidden()
+        expect(remote.locator(pilots)).to_be_visible()
     leads,guests,welcomes=[],[],[]
     def collect(frame,kind,store):
         msg=json.loads(frame)
@@ -38,13 +43,12 @@ with sync_playwright() as p:
         deadline=time.monotonic()+35
         while not condition() and time.monotonic()<deadline:page.wait_for_timeout(100)
         assert condition(), 'Expected formation snapshot missing'
-    wing = open_game()
+    wing = open_game('?crew=1')
     def track(ws):
         ws.on('framereceived',lambda frame:collect(frame,'welcome',welcomes))
         ws.on('framereceived',lambda frame:collect(frame,'snap',leads))
         ws.on('framesent',lambda frame:collect(frame,'wing',guests))
     wing.on('websocket',track)
-    wing.click('#crew-link-open')
     wing.fill('#link-code', code)
     host.click('#link-lock')
     expect(host.locator('#link-locked')).to_be_visible()
@@ -78,6 +82,29 @@ with sync_playwright() as p:
     wait_for(wing,lambda:leads and leads[-1]['m'][1]>=1.8)
     wing.click('[data-sortie=dogfight]')
     wing.click('#btn-run')
+    gunner=stations['gunner']
+    def live(page):
+        page.wait_for_function("document.querySelector('#link-video').naturalWidth===512 && !document.querySelector('#link-video').hidden",timeout=25000)
+    live(gunner)
+    live(remote)
+    gunner.select_option('#link-view','rear')
+    live(gunner)
+    gunner.screenshot(path='screenshots/crew-tail.jpg')
+    for selector in ['#link-pad','[data-action=fire]','#link-view','#link-focus']:
+        box=gunner.locator(selector).bounding_box()
+        assert box and box['y']>=0 and box['y']+box['height']<=390,(selector,box)
+    remote.click('#link-focus')
+    remote.select_option('#link-view','off')
+    expect(remote.locator('#link-monitor')).to_be_hidden()
+    remote.select_option('#link-aircraft',index=1)
+    remote.click('[data-station=ops]')
+    expect(host.locator('#crew-link-open')).to_be_attached()
+    live(remote)
+    remote.click('#link-focus')
+    remote.select_option('#link-aircraft',index=0)
+    remote.click('[data-station=ops]')
+    live(remote)
+    print('Nose, rear, downward, controls only and wingman crew transfer passed')
     for page in [host,wing]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     wait_for(wing,lambda:bool(guests))
