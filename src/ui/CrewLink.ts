@@ -385,7 +385,7 @@ export class CrewLink {
       this.field('#link-result h2').textContent=String(result.title).slice(0,80);
       this.field('#link-result p').textContent=String(result.points)+' points';
       this.field('#link-result > div').textContent=result.rejoin
-        ? 'Your crew will return with the pilot' : 'Waiting for the host to start the next flight';
+        ? 'Returning with pilot in '+String(result.rejoin).slice(0,2)+' s' : 'Waiting for the host to start the next flight';
       const pilot=this.pilot();
       renderStandings(this.field('#link-result table'),scores.rows,pilot && net.scoreId(pilot));
       if(!changed)return;
@@ -739,7 +739,8 @@ export class CrewLink {
     this.nextUpdate = performance.now() + 200;
     const target = snap.objectives.filter(o => !o.completed && (o.type !== 'extract' || snap.extractionReady))
       .sort((a, b) => a.distance - b.distance)[0];
-    const goal = snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
+    const series=snap.duel?.series;
+    const goal = series ? 'First to 3 · '+series.own+'–'+series.other+' · Round '+series.round+' · '+series.kills+' kills' : snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
@@ -752,7 +753,7 @@ export class CrewLink {
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
     const result=snap.sortie==='dogfight' && snap.missionState!=='playing'
-      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin} : undefined;
+      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
         net.sendGameEvent('instruments',{flight,armed:snap.armed,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);

@@ -46,7 +46,7 @@ export function startGame(crew: CrewLink) {
     onOpenLobby: () => {
       engine.setPaused(true);
       hud.hide();
-      lobby.show(engine.canResume());
+      lobby.show(engine.canReturnToMatch());
     },
     onToggleMute: () => engine.toggleMute(),
     onRestart: () => {
@@ -83,7 +83,7 @@ export function startGame(crew: CrewLink) {
     },
     onGamepadPoll: (pads) => lobby.updateGamepads(pads),
     onPauseRequest: () => {
-      if (!engine.canResume()) return;
+      if (!engine.canReturnToMatch()) return;
       if (lobby.isVisible()) {
         lobby.hide();
         hud.show();
@@ -120,6 +120,7 @@ export function startGame(crew: CrewLink) {
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
+    cfg.series=cfg.duel && Array.isArray(world.extra?.series);
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
     cfg.model=!cfg.duel && world.extra?.spitfire===true?'spitfire':'catalina';
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
@@ -137,7 +138,7 @@ export function startGame(crew: CrewLink) {
 
   document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
   lobbyRoot.addEventListener('click',event=>{
-    if(!(event.target instanceof Element) || !event.target.closest('.resume-note') || !engine.canResume())return;
+    if(!(event.target instanceof Element) || !event.target.closest('.resume-note') || !engine.canReturnToMatch())return;
     lobby.hide();
     hud.show();
     engine.setPaused(false);

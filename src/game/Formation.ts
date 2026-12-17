@@ -1,7 +1,7 @@
 import {WingRecovery} from './WingRecovery';
 import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed,WingCadence} from './SharedShots';
-import {Duel,crossedHull} from './Duel';
+import {Duel,DuelSeries,crossedHull} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
@@ -21,6 +21,7 @@ type Mode = 'dogfight'|'free';
 export class Formation {
   spitfire=false;
   boats=0;
+  series?:DuelSeries;
   readonly duel?:Duel;
   readonly duelist?:string;
   private readonly referee=net.room?.hostId;
@@ -271,7 +272,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,series:this.series?.wire(),rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

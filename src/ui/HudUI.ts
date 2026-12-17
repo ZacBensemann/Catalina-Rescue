@@ -257,7 +257,9 @@ export class HudUI {
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
     if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
-    if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
+    const series=snap.duel?.series;
+    if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
+    else if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
     else if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
     missionPill.classList.toggle('ready', snap.extractionReady);
 
@@ -490,6 +492,12 @@ export class HudUI {
       q('#end-title').textContent=dogfightTitle(snap);
       if(snap.standings?.rejoin){
         q('#end-summary').textContent='Aircraft lost · Returning behind the lead · '+snap.score+' team points';
+        return;
+      }
+      if(series){
+        if(!series.complete)q('#btn-end-restart').hidden=true;
+        q('#end-summary').textContent=series.complete?'First to 3 · '+series.kills+' kills · '+snap.score+' points':
+          series.seconds?'Both aircraft return in '+series.seconds+' s':'Waiting for the room to be ready';
         return;
       }
       if(snap.duel?.result){

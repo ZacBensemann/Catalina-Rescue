@@ -63,7 +63,7 @@ export class LobbyUI {
     const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
-    const duel=mode==='dogfight' && select('fight-rules').value==='duel';
+    const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
     const reason=duel && wings!==1 ? 'Duel needs exactly one wingman'
@@ -75,7 +75,7 @@ export class LobbyUI {
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [choice.textContent!,label('pacific-map')];
     if(mode==='dogfight'){
-      parts.push(duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
+      parts.push(select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
       if(!duel)parts.push(select('escort-count').value+' friendly AI');
     }
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
@@ -216,7 +216,7 @@ export class LobbyUI {
           </div>
           <div id="escort-options" hidden>
             <label>Rules
-              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option></select>
+              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option></select>
             </label>
             <label>Enemy fighters
               <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
@@ -512,14 +512,15 @@ export class LobbyUI {
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
+    const seriesBrief='First pilot to win three rounds takes the match. Both aircraft return after five seconds. Draws score nothing. Crew stay in their seats.';
     const applyRules=()=>{
-      const duel=rules.value==='duel';
+      const duel=rules.value!=='coop';
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
       plane.disabled=duel && sortie==='dogfight';
       if(plane.disabled)plane.value='catalina';
-      briefing.textContent=duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
+      briefing.textContent=rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
@@ -527,7 +528,7 @@ export class LobbyUI {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
-      plane.disabled=mode==='dogfight' && rules.value==='duel';
+      plane.disabled=mode==='dogfight' && rules.value!=='coop';
       if(plane.disabled)plane.value='catalina';
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
@@ -544,6 +545,7 @@ export class LobbyUI {
         ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
       preview();
+      if(mode==='dogfight' && rules.value==='series')briefing.textContent=seriesBrief;
       if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     };
     choices.forEach(button=>button.onclick=()=>choose(button));
@@ -580,10 +582,10 @@ export class LobbyUI {
       if (sortie) {
         if (sortie === 'circuit') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
-        const duel=sortie==='dogfight' && rules.value==='duel';
+        const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
         const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';
-        this.onLaunch({...cfg, sortie, model, duel, escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
+        this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }

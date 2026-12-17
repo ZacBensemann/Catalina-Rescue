@@ -294,7 +294,41 @@ test('Formation shot checks isolate flights and reject invalid tracer data',()=>
   assert.ok(!wingShotAllowed({...shot,speed:280},pilot));
 });
 
-import {Duel,crossedHull} from '../src/game/Duel.ts';
+import {DuelSeries,Duel,crossedHull} from '../src/game/Duel.ts';
+test('First to three draws, ready gate, round deduplication, replication and match point',()=>{
+  const m=new DuelSeries(), copy=new DuelSeries();
+  m.finish(100,true,true);
+  assert.equal(m.advance(5099,true),false);
+  assert.equal(m.advance(5100,false),false);
+  assert.equal(m.advance(5150,true),true);
+  assert.deepEqual(m.wire(),[0,0,2,0,0,0]);
+  for(const now of [6000,12000,18000,24000]){
+    m.finish(now,now!==12000,false);
+    m.finish(now+50,false,false);
+    copy.sync(m.wire());
+    assert.deepEqual(copy.wire(),m.wire());
+    assert.equal(m.advance(now+5000,true),now!==24000);
+  }
+  assert.equal(m.complete,true);
+  assert.deepEqual(m.wire(),[3,1,5,0,0,0]);
+});
+
+test('Series counts lethal player shots separately from AI, crashes and round wins',()=>{
+  const duel=new Duel(),series=new DuelSeries();
+  duel.queueShot('rival',96);
+  duel.queueShot('rival',14,true);
+  duel.queueShot('lead',110);
+  duel.queueShot('lead',14,true);
+  duel.resolveShots();
+  series.finish(0,false,duel.draw,duel.kills);
+  series.finish(0,false,duel.draw,duel.kills);
+  assert.deepEqual(series.wire(),[0,0,1,5,1,0]);
+  const copy=new DuelSeries();
+  copy.sync(series.wire());
+  assert.equal(copy.leadKills,1);
+  assert.equal(copy.rivalKills,0);
+});
+
 test('Duel shots sweep the current step without extending the ray',()=>{
   const end=new Vector3(0,0,-10),velocity=new Vector3(0,0,-400);
   assert.ok(crossedHull(end,velocity,.05,new Vector3()));

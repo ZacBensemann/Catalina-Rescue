@@ -27,6 +27,7 @@ export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 export interface MissionConfig {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   duel?:boolean;
+  series?:boolean;
   escorts?: number;
   conditions?: Conditions;
   airSpawn?: 'abel'|'mapua';
@@ -199,7 +200,7 @@ export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
-  duel?:{hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
+  duel?:{series?:{kills:number,own:number,other:number,round:number,seconds:number,complete:boolean},hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   allies?: {x:number,z:number,integrity:number}[];
   bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number};
   flightGear?:string;

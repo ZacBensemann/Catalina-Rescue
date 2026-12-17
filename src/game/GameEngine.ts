@@ -42,6 +42,7 @@ import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
 import {CrewCamera} from '../graphics/CrewCamera';
+import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
 export class GameEngine {
@@ -356,7 +357,7 @@ export class GameEngine {
     this.postFX.setSize(viewport.width, viewport.height);
   };
 
-  public startMission(config: MissionConfig): void {
+  public startMission(config: MissionConfig, continuing?:DuelSeries): void {
     this.sound.init();
     this.config = structuredClone(config);
     this.stats = computeAircraftStats(this.config.loadout);
@@ -463,6 +464,7 @@ export class GameEngine {
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
       : undefined;
     if(this.formation){
+      if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.spitfire=!!this.landPlane;
       this.formation.boats=config.enemyGunboats;
     }
@@ -554,6 +556,11 @@ export class GameEngine {
     if (this.canResume() && !this.paused) this.flight.toggleGear(down);
   }
 
+  public canReturnToMatch():boolean {
+    const series=this.formation?.series;
+    return this.canResume() || !!(series && !series.complete && !this.formation?.duel?.interruption);
+  }
+
   public canResume(): boolean {
     return this.running && this.missionState === 'playing';
   }
@@ -595,7 +602,8 @@ export class GameEngine {
 
     if (!this.running) return;
     const duel=this.formation?.duel;
-    if(duel && this.missionState==='playing'){
+    const series=this.formation?.series;
+    if(duel && !duel.interruption && (this.missionState==='playing' || (series && !series.complete))){
       const interruption=this.formation!.duelInterruption();
       if(interruption){
         duel.interruption=interruption;
@@ -607,6 +615,14 @@ export class GameEngine {
       }
     }
     if (this.paused || this.waitingForLead()) return;
+    if(series && multiplayer.isHost && !duel?.interruption && this.missionState!=='playing'){
+      const ready=multiplayer.players.every(p=>p.ready && p.seat!=='none') &&
+        multiplayer.players.filter(p=>p.seat==='wingman').length===1;
+      if(series.advance(ts,ready)){
+        this.startMission(this.config,series);
+        return;
+      }
+    }
     if(this.formation && multiplayer.mySeat==='wingman'){
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
@@ -1288,6 +1304,17 @@ export class GameEngine {
         }
       : this.config.seats;
 
+    const series=this.formation?.series;
+    const lead=multiplayer.isHost;
+    if(series && !this.formation?.duel?.interruption){
+      if(lead && this.missionState!=='playing'){
+        series.finish(performance.now(),this.missionState==='victory',!!this.formation?.duel?.draw,this.formation?.duel?.kills);
+      }else if(!lead){
+        const extra=multiplayer.getLatestSnapshot()?.extra;
+        if(extra && extra.flightId===this.formation?.joinedId)series.sync(extra.series);
+      }
+      this.score=1000*(lead?series.lead:series.rival);
+    }
     this.formation?.publish(this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities,{
       state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
     },this.weatherSystem);
@@ -1298,6 +1325,11 @@ export class GameEngine {
         }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,
+          series:series && !this.formation.duel.interruption ? {
+            kills:lead?series.leadKills:series.rivalKills,
+            own:lead?series.lead:series.rival,other:lead?series.rival:series.lead,
+            round:series.round,seconds:series.seconds,complete:series.complete
+          }:undefined,
           hits:multiplayer.isHost?this.formation.duel.hits.lead:this.formation.duel.hits.rival,
           result:this.formation.duel.interruption ?? (this.formation.duel.draw?'draw':undefined),
           opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
