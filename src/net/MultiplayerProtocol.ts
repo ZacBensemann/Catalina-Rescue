@@ -433,11 +433,16 @@ export function isCrewRole(r: unknown): r is CrewRole {
   return r === 'pilot' || r === 'gunner' || r === 'ops';
 }
 
-/** Best-guess relay URL for the current page (same host, port 5174). */
+export function hostedRelay():boolean {
+  return typeof document !== 'undefined' && !!document.querySelector('meta[name="crew-same-origin"]');
+}
+
+/** The hosted game shares one listener. LAN and Vite use the separate relay. */
 export function defaultRelayUrl(): string {
   const loc = typeof location !== 'undefined' ? location : undefined;
   const host = loc && loc.hostname ? loc.hostname : 'localhost';
   const scheme = loc && loc.protocol === 'https:' ? 'wss' : 'ws';
+  if(loc && hostedRelay())return `${scheme}://${loc.host}`;
   return `${scheme}://${host}:${DEFAULT_RELAY_PORT}`;
 }
 

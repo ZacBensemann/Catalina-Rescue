@@ -616,9 +616,13 @@ function log(msg) {
 
 const startedAt = Date.now();
 
-export function createRelayServer() {
+export function createRelayServer({serveGame, allowedOrigin} = {}) {
   const server = http.createServer((req, res) => {
-    setCors(res);
+    if (serveGame && req.url?.split('?')[0] !== '/health') {
+      serveGame(req,res);
+      return;
+    }
+    if (!serveGame) setCors(res);
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
@@ -660,6 +664,10 @@ export function createRelayServer() {
   });
 
   server.on('upgrade', (req, socket, head) => {
+    if (allowedOrigin && (req.headers.origin !== allowedOrigin || req.url !== '/')) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
     const upgrade = String(req.headers.upgrade || '').toLowerCase();
     const key = req.headers['sec-websocket-key'];
     if (upgrade !== 'websocket' || typeof key !== 'string' || !key.trim()) {

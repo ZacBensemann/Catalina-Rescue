@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs",
+    "start": "node server/hosted.mjs",
     "lan": "node server/lan.mjs",
     "dev": "vite --host",
     "build": "tsc && vite build",

@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!vite.config.ts
+!tsconfig.json
+!index.html
+!src/
+!src/**
+!public/
+!public/tasman.bin
+!concepts/
+!concepts/1_mayday_pacific_concept.jpg
+!server/
+!server/hosted.mjs
+!server/relay.mjs

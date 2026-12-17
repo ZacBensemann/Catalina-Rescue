@@ -1,8 +1,8 @@
 """Exercise one lead, two controllers and a separate pilot in the same LAN room."""
-import json, math, time
+import json, math, os, time
 from playwright.sync_api import sync_playwright, expect
 
-URL = 'http://127.0.0.1:4173/'
+URL = os.getenv('GAME_URL','http://127.0.0.1:4173/').rstrip('/')+'/'
 expect.set_options(timeout=30000)
 
 with sync_playwright() as p:

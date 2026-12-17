@@ -1,0 +1,49 @@
+// One HTTP listener behind a TLS reverse proxy. Room ownership stays in this process.
+import {readFileSync,readdirSync} from 'node:fs';
+import {extname} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {createRelayServer} from './relay.mjs';
+
+const port = Number(process.env.PORT || 8080);
+const origin = new URL(process.env.PUBLIC_ORIGIN || `http://127.0.0.1:${port}`);
+const local = ['localhost','127.0.0.1'].includes(origin.hostname);
+if (!local && origin.protocol !== 'https:') throw Error('Set PUBLIC_ORIGIN to the HTTPS game origin.');
+
+const root = new URL('../dist/',import.meta.url);
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.bin':'application/octet-stream'};
+const files = new Map();
+// Only serve build outputs registered here. Request paths never reach the filesystem.
+function register(path,immutable){
+  const type = types[extname(path)];
+  if(!type)return;
+  let data = readFileSync(new URL(path,root));
+  if(path==='index.html'){
+    data=Buffer.from(data.toString().replace('<head>','<head><meta name="crew-same-origin" content="1">'));
+  }
+  const gzip = type==='image/jpeg' ? null : gzipSync(data);
+  files.set('/'+path,{data,gzip,type,immutable});
+}
+register('index.html',false);
+register('tasman.bin',false);
+for(const name of readdirSync(new URL('assets/',root)))register('assets/'+name,true);
+files.set('/',files.get('/index.html'));
+
+function serveGame(req,res){
+  const file=files.get(req.url.split('?')[0]);
+  if(!file)return res.writeHead(404).end();
+  if(!['GET','HEAD'].includes(req.method))return res.writeHead(405,{Allow:'GET, HEAD'}).end();
+  const zipped=file.gzip && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '');
+  const body=zipped ? file.gzip : file.data;
+  res.setHeader('Vary','Accept-Encoding');
+  if(zipped)res.setHeader('Content-Encoding','gzip');
+  res.writeHead(200,{
+    'Content-Type':file.type,'Content-Length':body.length,
+    'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+    'Cache-Control':file.immutable?'public, max-age=31536000, immutable':'no-cache'
+  });
+  res.end(req.method==='HEAD'?undefined:body);
+}
+
+createRelayServer({serveGame,allowedOrigin:origin.origin})
+  .listen(port,local?'127.0.0.1':'0.0.0.0',()=>console.log('Game and crew relay:',origin.origin));

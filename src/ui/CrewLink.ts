@@ -2,7 +2,7 @@ import {standardPad} from '../input/Devices';
 import './crew-link.css';
 import { landmarks } from '../world/landmarks';
 import { multiplayer as net } from '../net/MultiplayerClient';
-import { normalizeRoomCode } from '../net/MultiplayerProtocol';
+import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import type { HudSnapshot } from '../types';
 
 type Station = 'gunner' | 'ops' | 'wingman';
@@ -31,7 +31,7 @@ export class CrewLink {
       <header><strong id="link-title">Crew link</strong><button id="link-close" aria-label="Close crew link">×</button></header>
       <p id="link-status" role="status"></p>
       <section id="link-start">
-        <p>Use the same Wi-Fi as the pilot. Scan the invitation on the pilot’s screen or enter the room code.</p>
+        <p>${hostedRelay() ? "" : "Use the same Wi-Fi as the pilot. "}Scan the invitation on the pilot’s screen or enter the room code.</p>
         <button id="link-host">Host crew in a new tab</button>
         <form><label>Room code<input id="link-code" maxlength="4" required pattern="[A-Za-z0-9]{4}" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
           <button id="link-join">Join crew</button></form>
@@ -180,7 +180,7 @@ export class CrewLink {
     label.textContent = 'Preparing invitation…';
     const url = new URL(location.pathname, location.origin);
     url.search = new URLSearchParams({crew:'1',code}).toString();
-    if (['localhost','127.0.0.1','[::1]','0.0.0.0'].includes(location.hostname)) {
+    if (!hostedRelay() && ['localhost','127.0.0.1','[::1]','0.0.0.0'].includes(location.hostname)) {
       try {
         const hosts: string[] = await (await fetch('/__crew-addresses.json')).json();
         if (code !== this.invitation) return;
@@ -234,7 +234,7 @@ export class CrewLink {
       const seat = this.savedSeat;
       const room = host ? await net.hostRoom('Pilot', 'multi_crew') : await net.joinRoom(this.code, 'Crew');
       if (!room) {
-        if (!net.isConnected) this.status('Relay unavailable. Start the laptop relay on port 5174 and check your Wi-Fi.');
+        if (!net.isConnected) this.status(hostedRelay() ? 'Crew server unavailable. Check your connection and retry.' : 'Relay unavailable. Start the laptop relay on port 5174 and check your Wi-Fi.');
         else if (this.field('#link-status').textContent === 'Connecting…') this.status('Room unavailable. Check the code.');
         return;
       }

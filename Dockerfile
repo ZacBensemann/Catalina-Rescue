@@ -1,0 +1,18 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev
+COPY vite.config.ts tsconfig.json index.html ./
+COPY src ./src
+COPY public ./public
+COPY concepts/1_mayday_pacific_concept.jpg ./concepts/
+RUN npm run build
+
+FROM node:24-alpine
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY server/hosted.mjs server/relay.mjs ./server/
+USER node
+ENV PORT=8080
+EXPOSE 8080
+CMD ["node","server/hosted.mjs"]
