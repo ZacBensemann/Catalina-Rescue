@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Duel recovery `a635d95` supports replacement wingmen after a forfeit. Run `python tests/hosted.py` after building. Simultaneous collision damage is covered by `tests/conditions.mjs`.
+
 Adaptive camera delivery `f3c4a9d` uses per-viewer decode feedback. Run `python tests/hosted.py` after building to verify the slow-viewer fallback and multiplayer. Manual Spitfire gear `90d40af` has a standalone `python tests/gear.py` smoke test.
 
 Local station controls `dbe7172` add F for fullscreen and G/O for available seat changes. Run tests/stations.py against the LAN launcher or tests/hosted.py in isolation. Physical phone latency is unverified.
@@ -23,7 +25,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **90 / 90 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **92 / 92 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

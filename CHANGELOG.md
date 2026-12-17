@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `a635d95` · Duel outcomes and replacement pilots
+
+- A shared collision can now destroy both aircraft and end in a draw. A departing wingman forfeits without fabricated damage. A replacement can ready up without the old round forcing them out. Loss of the referee cancels the guest round. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/game/{Duel,Formation,GameEngine}.ts`, `src/types.ts`, `src/ui/HudUI.ts`, `tests/conditions.mjs` and `tests/duel.py`.
+- Passed 92/92 tests and production build (large bundle warning). Edge hosted checks included both pilot departures, replacement, rematches and real shots. Collision draws tested at referee level. Local only.
+
 ### Codex · `f3c4a9d` · Adaptive crew video
 
 - Each station acknowledges decoded images on a rendering tick. The pilot limits outstanding frames to three per viewer, or two at reduced detail. A stalled link falls back to 320×180 at up to 10 fps. Twelve consecutive fast replies restore 512×288. Older viewers retain the original stream. See [Game Feel](GAME_DESIGN.md#game-feel).

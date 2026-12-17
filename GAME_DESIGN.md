@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Give duel pilots consistent collision and departure results~~ *(Implemented 2026-12-18 by Codex — `a635d95`: Both aircraft take 20 damage together on contact. A double loss draws. The wingman forfeits on departure, while losing the host cancels the round.)*
+
 - [x] ~~Adapt crew camera delivery to slow viewers~~ *(Implemented 2026-12-18 by Codex — `f3c4a9d`: Limit outstanding images, reduce resolution and cadence after delayed display feedback and restore detail after sustained recovery. Skip congested captures before rendering.)*
 
 - [x] ~~Manual Spitfire undercarriage with independent wing hinges and a fixed tailwheel.~~ *(Implemented 2026-12-18 by Codex — `90d40af`: Two seconds of reversible travel, proportional drag, a ground interlock and an approach warning. Touchdown requires both legs locked down.)*

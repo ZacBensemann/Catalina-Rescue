@@ -84,7 +84,9 @@
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
 - [x] ~~Competitive two-pilot hull damage, win/loss and individual round scoring alongside cooperative dogfights~~ *(Completed 2026-12-17 by Codex — `7ec3969`)*
-- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous losses, pilot disconnects and high latency.
+- [x] ~~Resolve simultaneous collision losses as draws and handle disconnected duel pilots and replacements.~~ *(Completed 2026-12-18 by Codex — `a635d95`)*
+- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous projectile hits and high latency.
+- [ ] Verify collision draws in two live browsers with network jitter. The current automated collision draw test exercises the referee directly.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
 - [x] ~~Bound crew camera queues and adapt frame size and rate independently per viewer.~~ *(Completed 2026-12-18 by Codex — `f3c4a9d`)*
 - [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.
