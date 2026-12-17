@@ -216,3 +216,35 @@ test('Formation escorts take swept hits, disengage when critical and leave play 
   assert.deepEqual(a.position,last);
   assert.deepEqual(effects,['hit','lost']);
 });
+
+import {FriendlyContacts} from '../src/game/FriendlyContacts.ts';
+
+function contactPass(){
+  const contacts=new FriendlyContacts();
+  const lead={position:new Vector3(),quaternion:new Quaternion()};
+  return (x,y=0,roll=0)=>{
+    const hits=[];
+    contacts.record('lead',lead);
+    contacts.record('wing',{position:new Vector3(x,y,0),quaternion:new Quaternion().setFromAxisAngle(new Vector3(0,0,1),roll)});
+    contacts.resolve(id=>hits.push(id));
+    return hits;
+  };
+}
+
+test('Wingtip contact applies once to both aircraft until separated',()=>{
+  const pass=contactPass();
+  assert.deepEqual(pass(28),[]);
+  assert.deepEqual(pass(27),['lead','wing']);
+  assert.deepEqual(pass(26),[]);
+  pass(30);
+  pass(30);
+  assert.equal(pass(27).length,2);
+});
+
+test('Swept wings catch a crossing between frames but ignore relay jumps',()=>{
+  const pass=contactPass();
+  assert.deepEqual(pass(22,4),[]);
+  assert.equal(pass(22,-4).length,2);
+  assert.deepEqual(pass(-22,4),[]);
+  assert.deepEqual(contactPass()(22,0,Math.PI/2),[]);
+});

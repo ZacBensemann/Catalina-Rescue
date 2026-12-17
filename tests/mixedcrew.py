@@ -114,6 +114,32 @@ with sync_playwright() as p:
         expect(page.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
     assert leads[-1]['x']['escortHealth']==[]
     print('Host restart and refreshed allied count passed')
+    # Fly the outgoing test pose through the lead. Keep the actual wing hull field
+    # so the return event and the damage on both browsers are independently checked.
+    wing.evaluate("""() => {
+        const send=WebSocket.prototype.send;
+        let lead;
+        WebSocket.prototype.send=function(frame){
+            const msg=JSON.parse(frame);
+            if(msg.t==='wing'){
+                if(!lead){
+                    this.addEventListener('message',e=>{
+                        const packet=JSON.parse(e.data);
+                        if(packet.t==='snap')lead=packet.s;
+                    });
+                    lead=[];
+                }
+                if(lead.length){
+                    for(let i=0;i<10;i++)msg.s[i]=lead[i];
+                    for(let i=0;i<3;i++)msg.s[i]+=lead[i+7]*.12;
+                    frame=JSON.stringify(msg);
+                }
+            }
+            return send.call(this,frame);
+        };
+    }""")
+    wait_for(wing,lambda:leads[-1]['s'][11]<=.75 and guests[-1]['s'][11]<=.75)
+    print('Lead and wingman contact damage passed')
     wing.keyboard.press('Escape')
     wing.click('#crew-link-open')
     wing.click('#link-leave')

@@ -239,6 +239,9 @@ export class GameEngine {
       }
     });
     multiplayer.on('gameEvent',msg=>{
+      if(msg.kind==='friendlyContact' && msg.from && msg.from===multiplayer.room?.hostId &&
+        multiplayer.mySeat==='wingman' && this.formation?.joinedId!==undefined &&
+        msg.data?.flightId===this.formation.joinedId && this.canResume())this.friendlyContact();
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.kind==='wingHit' && this.canResume() && !this.paused)
@@ -545,6 +548,16 @@ export class GameEngine {
     this.stepSimulation(rawDt);
     this.postFX.render();
   };
+
+  private friendlyContact(){
+    // A teammate cannot end another pilot's sortie by ramming.
+    if(this.aircraft.hull<=0)return;
+    this.aircraft.hull=Math.max(1,this.aircraft.hull-.25*this.aircraft.maxHull);
+    this.cameraRig.addTrauma(.5);
+    this.postFX.triggerDamageFlash(.65);
+    this.sound.playHitWarning();
+    this.coopCrew.say('PILOT','Aircraft contact! Break formation!', 'warn','friendly_contact',4);
+  }
 
   private stepSimulation(dt: number): void {
     if (this.missionState !== 'playing') {
@@ -902,6 +915,7 @@ export class GameEngine {
     );
 
     const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);
+    if(this.formation?.leadContact)this.friendlyContact();
     this.entities.update(
       dt,
       this.simTime,

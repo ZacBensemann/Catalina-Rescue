@@ -582,10 +582,11 @@ export class MultiplayerClient {
   // ----- hot path: receiving -----
 
   /** Remote wingmen interpolated for this render frame (excludes yourself). */
-  getInterpolatedWingmen(nowMs: number = now()): WingmanState[] {
+  getInterpolatedWingmen(nowMs: number = now(), maxAgeMs = 5000): WingmanState[] {
     const out: WingmanState[] = [];
     for (const [id, w] of this.wingmen) {
       if (nowMs - w.buf.lastRecvMs > 5000) { this.wingmen.delete(id); this.emit('wingmanLeft', id); continue; }
+      if(nowMs - w.buf.lastRecvMs > maxAgeMs) continue;
       const s = w.buf.sample(nowMs);
       if (s) out.push(s);
     }

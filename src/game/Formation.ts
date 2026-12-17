@@ -1,3 +1,4 @@
+import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
 import {FormationPlane} from '../entities/FormationPlane';
@@ -15,6 +16,8 @@ type Mode = 'dogfight'|'free';
 export class Formation {
   private models: FormationPlane[] = [];
   readonly escorts: Escorts;
+  private contacts=new FriendlyContacts();
+  leadContact=false;
   private smokeDelay=0;
   private scene: Scene;
   private mode: Mode;
@@ -73,6 +76,7 @@ export class Formation {
   }
 
   update(dt:number,f:FlightDynamics,hull:number,entities:MissionEntities):WorldSnapshot|null{
+    this.leadContact=false;
     this.used=this.allies.length=0;
     this.smokeDelay-=dt;
     const smoke=this.smokeDelay<=0;
@@ -92,13 +96,31 @@ export class Formation {
       net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:'rescue',pose:this.pose(f,hull),turret:idle});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
-      for(const ship of this.escorts.ships)if(ship.integrity>0)this.draw(dt,ship.position,ship.quaternion,.75,ship.integrity);
+      this.contacts.record('lead',f);
+      this.escorts.ships.forEach((ship,i)=>{
+        if(ship.integrity>0)this.contacts.record('ai'+i,ship);
+      });
     }
     if(net.isHost || shared){
-      for(const w of net.getInterpolatedWingmen()){
+      for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle);
+        if(!guest)this.contacts.record('wing'+w.id,this.models[this.used-1].root);
       }
+    }
+    if(!guest){
+      this.contacts.resolve(id=>{
+        if(id==='lead')this.leadContact=true;
+        else if(id.startsWith('wing'))net.sendGameEvent('friendlyContact',{flightId:this.flightId},id.slice(4));
+        else {
+          const ship=this.escorts.ships[Number(id.slice(2))];
+          if(ship.integrity<=0)return;
+          ship.integrity=Math.max(0,ship.integrity-35);
+          if(!ship.integrity)entities.spawnExplosion(ship.position.clone(),0xff7835,22,8);
+          else entities.spawnFireFlash(ship.position,0xffbe69,2.5,.18);
+        }
+      });
+      for(const ship of this.escorts.ships)if(ship.integrity>0)this.draw(dt,ship.position,ship.quaternion,.75,ship.integrity);
     }
     if(smoke)this.allies.forEach((ally,index)=>{
       if(ally.integrity<=50){
