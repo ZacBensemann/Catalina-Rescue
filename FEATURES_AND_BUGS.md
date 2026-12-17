@@ -73,7 +73,8 @@
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*
 - [x] ~~Single-port game and relay with same-origin crew invitations~~ *(Completed 2026-12-17 by Codex — `29bc77d`)*
-- [ ] Test the Docker image and HTTPS/WSS proxy in private staging. Add connection limits, join throttling and room access controls before public play.
+- [x] ~~Hosted connection cap, per-connection join throttling and host-controlled room locks~~ *(Completed 2026-12-17 by Codex — `0ccb2a4`)*
+- [ ] Test Docker and HTTPS/WSS in private staging. Add limits across reconnects and stronger invitation credentials for public play.
 - [x] ~~Friendly aircraft collision checks in Free Flight and Dogfight~~ *(Completed 2026-12-17 by Codex — `4ebb7f0`)*
 - [ ] Add shared opponent reactions to human wingmen. Current enemies engage the lead and AI escorts.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.

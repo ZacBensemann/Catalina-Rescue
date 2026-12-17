@@ -10,7 +10,7 @@ Run `npm ci`, `npm run build` and `npm start` with Node 24. Open http://127.0.0.
 
 For a private staging service set `PUBLIC_ORIGIN` to its exact HTTPS origin (for example `https://game.example.org`) and `PORT` to the internal port (default 8080). The Dockerfile packages the same launcher. Forward HTTP and WebSocket upgrades at the root through the TLS proxy. Use GET `/health` for readiness. Keep one running instance because room data lives in memory. Restarting ends sessions.
 
-Hosted invitations use the page origin. Room codes are short and anyone with a code can join. Keep staging access restricted until join throttling and access controls are in place. Run `python tests/hosted.py` after a build for an isolated local multiplayer check using Playwright and Edge.
+Hosted invitations use the page origin. Use **Lock room** in Crew Link once everyone joins. Existing crew stay connected. Unlock before a disconnected teammate retries. Hosted mode hides room listings, caps connections at 128 and allows eight join attempts per connection per 30 seconds. Keep staging restricted. Short codes and per-connection limits alone cannot prevent unwanted joins to open rooms. Run `python tests/hosted.py` after a build for an isolated local multiplayer check using Playwright and Edge.
 
 ## Play together over trusted Wi-Fi
 

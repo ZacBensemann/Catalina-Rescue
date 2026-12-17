@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Lock a crew without interrupting current players~~ *(Implemented 2026-12-17 by Codex — `0ccb2a4`: The pilot can hide invitations and block new arrivals. Disconnected crew can retry after the pilot unlocks.)*
+
 - [x] ~~Hosted crew invitations and compressed game delivery~~ *(Implemented 2026-12-17 by Codex — `29bc77d`: The phone uses the pilot's site for both the game and crew link. The hosted listener precompresses scripts and terrain and caches hashed assets.)*
 - [x] ~~Friendly aircraft contacts~~ *(Implemented 2026-12-17 by Codex — `4ebb7f0`: A strike shakes the camera and warns the pilot. Human pilots lose 25% of maximum hull down to a floor of one point to prevent friendly kills. AI escorts lose 35 points per contact.)*
 

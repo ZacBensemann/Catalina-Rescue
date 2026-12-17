@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `0ccb2a4` · Crew room locks
+
+- Hosts can close and reopen admission while current players keep their seats. Hosted connections cannot list rooms. Added a 128-client ceiling and eight joins per socket per 30 seconds. See [Game design](GAME_DESIGN.md).
+- Changed package.json, server/relay.mjs, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, src/ui/CrewLink.ts, tests/mixedcrew.py and tests/room.mjs.
+- 72 Node tests and production build passed with existing chunk warning. Four Edge sessions passed locked refusal, retry and flight checks on hosted loopback and LAN. No external deployment.
+
 ### Codex · `29bc77d` · Single-port hosting preview
 
 - Added a combined game and relay listener, compressed build assets and same-origin QR invitations. LAN mode remains separate. See [Game design](GAME_DESIGN.md).
