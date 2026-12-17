@@ -39,7 +39,8 @@ const profile=(points:[number,number][],segments=12)=>
   new T.LatheGeometry(points.map(([along,r])=>new T.Vector2(r,along)),segments);
 const forward=(points:[number,number][])=>profile(points).rotateX(Math.PI/2);
 
-function airframe(){
+export type Fracture=-1|1|2; // port, starboard, tail
+function airframe(breakAt?:Fracture,fragment?:Batch){
   const b=new Batch();
   const hull=forward([[-9.45,0],[-8.8,.76],[-6.1,1.32],[-3,1.5],[1.7,1.49],
     [3.1,1.33],[6.8,.65],[8.8,.36],[9.3,0]]);
@@ -59,11 +60,16 @@ function airframe(){
   b.add(oval(.71,1.69,1.69),slate,0,2.05,-.9);
 
   // Parasol wing with an elliptical section and tapered outer panels.
-  b.add(profile([[-13.48,0],[-13.14,.64],[-6.75,1],[6.75,1],[13.14,.64],[13.48,0]])
+  const wing=(part:Batch,points:[number,number][])=>part.add(profile(points)
     .rotateZ(-Math.PI/2).scale(1,.32,2.18),slate,0,3.34,-1.1);
-  b.add(profile([[0,.47],[1,1.5],[3,1.3],[4.65,.85],[5,0]]).scale(.18,1,1),slate,0,.79,7.74);
-  b.add(oval(.16,.35,.91),blue,0,5.27,7.74);
-  b.add(oval(4.67,.16,1.26),silver,0,3.38,7.55);
+  const left=breakAt===-1?fragment!:b,right=breakAt===1?fragment!:b;
+  wing(left,[[-13.48,0],[-13.14,.64],[-6.75,1],[-6.75,0]]);
+  wing(b,[[-6.75,0],[-6.75,1],[6.75,1],[6.75,0]]);
+  wing(right,[[6.75,0],[6.75,1],[13.14,.64],[13.48,0]]);
+  const tail=breakAt===2?fragment!:b;
+  tail.add(profile([[0,.47],[1,1.5],[3,1.3],[4.65,.85],[5,0]]).scale(.18,1,1),slate,0,.79,7.74);
+  tail.add(oval(.16,.35,.91),blue,0,5.27,7.74);
+  tail.add(oval(4.67,.16,1.26),silver,0,3.38,7.55);
 
   for(const side of [-1,1]){
     b.add(oval(.64,.97,1.13),glass,side*1.36,.46,2.75);
@@ -77,10 +83,11 @@ function airframe(){
     b.add(new T.CylinderGeometry(.94,.94,.19,14).rotateX(Math.PI/2),blue,x,3.24,-4.1);
     b.add(oval(.82,.82,.11),dark,x,3.24,-4.19);
     b.add(oval(.3,.3,.52),silver,x,3.24,-4.33);
-    b.add(oval(.55,.48,1.98),silver,side*13.15,3.16,-1.1);
-    b.add(oval(.18,.15,.19),side<0?0xff4231:0x46f299,side*13.48,3.38,-2.25);
-    b.add(oval(.44,.27,1.75),blue,side*11.14,3.34,-1.1);
-    b.add(oval(.13,.28,1.81),silver,side*10.49,3.34,-1.1);
+    const tip=side<0?left:right;
+    tip.add(oval(.55,.48,1.98),silver,side*13.15,3.16,-1.1);
+    tip.add(oval(.18,.15,.19),side<0?0xff4231:0x46f299,side*13.48,3.38,-2.25);
+    tip.add(oval(.44,.27,1.75),blue,side*11.14,3.34,-1.1);
+    tip.add(oval(.13,.28,1.81),silver,side*10.49,3.34,-1.1);
   }
   return b.finish();
 }
@@ -102,10 +109,19 @@ const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.61,metalnes
 export class FormationPlane {
   readonly root=new T.Group();
   private readonly props:T.Mesh[]=[];
-  constructor(){
-    body??=airframe();
+  readonly debris?:T.Mesh;
+  constructor(breakAt?:Fracture){
+    let shape:T.BufferGeometry;
+    if(breakAt){
+      const fragment=new Batch();
+      shape=airframe(breakAt,fragment);
+      this.debris=new T.Mesh(fragment.finish(),paint);
+      this.debris.position.set(breakAt===2?0:breakAt*10,3.3,breakAt===2?7.7:-1.1);
+      const p=this.debris.position;
+      this.debris.geometry.translate(-p.x,-p.y,-p.z);
+    }else shape=body??=airframe();
     blades??=rotor();
-    this.root.add(new T.Mesh(body,paint));
+    this.root.add(new T.Mesh(shape,paint));
     for(const side of [-1,1]){
       const prop=new T.Mesh(blades,paint);
       prop.position.set(side*3.9,3.24,-4.41);

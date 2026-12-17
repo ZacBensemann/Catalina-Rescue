@@ -42,6 +42,7 @@ import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
 import {CrewCamera} from '../graphics/CrewCamera';
+import {Breakup} from './Breakup';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
@@ -101,6 +102,8 @@ export class GameEngine {
   private entities!: MissionEntities;
   private formation?: Formation;
   private leadHold = new FormationHold();
+  private breakup?:Breakup;
+  private fate=document.createElement('div');
   private holdBanner = document.createElement('div');
 
   private announceFlight(){
@@ -251,6 +254,9 @@ export class GameEngine {
       onMuteToggle: () => this.toggleMute(),
     });
 
+    this.fate.id='duel-fate';
+    this.fate.setAttribute('role','status');
+    document.getElementById('hud-root')!.append(this.fate);
     this.holdBanner.id='formation-hold';
     this.holdBanner.setAttribute('role','status');
     document.getElementById('hud-root')!.append(this.holdBanner);
@@ -359,6 +365,8 @@ export class GameEngine {
 
   public startMission(config: MissionConfig, continuing?:DuelSeries): void {
     this.sound.init();
+    this.breakup=undefined;
+    this.fate.textContent='';
     this.config = structuredClone(config);
     this.stats = computeAircraftStats(this.config.loadout);
     this.input.setInvertPitch(Boolean(this.config.invertPitch));
@@ -641,7 +649,18 @@ export class GameEngine {
       this.resizeTargets();
     }
     this.stepSimulation(rawDt);
-    this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,this.landPlane?.root??this.aircraft.root);
+    if(this.breakup && !this.breakup.done){
+      const weather=this.weatherSystem.getState();
+      this.breakup.update(Math.min(.15,frameTime),this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
+        this.sound.playExplosion(true);
+        this.postFX.triggerDamageFlash(.7);
+      });
+      this.postFX.updateEffects(rawDt,1,weather.rainIntensity,this.simTime);
+      const who=this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
+      this.fate.textContent=who+'  /  '+this.breakup.label;
+    }
+    this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
+      this.landPlane?.root??this.aircraft.root,this.breakup?this.camera:undefined);
     this.postFX.render();
   };
 
@@ -1306,8 +1325,29 @@ export class GameEngine {
 
     const series=this.formation?.series;
     const lead=multiplayer.isHost;
+    const formation=this.formation;
+    if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){
+      if(lead)formation.recordLoss(this.flight);
+      const latest=multiplayer.getLatestSnapshot()?.extra;
+      const wrecks=lead ? formation.wrecks : latest && latest.flightId===formation.joinedId ? latest.wrecks : undefined;
+      if(Array.isArray(wrecks) && wrecks.length){
+        const replay=new Breakup(wrecks,this.scene,lead);
+        if(replay.focus){
+          this.breakup=replay;
+          this.aircraft.root.visible=false;
+          formation.hideTraffic();
+          for(const shot of this.entities.projectiles)shot.mesh.visible=false;
+          this.camera.fov=58;
+          this.camera.updateProjectionMatrix();
+          this.touch?.reset();
+          this.sound.stopContinuous();
+          this.entities.spawnExplosion(replay.focus.plane.root.position,0xff7e25,10,6);
+        }
+      }
+    }
+    const falling=this.breakup && !this.breakup.done;
     if(series && !this.formation?.duel?.interruption){
-      if(lead && this.missionState!=='playing'){
+      if(lead && this.missionState!=='playing' && !falling){
         series.finish(performance.now(),this.missionState==='victory',!!this.formation?.duel?.draw,this.formation?.duel?.kills);
       }else if(!lead){
         const extra=multiplayer.getLatestSnapshot()?.extra;
@@ -1318,6 +1358,8 @@ export class GameEngine {
     this.formation?.publish(this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities,{
       state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
     },this.weatherSystem);
+    if(falling)return;
+    this.fate.textContent='';
     this.onHudUpdate(
       {
         standings:this.formation?.scores ? {

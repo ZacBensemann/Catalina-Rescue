@@ -31,7 +31,7 @@ with sync_playwright() as driver:
     expect(extra.locator('#link-status')).to_contain_text('Both duel pilots')
     extra.click('[data-station=ops]')
     expect(extra.locator('#link-ops')).to_be_visible()
-    extra.select_option('#link-view','off')
+    extra.select_option('#link-view','below')
     # Only adjust the test wing's outgoing position. Use normal controls and
     # real projectile travel, authoritative damage, snapshot and victory paths.
     wing.evaluate("""()=>{
@@ -55,6 +55,7 @@ with sync_playwright() as driver:
                         // Sweep through the interpolated lead repeatedly with uneven
                         // network delivery. Use the real contact and scoring paths.
                         for(let i=0;i<10;i++)msg.s[i]=lead[i];
+                        if(window.clip)msg.s[0]+=24;
                         const ahead=(step++%16)*.046;
                         for(let i=0;i<3;i++)msg.s[i]+=lead[i+7]*ahead;
                         const delay=[0,24,7,32,3][step%5];
@@ -80,6 +81,12 @@ with sync_playwright() as driver:
     host.bring_to_front()
     host.mouse.move(512,360)
     host.keyboard.down('Space')
+    expect(host.locator('#duel-fate')).to_contain_text('WING LOST')
+    expect(host.locator('#hud-end-modal')).to_be_hidden()
+    expect(wing.locator('#duel-fate')).to_contain_text('YOUR AIRCRAFT')
+    expect(extra.locator('#link-video')).to_be_visible()
+    host.screenshot(path='screenshots/duel-breakup.jpg')
+    expect(host.locator('#duel-fate')).to_contain_text('IMPACT')
     expect(host.locator('#end-title')).to_have_text('DUEL WON')
     host.keyboard.up('Space')
     expect(host.locator('#run-guide')).to_contain_text('HITS 8')
@@ -117,6 +124,16 @@ with sync_playwright() as driver:
         expect(page.locator('#end-summary')).to_contain_text('0 points')
     print('Both browsers agree on a zero-point collision draw under simulated jitter')
     wing.evaluate('window.ram=false;window.reverse=false')
+    host.click('#btn-end-restart')
+    expect(wing.locator('#hud-end-modal')).to_be_hidden()
+    wing.evaluate('window.clip=true;window.ram=true')
+    expect(host.locator('#duel-fate')).to_contain_text('BOTH AIRCRAFT')
+    expect(wing.locator('#duel-fate')).to_contain_text('BOTH AIRCRAFT')
+    for page in (host,wing):
+        expect(page.locator('#end-title')).to_have_text('DUEL DRAW')
+        expect(page.locator('#hud-end-modal')).to_be_visible()
+    wing.evaluate('window.ram=false;window.clip=false')
+    print('Shared wing separation and impact before debrief passed')
     host.click('#btn-end-lobby')
     host.select_option('#fight-rules','series')
     host.click('#btn-run')

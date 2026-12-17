@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3, Quaternion, PerspectiveCamera} from 'three';
+import {Scene, Vector3, Quaternion, PerspectiveCamera} from 'three';
 import {CameraRig} from '../src/graphics/CameraRig.ts';
 import {WeatherSystem} from '../src/physics/WeatherSystem.ts';
 import {strip,runwayPosition} from '../src/world/Tasman.ts';
@@ -230,6 +230,50 @@ function contactPass(){
     return hits;
   };
 }
+
+import {Breakup} from '../src/game/Breakup.ts';
+
+test('Swept contacts identify the opposing outer wings and distinguish tail strikes',()=>{
+  const contact=(x,y,z)=>{
+    const contacts=new FriendlyContacts();
+    contacts.record('lead',{position:new Vector3(),quaternion:new Quaternion()});
+    contacts.record('wing',{position:new Vector3(x,y,z),quaternion:new Quaternion()});
+    const limbs=[];
+    contacts.resolve((id,part)=>limbs.push(part));
+    return limbs;
+  };
+  assert.deepEqual(contact(25,0,0),[1,-1]);
+  assert.deepEqual(contact(-25,0,0),[-1,1]);
+  assert.deepEqual(contact(4,2,12),[2,0]);
+  assert.deepEqual(contact(0,0,0),[0,0]);
+});
+
+test('Breakup detaches a panel, falls to water or terrain and ends after one impact at all frame rates',()=>{
+  for(const height of [320,10000])for(const part of [-1,1,2]){
+    const points=[];
+    for(const fps of [20,60]){
+      const scene=new Scene(),camera=new PerspectiveCamera();
+      const replay=new Breakup([[0,part,0,height,0,0,0,0,1,0,0,-72]],scene,true);
+      const land=part===2?80:-1;
+      const world={getIslandCollisionHeight:()=>land,getWaveHeight:()=>0};
+      let splashes=0,impacts=0;
+      const fx={spawnSoftSmoke(){},spawnFireFlash(){},spawnExplosion(){},spawnWaterSplash(){splashes++},updateEffects(){}};
+      const {root,debris}=replay.focus.plane;
+      const offset=debris.position.clone().sub(root.position);
+      for(let frame=0;frame<fps*8;frame++){
+        replay.update(1/fps,camera,world,fx,0,0,()=>impacts++);
+        if(frame===fps/2)assert.ok(debris.position.clone().sub(root.position).distanceTo(offset)>1);
+      }
+      assert.ok(replay.done);
+      assert.equal(root.visible,false);
+      assert.equal(impacts,1);
+      assert.equal(splashes,part===2?0:1);
+      assert.equal(root.position.y,Math.max(0,land));
+      points.push(root.position);
+    }
+    assert.ok(points[0].distanceTo(points[1])<.001);
+  }
+});
 
 test('Wingtip contact applies once to both aircraft until separated',()=>{
   const pass=contactPass();

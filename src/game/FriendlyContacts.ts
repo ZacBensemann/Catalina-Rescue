@@ -58,20 +58,33 @@ export class FriendlyContacts {
     for(let i=1;i<=steps;i++){
       this.place(this.a,a,i/steps);
       this.place(this.b,b,i/steps);
-      for(const x of this.a)for(const y of this.b)if(x.intersectsOBB(y))return true;
+      for(const x of this.a)for(const y of this.b)if(x.intersectsOBB(y)){
+        // Classify the first intersecting pair in each aircraft's local frame.
+        const part=(boxes:OBB[],box:OBB,other:OBB)=>{
+          if(box===boxes[2] || box===boxes[3])return 2;
+          if(box!==boxes[1])return 0;
+          const offset=this.p.subVectors(other.center,box.center);
+          const r=box.rotation.elements;
+          const lateral=offset.x*r[0]+offset.y*r[1]+offset.z*r[2];
+          return Math.abs(lateral)>5 ? Math.sign(lateral) : 0;
+        };
+        return [part(this.a,x,y),part(this.b,y,x)];
+      }
     }
     return false;
   }
 
-  resolve(hit:(id:string)=>void){
+  resolve(hit:(id:string,part:number,otherPart:number)=>void){
     for(const [id,t] of this.tracks)if(t.frame!==this.frame)this.tracks.delete(id);
     this.frame++;
     const active=new Set<string>();
     for(const [i,a] of this.tracks)for(const [j,b] of this.tracks){
-      if(i>=j || !this.overlaps(a,b))continue;
+      if(i>=j)continue;
+      const pair=this.overlaps(a,b);
+      if(!pair)continue;
       const key=i+'|'+j;
       active.add(key);
-      if(!this.touching.has(key)){hit(i); hit(j);}
+      if(!this.touching.has(key)){hit(i,pair[0],pair[1]); hit(j,pair[1],pair[0]);}
     }
     this.touching=active;
   }

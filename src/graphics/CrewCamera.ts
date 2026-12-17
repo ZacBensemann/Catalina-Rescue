@@ -67,7 +67,7 @@ export class CrewCamera {
     return {origin:c.position.clone(),direction:new Vector3(x,y,.5).unproject(c).sub(c.position).normalize()};
   }
 
-  capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D){
+  capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D,replay?:PerspectiveCamera){
     if(!this.feeds.size || this.busy || !net.playerId || net.congested())return;
     const now=performance.now();
     if(now-this.last<32)return;
@@ -111,7 +111,12 @@ export class CrewCamera {
       renderer.shadowMap.autoUpdate=false;
       renderer.setRenderTarget(null);
       renderer.setViewport(0,0,w/ratio,h/ratio);
-      renderer.render(scene,this.pose(due.view,p,q));
+      if(replay){
+        this.camera.position.copy(replay.position);
+        this.camera.quaternion.copy(replay.quaternion);
+        this.camera.updateMatrixWorld();
+      }
+      renderer.render(scene,replay?this.camera:this.pose(due.view,p,q));
       this.canvas.getContext('2d')!.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
     }finally{
       airframe.visible=visible;

@@ -22,6 +22,21 @@ export class Formation {
   spitfire=false;
   boats=0;
   series?:DuelSeries;
+  wrecks?:number[][];
+  private broken=[0,0];
+
+  // Freeze the referee's last known pose once, including both pilots in a draw.
+  recordLoss(f:FlightDynamics){
+    if(!this.duel || this.wrecks || !this.duel.over || this.duel.interruption)return;
+    const poses:number[][]=[];
+    if(this.duel.lead<=0)poses.push([0,this.broken[0]||-1,...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]);
+    const rival=this.models[0]?.root;
+    if(this.duel.rival<=0 && rival)poses.push([1,this.broken[1]||1,...rival.position.toArray(),...rival.quaternion.toArray(),...this.rivalVelocity.toArray()]);
+    this.wrecks=poses;
+  }
+
+  hideTraffic(){for(const m of this.models)m.root.visible=false;}
+
   readonly duel?:Duel;
   readonly duelist?:string;
   private readonly referee=net.room?.hostId;
@@ -233,10 +248,15 @@ export class Formation {
       }
     }
     if(!guest){
-      this.contacts.resolve(id=>{
+      this.contacts.resolve((id,part,other)=>{
         if(this.duel){
           // FriendlyContacts calls once per participant.
-          if(id==='lead')this.duel.collide();
+          if(id==='lead' && !this.duel.over){
+            if(part || other){
+              this.broken=[part || -1,other || 1];
+              this.duel.lead=this.duel.rival=0;
+            }else this.duel.collide();
+          }
           return;
         }
         if(id==='lead')this.leadContact=true;
@@ -272,7 +292,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,series:this.series?.wire(),rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

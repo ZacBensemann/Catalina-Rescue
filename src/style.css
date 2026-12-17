@@ -1158,6 +1158,13 @@ select {
 #escort-options:not([hidden]){margin:0 0 14px;color:#ffcf85;font-size:13px}
 #fight-rules,#fighter-count,#escort-count{background:#0c2431;color:white;padding:7px;border:1px solid #829aa6;border-radius:5px;margin-left:12px}
 .dispatch button.resume-note {border-color:#ffbd65;background:#ffb647;color:#082435;min-height:44px}
+#hud-root:has(#duel-fate:not(:empty)) > :not(#duel-fate) {display:none!important}
+#duel-fate:not(:empty) {
+  position:absolute;bottom:11%;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:92%;padding:10px 20px;text-align:center;
+  border-block:1px solid #ffc36e9c;background:#081821de;color:#ffd495;
+  font:750 clamp(11px,1.6vw,16px)/1.4 system-ui;letter-spacing:.12em;
+}
 #formation-hold:not(:empty) {
   position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);
   width:max-content;max-width:80%;padding:14px 20px;border:1px solid #ffc26a;

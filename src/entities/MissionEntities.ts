@@ -1297,6 +1297,10 @@ export class MissionEntities {
       }
     }
 
+    this.updateEffects(dt);
+  }
+
+  public updateEffects(dt:number){
     // 4. Update billowing smoke, water geysers & explosion sprites
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const ef = this.effects[i];
