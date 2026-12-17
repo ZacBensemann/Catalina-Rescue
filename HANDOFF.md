@@ -13,7 +13,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **68 / 68 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs`) — **69 / 69 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
@@ -47,7 +47,7 @@ Current checkpoint `12bf9c2` adds mixed-crew multiplayer, escorts and mobile gra
 
 1. **Real device QA** — Check QR join and reconnect on phones.
 2. **Frame pacing** — Profile sustained performance on the target GPU.
-3. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. Add friendly contacts and AI ally damage. Test with `python tests/mixedcrew.py` against `npm run lan`.
+3. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Add friendly aircraft contacts and opponent reactions to human wingmen. Test with `python tests/mixedcrew.py` against `npm run lan`.
 4. **Graphics Leap & Controller Remapper:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`, and in-Lobby axis/button remapper (`localStorage`).
 
 ---

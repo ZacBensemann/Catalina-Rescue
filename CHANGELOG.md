@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `372a765` · AI escort damage
+
+- Island Fury opponents can pursue nearby AI escorts. Damaged allies trail smoke and turn amber on the chart at 50% health. At 30% they break off and follow the lead. The host shares surviving escorts and their health. See [Game design](GAME_DESIGN.md).
+- Changed src/entities/MissionEntities.ts, src/game/{Escorts,Formation,GameEngine}.ts, src/types.ts, src/ui/FlightMap.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- Production build and 69 tests passed. Unit coverage includes a near miss, swept hit, disengagement and one-time loss. Four Edge sessions confirmed shared health data on join and reset on restart. Physical contact between allied planes remains open.
+
 ### Codex · `3ad4339` · Late joins and shared restarts
 
 - Pacific Free Flight and Dogfight wingmen spawn behind the moving lead, with altitude checks along the approach and clearance from nearby allies. Same-mode host retries reset wingmen and clear stale aircraft interpolation. See [Game design](GAME_DESIGN.md).

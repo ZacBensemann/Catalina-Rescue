@@ -71,5 +71,6 @@
 - [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
-- [ ] Add damage for AI allies, friendly collision checks and shared opponent reactions to wingmen. Current enemies focus on the lead.
+- [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*
+- [ ] Add friendly aircraft collision checks and shared opponent reactions to human wingmen. Current enemies engage the lead and AI escorts.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.
