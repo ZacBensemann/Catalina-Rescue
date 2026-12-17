@@ -241,7 +241,8 @@ export class HudUI {
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
     if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
-    if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
+    if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
+    else if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
     missionPill.classList.toggle('ready', snap.extractionReady);
 
     this.container.classList.toggle('rescue-run', !!snap.rescueRun);
@@ -249,6 +250,7 @@ export class HudUI {
     this.container.classList.toggle('free-flight', snap.sortie === 'free' || snap.sortie === 'circuit');
     if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
+        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  AI '+snap.enemies.length
         : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies
         : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
@@ -431,7 +433,8 @@ export class HudUI {
     const endModal = q('#hud-end-modal');
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
-      q('#end-title').textContent = snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
+      q('#btn-end-restart').hidden=!!snap.duel && !snap.duel.lead;
+      q('#end-title').textContent = snap.duel ? (snap.missionState==='victory'?'DUEL WON':'DUEL LOST') : snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
       q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {
       endModal.classList.add('hidden');

@@ -1,0 +1,84 @@
+"""Local browser duel. Place the remote test aircraft in the pilot's sight line."""
+import os
+from playwright.sync_api import sync_playwright, expect
+
+url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
+expect.set_options(timeout=30000)
+with sync_playwright() as driver:
+    browser=driver.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
+    host,wing=[browser.new_page(viewport={'width':1024,'height':720}) for _ in range(2)]
+    errors=[]
+    for page in (host,wing):
+        page.on('pageerror',lambda e:errors.append(str(e)))
+    host.goto(url+'/?host=1')
+    expect(host.locator('#link-room-code')).to_be_visible()
+    code=host.locator('#link-room-code').inner_text()
+    wing.goto(url+'/?crew=1&code='+code)
+    wing.click('[data-station=wingman]')
+    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+    host.click('#link-back')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#fight-rules','duel')
+    expect(host.locator('#fighter-count')).to_have_value('0')
+    expect(host.locator('#escort-count')).to_be_disabled()
+    host.click('#btn-run')
+    for page in (host,wing):
+        expect(page.locator('#hud-mission-pill')).to_contain_text('DUEL')
+        expect(page.locator('#hud-end-modal')).to_be_hidden()
+    extra=browser.new_page()
+    extra.goto(url+'/?crew=1&code='+code)
+    extra.click('[data-station=wingman]')
+    expect(extra.locator('#link-status')).to_contain_text('Both duel pilots')
+    extra.click('[data-station=ops]')
+    expect(extra.locator('#link-ops')).to_be_visible()
+    extra.close()
+    # Only adjust the test wing's outgoing position. Use normal controls and
+    # real projectile travel, authoritative damage, snapshot and victory paths.
+    wing.evaluate("""()=>{
+        const send=WebSocket.prototype.send;
+        let lead;
+        WebSocket.prototype.send=function(frame){
+            const msg=JSON.parse(frame);
+            if(msg.t==='wing'){
+                if(!lead){
+                    lead=[];
+                    this.addEventListener('message',e=>{
+                        const packet=JSON.parse(e.data);
+                        if(packet.t==='snap')lead=packet.s;
+                    });
+                }
+                if(lead.length){
+                    msg.s[0]=lead[0];
+                    msg.s[1]=lead[1]+3;
+                    msg.s[2]=lead[2]+(window.reverse?80:-80);
+                    frame=JSON.stringify(msg);
+                }
+            }
+            if(window.reverse && msg.kind==='wingShot' && lead?.length){
+                // Align the test camera with the substituted aircraft position.
+                msg.data.shot=[lead[0],lead[1],lead[2]+76,0,0,-1,250,1];
+                frame=JSON.stringify(msg);
+            }
+            return send.call(this,frame);
+        };
+    }""")
+    host.bring_to_front()
+    host.mouse.move(512,360)
+    host.keyboard.down('Space')
+    expect(host.locator('#end-title')).to_have_text('DUEL WON')
+    host.keyboard.up('Space')
+    expect(wing.locator('#end-title')).to_have_text('DUEL LOST')
+    expect(wing.locator('#btn-end-restart')).to_be_hidden()
+    host.click('#btn-end-restart')
+    for page in (host,wing):
+        expect(page.locator('#hud-end-modal')).to_be_hidden()
+        expect(page.locator('#hud-mission-pill')).to_contain_text('100%')
+    wing.evaluate('window.reverse=true')
+    wing.bring_to_front()
+    wing.keyboard.down('Space')
+    expect(wing.locator('#end-title')).to_have_text('DUEL WON')
+    wing.keyboard.up('Space')
+    expect(host.locator('#end-title')).to_have_text('DUEL LOST')
+    assert not errors,errors
+    print('Two-pilot duel, real pilot fire, mirrored win/loss and rematch passed')
+    browser.close()

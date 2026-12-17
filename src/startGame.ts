@@ -46,6 +46,7 @@ export function startGame(crew: CrewLink) {
     },
     onToggleMute: () => engine.toggleMute(),
     onRestart: () => {
+      if(!crew.canLaunch(lastConfig.region!=='tasman' && (lastConfig.sortie==='dogfight'||lastConfig.sortie==='free'),lastConfig.duel))return;
       engine.startMission({...lastConfig,conditions:settings.conditions});
     },
   });
@@ -53,7 +54,7 @@ export function startGame(crew: CrewLink) {
   const flightMap = new FlightMap(hudRoot);
   const settings = new FlightSettings(c=>engine.setConditions(c));
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
-    if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free')))return;
+    if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free'),cfg.duel))return;
     if(cfg.region==='tasman'){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
       button.disabled=true;button.textContent='Loading Tasman...';
@@ -103,6 +104,8 @@ export function startGame(crew: CrewLink) {
     joined=id;
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
+    cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
+    if(world.extra?.duelist && !cfg.duel)return;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
     cfg.enemyGunboats=cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;

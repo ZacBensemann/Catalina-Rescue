@@ -249,6 +249,8 @@ export class GameEngine {
         if(msg.kind==='wingDamage' && this.config.sortie==='dogfight' && typeof damage==='number' &&
           Number.isFinite(damage) && damage>0 && damage<=10)this.enemyDamage(damage);
       }
+      if(msg.kind==='duelCrash' && multiplayer.isHost && msg.from && msg.from===this.formation?.duelist &&
+        msg.data?.flightId===this.formation.flightId)this.formation.duel?.hit('rival',100);
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
@@ -401,7 +403,7 @@ export class GameEngine {
         this.circuit = new LagoonCircuit();
         this.scene.add(this.circuit.group);
       }
-      this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' ? 320 : 155, 130));
+      this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' || config.duel ? 320 : 155, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
       this.entities.enemies.forEach((enemy,index) => {
@@ -411,8 +413,9 @@ export class GameEngine {
       });
     }
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
-      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z))
+      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel)
       : undefined;
+    this.formation?.bindDuel(this.entities,this.flight.position);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
@@ -653,6 +656,8 @@ export class GameEngine {
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies);
     if (this.impactReason || physHit.splashDamage >= 25) {
+      if(this.formation?.duel && multiplayer.mySeat==='wingman')
+        multiplayer.sendGameEvent('duelCrash',{flightId:this.formation.joinedId},multiplayer.room?.hostId);
       this.impactReason ||= 'Hard water impact';
       this.aircraft.hull = 0;
       this.missionState = 'defeat';
@@ -694,7 +699,7 @@ export class GameEngine {
     if (this.input.isPilotInteractPressed()) opsInput.interact = true;
     if (this.input.isPilotRepairPressed()) opsInput.repair = true;
 
-    if (opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
+    if (!this.config.duel && opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
       this.aircraft.hull = Math.min(this.aircraft.maxHull, this.aircraft.hull + this.aircraft.maxHull * 0.28);
       this.repairCooldown = 12;
       this.sound.playSuccessChime();
@@ -925,7 +930,7 @@ export class GameEngine {
     }
 
     // Extraction check near Seaplane Tender
-    if (extractionReady) {
+    if (extractionReady && !this.config.sortie) {
       const distTender = Math.hypot(
         this.flight.position.x - this.world.tenderPosition.x,
         this.flight.position.z - this.world.tenderPosition.z
@@ -956,7 +961,10 @@ export class GameEngine {
       this.flight.position,
       this.flight.velocity,
       this.config.difficulty,
-      dmg=>this.enemyDamage(dmg),
+      dmg=>{
+        if(this.formation?.duel)this.formation.duel.hit('lead',dmg);
+        else this.enemyDamage(dmg);
+      },
       (enemy) => {
         this.enemiesDestroyed++;
         this.score += Math.round(250 * this.coopCrew.getSynergy().scoreMultiplier);
@@ -970,7 +978,22 @@ export class GameEngine {
       shared ? undefined : this.formation?.escorts
     );
 
-    if(shared){
+    const duel=this.formation?.duel;
+    if(duel){
+      const lead=multiplayer.isHost;
+      const remaining=lead?duel.lead:duel.rival;
+      const opponent=lead?duel.rival:duel.lead;
+      const nextHull=this.aircraft.maxHull*remaining/100;
+      if(nextHull<this.aircraft.hull-.001)this.enemyDamage(this.aircraft.hull-nextHull);
+      this.aircraft.hull=nextHull;
+      const resolved=lead?duel.over:shared && shared.mission.state!=='playing';
+      if(resolved){
+        const won=lead?remaining>0:shared?.mission.state==='defeat';
+        this.missionState=won?'victory':'defeat';
+        this.score=won?1000:0;
+        if(won)this.sound.playSuccessChime();
+      }else this.score=Math.round(100-opponent);
+    }else if(shared){
       this.score=shared.mission.score;
       this.enemiesDestroyed=shared.mission.enemiesDestroyed;
       if(this.aircraft.hull>0)this.missionState=shared.mission.state;
@@ -1142,6 +1165,11 @@ export class GameEngine {
     },this.weatherSystem);
     this.onHudUpdate(
       {
+        duel:this.formation?.duel?{
+          lead:multiplayer.isHost,
+          opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
+          hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
+        }:undefined,
         allies:this.formation?.allies,
         airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,

@@ -157,8 +157,11 @@ export class LobbyUI {
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
           <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
           <div id="escort-options" hidden>
+            <label>Rules
+              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option></select>
+            </label>
             <label>Enemy fighters
-              <select id="fighter-count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+              <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
             </label>
             <label>Friendly AI wingmen
               <select id="escort-count"><option value="0">Solo</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
@@ -410,6 +413,16 @@ export class LobbyUI {
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
     const original = [title.textContent!, briefing.textContent!, run.textContent!];
+    const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
+    const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
+    const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
+    rules.onchange=()=>{
+      const duel=rules.value==='duel';
+      fighters.options[0].disabled=!duel;
+      fighters.value=duel?'0':'3';
+      escort.disabled=duel;
+      briefing.textContent=duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
+    };
     let sortie: MissionConfig['sortie'];
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     choices.forEach(button => button.onclick = () => {
@@ -427,6 +440,7 @@ export class LobbyUI {
         : mode === 'tasman'
         ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
+      if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);
@@ -451,7 +465,9 @@ export class LobbyUI {
       if (sortie) {
         if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
-        this.onLaunch({...cfg, sortie, escorts:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
+        const duel=sortie==='dogfight' && rules.value==='duel';
+        if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
+        this.onLaunch({...cfg, sortie, duel, escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }

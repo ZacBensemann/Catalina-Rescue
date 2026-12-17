@@ -139,6 +139,17 @@ export class CrewLink {
       };
     }
     net.on('room', () => { if(!this.restoring)this.render(); });
+    let rejectedFlight:unknown;
+    net.on('snapshot',world=>{
+      const duel=world.extra?.duelist;
+      if(net.mySeat!=='wingman' || !duel || duel===net.playerId || world.extra?.flightId===rejectedFlight)return;
+      rejectedFlight=world.extra?.flightId;
+      void net.claimSeat('none').then(()=>{
+        this.open();
+        this.status('Both duel pilots are flying. Choose an open crew seat.');
+        rejectedFlight=undefined;
+      });
+    });
     net.on('error', error => this.status(error.message));
     net.on('roomClosed', reason => {
       this.release();
@@ -282,7 +293,12 @@ export class CrewLink {
     }
   }
 
-  canLaunch(formation:boolean){
+  canLaunch(formation:boolean,duel=false){
+    if(duel && (!net.inRoom || net.players.filter(p=>p.seat==='wingman').length!==1)){
+      this.open();
+      this.status('Duel needs a host and exactly one Wingman. Gunner and Operations are optional.');
+      return false;
+    }
     if(!net.inRoom)return true;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
     const blocked=!formation && net.players.some(p=>p.seat==='wingman');

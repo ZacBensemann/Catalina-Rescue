@@ -294,3 +294,23 @@ test('Formation shot checks isolate flights and reject invalid tracer data',()=>
   assert.ok(!wingShotAllowed({...shot,kind:0},pilot,100));
   assert.ok(!wingShotAllowed({...shot,speed:280},pilot,100));
 });
+
+import {Duel,crossedHull} from '../src/game/Duel.ts';
+test('Duel shots sweep the current step without extending the ray',()=>{
+  const end=new Vector3(0,0,-10),velocity=new Vector3(0,0,-400);
+  assert.ok(crossedHull(end,velocity,.05,new Vector3()));
+  assert.ok(!crossedHull(end,velocity,.05,new Vector3(10,0,0)));
+  assert.ok(!crossedHull(end,velocity,.05,new Vector3(0,0,20)));
+  assert.ok(!crossedHull(end,velocity,.05,new Vector3(0,0,-20)));
+});
+test('Duel referee awards a single loss and ignores further damage',()=>{
+  const match=new Duel();
+  assert.equal(match.hit('lead',NaN),false);
+  for(let i=0;i<7;i++)assert.ok(match.hit('rival',14));
+  assert.equal(match.rival,2);
+  assert.ok(match.hit('lead',100));
+  assert.equal(match.lead,0);
+  assert.ok(match.over);
+  assert.equal(match.hit('rival',14),false);
+  assert.equal(match.rival,2);
+});

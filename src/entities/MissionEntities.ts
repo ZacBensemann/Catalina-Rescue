@@ -37,6 +37,7 @@ export interface EnemyUnit {
 }
 
 export interface Projectile {
+  rival?:boolean;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
   fromPlayer: boolean;
@@ -203,6 +204,7 @@ function createPropBlurTexture(): THREE.CanvasTexture {
 }
 
 export class MissionEntities {
+  onDuelShot?:(shot:Projectile,dt:number)=>boolean;
   onShot?:(origin:THREE.Vector3,direction:THREE.Vector3,speed:number,kind:number)=>void;
   public objectives: WorldObjective[] = [];
   public enemies: EnemyUnit[] = [];
@@ -763,7 +765,7 @@ export class MissionEntities {
     speed: number,
     damage: number,
     splashRadius: number,
-    replay=false
+    replay=false, rival=false
   ): void {
     if(!replay)this.onShot?.(origin,direction,speed,splashRadius>0?2:1);
     const isFlak = splashRadius > 0;
@@ -789,7 +791,7 @@ export class MissionEntities {
     this.projectiles.push({
       position: origin.clone(),
       velocity: direction.clone().normalize().multiplyScalar(speed),
-      fromPlayer: true,
+      fromPlayer: true, rival,
       damage,
       splashRadius,
       life: isFlak ? 1.75 : 2.3,
@@ -1248,6 +1250,10 @@ export class MissionEntities {
         remove = true;
       }
 
+      if(!remove && p.fromPlayer && !shared && this.onDuelShot?.(p,dt)){
+        this.spawnExplosion(p.position,0xffc548,5,3.4);
+        remove=true;
+      }
       if (!remove && p.fromPlayer) {
         for (let eIdx = this.enemies.length - 1; eIdx >= 0; eIdx--) {
           const enemy = this.enemies[eIdx];
