@@ -61,6 +61,15 @@ export class GameEngine {
   private crewAI = new CrewAI();
 
   private weatherSystem!: WeatherSystem;
+  private readonly leadSky=new WeatherSystem();
+  private skyTime=0;
+  private skyMode:unknown;
+  private skyReady=false;
+
+  get sharedSky(){
+    return this.formation && multiplayer.mySeat==='wingman' && this.skyReady && this.skyMode===this.config.sortie
+      ? this.leadSky : undefined;
+  }
   private flight!: FlightDynamics;
   private world!: PacificWorld;
   private aircraft!: CatalinaAircraft;
@@ -218,7 +227,17 @@ export class GameEngine {
       this.announceFlight();
     });
     multiplayer.on('roomClosed',()=>this.leadHold.clear());
-    multiplayer.on('snapshot',snap=>this.leadHold.snapshot(snap.extra?.sortie,performance.now()));
+    multiplayer.on('snapshot',snap=>{
+      this.leadHold.snapshot(snap.extra?.sortie,performance.now());
+      const time=this.leadSky.applyFormationSample(snap.extra?.sky);
+      this.skyReady=time!==null;
+      this.skyMode=snap.extra?.sortie;
+      if(time!==null){
+        // Smooth small arrival jitter, snap on late joins or a new sortie.
+        const delta=time-this.skyTime;
+        this.skyTime=Math.abs(delta)>.4?time:this.skyTime+.3*delta;
+      }
+    });
     multiplayer.on('gameEvent',msg=>{
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
@@ -526,8 +545,13 @@ export class GameEngine {
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.repairCooldown = Math.max(0, this.repairCooldown - dt);
 
-    const weather = this.weatherSystem.update(dt, this.simTime, this.flight.position);
-    if(this.config.conditions || this.tasman) this.world.setHour(this.weatherSystem.hour);
+    const sharedSky=this.sharedSky;
+    if(sharedSky)this.skyTime+=dt;
+    const environmentTime=sharedSky?this.skyTime:this.simTime;
+    const atmosphere=sharedSky??this.weatherSystem;
+    const weather=sharedSky?.getState()??this.weatherSystem.update(dt,this.simTime,this.flight.position);
+    const clock=sharedSky?sharedSky.sharedClock:!!(this.config.conditions||this.tasman);
+    this.world.setHour(clock?atmosphere.hour:undefined);
     const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
     const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
@@ -542,9 +566,9 @@ export class GameEngine {
       humanPilot ??
       this.crewAI.computePilotInput(this.aircraft, this.entities.objectives, this.world, extractionReady, this.flight);
 
-    const windAtCraft = this.weatherSystem.getWindAt(this.flight.position, this.simTime, this.world.islands);
-    const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
-    const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, this.simTime, weather.seaState);
+    const windAtCraft = atmosphere.getWindAt(this.flight.position, environmentTime, this.world.islands);
+    const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
+    const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const wasGrounded=this.flight.grounded;
     if(this.tasman){
       const {x,z}=this.flight.position;
@@ -575,7 +599,7 @@ export class GameEngine {
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
-      this.simTime, weather.seaState, this.entities.enemies);
+      environmentTime, weather.seaState, this.entities.enemies);
     if (this.impactReason || physHit.splashDamage >= 25) {
       this.impactReason ||= 'Hard water impact';
       this.aircraft.hull = 0;
@@ -854,7 +878,7 @@ export class GameEngine {
 
     // 6. Update World, Enemies & VFX
     this.world.update(
-      this.simTime,
+      environmentTime,
       dt,
       extractionReady,
       this.flight.position,
@@ -1065,7 +1089,7 @@ export class GameEngine {
 
     this.formation?.publish(this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities,{
       state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
-    });
+    },this.weatherSystem);
     this.onHudUpdate(
       {
         allies:this.formation?.allies,

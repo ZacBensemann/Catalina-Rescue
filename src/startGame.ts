@@ -103,6 +103,14 @@ export function startGame(crew: CrewLink) {
 
   let resumeAfterSettings=false;
   window.addEventListener('settings-open',()=>{
+    const sky=engine.sharedSky;
+    if(sky){
+      const weather=sky.getState();
+      const label={golden_clear:'Clear sky',dynamic:'Random fronts',tropical_squall:'Storm'}[weather.preset];
+      const minutes=Math.floor(sky.hour*60);
+      const clock=sky.sharedClock?String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'):'Mission time';
+      settings.leadWeather('Following lead weather / '+label+' / '+clock+' / '+Math.round(weather.windSpeedKnots)+' kt');
+    } else settings.leadWeather('');
     resumeAfterSettings=engine.canResume() && !engine.isPaused;
     if(resumeAfterSettings)engine.setPaused(true);
   });

@@ -76,6 +76,41 @@ export class WeatherSystem {
     this.state = this.buildState(this.state.gustStrength);
   }
 
+  // Relay measured weather so a joining pilot gets the same front immediately,
+  // including its current transition, without replaying the host's entire flight.
+  public formationSample(time:number){
+    const w=this.state;
+    return [time,this.hour,!!this.conditions,this.conditions?.windSpeed===0,this.preset,
+      w.windX,w.windZ,w.gustStrength,w.turbulence,w.cloudCover,w.rainIntensity,
+      w.seaState,w.sunElevation,w.visibilityFog];
+  }
+
+  private sharedCalm=false;
+  public sharedClock=false;
+  public applyFormationSample(sample:unknown):number|null {
+    if(!Array.isArray(sample)||sample.length!==14)return null;
+    const [time,hour,clock,calm,preset,x,z,gust,turb,cloud,rain,sea,sun,fog]=sample;
+    if(!Number.isFinite(time)||time<0||!Number.isFinite(hour)||hour<0||hour>=24
+      ||typeof clock!=='boolean'||typeof calm!=='boolean'
+      ||!['dynamic','golden_clear','tropical_squall'].includes(preset)
+      ||!sample.slice(5).every(Number.isFinite)||Math.abs(x)>100||Math.abs(z)>100
+      ||[gust,turb,cloud,rain].some(n=>n<0||n>1)||sea<0||sea>3||Math.abs(sun)>2||fog<0||fog>.01)return null;
+    this.hour=hour;
+    this.sharedClock=clock;
+    this.sharedCalm=calm;
+    this.preset=preset;
+    this.currentWindX=x;
+    this.currentWindZ=z;
+    this.currentCloudCover=cloud;
+    this.currentTurbulence=turb;
+    this.currentRain=rain;
+    this.currentSeaState=sea;
+    this.currentSunElev=sun;
+    this.currentFog=fog;
+    this.state=this.buildState(gust);
+    return time;
+  }
+
   public getPreset(): WeatherPreset {
     return this.preset;
   }
@@ -196,7 +231,7 @@ export class WeatherSystem {
     islands: IslandInfo[],
     out = new THREE.Vector3()
   ): THREE.Vector3 {
-    if (this.conditions && this.conditions.windSpeed === 0) return out.set(0,0,0);
+    if (this.sharedCalm || this.conditions?.windSpeed === 0) return out.set(0,0,0);
     // Altitude boundary-layer shear: slightly calmer right on wave surface, fuller aloft
     const altShear = 0.78 + 0.32 * smoothstep(2, 95, Math.max(0, pos.y));
     let wx = this.currentWindX * altShear;

@@ -1033,7 +1033,19 @@ export class PacificWorld {
     return maxH;
   }
 
-  public setHour(hour: number): void {
+  public setHour(hour: number | undefined): void {
+    if(hour===undefined){
+      if(this.hour===undefined)return;
+      this.hour=undefined;
+      this.lightLevel.value=1;
+      this.twilight.value=0;
+      this.hemiLight.intensity=1.10;
+      this.bounce.intensity=.72;
+      this.scene.environmentIntensity=this.dayEnvironment;
+      this.sunLight.color.setHex(0xffe8c0);
+      this.oceanUniforms.uSkyZenith.value.setHex(0x1f6aa8);
+      return;
+    }
     this.hour = ((hour % 24) + 24) % 24;
     const angle = (this.hour-12)*Math.PI/12;
     const altitude = Math.cos(angle)*0.91;

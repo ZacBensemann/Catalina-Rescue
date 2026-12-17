@@ -146,3 +146,23 @@ test('Wingmen wait for matching fresh snapshots, including after a lead pause',(
   hold.clear();
   assert.match(hold.message('free',4101),/Waiting/);
 });
+
+test('Joining a formation copies live storm, clock, sea state and air motion',()=>{
+  const lead=new WeatherSystem('dynamic',{weather:'tropical_squall',hour:23,timeRate:60,windSpeed:24,windFrom:275});
+  const wing=new WeatherSystem();
+  const location=new Vector3(900,230,170);
+  for(let i=0;i<480;i++)lead.update(1/60,i/60,location);
+  const packet=JSON.parse(JSON.stringify(lead.formationSample(8)));
+  assert.equal(wing.applyFormationSample(packet),8);
+  assert.deepEqual(wing.getState(),lead.getState());
+  assert.ok(wing.night && wing.sharedClock);
+  assert.equal(wing.hour,lead.hour);
+  assert.deepEqual(wing.getWindAt(location,8,[]),lead.getWindAt(location,8,[]));
+  packet[5]=null;
+  assert.equal(wing.applyFormationSample(packet),null);
+  assert.deepEqual(wing.getState(),lead.getState());
+  lead.setConditions({weather:'golden_clear',hour:12,timeRate:0,windSpeed:0,windFrom:0});
+  wing.applyFormationSample(lead.formationSample(12));
+  assert.equal(wing.getWindAt(location,12,[]).length(),0);
+  assert.equal(wing.night,false);
+});

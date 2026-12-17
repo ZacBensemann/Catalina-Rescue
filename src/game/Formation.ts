@@ -1,6 +1,7 @@
 import {Quaternion, Scene, Vector3} from 'three';
 import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
+import type {WeatherSystem} from '../physics/WeatherSystem';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import type {MissionSnapshot, WorldSnapshot} from '../net/MultiplayerProtocol';
@@ -86,12 +87,12 @@ export class Formation {
     return {pos:f.position,quat:f.quaternion,vel:f.velocity,throttle:f.throttle,flaps:f.flaps,hull};
   }
 
-  publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot){
+  publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
     if(!net.isHost || !net.players.some(p=>p.seat==='wingman'))return;
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,escorts:this.escorts.ships.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,sky:weather.formationSample(mission.missionTime),escorts:this.escorts.ships.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

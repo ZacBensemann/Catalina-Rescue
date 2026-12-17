@@ -105,6 +105,7 @@ export class FlightSettings {
           </div>
           <p id="fs-preview"></p>
         </fieldset>
+        <p hidden id="fs-lead-weather"></p>
         <fieldset id="fs-weather">
           <legend>Sky &amp; weather</legend>
           <div class="fs-pair">
@@ -207,6 +208,13 @@ export class FlightSettings {
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
     };
+  }
+
+  public leadWeather(summary:string){
+    this.panel.querySelector<HTMLElement>('#fs-weather')!.hidden=!!summary;
+    const status=this.panel.querySelector<HTMLElement>('#fs-lead-weather')!;
+    status.hidden=!summary;
+    status.textContent=summary;
   }
 
   public open(): void {
