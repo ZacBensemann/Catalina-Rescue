@@ -16,6 +16,13 @@
 
 ## 2026-12-18
 
+### Codex · `1fce673` · Fly v6 · Storm Reach and multiplayer flight controls
+
+- Published to https://mayday-pacific.fly.dev/ after finding zero active rooms. Fly v5 previously released `ca68f1e` with the shared flight preview. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Room callsigns and waiting-room settings, pilot remapping and optional controller chords, game-rendered map backgrounds, Storm Reach, Storm Chase, expanded airspace and armed Pacific Spitfires. Free Flight includes shared bombs and optional naval targets. Duel remains Catalina-only.
+- Files touched include flight-test.mjs, server/relay.mjs, src/entities/LandPlane.ts, src/game/BombRack.ts, src/game/Formation.ts, src/game/GameEngine.ts, src/game/LagoonCircuit.ts, src/graphics/CrewCamera.ts, src/input/ControlBindings.ts, src/input/InputManager.ts, src/net/MultiplayerClient.ts, src/net/MultiplayerProtocol.ts, src/physics/AirframeContacts.ts, src/physics/FlightDynamics.ts, src/startGame.ts, src/style.css, src/types.ts, src/ui/ControlRemapper.ts, src/ui/CrewLink.ts, src/ui/FlightSettings.ts, src/ui/HudUI.ts, src/ui/LobbyUI.ts, src/ui/control-remapper.css, src/ui/crew-link.css, src/ui/flight-settings.css, src/world/PacificMaps.ts, src/world/PacificWorld.ts, src/assets/maps/*.jpg, tests/capture_maps.py, tests/circuit.mjs, tests/controllers.mjs, tests/maps.py, tests/mixedcrew.py, tests/pilotfire.py, tests/room.mjs.
+- Passed 115 npm tests, npm run build (large chunk warning), tests/maps.py and tests/hosted.py in local Edge. Verified live health, joining, rename, combo options, readiness, Storm Reach Spitfire, bomb release and camera in two sessions. Physical hardware, remote crew remapping and destructive aircraft spirals remain open.
+
 ### Codex · `aab169b` · Shared match preview
 
 - The host sees readiness and launch blockers while selecting a flight. Guests see the proposed sortie and map with dogfight rules and AI counts. Switching settings preserves readiness. Custom missions show a generic label. See [Game Feel](GAME_DESIGN.md#game-feel).

@@ -81,6 +81,12 @@
 - [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
 - [x] ~~Xbox crew camera cycling and reticle centring~~ *(Completed 2026-12-17 by Codex — `2683147`)*
+- [x] ~~Edit callsigns, controls and settings without leaving a multiplayer room.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
+- [x] ~~Map flight controls including throttle to keyboard, controller buttons and optional two-button combinations.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
+- [x] ~~Add Storm Reach, a fourth circuit, larger Pacific airspace and map-specific dispatch backgrounds.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
+- [x] ~~Add armed Spitfires to Pacific free flight and co-op dogfights, plus Free Flight bombs and naval targets.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
+- [ ] Extend remapping to remote phone crew shortcuts. Test physical controller chords on an Android phone.
+- [ ] Model wing and tail separation on aircraft contact and keep the damaged aircraft spiraling until impact. Preserve live spectator play and add multi-life competitive scoring.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*

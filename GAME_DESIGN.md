@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Change callsign and edit settings while waiting for launch~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Keep crew seats and readiness intact. Allow custom throttle buttons and two-button combinations.)*
+- [x] ~~Preview each region with in-game scenery and open the Pacific airspace~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Five dispatch backgrounds, Storm Reach and Storm Chase, 10 km ceiling and a wider 12 km turnback radius for flying boats.)*
+- [x] ~~Fly an armed Pacific Spitfire and practice naval bombing~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Fixed forward guns, manual wheels and aircraft-specific contacts. Pacific Free Flight supports ballistic bombs, a sea impact marker and shared naval targets.)*
+
 - [x] ~~Preview the upcoming match before takeoff~~ *(Implemented 2026-12-18 by Codex — `aab169b`: Show the host who is waiting and give guests live flight choices in the roster. Keep selections through controller or loadout changes.)*
 
 - [x] ~~Let crew reduce video bandwidth while retaining responsive aiming~~ *(Implemented 2026-12-18 by Codex — `a4c85f2`: Data saver requests 320×180 with up to two outstanding frames. The roster reports camera round trip and frame rate.)*
