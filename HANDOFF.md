@@ -8,7 +8,7 @@
 
 ## 1. Current State (Verified Green)
 
-Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Next priority is shared bullets and damage.
+Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Next priority is competitive damage and scoring.
 
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
@@ -19,7 +19,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **82 / 82 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **83 / 83 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
@@ -55,7 +55,7 @@ Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the
 4. **Aerial Capture the Flag / Plane Tag & Tasman Dogfights (Astra Pickup)** — Plane-tag / CTF mode and multiplayer dogfighting on the Tasman map as well as the Pacific.
 5. **Real device QA** — Check QR join and reconnect on phones against `https://mayday-pacific.fly.dev/`, plus live browser verification with Honeycomb Alpha/Bravo/Charlie and Xbox hardware.
 6. **Frame pacing** — Profile sustained performance on the target GPU.
-7. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Mirror enemy tracers on guest screens. Test with `python tests/mixedcrew.py` against `npm run lan`.
+7. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Check tracer timing under latency. Test with `python tests/mixedcrew.py` against `npm run lan`.
 8. **Graphics Leap:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`.
 
 ---

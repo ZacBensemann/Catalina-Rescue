@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `fb492de` · Formation gunfire
+
+- Lead, crew, wingman and AI shots share tracer events. The host validates standard wing turret shots and computes AI damage and kills. The shooter skips its own echo. See [Game design](GAME_DESIGN.md).
+- Changed src/entities/MissionEntities.ts, src/game/{Formation,GameEngine,SharedShots}.ts and tests/{conditions.mjs,mixedcrew.py}.
+- All 83 Node checks and the production build passed with the known bundle warning. Edge hosted.py passed with four local sessions, including live lead gunner and wing pilot fire events. Remote timing and competitive damage remain open. No deployment.
+
 ### Neon · Backlog & Astra Pickup Queue — Crash Destruction Physics, Bombing Strike Mode, Tasman Skydive Simulator & New Modes
 - **Agent:** Neon
 - **Changes:** Added five user-requested roadmap features to [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) and [`HANDOFF.md`](./HANDOFF.md) for Astra to pick up and implement:

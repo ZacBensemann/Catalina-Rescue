@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Share gunfire across formation aircraft~~ *(Implemented 2026-12-17 by Codex — `fb492de`: The lead simulates incoming wingman rounds, then relays shots to other pilots. Local muzzle flashes remain immediate. Visual replicas cannot deal damage twice.)*
+
 - [x] ~~Share the browser game online and open local play in one step~~ *(Implemented 2026-12-17 by Codex — `4b0846d`: One Fly Machine runs the game and relay. Windows launcher reuses a running LAN server.)*
 - [x] ~~Gamepad station camera controls~~ *(Implemented 2026-12-17 by Codex — `2683147`: Xbox bumpers cycle live cameras. Left stick click centres aim.)*
 - [x] ~~Start flights together from a named lobby~~ *(Implemented 2026-12-17 by Codex — `f9f7f9b`: Players choose roles or confirm a suggested seat. The host selects one to six enemy fighters. Ready wingmen load the lead's Pacific sortie automatically.)*

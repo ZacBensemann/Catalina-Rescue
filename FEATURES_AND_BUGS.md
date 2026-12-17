@@ -82,7 +82,8 @@
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
 - [x] ~~Xbox crew camera cycling and reticle centring~~ *(Completed 2026-12-17 by Codex — `2683147`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
-- [ ] Synchronize player and AI tracers, hull damage and kills. Add team and individual competitive scoring alongside cooperative dogfights.
+- [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
+- [ ] Add competitive pilot-versus-pilot hull damage, kills and team or individual scoring alongside cooperative dogfights.
 - [ ] Add fullscreen crew controls with mouse aiming, direct role changes and lower camera latency.
 - [ ] Unify flight controls across missions, disable rescue gunfire when unnecessary and give Spitfire pilots manual gear control independent of stalls.
 - [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
@@ -96,5 +97,6 @@
 - [ ] Add limits across reconnects and stronger invitation credentials. Compare camera bandwidth and frame pacing with WebRTC on real phones.
 - [x] ~~Friendly aircraft collision checks in Free Flight and Dogfight~~ *(Completed 2026-12-17 by Codex — `4ebb7f0`)*
 - [x] ~~Add shared opponent reactions to human wingmen~~ *(Completed 2026-12-17 by Codex — `be0bd1a`)*
-- [ ] Mirror enemy tracers on wingman screens and verify sustained dogfight feedback under network latency.
+- [x] ~~Mirror enemy tracers on wingman screens~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
+- [ ] Verify sustained dogfight feedback over high latency, including tracer travel time, remote impacts and hit confirmation.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.
