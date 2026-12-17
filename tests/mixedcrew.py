@@ -148,7 +148,7 @@ with sync_playwright() as p:
     # so the return event and the damage on both browsers are independently checked.
     wing.evaluate("""() => {
         const send=WebSocket.prototype.send;
-        let lead;
+        let lead,step=0;
         WebSocket.prototype.send=function(frame){
             const msg=JSON.parse(frame);
             if(msg.t==='wing'){
@@ -161,7 +161,9 @@ with sync_playwright() as p:
                 }
                 if(lead.length){
                     for(let i=0;i<10;i++)msg.s[i]=lead[i];
-                    for(let i=0;i<3;i++)msg.s[i]+=lead[i+7]*.12;
+                    // Sweep along the flight path across a range of round-trip delays.
+                    const offset=(step++%40)*.025;
+                    for(let i=0;i<3;i++)msg.s[i]+=lead[i+7]*offset;
                     frame=JSON.stringify(msg);
                 }
             }

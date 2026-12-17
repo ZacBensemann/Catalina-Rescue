@@ -23,4 +23,4 @@ const crewAddresses = {
     });
   }
 };
-await preview({plugins:[crewAddresses], preview:{host:'0.0.0.0',port:4173,strictPort:true}}).then(server=>server.printUrls());
+await preview({plugins:[crewAddresses], preview:{host:'0.0.0.0',port:4173,strictPort:true,open:process.argv.includes('--open')}}).then(server=>server.printUrls());
