@@ -14,7 +14,7 @@ After dependency installation run `npm run build` then `npm run lan`. Keep that 
 
 ### Fly a separate aircraft
 
-Join the same room in a second full browser with the four-character code. Select **Wingman → Choose matching flight** and launch the same Pacific Free Flight or Island Fury sortie as the host. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. Coordinate restarts manually and choose matching weather.
+Join the same room in a second full browser with the four-character code. Select **Wingman → Choose matching flight** and launch the same Pacific Free Flight or Island Fury sortie as the host. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. The host sets weather and local time for the formation. Wingmen can see shared conditions in Settings and choose their own graphics and controls. Coordinate restarts manually.
 
 ### Rendering and touch
 

@@ -68,6 +68,7 @@
 - [x] ~~Mobile, Balanced, High detail and Custom graphics presets with saved render scale, effects and shadows~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [x] ~~Touch steering, rudder, throttle and ground controls plus reduced phone traffic~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [x] ~~Synchronize host pause and show an explicit waiting state on mismatched sorties. Add touch resume.~~ *(Completed 2026-12-17 by Codex — `5c71910`)*
-- [ ] Synchronize host restart, weather and late joins across multiple aircraft. Verify rejoining after extended background throttling.
+- [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
+- [ ] Synchronize host restart and late-join aircraft placement across multiple aircraft. Verify rejoining after extended background throttling.
 - [ ] Add damage for AI allies, friendly collision checks and shared opponent reactions to wingmen. Current enemies focus on the lead.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.

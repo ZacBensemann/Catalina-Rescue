@@ -210,6 +210,8 @@
 
 ## Atmosphere & Sky
 
+- [x] ~~Shared formation weather~~ *(Implemented 2026-12-17 by Codex — `44a7135`: wingmen follow measured lead weather, mission lighting and ocean timing while retaining position-dependent wind effects)*
+
 - [ ] Physical Sky Atmosphere
 - [ ] Rayleigh Scattering
 - [ ] Mie Scattering

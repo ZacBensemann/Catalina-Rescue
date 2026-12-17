@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `44a7135` · Formation weather and clock
+
+- Pacific Dogfight and Free Flight share the lead's weather sample, hour, wind, turbulence and wave timing. Wingman settings show current shared conditions and keep graphics and controls local. See [Game design](GAME_DESIGN.md).
+- Changed src/game/{Formation,GameEngine}.ts, src/physics/WeatherSystem.ts, src/startGame.ts, src/ui/FlightSettings.ts, src/world/PacificWorld.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- All 67 Node tests and production build passed with the existing bundle warning. Four Edge sessions verified a midnight storm with calm air on join, then a live switch to clear weather and 50 kt wind, plus pause and resume. Individual rain particles and cloud drift remain local.
+
 ### Codex · `5c71910` · Shared flight pause and mobile resume
 
 - Wingmen hold when the lead pauses, flight types differ or the shared flight stops updating. Resume flight works from the dispatch menu on touchscreens. See [Game design](GAME_DESIGN.md).
