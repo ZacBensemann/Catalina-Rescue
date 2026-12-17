@@ -8,14 +8,14 @@
 
 ## 1. Current State (Verified Green)
 
-Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Docker and external TLS remain untested. No deployment.
+Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment `4b0846d` runs at https://mayday-pacific.fly.dev/ in Singapore. Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. Deploy only on explicit request and keep a single Machine.
 
 Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built LAN server and check screenshots/bars-open.jpg and screenshots/bars-portrait.jpg.
 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs`) — **74 / 74 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs`) — **75 / 75 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

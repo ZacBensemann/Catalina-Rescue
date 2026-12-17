@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Share the browser game online and open local play in one step~~ *(Implemented 2026-12-17 by Codex — `4b0846d`: One Fly Machine runs the game and relay. Windows launcher reuses a running LAN server.)*
+- [x] ~~Give crews independent views on each aircraft~~ *(Implemented 2026-12-17 by Codex — `e78888b`: Same-tab room setup, three live station views, camera-relative aiming and per-pilot AI assignments. Controls only skips frame delivery.)*
+
 - [x] ~~Enemy fighters pursue human wingmen~~ *(Implemented 2026-12-17 by Codex — `be0bd1a`: One fighter in each pair can chase a nearby human or AI ally. The lead resolves hits. Wingmen receive hull damage, a flash, camera shake and an audible warning.)*
 
 - [x] ~~Lock a crew without interrupting current players~~ *(Implemented 2026-12-17 by Codex — `0ccb2a4`: The pilot can hide invitations and block new arrivals. Disconnected crew can retry after the pilot unlocks.)*

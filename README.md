@@ -4,21 +4,31 @@
 
 A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring an **Age of Empires II-style Crew & AI Lobby**, live multi-controller support (**Honeycomb Alpha Yoke & Bravo Throttle, Joysticks, Xbox One controllers, and Keyboard/Mouse**), toggleable **Chase Cam & FPV Cockpit Cam**, rescue winching, sea-mine defusal, and AI patrol fighters & gunboats.
 
-## Single-port hosting preview
+## Play online
+
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
+
+Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Aim by dragging on the live image. Select Nose, Tail, Downward or Controls only. Each requested camera streams silent JPEG frames at up to about 9 fps from its pilot. This uses pilot upload and server bandwidth. Choose Controls only for a lower data rate and pilot-screen aiming.
+
+For your own plane choose **Wingman → Choose matching flight**, even on the phone. Select the lead's Free Flight or Dogfight sortie. Each pilot can change **Flight settings → My aircraft · crew assistance** separately for Gunner and Operations. Connected players take priority over AI.
+
+For a Bluetooth Xbox controller, power on, hold Pair until the light flashes and select Xbox Wireless Controller in phone Bluetooth settings. Focus the game and press a button. Gunner uses left stick and RT. Operations uses A for assist and X for repair.
+
+## Single-port hosting
 
 Run `npm ci`, `npm run build` and `npm start` with Node 24. Open http://127.0.0.1:8080/ for a local test. The default listener accepts loopback connections only. For phones on home Wi-Fi use the LAN launcher below.
 
 For a private staging service set `PUBLIC_ORIGIN` to its exact HTTPS origin (for example `https://game.example.org`) and `PORT` to the internal port (default 8080). The Dockerfile packages the same launcher. Forward HTTP and WebSocket upgrades at the root through the TLS proxy. Use GET `/health` for readiness. Keep one running instance because room data lives in memory. Restarting ends sessions.
 
-Hosted invitations use the page origin. Use **Lock room** in Crew Link once everyone joins. Existing crew stay connected. Unlock before a disconnected teammate retries. Hosted mode hides room listings, caps connections at 128 and allows eight join attempts per connection per 30 seconds. Keep staging restricted. Short codes and per-connection limits alone cannot prevent unwanted joins to open rooms. Run `python tests/hosted.py` after a build for an isolated local multiplayer check using Playwright and Edge.
+Hosted invitations use the page origin. Use **Lock room** in Crew Link once everyone joins. Existing crew stay connected. Unlock before a disconnected teammate retries. Hosted mode hides room listings, caps connections at 128 and allows eight join attempts per connection per 30 seconds. Share invitations with trusted players and lock the room after joining. Short codes and per-connection limits alone cannot prevent unwanted joins to open rooms. Run `python tests/hosted.py` after a build for an isolated local multiplayer check using Playwright and Edge.
 
 ## Play together over trusted Wi-Fi
 
-After dependency installation run `npm run build` then `npm run lan`. Keep that process running for the game on port 4173 and the room relay on 5174. Open [the lobby](http://localhost:4173/) on the host computer.
+On Windows double-click `Start Local Game.bat` to build and open the game or reuse the running server. For manual startup after dependency installation run `npm run build` then `npm run lan`. Keep that process running for the game on port 4173 and the room relay on 5174. Open [the lobby](http://localhost:4173/) on the host computer.
 
-1. Choose **Crew link → Host crew in a new tab**. Fly in the new tab and keep it open. Closing the launcher is fine.
+1. Choose **Multiplayer → Host a room**. Keep this tab open.
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
-3. Choose **Gunner** or **Operations** and watch the pilot's screen. The phone receives instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
+3. Choose **Gunner** or **Operations** to see the aircraft camera, instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
 ### Fly a separate aircraft
 

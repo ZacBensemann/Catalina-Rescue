@@ -16,6 +16,17 @@
 
 ## 2026-12-17
 
+### Codex · `e78888b` · Independent live crew stations
+
+- Host in the current tab. Join another pilot on the lead or a wing aircraft, change camera and aim independently, or launch a personal aircraft from a phone. Pilots can assign AI independently for vacant seats. See [Game design](GAME_DESIGN.md).
+- Changed server/relay.mjs, src/{main,game/GameEngine,graphics/CrewCamera,net/MultiplayerClient,net/MultiplayerProtocol,ui/CrewLink,ui/FlightSettings}.ts, src/ui/crew-link.css, tests/{crewlink,lan,mixedcrew}.py and tests/room.mjs.
+- Production build passed with existing bundle warning. 75 Node tests passed. Edge passed hosted.py, lan.py, controls.py and mixedcrew.py against Fly. The landscape capture confirmed the full view and fire button fit. Hardware pairing and sustained mobile video performance remain unverified.
+
+### Codex · `4b0846d` · Fly.io and Windows launcher
+
+- Deployed the Docker build at https://mayday-pacific.fly.dev/ on one idle-stopping Singapore Machine. Fly rejected Sydney placement. The Windows launcher reuses the running local game. See [Game design](GAME_DESIGN.md).
+- Changed fly.toml, Start Local Game.bat, server/lan.mjs and tests/mixedcrew.py. Both launcher paths, production build, 74 Node tests, Fly health and four-browser HTTPS/WSS passed. The crossing fixture now sweeps a range of network delays.
+
 ### Codex · `be0bd1a` · Shared dogfight threats
 
 - Live human wingmen now compete with escorts for enemy attention even with zero AI companions. The host sends individual hit events tied to the current sortie. Damaged wingmen trail smoke. See [Game design](GAME_DESIGN.md).
