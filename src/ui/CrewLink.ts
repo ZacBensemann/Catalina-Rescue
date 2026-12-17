@@ -1,3 +1,5 @@
+import {FlightScores} from '../game/FlightScores';
+import {dogfightTitle,renderStandings} from './FlightResults';
 import {standardPad} from '../input/Devices';
 import './crew-link.css';
 import { landmarks } from '../world/landmarks';
@@ -20,6 +22,7 @@ export class CrewLink {
   private invitation = '';
   private aircraft='';
   private lastFrame=0;
+  private resultVisible=false;
   private bumpers=0;
   private station='';
   private aim = { aimX: 0, aimY: 0 };
@@ -84,6 +87,15 @@ export class CrewLink {
             <div class="link-grid" id="link-destinations"></div>
           </section>
           <div id="link-monitor" hidden>
+            <section id="link-result" hidden aria-live="polite">
+              <h2></h2>
+              <p></p>
+              <table class="flight-scores" hidden>
+                <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <div>Waiting for the host to start the next flight</div>
+            </section>
             <div id="link-pad" aria-label="Drag to aim"><img id="link-video" hidden alt="Aircraft camera" draggable="false"><span>Waiting for pilot</span><i></i></div>
           </div>
           <div id="link-gunner" hidden>
@@ -187,7 +199,7 @@ export class CrewLink {
       if(!net.inRoom || !msg.data || !msg.from)return;
       if(msg.kind==='stationFrame'){
         const image=msg.data.image;
-        if(msg.from!==this.pilot() || msg.data.view!==this.field<HTMLSelectElement>('#link-view').value ||
+        if(this.resultVisible || msg.from!==this.pilot() || msg.data.view!==this.field<HTMLSelectElement>('#link-view').value ||
           typeof image!=='string'||!image.startsWith('data:image/jpeg;base64,'))return;
         const video=this.field<HTMLImageElement>('#link-video');
         if(!this.lastFrame && matchMedia('(orientation:landscape) and (max-height:540px)').matches)this.focusView(true);
@@ -204,6 +216,9 @@ export class CrewLink {
         return;
       }
       if(msg.kind!=='instruments' || msg.from!==(net.mySeat==='wingman'?net.room?.hostId:this.pilot()))return;
+      if(net.mySeat==='gunner' || net.mySeat==='ops'){
+        this.setResult(msg.data.result);
+      }
       this.received = performance.now();
       this.field('#link-sortie').textContent = (this.pilot()===net.room?.hostId?'Lead flight · ':'Wing flight · ') + String(msg.data.sortie ?? 'Waiting');
       const navigation=msg.data.navigation===true;
@@ -278,24 +293,47 @@ export class CrewLink {
     this.panel.scrollTop=0;
   }
 
+  private setResult(raw?:unknown){
+    const result=raw as {title?:unknown,points?:unknown,rows?:unknown}|undefined;
+    const show=typeof result?.title==='string' && Number.isFinite(result.points);
+    if(this.resultVisible===show)return;
+    this.resultVisible=show;
+    this.field('#link-result').hidden=!show;
+    this.field('#link-pad').hidden=show;
+    this.field('#link-remote').classList.toggle('debrief',show);
+    this.held.clear();
+    if(show && result){
+      const scores=new FlightScores();
+      scores.sync(result.rows);
+      this.field('#link-result h2').textContent=String(result.title).slice(0,80);
+      this.field('#link-result p').textContent=String(result.points)+' points';
+      renderStandings(this.field('#link-result table'),scores.rows,this.pilot());
+      net.sendRemoteInput({
+        gunner:{...this.aim,fire:false,altFire:false},
+        ops:{interact:false,repair:false,flare:false}
+      });
+    }
+    this.requestView(true);
+  }
+
   private requestView(reset=false){
     if(this.restoring)return;
     const role=net.mySeat;
     const pilot=this.pilot();
     const active=!!pilot && (role==='gunner'||role==='ops');
     const view=this.field<HTMLSelectElement>('#link-view');
-    view.hidden=!active;
+    view.hidden=!active || this.resultVisible;
     this.field('#link-tools').hidden=!active;
     this.field('#link-swap').hidden=!active;
     this.field('#link-mouse').hidden=!active;
     this.field('#link-mouse').textContent=role==='gunner'?'Mouse to aim · Hold left click to fire':'Hold Assist for hoist or defusal';
     if(!active)this.focusView(false);
-    const live=active && view.value!=='off';
-    this.field('#link-monitor').hidden=!active || (!live && role==='ops');
+    const live=active && !this.resultVisible && view.value!=='off';
+    this.field('#link-monitor').hidden=!active || (!this.resultVisible && !live && role==='ops');
     this.field('#link-pad i').hidden=role!=='gunner';
     this.field('#link-pad span').textContent=live?'Waiting for live view':'Drag to aim';
     if(reset || !live || performance.now()-this.lastFrame>2200)this.field('#link-video').hidden=true;
-    if(active)net.sendGameEvent('stationView',{view:view.value,feedback:true},pilot);
+    if(active)net.sendGameEvent('stationView',{view:live?view.value:'off',feedback:true},pilot);
   }
 
   private async invite(code: string) {
@@ -422,6 +460,7 @@ export class CrewLink {
     if (!room) {
       this.invitation = '';
       this.station='';
+      this.setResult();
       this.focusView(false);
       this.field('#link-sortie').textContent = '';
       this.field('#link-navigation').hidden = true;
@@ -458,6 +497,7 @@ export class CrewLink {
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
       this.station=station;
+      this.setResult();
       this.held.clear();
       this.lastFrame=0;
       this.aircraft=this.pilot()??room.hostId;
@@ -547,7 +587,7 @@ export class CrewLink {
   }
 
   private stream() {
-    if (this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
+    if (this.resultVisible || this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
     const pad=this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
     const bumpers=pad ? (pad.buttons[4]?.pressed?1:0)|(pad.buttons[5]?.pressed?2:0) : 0;
@@ -604,9 +644,11 @@ export class CrewLink {
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
+    const result=snap.sortie==='dogfight' && snap.missionState!=='playing'
+      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
-        net.sendGameEvent('instruments',{flight,goal,sortie,navigation:!!snap.airfield},p.id);
+        net.sendGameEvent('instruments',{flight,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);
     }
   }
 }

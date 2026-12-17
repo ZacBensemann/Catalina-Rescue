@@ -1156,14 +1156,14 @@ select {
   font:700 14px/1.5 system-ui;box-shadow:0 8px 40px #01192455
 }
 
-.end-card:has(#flight-scores:not([hidden])) {
+.end-card:has(.flight-scores:not([hidden])) {
   max-height: 92%;
   max-width: min(94%, 480px);
   overflow: auto;
   pointer-events: auto;
   touch-action: pan-y;
 }
-#flight-scores {
+.flight-scores {
   width: 100%;
   margin: 0 0 18px;
   border-collapse: collapse;
@@ -1171,11 +1171,11 @@ select {
   font-variant-numeric: tabular-nums;
   color: #d7edf8;
 }
-#flight-scores :is(th,td) { padding: 7px; border-bottom: 1px solid #92caea36; text-align: right }
-#flight-scores :is(th,td):first-child { text-align: left; overflow-wrap: anywhere }
-#flight-scores th { text-transform: uppercase; letter-spacing: .08em; color: #96b6cb; font-size: 11px }
-#flight-scores .own { color: #ffda84; background: #ffce5410 }
+.flight-scores :is(th,td) { padding: 7px; border-bottom: 1px solid #92caea36; text-align: right }
+.flight-scores :is(th,td):first-child { text-align: left; overflow-wrap: anywhere }
+.flight-scores th { text-transform: uppercase; letter-spacing: .08em; color: #96b6cb; font-size: 11px }
+.flight-scores .own { color: #ffda84; background: #ffce5410 }
 @media(max-width:480px), (max-height:440px) {
-  .end-card:has(#flight-scores:not([hidden])) { padding: 14px }
+  .end-card:has(.flight-scores:not([hidden])) { padding: 14px }
   .end-card .end-buttons { flex-wrap: wrap }
 }

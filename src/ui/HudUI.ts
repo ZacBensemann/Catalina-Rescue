@@ -1,3 +1,4 @@
+import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 
 function normalizeAngleDelta(deg: number): number {
@@ -203,7 +204,7 @@ export class HudUI {
         <div class="end-card">
           <h2 id="end-title">MISSION COMPLETE</h2>
           <p id="end-summary"></p>
-          <table id="flight-scores" hidden>
+          <table id="flight-scores" class="flight-scores" hidden>
             <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
             <tbody></tbody>
           </table>
@@ -457,27 +458,17 @@ export class HudUI {
       table.hidden=!snap.standings?.rows.length;
       if(snap.standings && endModal.dataset.scored!=='yes'){
         endModal.dataset.scored='yes';
-        const body=table.querySelector('tbody')!;
-        body.replaceChildren();
-        for(const row of snap.standings.rows){
-          const tr=body.insertRow();
-          const own=row.id===snap.standings.pilot;
-          tr.classList.toggle('own',own);
-          tr.insertCell().textContent=row.name+(own?' · You':'');
-          tr.insertCell().textContent=String(row.kills);
-          tr.insertCell().textContent=String(row.assists);
-        }
+        renderStandings(table,snap.standings.rows,snap.standings.pilot);
       }
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      q('#end-title').textContent=dogfightTitle(snap);
       if(snap.duel?.result){
         const result=snap.duel.result;
-        q('#end-title').textContent=result==='draw'?'DUEL DRAW':result==='forfeit'?'DUEL WON':'DUEL INTERRUPTED';
         q('#end-summary').textContent=result==='draw'?'Both aircraft lost in the collision · 0 points':
           result==='forfeit'?'Opponent left · 1000 points · Invite a wingman for a rematch':
           'Pilot connection lost · Round cancelled · Return to the lobby to reconnect';
         return;
       }
-      q('#end-title').textContent = snap.duel ? (snap.missionState==='victory'?'DUEL WON':'DUEL LOST') : snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
       q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {
       delete endModal.dataset.scored;

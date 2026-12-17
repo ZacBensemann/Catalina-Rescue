@@ -31,7 +31,7 @@ with sync_playwright() as driver:
     expect(extra.locator('#link-status')).to_contain_text('Both duel pilots')
     extra.click('[data-station=ops]')
     expect(extra.locator('#link-ops')).to_be_visible()
-    extra.close()
+    extra.select_option('#link-view','off')
     # Only adjust the test wing's outgoing position. Use normal controls and
     # real projectile travel, authoritative damage, snapshot and victory paths.
     wing.evaluate("""()=>{
@@ -69,16 +69,24 @@ with sync_playwright() as driver:
     host.keyboard.up('Space')
     expect(wing.locator('#end-title')).to_have_text('DUEL LOST')
     expect(wing.locator('#btn-end-restart')).to_be_hidden()
+    expect(extra.locator('#link-result h2')).to_have_text('DUEL WON')
+    expect(extra.locator('#link-result p')).to_have_text('1000 points')
+    expect(extra.locator('#link-result table')).to_be_hidden()
     host.click('#btn-end-restart')
     for page in (host,wing):
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         expect(page.locator('#hud-mission-pill')).to_contain_text('100%')
+    expect(extra.locator('#link-result')).to_be_hidden()
     wing.evaluate('window.reverse=true')
     wing.bring_to_front()
     wing.keyboard.down('Space')
     expect(wing.locator('#end-title')).to_have_text('DUEL WON')
     wing.keyboard.up('Space')
     expect(host.locator('#end-title')).to_have_text('DUEL LOST')
+    expect(extra.locator('#link-result h2')).to_have_text('DUEL LOST')
+    expect(extra.locator('#link-result p')).to_have_text('0 points')
+    extra.close()
+    print('Operations station received both duel results and scores')
     host.bring_to_front()
     host.click('#btn-end-restart')
     expect(wing.locator('#hud-end-modal')).to_be_hidden()

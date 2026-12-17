@@ -1,0 +1,23 @@
+import type {FlightScore} from '../game/FlightScores';
+import type {HudSnapshot} from '../types';
+
+export function dogfightTitle(snap:HudSnapshot){
+  if(!snap.duel)return snap.missionState==='victory'?'MISSION ACCOMPLISHED!':snap.impactReason || 'AIRCRAFT LOST';
+  if(snap.duel.result==='draw')return 'DUEL DRAW';
+  if(snap.duel.result==='cancelled')return 'DUEL INTERRUPTED';
+  return snap.missionState==='victory'?'DUEL WON':'DUEL LOST';
+}
+
+export function renderStandings(table:HTMLElement,rows:FlightScore[],pilot?:string|null){
+  table.hidden=!rows.length;
+  const body=table.querySelector('tbody')!;
+  body.replaceChildren();
+  for(const row of rows){
+    const tr=body.insertRow();
+    const own=row.id===pilot;
+    tr.classList.toggle('own',own);
+    tr.insertCell().textContent=row.name+(own?' · You':'');
+    tr.insertCell().textContent=String(row.kills);
+    tr.insertCell().textContent=String(row.assists);
+  }
+}

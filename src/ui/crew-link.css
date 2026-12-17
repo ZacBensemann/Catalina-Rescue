@@ -159,3 +159,20 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link.viewing #link-instruments { font-size:10px; }
   #crew-link.viewing #link-ops { grid-template-columns:1fr 1fr; }
 }
+
+#crew-link #link-remote.debrief :is(#link-mouse,#link-controller,#link-gunner,#link-ops,#link-objective) { display:none }
+#link-result {
+  padding:clamp(10px,2vw,24px);
+  max-height:70dvh;
+  overflow:auto;
+  touch-action:pan-y;
+  background:linear-gradient(155deg,#15384c,#061826);
+  border:1px solid #567c92;
+  border-radius:12px;
+  text-align:center;
+  color:#b5d2e2;
+}
+#link-result h2 { color:#ffda84; font-size:clamp(16px,3vw,26px); margin:0 }
+#link-result p { margin:4px 0 10px }
+#link-result .flight-scores { margin-bottom:10px }
+#link-result > div { font-size:12px }
