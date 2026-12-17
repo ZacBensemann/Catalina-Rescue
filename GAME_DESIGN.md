@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Fullscreen crew stations and unobstructed gunner sight~~ *(Implemented 2026-12-18 by Codex — `dbe7172`: Aim on hover, hold left click to fire and change seats in flight. Hide the own-aircraft model for station renders only. Share one encode for matching cameras and discard slow encodes.)*
+
 - [x] ~~Competitive two-aircraft duel~~ *(Implemented 2026-12-17 by Codex — `7ec3969`: Opposing starts, matching Catalina loadouts and 100 hull per aircraft. The host resolves swept hits and both pilots see opposing results and a fresh rematch.)*
 
 - [x] ~~Share gunfire across formation aircraft~~ *(Implemented 2026-12-17 by Codex — `fb492de`: The lead simulates incoming wingman rounds, then relays shots to other pilots. Local muzzle flashes remain immediate. Visual replicas cannot deal damage twice.)*

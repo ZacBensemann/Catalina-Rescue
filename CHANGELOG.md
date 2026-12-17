@@ -14,6 +14,14 @@
 
 ---
 
+## 2026-12-18
+
+### Codex · `dbe7172` · Fullscreen crew stations
+
+- Added fullscreen and viewport fallback, desktop mouse fire, G/O transfers and a clear camera sightline. The scheduler targets a 65 ms interval, shares matching views and drops encodes over 250 ms. See [Game design](GAME_DESIGN.md).
+- Changed src/game/GameEngine.ts, src/graphics/CrewCamera.ts, src/ui/{CrewLink.ts,crew-link.css}, tests/{hosted,stations}.py.
+- 85 Node tests and production build passed with the known chunk warning. Edge hosted.py passed fullscreen and three compact layouts, both duel results and four-browser co-op. Reviewed screenshots/desktop-gunner.jpg before and after fixing turret clipping. Real network latency remains unmeasured. Local only.
+
 ## 2026-12-17
 
 ### Codex · `7ec3969` · Two-pilot duels

@@ -85,7 +85,8 @@
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
 - [x] ~~Competitive two-pilot hull damage, win/loss and individual round scoring alongside cooperative dogfights~~ *(Completed 2026-12-17 by Codex — `7ec3969`)*
 - [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous losses, pilot disconnects and high latency.
-- [ ] Add fullscreen crew controls with mouse aiming, direct role changes and lower camera latency.
+- [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
+- [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.
 - [ ] Unify flight controls across missions, disable rescue gunfire when unnecessary and give Spitfire pilots manual gear control independent of stalls.
 - [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*

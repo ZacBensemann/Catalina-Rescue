@@ -1,12 +1,14 @@
 # Quick Agent Handoff — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
-**Last Updated:** 2026-12-17 · **Last Agent:** Neon · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-18 · **Last Agent:** Neon · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 > **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), tick off any shipped visual/audio/feel/physics/performance prompts in [`GAME_DESIGN.md`](./GAME_DESIGN.md), and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md).
 
 ---
 
 ## 1. Current State (Verified Green)
+
+Local station controls `dbe7172` add F for fullscreen and G/O for available seat changes. Run tests/stations.py against the LAN launcher or tests/hosted.py in isolation. Physical phone latency is unverified.
 
 Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Local duel mode `7ec3969` supports two pilots plus crew. Run tests/hosted.py after the build. Larger team and free-for-all modes remain open.
 
