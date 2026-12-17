@@ -1,3 +1,4 @@
+import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
@@ -283,7 +284,7 @@ export class HudUI {
     }
     if (snap.sortie === 'circuit') {
       const gate = snap.gate;
-      missionPill.textContent = 'LAGOON CIRCUIT  /  ' + snap.missionTime.toFixed(1) + ' s';
+      missionPill.textContent = courses[snap.pacificMap??'lagoon'].name.toUpperCase()+'  /  ' + snap.missionTime.toFixed(1) + ' s';
       if (gate && !snap.isStalling) {
         const angle = (gate.bearing - snap.headingDeg + 540) % 360 - 180;
         const turn = Math.abs(angle)<6 ? 'AHEAD' : (angle<0?'LEFT ':'RIGHT ') + Math.round(Math.abs(angle)) + ' deg';
@@ -316,7 +317,7 @@ export class HudUI {
         this.runResult = seconds.toFixed(1) + ' s';
         try {
           const region=snap.pacificMap && snap.pacificMap!=='lagoon' ? '.'+snap.pacificMap : '';
-          const key = snap.rescueRun ? 'mayday.orangeSmoke.best'+region : 'mayday.circuit.best';
+          const key = snap.rescueRun ? 'mayday.orangeSmoke.best'+region : 'mayday.circuit.best'+region;
           const best = Number(localStorage.getItem(key)) || Infinity;
           if (seconds < best) {
             localStorage.setItem(key, String(seconds));

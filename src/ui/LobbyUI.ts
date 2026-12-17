@@ -1,3 +1,4 @@
+import {courses,start} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import { ControlRemapper } from './ControlRemapper';
@@ -427,6 +428,7 @@ export class LobbyUI {
     const picker=maps.querySelector('select')!;
     for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
     picker.value=this.map;
+    let sortie: MissionConfig['sortie'];
     const preview=()=>{
       this.map=readPacificMap(picker.value);
       const region=pacificMaps[this.map];
@@ -439,6 +441,18 @@ export class LobbyUI {
         marker.setAttribute('cy',String(island.z));
         marker.setAttribute('r',String(island.r));
         chart.append(marker);
+      }
+      chart.setAttribute('viewBox',sortie==='circuit'?'-1390 -1550 2700 2700':'-1100 -1370 2200 2200');
+      if(sortie==='circuit'){
+        const course=courses[this.map];
+        title.textContent='04  /  '+course.name;
+        maps.querySelector('#map-brief')!.textContent=course.points.length+' gates · '+region.description;
+        const path=document.createElementNS(chart.namespaceURI,'polyline');
+        path.setAttribute('points',[[start.x,start.y,start.z],...course.points].map(([x,,z])=>x+','+z).join(' '));
+        path.setAttribute('fill','none');
+        path.setAttribute('stroke','#ffcd61');
+        path.setAttribute('stroke-width','68');
+        chart.append(path);
       }
     };
     picker.onchange=preview;
@@ -453,12 +467,11 @@ export class LobbyUI {
       escort.disabled=duel;
       briefing.textContent=duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
-    let sortie: MissionConfig['sortie'];
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     choices.forEach(button => button.onclick = () => {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
-      maps.hidden=mode==='tasman'||mode==='circuit';
+      maps.hidden=mode==='tasman';
       this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
@@ -467,10 +480,11 @@ export class LobbyUI {
         : mode === 'dogfight'
         ? ['02  /  Island Fury', 'Choose your opposition over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear the skies to win.', 'Fly dogfight']
         : mode === 'circuit'
-        ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Full manual flight controls (press B or Btn 5 for optional assist).', 'Race the circuit']
+        ? ['04  /  Lagoon Circuit', 'Fly through gold, then follow the pale ring. Aim for the centre for extra points. For assisted turns, press B, use half flaps and slow to about 82 kt.', 'Race the circuit']
         : mode === 'tasman'
         ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
+      preview();
       if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {

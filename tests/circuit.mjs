@@ -28,3 +28,36 @@ for(let i=0;i<60*110;i++){
 }
 assert.equal(race.index,10);
 });
+
+import {pacificMaps} from '../src/world/PacificMaps.ts';
+for(const region of ['spires','coral']){
+  for(const hz of [20,60]){
+    test(region+' circuit clears the islands at '+hz+' Hz',()=>{
+      const race=new LagoonCircuit(region),f=new FlightDynamics(start);
+      const weather=new WeatherSystem('golden_clear'),up=new Vector3(0,1,0);
+      const stats=computeAircraftStats({airframe:'rescue'});
+      const islands=pacificMaps[region].islands.map(d=>({x:d.x,z:d.z,radius:d.r,peakHeight:d.h}));
+      // Use the actual clean launch, then slow to about 82 kt before turning.
+      f.velocity.setLength(72);
+      f.throttle=.86;
+      let reduced=false;
+      for(let i=0;i<hz*125;i++){
+        const g=race.guidance(f.position);
+        if(!g)break;
+        const t=i/hz,dt=1/hz;
+        const delta=(g.bearing-f.telemetry.headingDeg+540)%360-180;
+        if(f.velocity.length()<42)reduced=true;
+        const roll=Math.max(-1,Math.min(1,delta/18));
+        const input=f.assistApproach({pitch:0,roll,useAbsoluteThrottle:true,throttle:reduced ? .505 : 0,yaw:0,flaps:0.5,trimPitch:0,throttleDelta:0},76);
+        f.step(dt,input,stats,weather.update(dt,t),weather.getWindAt(f.position,t,islands),0,up,-10);
+        race.advance(f.position);
+        assert.ok(f.position.y>50 && f.position.y<120);
+        for(const island of islands){
+          const distance=Math.hypot(island.x-f.position.x,island.z-f.position.z);
+          assert.ok(distance>island.radius+16,'gate '+g.number+' island '+island.x+' clearance '+(distance-island.radius));
+        }
+      }
+      assert.equal(race.index,race.gates.length);
+    });
+  }
+}

@@ -1,3 +1,4 @@
+import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import type { HudSnapshot, IslandInfo } from '../types';
 import { landmarks, runwayPosition } from '../world/Tasman';
@@ -140,6 +141,21 @@ export class FlightMap {
     c.strokeStyle='#e8f9ff1c';
     for(let x=X(0)%spacing; x<w; x+=spacing) line(x,0,x,h);
     for(let y=Y(0)%spacing; y<h; y+=spacing) line(0,y,w,y);
+    if(snap.gate){
+      const points=courses[snap.pacificMap??'lagoon'].points;
+      const active=snap.gate.number-1;
+      c.lineWidth=1.6;
+      c.strokeStyle='#ffda87d9';
+      c.setLineDash([4,3]);
+      c.beginPath();
+      c.moveTo(w/2,h/2);
+      for(let i=active;i<points.length;i++)c.lineTo(X(points[i][0]),Y(points[i][2]));
+      c.stroke();
+      c.setLineDash([]);
+      for(let i=active+1;i<points.length;i++){
+        dot(X(points[i][0]),Y(points[i][2]),this.expanded?3:1.8,'#b2fff4');
+      }
+    }
     const last = this.track.at(-1);
     if(!last || this.time-last.t>.55) {
       this.track.push({x:snap.shipX,z:snap.shipZ,t:this.time});

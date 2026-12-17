@@ -402,7 +402,7 @@ export class GameEngine {
     } else if (config.sortie) {
       // All airborne Pacific sorties enter with the same clean energy state.
       if (config.sortie === 'circuit') {
-        this.circuit = new LagoonCircuit();
+        this.circuit = new LagoonCircuit(config.pacificMap);
         this.scene.add(this.circuit.group);
       }
       this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' || config.duel ? 320 : 155, 130));

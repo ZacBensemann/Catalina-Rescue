@@ -657,7 +657,7 @@ export class CrewLink {
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
     const mode = snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
-      : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Lagoon Circuit'
+      : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const sortie=snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;

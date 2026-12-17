@@ -1,21 +1,32 @@
+import type {PacificMap} from '../world/PacificMaps';
 import * as THREE from 'three';
 
 export const start = new THREE.Vector3(-10, 76, 145);
-const route = [
-  [-10,76,-92], [-28,84,-340], [-138,98,-540], [-360,95,-642],
-  [-589,90,-591], [-753,80,-395], [-755,69,-140], [-593,66,47],
-  [-361,74,111], [-139,85,48],
-].map(([x,y,z]) => new THREE.Vector3(x,y,z));
+export const courses:Record<PacificMap,{name:string,points:number[][]}>={
+  lagoon:{name:'Lagoon Circuit',points:[
+    [-10,76,-92], [-28,84,-340], [-138,98,-540], [-360,95,-642],
+    [-589,90,-591], [-753,80,-395], [-755,69,-140], [-593,66,47],
+    [-361,74,111], [-139,85,48],
+  ]},
+  spires:{name:'Needle Pass',points:[
+    [-10,76,-105],[0,84,-393],[114,96,-658],[351,103,-775],
+    [649,95,-768],[912,83,-638],[1032,72,-396],[962,66,-144],
+    [737,68,-63],[523,83,-188],[296,90,-353],[30,79,-358],
+  ]},
+  coral:{name:'Reef Run',points:[
+    [-10,76,-115],[-51,70,-417],[-186,66,-653],[-352,65,-917],
+    [-648,69,-1116],[-963,84,-1067],[-1162,93,-801],[-1223,87,-412],
+    [-1145,75,22],[-1008,66,398],[-799,67,709],[-506,75,800],
+    [-297,86,626],[-191,89,408],
+  ]},
+};
 const radius = 54;
 
 // A crossing counts only in the direction of travel. Evaluate the intersection
 // with the gate plane so a frame that skips over the hoop still registers.
 export class LagoonCircuit {
   readonly group = new THREE.Group();
-  readonly gates = route.map((center,i) => ({
-    center,
-    normal: (route[i+1] ?? center).clone().sub(route[i-1] ?? start).normalize(),
-  }));
+  readonly gates:{center:THREE.Vector3,normal:THREE.Vector3}[];
   index = 0;
   private previous = start.clone();
   private offset = new THREE.Vector3();
@@ -24,7 +35,12 @@ export class LagoonCircuit {
   private flags = new THREE.MeshBasicMaterial({color:0xfff9d8});
   private hoops: THREE.Group[] = [];
 
-  constructor() {
+  constructor(region:PacificMap='lagoon') {
+    const route=courses[region].points.map(([x,y,z])=>new THREE.Vector3(x,y,z));
+    this.gates=route.map((center,i)=>({
+      center,
+      normal:(route[i+1]??center).clone().sub(route[i-1]??start).normalize(),
+    }));
     const ring = new THREE.TorusGeometry(radius, 0.78, 6, 96);
     const stripe = new THREE.TorusGeometry(radius, 1, 6, 5, Math.PI / 20);
     for (const {center,normal} of this.gates) {
