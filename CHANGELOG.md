@@ -28,6 +28,11 @@
 - **Files:** `src/input/ControllerDrivers.ts`, `src/input/Devices.ts`, `src/input/InputManager.ts`, `src/ui/LobbyUI.ts`, `src/types.ts`, `tests/controllers.mjs`, `package.json`, `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
 - **Verification:** `npm test` (79/79 passing), `npm run build` (`tsc && vite build`, 0 errors).
 
+### Codex · `6edfc76` · Crew reconnect
+
+- Restored aircraft, role and view on manual retry in src/ui/CrewLink.ts. See [Game design](GAME_DESIGN.md). Extended tests/mixedcrew.py with a wingman operations reconnect.
+- Production build passed with existing chunk warning. 79 tests passed including four concurrent controller tests. Four local Edge sessions passed tests/hosted.py. No deployment.
+
 ### Codex · `e78888b` · Independent live crew stations
 
 - Host in the current tab. Join another pilot on the lead or a wing aircraft, change camera and aim independently, or launch a personal aircraft from a phone. Pilots can assign AI independently for vacant seats. See [Game design](GAME_DESIGN.md).

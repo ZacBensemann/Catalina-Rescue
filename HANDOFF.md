@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
+
 Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment `4b0846d` runs at https://mayday-pacific.fly.dev/ in Singapore. Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. Deploy only on explicit request and keep a single Machine.
 
 Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built LAN server and check screenshots/bars-open.jpg and screenshots/bars-portrait.jpg.

@@ -72,6 +72,7 @@
 - [x] ~~Synchronize host pause and show an explicit waiting state on mismatched sorties. Add touch resume.~~ *(Completed 2026-12-17 by Codex — `5c71910`)*
 - [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
+- [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*
 - [x] ~~Single-port game and relay with same-origin crew invitations~~ *(Completed 2026-12-17 by Codex — `29bc77d`)*
