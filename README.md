@@ -30,6 +30,10 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
 3. Choose **Gunner** or **Operations** to see the aircraft camera, instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
+### Co-op dogfight scores
+
+The flight guide shows your aircraft's kills and assists. Your pilot and gunner share credit under the pilot's name. The finishing hit earns a kill, and every other aircraft that damaged that fighter earns one assist. AI escorts share one row. All pilots see the standings when the round ends. The host starts the next round with fresh totals.
+
 ### Duel another pilot locally
 
 Host a room with exactly one other player in the Wingman seat. Either aircraft can carry a gunner and operations crew. Once all players are ready, choose **Dogfight → Rules → Duel**. Choose zero to six optional hostile AI fighters. The two Catalinas start facing each other with identical equipment. Repairs and friendly AI escorts are disabled. The red marker shows the opposing pilot. The first aircraft lost ends the round, the winner earns 1,000 points and the host can start a rematch. A collision that destroys both aircraft ends in a draw. A wingman who leaves forfeits the round. Another player can take the seat and ready up for a rematch. If the host disconnects, the round is cancelled. Choose **Co-op** to fly together again.

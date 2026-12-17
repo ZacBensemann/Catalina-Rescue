@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Show co-op combat contributions without obscuring the flight view~~ *(Implemented 2026-12-18 by Codex — `5b9ddee`: Live aircraft kills and assists in the flight guide. At round end, highlight your aircraft in a shared standings table, with AI escort results listed separately.)*
+
 - [x] ~~Give duel pilots consistent collision and departure results~~ *(Implemented 2026-12-18 by Codex — `a635d95`: Both aircraft take 20 damage together on contact. A double loss draws. The wingman forfeits on departure, while losing the host cancels the round.)*
 
 - [x] ~~Adapt crew camera delivery to slow viewers~~ *(Implemented 2026-12-18 by Codex — `f3c4a9d`: Limit outstanding images, reduce resolution and cadence after delayed display feedback and restore detail after sustained recovery. Skip congested captures before rendering.)*

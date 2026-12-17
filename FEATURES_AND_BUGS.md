@@ -85,6 +85,8 @@
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
 - [x] ~~Competitive two-pilot hull damage, win/loss and individual round scoring alongside cooperative dogfights~~ *(Completed 2026-12-17 by Codex — `7ec3969`)*
 - [x] ~~Resolve simultaneous collision losses as draws and handle disconnected duel pilots and replacements.~~ *(Completed 2026-12-18 by Codex — `a635d95`)*
+- [x] ~~Cooperative dogfight kills, assists and shared aircraft standings.~~ *(Completed 2026-12-18 by Codex — `5b9ddee`)*
+- [ ] Preserve credit across pilot reconnections and show final standings on crew station screens.
 - [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous projectile hits and high latency.
 - [ ] Verify collision draws in two live browsers with network jitter. The current automated collision draw test exercises the referee directly.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*

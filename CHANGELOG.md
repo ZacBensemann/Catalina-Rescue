@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `5b9ddee` · Co-op dogfight standings
+
+- The host credits the aircraft that finishes a fighter and gives one assist to each other contributing aircraft. Crew share their pilot's row, AI escorts share a separate row and pilots see the totals on the HUD and results screen. Only the host starts rematches. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/entities/MissionEntities.ts`, `src/game/{FlightScores,Escorts,Formation,GameEngine}.ts`, `src/{style.css,types.ts}`, `src/ui/HudUI.ts` and `tests/{conditions.mjs,hosted.py,standings.py}`.
+- Passed 94/94 tests and build (large bundle warning). The isolated Edge suite used a controlled close-range wing pose and aim with normal firing, hit detection, scoreboard replication and rematch reset. Local only.
+
 ### Codex · `a635d95` · Duel outcomes and replacement pilots
 
 - A shared collision can now destroy both aircraft and end in a draw. A departing wingman forfeits without fabricated damage. A replacement can ready up without the old round forcing them out. Loss of the referee cancels the guest round. See [Game Feel](GAME_DESIGN.md#game-feel).
