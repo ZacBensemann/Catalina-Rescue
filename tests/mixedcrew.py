@@ -87,7 +87,20 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#link-video').naturalWidth===512 && !document.querySelector('#link-video').hidden",timeout=25000)
     live(gunner)
     live(remote)
-    gunner.select_option('#link-view','rear')
+    gunner.bring_to_front()
+    gunner.evaluate("""()=>{
+        window.pad={connected:true,mapping:'standard',id:'Xbox Wireless Controller',index:0,
+          axes:[.8,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+        Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+        pad.buttons[5].pressed=true;
+    }""")
+    expect(gunner.locator('#link-view')).to_have_value('rear')
+    gunner.wait_for_function("parseFloat(document.querySelector('#link-pad i').style.left)>60")
+    gunner.evaluate("pad.buttons[5].pressed=false;pad.axes[0]=0;pad.buttons[10].pressed=true")
+    gunner.wait_for_function("document.querySelector('#link-pad i').style.left==='50%'")
+    gunner.evaluate("pad.buttons[10].pressed=false")
+    expect(gunner.locator('#link-view')).to_have_value('rear')
+    print('Xbox bumper switches once per press and stick click centres the reticle')
     live(gunner)
     gunner.screenshot(path='screenshots/crew-tail.jpg')
     for selector in ['#link-pad','[data-action=fire]','#link-view','#link-focus']:

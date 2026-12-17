@@ -121,3 +121,5 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 @media (orientation:landscape) and (max-height:355px) {
   #crew-link.viewing #link-objective { display:none; }
 }
+
+#crew-link.viewing #link-remote #link-controller:not(:empty) { display:block; font-size:11px; color:#ffd694; }

@@ -20,6 +20,7 @@ export class CrewLink {
   private invitation = '';
   private aircraft='';
   private lastFrame=0;
+  private bumpers=0;
   private station='';
   private aim = { aimX: 0, aimY: 0 };
   private held = new Map<number, string>();
@@ -170,7 +171,7 @@ export class CrewLink {
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
         this.requestView();
-        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?'Gamepad · A assist · X repair':net.mySeat==='gunner'?'Gamepad · Left stick aim · RT fire':'';
+        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?'LB/RB view · A assist · X repair':net.mySeat==='gunner'?'LB/RB view · LS aim/click to centre · RT fire':'';
         this.field('#link-latency').textContent = net.rttMs > 0 ? ' / Relay ' + Math.round(net.rttMs) + ' ms' : '';
       }
     }, 1000);
@@ -428,10 +429,27 @@ export class CrewLink {
     if (this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
     const pad=this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
+    const bumpers=pad ? (pad.buttons[4]?.pressed?1:0)|(pad.buttons[5]?.pressed?2:0) : 0;
+    const change=bumpers && !this.bumpers && bumpers!==3;
+    this.bumpers=bumpers;
     if(pad){
+      if(change && (net.mySeat==='gunner' || net.mySeat==='ops')){
+        const view=this.field<HTMLSelectElement>('#link-view');
+        const cameras=['nose','rear','below'];
+        const index=cameras.indexOf(view.value);
+        // Controls only is an explicit data-saving choice. Bumpers never enable video.
+        if(index>=0){
+          view.value=cameras[(index+(bumpers===2?1:2))%3];
+          view.dispatchEvent(new Event('change'));
+          return;
+        }
+      }
       if(net.mySeat==='gunner'){
         const x=pad.axes[0]??0,y=pad.axes[1]??0;
-        if(Math.hypot(x,y)>.12){
+        if(pad.buttons[10]?.pressed){
+          this.aim={aimX:0,aimY:0};
+          this.field('#link-pad i').style.left=this.field('#link-pad i').style.top='50%';
+        }else if(Math.hypot(x,y)>.12){
           const limit=(n:number)=>Math.max(-1,Math.min(1,n));
           this.aim={aimX:limit(this.aim.aimX+x*.052),aimY:limit(this.aim.aimY-y*.052)};
           this.field('#link-pad i').style.left=(this.aim.aimX+1)*50+'%';
