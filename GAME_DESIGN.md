@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Let crew reduce video bandwidth while retaining responsive aiming~~ *(Implemented 2026-12-18 by Codex — `a4c85f2`: Data saver requests 320×180 with up to two outstanding frames. The roster reports camera round trip and frame rate.)*
+
 - [x] ~~Keep co-op pilot credit through a same-tab reconnect~~ *(Implemented 2026-12-18 by Codex — `29a9c41`: Pause a disconnected wingman and offer Reconnect. Restore the original standings row when the pilot returns.)*
 
 - [x] ~~Make duel hits visible and resolve mutual fire fairly~~ *(Implemented 2026-12-18 by Codex — `9b53e99`: Sweep tracers relative to moving aircraft, show pilot-confirmed hits and apply both sides' projectile damage together at the end of each simulation step.)*

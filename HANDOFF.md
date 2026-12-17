@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Crew camera `a4c85f2` adds per-viewer Data saver and roster video statistics. Compare camera round trip and frame rate on physical phones with Data saver on and off.
+
 Duel shot timing `9b53e99` uses two-round burst tolerance and per-step damage. Run `python tests/hosted.py` for confirmed shot counts, jittered collision draws and rematches.
 
 Circuit `d4b643f` now uses all three Pacific maps. Run `node --test tests/circuit.mjs` for full assisted laps and `python tests/maps.py` for browser starts.
@@ -39,7 +41,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **107 / 107 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **108 / 108 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

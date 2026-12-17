@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `a4c85f2` · Crew camera data saver
+
+- Added a saved per-viewer 320×180 option and roster video statistics. Healthy connections retain the 15 fps target. Camera round trip includes the display acknowledgement returning to the pilot. Physical phone latency remains unmeasured. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Updated src/graphics/CrewCamera.ts, src/graphics/FrameWindow.ts, src/ui/CrewLink.ts, src/ui/crew-link.css, tests/room.mjs and tests/stations.py.
+- Passed 108 npm tests, npm run build (large chunk warning) and python tests/hosted.py in Edge. Verified live quality changes, feedback timeout, fullscreen controls and multiplayer gameplay.
+
 ### Codex · `29a9c41` · Co-op pilot reconnection
 
 - A disconnected wingman can choose Reconnect in the same tab and retain aircraft credit. The relay remembers the last 64 departures per room. Private one-use tickets grant no seat or lock privileges. See [Game Feel](GAME_DESIGN.md#game-feel).
