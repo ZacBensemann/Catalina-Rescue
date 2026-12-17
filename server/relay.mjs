@@ -285,6 +285,7 @@ const clients = new Map();
  *   code: string,
  *   mode: 'multi_crew' | 'wingman',
  *   hostId: string,
+ *   locked: boolean,
  *   createdAt: number,
  *   players: Map<string, WsClient>,
  *   seats: { pilot: string | null, gunner: string | null, ops: string | null }
@@ -330,6 +331,7 @@ function serializeRoomState(room) {
     code: room.code,
     mode: room.mode,
     hostId: room.hostId,
+    locked: room.locked,
     maxPlayers: MAX_ROOM_PLAYERS,
     players,
     seats: { ...room.seats },
@@ -339,6 +341,7 @@ function serializeRoomState(room) {
 function getRoomSummaries() {
   const list = [];
   for (const room of rooms.values()) {
+    if (room.locked) continue;
     const host = room.players.get(room.hostId);
     const openSeats = CREW_ROLES.filter((r) => room.seats[r] === null);
     list.push({
@@ -417,7 +420,7 @@ function handleMessage(client, rawText) {
     }
 
     case 'list': {
-      client.sendJson({ t: 'rooms', rooms: getRoomSummaries() });
+      client.sendJson({ t: 'rooms', rooms: client.hosted ? [] : getRoomSummaries() });
       return;
     }
 
@@ -434,6 +437,7 @@ function handleMessage(client, rawText) {
         code,
         mode,
         hostId: client.id,
+        locked: false,
         createdAt: Date.now(),
         players: new Map([[client.id, client]]),
         seats: { pilot: client.id, gunner: null, ops: null },
@@ -445,11 +449,37 @@ function handleMessage(client, rawText) {
       return;
     }
 
+    case 'lock': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || typeof msg.locked !== 'boolean') {
+        sendError(client, 'HOST_ONLY', 'Only the pilot hosting this room can change access.');
+        return;
+      }
+      if (room.locked !== msg.locked) {
+        room.locked = msg.locked;
+        broadcastRoomState(room);
+      }
+      return;
+    }
+
     case 'join': {
+      if (client.hosted) {
+        const now = Date.now();
+        client.joinAttempts = client.joinAttempts.filter(time => now - time < 30000);
+        if (client.joinAttempts.length >= 8) {
+          sendError(client, 'JOIN_LIMIT', 'Too many attempts. Wait 30 seconds before retrying.');
+          return;
+        }
+        client.joinAttempts.push(now);
+      }
       const code = normalizeCode(msg.code);
       const room = rooms.get(code);
       if (!room) {
         sendError(client, 'ROOM_NOT_FOUND', `Room ${code || '????'} does not exist.`);
+        return;
+      }
+      if (room.locked && !room.players.has(client.id)) {
+        sendError(client, 'ROOM_LOCKED', 'Room locked. Ask the pilot to unlock it, then retry.');
         return;
       }
       if (client.roomCode !== code && room.players.size >= MAX_ROOM_PLAYERS) {
@@ -668,6 +698,10 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
+    if (serveGame && clients.size >= 128) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+      return;
+    }
     const upgrade = String(req.headers.upgrade || '').toLowerCase();
     const key = req.headers['sec-websocket-key'];
     if (upgrade !== 'websocket' || typeof key !== 'string' || !key.trim()) {
@@ -686,6 +720,8 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
     );
 
     const client = new WsClient(socket, handleMessage, handleDisconnect);
+    client.hosted = !!serveGame;
+    client.joinAttempts = [];
     clients.set(client.id, client);
 
     if (head && head.length > 0) {

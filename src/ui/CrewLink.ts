@@ -43,10 +43,14 @@ export class CrewLink {
         <p><span id="link-roster"></span> <small id="link-latency"></small></p>
         <p id="link-sortie"></p>
         <div id="link-host-help">
+          <div class="link-grid"><button id="link-back">Choose flight</button><button id="link-lock">Lock room</button></div>
+          <p id="link-locked" hidden>Room locked. Unlock to let new or disconnected players join.</p>
+          <div id="link-invite">
           <p>Keep this tab open. Phones scan below. Other pilots enter the room code on their computer and select Wingman.</p>
           <img hidden id="link-qr" alt="Scan to join the crew">
           <select hidden id="link-address" aria-label="Wi-Fi address"></select>
-          <p id="link-url"></p><button id="link-back">Choose flight</button>
+          <p id="link-url"></p>
+          </div>
         </div>
         <div id="link-remote">
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
@@ -104,6 +108,9 @@ export class CrewLink {
       void this.connect(false);
     };
     this.field('#link-retry').onclick = () => void this.connect(false);
+    this.field('#link-lock').onclick = () => {
+      if (!net.setRoomLocked(!net.room?.locked)) this.status('Could not change room access.');
+    };
     this.field('#link-leave').onclick = () => {
       this.release();
       net.leaveRoom();
@@ -234,6 +241,7 @@ export class CrewLink {
       const seat = this.savedSeat;
       const room = host ? await net.hostRoom('Pilot', 'multi_crew') : await net.joinRoom(this.code, 'Crew');
       if (!room) {
+        this.field('#link-retry').hidden = !this.code;
         if (!net.isConnected) this.status(hostedRelay() ? 'Crew server unavailable. Check your connection and retry.' : 'Relay unavailable. Start the laptop relay on port 5174 and check your Wi-Fi.');
         else if (this.field('#link-status').textContent === 'Connecting…') this.status('Room unavailable. Check the code.');
         return;
@@ -268,6 +276,9 @@ export class CrewLink {
     }
     this.field('#link-room-code').textContent = room.code;
     if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
+    this.field('#link-lock').textContent = room.locked ? 'Unlock room' : 'Lock room';
+    this.field('#link-invite').hidden = room.locked;
+    this.field('#link-locked').hidden = !room.locked;
     this.field('#link-host-help').hidden = !net.isHost;
     this.field('#link-remote').hidden = net.isHost;
     const count = room.players.filter(p => p.seat === 'wingman').length;

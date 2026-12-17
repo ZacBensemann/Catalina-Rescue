@@ -108,6 +108,7 @@ export interface RoomPlayer {
 export interface HostRoomMsg { t: 'host'; v: number; name: string; mode: RoomMode; }
 export interface JoinRoomMsg { t: 'join'; v: number; code: string; name: string; }
 export interface LeaveRoomMsg { t: 'leave'; }
+export interface RoomLockMsg { t: 'lock'; locked: boolean; }
 export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; }
 export interface PingMsg { t: 'ping'; ts: number; }
 export interface ListRoomsMsg { t: 'list'; }
@@ -192,6 +193,7 @@ export interface RoomStateMsg {
   code: string;
   mode: RoomMode;
   hostId: string;
+  locked: boolean;
   maxPlayers: number;
   players: RoomPlayer[];
   seats: Record<CrewRole, string | null>;
@@ -211,7 +213,7 @@ export interface RoomSummary {
 export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
 
 export type ClientToRelayMsg =
-  | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
+  | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
 export type RelayToClientMsg =
@@ -221,7 +223,7 @@ export type RelayToClientMsg =
 export type ProtocolMsg = ClientToRelayMsg | RelayToClientMsg;
 
 const KNOWN_TYPES = new Set([
-  'host', 'join', 'leave', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
+  'host', 'join', 'leave', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
   'welcome', 'room', 'error', 'closed', 'pong', 'rooms',
 ]);
 

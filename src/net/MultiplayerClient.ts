@@ -466,6 +466,10 @@ export class MultiplayerClient {
   }
 
   /** Claim a crew seat, `wingman`, or `none` (spectate). Resolves true once the relay confirms. */
+  setRoomLocked(locked:boolean):boolean {
+    return this.isHost && this.send({t:'lock',locked});
+  }
+
   async claimSeat(role: SeatRole): Promise<boolean> {
     if (!this.inRoom) return false;
     if (this.mySeat === role) return true;
