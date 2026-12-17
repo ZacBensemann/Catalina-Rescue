@@ -16,6 +16,11 @@
 
 ## 2026-12-18
 
+### Codex · `e5f5380` · Fly.io v4
+
+- Deployed the full game and relay to https://mayday-pacific.fly.dev/ on the existing Singapore Machine. Updated HANDOFF.md and FEATURES_AND_BUGS.md.
+- All 108 tests and the production build passed. Fly health passed. Two Edge sessions verified five-digit joining, gunner readiness, free flight and a live 320×180 Data saver feed.
+
 ### Codex · `a4c85f2` · Crew camera data saver
 
 - Added a saved per-viewer 320×180 option and roster video statistics. Healthy connections retain the 15 fps target. Camera round trip includes the display acknowledgement returning to the pilot. Physical phone latency remains unmeasured. See [Game Feel](GAME_DESIGN.md#game-feel).

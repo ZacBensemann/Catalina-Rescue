@@ -96,6 +96,7 @@
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
 - [x] ~~Bound crew camera queues and adapt frame size and rate independently per viewer.~~ *(Completed 2026-12-18 by Codex — `f3c4a9d`)*
 - [x] ~~Add a per-viewer camera data saver with displayed frame rate, resolution and camera round trip.~~ *(Completed 2026-12-18 by Codex — `a4c85f2`)*
+- [x] ~~Deploy the updated multiplayer game and verify public joining and crew video.~~ *(Completed 2026-12-18 by Codex — `e5f5380`, Fly v4)*
 - [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.
 - [x] ~~Give Spitfire pilots manual gear control independent of stalls.~~ *(Completed 2026-12-18 by Codex — `90d40af`)*
 - [x] ~~Give Pacific Free Flight and Dogfight pilots the same firing controls, including touch Fire, and disable unnecessary rescue gunfire.~~ *(Completed 2026-12-18 by Codex — `813d977`)*
