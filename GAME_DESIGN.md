@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Enemy fighters pursue human wingmen~~ *(Implemented 2026-12-17 by Codex — `be0bd1a`: One fighter in each pair can chase a nearby human or AI ally. The lead resolves hits. Wingmen receive hull damage, a flash, camera shake and an audible warning.)*
+
 - [x] ~~Lock a crew without interrupting current players~~ *(Implemented 2026-12-17 by Codex — `0ccb2a4`: The pilot can hide invitations and block new arrivals. Disconnected crew can retry after the pilot unlocks.)*
 
 - [x] ~~Hosted crew invitations and compressed game delivery~~ *(Implemented 2026-12-17 by Codex — `29bc77d`: The phone uses the pilot's site for both the game and crew link. The hosted listener precompresses scripts and terrain and caches hashed assets.)*

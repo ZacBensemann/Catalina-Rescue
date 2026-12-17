@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `be0bd1a` · Shared dogfight threats
+
+- Live human wingmen now compete with escorts for enemy attention even with zero AI companions. The host sends individual hit events tied to the current sortie. Damaged wingmen trail smoke. See [Game design](GAME_DESIGN.md).
+- Changed src/game/{Escorts,Formation,GameEngine}.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- 74 Node tests and production build passed with the existing chunk warning. Unit checks cover targeting, first contact and removal. Four Edge sessions on LAN and hosted loopback passed with injected damage events after restart. The LAN run also verified the damage amount excluded stale events. Enemy tracers still render on the lead only.
+
 ### Codex · `0ccb2a4` · Crew room locks
 
 - Hosts can close and reopen admission while current players keep their seats. Hosted connections cannot list rooms. Added a 128-client ceiling and eight joins per socket per 30 seconds. See [Game design](GAME_DESIGN.md).

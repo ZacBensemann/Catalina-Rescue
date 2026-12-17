@@ -76,5 +76,6 @@
 - [x] ~~Hosted connection cap, per-connection join throttling and host-controlled room locks~~ *(Completed 2026-12-17 by Codex — `0ccb2a4`)*
 - [ ] Test Docker and HTTPS/WSS in private staging. Add limits across reconnects and stronger invitation credentials for public play.
 - [x] ~~Friendly aircraft collision checks in Free Flight and Dogfight~~ *(Completed 2026-12-17 by Codex — `4ebb7f0`)*
-- [ ] Add shared opponent reactions to human wingmen. Current enemies engage the lead and AI escorts.
+- [x] ~~Add shared opponent reactions to human wingmen~~ *(Completed 2026-12-17 by Codex — `be0bd1a`)*
+- [ ] Mirror enemy tracers on wingman screens and verify sustained dogfight feedback under network latency.
 - [ ] Test physical multi-touch, low-power mode and sustained mobile frame times.
