@@ -47,10 +47,14 @@ Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the
 
 ## 3. Recommended Next Pickups (See `FEATURES_AND_BUGS.md`)
 
-1. **Real device QA** — Check QR join and reconnect on phones against `https://mayday-pacific.fly.dev/`, plus live browser verification with Honeycomb Alpha/Bravo/Charlie and Xbox hardware.
-2. **Frame pacing** — Profile sustained performance on the target GPU.
-3. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Mirror enemy tracers on guest screens. Test with `python tests/mixedcrew.py` against `npm run lan`.
-4. **Graphics Leap:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`.
+1. **Destructive Crash Animations, Collision Physics & Post-Crash Fate Banner (Astra Pickup)** — Breakup/wreckage/fire physics for terrain, water, and plane-to-plane collisions, keeping gameplay/camera live for a cinematic beat with a "You have crashed / You have died" fate banner instead of abruptly ending the map.
+2. **Bombing Mechanic & Anti-Defense Strike Mode (Astra Pickup)** — Ballistic bomb-drop / bombsight targeting land-based batteries/defenses and ocean-based gunboats/naval targets.
+3. **Tasman / Motueka Skydive Simulator & High-Fidelity NZ Scenery (Astra Pickup)** — Jump-out Easter egg loosely over Motueka Airport + dedicated fly-to-altitude Skydive mode (first-person exit/freefall VFX + controllable parachute), plus high-fidelity Motueka/Tasman Bay scenery (with future NZ drop zones: Lake Taupō, Wānaka / Queenstown).
+4. **Aerial Capture the Flag / Plane Tag & Tasman Dogfights (Astra Pickup)** — Plane-tag / CTF mode and multiplayer dogfighting on the Tasman map as well as the Pacific.
+5. **Real device QA** — Check QR join and reconnect on phones against `https://mayday-pacific.fly.dev/`, plus live browser verification with Honeycomb Alpha/Bravo/Charlie and Xbox hardware.
+6. **Frame pacing** — Profile sustained performance on the target GPU.
+7. **Formation follow-up** — Shared pause shipped in `5c71910`. Shared weather shipped in `44a7135`. Shared restart and late-join placement shipped in `3ad4339`. Verify prolonged suspension and reconnects. AI escort damage shipped in `372a765`. Friendly contacts shipped in `4ebb7f0`. Human wingman targeting shipped in `be0bd1a`. Mirror enemy tracers on guest screens. Test with `python tests/mixedcrew.py` against `npm run lan`.
+8. **Graphics Leap:** WebGPU renderer + 4K HDRI + `.glb` pipeline + `SMAA`/`N8AO`.
 
 ---
 

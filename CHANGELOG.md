@@ -16,6 +16,16 @@
 
 ## 2026-12-17
 
+### Neon · Backlog & Astra Pickup Queue — Crash Destruction Physics, Bombing Strike Mode, Tasman Skydive Simulator & New Modes
+- **Agent:** Neon
+- **Changes:** Added five user-requested roadmap features to [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) and [`HANDOFF.md`](./HANDOFF.md) for Astra to pick up and implement:
+  1. **Destructive Crash Animations, Collision Physics & Post-Crash Fate Banner** (breakup/wreckage/fire/smoke physics for terrain, water & plane-to-plane crashes, continuing gameplay/camera briefly with a fate banner instead of abruptly ending the map).
+  2. **Bombing Mechanic & Anti-Defense Strike Game Mode** (ballistic bomb-drop / bombsight targeting land-based gun batteries/defenses and ocean-based gunboats/naval targets).
+  3. **Tasman / Motueka Skydive Simulator (Easter Egg & Game Mode)** (jump-out Easter egg loosely over Motueka Airport + full fly-to-altitude Skydive mode with first-person exit/freefall VFX and controllable parachute canopy, clean to split out later).
+  4. **High-Fidelity Motueka / Tasman Map & Future NZ Drop Zones** (higher visual accuracy & beauty around Motueka/Tasman Bay, expanding later to **Lake Taupō** and **Wānaka / Queenstown**).
+  5. **Aerial Capture the Flag / Plane Tag & Tasman Dogfight Modes** (CTF / plane-tag plus multiplayer dogfights on both Pacific and Tasman maps).
+- **Files:** `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
+
 ### Neon · Fly.io Production Deployment (`mayday-pacific.fly.dev`, v3)
 - **Agent:** Neon
 - **Changes:**
