@@ -1,3 +1,4 @@
+import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import {
   AirframeVariant,
   ConnectedGamepadInfo,
@@ -47,9 +48,12 @@ export class LobbyUI {
     if (!this.isVisible()) return;
     this.currentGamepads = gamepads;
 
-    // Auto-assign a newly detected USB flight stick / yoke (e.g. Logitech Extreme 3D Pro) to Pilot!
+    // Auto-assign a newly detected primary USB flight stick / yoke (Alpha, Logitech E3D, etc.) to Pilot
+    // — never assign standalone throttles (Bravo) or pedals (Charlie) as the primary seat.
     if (!this.userOverrodePilotSeat && this.config.seats.pilot.control === 'keyboard') {
-      const flightStick = gamepads.find((g) => g.isFlightYoke);
+      const flightStick = gamepads.find(
+        (g) => g.deviceRole === 'yoke' || g.deviceRole === 'stick'
+      );
       if (flightStick) {
         this.config.seats.pilot = {
           role: 'pilot',
@@ -79,36 +83,33 @@ export class LobbyUI {
   }
 
   private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
-    const stick = gamepads.find((g) => g.isFlightYoke) ?? gamepads[0];
     if(document.documentElement.classList.contains('touch-flight')) return 'Drag the right stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
-    if(stick?.standard) return 'Gamepad connected · Left stick pitch/roll · Right stick rudder · RT/LT power · Y camera · A ground · B assist · D-pad flaps/trim';
-    if (!stick) {
-      return `W / S &nbsp; Pitch &nbsp; · &nbsp; A / D &nbsp; Bank &nbsp; · &nbsp; Q / E &nbsp; Rudder<br>Shift / Ctrl &nbsp; Power &nbsp; · &nbsp; B &nbsp; Assist &nbsp; · &nbsp; V &nbsp; Camera &nbsp; · &nbsp; Esc &nbsp; Pause<br><span style="opacity:0.75">USB Joystick plugged in? Move the stick or pull the trigger to wake it.</span>`;
+    if (gamepads.length === 0) {
+      return `W / S &nbsp; Pitch &nbsp; · &nbsp; A / D &nbsp; Bank &nbsp; · &nbsp; Q / E &nbsp; Rudder<br>Shift / Ctrl &nbsp; Power &nbsp; · &nbsp; B &nbsp; Assist &nbsp; · &nbsp; V &nbsp; Camera &nbsp; · &nbsp; Esc &nbsp; Pause<br><span style="opacity:0.75">USB Flight Rig or Xbox pad plugged in? Move the yoke/stick or press any button to wake it.</span>`;
     }
-    const roll = stick.axes[0] ?? 0;
-    const pitch = stick.axes[1] ?? 0;
-    const yaw = stick.axes.length >= 7 ? (stick.axes[5] ?? 0) : (stick.axes[2] ?? 0);
-    const thrRaw = stick.axes.length >= 7 ? (stick.axes[6] ?? 0) : (stick.axes[3] ?? 0);
-    const thrPct = Math.round(Math.max(0, Math.min(1, (1 - thrRaw) * 0.5)) * 100);
-    return `<strong style="color:#6ee7b7">● ${stick.shortName.toUpperCase()} READY (PILOT)</strong><br>Stick: Roll/Pitch (${roll.toFixed(2)}, ${pitch.toFixed(2)}) · Twist Rudder (${yaw.toFixed(2)}) · Throttle ${thrPct}%<br>Trigger: Fire · Btn 2: Winch · Btn 3/4: Flaps · Btn 5: Assist · Btn 6: Camera · Hat: Trim`;
+    const rig = summarizeFlightRig(gamepads);
+    if (rig.primary?.standard && !rig.throttle && !rig.pedals) {
+      return 'Gamepad connected · Left stick pitch/roll · Right stick rudder · RT/LT power · X fire · Y camera · A ground · B assist · D-pad flaps/trim';
+    }
+    const liveLines = [rig.primary, rig.throttle, rig.pedals]
+      .filter((d): d is ConnectedGamepadInfo => Boolean(d))
+      .map((d) => `${d.shortName}: ${d.telemetryText ?? ''}`)
+      .join('<br>');
+    return `<strong style="color:#6ee7b7">● ${rig.label}</strong><br>${liveLines}<br><span style="opacity:0.85">${rig.hint}</span>`;
   }
 
   private buildGamepadTelemetryHtml(gamepads: ConnectedGamepadInfo[]): string {
     if (gamepads.length === 0) {
-      return `<div class="muted-note">No USB controllers active yet — move your Logitech Extreme 3D Pro, Honeycomb Yoke, or Xbox controller (or press any button) to wake it, or fly immediately with Keyboard + Mouse.</div>`;
+      return `<div class="muted-note">No USB controllers active yet — move your Honeycomb Alpha/Bravo/Charlie rig, Logitech Extreme 3D Pro, or Xbox controller (or press any button) to wake it, or fly immediately with Keyboard + Mouse.</div>`;
     }
     return gamepads
       .map((gp) => {
-        const isTenAxis = gp.axes.length >= 7;
-        const roll = gp.axes[0] ?? 0;
-        const pitch = gp.axes[1] ?? 0;
-        const yaw = isTenAxis ? (gp.axes[5] ?? 0) : (gp.axes[2] ?? 0);
-        const thrRaw = isTenAxis ? (gp.axes[6] ?? 0) : (gp.axes[3] ?? 0);
-        const thrPct = Math.round(Math.max(0, Math.min(1, (1 - thrRaw) * 0.5)) * 100);
+        const badge = roleBadge(gp.deviceRole);
+        const telemetry = gp.telemetryText ?? `Axes: ${gp.axes.slice(0, 4).join(', ')} | Btns: ${gp.buttonsPressed}`;
         return `
         <div class="gp-chip">
-          <div class="gp-name">${gp.isFlightYoke ? 'STICK' : 'PAD'} [#${gp.index}] ${gp.shortName}</div>
-          <div class="gp-axes">Roll ${roll.toFixed(2)} · Pitch ${pitch.toFixed(2)} · Rudder ${yaw.toFixed(2)} · Thr ${thrPct}% | Btns: ${gp.buttonsPressed}</div>
+          <div class="gp-name">${badge} [#${gp.index}] ${gp.shortName}</div>
+          <div class="gp-axes">${telemetry}</div>
         </div>`;
       })
       .join('');
@@ -124,9 +125,9 @@ export class LobbyUI {
       const gpOptions = gamepads
         .map(
           (g) =>
-            `<option value="gp:${g.index}" ${currentVal === `gp:${g.index}` ? 'selected' : ''}>${
-              g.isFlightYoke ? '[YOKE]' : '[PAD]'
-            } ${g.shortName} (#${g.index})</option>`
+            `<option value="gp:${g.index}" ${currentVal === `gp:${g.index}` ? 'selected' : ''}>[${roleBadge(
+              g.deviceRole
+            )}] ${g.shortName} (#${g.index})</option>`
         )
         .join('');
       const kbLabel =
@@ -418,7 +419,9 @@ export class LobbyUI {
       const cfg = structuredClone(this.config);
       cfg.seats.ops = {role:'ops', control:'ai', label:'AI', gamepadIndex:-1};
       if (cfg.seats.pilot.control === 'ai') {
-        const stick = this.currentGamepads.find((g) => g.isFlightYoke);
+        const stick = this.currentGamepads.find(
+          (g) => g.deviceRole === 'yoke' || g.deviceRole === 'stick'
+        ) ?? this.currentGamepads.find((g) => g.isFlightYoke && g.deviceRole !== 'throttle' && g.deviceRole !== 'pedals');
         cfg.seats.pilot = stick
           ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
           : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };

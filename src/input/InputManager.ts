@@ -1,13 +1,34 @@
-import {viewport} from '../ui/Viewport';
-import {pads as availablePads,isStandard,standardPad,type PilotMode} from './Devices';
+import {viewport} from '../ui/Viewport.ts';
 import {
+  connectedDrivers,
+  pads as availablePads,
+  isStandard,
+  standardPad,
+  type PilotMode,
+} from './Devices.ts';
+import {
+  decodePovHat,
+  formatControllerTelemetry,
+  identifyController,
+  isFlightControllerId,
+  isLogitechExtreme3D,
+  sampleBravoLevers,
+  sampleFlightStick,
+  sampleRudderPedals,
+  summarizeFlightRig,
+  type ControllerProfile,
+  type FlightStickSample,
+} from './ControllerDrivers.ts';
+import type {
   ConnectedGamepadInfo,
   CrewRole,
   GunnerInput,
   OpsInput,
   PilotInput,
   SeatConfig,
-} from '../types';
+} from '../types.ts';
+
+export { isFlightControllerId, isLogitechExtreme3D, sampleFlightStick, type FlightStickSample };
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -32,126 +53,11 @@ function moveToward(current: number, target: number, maxDelta: number): number {
   return current + Math.sign(target - current) * maxDelta;
 }
 
-export function isFlightControllerId(id: string): boolean {
-  const lower = id.toLowerCase();
-  return (
-    lower.includes('honeycomb') ||
-    lower.includes('yoke') ||
-    lower.includes('throttle') ||
-    lower.includes('flight') ||
-    lower.includes('hotas') ||
-    lower.includes('saitek') ||
-    lower.includes('thrustmaster') ||
-    lower.includes('logitech') ||
-    lower.includes('extreme 3d') ||
-    lower.includes('c215') ||
-    lower.includes('joystick') ||
-    lower.includes('sidewinder') ||
-    lower.includes('vkb') ||
-    lower.includes('virpil') ||
-    lower.includes('t.16000')
-  );
-}
-
-export function isLogitechExtreme3D(id: string): boolean {
-  const lower = id.toLowerCase();
-  return (
-    lower.includes('extreme 3d') ||
-    (lower.includes('046d') && lower.includes('c215')) ||
-    (lower.includes('logitech') && lower.includes('3d'))
-  );
-}
-
-function shortenGamepadName(id: string): string {
-  const lower = id.toLowerCase();
-  if (isLogitechExtreme3D(id)) return 'Logitech Extreme 3D Pro';
-  if (lower.includes('honeycomb') && lower.includes('alpha')) return 'Honeycomb Alpha Yoke';
-  if (lower.includes('honeycomb') && lower.includes('bravo')) return 'Honeycomb Bravo Throttle';
-  if (lower.includes('honeycomb')) return 'Honeycomb Flight Control';
-  if (lower.includes('xbox')) return 'Xbox Controller';
-  if (lower.includes('dualsense') || lower.includes('dualshock')) return 'PlayStation Controller';
-  if (
-    lower.includes('thrustmaster') ||
-    lower.includes('logitech') ||
-    lower.includes('saitek') ||
-    lower.includes('vkb') ||
-    lower.includes('virpil')
-  ) {
-    return id.split('(')[0].trim().slice(0, 28);
-  }
-  return id.split('(')[0].trim().slice(0, 26) || 'USB Gamepad';
-}
-
-/**
- * Decode Windows Chromium DirectInput 8-way POV hat axis (typically axes[9]).
- * Centered value is usually > 1.2 (e.g. 3.2857).
- * -1.0 = Up, -0.43 = Right, +0.14 = Down, +0.71 = Left.
- */
-function decodePovHat(raw: number | undefined): { x: number; y: number } {
-  if (raw === undefined || Math.abs(raw) > 1.15) return { x: 0, y: 0 };
-  // Map [-1 .. +1] around the compass rose in 45-deg steps (0 = Up, clockwise)
-  const step = Math.round(((raw + 1) / 2) * 7);
-  switch (step) {
-    case 0: return { x: 0, y: 1 };   // N (Up)
-    case 1: return { x: 1, y: 1 };   // NE
-    case 2: return { x: 1, y: 0 };   // E (Right)
-    case 3: return { x: 1, y: -1 };  // SE
-    case 4: return { x: 0, y: -1 };  // S (Down)
-    case 5: return { x: -1, y: -1 }; // SW
-    case 6: return { x: -1, y: 0 };  // W (Left)
-    case 7: return { x: -1, y: 1 };  // NW
-    default: return { x: 0, y: 0 };
-  }
-}
-
-export interface FlightStickSample {
-  roll: number;
-  pitch: number;
-  yaw: number;
-  throttle: number | null;
-  hatX: number;
-  hatY: number;
-}
-
-/**
- * Reads primary Roll, Pitch, Twist Rudder, Throttle Slider, and POV Hat
- * cleanly across Windows DirectInput 10-axis sticks (Logitech Extreme 3D Pro:
- * X=0, Y=1, Rz=5, Slider=6, Hat=9) and 4-axis sticks (X=0, Y=1, Rz=2, Slider=3).
- */
-export function sampleFlightStick(gp: Gamepad): FlightStickSample {
-  const roll = gp.axes[0] ?? 0;
-  const pitch = gp.axes[1] ?? 0;
-
-  let rawYaw = 0;
-  let rawThrottle: number | null = null;
-  let hat = { x: 0, y: 0 };
-
-  if (isLogitechExtreme3D(gp.id) || gp.axes.length >= 7) {
-    // Windows Chromium DirectInput layout for Logitech Extreme 3D Pro (VID_046D PID_C215)
-    // axes[5] = Twist Rz, axes[6] = Throttle Slider (-1 full forward .. +1 idle), axes[9] = POV Hat
-    const ax5 = gp.axes[5] ?? 0;
-    const ax2 = gp.axes[2] ?? 0;
-    rawYaw = Math.abs(ax5) > 0.02 || gp.axes.length >= 7 ? ax5 : ax2;
-    if (gp.axes.length > 6) {
-      rawThrottle = gp.axes[6];
-    } else if (gp.axes.length > 3) {
-      rawThrottle = gp.axes[3];
-    }
-    if (gp.axes.length > 9) {
-      hat = decodePovHat(gp.axes[9]);
-    }
-  } else if (gp.axes.length >= 4) {
-    // 4-axis USB flight stick (X=0, Y=1, Rz=2, Throttle=3)
-    rawYaw = gp.axes[2] ?? 0;
-    rawThrottle = gp.axes[3] ?? 0;
-  } else if (gp.axes.length === 3) {
-    // 3-axis stick without twist rudder (X=0, Y=1, Throttle=2)
-    rawYaw = 0;
-    rawThrottle = gp.axes[2] ?? 0;
-  }
-
-  const throttle = rawThrottle !== null ? clamp((1 - rawThrottle) * 0.5, 0, 1) : null;
-  return { roll, pitch, yaw: rawYaw, throttle, hatX: hat.x, hatY: hat.y };
+function computeBrakeDepression(raw: number | null, rest: number | null): number {
+  if (raw === null || rest === null) return 0;
+  if (Math.abs(rest) < 0.25) return clamp(Math.abs(raw - rest), 0, 1);
+  if (rest >= 0.25) return clamp((rest - raw) / (rest + 1), 0, 1);
+  return clamp((raw - rest) / (1 - rest), 0, 1);
 }
 
 const FLAP_STAGES = [0, 0.5, 1.0] as const;
@@ -186,6 +92,22 @@ export class InputManager {
   private prevStickInvert = false;
   private prevStickPause = false;
   private prevStickTrimReset = false;
+
+  // Honeycomb Bravo multi-lever & switch state
+  private bravoDeviceKey = '';
+  private bravoRestLevers: (number | null)[] = [null, null, null, null, null, null];
+  private bravoActiveLevers: boolean[] = [false, false, false, false, false, false];
+  private bravoFlapRest: number | null = null;
+  private bravoFlapLeverActive = false;
+  private prevBravoAssist = false;
+  private prevBravoGearDown = false;
+  private prevBravoFlapDown = false;
+  private prevBravoFlapUp = false;
+
+  // Rudder pedals & auto-calibrating toe brakes
+  private pedalDeviceKey = '';
+  private pedalBaselineL: number | null = null;
+  private pedalBaselineR: number | null = null;
 
   // Physical throttle slider latching so keyboard Shift/Ctrl works until slider moves again
   private lastSliderValue: number | null = null;
@@ -303,6 +225,18 @@ export class InputManager {
     this.trimPitch = 0;
     this.lastSliderValue = null;
     this.sliderActive = true;
+    this.bravoDeviceKey = '';
+    this.bravoRestLevers = [null, null, null, null, null, null];
+    this.bravoActiveLevers = [false, false, false, false, false, false];
+    this.bravoFlapRest = null;
+    this.bravoFlapLeverActive = false;
+    this.prevBravoAssist = false;
+    this.prevBravoGearDown = false;
+    this.prevBravoFlapDown = false;
+    this.prevBravoFlapUp = false;
+    this.pedalDeviceKey = '';
+    this.pedalBaselineL = null;
+    this.pedalBaselineR = null;
   }
 
   private stepFlaps(delta: number): void {
@@ -379,12 +313,8 @@ export class InputManager {
   };
 
   public getConnectedGamepads(): ConnectedGamepadInfo[] {
-    const pads = availablePads();
     const list: ConnectedGamepadInfo[] = [];
-    for (let i = 0; i < pads.length; i++) {
-      const gp = pads[i];
-      if (!gp || !gp.connected) continue;
-      const isFlightYoke = isFlightControllerId(gp.id);
+    for (const { pad: gp, profile } of connectedDrivers()) {
       let pressed = 0;
       for (let b = 0; b < gp.buttons.length; b++) {
         if (gp.buttons[b]?.pressed) pressed++;
@@ -392,59 +322,201 @@ export class InputManager {
       list.push({
         index: gp.index,
         id: gp.id,
-        shortName: shortenGamepadName(gp.id),
+        shortName: profile.shortName,
         axes: Array.from(gp.axes).slice(0, 10).map((a) => Number(a.toFixed(2))),
         buttonsPressed: pressed,
-        isFlightYoke,
-        standard:isStandard(gp),
+        isFlightYoke: profile.isFlightHardware,
+        standard: isStandard(gp),
+        driverId: profile.id,
+        deviceRole: profile.role,
+        telemetryText: formatControllerTelemetry(gp, profile),
+        controlsHint: profile.controlsHint,
       });
     }
     return list;
   }
 
   private getGamepadByIndex(idx: number): Gamepad | null {
-    if (idx < 0 || !navigator.getGamepads) return null;
+    if (idx < 0) return null;
     const pads = availablePads();
     return pads[idx] ?? null;
   }
 
   /**
-   * Finds the primary plugged-in flight stick or yoke (Logitech Extreme 3D Pro,
-   * Honeycomb Alpha, Thrustmaster, etc.) excluding standalone throttle quadrants.
+   * Finds the primary plugged-in flight stick or yoke (Honeycomb Alpha, Logitech Extreme 3D Pro,
+   * Thrustmaster, VKB, etc.) excluding standalone throttle quadrants and rudder pedals.
    */
   public findPrimaryFlightStick(): Gamepad | null {
-    const pads = availablePads();
     let fallback: Gamepad | null = null;
-    for (let i = 0; i < pads.length; i++) {
-      const gp = pads[i];
-      if (!gp || !gp.connected) continue;
-      const lower = gp.id.toLowerCase();
-      if (lower.includes('bravo') || (lower.includes('throttle') && !lower.includes('hotas'))) continue;
-      if (isLogitechExtreme3D(gp.id)) return gp;
-      if (isFlightControllerId(gp.id)) fallback = gp;
+    for (const { pad: gp, profile } of connectedDrivers()) {
+      if (profile.role !== 'yoke' && profile.role !== 'stick') continue;
+      if (profile.id === 'honeycomb_alpha' || profile.id === 'logitech_e3d') return gp;
+      if (!fallback || profile.role === 'yoke') fallback = gp;
     }
     return fallback;
   }
 
-  private findThrottleQuadrant(): Gamepad | null {
-    const pads = availablePads();
-    for (let i = 0; i < pads.length; i++) {
-      const gp = pads[i];
-      if (!gp || !gp.connected) continue;
-      const lower = gp.id.toLowerCase();
-      if (lower.includes('bravo') || (lower.includes('throttle') && !lower.includes('hotas'))) {
-        return gp;
+  private findThrottleQuadrant(): { pad: Gamepad; profile: ControllerProfile } | null {
+    for (const entry of connectedDrivers()) {
+      if (entry.profile.role === 'throttle') {
+        return { pad: entry.pad, profile: entry.profile };
       }
     }
     return null;
   }
 
-  private findThrottleQuadrantAxis(): number | null {
-    const bravo = this.findThrottleQuadrant();
-    if (bravo && bravo.axes.length > 0) {
-      return clamp((1 - bravo.axes[0]) * 0.5, 0, 1);
+  private findRudderPedals(): { pad: Gamepad; profile: ControllerProfile } | null {
+    for (const entry of connectedDrivers()) {
+      if (entry.profile.role === 'pedals') {
+        return { pad: entry.pad, profile: entry.profile };
+      }
     }
     return null;
+  }
+
+  private readBravoControls(
+    kbThrottleDelta: number
+  ): {
+    throttle: number | null;
+    diffYaw: number;
+    trimDir: number;
+    flapUp: boolean;
+    flapDown: boolean;
+    label: string;
+  } | null {
+    const found = this.findThrottleQuadrant();
+    if (!found) return null;
+    const { pad: bravo, profile } = found;
+    const key = `${bravo.index}:${bravo.id}`;
+    if (this.bravoDeviceKey !== key) {
+      this.bravoDeviceKey = key;
+      this.bravoRestLevers = [null, null, null, null, null, null];
+      this.bravoActiveLevers = [false, false, false, false, false, false];
+      this.bravoFlapRest = null;
+      this.bravoFlapLeverActive = false;
+      this.prevBravoAssist = Boolean(bravo.buttons[7]?.pressed);
+      this.prevBravoGearDown = Boolean(bravo.buttons[31]?.pressed);
+    }
+
+    if (kbThrottleDelta !== 0) {
+      this.bravoActiveLevers = [false, false, false, false, false, false];
+      const s = sampleBravoLevers(bravo);
+      this.bravoRestLevers = [s.lever1, s.lever2, s.lever3, s.lever4, s.lever5, s.lever6];
+    }
+
+    if (profile.id !== 'honeycomb_bravo') {
+      const raw = bravo.axes[2] ?? bravo.axes[0];
+      const val = raw !== undefined ? clamp((1 - raw) * 0.5, 0, 1) : null;
+      if (val !== null) {
+        if (this.bravoRestLevers[0] === null) this.bravoRestLevers[0] = val;
+        else if (Math.abs(val - this.bravoRestLevers[0]) > 0.03) this.bravoActiveLevers[0] = true;
+      }
+      return {
+        throttle: this.bravoActiveLevers[0] ? val : null,
+        diffYaw: 0,
+        trimDir: 0,
+        flapUp: Boolean(bravo.buttons[15]?.pressed),
+        flapDown: Boolean(bravo.buttons[14]?.pressed),
+        label: profile.shortName,
+      };
+    }
+
+    const sample = sampleBravoLevers(bravo);
+    const levers = [sample.lever1, sample.lever2, sample.lever3, sample.lever4, sample.lever5, sample.lever6];
+    for (let i = 0; i < 6; i++) {
+      const v = levers[i];
+      if (v === null) continue;
+      if (this.bravoRestLevers[i] === null) {
+        this.bravoRestLevers[i] = v;
+      } else if (Math.abs(v - this.bravoRestLevers[i]!) > 0.03) {
+        this.bravoActiveLevers[i] = true;
+      }
+    }
+
+    // Throttle calculation: twin-lever (L2+L3) averages thrust + differential yaw; else active single lever
+    let throttle: number | null = null;
+    let diffYaw = 0;
+    const t1Active = this.bravoActiveLevers[1] && sample.lever2 !== null;
+    const t2Active = this.bravoActiveLevers[2] && sample.lever3 !== null;
+    const l1Active = this.bravoActiveLevers[0] && sample.lever1 !== null;
+    if (t1Active && t2Active) {
+      throttle = 0.5 * (sample.lever2! + sample.lever3!);
+      diffYaw = clamp((sample.lever2! - sample.lever3!) * 0.18, -0.18, 0.18);
+    } else if (t1Active) {
+      throttle = sample.lever2!;
+    } else if (l1Active) {
+      throttle = sample.lever1!;
+    } else if (t2Active) {
+      throttle = sample.lever3!;
+    }
+
+    // Lever 6 (axes[2]) analog 3-stage flaps once moved > 6% from rest
+    if (sample.lever6 !== null) {
+      if (this.bravoFlapRest === null) this.bravoFlapRest = sample.lever6;
+      else if (Math.abs(sample.lever6 - this.bravoFlapRest) > 0.06) this.bravoFlapLeverActive = true;
+      if (this.bravoFlapLeverActive) {
+        // Forward (1.0) = Flaps Up (0), Middle = 50%, Aft (0.0) = Landing (100%)
+        this.setFlaps(1 - sample.lever6);
+      }
+    }
+
+    // Physical Flap Rocker, Trim Wheel, AP Button, TO/GA Red Button, Gear Lever
+    const flapDown = Boolean(bravo.buttons[14]?.pressed);
+    const flapUp = Boolean(bravo.buttons[15]?.pressed);
+    if (flapDown && !this.prevBravoFlapDown) {
+      this.bravoFlapLeverActive = false;
+      this.stepFlaps(1);
+    }
+    if (flapUp && !this.prevBravoFlapUp) {
+      this.bravoFlapLeverActive = false;
+      this.stepFlaps(-1);
+    }
+    this.prevBravoFlapDown = flapDown;
+    this.prevBravoFlapUp = flapUp;
+
+    let trimDir = 0;
+    if (bravo.buttons[21]?.pressed) trimDir -= 1; // Nose Down
+    if (bravo.buttons[22]?.pressed) trimDir += 1; // Nose Up
+
+    const assistBtn = Boolean(bravo.buttons[7]?.pressed);
+    if (assistBtn && !this.prevBravoAssist) this.approachAssist = !this.approachAssist;
+    this.prevBravoAssist = assistBtn;
+
+    if (bravo.buttons[28]?.pressed) this.pilotStickInteract = true;
+
+    const gearDown = Boolean(bravo.buttons[31]?.pressed);
+    if (gearDown !== this.prevBravoGearDown) this.padGround = true;
+    this.prevBravoGearDown = gearDown;
+
+    return { throttle, diffYaw, trimDir, flapUp: false, flapDown: false, label: 'Bravo' };
+  }
+
+  private readPedalControls(): { yaw: number | null; diffBrakeYaw: number; braking: boolean; label: string } | null {
+    const found = this.findRudderPedals();
+    if (!found) return null;
+    const { pad, profile } = found;
+    const key = `${pad.index}:${pad.id}`;
+    const sample = sampleRudderPedals(pad, profile);
+    if (this.pedalDeviceKey !== key) {
+      this.pedalDeviceKey = key;
+      this.pedalBaselineL = sample.leftBrakeRaw;
+      this.pedalBaselineR = sample.rightBrakeRaw;
+    } else {
+      if (this.pedalBaselineL === null && sample.leftBrakeRaw !== null) this.pedalBaselineL = sample.leftBrakeRaw;
+      if (this.pedalBaselineR === null && sample.rightBrakeRaw !== null) this.pedalBaselineR = sample.rightBrakeRaw;
+    }
+
+    const yawRaw = applyDeadzone(sample.rudder, 0.06);
+    const yaw = yawRaw !== 0 ? applyFlightExpo(yawRaw) : null;
+
+    const leftBrake = computeBrakeDepression(sample.leftBrakeRaw, this.pedalBaselineL);
+    const rightBrake = computeBrakeDepression(sample.rightBrakeRaw, this.pedalBaselineR);
+    const braking = leftBrake > 0.28 || rightBrake > 0.28;
+    const diffBrakeYaw = leftBrake > 0.08 || rightBrake > 0.08
+      ? clamp((rightBrake - leftBrake) * 0.35, -0.35, 0.35)
+      : 0;
+
+    return { yaw, diffBrakeYaw, braking, label: profile.id === 'honeycomb_charlie' ? 'Charlie' : profile.shortName };
   }
 
   private updateContinuousTrim(dt: number, extraTrimDir = 0): void {
@@ -472,14 +544,10 @@ export class InputManager {
   }
 
   private readGamepadPilotInput(gp: Gamepad, dt: number): PilotInput {
-    const lower = gp.id.toLowerCase();
-    const isXboxStyle =
-      (lower.includes('xbox') || lower.includes('xinput') || gp.mapping === 'standard') &&
-      !isFlightControllerId(gp.id);
-    const isAlphaYoke = lower.includes('alpha') || lower.includes('yoke');
-    const isStick = !isXboxStyle && !isAlphaYoke;
-
-    this.activeStickLabel = shortenGamepadName(gp.id);
+    const profile = identifyController(gp);
+    const isXboxStyle = profile.role === 'gamepad';
+    const isYoke = profile.role === 'yoke';
+    const isStick = profile.role === 'stick';
 
     const pitchSign = this.invertPitch ? -1 : 1;
     let roll = 0;
@@ -489,6 +557,11 @@ export class InputManager {
     let gpFlapDown = false;
     let gpFlapUp = false;
     let stickThrottle: number | null = null;
+
+    this.pilotStickFire = false;
+    this.pilotStickInteract = false;
+    this.pilotStickRepair = false;
+    this.pilotStickFlare = false;
 
     if (isStick) {
       const s = sampleFlightStick(gp);
@@ -504,16 +577,6 @@ export class InputManager {
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Logitech Extreme 3D Pro / Standard 12-button Flight Stick layout:
-      // Btn 0 (Trigger) = Fire Guns
-      // Btn 1 (Thumb #2) = Winch / Mine Defuse Interact
-      // Btn 2 (Top-Left #3) = Flaps Up, Btn 3 (Top-Right #4) = Flaps Down
-      // Btn 4 (Upper-Left #5) = Flight Assist Toggle (B)
-      // Btn 5 (Upper-Right #6) = Cycle Camera (V)
-      // Btn 6 (Base #7) = Hull Repair (R)
-      // Btn 7 (Base #8) = Reset Trim (H)
-      // Btn 8 (Base #9) = Invert Pitch Toggle (I)
-      // Btn 9 (Base #10) = Pause / Dispatch (Esc)
-      // Btn 10 / 11 (Base #11 / #12) = Trim Down / Trim Up
       this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
       this.pilotStickInteract = Boolean(gp.buttons[1]?.pressed);
       gpFlapUp = Boolean(gp.buttons[2]?.pressed);
@@ -543,16 +606,49 @@ export class InputManager {
 
       if (gp.buttons[10]?.pressed) gpTrimDir -= 1;
       if (gp.buttons[11]?.pressed) gpTrimDir += 1;
-      this.pilotStickFlare = false;
-    } else {
-      // Xbox Controller or Honeycomb Alpha Yoke
-      this.pilotStickFire = false;
-      this.pilotStickInteract = false;
-      this.pilotStickRepair = false;
-      this.pilotStickFlare = false;
-      this.pilotFreeLookX = 0;
-      this.pilotFreeLookY = 0;
+    } else if (isYoke) {
+      roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.055));
+      pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.055)) * pitchSign;
 
+      // Keyboard Q/E yaw fallback if flying yoke without pedals
+      if (this.keys.has('KeyE')) yaw += 1;
+      if (this.keys.has('KeyQ')) yaw -= 1;
+
+      const hatRaw = gp.axes.length > 9 ? gp.axes[9] : gp.axes.length === 3 ? gp.axes[2] : undefined;
+      const hat = decodePovHat(hatRaw);
+      if (hat.y !== 0) gpTrimDir += hat.y;
+      this.pilotFreeLookX = moveToward(this.pilotFreeLookX, hat.x * 0.85, dt * 5.5);
+      this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
+
+      // Honeycomb Alpha (VID_294B PID_1900) & Yoke button bindings
+      this.pilotStickFire = Boolean(gp.buttons[0]?.pressed);
+
+      const assistBtn = Boolean(gp.buttons[1]?.pressed);
+      if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
+      this.prevStickAssist = assistBtn;
+
+      const camBtn = Boolean(gp.buttons[2]?.pressed);
+      if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
+      this.prevStickCam = camBtn;
+
+      this.pilotStickInteract = Boolean(gp.buttons[3]?.pressed);
+
+      if (profile.id === 'honeycomb_alpha') {
+        if (gp.buttons[4]?.pressed || gp.buttons[6]?.pressed) gpTrimDir -= 1;
+        if (gp.buttons[5]?.pressed || gp.buttons[7]?.pressed) gpTrimDir += 1;
+        const trimResetBtn = Boolean(gp.buttons[8]?.pressed);
+        if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
+        this.prevStickTrimReset = trimResetBtn;
+        gpFlapUp = Boolean(gp.buttons[9]?.pressed);
+        gpFlapDown = Boolean(gp.buttons[10]?.pressed);
+        this.pilotStickRepair = Boolean(gp.buttons[11]?.pressed);
+        if (gp.buttons[34]?.pressed) this.padGround = true;
+      } else {
+        if (gp.buttons[6]?.pressed) gpTrimDir -= 1;
+        if (gp.buttons[7]?.pressed) gpTrimDir += 1;
+      }
+    } else {
+      // Xbox / PlayStation / Standard Gamepad
       roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.06));
       pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.06)) * pitchSign;
       yaw = applyFlightExpo(applyDeadzone(gp.axes[2] ?? 0, 0.12));
@@ -560,39 +656,40 @@ export class InputManager {
       if (gp.buttons[5]?.pressed) yaw += 0.72;
       yaw = clamp(yaw, -1, 1);
 
-      if (isXboxStyle) {
-        this.padGround=!!gp.buttons[0]?.pressed;
-        const assist=!!gp.buttons[1]?.pressed;
-        if(assist && !this.prevStickAssist)this.approachAssist=!this.approachAssist;
-        this.prevStickAssist=assist;
-        if (gp.buttons[12]?.pressed) gpTrimDir += 1;
-        if (gp.buttons[13]?.pressed) gpTrimDir -= 1;
-        gpFlapDown = Boolean(gp.buttons[15]?.pressed);
-        gpFlapUp = Boolean(gp.buttons[14]?.pressed);
-        const camBtn = Boolean(gp.buttons[3]?.pressed); // Y button cycles camera
-        if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
-        this.prevStickCam = camBtn;
-      } else if (isAlphaYoke) {
-        if (gp.buttons[6]?.pressed) gpTrimDir -= 1;
-        if (gp.buttons[7]?.pressed) gpTrimDir += 1;
-      }
-    }
+      this.pilotFreeLookX = 0;
+      this.pilotFreeLookY = moveToward(this.pilotFreeLookY, applyDeadzone(gp.axes[3] ?? 0, 0.18) * -0.55, dt * 5.5);
 
-    // Check Honeycomb Bravo flap toggle switch & trim wheel if connected
-    const bravo = this.findThrottleQuadrant();
-    if (bravo) {
-      if (bravo.buttons[14]?.pressed) gpFlapDown = true;
-      if (bravo.buttons[15]?.pressed) gpFlapUp = true;
-      if (bravo.buttons[21]?.pressed) gpTrimDir += 1;
-      if (bravo.buttons[22]?.pressed) gpTrimDir -= 1;
+      this.padGround = Boolean(gp.buttons[0]?.pressed);
+      this.pilotStickInteract = Boolean(gp.buttons[0]?.pressed);
+      this.pilotStickFire = Boolean(gp.buttons[2]?.pressed);
+      this.pilotStickRepair = Boolean(gp.buttons[8]?.pressed);
+
+      const assist = Boolean(gp.buttons[1]?.pressed);
+      if (assist && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
+      this.prevStickAssist = assist;
+
+      const camBtn = Boolean(gp.buttons[3]?.pressed); // Y button cycles camera
+      if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
+      this.prevStickCam = camBtn;
+
+      const pauseBtn = Boolean(gp.buttons[9]?.pressed);
+      if (pauseBtn && !this.prevStickPause) this.onPauseToggle?.();
+      this.prevStickPause = pauseBtn;
+
+      const trimResetBtn = Boolean(gp.buttons[10]?.pressed);
+      if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
+      this.prevStickTrimReset = trimResetBtn;
+
+      if (gp.buttons[12]?.pressed) gpTrimDir += 1;
+      if (gp.buttons[13]?.pressed) gpTrimDir -= 1;
+      gpFlapDown = Boolean(gp.buttons[15]?.pressed);
+      gpFlapUp = Boolean(gp.buttons[14]?.pressed);
     }
 
     if (gpFlapDown && !this.prevGpFlapDown) this.stepFlaps(1);
     if (gpFlapUp && !this.prevGpFlapUp) this.stepFlaps(-1);
     this.prevGpFlapDown = gpFlapDown;
     this.prevGpFlapUp = gpFlapUp;
-
-    this.updateContinuousTrim(dt, gpTrimDir);
 
     // Allow keyboard Shift/Ctrl throttle adjustment even while flying on joystick
     let kbThrottleDelta = 0;
@@ -602,16 +699,49 @@ export class InputManager {
       this.sliderActive = false;
     }
 
+    // Fuse Honeycomb Bravo Throttle Quadrant & Honeycomb Charlie Rudder Pedals
+    const bravo = this.readBravoControls(kbThrottleDelta);
+    if (bravo) {
+      gpTrimDir += bravo.trimDir;
+      if (bravo.diffYaw !== 0) yaw = clamp(yaw + bravo.diffYaw, -1, 1);
+    }
+
+    const pedals = this.readPedalControls();
+    if (pedals) {
+      if (pedals.yaw !== null && Math.abs(pedals.yaw) > 0.04) {
+        yaw = clamp(pedals.yaw + (bravo?.diffYaw ?? 0), -1, 1);
+      }
+      if (pedals.diffBrakeYaw !== 0) {
+        yaw = clamp(yaw + pedals.diffBrakeYaw, -1, 1);
+      }
+      if (pedals.braking) {
+        this.padGround = true;
+      }
+    }
+
+    this.updateContinuousTrim(dt, gpTrimDir);
+
+    const rig = summarizeFlightRig(this.getConnectedGamepads());
+    this.activeStickLabel =
+      rig.primary && (rig.throttle || rig.pedals)
+        ? [
+            profile.id === 'honeycomb_alpha' ? 'ALPHA' : profile.shortName.toUpperCase(),
+            rig.throttle?.driverId === 'honeycomb_bravo' ? 'BRAVO' : rig.throttle?.shortName.toUpperCase(),
+            rig.pedals?.driverId === 'honeycomb_charlie' ? 'CHARLIE' : rig.pedals?.shortName.toUpperCase(),
+          ]
+            .filter(Boolean)
+            .join(' + ')
+        : profile.shortName;
+
     const flaps = this.getFlaps();
     const trimPitch = this.trimPitch;
 
-    const bravoThrottle = this.findThrottleQuadrantAxis();
-    if (bravoThrottle !== null) {
+    if (bravo && bravo.throttle !== null) {
       return {
         pitch,
         roll,
         yaw,
-        throttle: bravoThrottle,
+        throttle: bravo.throttle,
         throttleDelta: 0,
         useAbsoluteThrottle: true,
         flaps,
@@ -634,12 +764,10 @@ export class InputManager {
       };
     }
 
-    if (stickThrottle !== null && !isAlphaYoke) {
+    if (stickThrottle !== null && !isYoke) {
       // Re-engage physical throttle slider as soon as the pilot moves it (>3% travel)
       if (this.lastSliderValue === null) {
         this.lastSliderValue = stickThrottle;
-        // On initial spawn, only latch absolute slider immediately if not sitting dead-zero on desk;
-        // once moved even slightly, absolute slider takes over smoothly!
         this.sliderActive = stickThrottle > 0.12;
       } else if (Math.abs(stickThrottle - this.lastSliderValue) > 0.03) {
         this.sliderActive = true;
@@ -670,10 +798,12 @@ export class InputManager {
       };
     }
 
-    // Honeycomb Alpha Yoke without Bravo: use yoke buttons or keyboard Shift/Ctrl for throttle
+    // Yoke without Bravo throttle: use keyboard Shift/Ctrl (or non-Alpha yoke buttons 0/1)
     let throttleDelta = kbThrottleDelta;
-    if (gp.buttons[0]?.pressed) throttleDelta += 1;
-    if (gp.buttons[1]?.pressed) throttleDelta -= 1;
+    if (profile.id !== 'honeycomb_alpha') {
+      if (gp.buttons[0]?.pressed) throttleDelta += 1;
+      if (gp.buttons[1]?.pressed) throttleDelta -= 1;
+    }
 
     return {
       pitch,
@@ -688,7 +818,7 @@ export class InputManager {
   }
 
   public getPilotInput(seat: SeatConfig, isActiveKeyboardRole: boolean): PilotInput | null {
-    this.padGround=false;
+    this.padGround = false;
     if (seat.control === 'ai') {
       this.pilotStickFire = false;
       this.pilotStickInteract = false;
@@ -701,11 +831,11 @@ export class InputManager {
     const dt = clamp((now - this.lastPilotPollTs) / 1000, 0.001, 0.05);
     this.lastPilotPollTs = now;
 
-    if(this.mode==='gamepad'){
-      const pad=standardPad();
-      if(pad)return this.readGamepadPilotInput(pad,dt);
+    if (this.mode === 'gamepad') {
+      const pad = this.findPrimaryFlightStick() ?? standardPad();
+      if (pad) return this.readGamepadPilotInput(pad, dt);
     }
-    if (this.mode==='auto' && seat.control === 'gamepad') {
+    if (this.mode === 'auto' && seat.control === 'gamepad') {
       const gp = this.getGamepadByIndex(seat.gamepadIndex) ?? this.findPrimaryFlightStick();
       if (gp) {
         return this.readGamepadPilotInput(gp, dt);
@@ -713,8 +843,8 @@ export class InputManager {
     }
 
     // Seamless Plug-and-Play Hybrid: if Pilot is on keyboard, automatically fly with a plugged-in
-    // USB flight stick (e.g. Logitech Extreme 3D Pro) whenever keyboard flight keys aren't held!
-    const autoStick = this.mode==='auto' ? (this.findPrimaryFlightStick() ?? standardPad()) : null;
+    // USB flight yoke/stick or Xbox pad whenever keyboard flight keys aren't held!
+    const autoStick = this.mode === 'auto' ? (this.findPrimaryFlightStick() ?? standardPad()) : null;
     if (autoStick && !this.hasActiveKeyboardFlightInput()) {
       return this.readGamepadPilotInput(autoStick, dt);
     }
@@ -727,7 +857,7 @@ export class InputManager {
     this.pilotFreeLookY = 0;
     this.activeStickLabel = null;
 
-    this.prevStickCam=this.prevStickAssist=this.prevGpFlapUp=this.prevGpFlapDown=false;
+    this.prevStickCam = this.prevStickAssist = this.prevGpFlapUp = this.prevGpFlapDown = false;
     // Keyboard control with IL-2 style smooth ramp-in / ramp-out so flight feels weighty & precise
     let rawPitch = 0;
     let rawRoll = 0;
@@ -746,8 +876,6 @@ export class InputManager {
       if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('Minus')) throttleDelta -= 1;
     }
 
-    this.updateContinuousTrim(dt);
-
     const pitchRate = rawPitch !== 0 ? 7.8 : 11;
     const rollRate = rawRoll !== 0 ? 9 : 12;
     const yawRate = rawYaw !== 0 ? 6 : 9;
@@ -756,13 +884,39 @@ export class InputManager {
     this.kbRoll = moveToward(this.kbRoll, rawRoll, dt * rollRate);
     this.kbYaw = moveToward(this.kbYaw, rawYaw, dt * yawRate);
 
+    let kbYawOut = this.kbYaw;
+    let extraTrim = 0;
+    let kbThrottle = 0.65;
+    let kbAbsThrottle = false;
+
+    const bravo = this.readBravoControls(throttleDelta);
+    if (bravo) {
+      extraTrim += bravo.trimDir;
+      if (bravo.diffYaw !== 0) kbYawOut = clamp(kbYawOut + bravo.diffYaw, -1, 1);
+      if (bravo.throttle !== null) {
+        kbThrottle = bravo.throttle;
+        kbAbsThrottle = true;
+      }
+    }
+
+    const pedals = this.readPedalControls();
+    if (pedals) {
+      if (pedals.yaw !== null && Math.abs(pedals.yaw) > 0.04) {
+        kbYawOut = clamp(pedals.yaw + (bravo?.diffYaw ?? 0), -1, 1);
+      }
+      if (pedals.diffBrakeYaw !== 0) kbYawOut = clamp(kbYawOut + pedals.diffBrakeYaw, -1, 1);
+      if (pedals.braking) this.padGround = true;
+    }
+
+    this.updateContinuousTrim(dt, extraTrim);
+
     return {
       pitch: this.kbPitch,
       roll: this.kbRoll,
-      yaw: this.kbYaw,
-      throttle: 0.65,
-      throttleDelta,
-      useAbsoluteThrottle: false,
+      yaw: kbYawOut,
+      throttle: kbThrottle,
+      throttleDelta: kbAbsThrottle ? 0 : throttleDelta,
+      useAbsoluteThrottle: kbAbsThrottle,
       flaps: this.getFlaps(),
       trimPitch: this.trimPitch,
     };

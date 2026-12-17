@@ -16,6 +16,18 @@
 
 ## 2026-12-17
 
+### Neon · USB Flight Hardware & Xbox Controller Auto-Detection Driver Suite (Honeycomb Alpha / Bravo / Charlie)
+- **Agent:** Neon
+- **Changes:**
+  - Read exact Windows USB HID descriptors for the plugged-in **Honeycomb Alpha Flight Controls** (`VID_294B:PID_1900`, 2 axes + POV hat + 35 buttons), **Honeycomb Bravo Throttle Quadrant** (`VID_294B:PID_1901`, 6 axes + 48 buttons), and **Honeycomb Charlie Rudder Pedals** (`VID_294B:PID_1903`, 3 axes).
+  - Created modular [`src/input/ControllerDrivers.ts`](./src/input/ControllerDrivers.ts) with VID/PID + name auto-detection for Honeycomb Alpha/Bravo/Charlie, Xbox/PlayStation standard gamepads, Logitech Extreme 3D Pro, Thrustmaster (T.16000M, TWCS, TFRP, T.Flight/Warthog HOTAS), Saitek/Logitech Pro Flight (Yoke, Quadrant, Pedals, X52/X56), VKB (Gladiator, T-Rudder), and CH Products.
+  - Updated [`src/input/Devices.ts`](./src/input/Devices.ts) (`isStandard` excludes flight hardware; added `connectedDrivers()`) and [`src/input/InputManager.ts`](./src/input/InputManager.ts) to fuse Alpha yoke + Bravo twin-lever thrust/differential yaw/flaps/trim wheel/gear + Charlie rudder & auto-calibrating toe brakes (`+1`/`-1`/`0` resting polarities) + Xbox standard controls (`X` fire, `A` ground/winch, `B` assist, `Y` camera, `RT/LT` throttle, `LB/RB` + right stick rudder, `D-Pad` flaps/trim).
+  - Updated [`src/ui/LobbyUI.ts`](./src/ui/LobbyUI.ts) and [`src/types.ts`](./src/types.ts) so Pilot seat auto-assigns only to primary sticks/yokes (never throttles/pedals) and displays multi-device rig telemetry (`HONEYCOMB RIG READY (ALPHA + BRAVO + CHARLIE)`).
+  - Added [`tests/controllers.mjs`](./tests/controllers.mjs) covering hardware auto-detection, `[Bravo, Alpha, Charlie]` Windows enumeration fusion, multi-polarity toe-brake calibration, and Xbox controls.
+  - **Next Handoff Note (Astra):** Next session will push the integrated multiplayer + hardware build to **Fly.io** (`mayday-pacific.fly.dev`) for live online hosting.
+- **Files:** `src/input/ControllerDrivers.ts`, `src/input/Devices.ts`, `src/input/InputManager.ts`, `src/ui/LobbyUI.ts`, `src/types.ts`, `tests/controllers.mjs`, `package.json`, `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Verification:** `npm test` (79/79 passing), `npm run build` (`tsc && vite build`, 0 errors).
+
 ### Codex · `e78888b` · Independent live crew stations
 
 - Host in the current tab. Join another pilot on the lead or a wing aircraft, change camera and aim independently, or launch a personal aircraft from a phone. Pilots can assign AI independently for vacant seats. See [Game design](GAME_DESIGN.md).

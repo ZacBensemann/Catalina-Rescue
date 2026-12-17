@@ -30,7 +30,8 @@
 ## Flight Physics, Hardware & Controls
 
 - [ ] **In-Lobby Axis & Button Remapper:** Add an interactive controller binding UI (saved to `localStorage`) for custom axis mapping, deadzones, expo curves, and button assignments across Logitech Extreme 3D Pro, Honeycomb Alpha/Bravo, and Xbox controllers.
-- [ ] **Honeycomb Bravo Multi-Lever Mapping:** Map separate Throttle 1/2, Prop Pitch, and Mixture levers + physical Flap/Trim switches on the Honeycomb Bravo Throttle Quadrant.
+- [x] ~~**Honeycomb Bravo Multi-Lever Mapping:** Map separate Throttle 1/2, Prop Pitch, and Mixture levers + physical Flap/Trim switches on the Honeycomb Bravo Throttle Quadrant.~~ *(Completed 2026-12-17 by Neon — `src/input/ControllerDrivers.ts` + `InputManager.ts`)*
+- [x] ~~**Honeycomb Alpha/Bravo/Charlie + Xbox + Standard Flight Controller Auto-Detection Driver Suite:** Auto-detects plugged-in USB hardware by VID/PID (`294b:1900` Alpha Yoke, `294b:1901` Bravo Throttle, `294b:1903` Charlie Rudder Pedals, `045e:*` Xbox, `046d:c215` Logitech E3D, Thrustmaster, Saitek, VKB, CH), fuses yoke + twin-lever thrust + rudder + auto-calibrating toe brakes, and displays rig telemetry in `LobbyUI.ts`.~~ *(Completed 2026-12-17 by Neon — `tests/controllers.mjs` 79/79 passing)*
 - [ ] **Engine & Propeller Depth:** Add differential twin-engine thrust (single-engine failure / asymmetric yaw) and optional prop-pitch / radiator cowl-flap heat management.
 - [x] ~~**Plug-and-Play Logitech Extreme 3D Pro USB Joystick (`VID_046D&PID_C215`):** 10-axis Windows DirectInput (`axes[5]` twist rudder, `axes[6]` throttle slider, `axes[9]` POV hat) + 4-axis fallback, auto-assign to Pilot, trigger fire, winch/flaps/assist/cam buttons, and live Dispatch telemetry.~~ *(Completed 2026-12-16 by Neon — `3f601e4`, logged in `CHANGELOG.md`)*
 - [x] ~~**True Unassisted 6-DOF Roll/Pitch/Stall/Dive Physics:** Removed forced Flight Assist on Rescue & Circuit sorties and cruise-speed stall blocker so full roll spirals continuously without a bank cap, full aft pitch stalls cleanly, and full forward push dives vertically.~~ *(Completed 2026-12-16 by Neon — `68e7155`, logged in `CHANGELOG.md`)*
@@ -42,6 +43,7 @@
 - [ ] **Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.
 - [ ] **Mission Director Acts & WWII Medals Debrief UI:** Wire Act II/III reinforcement spawns and the `MissionDirector.computeDebrief()` medal/MVP breakdown into the end-of-sortie screen.
 - [ ] **Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.
+- [ ] **Fly.io Production Deployment (Next Pickup with Astra):** Deploy latest `main` (including USB controller auto-detection drivers and latest multiplayer host fixes) to `mayday-pacific.fly.dev` (`fly deploy` on single Machine) and verify live multi-crew / wingman play over HTTPS + WSS.
 
 ## Known Bugs & Polish Queue
 

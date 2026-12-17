@@ -93,6 +93,10 @@ export interface ConnectedGamepadInfo {
   buttonsPressed: number;
   isFlightYoke: boolean;
   standard?: boolean;
+  driverId?: string;
+  deviceRole?: 'yoke' | 'stick' | 'throttle' | 'pedals' | 'gamepad';
+  telemetryText?: string;
+  controlsHint?: string;
 }
 
 export type ObjectiveType = 'rescue' | 'mine' | 'extract';
