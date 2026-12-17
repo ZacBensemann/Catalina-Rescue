@@ -1228,7 +1228,7 @@ export class GameEngine {
     this.onHudUpdate(
       {
         standings:this.formation?.scores ? {
-          rejoin:this.formation.recovery.seconds, rows:this.formation.scores.rows, pilot:multiplayer.playerId, lead:multiplayer.isHost
+          rejoin:this.formation.recovery.seconds, rows:this.formation.scores.rows, pilot:multiplayer.playerId && multiplayer.scoreId(multiplayer.playerId), lead:multiplayer.isHost
         }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,

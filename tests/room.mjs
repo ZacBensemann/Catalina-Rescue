@@ -31,6 +31,7 @@ async function roomServer(t){
       if(msg)socket.send(JSON.stringify(msg));
       return reply;
     };
+    request.close=()=>socket.close();
     request.send=msg=>socket.send(JSON.stringify(msg));
     return request;
   }
@@ -114,4 +115,30 @@ test('a slow crew member adapts independently and recovers after sustained low d
     gunner.displayed(stamp, stamp + 95);
   }
   assert.equal(gunner.compact, false);
+});
+
+test('Score return is private, single-use and cannot bypass the room lock', {timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),wing=await open(),retry=await open(),other=await open();
+  const {code}=await host({t:'host'},'room');
+  const roster=host(null,'room',r=>r.players.length===2);
+  const hello=await wing({t:'join',code,name:'Tui'},'welcome');
+  const room=await roster;
+  const original=room.players.find(p=>p.id===hello.id);
+  assert.ok(original.scoreId && hello.scoreTicket);
+  assert.ok(!JSON.stringify(room).includes(hello.scoreTicket));
+  const left=host(null,'room',r=>r.players.length===1);
+  wing.close();
+  await left;
+  await host({t:'lock',locked:true},'room');
+  const join={t:'join',code,name:'Tui',scoreTicket:hello.scoreTicket};
+  assert.equal((await retry(join,'error')).code,'ROOM_LOCKED');
+  await host({t:'lock',locked:false},'room');
+  const restored=await retry(join,'room');
+  const back=restored.players.find(p=>!p.host);
+  assert.notEqual(back.id,hello.id);
+  assert.equal(back.scoreId,original.scoreId);
+  assert.equal(back.ready,false);
+  const replay=await other(join,'room');
+  assert.equal(new Set(replay.players.map(p=>p.scoreId??p.id)).size,3);
 });

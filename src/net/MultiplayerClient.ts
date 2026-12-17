@@ -237,6 +237,8 @@ export class MultiplayerClient {
   private ws: WebSocket | null = null;
   private serverUrl: string | null = null;
   private _status: ConnectionStatus = 'offline';
+  // Kept only in this tab's memory. Never put private return tickets in URLs.
+  private scoreReturn?:{server:string|null,code:string,ticket:string};
   private _playerId: string | null = null;
   private _room: RoomStateMsg | null = null;
   private _rttMs = 0;
@@ -279,6 +281,9 @@ export class MultiplayerClient {
   get roomCode(): string | null { return this._room?.code ?? null; }
   get mode(): RoomMode | null { return this._room?.mode ?? null; }
   get isHost(): boolean { return !!this._room && this._room.hostId === this._playerId; }
+  scoreId(id:string){
+    return this.players.find(p=>p.id===id)?.scoreId ?? id;
+  }
   get players(): RoomPlayer[] { return this._room?.players ?? []; }
   get mySeat(): SeatRole { return this.players.find((p) => p.id === this._playerId)?.seat ?? 'none'; }
   get rttMs(): number { return this._rttMs; }
@@ -461,7 +466,10 @@ export class MultiplayerClient {
   async joinRoom(code: string, playerName: string): Promise<RoomStateMsg | null> {
     if (!(await this.ensureConnected())) return null;
     const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-    this.send({ t: 'join', v: PROTOCOL_VERSION, code: normalizeRoomCode(code), name: playerName });
+    const roomCode=normalizeRoomCode(code);
+    const previous=this.scoreReturn;
+    const scoreTicket=previous && previous.server===this.serverUrl && previous.code===roomCode ? previous.ticket : undefined;
+    this.send({ t: 'join', v: PROTOCOL_VERSION, code:roomCode, name:playerName, scoreTicket });
     return (await reply) || null;
   }
 
@@ -669,6 +677,7 @@ export class MultiplayerClient {
     switch (msg.t) {
       case 'welcome':
         this._playerId = msg.id;
+        this.scoreReturn=msg.scoreTicket ? {server:this.serverUrl,code:msg.code,ticket:msg.scoreTicket} : undefined;
         this.emit('welcome', msg);
         break;
       case 'room': {
@@ -688,6 +697,7 @@ export class MultiplayerClient {
         break;
       }
       case 'closed':
+        this.scoreReturn=undefined;
         this.resetRoomState();
         if (this.isConnected) this.setStatus('connected');
         this.emit('roomClosed', msg.reason);

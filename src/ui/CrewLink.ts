@@ -320,7 +320,8 @@ export class CrewLink {
       this.field('#link-result p').textContent=String(result.points)+' points';
       this.field('#link-result > div').textContent=result.rejoin
         ? 'Your crew will return with the pilot' : 'Waiting for the host to start the next flight';
-      renderStandings(this.field('#link-result table'),scores.rows,this.pilot());
+      const pilot=this.pilot();
+      renderStandings(this.field('#link-result table'),scores.rows,pilot && net.scoreId(pilot));
       if(!changed)return;
       net.sendRemoteInput({
         gunner:{...this.aim,fire:false,altFire:false},
@@ -414,6 +415,10 @@ export class CrewLink {
     this.open();
     this.status(!net.isHost?'The host starts the match.':waiting.length?'Waiting for '+waiting.map(p=>p.name).join(', ')+'. Select a role or tap Ready up.':'Wingmen need Free Flight or Dogfight. Choose one or move them into crew seats.');
     return false;
+  }
+
+  showReconnect(){
+    if(!this.panel.open)this.panel.showModal();
   }
 
   enterFlight(){

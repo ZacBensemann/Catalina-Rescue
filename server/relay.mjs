@@ -287,6 +287,7 @@ const clients = new Map();
  *   locked: boolean,
  *   createdAt: number,
  *   players: Map<string, WsClient>,
+ *   scoreReturns: Map<string, string>,
  *   seats: { pilot: string | null, gunner: string | null, ops: string | null }
  * }} Room
  */
@@ -317,6 +318,7 @@ function serializeRoomState(room) {
   for (const p of room.players.values()) {
     players.push({
       id: p.id,
+      scoreId: p.scoreId,
       name: p.name,
       seat: p.seat,
       host: p.id === room.hostId,
@@ -386,6 +388,13 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   client.seat = 'none';
   if (!room) return;
 
+  // Only a departed player's private ticket can restore their scoreboard row.
+  // This never restores a seat, connection identity or room access.
+  if(client.scoreTicket && client.scoreId){
+    room.scoreReturns.set(client.scoreTicket,client.scoreId);
+    if(room.scoreReturns.size>64)room.scoreReturns.delete(room.scoreReturns.keys().next().value);
+    client.scoreTicket=client.scoreId=undefined;
+  }
   room.players.delete(client.id);
   clearClientSeats(room, client.id);
 
@@ -439,6 +448,7 @@ function handleMessage(client, rawText) {
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
       client.seat = 'pilot';
+      client.scoreTicket=client.scoreId=undefined;
 
       /** @type {Room} */
       const room = {
@@ -448,6 +458,7 @@ function handleMessage(client, rawText) {
         locked: false,
         createdAt: Date.now(),
         players: new Map([[client.id, client]]),
+        scoreReturns: new Map(),
         seats: { pilot: client.id, gunner: null, ops: null },
       };
       rooms.set(code, room);
@@ -504,6 +515,11 @@ function handleMessage(client, rawText) {
       client.roomCode = code;
       client.ready = false;
 
+      const previous=room.scoreReturns.get(msg.scoreTicket);
+      if(previous)room.scoreReturns.delete(msg.scoreTicket);
+      client.scoreId=previous ?? crypto.randomBytes(12).toString('hex');
+      client.scoreTicket=crypto.randomBytes(24).toString('hex');
+
       if (room.mode === 'wingman') {
         client.seat = 'wingman';
       } else {
@@ -520,7 +536,7 @@ function handleMessage(client, rawText) {
       }
 
       room.players.set(client.id, client);
-      client.sendJson({ t: 'welcome', id: client.id, code, host: false, v: PROTOCOL_VERSION });
+      client.sendJson({ t: 'welcome', id: client.id, code, scoreTicket:client.scoreTicket, host: false, v: PROTOCOL_VERSION });
       broadcastRoomState(room);
       log(`"${client.name}" joined ${code} as ${client.seat} (${room.players.size}/${MAX_ROOM_PLAYERS})`);
       return;

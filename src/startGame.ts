@@ -99,7 +99,16 @@ export function startGame(crew: CrewLink) {
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
   net.on('room',()=>{if(net.mySeat!=='wingman')joined=undefined;});
-  net.on('roomClosed',()=>{joined=undefined;});
+  net.on('roomClosed',reason=>{
+    if(joined!==undefined && !lastConfig.duel){
+      // A disconnected wing should not silently become a solo simulation.
+      engine.setPaused(true);
+      hud.hide();
+      lobby.show(false);
+      if(reason==='connection_lost')crew.showReconnect();
+    }
+    joined=undefined;
+  });
   net.on('snapshot',world=>{
     const mode=world.extra?.sortie,id=world.extra?.flightId;
     if(net.mySeat!=='wingman'||typeof id!=='number'||joined===id||

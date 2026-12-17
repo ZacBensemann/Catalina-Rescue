@@ -95,6 +95,7 @@ export interface WingmanState {
 }
 
 export interface RoomPlayer {
+  scoreId?:string;
   ready: boolean;
   aircraftId?: string;
   id: string;
@@ -108,7 +109,7 @@ export interface RoomPlayer {
 // ---------------------------------------------------------------------------
 
 export interface HostRoomMsg { t: 'host'; v: number; name: string; mode: RoomMode; }
-export interface JoinRoomMsg { t: 'join'; v: number; code: string; name: string; }
+export interface JoinRoomMsg { scoreTicket?:string; t: 'join'; v: number; code: string; name: string; }
 export interface LeaveRoomMsg { t: 'leave'; }
 export interface RoomLockMsg { t: 'lock'; locked: boolean; }
 export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; aircraftId?: string; }
@@ -189,7 +190,7 @@ export interface GameEventMsg {
 // Wire messages (relay -> client)
 // ---------------------------------------------------------------------------
 
-export interface WelcomeMsg { t: 'welcome'; id: string; code: string; host: boolean; v: number; }
+export interface WelcomeMsg { scoreTicket?:string; t: 'welcome'; id: string; code: string; host: boolean; v: number; }
 export interface RoomStateMsg {
   t: 'room';
   code: string;

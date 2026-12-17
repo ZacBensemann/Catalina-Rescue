@@ -55,6 +55,8 @@ export class HudUI {
   }
 
   public show(): void {
+    // A reconnect may reopen a completed round with a new socket.
+    this.container.querySelector('#hud-end-modal')?.removeAttribute('data-scored');
     this.container.classList.remove('hidden');
   }
 

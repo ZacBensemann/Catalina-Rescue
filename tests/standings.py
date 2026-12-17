@@ -1,5 +1,5 @@
 """Co-op fighter credit using a close-range test wing position and normal weapon input."""
-import os
+import os,json
 from playwright.sync_api import sync_playwright, expect
 
 url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
@@ -15,6 +15,11 @@ with sync_playwright() as driver:
     host.fill('#link-name','Kea')
     host.click('#link-host')
     expect(host.locator('#link-room-code')).to_be_visible()
+    ids=[]
+    def capture(raw):
+        packet=json.loads(raw)
+        if packet.get('t')=='welcome':ids.append(packet['id'])
+    wing.on('websocket',lambda ws:ws.on('framereceived',capture))
     wing.goto(url+'/?crew=1')
     wing.fill('#link-name','Tui')
     wing.fill('#link-code',host.locator('#link-room-code').inner_text())
@@ -40,6 +45,7 @@ with sync_playwright() as driver:
       WebSocket.prototype.send=function(raw){
         const packet=JSON.parse(raw);
         if(packet.t==='wing' && !this.tracking){
+          window.wingSocket=this;
           this.tracking=true;
           this.addEventListener('message', event=>{
             const msg=JSON.parse(event.data);
@@ -78,6 +84,22 @@ with sync_playwright() as driver:
         expect(station.locator('#link-result h2')).to_be_in_viewport()
     expect(gunner.locator('[data-action=fire]')).to_be_hidden()
     expect(wing.locator('#btn-end-restart')).to_be_hidden()
+    # Drop only the transport. Rejoin without retaining seat privileges.
+    wing.evaluate('window.wingSocket.close()')
+    expect(wing.locator('#link-retry')).to_be_visible()
+    expect(host.locator('#link-roster')).not_to_contain_text('1 wingman')
+    wing.locator('#flight-scores tbody').evaluate('body=>body.replaceChildren()')
+    wing.click('#link-retry')
+    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+    expect(wing.locator('#crew-link')).to_be_hidden()
+    expect(wing.locator('#flight-scores .own')).to_contain_text('Tui')
+    expect(wing.locator('#flight-scores .own td').nth(1)).to_have_text('1')
+    expect(wing.locator('#flight-scores tbody tr')).to_have_count(2)
+    assert len(ids)==2 and ids[0]!=ids[1],ids
+    ops.select_option('#link-aircraft',index=1)
+    ops.click('[data-station=ops]')
+    expect(ops.locator('#link-result .own')).to_contain_text('Tui')
+    print('Wingman reconnected on a fresh socket with original kill credit')
     host.click('#btn-end-restart')
     for page in (host,wing):
         expect(page.locator('#hud-end-modal')).to_be_hidden()
@@ -86,10 +108,12 @@ with sync_playwright() as driver:
         expect(station.locator('#link-result')).to_be_hidden()
     expect(gunner.locator('#link-video')).to_be_visible()
     expect(gunner.locator('[data-action=fire]')).to_be_visible()
+    ops.select_option('#link-view','off')
     expect(ops.locator('#link-view')).to_have_value('off')
     expect(ops.locator('#link-monitor')).to_be_hidden()
     # Deliver lethal damage through the pilot's real relay. Advance only the
     # outgoing mission clock so software rendering doesn't slow the countdown.
+    host.evaluate("id=>window.wingId=id",ids[-1])
     host.evaluate("""()=>{
       const send=WebSocket.prototype.send;
       window.testClock=20;
@@ -97,7 +121,7 @@ with sync_playwright() as driver:
       WebSocket.prototype.send=function(raw){
         const packet=JSON.parse(raw);
         if(packet.t==='snap'){
-          const to=packet.x.scores.find(row=>row.name==='Tui').id;
+          const to=window.wingId;
           if(window.downWing){
             window.downWing=false;
             packet.m[1]=window.testClock;

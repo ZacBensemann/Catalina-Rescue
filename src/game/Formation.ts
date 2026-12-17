@@ -160,7 +160,7 @@ export class Formation {
       const clock=this.cadence.get(from)??new WingCadence();
       if(!clock.accept(performance.now(),data.stamp))return;
       this.cadence.set(from,clock);
-      entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true,true,from);
+      entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true,true,net.scoreId(from));
       this.distribute(data.shot as number[],from);
       return;
     }
@@ -184,7 +184,7 @@ export class Formation {
     const shared=world?.extra?.sortie===this.mode?world:null;
     if(this.scores && net.isHost){
       for(const player of net.players){
-        if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.id,player.name);
+        if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.scoreId??player.id,player.name);
       }
     }
     if(guest && shared){
