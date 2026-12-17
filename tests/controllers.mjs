@@ -464,3 +464,46 @@ test('Custom axis, keyboard key, and controller button remaps override defaults 
 
   resetControlBindings();
 });
+
+test('Xbox throttle and combo bindings suppress conflicting defaults and work after release', () => {
+  let cameras=0;
+  const input=new InputManager({onToggleCamera:()=>cameras++});
+  const seat={role:'pilot',control:'keyboard',gamepadIndex:-1,label:'KB'};
+  const xbox=makePad({id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',mapping:'standard',axes:[0,0,0,0]});
+  mockPads=[xbox];
+  const button=(buttonIndex,modifier)=>({deviceKey:deviceKeyForGamepad(xbox),deviceName:'Xbox',buttonIndex,modifier});
+  input.setBindings({version:1,keys:{},axes:{},buttons:{
+    throttleUp:button(0),throttleDown:button(2),flapsDown:button(12,3),rollLeft:button(4),dropBomb:button(7),
+  }});
+  const poll=()=>input.getPilotInput(seat,true);
+  setBtn(xbox,0,true);
+  assert.equal(poll().throttleDelta,1);
+  assert.equal(input.padGround,false);
+  setBtn(xbox,0,false);
+  setBtn(xbox,2,true);
+  assert.equal(poll().throttleDelta,-1);
+  assert.equal(input.isPilotTriggerPressed(),false);
+  setBtn(xbox,2,false);
+  setBtn(xbox,3,true);
+  const before=poll();
+  assert.equal(cameras,0);
+  setBtn(xbox,12,true);
+  const down=poll();
+  assert.ok(down.flaps>before.flaps);
+  assert.equal(poll().flaps,down.flaps);
+  setBtn(xbox,3,false);
+  assert.equal(poll().trimPitch,before.trimPitch);
+  setBtn(xbox,12,false);
+  poll();
+  setBtn(xbox,12,true);
+  assert.ok(poll().trimPitch>before.trimPitch);
+  setBtn(xbox,4,true);
+  setBtn(xbox,7,true);
+  const bank=poll();
+  assert.equal(bank.roll,-1);
+  assert.equal(bank.yaw,0);
+  assert.equal(bank.throttleDelta,0);
+  assert.equal(input.dropBombPressed(),true);
+  input.dispose();
+  resetControlBindings();
+});

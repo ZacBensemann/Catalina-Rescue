@@ -474,6 +474,10 @@ export class MultiplayerClient {
   }
 
   /** Claim a crew seat, `wingman`, or `none` (spectate). Resolves true once the relay confirms. */
+  rename(name:string){
+    return this.inRoom && !!name.trim() && this.send({t:'rename',name:name.trim().slice(0,20)});
+  }
+
   setReady(ready:boolean){
     return this.inRoom && !this.isHost && this.mySeat!=='none' && this.send({t:'ready',ready});
   }

@@ -5,6 +5,7 @@ import {Duel,crossedHull} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
+import {LandPlane} from '../entities/LandPlane';
 import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {WeatherSystem} from '../physics/WeatherSystem';
@@ -18,6 +19,8 @@ type Mode = 'dogfight'|'free';
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
+  spitfire=false;
+  boats=0;
   readonly duel?:Duel;
   readonly duelist?:string;
   private readonly referee=net.room?.hostId;
@@ -67,7 +70,7 @@ export class Formation {
     };
   }
 
-  private models: FormationPlane[] = [];
+  private models: (FormationPlane|LandPlane)[] = [];
   readonly escorts: Escorts;
   private contacts=new FriendlyContacts();
   leadContact=false;
@@ -98,7 +101,8 @@ export class Formation {
       if(Array.isArray(row)&&row.length===7&&row.every(Number.isFinite))traffic.push(new Vector3().fromArray(row));
     }
     const spawn=joinPosition(world.ship,slot,terrain,traffic);
-    f.reset(spawn.pos,spawn.heading);
+    if(this.spitfire)f.configureLand('spitfire','air',spawn.pos,spawn.heading);
+    else f.reset(spawn.pos,spawn.heading);
     f.velocity.copy(spawn.velocity);
     f.throttle=Math.max(.65,world.ship.throttle);
     this.joinedId=id;
@@ -125,7 +129,7 @@ export class Formation {
 
   private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100){
     if(this.models.length===this.used){
-      const model=new FormationPlane();
+      const model=this.spitfire?new LandPlane(this.scene,'spitfire'):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
@@ -133,7 +137,8 @@ export class Formation {
     model.root.visible=true;
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
-    model.update(dt,power);
+    if(model instanceof LandPlane)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,0);
+    else model.update(dt,power);
     this.allies.push({x:position.x,z:position.z,integrity});
   }
 
@@ -266,7 +271,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

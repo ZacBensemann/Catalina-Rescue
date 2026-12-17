@@ -1094,9 +1094,18 @@ select {
   align-items: flex-start;
   padding: 0;
   background: linear-gradient(90deg,#04131ff5,rgba(4,19,31,.77) 29%,transparent 74%),
-    linear-gradient(0deg,#03121ece,transparent 42%),url('../concepts/1_mayday_pacific_concept.jpg') center / cover;
+    linear-gradient(0deg,#03121ece,transparent 42%),var(--dispatch-map,url('./assets/maps/lagoon.jpg')) center / cover;
   backdrop-filter:none;
 }
+#lobby-root[data-map=tasman]{--dispatch-map:url('./assets/maps/tasman.jpg')}
+#lobby-root[data-map=spires]{--dispatch-map:url('./assets/maps/spires.jpg')}
+#lobby-root[data-map=reach]{--dispatch-map:url('./assets/maps/reach.jpg')}
+#lobby-root[data-map=coral]{--dispatch-map:url('./assets/maps/coral.jpg')}
+#aircraft-options:not([hidden]),#escort-options:not([hidden]){
+  display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#ffcf85;font-size:13px
+}
+#aircraft-options select {background:#0c2431;color:white;padding:7px;border:1px solid #829aa6;border-radius:5px;margin-left:10px}
+#pacific-plane:disabled {opacity:.72}
 #lobby-root:not(.custom) .lobby-shell, .custom .dispatch {display:none}
 .lobby-shell {margin:auto; background:#071923f5}
 .dispatch {width:100%; margin:auto; padding:6vh 7vw}

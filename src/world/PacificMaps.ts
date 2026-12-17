@@ -1,4 +1,4 @@
-export type PacificMap='lagoon'|'spires'|'coral';
+export type PacificMap='lagoon'|'spires'|'coral'|'reach';
 type Island={x:number,z:number,r:number,h:number,seed:number};
 type MapDefinition={name:string,chart:string,description:string,islands:Island[]};
 
@@ -30,6 +30,19 @@ export const pacificMaps:Record<PacificMap,MapDefinition>={
       {x:351,z:-1081,r:235,h:234,seed:307}
     ]
   },
+  reach:{
+    name:'Storm Reach',chart:'REACH',description:'An 8 km chain of volcanic ridges and open straits',
+    islands:[
+      {x:-860,z:-1080,r:430,h:328,seed:367},
+      {x:720,z:-1530,r:566,h:475,seed:373},
+      {x:1830,z:-2400,r:605,h:432,seed:379},
+      {x:-1940,z:-2850,r:690,h:540,seed:383},
+      {x:-3370,z:-215,r:560,h:350,seed:389},
+      {x:-1080,z:2210,r:405,h:270,seed:397},
+      {x:2660,z:1880,r:620,h:505,seed:401},
+      {x:3740,z:-780,r:485,h:404,seed:409}
+    ]
+  },
   coral:{
     name:'Coral Crown',chart:'CORAL',description:'Low palm islands around a broad reef',
     islands:[
@@ -46,5 +59,5 @@ export const pacificMaps:Record<PacificMap,MapDefinition>={
 };
 
 export function readPacificMap(raw:unknown):PacificMap{
-  return raw==='coral'||raw==='spires'?raw:'lagoon';
+  return raw==='reach'||raw==='coral'||raw==='spires'?raw:'lagoon';
 }

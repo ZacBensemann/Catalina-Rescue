@@ -40,6 +40,7 @@ export function startGame(crew: CrewLink) {
   let lastConfig = structuredClone(defaultConfig);
 
   const hud = new HudUI(hudRoot, {
+    onDropBomb: () => engine.dropBomb(),
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onOpenLobby: () => {
@@ -55,7 +56,7 @@ export function startGame(crew: CrewLink) {
   });
 
   const flightMap = new FlightMap(hudRoot);
-  const settings = new FlightSettings(c=>engine.setConditions(c));
+  const settings = FlightSettings.shared(c=>engine.setConditions(c));
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
     if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free'),cfg.duel))return;
     if(cfg.region==='tasman'){
@@ -120,7 +121,9 @@ export function startGame(crew: CrewLink) {
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
-    cfg.enemyGunboats=cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
+    cfg.model=!cfg.duel && world.extra?.spitfire===true?'spitfire':'catalina';
+    cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
+    cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;
     lastConfig=cfg;
     crew.enterFlight();
@@ -149,7 +152,7 @@ export function startGame(crew: CrewLink) {
       const minutes=Math.floor(sky.hour*60);
       const clock=sky.sharedClock?String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'):'Mission time';
       settings.leadWeather('Following lead weather / '+label+' / '+clock+' / '+Math.round(weather.windSpeedKnots)+' kt');
-    } else settings.leadWeather('');
+    } else settings.leadWeather(net.inRoom && !net.isHost?'The host sets flight conditions.':'');
     resumeAfterSettings=engine.canResume() && !engine.isPaused;
     if(resumeAfterSettings)engine.setPaused(true);
   });

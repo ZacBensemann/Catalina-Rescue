@@ -10,10 +10,12 @@ with sync_playwright() as p:
     crew=browser.new_page()
     errors=[]
     shots=[]
+    drops=[]
     for page in (host,crew):
         page.on('pageerror',lambda e:errors.append(str(e)))
     def capture(frame):
         msg=json.loads(frame)
+        if msg.get('kind')=='flightBomb':drops.append(msg['data']['drop'])
         if msg.get('kind')=='flightShot':shots.append(msg['data'])
     crew.on('websocket',lambda ws:ws.on('framereceived',capture))
     host.goto(url+'/?host=1')
@@ -60,4 +62,28 @@ with sync_playwright() as p:
     expect(host.locator('#touch-flaps')).to_contain_text('50%')
     assert not errors,errors
     print('Unarmed rescue camera, simultaneous stick and replicated fire, release and portrait flaps passed')
+    host.click('#btn-hud-lobby')
+    host.select_option('#pacific-plane','spitfire')
+    host.select_option('#naval-count','3')
+    host.select_option('#pacific-map','reach')
+    host.click('#btn-run')
+    for page in (host,crew):
+        expect(page.locator('#btn-hud-gear')).to_be_visible()
+        expect(page.locator('#hud-mission-pill')).to_contain_text('3 NAVAL')
+    crew.bring_to_front()
+    crew.click('#btn-hud-bomb')
+    expect(crew.locator('#btn-hud-bomb')).to_be_disabled()
+    for _ in range(70):
+        if drops:break
+        crew.wait_for_timeout(100)
+    assert len(drops)==1 and len(drops[0])==6,drops
+    host.bring_to_front()
+    host.tap('#btn-hud-bomb')
+    expect(host.locator('#btn-hud-bomb')).to_be_disabled()
+    for _ in range(70):
+        if len(drops)==2:break
+        host.wait_for_timeout(100)
+    assert len(drops)==2,drops
+    assert not errors,errors
+    print('Shared Spitfires and two-way bomb releases passed')
     browser.close()

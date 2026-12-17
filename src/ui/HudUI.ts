@@ -38,6 +38,7 @@ export class HudUI {
   constructor(
     container: HTMLElement,
     callbacks: {
+      onDropBomb: () => void;
       onToggleGear: () => void;
       onToggleCam: () => void;
       onOpenLobby: () => void;
@@ -51,6 +52,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.container.querySelector('#btn-hud-bomb')?.addEventListener('click', callbacks.onDropBomb);
     this.container.querySelector('#btn-hud-gear')?.addEventListener('click', callbacks.onToggleGear);
   }
 
@@ -70,6 +72,7 @@ export class HudUI {
 
     this.container.innerHTML = `
       <!-- Projected enemy brackets & lead pips -->
+      <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
       <div id="hud-markers" class="hud-markers"></div>
 
@@ -126,6 +129,7 @@ export class HudUI {
 
       <!-- Top-Right: Discreet Utility Buttons -->
       <div class="hud-actions">
+        <button id="btn-hud-bomb" hidden title="Drop bomb · Z by default" class="hud-btn"></button>
         <button id="btn-hud-gear" hidden class="hud-btn"></button>
         <button id="btn-hud-cam" class="hud-btn">CHASE (V)</button>
         <button id="btn-hud-settings" aria-label="Flight settings" class="hud-btn">⚙</button>
@@ -269,7 +273,21 @@ export class HudUI {
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
-    const state = snap.airfield?.gear;
+    const bomb=q('#btn-hud-bomb') as HTMLButtonElement;
+    const marker=q('#bomb-sight');
+    const b=snap.bombs;
+    bomb.hidden=!b;
+    marker.hidden=!b || !b.boats || !b.inFront || b.x<0 || b.x>1 || b.y<0 || b.y>1;
+    if(b){
+      bomb.disabled=b.reload>0;
+      bomb.textContent=b.reload?'BOMB '+b.reload+'s':'BOMB';
+      if(b.boats)missionPill.textContent+=' / '+b.boats+' NAVAL';
+      if(!marker.hidden){
+        marker.style.left=b.x*100+'%';
+        marker.style.top=b.y*100+'%';
+      }
+    }
+    const state = snap.flightGear ?? snap.airfield?.gear;
     gear.hidden = !state;
     if (state) {
       gear.disabled = !!snap.airfield?.grounded;

@@ -54,6 +54,17 @@ export class CrewLink {
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
         <p><span id="link-roster"></span> <small id="link-latency"></small></p>
+        <section id="link-profile">
+          <form id="link-rename">
+            <label for="link-callsign">Callsign</label>
+            <input id="link-callsign" maxlength="20" autocomplete="nickname" required>
+            <button type="submit">Save</button>
+          </form>
+          <div class="link-grid">
+            <button id="link-settings">Flight settings</button>
+            <button id="link-bindings">Key bindings</button>
+          </div>
+        </section>
         <div id="link-plan" hidden role="status"></div>
         <div id="link-names"></div>
         <p id="link-sortie"></p>
@@ -119,6 +130,28 @@ export class CrewLink {
     document.body.append(this.toggle, this.panel);
     const nickname=this.field<HTMLInputElement>('#link-name');
     try{nickname.value=sessionStorage.getItem('mayday.callsign')??'';}catch{}
+    const callsign=this.field<HTMLInputElement>('#link-callsign');
+    this.field('#link-rename').onsubmit=event=>{
+      event.preventDefault();
+      const name=callsign.value.trim();
+      if(!net.rename(name)){this.status('Enter a callsign to save.');return;}
+      callsign.value=nickname.value=name;
+      try{sessionStorage.setItem('mayday.callsign',name);}catch{}
+      this.status('Callsign saved');
+    };
+    this.field('#link-settings').onclick=async()=>{
+      this.release();
+      const {FlightSettings}=await import('./FlightSettings');
+      if(!this.panel.open)return;
+      const settings=FlightSettings.shared();
+      settings.leadWeather(net.isHost?'':'The host sets flight conditions.');
+      settings.open();
+    };
+    this.field('#link-bindings').onclick=async()=>{
+      this.release();
+      const {openControlRemapper}=await import('./ControlRemapper');
+      if(this.panel.open)openControlRemapper();
+    };
     this.toggle.onclick = () => this.open();
     this.field<HTMLSelectElement>('#link-aircraft').onchange=event=>{
       this.aircraft=(event.target as HTMLSelectElement).value;
@@ -159,6 +192,7 @@ export class CrewLink {
     };
     this.panel.onkeydown = event => {
       event.stopPropagation();
+      if(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)return;
       if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
          (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
       if(event.code==='KeyF')this.toggleScreen();
@@ -460,7 +494,11 @@ export class CrewLink {
   }
 
   enterFlight(){
-    if(net.mySeat==='wingman' && this.panel.open)this.panel.close();
+    if(net.mySeat==='wingman' && this.panel.open){
+      document.querySelector<HTMLDialogElement>('#flight-settings[open]')?.close();
+      document.querySelector<HTMLDialogElement>('#control-remapper[open]')?.close();
+      this.panel.close();
+    }
   }
 
   private open() {
@@ -529,6 +567,12 @@ export class CrewLink {
       this.field('#link-instruments').textContent = 'Waiting for the pilot';
       this.field('#link-objective').textContent = '';
       return;
+    }
+    const me=room.players.find(p=>p.id===net.playerId);
+    const callsign=this.field<HTMLInputElement>('#link-callsign');
+    if(me && callsign.dataset.player!==me.id){
+      callsign.dataset.player=me.id;
+      callsign.value=me.name;
     }
     this.field('#link-room-code').textContent = room.code;
     if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
@@ -650,7 +694,8 @@ export class CrewLink {
   private stream() {
     if (this.resultVisible || this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
-    const pad=this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
+    const editing=!!document.querySelector('#control-remapper[open],#flight-settings[open],#link-callsign:focus');
+    const pad=!editing && this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
     const bumpers=pad ? (pad.buttons[4]?.pressed?1:0)|(pad.buttons[5]?.pressed?2:0) : 0;
     const change=bumpers && !this.bumpers && bumpers!==3;
     this.bumpers=bumpers;

@@ -16,6 +16,19 @@ with sync_playwright() as p:
     for mode in ('tasman',):
         page.click('[data-sortie='+mode+']')
         expect(page.locator('#pacific-options')).to_be_hidden()
+    backgrounds=set()
+    for region in ['tasman','lagoon','coral','reach','spires']:
+        if region!='tasman':
+            page.click('[data-sortie=free]')
+            page.select_option('#pacific-map',region)
+        expect(page.locator('#lobby-root')).to_have_attribute('data-map',region)
+        backgrounds.add(page.locator('#lobby-root').evaluate('node=>getComputedStyle(node).backgroundImage'))
+    assert len(backgrounds)==5
+    page.select_option('#pacific-plane','spitfire')
+    page.click('[data-sortie=dogfight]')
+    page.select_option('#fight-rules','duel')
+    expect(page.locator('#pacific-plane')).to_be_disabled()
+    expect(page.locator('#pacific-plane')).to_have_value('catalina')
     for mode,region in [('free','coral'),('run','spires')]:
         page.click('[data-sortie='+mode+']')
         page.select_option('#pacific-map',region)
@@ -29,8 +42,22 @@ with sync_playwright() as p:
         page.screenshot(path='screenshots/map-'+region+'.jpg')
         assert not errors,errors
         page.click('#btn-hud-lobby')
+    page.click('[data-sortie=free]')
+    page.select_option('#pacific-plane','spitfire')
+    page.select_option('#naval-count','3')
+    page.select_option('#pacific-map','reach')
+    page.click('#btn-run')
+    expect(page.locator('#btn-hud-gear')).to_be_visible()
+    expect(page.locator('#btn-hud-bomb')).to_be_enabled()
+    page.keyboard.down('z')
+    expect(page.locator('#btn-hud-bomb')).to_be_disabled(timeout=5000)
+    page.keyboard.up('z')
+    expect(page.locator('#btn-hud-bomb')).to_be_enabled(timeout=45000)
+    assert not errors,errors
+    print('Spitfire, naval targets, keyboard bomb drop and reload passed')
+    page.click('#btn-hud-lobby')
     page.click('[data-sortie=circuit]')
-    for region,title,count in [('spires','NEEDLE PASS',12),('coral','REEF RUN',14),('lagoon','LAGOON CIRCUIT',10)]:
+    for region,title,count in [('reach','STORM CHASE',12),('spires','NEEDLE PASS',12),('coral','REEF RUN',14),('lagoon','LAGOON CIRCUIT',10)]:
         page.select_option('#pacific-map',region)
         expect(page.locator('#map-brief')).to_contain_text(str(count)+' gates')
         expect(page.locator('#pacific-options polyline')).to_have_count(1)

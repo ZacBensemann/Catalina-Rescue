@@ -49,6 +49,13 @@ export class FlightSettings {
   private scale = 100;
   private side: MapSide = 'right';
 
+  private static instance?:FlightSettings;
+  static shared(apply?:(c:Conditions)=>void){
+    const panel=FlightSettings.instance??=new FlightSettings(()=>{});
+    if(apply)panel.onApply=apply;
+    return panel;
+  }
+
   constructor(private onApply: (c: Conditions) => void) {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');

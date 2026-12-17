@@ -201,6 +201,8 @@ export interface HudSnapshot {
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   allies?: {x:number,z:number,integrity:number}[];
+  bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number};
+  flightGear?:string;
   airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;

@@ -84,6 +84,27 @@ test('Wingmen have independent crew seats, input routing and pilot departure', {
 
 import { FrameWindow } from '../src/graphics/FrameWindow.ts';
 
+import {BombRack,seaImpact,blastDamage} from '../src/game/BombRack.ts';
+import {Scene as BombScene,Vector3 as BombVector} from 'three';
+
+test('bomb follows inherited velocity, damages naval targets on the lead only and clears after impact',()=>{
+  const position=new BombVector(0,49.05,0), velocity=new BombVector(0,0,-80);
+  const p=seaImpact(position,velocity);
+  assert.ok(Math.abs(p.z+80*Math.sqrt(10))<.01);
+  assert.equal(blastDamage(56),0);
+  const enemies=[{position:p,hp:95,kind:'gunboat'}];
+  let splashes=0;
+  const effects={enemies,spawnWaterSplash(){splashes++},spawnExplosion(){}};
+  const water={getIslandCollisionHeight:()=>-10,getWaveHeight:()=>0};
+  const rack=new BombRack(new BombScene());
+  for(const lead of [false,true]){
+    rack.release(position,velocity);
+    for(let i=0;i<250;i++)rack.step(1/60,water,effects,0,0,lead,()=>{});
+    assert.equal(enemies[0].hp<=0,lead);
+  }
+  assert.equal(splashes,2);
+});
+
 test('data saver keeps fast camera cadence at low resolution until the viewer stalls', () => {
   const feed=new FrameWindow(true);
   for(let i=0;i<14;i++){
@@ -132,6 +153,19 @@ test('a slow crew member adapts independently and recovers after sustained low d
     gunner.displayed(stamp, stamp + 95);
   }
   assert.equal(gunner.compact, false);
+});
+
+test('Changing a callsign keeps seat, identity and ready state', {timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),guest=await open();
+  const {code}=await host({t:'host',name:'Kea'},'room');
+  const room=await guest({t:'join',code,name:'Tui'},'room');
+  const original=room.players.find(p=>!p.host);
+  await guest({t:'ready',ready:true},'room');
+  const renamed=host(null,'room',r=>r.players.some(p=>p.name==='Falcon'));
+  await guest({t:'rename',name:'  Falcon  '},'room');
+  const updated=(await renamed).players.find(p=>!p.host);
+  assert.deepEqual(updated,{...original,name:'Falcon',ready:true});
 });
 
 test('Score return is private, single-use and cannot bypass the room lock', {timeout:5000},async t=>{

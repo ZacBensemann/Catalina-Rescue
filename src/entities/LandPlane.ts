@@ -168,6 +168,8 @@ export class LandPlane {
         this.rod([side*.5,-.25,.2],[side*3.57,1.27,-.06],.046,color);
         this.rod([side*.5,-.25,.2],[side*3.57,1.30,.48],.027,color);
       } else {
+        this.rod([side*2.34,-.04,-1],[side*2.34,-.04,-2.04],.053,this.rubber);
+        this.rod([side*2.34,-.04,-1.91],[side*2.34,-.04,-2.04],.072,this.trim);
         this.box([.69,.22,1.18],[side*2,-.22,-.06],color);
         this.box([.54,.115,.025],[side*2,-.224,-.66],this.rubber);
         for(let j=0;j<6;j++) this.rod([side*.495,.33,-2.69+j*.235],[side*.558,.31,-2.50+j*.235],.055,this.trim);

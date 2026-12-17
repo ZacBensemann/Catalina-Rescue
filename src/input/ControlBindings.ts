@@ -17,7 +17,17 @@ export type AxisAction =
   | 'leftBrake'
   | 'rightBrake';
 
-export type ButtonAction =
+export type ButtonAction = KeyboardFlightAction
+  | 'dropBomb'
+  | 'engine'
+  | 'parking'
+  | 'destination'
+  | 'pilotSeat'
+  | 'gunnerSeat'
+  | 'opsSeat'
+  | 'flare'
+  | 'altFire'
+
   | 'fire'
   | 'interact'
   | 'repair'
@@ -58,6 +68,7 @@ export interface AxisBinding {
 export interface ControllerButtonBinding {
   deviceKey: string;
   deviceName: string;
+  modifier?: number;
   buttonIndex: number;
 }
 
@@ -69,6 +80,15 @@ export interface ControlBindingsState {
 }
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
+  dropBomb: 'KeyZ',
+  engine: 'KeyK',
+  parking: 'KeyP',
+  destination: 'KeyT',
+  pilotSeat: 'F1',
+  gunnerSeat: 'F2',
+  opsSeat: 'F3',
+  flare: 'KeyL',
+  altFire: 'Backslash',
   pitchUp: 'KeyS',
   pitchDown: 'KeyW',
   rollLeft: 'KeyA',
@@ -178,14 +198,23 @@ export interface KeyActionMeta {
 }
 
 export const ACTION_META: readonly KeyActionMeta[] = [
-  { action: 'pitchUp', label: 'Pitch Up (Pull)', description: 'Keyboard nose up', supportsButton: false },
-  { action: 'pitchDown', label: 'Pitch Down (Push)', description: 'Keyboard nose down', supportsButton: false },
-  { action: 'rollLeft', label: 'Roll Left', description: 'Keyboard bank left', supportsButton: false },
-  { action: 'rollRight', label: 'Roll Right', description: 'Keyboard bank right', supportsButton: false },
-  { action: 'yawLeft', label: 'Rudder Left', description: 'Keyboard yaw left', supportsButton: false },
-  { action: 'yawRight', label: 'Rudder Right', description: 'Keyboard yaw right', supportsButton: false },
-  { action: 'throttleUp', label: 'Throttle Up', description: 'Increase power', supportsButton: false },
-  { action: 'throttleDown', label: 'Throttle Down', description: 'Decrease power', supportsButton: false },
+  { action: 'pitchUp', label: 'Pitch Up (Pull)', description: 'Digital nose up', supportsButton: true },
+  { action: 'pitchDown', label: 'Pitch Down (Push)', description: 'Digital nose down', supportsButton: true },
+  { action: 'rollLeft', label: 'Roll Left', description: 'Digital bank left', supportsButton: true },
+  { action: 'rollRight', label: 'Roll Right', description: 'Digital bank right', supportsButton: true },
+  { action: 'yawLeft', label: 'Rudder Left', description: 'Digital yaw left', supportsButton: true },
+  { action: 'yawRight', label: 'Rudder Right', description: 'Digital yaw right', supportsButton: true },
+  { action: 'throttleUp', label: 'Throttle Up', description: 'Increase power', supportsButton: true },
+  { action: 'throttleDown', label: 'Throttle Down', description: 'Decrease power', supportsButton: true },
+  { action: 'dropBomb', label: 'Drop bomb', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'engine', label: 'Engine start / stop', description: 'Tasman', supportsButton: true },
+  { action: 'parking', label: 'Parking brake', description: 'Tasman', supportsButton: true },
+  { action: 'destination', label: 'Next destination', description: 'Tasman', supportsButton: true },
+  { action: 'pilotSeat', label: 'Pilot seat', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'gunnerSeat', label: 'Gunner seat', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'opsSeat', label: 'Operations seat', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'flare', label: 'Flare', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'altFire', label: 'Secondary fire', description: 'Crew & aircraft', supportsButton: true },
   { action: 'fire', label: 'Fire Guns', description: 'Trigger / fire turrets', supportsButton: true },
   { action: 'interact', label: 'Winch / Mine Defuse', description: 'Ops hoist & mine disarm', supportsButton: true },
   { action: 'repair', label: 'Hull Repair', description: 'Emergency field patch', supportsButton: true },
@@ -305,7 +334,12 @@ export function resetControlBindings(): ControlBindingsState {
 }
 
 export function getEffectiveKey(state: ControlBindingsState, action: KeyAction): string {
-  return state.keys[action] ?? DEFAULT_KEYS[action];
+  const key = state.keys[action] ?? DEFAULT_KEYS[action];
+  // A custom key takes precedence over the previous automatic assignment.
+  if (!state.keys[action]) {
+    for (const a in state.keys) if (state.keys[a as KeyAction] === key) return '';
+  }
+  return key;
 }
 
 export interface GamepadCaptureSnapshot {

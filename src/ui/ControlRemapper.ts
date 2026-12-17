@@ -22,9 +22,14 @@ import { pads as availablePads } from '../input/Devices';
 
 type CaptureMode =
   | { kind: 'axis'; action: AxisAction; baseline: GamepadCaptureSnapshot }
-  | { kind: 'button'; action: ButtonAction; baseline: GamepadCaptureSnapshot }
+  | { kind: 'button'; combo?: boolean; first?: {deviceKey:string;buttonIndex:number}; action: ButtonAction; baseline: GamepadCaptureSnapshot }
   | { kind: 'key'; action: KeyAction };
 
+let shared:ControlRemapper|undefined;
+export function sharedControlRemapper(){return shared??=new ControlRemapper();}
+export function openControlRemapper(){sharedControlRemapper().open();}
+
+const standardButtons=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
 export class ControlRemapper {
   private panel = document.createElement('dialog');
   private state: ControlBindingsState = loadControlBindings();
@@ -50,7 +55,7 @@ export class ControlRemapper {
         </div>
         <div class="remap-body">
           <section class="remap-section">
-            <h3>1. Connected USB Hardware (Live Monitor)</h3>
+            <h3>1. Connected controllers</h3>
             <p class="remap-hint">Move a yoke, throttle lever, pedal, or press a button to confirm live axes before binding.</p>
             <div class="remap-hw-list" id="remap-hw"></div>
           </section>
@@ -61,7 +66,7 @@ export class ControlRemapper {
           </section>
           <section class="remap-section">
             <h3>3. Keyboard Keys &amp; Controller Buttons</h3>
-            <p class="remap-hint">Rebind any flight or crew control to a custom keyboard key or controller button.</p>
+            <p class="remap-hint">Choose Combo, hold a modifier, then press another button on the same controller. The modifier becomes dedicated to combos. Release the second button first. Reassigning a key or button overrides its previous action.</p>
             <div class="remap-grid" id="remap-actions"></div>
           </section>
         </div>
@@ -102,6 +107,9 @@ export class ControlRemapper {
           this.capture = null;
           this.renderControls();
           return;
+        }
+        for(const other of ACTION_META){
+          if(this.state.keys[other.action]===e.code)delete this.state.keys[other.action];
         }
         this.state.keys[action] = e.code;
         saveControlBindings(this.state);
@@ -151,9 +159,27 @@ export class ControlRemapper {
         this.renderControls();
       }
     } else if (this.capture?.kind === 'button') {
-      const hit = detectNewButtonPress(pads, this.capture.baseline);
+      const capture=this.capture;
+      const first=capture.first;
+      const candidates=first ? pads.filter(gp=>gp?.connected && deviceKeyForGamepad(gp)===first.deviceKey && gp.buttons[first.buttonIndex]?.pressed) : pads;
+      const hit = detectNewButtonPress(candidates, capture.baseline);
       if (hit) {
+        if(capture.combo && !first){
+          capture.first=hit;
+          capture.baseline.pressedByKey.get(hit.deviceKey)?.add(hit.buttonIndex);
+          this.renderControls();
+          this.rafId=requestAnimationFrame(this.tick);
+          return;
+        }
+        for(const other of ACTION_META){
+          const previous=this.state.buttons[other.action];
+          if(previous?.deviceKey!==hit.deviceKey)continue;
+          if((previous.buttonIndex===hit.buttonIndex && previous.modifier===first?.buttonIndex)
+            || (first && previous.buttonIndex===first.buttonIndex && previous.modifier===undefined)
+            || (!first && previous.modifier===hit.buttonIndex))delete this.state.buttons[other.action];
+        }
         this.state.buttons[this.capture.action] = {
+          modifier:first?.buttonIndex,
           deviceKey: hit.deviceKey,
           deviceName: hit.profile.shortName,
           buttonIndex: hit.buttonIndex,
@@ -265,7 +291,9 @@ export class ControlRemapper {
         bannerText.textContent = `Listening for axis movement for "${label}" — move the yoke, lever, or pedal now…`;
       } else if (this.capture.kind === 'button') {
         const label = ACTION_META.find((a) => a.action === this.capture!.action)?.label ?? this.capture.action;
-        bannerText.textContent = `Listening for controller button for "${label}" — press a button or flip a switch now…`;
+        bannerText.textContent = this.capture.combo
+          ? this.capture.first ? `Keep button ${this.capture.first.buttonIndex} held and press a second button for ${label}.` : `Hold the modifier button for ${label}.`
+          : `Listening for controller button for "${label}" — press a button or flip a switch now…`;
       } else {
         const label = ACTION_META.find((a) => a.action === this.capture!.action)?.label ?? this.capture.action;
         bannerText.textContent = `Listening for keyboard key for "${label}" — press any key now (Esc to cancel)…`;
@@ -310,7 +338,8 @@ export class ControlRemapper {
 
       const btnBinding = meta.supportsButton ? this.state.buttons[meta.action as ButtonAction] : undefined;
       const capturingBtn = this.capture?.kind === 'button' && this.capture.action === meta.action;
-      const btnText = btnBinding ? `${btnBinding.deviceName} · Btn ${btnBinding.buttonIndex}` : 'Auto';
+      const buttonName=(index:number)=>btnBinding && /xbox/i.test(btnBinding.deviceName) && standardButtons[index] || 'Btn '+index;
+      const btnText = btnBinding ? btnBinding.deviceName+' · '+(btnBinding.modifier===undefined?'':buttonName(btnBinding.modifier)+' + ')+buttonName(btnBinding.buttonIndex) : 'Auto';
 
       return `
         <div class="remap-action-row">
@@ -332,6 +361,7 @@ export class ControlRemapper {
                    <button type="button" class="remap-btn ${capturingBtn ? 'capturing' : ''}" data-bind-btn="${meta.action}">
                      ${capturingBtn ? 'Press Btn…' : 'Bind Btn'}
                    </button>
+                   <button type="button" class="remap-btn" data-bind-combo="${meta.action}">Combo</button>
                    ${btnBinding ? `<button type="button" class="remap-btn clear" data-clear-btn="${meta.action}" title="Reset button">×</button>` : ''}`
                 : `<small style="color:#6c90a3">Keyboard / Axis</small>`
             }
@@ -339,6 +369,8 @@ export class ControlRemapper {
         </div>
       `;
     }).join('');
+
+    if(this.capture?.kind==='key')this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.focus({preventScroll:true});
 
     // Wire axis actions
     axesEl.querySelectorAll<HTMLButtonElement>('[data-bind-axis]').forEach((btn) => {
@@ -388,11 +420,12 @@ export class ControlRemapper {
         this.renderControls();
       };
     });
-    actionsEl.querySelectorAll<HTMLButtonElement>('[data-bind-btn]').forEach((btn) => {
+    actionsEl.querySelectorAll<HTMLButtonElement>('[data-bind-btn],[data-bind-combo]').forEach((btn) => {
       btn.onclick = () => {
         this.capture = {
           kind: 'button',
-          action: btn.dataset.bindBtn as ButtonAction,
+          action: (btn.dataset.bindBtn ?? btn.dataset.bindCombo) as ButtonAction,
+          combo: !!btn.dataset.bindCombo,
           baseline: snapshotGamepadState(availablePads()),
         };
         this.renderControls();

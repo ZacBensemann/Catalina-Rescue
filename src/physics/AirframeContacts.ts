@@ -28,6 +28,12 @@ const probes = [
   ...[-5, -3.5, -2, 0, 2, 3.5, 5].map(x => new Vector3(x, 2, 8)),
 ];
 
+const spitfireProbes=[
+  ...Array.from({length:21},(_,i)=>new Vector3((i-10)*.555,-.23+Math.abs(i)*.047,-.45)),
+  ...Array.from({length:10},(_,i)=>new Vector3(0,-.55,i-4)),
+  new Vector3(0,1.25,4),new Vector3(-1.7,0,4),new Vector3(1.7,0,4),
+];
+
 export function tenderHeight(x: number, z: number) {
   if (Math.abs(x) < 1 && Math.abs(z + 16) < 1) return 46.8;
   if (Math.abs(x) < 5.5 && Math.abs(z + 16) < 7) return 25.5;
@@ -71,7 +77,7 @@ export class AirframeContacts {
   }
 
   check(position: Vector3, orientation: Quaternion, world: Surface, time: number, sea: number,
-        traffic: readonly Traffic[]) {
+        traffic: readonly Traffic[],spitfire=false) {
     const travel = this.previous.distanceTo(position) + 14*this.orientation.angleTo(orientation);
     // The engine advances traffic after checking contacts. Predict its movement
     // during this same frame, accounting for closing speed in the sample spacing.
@@ -95,7 +101,7 @@ export class AirframeContacts {
       const fraction = i / steps;
       const sampleTime = time - dt * (1 - fraction);
       this.rotation.slerpQuaternions(this.orientation, orientation, fraction);
-      for (const probe of probes) {
+      for (const probe of spitfire?spitfireProbes:probes) {
         const p = this.point.copy(probe).applyQuaternion(this.rotation)
           .addScaledVector(this.previous, 1-fraction).addScaledVector(position, fraction);
         const land = world.getIslandCollisionHeight(p.x, p.z);

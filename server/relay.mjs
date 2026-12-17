@@ -547,6 +547,17 @@ function handleMessage(client, rawText) {
       return;
     }
 
+    case 'rename': {
+      const room=rooms.get(client.roomCode);
+      if(!room || typeof msg.name!=='string' || !msg.name.trim())return;
+      const name=sanitizeName(msg.name);
+      if(client.name!==name){
+        client.name=name;
+        broadcastRoomState(room);
+      }
+      return;
+    }
+
     case 'ready': {
       const room=rooms.get(client.roomCode);
       if(!room || client.id===room.hostId || client.seat==='none' || typeof msg.ready!=='boolean')return;

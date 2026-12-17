@@ -342,7 +342,7 @@ export class PacificWorld {
     const oceanGeo = new THREE.PlaneGeometry(384, 384, 384, 384);
     oceanGeo.rotateX(-Math.PI / 2);
     const grid = oceanGeo.attributes.position;
-    const spread = (v:number) => v * (1.25 + 17 * (v/192)**4 + (this.tasman ? 280 * (v/192)**10 : 0));
+    const spread = (v:number) => v * (1.25 + 17 * (v/192)**4 + 280 * (v/192)**10);
     for (let i=0;i<grid.count;i++) {
       grid.setXYZ(i,spread(grid.getX(i)),0,spread(grid.getZ(i)));
     }
@@ -1107,7 +1107,8 @@ export class PacificWorld {
       this.foliageWind.update(weather.windX,weather.windZ,time);
       const day = this.lightLevel.value;
       const density = this.tasman ? weather.visibilityFog * (0.205 + storminess*0.74)
-        : weather.visibilityFog + 0.00032;
+        : (weather.visibilityFog + (this.map==='reach'?0.00004:0.00032))
+          / (1 + Math.max(0,(focusTarget?.y??0)-350) / (1450+2200*storminess));
       this.oceanUniforms.uFogDensity.value = density;
       const fogCol = this.oceanUniforms.uFogColor.value;
       fogCol.setHex(0xb8dce8).lerp(new THREE.Color(0x7c8f9b), storminess * 0.7)

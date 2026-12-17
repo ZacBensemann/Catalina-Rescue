@@ -2,6 +2,7 @@
   margin: auto;
   width: min(980px, 94vw);
   max-height: 88vh;
+  max-height: 92dvh;
   padding: 0;
   border: 1px solid #35586d;
   border-radius: 12px;
@@ -20,6 +21,7 @@
   display: flex;
   flex-direction: column;
   max-height: 88vh;
+  max-height: 92dvh;
 }
 
 .remap-header {
@@ -312,4 +314,11 @@
   .remap-action-row {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-height:480px){
+  .remap-header,.remap-footer,.remap-banner {padding:4px 10px}
+  .remap-header h2 {font-size:15px}
+  .remap-header small {display:none}
+  .remap-body {padding:8px}
 }

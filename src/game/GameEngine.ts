@@ -42,7 +42,27 @@ import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
 import {CrewCamera} from '../graphics/CrewCamera';
+import {BombRack,seaImpact} from './BombRack';
+
 export class GameEngine {
+  private bombs?:BombRack;
+  private bombReady=0;
+  private bombHeld=false;
+  private wingBombs=new Map<string,number>();
+  private gunSide=1;
+
+  public dropBomb(){
+    if(!this.bombs || !this.canResume() || this.paused || this.simTime<this.bombReady || this.flight.telemetry.isOnWater)return;
+    this.bombReady=this.simTime+5;
+    if(multiplayer.mySeat==='wingman'){
+      multiplayer.sendGameEvent('wingBomb',{flightId:this.formation?.joinedId},multiplayer.room?.hostId);
+    }else this.releaseBomb(this.flight.position,this.flight.velocity);
+  }
+
+  private releaseBomb(p:THREE.Vector3,v:THREE.Vector3){
+    this.bombs?.release(p,v);
+    if(multiplayer.isHost)multiplayer.sendGameEvent('flightBomb',{flightId:this.formation?.flightId,drop:[...p.toArray(),...v.toArray()]});
+  }
   private crewCamera=new CrewCamera();
   private tasman?: Tasman;
   private landPlane?: LandPlane;
@@ -215,6 +235,12 @@ export class GameEngine {
     this.sound = new SoundEngine();
 
     this.input = new InputManager({
+      onLandAction: action=>{
+        if(!this.tasman || this.paused || !this.canResume())return;
+        if(action==='destination') this.destination=(this.destination+1)%landmarks.length;
+        if(action==='engine') this.flight.engineRunning=!this.flight.engineRunning;
+        if(action==='parking') this.parkingBrake=!this.parkingBrake;
+      },
       onToggleGear: down => this.toggleGear(down),
       onToggleCamera: () => this.toggleCameraMode(),
       onHotSwapRole: (role) => {
@@ -251,6 +277,21 @@ export class GameEngine {
         if(msg.kind==='wingDamage' && this.config.sortie==='dogfight' && typeof damage==='number' &&
           Number.isFinite(damage) && damage>0 && damage<=10)this.enemyDamage(damage);
       }
+      if(this.bombs && this.formation && msg.from && msg.data && this.canResume() && !this.paused){
+        if(msg.kind==='wingBomb' && multiplayer.isHost && msg.data.flightId===this.formation.flightId &&
+           this.simTime>=(this.wingBombs.get(msg.from)??0) && multiplayer.players.some(p=>p.id===msg.from && p.ready && p.seat==='wingman')){
+          const pilot=multiplayer.getInterpolatedWingmen(undefined,500).find(w=>w.id===msg.from && w.flightId===this.formation?.flightId);
+          if(pilot && pilot.pose.hull>0 && pilot.pose.pos.y>2){
+            this.wingBombs.set(msg.from,this.simTime+4.8);
+            this.releaseBomb(new THREE.Vector3().copy(pilot.pose.pos),new THREE.Vector3().copy(pilot.pose.vel));
+          }
+        }
+        const drop=msg.data.drop;
+        if(msg.kind==='flightBomb' && msg.from===multiplayer.room?.hostId && multiplayer.mySeat==='wingman' &&
+          this.formation.joinedId!==undefined && msg.data.flightId===this.formation.joinedId &&
+          Array.isArray(drop) && drop.length===6 && drop.every(Number.isFinite))
+          this.bombs.release(new THREE.Vector3().fromArray(drop),new THREE.Vector3().fromArray(drop,3));
+      }
       if(msg.kind==='duelCrash' && multiplayer.isHost && msg.from && msg.from===this.formation?.duelist &&
         msg.data?.flightId===this.formation.flightId)this.formation.duel?.hit('rival',100);
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
@@ -267,15 +308,6 @@ export class GameEngine {
     window.addEventListener('gamepadconnected',()=>this.refreshTouch());
     window.addEventListener('gamepaddisconnected',()=>this.refreshTouch());
     matchMedia('(pointer:coarse)').addEventListener('change',()=>this.refreshTouch());
-    window.addEventListener('keydown', e => {
-      if(!this.tasman || this.paused || !this.canResume() || e.repeat) return;
-      if(e.code==='KeyT') this.destination=(this.destination+1)%landmarks.length;
-      if(e.code==='KeyK') this.flight.engineRunning = !this.flight.engineRunning;
-      if(e.code==='KeyP') this.parkingBrake=!this.parkingBrake;
-      if(e.code==='KeyX') this.braking=true;
-    });
-    window.addEventListener('keyup', e=>{if(e.code==='KeyX')this.braking=false;});
-    window.addEventListener('blur',()=>this.braking=false);
 
     this.lastFrameTs = performance.now();
     this.loop(this.lastFrameTs);
@@ -353,12 +385,16 @@ export class GameEngine {
 
     this.weatherSystem = new WeatherSystem(this.config.weather ?? 'golden_clear', config.conditions);
     const nz = config.region === 'tasman';
-    this.camera.far = nz ? 50000 : 4600;
+    this.camera.far = 50000;
     this.camera.near = nz ? 0.12 : 0.22;
     this.camera.updateProjectionMatrix();
     this.scene.environmentIntensity=0.88;
     this.world = new PacificWorld(this.scene,nz,config.pacificMap);
     this.tasman = nz ? new Tasman(this.scene) : undefined;
+    this.bombs=!nz && config.sortie==='free'?new BombRack(this.scene):undefined;
+    this.bombReady=0;
+    this.bombHeld=false;
+    this.wingBombs.clear();
     this.landPlane = undefined;
     this.cameraRig.eye=undefined;
     this.cameraRig.compact=false;
@@ -408,7 +444,16 @@ export class GameEngine {
       this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' || config.duel ? 320 : 155, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
+      if(config.model==='spitfire' && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
+        this.stats={...landStats('spitfire',this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
+        this.flight.configureLand('spitfire','air',this.flight.position.clone(),0);
+        this.aircraft.root.visible=false;
+        this.landPlane=new LandPlane(this.scene,'spitfire');
+        this.cameraRig.eye=this.landPlane.eye;
+        this.cameraRig.compact=true;
+      }
       this.entities.enemies.forEach((enemy,index) => {
+        if(enemy.kind==='gunboat')return;
         enemy.position.set((index - 1) * 95, 145 + index * 23, -235 - index * 75);
         enemy.yaw = Math.PI;
         enemy.mesh.position.copy(enemy.position);
@@ -417,6 +462,10 @@ export class GameEngine {
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
       : undefined;
+    if(this.formation){
+      this.formation.spitfire=!!this.landPlane;
+      this.formation.boats=config.enemyGunboats;
+    }
     this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
@@ -502,7 +551,7 @@ export class GameEngine {
   }
 
   public toggleGear(down?: boolean) {
-    if (this.tasman && this.canResume() && !this.paused) this.flight.toggleGear(down);
+    if (this.canResume() && !this.paused) this.flight.toggleGear(down);
   }
 
   public canResume(): boolean {
@@ -683,6 +732,7 @@ export class GameEngine {
         else if(this.parkingBrake)this.parkingBrake=false;
       }
       this.touchGroundHeld=ground;
+      this.braking=this.input.brakeKeyPressed();
       this.flight.wheelBrake=this.parkingBrake || this.braking || ground;
     }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
@@ -700,7 +750,8 @@ export class GameEngine {
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
-      environmentTime, weather.seaState, this.entities.enemies);
+      environmentTime, weather.seaState, this.entities.enemies,!!this.landPlane);
+    if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
       if(this.formation?.duel)this.score=0;
       if(this.formation?.duel && multiplayer.mySeat==='wingman')
@@ -858,6 +909,13 @@ export class GameEngine {
 
     if(!armed){
       this.lastAimX=this.lastAimY=0;
+    } else if(this.landPlane){
+      this.lastAimX=this.lastAimY=0;
+      fireDir=this.flight.getForwardVector();
+      const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
+      this.reticleNormX=sight.x;
+      this.reticleNormY=sight.y;
+      wantsFire=!!forwardFire || !!humanGunner?.fire || this.input.pilotFireKey();
     } else if(!crewSeats?.gunner && localGunner.control!=='gamepad' &&
         (forwardFire || (this.showTouch && localGunner.control==='keyboard'))){
       // A pilot can steer and fire with opposite thumbs. Project the bore at 250 m.
@@ -894,13 +952,15 @@ export class GameEngine {
     }
 
     if (wantsFire && fireDir && this.fireCooldown <= 0) {
-      const spread = 0.012 * synergy.turretDispersionScale;
+      const spread = (this.landPlane?.root ? .004 : 0.012) * synergy.turretDispersionScale;
       fireDir.x += (Math.random() - 0.5) * spread;
       fireDir.y += (Math.random() - 0.5) * spread;
       fireDir.z += (Math.random() - 0.5) * spread;
       fireDir.normalize();
 
-      const muzzlePos = remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(), 4.5);
+      const muzzlePos = this.landPlane
+        ? new THREE.Vector3(2.34*(this.gunSide*=-1),-.04,-2.04).applyQuaternion(this.flight.quaternion).add(this.flight.position)
+        : remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(), 4.5);
       this.entities.spawnPlayerProjectile(
         muzzlePos,
         fireDir,
@@ -1015,6 +1075,12 @@ export class GameEngine {
 
     const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);
     if(this.formation?.leadContact)this.friendlyContact();
+    if(this.bombs){
+      const held=this.input.dropBombPressed();
+      if(held && !this.bombHeld)this.dropBomb();
+      this.bombHeld=held;
+      this.bombs.step(dt,this.world,this.entities,environmentTime,weather.seaState,multiplayer.mySeat!=='wingman',()=>this.sound.playExplosion(true));
+    }
     this.entities.update(
       dt,
       this.simTime,
@@ -1238,6 +1304,9 @@ export class GameEngine {
           hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
         }:undefined,
         allies:this.formation?.allies,
+        bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),
+          reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
+        flightGear:this.flight.gearState,
         airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,

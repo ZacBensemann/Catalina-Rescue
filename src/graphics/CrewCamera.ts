@@ -8,7 +8,7 @@ type Feed={view:View,until:number,next:number,window?:FrameWindow};
 
 // Only render requested seats. Reuse the pilot's WebGL context and encode off the render path.
 export class CrewCamera {
-  private camera=new PerspectiveCamera(72,16/9,.2,4600);
+  private camera=new PerspectiveCamera(72,16/9,.2,50000);
   private feeds=new Map<string,Feed>();
   private canvas=document.createElement('canvas');
   private viewport=new Vector4();

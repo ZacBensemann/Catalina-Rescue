@@ -216,7 +216,7 @@ export interface RoomSummary {
 export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
 
 export type ClientToRelayMsg =
-  | { t:'ready'; ready:boolean } | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
+  | { t:'rename'; name:string } | { t:'ready'; ready:boolean } | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
 export type RelayToClientMsg =
@@ -226,7 +226,7 @@ export type RelayToClientMsg =
 export type ProtocolMsg = ClientToRelayMsg | RelayToClientMsg;
 
 const KNOWN_TYPES = new Set([
-  'host', 'join', 'leave', 'ready', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
+  'host', 'join', 'leave', 'rename', 'ready', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
   'welcome', 'room', 'error', 'closed', 'pong', 'rooms',
 ]);
 

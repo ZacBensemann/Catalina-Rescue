@@ -2,7 +2,7 @@ import {multiplayer as net} from '../net/MultiplayerClient';
 import {courses,start} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
-import { ControlRemapper } from './ControlRemapper';
+import { sharedControlRemapper } from './ControlRemapper';
 import {
   AirframeVariant,
   ConnectedGamepadInfo,
@@ -23,7 +23,7 @@ export class LobbyUI {
   private lastGamepadSig = '';
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
-  private remapper = new ControlRemapper();
+  private remapper = sharedControlRemapper();
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -78,6 +78,8 @@ export class LobbyUI {
       parts.push(duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
       if(!duel)parts.push(select('escort-count').value+' friendly AI');
     }
+    if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
+    if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     net.sendGameEvent('flightPlan',{brief:parts.join(' · ')});
   }
 
@@ -207,6 +209,10 @@ export class LobbyUI {
               <label>Map <select id="pacific-map"></select></label>
               <div id="map-brief" aria-live="polite"></div>
             </div>
+          </div>
+          <div id="aircraft-options" hidden>
+            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option><option value="spitfire">Spitfire</option></select></label>
+            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option></select></label>
           </div>
           <div id="escort-options" hidden>
             <label>Rules
@@ -475,6 +481,7 @@ export class LobbyUI {
     const preview=()=>{
       this.map=readPacificMap(picker.value);
       const region=pacificMaps[this.map];
+      this.container.dataset.map=maps.hidden?'tasman':this.map;
       maps.querySelector('#map-brief')!.textContent=region.description;
       const chart=maps.querySelector('svg')!;
       chart.replaceChildren();
@@ -485,7 +492,7 @@ export class LobbyUI {
         marker.setAttribute('r',String(island.r));
         chart.append(marker);
       }
-      chart.setAttribute('viewBox',sortie==='circuit'?'-1390 -1550 2700 2700':'-1100 -1370 2200 2200');
+      chart.setAttribute('viewBox',this.map==='reach'?'-4500 -4800 9000 9000':sortie==='circuit'?'-1390 -1550 2700 2700':'-1100 -1370 2200 2200');
       if(sortie==='circuit'){
         const course=courses[this.map];
         title.textContent='04  /  '+course.name;
@@ -503,11 +510,15 @@ export class LobbyUI {
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
+    const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
+    const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
     const applyRules=()=>{
       const duel=rules.value==='duel';
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
+      plane.disabled=duel && sortie==='dogfight';
+      if(plane.disabled)plane.value='catalina';
       briefing.textContent=duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
@@ -516,6 +527,10 @@ export class LobbyUI {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
+      plane.disabled=mode==='dogfight' && rules.value==='duel';
+      if(plane.disabled)plane.value='catalina';
+      this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
+      this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
       this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
@@ -567,8 +582,9 @@ export class LobbyUI {
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         const duel=sortie==='dogfight' && rules.value==='duel';
         if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
-        this.onLaunch({...cfg, sortie, duel, escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
-          enemyGunboats:0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
+        const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';
+        this.onLaunch({...cfg, sortie, model, duel, escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
+          enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }
       this.onLaunch({...cfg, rescueRun:true, rescueCount:1, mineCount:0, enemyFighters:0, enemyGunboats:0,

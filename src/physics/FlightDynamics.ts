@@ -778,8 +778,8 @@ export class FlightDynamics {
       terrainDamage = dt * 18 + Math.min(12, impactPenetration * 1.8);
     }
 
-    // 15. Soft Operational Ceiling (generous 580m for big aerobatic loops) & Archipelago Soft Turnback
-    const ceiling = this.landModel ? 10000 : 580;
+    // 15. High-altitude flight and gradual turnback beyond the 12 km Pacific radius.
+    const ceiling = 10000;
     if (this.position.y > ceiling) {
       this.position.y = ceiling;
       if (this.velocity.y > 0) this.velocity.y *= 0.85;
@@ -789,8 +789,8 @@ export class FlightDynamics {
     const dxCenter = this.position.x;
     const dzCenter = this.position.z - sectorCenterZ;
     const distFromCenter = Math.hypot(dxCenter, dzCenter);
-    if (!this.landModel && distFromCenter > 1420) {
-      const pullStrength = clamp((distFromCenter - 1420) / 220, 0, 1);
+    if (!this.landModel && distFromCenter > 12000) {
+      const pullStrength = clamp((distFromCenter - 12000) / 1500, 0, 1);
       const inwardX = -dxCenter / distFromCenter;
       const inwardZ = -dzCenter / distFromCenter;
       // Gently bend velocity & yaw back toward the Pacific operational zone

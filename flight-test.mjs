@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { Scene, Vector3 } from 'three';
+import { BombRack, seaImpact } from './src/game/BombRack.ts';
+
+test('Bomb sight predicts water impact and only the host damages naval targets',()=>{
+  const p=new Vector3(0,49.05,0),v=new Vector3(0,0,-60);
+  const impact=seaImpact(p,v);
+  assert.ok(Math.abs(impact.z+60*Math.sqrt(10))<.01);
+  for(const authority of [false,true]){
+    const rack=new BombRack(new Scene());
+    const enemies=['gunboat','fighter','gunboat'].map((kind,i)=>({kind,hp:100,
+      position:impact.clone().add(new Vector3(i===2?80:0,0,0))}));
+    const world={getIslandCollisionHeight:()=>-1,getWaveHeight:()=>0};
+    let splashes=0;
+    const entities={enemies,spawnExplosion(){},spawnWaterSplash(point){
+      splashes++;
+      assert.ok(impact.distanceTo(point)<=1);
+    }};
+    rack.release(p,v);
+    for(let i=0;i<240;i++)rack.step(1/60,world,entities,i/60,0,authority,()=>{});
+    assert.equal(splashes,1);
+    assert.equal(enemies[0].hp<=0,authority);
+    assert.deepEqual(enemies.slice(1).map(e=>e.hp),[100,100]);
+  }
+});
 import { FlightDynamics } from './src/physics/FlightDynamics.ts';
 import { WeatherSystem } from './src/physics/WeatherSystem.ts';
 import { computeAircraftStats } from './src/types.ts';
@@ -214,4 +237,17 @@ test('Splashdown loads follow sink speed and wave slope at actual contact', () =
   assert.ok(touchdown(13) >= 25);
   assert.ok(touchdown(8, new Vector3(0, 1, 0.08).normalize()) > hard);
   assert.ok(touchdown(8, new Vector3(0, 1, -0.08).normalize()) < hard);
+});
+
+test('Pacific pilots can climb and turn well outside the original sector', () => {
+  const low = new FlightDynamics(new Vector3(0, 100, 0));
+  const high = new FlightDynamics(new Vector3(8200, 6400, 900));
+  for (let i = 0; i < 600; i++) {
+    for (const plane of [low, high]) {
+      plane.step(1/60, neutral, stats, {turbulence:0}, still, 0, up, -10);
+    }
+  }
+  assert.ok(high.position.y > 6000);
+  assert.ok(Math.abs(high.position.x - 8200)<5);
+  assert.ok(Math.abs(high.telemetry.headingDeg-low.telemetry.headingDeg)<1);
 });
