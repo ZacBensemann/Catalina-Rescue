@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Late formation entry and synchronized retries~~ *(Implemented 2026-12-17 by Codex — `3ad4339`: join level behind the lead's current track with terrain clearance and separate allied slots. Clear old flight interpolation on restart.)*
+
 - [x] ~~Formation pause and touch resume~~ *(Implemented 2026-12-17 by Codex — `5c71910`: separate local menu state from the lead’s hold and wait for matching flight updates before moving again)*
 
 - [x] ~~Browser-aware touch layout~~ *(Implemented 2026-12-17 by Codex — `fac4409`: visible viewport dimensions drive HUD, camera, renderer and pointer coordinates, with compact controls in short landscape windows)*

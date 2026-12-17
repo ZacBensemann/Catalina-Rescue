@@ -16,6 +16,12 @@
 
 ## 2026-12-17
 
+### Codex · `3ad4339` · Late joins and shared restarts
+
+- Pacific Free Flight and Dogfight wingmen spawn behind the moving lead, with altitude checks along the approach and clearance from nearby allies. Same-mode host retries reset wingmen and clear stale aircraft interpolation. See [Game design](GAME_DESIGN.md).
+- Changed src/game/{Formation,GameEngine,JoinPosition}.ts, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, tests/conditions.mjs and tests/mixedcrew.py.
+- Production build and 68 Node tests passed. Four Edge sessions verified first wingman position after a delayed join, host restart with a new flight ID and changed allied count, shared weather, pause, phone traffic filtering and departure. Extended background suspension remains untested.
+
 ### Codex · `44a7135` · Formation weather and clock
 
 - Pacific Dogfight and Free Flight share the lead's weather sample, hour, wind, turbulence and wave timing. Wingman settings show current shared conditions and keep graphics and controls local. See [Game design](GAME_DESIGN.md).
