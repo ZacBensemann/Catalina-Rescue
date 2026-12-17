@@ -543,7 +543,20 @@ export class GameEngine {
       this.onGamepadPoll(this.input.getConnectedGamepads());
     }
 
-    if (this.paused || !this.running || this.waitingForLead()) return;
+    if (!this.running) return;
+    const duel=this.formation?.duel;
+    if(duel && this.missionState==='playing'){
+      const interruption=this.formation!.duelInterruption();
+      if(interruption){
+        duel.interruption=interruption;
+        this.missionState=interruption==='forfeit'?'victory':'defeat';
+        this.score=interruption==='forfeit'?1000:0;
+        this.holdBanner.textContent='';
+        this.sound.stopContinuous();
+        this.emitHud(this.weatherSystem.update(0,this.simTime));
+      }
+    }
+    if (this.paused || this.waitingForLead()) return;
     if(this.formation && multiplayer.mySeat==='wingman'){
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
@@ -661,6 +674,7 @@ export class GameEngine {
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies);
     if (this.impactReason || physHit.splashDamage >= 25) {
+      if(this.formation?.duel)this.score=0;
       if(this.formation?.duel && multiplayer.mySeat==='wingman')
         multiplayer.sendGameEvent('duelCrash',{flightId:this.formation.joinedId},multiplayer.room?.hostId);
       this.impactReason ||= 'Hard water impact';
@@ -993,7 +1007,7 @@ export class GameEngine {
       this.aircraft.hull=nextHull;
       const resolved=lead?duel.over:shared && shared.mission.state!=='playing';
       if(resolved){
-        const won=lead?remaining>0:shared?.mission.state==='defeat';
+        const won=!duel.draw && (lead?remaining>0:shared?.mission.state==='defeat');
         this.missionState=won?'victory':'defeat';
         this.score=won?1000:0;
         if(won)this.sound.playSuccessChime();
@@ -1173,6 +1187,7 @@ export class GameEngine {
       {
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,
+          result:this.formation.duel.interruption ?? (this.formation.duel.draw?'draw':undefined),
           opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
           hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
         }:undefined,

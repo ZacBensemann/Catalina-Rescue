@@ -18,6 +18,15 @@ type Mode = 'dogfight'|'free';
 export class Formation {
   readonly duel?:Duel;
   readonly duelist?:string;
+  private readonly referee=net.room?.hostId;
+
+  // Bind a round to the original two pilots. A new wingman waits for a rematch.
+  duelInterruption(){
+    if(!this.duel)return;
+    if(!this.referee || net.room?.hostId!==this.referee ||
+       (!net.isHost && (net.mySeat!=='wingman' || net.playerId!==this.duelist)))return 'cancelled';
+    if(!net.players.some(p=>p.seat==='wingman' && p.id===this.duelist))return 'forfeit';
+  }
   private rivalPosition?:Vector3;
 
   bindDuel(entities:MissionEntities,lead:Vector3){
@@ -142,7 +151,9 @@ export class Formation {
     const shared=world?.extra?.sortie===this.mode?world:null;
     if(guest && shared){
       if(this.duel && typeof shared.extra?.rivalHull==='number'){
-        this.duel.lead=shared.ship.hull*100;
+        // Mission results are discrete, but pose interpolation can leave the
+        // referee's hull above zero on the first terminal snapshot.
+        this.duel.lead=shared.mission.state==='defeat'?0:shared.ship.hull*100;
         this.duel.rival=shared.extra.rivalHull;
       }
       this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100);
@@ -174,9 +185,12 @@ export class Formation {
       }
     }
     if(!guest){
-      if(this.duel && !net.players.some(p=>p.seat==='wingman' && p.id===this.duelist))this.duel.hit('rival',100);
       this.contacts.resolve(id=>{
-        if(this.duel){this.duel.hit(id==='lead'?'lead':'rival',20);return;}
+        if(this.duel){
+          // FriendlyContacts calls once per participant.
+          if(id==='lead')this.duel.collide();
+          return;
+        }
         if(id==='lead')this.leadContact=true;
         else if(id.startsWith('wing'))net.sendGameEvent('friendlyContact',{flightId:this.flightId},id.slice(4));
         else {
@@ -205,7 +219,7 @@ export class Formation {
   }
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
-    if(!net.isHost || !net.players.some(p=>p.seat==='wingman'))return;
+    if(!net.isHost || this.duelInterruption() || this.duel?.interruption || !net.players.some(p=>p.seat==='wingman'))return;
     const survivors=this.escorts.ships.filter(s=>s.integrity>0);
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],

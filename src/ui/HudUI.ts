@@ -448,7 +448,15 @@ export class HudUI {
     const endModal = q('#hud-end-modal');
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
-      q('#btn-end-restart').hidden=!!snap.duel && !snap.duel.lead;
+      q('#btn-end-restart').hidden=!!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      if(snap.duel?.result){
+        const result=snap.duel.result;
+        q('#end-title').textContent=result==='draw'?'DUEL DRAW':result==='forfeit'?'DUEL WON':'DUEL INTERRUPTED';
+        q('#end-summary').textContent=result==='draw'?'Both aircraft lost in the collision · 0 points':
+          result==='forfeit'?'Opponent left · 1000 points · Invite a wingman for a rematch':
+          'Pilot connection lost · Round cancelled · Return to the lobby to reconnect';
+        return;
+      }
       q('#end-title').textContent = snap.duel ? (snap.missionState==='victory'?'DUEL WON':'DUEL LOST') : snap.missionState === 'victory' ? 'MISSION ACCOMPLISHED!' : snap.impactReason || 'AIRCRAFT LOST';
       q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {

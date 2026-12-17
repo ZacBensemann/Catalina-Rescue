@@ -314,3 +314,30 @@ test('Duel referee awards a single loss and ignores further damage',()=>{
   assert.equal(match.hit('rival',14),false);
   assert.equal(match.rival,2);
 });
+
+test('Duel collisions resolve both aircraft together and freeze the result',()=>{
+  const match=new Duel();
+  match.hit('lead',85);
+  match.hit('rival',80);
+  match.collide();
+  assert.equal(match.draw,true);
+  assert.equal(match.over,true);
+  assert.equal(match.hit('lead',10),false);
+  const unequal=new Duel();
+  unequal.hit('lead',90);
+  unequal.collide();
+  unequal.collide();
+  assert.equal(unequal.draw,false);
+  assert.equal(unequal.lead,0);
+  assert.equal(unequal.rival,80);
+});
+
+test('A duel forfeit never invents damage or accepts late shots',()=>{
+  const match=new Duel();
+  match.interruption='forfeit';
+  match.collide();
+  assert.equal(match.hit('rival',14),false);
+  assert.equal(match.draw,false);
+  assert.equal(match.rival,100);
+  assert.equal(match.lead,100);
+});
