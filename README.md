@@ -34,7 +34,9 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 
 In **Rescue**, **Free Flight** or **Dogfight**, use **Map** at dispatch. Island Fury keeps the original island chain. Twin Spires puts steep cliffs on both sides of a sea channel. Coral Crown opens into a shallow reef surrounded by low palm islands. These are fictional Pacific locations. The host selects the region for all pilots, including duels. Rescue personal bests are separate for each map.
 
-Lagoon Circuit uses its original gates. Choose **Tasman** for Motueka Airport and the New Zealand coastline.
+Choose **Circuit** and select the map to race Lagoon Circuit (10 gates), Needle Pass on Twin Spires (12) or Reef Run on Coral Crown (14). The gold gate is next. The dashed chart line shows the remaining course. Each route stores its own best time. For tighter assisted turns, press **B**, set half flaps and slow to about 82 kt before the first turn.
+
+Choose **Tasman** for Motueka Airport and the New Zealand coastline.
 
 ### Co-op dogfight scores
 

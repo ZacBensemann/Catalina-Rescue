@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `d4b643f` · Needle Pass and Reef Run
+
+- Added two courses to Circuit, each with a dispatch preview, route on the moving chart and separate best time. Original Lagoon Circuit records keep their existing storage key. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/game/{GameEngine,LagoonCircuit}.ts`, `src/ui/{CrewLink,FlightMap,HudUI,LobbyUI}.ts`, `tests/{circuit.mjs,maps.py}`.
+- Passed 102/102 tests and production build (large bundle warning). Physics tests completed both new routes at 20 and 60 Hz with assisted steering, half flaps and reduced power after launch. Edge tested previews and the first gate of each course plus rescue and free flight. Inspected a Needle Pass screenshot. No hardware FPS benchmark or full manual lap. Local only.
+
 ### Codex · `149035c` · Twin Spires and Coral Crown
 
 - Added two fictional Pacific maps alongside the original islands. Dispatch previews, host-selected map replication, chart labels and independent rescue records support switching regions. Circuit and Tasman keep their original routes. See [Game Feel](GAME_DESIGN.md#game-feel).

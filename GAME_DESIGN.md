@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Give each Pacific map a distinct race route and live navigation~~ *(Implemented 2026-12-18 by Codex — `d4b643f`: Needle Pass loops around the eastern cliffs through 12 gates. Reef Run follows the western reef through 14. Preview the course at dispatch and follow the remaining gates on the moving chart.)*
+
 - [x] ~~Let the host pick a Pacific combat or rescue region~~ *(Implemented 2026-12-18 by Codex — `149035c`: Twin Spires has steep volcanic shoulders and a central channel. Coral Crown has a shallow reef shelf, breakers and low palm islands. Each region shares one island layout across terrain, ocean, collision, AI and navigation.)*
 
 - [x] ~~Fly and fire with opposite thumbs in Pacific Free Flight and Dogfight~~ *(Implemented 2026-12-18 by Codex — `813d977`: Project a forward sight at 250 m, keep the gunner in control when crewed, and leave observation cameras available on unarmed rescues.)*

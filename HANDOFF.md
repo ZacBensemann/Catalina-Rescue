@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Circuit `d4b643f` now uses all three Pacific maps. Run `node --test tests/circuit.mjs` for full assisted laps and `python tests/maps.py` for browser starts.
+
 Pacific map selection `149035c` supports Rescue, Free Flight and Dogfight. Run `python tests/maps.py` against a local server for screenshots. The hosted suite changes regions on a co-op restart.
 
 Touch pilot fire and rescue observation `813d977` are covered by `tests/pilotfire.py` in the hosted suite. Physical device checks remain open.
@@ -35,7 +37,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **98 / 98 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **102 / 102 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
