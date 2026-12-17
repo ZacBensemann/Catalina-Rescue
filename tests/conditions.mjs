@@ -248,3 +248,32 @@ test('Swept wings catch a crossing between frames but ignore relay jumps',()=>{
   assert.deepEqual(pass(-22,4),[]);
   assert.deepEqual(contactPass()(22,0,Math.PI/2),[]);
 });
+
+test('Fighters can engage a live human wingman and only the first aircraft receives the hit',()=>{
+  const origin=new Vector3(0,100,0);
+  const group=new Escorts(1,origin);
+  const escort=group.ships[0];
+  escort.position.copy(origin);
+  const human=origin.clone().add(new Vector3(0,0,18));
+  const hits=[];
+  group.onWingHit=(id,damage)=>hits.push([id,damage]);
+  group.trackWing('gone',human,new Vector3(),0);
+  group.trackWing('two',human,new Vector3(0,0,-70),.6);
+  assert.equal(group.opponent(0,human),undefined);
+  assert.equal(group.opponent(1,human).pilotId,'two');
+  assert.equal(group.opponent(1,human).velocity.z,-70);
+  assert.equal(group.absorb(origin,new Vector3(0,0,-500),.05,6,{spawnFireFlash(){}}),true);
+  assert.deepEqual(hits,[['two',6]]);
+  assert.equal(escort.integrity,100);
+  group.update(0,origin,new Quaternion(),{});
+  assert.equal(group.opponent(1,human),escort);
+});
+
+test('A human wing remains a target with AI escorts switched off',()=>{
+  const origin=new Vector3();
+  const group=new Escorts(0,origin);
+  group.trackWing('two',origin,origin,1);
+  assert.equal(group.opponent(1,origin).pilotId,'two');
+  group.update(.02,origin,new Quaternion(),{});
+  assert.equal(group.opponent(1,origin),undefined);
+});

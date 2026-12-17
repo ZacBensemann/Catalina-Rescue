@@ -239,9 +239,13 @@ export class GameEngine {
       }
     });
     multiplayer.on('gameEvent',msg=>{
-      if(msg.kind==='friendlyContact' && msg.from && msg.from===multiplayer.room?.hostId &&
-        multiplayer.mySeat==='wingman' && this.formation?.joinedId!==undefined &&
-        msg.data?.flightId===this.formation.joinedId && this.canResume())this.friendlyContact();
+      if(msg.from && msg.from===multiplayer.room?.hostId && multiplayer.mySeat==='wingman' &&
+        this.formation?.joinedId!==undefined && msg.data?.flightId===this.formation.joinedId && this.canResume()){
+        if(msg.kind==='friendlyContact')this.friendlyContact();
+        const damage=msg.data.damage;
+        if(msg.kind==='wingDamage' && this.config.sortie==='dogfight' && typeof damage==='number' &&
+          Number.isFinite(damage) && damage>0 && damage<=10)this.enemyDamage(damage);
+      }
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.kind==='wingHit' && this.canResume() && !this.paused)
@@ -548,6 +552,22 @@ export class GameEngine {
     this.stepSimulation(rawDt);
     this.postFX.render();
   };
+
+  private enemyDamage(dmg:number){
+    this.aircraft.hull = Math.max(0, this.aircraft.hull - dmg);
+    this.cameraRig.addTrauma(0.32);
+    this.postFX.triggerDamageFlash(0.65);
+    this.sound.playHitWarning();
+    this.coopCrew.onHullDamage(dmg, {
+      isOnWater: this.flight.telemetry.isOnWater,
+      hullRatio: this.aircraft.hull / this.aircraft.maxHull,
+      maxHull: this.aircraft.maxHull,
+    });
+    if (this.aircraft.hull <= 0) {
+      this.missionState = 'defeat';
+      this.sound.playExplosion(true);
+    }
+  }
 
   private friendlyContact(){
     // A teammate cannot end another pilot's sortie by ramming.
@@ -922,21 +942,7 @@ export class GameEngine {
       this.flight.position,
       this.flight.velocity,
       this.config.difficulty,
-      (dmg) => {
-        this.aircraft.hull = Math.max(0, this.aircraft.hull - dmg);
-        this.cameraRig.addTrauma(0.32);
-        this.postFX.triggerDamageFlash(0.65);
-        this.sound.playHitWarning();
-        this.coopCrew.onHullDamage(dmg, {
-          isOnWater: this.flight.telemetry.isOnWater,
-          hullRatio: this.aircraft.hull / this.aircraft.maxHull,
-          maxHull: this.aircraft.maxHull,
-        });
-        if (this.aircraft.hull <= 0) {
-          this.missionState = 'defeat';
-          this.sound.playExplosion(true);
-        }
-      },
+      dmg=>this.enemyDamage(dmg),
       (enemy) => {
         this.enemiesDestroyed++;
         this.score += Math.round(250 * this.coopCrew.getSynergy().scoreMultiplier);
@@ -953,7 +959,7 @@ export class GameEngine {
     if(shared){
       this.score=shared.mission.score;
       this.enemiesDestroyed=shared.mission.enemiesDestroyed;
-      this.missionState=shared.mission.state;
+      if(this.aircraft.hull>0)this.missionState=shared.mission.state;
     } else if (this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
       this.missionState = 'victory';
       this.score += 1000;

@@ -30,7 +30,7 @@ with sync_playwright() as p:
         remote = open_game('?crew=1&code=' + code)
         expect(remote.locator('#link-' + role)).to_be_visible()
         expect(remote.locator(pilots)).to_be_hidden()
-    leads,guests=[],[]
+    leads,guests,welcomes=[],[],[]
     def collect(frame,kind,store):
         msg=json.loads(frame)
         if msg['t']==kind:store.append(msg)
@@ -40,6 +40,7 @@ with sync_playwright() as p:
         assert condition(), 'Expected formation snapshot missing'
     wing = open_game()
     def track(ws):
+        ws.on('framereceived',lambda frame:collect(frame,'welcome',welcomes))
         ws.on('framereceived',lambda frame:collect(frame,'snap',leads))
         ws.on('framesent',lambda frame:collect(frame,'wing',guests))
     wing.on('websocket',track)
@@ -124,6 +125,25 @@ with sync_playwright() as p:
         expect(page.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
     assert leads[-1]['x']['escortHealth']==[]
     print('Host restart and refreshed allied count passed')
+    # Deliver one stale and one current enemy hit through the real host relay.
+    # Only the current flight should lose hull. AI selection is tested separately.
+    before=guests[-1]['s'][11]
+    host.evaluate("""([to,old])=>{
+        const send=WebSocket.prototype.send;
+        WebSocket.prototype.send=function(frame){
+            const packet=JSON.parse(frame);
+            if(packet.t==='snap'){
+                WebSocket.prototype.send=send;
+                for(const flightId of [old,packet.x.flightId]){
+                    send.call(this,JSON.stringify({t:'evt',kind:'wingDamage',to,data:{flightId,damage:flightId===old?10:4}}));
+                }
+            }
+            return send.call(this,frame);
+        };
+    }""",[welcomes[-1]['id'],flight])
+    wait_for(wing,lambda:guests[-1]['s'][11]<before)
+    assert .014<before-guests[-1]['s'][11]<.036
+    print('Wingman received host damage after restart')
     # Fly the outgoing test pose through the lead. Keep the actual wing hull field
     # so the return event and the damage on both browsers are independently checked.
     wing.evaluate("""() => {

@@ -1,9 +1,18 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import type { EnemyUnit, MissionEntities } from '../entities/MissionEntities';
 
+type Ally = {position:Vector3,velocity:Vector3,integrity:number,pilotId?:string};
+
 /** Dogfight companions. Keep a horizon-relative formation even when the player rolls. */
 export class Escorts {
   readonly ships;
+  private readonly targets:Ally[]=[];
+  onWingHit?:(id:string,damage:number)=>void;
+
+  // Human poses are valid only for the current simulation step.
+  trackWing(id:string,position:Vector3,velocity:{x:number,y:number,z:number},hull:number){
+    if(hull>0)this.targets.push({pilotId:id,position,velocity:new Vector3().copy(velocity),integrity:hull*100});
+  }
   private readonly lastLead: Vector3;
   private readonly heading = new Vector3(0,0,-1);
   private readonly velocity = new Vector3();
@@ -28,14 +37,15 @@ export class Escorts {
         integrity:100, velocity:new Vector3(0,0,-52),
         yaw: 0, pitch: 0, bank: 0, speed: 52, cooldown: 0.6 + i * 0.25 };
     });
+    this.targets.push(...this.ships);
   }
 
   // One bandit in each pair can break off to engage a nearby escort.
   opponent(index:number,position:Vector3){
-    if(index%2===0 || !this.ships.length)return;
+    if(index%2===0 || !this.targets.length)return;
     let nearest=500**2;
-    let selected:typeof this.ships[number]|undefined;
-    for(const ship of this.ships){
+    let selected:Ally|undefined;
+    for(const ship of this.targets){
       const distance=position.distanceToSquared(ship.position);
       if(ship.integrity>0 && distance<nearest){
         nearest=distance;
@@ -49,8 +59,8 @@ export class Escorts {
   absorb(end:Vector3,velocity:Vector3,dt:number,damage:number,entities:MissionEntities){
     const length2=velocity.lengthSq();
     let closest=Infinity;
-    let struck:typeof this.ships[number]|undefined;
-    for(const ship of this.ships){
+    let struck:Ally|undefined;
+    for(const ship of this.targets){
       if(ship.integrity<=0)continue;
       const relative=this.aim.subVectors(ship.position,end);
       const t=length2 ? MathUtils.clamp(relative.dot(velocity)/length2,-dt,0) : 0;
@@ -60,6 +70,11 @@ export class Escorts {
       }
     }
     if(!struck)return false;
+    if(struck.pilotId){
+      this.onWingHit?.(struck.pilotId,damage);
+      entities.spawnFireFlash(end.clone(),0xffbe69,2.5,.18);
+      return true;
+    }
     struck.integrity=Math.max(0,struck.integrity-damage);
     if(struck.integrity===0)entities.spawnExplosion(struck.position.clone(),0xff7835,22,8);
     else entities.spawnFireFlash(end.clone(),0xffbe69,2.5,.18);
@@ -71,6 +86,7 @@ export class Escorts {
   }
 
   update(dt:number, lead:Vector3, rotation:Quaternion, entities:MissionEntities):void {
+    this.targets.length=this.ships.length;
     if (dt <= 0 || !this.ships.length) return;
     const {heading,velocity,nose,goal,aim} = this;
     velocity.subVectors(lead, this.lastLead).divideScalar(dt).clampLength(0,110);

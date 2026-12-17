@@ -48,6 +48,9 @@ export class Formation {
     this.scene=scene;
     this.mode=mode;
     this.escorts=new Escorts(net.mySeat!=='wingman' && mode==='dogfight'?count:0,position,height);
+    this.escorts.onWingHit=(id,damage)=>{
+      if(net.isHost)net.sendGameEvent('wingDamage',{flightId:this.flightId,damage},id);
+    };
   }
 
   private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100){
@@ -104,7 +107,11 @@ export class Formation {
     if(net.isHost || shared){
       for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle);
+        if(w.pose.hull<=0)continue;
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,w.pose.hull*100);
+        if(!guest && this.mode==='dogfight'){
+          this.escorts.trackWing(w.id,this.models[this.used-1].root.position,w.pose.vel,w.pose.hull);
+        }
         if(!guest)this.contacts.record('wing'+w.id,this.models[this.used-1].root);
       }
     }
