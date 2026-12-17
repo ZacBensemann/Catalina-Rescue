@@ -14,7 +14,8 @@ export class CrewLink {
   private nextUpdate = 0;
   private received = 0;
   private code = '';
-  private savedSeat?: Station;
+  private savedSeat?: {role:Station,pilot?:string,view:string};
+  private restoring=false;
   private busy = false;
   private invitation = '';
   private aircraft='';
@@ -92,7 +93,9 @@ export class CrewLink {
       this.aircraft=(event.target as HTMLSelectElement).value;
       this.render();
     };
-    this.field('#link-view').onchange=()=>{ this.held.clear(); this.requestView(true); this.stream(); };
+    this.field('#link-view').onchange=()=>{
+      if(this.savedSeat)this.savedSeat.view=this.field<HTMLSelectElement>('#link-view').value;
+      this.held.clear(); this.requestView(true); this.stream(); };
     this.field('#link-focus').onclick=()=>this.focusView(!this.panel.classList.contains('viewing'));
     this.field('#link-url').style.userSelect='all';
     this.field('#link-dispatch').addEventListener('click',()=>window.dispatchEvent(new Event('crew-pilot')));
@@ -128,7 +131,7 @@ export class CrewLink {
         if (!await net.claimSeat(button.dataset.station as Station,this.aircraft)) this.status('This seat is unavailable.');
       };
     }
-    net.on('room', () => this.render());
+    net.on('room', () => { if(!this.restoring)this.render(); });
     net.on('error', error => this.status(error.message));
     net.on('roomClosed', reason => {
       this.release();
@@ -207,6 +210,7 @@ export class CrewLink {
   }
 
   private requestView(reset=false){
+    if(this.restoring)return;
     const role=net.mySeat;
     const pilot=this.pilot();
     const active=!!pilot && (role==='gunner'||role==='ops');
@@ -290,6 +294,7 @@ export class CrewLink {
         this.savedSeat = undefined;
       }
       const seat = this.savedSeat;
+      this.restoring=!!seat;
       const room = host ? await net.hostRoom('Pilot', 'multi_crew') : await net.joinRoom(this.code, 'Crew');
       if (!room) {
         this.field('#link-retry').hidden = !this.code;
@@ -301,9 +306,14 @@ export class CrewLink {
         net.leaveRoom();
         return;
       }
-      if (!host && seat && (seat === 'wingman' || !room.seats[seat])) await net.claimSeat(seat);
+      // Joining auto-assigns a lead seat. Never stream controls to that temporary seat.
+      const restored=seat && await net.claimSeat(seat.role,seat.pilot);
+      if(seat && !restored)await net.claimSeat('none');
+      this.restoring=false;
       this.render();
+      if(seat && !restored)this.status('Your previous seat is unavailable. Choose another aircraft or role.');
     } finally {
+      this.restoring=false;
       this.busy = false;
     }
   }
@@ -347,7 +357,9 @@ export class CrewLink {
       this.held.clear();
       this.lastFrame=0;
       this.aircraft=this.pilot()??room.hostId;
-      this.field<HTMLSelectElement>('#link-view').value=net.mySeat==='ops'?'below':'nose';
+      const previous=this.savedSeat;
+      const sameSeat=previous && previous.role===net.mySeat && previous.pilot===this.pilot();
+      this.field<HTMLSelectElement>('#link-view').value=sameSeat?previous.view:net.mySeat==='ops'?'below':'nose';
       this.received=0;
       this.requestView(true);
     }
@@ -367,7 +379,7 @@ export class CrewLink {
       button.disabled = role !== 'wingman' && !!selected[role] && selected[role]!==net.playerId;
       button.setAttribute('aria-pressed', String(current && (role==='wingman'||this.pilot()===this.aircraft)));
       this.field('#link-' + role).hidden = !current;
-      if (current) this.savedSeat = role;
+      if (current)this.savedSeat={role,pilot:this.pilot(),view:this.field<HTMLSelectElement>('#link-view').value};
     }
     if (!net.isHost && net.mySeat==='none')this.status('Choose an available crew position or fly as a wingman.');
     else if(!net.isHost && net.mySeat!=='wingman' && this.aircraft!==this.pilot())
@@ -413,7 +425,7 @@ export class CrewLink {
   }
 
   private stream() {
-    if (!net.inRoom || net.isHost || net.mySeat === 'wingman') return;
+    if (this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
     const pad=this.panel.open && document.hasFocus() && this.field('#link-navigation').hidden && standardPad();
     if(pad){
