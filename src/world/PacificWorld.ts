@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FoliageWind } from './Tasman';
+import {pacificMaps,type PacificMap} from './PacificMaps';
 import { IslandInfo, WeatherState } from '../types';
 import { createEnvironmentTextures, EnvironmentTextureBundle } from '../graphics/EnvironmentTextures';
 
@@ -33,17 +34,6 @@ function fbm2(x: number, y: number): number {
   }
   return v;
 }
-
-const ISLAND_DEFS: Array<{ x: number; z: number; r: number; h: number; seed: number }> = [
-  { x: -460, z: -280, r: 165, h: 118, seed: 11 },
-  { x: 520, z: -340, r: 185, h: 145, seed: 23 },
-  { x: -160, z: -760, r: 205, h: 168, seed: 37 },
-  { x: 640, z: 220, r: 150, h: 102, seed: 53 },
-  { x: -680, z: 260, r: 170, h: 124, seed: 71 },
-  { x: 240, z: -880, r: 145, h: 110, seed: 89 },
-  { x: -780, z: -720, r: 175, h: 134, seed: 107 },
-  { x: 840, z: -740, r: 165, h: 128, seed: 131 },
-];
 
 export class PacificWorld {
   public readonly group = new THREE.Group();
@@ -94,11 +84,11 @@ export class PacificWorld {
   private rainPositions!: Float32Array;
   private rainCount = 420;
 
-  constructor(scene: THREE.Scene, private readonly tasman = false) {
+  constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon') {
     this.scene = scene;
     this.dayEnvironment = scene.environmentIntensity;
     if (!tasman) this.textures = createEnvironmentTextures();
-    if (!tasman) for (const d of ISLAND_DEFS) {
+    if (!tasman) for (const d of pacificMaps[this.map].islands) {
       this.islands.push({ x: d.x, z: d.z, radius: d.r, peakHeight: d.h });
     }
     this.setupTropicalAtmosphere(scene);
@@ -357,7 +347,7 @@ export class PacificWorld {
       grid.setXYZ(i,spread(grid.getX(i)),0,spread(grid.getZ(i)));
     }
 
-    const islandVecs = ISLAND_DEFS.map((d) => new THREE.Vector4(d.x, d.z, d.r, d.h));
+    const islandVecs = pacificMaps[this.map].islands.map((d) => new THREE.Vector4(d.x, d.z, d.r, d.h));
 
     this.oceanUniforms = {
       uTime: { value: 0 },
@@ -376,7 +366,7 @@ export class PacificWorld {
     };
 
     const oceanMat = new THREE.ShaderMaterial({
-      defines: this.tasman ? { TASMAN: 1 } : {},
+      defines: this.tasman ? { TASMAN: 1 } : this.map==='coral' ? { CORAL: 1 } : {},
       uniforms: { ...this.oceanUniforms, uDay: this.lightLevel },
       vertexShader: `
         uniform float uTime;
@@ -513,6 +503,14 @@ export class PacificWorld {
           // Dynamic shallow turquoise lagoon & breaking shore-surf around all 8 volcanic islands!
           float shallow = 0.0;
           float shoreSurf = 0.0;
+          #ifdef CORAL
+            // Shallow bank with a broken outer reef and a deeper central pool.
+            float ring = length(p - vec2(0.0,-170.0)) + (vnoise(p*0.009)-0.5)*116.0;
+            shallow = 0.26 + 0.65*smoothstep(285.0,695.0,ring);
+            shallow *= 1.0-smoothstep(870.0,1120.0,ring);
+            float lip = 1.0-smoothstep(5.0,42.0,abs(ring-940.0));
+            shoreSurf = lip*smoothstep(0.36,0.75,h0+0.2*sin(ring*0.2+uTime*2.1));
+          #endif
           #ifndef TASMAN
           for (int i = 0; i < 8; i++) {
             vec2 delta = p - uIslands[i].xy;
@@ -686,7 +684,7 @@ export class PacificWorld {
     const boulderMatrices: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
 
-    for (const d of ISLAND_DEFS) {
+    for (const d of pacificMaps[this.map].islands) {
       const segs = 88;
       const geo = new THREE.PlaneGeometry(d.r * 2.15, d.r * 2.15, segs, segs);
       geo.rotateX(-Math.PI / 2);
@@ -710,6 +708,12 @@ export class PacificWorld {
           const ridge = fbm2((lx + d.seed * 53) * 0.018, (lz + d.seed * 29) * 0.018);
           const crag = fbm2((lx - d.seed * 19) * 0.048, (lz + d.seed * 41) * 0.048);
           h = -4 + Math.pow(t, 1.38) * d.h * (0.30 + ridge * 1.26) + crag * 32 * t + Math.sin(lx*0.073 + ridge*6.0)*t*12;
+          if(this.map==='coral'){
+            h=-3+d.h*Math.pow(t,1.12)*(.36+ridge*.52)+crag*t*6;
+          }else if(this.map==='spires'){
+            const shoulder=THREE.MathUtils.smoothstep(t,.12,.62);
+            h=-4+d.h*(.18*t+.82*shoulder)*(.52+ridge*.61)+crag*t*19;
+          }
           if (effR < 0.16 && h > d.h * 0.65) h -= (0.16 - effR) * 78;
         }
         pos.setY(i, h);
@@ -739,7 +743,7 @@ export class PacificWorld {
         }
 
         // Arched 8-frond coconut palms along beaches & lower ridges
-        if (h > 3.8 && h < d.h * 0.18 && i % 8 === 0 && hash2(lx + d.seed, lz) > 0.44) {
+        if (h > 3.8 && h < Math.min(25,d.h * (this.map==='coral' ? .32 : .18)) && i % 8 === 0 && hash2(lx + d.seed, lz) > 0.44) {
           const scale = 0.85 + hash2(lz, lx + d.seed) * 0.85;
           const leanX = (hash2(lx, lz + 3) - 0.5) * 0.36;
           const leanZ = (hash2(lz, lx + 7) - 0.5) * 0.36;
@@ -794,7 +798,7 @@ export class PacificWorld {
         const moisture = fbm2((lx+d.seed)*0.037, lz*0.037);
         const cover = THREE.MathUtils.smoothstep(moisture,0.16,0.66)
           * (1 - THREE.MathUtils.smoothstep(slope,0.13,0.43));
-        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*0.89) continue;
+        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*(this.map==='coral' ? .36 : .89)) continue;
         const cs = (2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
         dummy.position.set(d.x+lx, h+cs*0.32, d.z+lz);
         dummy.rotation.set(0, hash2(lx,lz)*6,0);

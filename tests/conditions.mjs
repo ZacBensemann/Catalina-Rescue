@@ -392,3 +392,21 @@ test('The team result takes priority even on the exact rejoin tick',()=>{
     assert.equal(recovery.seconds,undefined);
   }
 });
+
+import {pacificMaps,readPacificMap} from '../src/world/PacificMaps.ts';
+
+test('Pacific maps share the eight-island shader budget and keep all starts clear',()=>{
+  assert.equal(readPacificMap('__proto__'),'lagoon');
+  assert.equal(readPacificMap(undefined),'lagoon');
+  for(const [id,map] of Object.entries(pacificMaps)){
+    assert.equal(readPacificMap(id),id);
+    assert.equal(map.islands.length,8);
+    const starts=[[0,130],[0,260],[28,-245],[30,-430]];
+    for(let i=0;i<6;i++)starts.push([(i-1)*95,-235-i*75]);
+    for(const {x,z,r} of map.islands){
+      for(const [sx,sz] of starts){
+        assert.ok(Math.hypot(x-sx,z-sz)>r*1.18+20, id+' spawn '+sx+','+sz);
+      }
+    }
+  }
+});

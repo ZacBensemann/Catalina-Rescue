@@ -1179,3 +1179,17 @@ select {
   .end-card:has(.flight-scores:not([hidden])) { padding: 14px }
   .end-card .end-buttons { flex-wrap: wrap }
 }
+
+#pacific-options:not([hidden]) {
+  display:flex;align-items:center;gap:12px;margin:0 0 14px;
+  padding:6px 10px;border:1px solid #7daac85c;border-radius:8px;
+  background:#061e2bc9;color:#ffcf85;font:600 13px system-ui;
+}
+#pacific-options svg {
+  width:60px;height:60px;flex:none;border-radius:50%;background:#0c4154;
+  border:1px solid #78cdd0aa;fill:#9dd5a6;stroke:#43b6b8;stroke-width:38;
+}
+#pacific-options > div { flex:1;min-width:0 }
+#pacific-options label { display:flex;align-items:center;gap:12px }
+#pacific-map { flex:1;min-width:0;padding:6px;background:#0c2431;color:white;border:1px solid #829aa6;border-radius:5px }
+#map-brief { color:#d0e5ed;font:12px/1.3 system-ui;margin-top:4px }

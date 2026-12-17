@@ -1,3 +1,4 @@
+import {pacificMaps} from '../world/PacificMaps';
 import {FlightScores} from '../game/FlightScores';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import {standardPad} from '../input/Devices';
@@ -655,9 +656,10 @@ export class CrewLink {
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
-    const sortie = snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Lagoon Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
+    const sortie=snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
     const result=snap.sortie==='dogfight' && snap.missionState!=='playing'

@@ -79,6 +79,7 @@ with sync_playwright() as p:
     host.locator('[name=windSpeed]').press('Home')
     host.click('#flight-settings button[type=submit]')
     host.click('[data-sortie=dogfight]')
+    host.select_option('#pacific-map','coral')
     host.select_option('#fighter-count','4')
     host.click('#btn-run')
     expect(host.locator('#link-status')).to_contain_text('Waiting for')
@@ -89,6 +90,9 @@ with sync_playwright() as p:
     expect(wing.locator('#crew-link')).to_be_hidden()
     expect(wing.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     assert len(leads[0]['e'])==4
+    for page in [host,wing]:
+        expect(page.locator('.flight-map-bar span').first).to_have_text('CORAL')
+    expect(remote.locator('#link-sortie')).to_contain_text('Coral Crown')
     print('Five-digit lobby, readiness gate and automatic wing launch passed')
     gunner=stations['gunner']
     def live(page):
@@ -190,6 +194,7 @@ with sync_playwright() as p:
     print('Lead pause and touch resume passed')
     host.click('#btn-hud-lobby')
     host.click('[data-sortie=dogfight]')
+    host.select_option('#pacific-map','spires')
     host.select_option('#escort-count','0')
     host.click('#btn-run')
     wait_for(wing,lambda:guests[-1]['flightId']!=flight)
@@ -197,6 +202,9 @@ with sync_playwright() as p:
     for page in [host,wing]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
     assert leads[-1]['x']['escortHealth']==[]
+    for page in [host,wing]:
+        expect(page.locator('.flight-map-bar span').first).to_have_text('SPIRES')
+    print('Co-op map selection and same-mode change from Coral Crown to Twin Spires passed')
     print('Host restart and refreshed allied count passed')
     # Deliver one stale and one current enemy hit through the real host relay.
     # Only the current flight should lose hull. AI selection is tested separately.

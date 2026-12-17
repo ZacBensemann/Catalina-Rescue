@@ -357,7 +357,7 @@ export class GameEngine {
     this.camera.near = nz ? 0.12 : 0.22;
     this.camera.updateProjectionMatrix();
     this.scene.environmentIntensity=0.88;
-    this.world = new PacificWorld(this.scene,nz);
+    this.world = new PacificWorld(this.scene,nz,config.pacificMap);
     this.tasman = nz ? new Tasman(this.scene) : undefined;
     this.landPlane = undefined;
     this.cameraRig.eye=undefined;
@@ -415,7 +415,7 @@ export class GameEngine {
       });
     }
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
-      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel)
+      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
       : undefined;
     this.formation?.bindCombat(this.entities,this.flight.position);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
@@ -1274,6 +1274,7 @@ export class GameEngine {
         extractionReady,
         missionState: this.missionState,
         missionTime: this.simTime,
+        pacificMap:this.config.pacificMap,
         armed:gunsEnabled(this.config),
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,

@@ -25,6 +25,7 @@ export type Difficulty = 'cadet' | 'veteran' | 'ace';
 export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
 export interface MissionConfig {
+  pacificMap?:import('./world/PacificMaps').PacificMap;
   duel?:boolean;
   escorts?: number;
   conditions?: Conditions;
@@ -195,6 +196,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};

@@ -9,6 +9,8 @@ import type { CrewLink } from './ui/CrewLink';
 import { FlightMap } from './ui/FlightMap';
 import { FlightSettings } from './ui/FlightSettings';
 
+import {readPacificMap} from './world/PacificMaps';
+
 export function startGame(crew: CrewLink) {
   const defaultConfig: MissionConfig = {
     seats: {
@@ -105,6 +107,7 @@ export function startGame(crew: CrewLink) {
     joined=id;
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
+    cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;

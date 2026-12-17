@@ -1,3 +1,4 @@
+import {pacificMaps} from '../world/PacificMaps';
 import type { HudSnapshot, IslandInfo } from '../types';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
@@ -95,7 +96,7 @@ export class FlightMap {
       this.canvas.height = Math.round(h*dpi);
     }
     const span = scales[this.zoom], px = w/span;
-    this.title.textContent = chart ? 'TASMAN' : 'PACIFIC';
+    this.title.textContent = chart ? 'TASMAN' : pacificMaps[snap.pacificMap??'lagoon'].chart;
     this.scale.textContent = distance(span);
     this.minus.disabled = this.zoom === scales.length-1;
     this.plus.disabled = this.zoom === 0;

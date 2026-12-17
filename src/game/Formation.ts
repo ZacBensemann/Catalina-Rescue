@@ -103,7 +103,7 @@ export class Formation {
   }
 
   readonly allies: {x:number,z:number,integrity:number}[] = [];
-  constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false) {
+  constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false,private readonly map:import('../world/PacificMaps').PacificMap='lagoon') {
     this.scene=scene;
     this.mode=mode;
     if(!duel && mode==='dogfight' && net.inRoom){
@@ -260,7 +260,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,rivalHull:this.duel?.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

@@ -1,3 +1,4 @@
+import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import { ControlRemapper } from './ControlRemapper';
 import {
@@ -117,6 +118,7 @@ export class LobbyUI {
       .join('');
   }
 
+  private map:PacificMap='lagoon';
   private render(gamepads: ConnectedGamepadInfo[]): void {
     const stats = computeAircraftStats(this.config.loadout);
 
@@ -156,6 +158,13 @@ export class LobbyUI {
           <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
           <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
+          <div id="pacific-options">
+            <svg viewBox="-1100 -1370 2200 2200" aria-hidden="true"></svg>
+            <div>
+              <label>Map <select id="pacific-map"></select></label>
+              <div id="map-brief" aria-live="polite"></div>
+            </div>
+          </div>
           <div id="escort-options" hidden>
             <label>Rules
               <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option></select>
@@ -414,6 +423,26 @@ export class LobbyUI {
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
     const original = [title.textContent!, briefing.textContent!, run.textContent!];
+    const maps=this.container.querySelector<HTMLElement>('#pacific-options')!;
+    const picker=maps.querySelector('select')!;
+    for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
+    picker.value=this.map;
+    const preview=()=>{
+      this.map=readPacificMap(picker.value);
+      const region=pacificMaps[this.map];
+      maps.querySelector('#map-brief')!.textContent=region.description;
+      const chart=maps.querySelector('svg')!;
+      chart.replaceChildren();
+      for(const island of region.islands){
+        const marker=document.createElementNS(chart.namespaceURI,'circle');
+        marker.setAttribute('cx',String(island.x));
+        marker.setAttribute('cy',String(island.z));
+        marker.setAttribute('r',String(island.r));
+        chart.append(marker);
+      }
+    };
+    picker.onchange=preview;
+    preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
@@ -429,6 +458,7 @@ export class LobbyUI {
     choices.forEach(button => button.onclick = () => {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
+      maps.hidden=mode==='tasman'||mode==='circuit';
       this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
@@ -445,6 +475,7 @@ export class LobbyUI {
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);
+      cfg.pacificMap=maps.hidden ? undefined : this.map;
       cfg.seats.ops = {role:'ops', control:'ai', label:'AI', gamepadIndex:-1};
       if (cfg.seats.pilot.control === 'ai') {
         const stick = this.currentGamepads.find(

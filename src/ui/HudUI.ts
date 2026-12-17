@@ -1,3 +1,4 @@
+import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 
@@ -256,12 +257,13 @@ export class HudUI {
     this.container.classList.toggle('rescue-run', !!snap.rescueRun);
     this.container.classList.toggle('sortie', !!snap.sortie);
     this.container.classList.toggle('free-flight', snap.sortie === 'free' || snap.sortie === 'circuit');
+    const area=snap.pacificMap && snap.pacificMap!=='lagoon' ? pacificMaps[snap.pacificMap].name.toUpperCase() : undefined;
     const personal=snap.standings?.rows.find(row=>row.id===snap.standings?.pilot);
     if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  AI '+snap.enemies.length
-        : snap.sortie === 'dogfight' ? 'ISLAND FURY  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
-        : 'OPEN PACIFIC  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+        : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
+        : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const state = snap.airfield?.gear;
@@ -313,7 +315,8 @@ export class HudUI {
         const seconds = snap.missionTime;
         this.runResult = seconds.toFixed(1) + ' s';
         try {
-          const key = snap.rescueRun ? 'mayday.orangeSmoke.best' : 'mayday.circuit.best';
+          const region=snap.pacificMap && snap.pacificMap!=='lagoon' ? '.'+snap.pacificMap : '';
+          const key = snap.rescueRun ? 'mayday.orangeSmoke.best'+region : 'mayday.circuit.best';
           const best = Number(localStorage.getItem(key)) || Infinity;
           if (seconds < best) {
             localStorage.setItem(key, String(seconds));
