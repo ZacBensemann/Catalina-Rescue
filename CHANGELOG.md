@@ -56,6 +56,17 @@
 - **Files:** `src/input/ControllerDrivers.ts`, `src/input/Devices.ts`, `src/input/InputManager.ts`, `src/ui/LobbyUI.ts`, `src/types.ts`, `tests/controllers.mjs`, `package.json`, `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
 - **Verification:** `npm test` (79/79 passing), `npm run build` (`tsc && vite build`, 0 errors).
 
+### Codex · `f9f7f9b` · Ready lobby and shared flight start
+
+- Added five-digit codes, a named roster, readiness checks, automatic Pacific Free Flight and Dogfight starts and one to six selectable enemy fighters. See [Game design](GAME_DESIGN.md).
+- Changed server/relay.mjs, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, src/startGame.ts, src/ui/{CrewLink,LobbyUI}.ts, src/ui/crew-link.css and tests/{crewlink,mixedcrew}.py.
+- 82 tests and build passed with existing chunk warning. Edge hosted.py passed with four browsers including a blocked start and automatic launch. lan.py passed QR, manual joining and Tasman. Local only.
+
+### Codex · `2683147` · Crew camera shortcuts
+
+- Added Xbox shoulder-button view selection and left-stick centring in src/ui/CrewLink.ts and crew-link.css. Extended tests/mixedcrew.py. See [Game design](GAME_DESIGN.md).
+- 82 tests, build and local hosted.py passed with a simulated gamepad. Physical pairing remains unverified.
+
 ### Codex · `6edfc76` · Crew reconnect
 
 - Restored aircraft, role and view on manual retry in src/ui/CrewLink.ts. See [Game design](GAME_DESIGN.md). Extended tests/mixedcrew.py with a wingman operations reconnect.

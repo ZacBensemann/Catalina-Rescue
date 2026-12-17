@@ -365,6 +365,8 @@
 ## Game Feel
 
 - [x] ~~Share the browser game online and open local play in one step~~ *(Implemented 2026-12-17 by Codex — `4b0846d`: One Fly Machine runs the game and relay. Windows launcher reuses a running LAN server.)*
+- [x] ~~Gamepad station camera controls~~ *(Implemented 2026-12-17 by Codex — `2683147`: Xbox bumpers cycle live cameras. Left stick click centres aim.)*
+- [x] ~~Start flights together from a named lobby~~ *(Implemented 2026-12-17 by Codex — `f9f7f9b`: Players choose roles or confirm a suggested seat. The host selects one to six enemy fighters. Ready wingmen load the lead's Pacific sortie automatically.)*
 - [x] ~~Preserve the crew camera across reconnects~~ *(Implemented 2026-12-17 by Codex — `6edfc76`: Hold controls until the previous seat is confirmed. Offer another seat if unavailable.)*
 - [x] ~~Give crews independent views on each aircraft~~ *(Implemented 2026-12-17 by Codex — `e78888b`: Same-tab room setup, three live station views, camera-relative aiming and per-pilot AI assignments. Controls only skips frame delivery.)*
 

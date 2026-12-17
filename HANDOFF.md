@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Next priority is shared bullets and damage.
+
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
 Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment v3 (`deployment-01MA1GPYN71JEKDDBX8DTY45P1`, commit `1c3dda4`) runs at https://mayday-pacific.fly.dev/ on a single `sin` Machine (`7845740ad01628`). Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. Deploy only on explicit request and keep a single Machine.

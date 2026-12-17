@@ -80,6 +80,12 @@
 - [x] ~~Synchronize host pause and show an explicit waiting state on mismatched sorties. Add touch resume.~~ *(Completed 2026-12-17 by Codex — `5c71910`)*
 - [x] ~~Synchronize live formation weather, time of day, sea state and wave timing for pilots joining in progress~~ *(Completed 2026-12-17 by Codex — `44a7135`)*
 - [x] ~~Synchronize same-mode host restart and late-join aircraft placement across multiple aircraft.~~ *(Completed 2026-12-17 by Codex — `3ad4339`)*
+- [x] ~~Xbox crew camera cycling and reticle centring~~ *(Completed 2026-12-17 by Codex — `2683147`)*
+- [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
+- [ ] Synchronize player and AI tracers, hull damage and kills. Add team and individual competitive scoring alongside cooperative dogfights.
+- [ ] Add fullscreen crew controls with mouse aiming, direct role changes and lower camera latency.
+- [ ] Unify flight controls across missions, disable rescue gunfire when unnecessary and give Spitfire pilots manual gear control independent of stalls.
+- [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*

@@ -10,9 +10,9 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Aim by dragging on the live image. Select Nose, Tail, Downward or Controls only. Each requested camera streams silent JPEG frames at up to about 9 fps from its pilot. This uses pilot upload and server bandwidth. Choose Controls only for a lower data rate and pilot-screen aiming.
 
-For your own plane choose **Wingman → Choose matching flight**, even on the phone. Select the lead's Free Flight or Dogfight sortie. Each pilot can change **Flight settings → My aircraft · crew assistance** separately for Gunner and Operations. Connected players take priority over AI.
+In the latest local build enter a session name and five-digit room code, then choose a role or confirm your assigned seat with **Ready up**. Select **Wingman** to automatically follow the host into Free Flight or Dogfight. The host can choose one to six enemy fighters. Each pilot can set Gunner and Operations assistance independently in Flight settings. Public versions released before this update still use four-character codes.
 
-For a Bluetooth Xbox controller, power on, hold Pair until the light flashes and select Xbox Wireless Controller in phone Bluetooth settings. Focus the game and press a button. Gunner uses left stick and RT. Operations uses A for assist and X for repair.
+For a Bluetooth Xbox controller, power on, hold Pair until the light flashes and select Xbox Wireless Controller in phone Bluetooth settings. Focus the game and press a button. Gunner uses left stick and RT. Click the left stick to centre aim. LB and RB switch live cameras. Operations uses A for assist and X for repair.
 
 ## Single-port hosting
 
@@ -32,7 +32,7 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 
 ### Fly a separate aircraft
 
-Join the same room in a second full browser with the four-character code. Select **Wingman → Choose matching flight** and launch the same Pacific Free Flight or Island Fury sortie as the host. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. At half health AI escorts trail smoke and turn amber. At 30% they break off and return to formation. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. The host sets weather and local time for the formation. Wingmen can see shared conditions in Settings and choose their own graphics and controls. Late arrivals start behind the lead. Restarting the same sortie resets participating wingmen. A wingman who is in the lobby joins the new flight on resume. When switching sorties, choose the new mode on each browser.
+Join the same room and select **Wingman**. Wait for the host to launch. In Island Fury the host can choose up to three friendly AI aircraft. Allies appear in cyan on the map. At half health AI escorts trail smoke and turn amber. At 30% they break off and return to formation. Pilot and wingmen each fly a local aircraft. The lead supplies enemy positions and team score. When the lead pauses, wingmen hold until the lead selects **Resume flight** and flight data resumes. The host sets weather and local time for the formation. Wingmen can see shared conditions in Settings and choose their own graphics and controls. Late arrivals start behind the lead. Restarting the same sortie resets participating wingmen. A wingman who is in the lobby joins the new flight on resume. The next Pacific Free Flight or Dogfight starts automatically for ready wingmen.
 
 ### Rendering and touch
 
