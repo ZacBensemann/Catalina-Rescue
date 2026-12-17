@@ -157,6 +157,9 @@ export class LobbyUI {
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
           <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
           <div id="escort-options" hidden>
+            <label>Enemy fighters
+              <select id="fighter-count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+            </label>
             <label>Friendly AI wingmen
               <select id="escort-count"><option value="0">Solo</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
             </label>
@@ -418,7 +421,7 @@ export class LobbyUI {
       [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
         ? ['03  /  Open Pacific', 'No timer, no hostiles. Start at 320 m with manual controls. Roll with A / D, loop with S and turn with Q / E. Watch your speed and stall warning.', 'Start free flight']
         : mode === 'dogfight'
-        ? ['02  /  Island Fury', 'Three fighters over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear all three to win.', 'Fly dogfight']
+        ? ['02  /  Island Fury', 'Choose your opposition over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear the skies to win.', 'Fly dogfight']
         : mode === 'circuit'
         ? ['04  /  Lagoon Circuit', 'Round the volcano through ten gates. Fly through gold first, then follow the pale ring. Pass near each centre for extra points. Full manual flight controls (press B or Btn 5 for optional assist).', 'Race the circuit']
         : mode === 'tasman'
@@ -448,7 +451,7 @@ export class LobbyUI {
       if (sortie) {
         if (sortie !== 'dogfight') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
-        this.onLaunch({...cfg, sortie, escorts:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? 3 : 0,
+        this.onLaunch({...cfg, sortie, escorts:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }

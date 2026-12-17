@@ -95,6 +95,7 @@ export interface WingmanState {
 }
 
 export interface RoomPlayer {
+  ready: boolean;
   aircraftId?: string;
   id: string;
   name: string;
@@ -214,7 +215,7 @@ export interface RoomSummary {
 export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
 
 export type ClientToRelayMsg =
-  | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
+  | { t:'ready'; ready:boolean } | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
 export type RelayToClientMsg =
@@ -224,7 +225,7 @@ export type RelayToClientMsg =
 export type ProtocolMsg = ClientToRelayMsg | RelayToClientMsg;
 
 const KNOWN_TYPES = new Set([
-  'host', 'join', 'leave', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
+  'host', 'join', 'leave', 'ready', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
   'welcome', 'room', 'error', 'closed', 'pong', 'rooms',
 ]);
 
@@ -427,9 +428,10 @@ export function unpackWingmanState(m: WingmanStateMsg): WingmanState {
 
 // --- misc ---
 
-/** Normalize a user-typed room code: upper-case, strip non-alphanumerics, 4 chars. */
+/** Accept exactly five decimal digits, ignoring surrounding whitespace. */
 export function normalizeRoomCode(code: string): string {
-  return String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const digits = String(code ?? '').trim();
+  return /^[0-9]{5}$/.test(digits) ? digits : '';
 }
 
 export function isCrewRole(r: unknown): r is CrewRole {

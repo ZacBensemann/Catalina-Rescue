@@ -35,8 +35,9 @@ export class CrewLink {
       <p id="link-status" role="status"></p>
       <section id="link-start">
         <p>${hostedRelay() ? "" : "Use the same Wi-Fi as the pilot. "}Scan the invitation on the pilot’s screen or enter the room code.</p>
+        <label>Session name<input id="link-name" maxlength="20" autocomplete="nickname" placeholder="Your callsign"></label>
         <button id="link-host">Host a room</button>
-        <form><label>Room code<input id="link-code" maxlength="4" required pattern="[A-Za-z0-9]{4}" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
+        <form><label>Room code<input id="link-code" maxlength="5" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="one-time-code" placeholder="12345"></label>
           <button id="link-join">Join crew</button></form>
         <button id="link-retry" hidden>Reconnect</button>
         <small>Share the invitation with your crew. The room ends when the host leaves.</small>
@@ -44,6 +45,7 @@ export class CrewLink {
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
         <p><span id="link-roster"></span> <small id="link-latency"></small></p>
+        <div id="link-names"></div>
         <p id="link-sortie"></p>
         <div id="link-host-help">
           <div class="link-grid"><button id="link-back">Choose flight</button><button id="link-lock">Lock room</button></div>
@@ -57,13 +59,14 @@ export class CrewLink {
           </div>
         </div>
         <div id="link-remote">
+          <button id="link-ready">Ready up</button>
           <button id="link-focus" hidden>Expand view</button>
           <select id="link-aircraft" aria-label="Choose aircraft"></select>
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
           <button data-station="wingman">Wingman · Fly your own aircraft</button>
           <section id="link-wingman" hidden>
             <p>Your aircraft stays linked when you close this panel. Select the same Dogfight or Free Flight sortie as the lead pilot.</p>
-            <button id="link-dispatch">Choose matching flight</button>
+
           </section>
           <select id="link-view" aria-label="Crew camera">
             <option value="nose">Live · Nose</option><option value="rear">Live · Tail</option>
@@ -89,6 +92,8 @@ export class CrewLink {
         </div>
       </section>`;
     document.body.append(this.toggle, this.panel);
+    const nickname=this.field<HTMLInputElement>('#link-name');
+    try{nickname.value=sessionStorage.getItem('mayday.callsign')??'';}catch{}
     this.toggle.onclick = () => this.open();
     this.field<HTMLSelectElement>('#link-aircraft').onchange=event=>{
       this.aircraft=(event.target as HTMLSelectElement).value;
@@ -99,8 +104,8 @@ export class CrewLink {
       this.held.clear(); this.requestView(true); this.stream(); };
     this.field('#link-focus').onclick=()=>this.focusView(!this.panel.classList.contains('viewing'));
     this.field('#link-url').style.userSelect='all';
-    this.field('#link-dispatch').addEventListener('click',()=>window.dispatchEvent(new Event('crew-pilot')));
-    this.field('#link-dispatch').onclick = this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
+    this.field('#link-ready').onclick=()=>net.setReady(!net.players.find(p=>p.id===net.playerId)?.ready);
+    this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
     this.panel.onclose = () => {
       this.release();
       if (net.inRoom && !net.isHost && net.mySeat !== 'wingman') net.leaveRoom();
@@ -130,6 +135,7 @@ export class CrewLink {
       button.onclick = async () => {
         this.release();
         if (!await net.claimSeat(button.dataset.station as Station,this.aircraft)) this.status('This seat is unavailable.');
+        else net.setReady(true);
       };
     }
     net.on('room', () => { if(!this.restoring)this.render(); });
@@ -187,7 +193,7 @@ export class CrewLink {
       this.field('#link-host').hidden = true;
       this.open();
       const code = params.get('code') ?? '';
-      if (/^[a-z0-9]{4}$/i.test(code)) {
+      if (/^[0-9]{5}$/.test(code)) {
         this.code = normalizeRoomCode(code);
         this.field<HTMLInputElement>('#link-code').value = this.code;
         void this.connect(false);
@@ -276,6 +282,20 @@ export class CrewLink {
     }
   }
 
+  canLaunch(formation:boolean){
+    if(!net.inRoom)return true;
+    const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
+    const blocked=!formation && net.players.some(p=>p.seat==='wingman');
+    if(net.isHost && !waiting.length && !blocked)return true;
+    this.open();
+    this.status(!net.isHost?'The host starts the match.':waiting.length?'Waiting for '+waiting.map(p=>p.name).join(', ')+'. Select a role or tap Ready up.':'Wingmen need Free Flight or Dogfight. Choose one or move them into crew seats.');
+    return false;
+  }
+
+  enterFlight(){
+    if(net.mySeat==='wingman' && this.panel.open)this.panel.close();
+  }
+
   private open() {
     this.render();
     this.panel.showModal();
@@ -296,7 +316,9 @@ export class CrewLink {
       }
       const seat = this.savedSeat;
       this.restoring=!!seat;
-      const room = host ? await net.hostRoom('Pilot', 'multi_crew') : await net.joinRoom(this.code, 'Crew');
+      const name=this.field<HTMLInputElement>('#link-name').value.trim();
+      try{sessionStorage.setItem('mayday.callsign',name);}catch{}
+      const room = host ? await net.hostRoom(name||'Pilot', 'multi_crew') : await net.joinRoom(this.code,name||'Crew');
       if (!room) {
         this.field('#link-retry').hidden = !this.code;
         if (!net.isConnected) this.status(hostedRelay() ? 'Crew server unavailable. Check your connection and retry.' : 'Relay unavailable. Start the laptop relay on port 5174 and check your Wi-Fi.');
@@ -309,6 +331,7 @@ export class CrewLink {
       }
       // Joining auto-assigns a lead seat. Never stream controls to that temporary seat.
       const restored=seat && await net.claimSeat(seat.role,seat.pilot);
+      if(restored)net.setReady(true);
       if(seat && !restored)await net.claimSeat('none');
       this.restoring=false;
       this.render();
@@ -325,7 +348,7 @@ export class CrewLink {
     this.field('#link-start').hidden = !!room;
     this.field('#link-room').hidden = !room;
     this.field('#link-retry').hidden = !this.code;
-    this.status('');
+    if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
       this.invitation = '';
       this.station='';
@@ -345,12 +368,22 @@ export class CrewLink {
     this.field('#link-locked').hidden = !room.locked;
     this.field('#link-host-help').hidden = !net.isHost;
     this.field('#link-remote').hidden = net.isHost;
+    this.field('#link-names').replaceChildren(...room.players.map(player=>{
+      const row=document.createElement('div');
+      const pilot=room.players.find(p=>p.id===player.aircraftId);
+      const role=player.seat==='none'?'Choosing role':player.seat==='ops'?'Operations':player.seat;
+      const title=document.createElement('strong');
+      title.textContent=player.name+(player.id===net.playerId?' (you)':'');
+      row.append(title,role+(pilot?' / '+pilot.name:'')+(player.ready?' · Ready':' · Waiting'));
+      row.classList.toggle('is-ready',player.ready);
+      return row;
+    }));
     const wings=room.players.filter(p=>p.seat==='wingman');
     const count=wings.length;
     const picker=this.field<HTMLSelectElement>('#link-aircraft');
-    picker.replaceChildren(new Option('Lead aircraft',room.hostId));
+    picker.replaceChildren(new Option('Lead · '+room.players.find(p=>p.id===room.hostId)?.name,room.hostId));
     wings.forEach((wing,index)=>{
-      if(wing.id!==net.playerId)picker.add(new Option('Wingman '+(index+1)+' · '+wing.id.slice(-4),wing.id));
+      if(wing.id!==net.playerId)picker.add(new Option('Wingman '+(index+1)+' · '+wing.name,wing.id));
     });
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
@@ -369,7 +402,15 @@ export class CrewLink {
     picker.hidden=picker.options.length===1;
     const selected=net.crewSeats(this.aircraft);
     const own=wings.findIndex(w=>w.id===net.playerId);
-    if(own>=0)this.field('#link-wingman p').textContent='You are Wingman '+(own+1)+' · '+net.playerId!.slice(-4)+'. Choose the same Dogfight or Free Flight as the lead.';
+    const ready=room.players.find(p=>p.id===net.playerId)?.ready;
+    const readyButton=this.field<HTMLButtonElement>('#link-ready');
+    readyButton.disabled=net.mySeat==='none';
+    readyButton.textContent=ready?'Ready · Cancel':'Ready up';
+    readyButton.setAttribute('aria-pressed',String(!!ready));
+    if(own>=0){
+      this.field('#link-wingman p').textContent='Wingman '+(own+1)+' · The host starts Free Flight or Dogfight for everyone.';
+      if(ready)window.dispatchEvent(new Event('crew-pilot'));
+    }
 
     this.field('#link-roster').textContent = ['Pilot', room.seats.gunner && 'Gunner', room.seats.ops && 'Operations',
       count && (count === 1 ? '1 wingman' : count + ' wingmen')].filter(Boolean).join('  ·  ');

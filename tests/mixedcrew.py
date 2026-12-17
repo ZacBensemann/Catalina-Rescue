@@ -24,9 +24,11 @@ with sync_playwright() as p:
 
     host = open_game()
     host.click('#crew-link-open')
+    host.fill('#link-name','Kea')
     host.click('#link-host')
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
+    assert len(code)==5 and code.isdigit()
     pilots = '[data-station=wingman]'
     stations={}
     for role in ['gunner', 'ops']:
@@ -49,6 +51,7 @@ with sync_playwright() as p:
         ws.on('framereceived',lambda frame:collect(frame,'snap',leads))
         ws.on('framesent',lambda frame:collect(frame,'wing',guests))
     wing.on('websocket',track)
+    wing.fill('#link-name','Tui')
     wing.fill('#link-code', code)
     host.click('#link-lock')
     expect(host.locator('#link-locked')).to_be_visible()
@@ -62,10 +65,11 @@ with sync_playwright() as p:
     wing.click('#link-retry')
     print('Locked room refusal and invitation retry passed')
     wing.click(pilots)
+    expect(host.locator('#link-names')).to_contain_text('Tui')
+    expect(wing.locator('#link-names')).to_contain_text('Kea')
     expect(host.locator('#link-roster')).to_have_text('Pilot · Gunner · Operations · 1 wingman')
-    wing.click('#link-dispatch')
-    expect(wing.locator('#crew-link')).to_be_hidden()
-    expect(wing.locator('#crew-link-open')).to_contain_text(code)
+    expect(wing.locator('#link-ready')).to_have_attribute('aria-pressed','true')
+    stations['gunner'].click('#link-ready')
     host.click('#link-back')
     host.click('#flight-settings-open')
     host.select_option('[name=weather]','tropical_squall')
@@ -74,14 +78,17 @@ with sync_playwright() as p:
     host.locator('[name=windSpeed]').press('Home')
     host.click('#flight-settings button[type=submit]')
     host.click('[data-sortie=dogfight]')
+    host.select_option('#fighter-count','4')
     host.click('#btn-run')
-    wing.click('#crew-link-open')
-    expect(wing.locator('#link-sortie')).to_contain_text('Dogfight')
-    expect(wing.locator(pilots)).to_have_attribute('aria-pressed', 'true')
-    wing.click('#link-dispatch')
-    wait_for(wing,lambda:leads and leads[-1]['m'][1]>=1.8)
-    wing.click('[data-sortie=dogfight]')
-    wing.click('#btn-run')
+    expect(host.locator('#link-status')).to_contain_text('Waiting for')
+    stations['ops'].click('#link-ready')
+    expect(host.locator('#link-names')).not_to_contain_text('Waiting')
+    host.click('#link-back')
+    host.click('#btn-run')
+    expect(wing.locator('#crew-link')).to_be_hidden()
+    expect(wing.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
+    assert len(leads[0]['e'])==4
+    print('Five-digit lobby, readiness gate and automatic wing launch passed')
     gunner=stations['gunner']
     def live(page):
         page.wait_for_function("document.querySelector('#link-video').naturalWidth===512 && !document.querySelector('#link-video').hidden",timeout=25000)
@@ -135,9 +142,11 @@ with sync_playwright() as p:
     assert all(len(row['x']['escortHealth'])==len(row['x']['escorts']) for row in leads)
     flight=guests[0]['flightId']
     assert flight==leads[-1]['x']['flightId']
-    assert guests[0]['s'][2]<130,guests[0]['s']
+    # Auto-launch can happen before the lead passes the old late-join landmark.
+    assert abs(guests[0]['s'][0]-leads[0]['s'][0]-63)<5,guests[0]['s']
+    assert any(90<guests[0]['s'][2]-r['s'][2]<130 for r in leads)
     assert min(math.dist(guests[0]['s'][:3],r['s'][:3]) for r in leads)<190
-    print('Late join behind moving lead passed')
+    print('Wing spawned behind moving lead')
     expect(wing.locator('#hud-wind')).to_contain_text('0KT ')
     wing.screenshot(path='screenshots/wingman-night.jpg')
     wing.click('#btn-hud-settings')

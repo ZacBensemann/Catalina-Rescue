@@ -1,3 +1,4 @@
+import {multiplayer as net} from './net/MultiplayerClient';
 import { MissionConfig } from './types';
 import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
@@ -52,6 +53,7 @@ export function startGame(crew: CrewLink) {
   const flightMap = new FlightMap(hudRoot);
   const settings = new FlightSettings(c=>engine.setConditions(c));
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
+    if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free')))return;
     if(cfg.region==='tasman'){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
       button.disabled=true;button.textContent='Loading Tasman...';
@@ -89,6 +91,28 @@ export function startGame(crew: CrewLink) {
     },
   },settings.graphics);
   engine.setControls(settings.controls,settings.view);
+
+  // A complete snapshot also covers pilots who load the 3D bundle after launch.
+  let joined:number|undefined;
+  net.on('room',()=>{if(net.mySeat!=='wingman')joined=undefined;});
+  net.on('roomClosed',()=>{joined=undefined;});
+  net.on('snapshot',world=>{
+    const mode=world.extra?.sortie,id=world.extra?.flightId;
+    if(net.mySeat!=='wingman'||typeof id!=='number'||joined===id||
+      !net.players.find(p=>p.id===net.playerId)?.ready || (mode!=='dogfight'&&mode!=='free'))return;
+    joined=id;
+    const cfg=structuredClone(defaultConfig);
+    cfg.sortie=mode;
+    cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
+    cfg.enemyGunboats=cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
+    cfg.conditions=settings.conditions;
+    if(mode==='free')cfg.seats.gunner={role:'gunner',control:'ai',label:'AI',gamepadIndex:-1};
+    lastConfig=cfg;
+    crew.enterFlight();
+    lobby.hide();
+    hud.show();
+    engine.startMission(cfg);
+  });
 
   hud.hide();
   lobby.show();

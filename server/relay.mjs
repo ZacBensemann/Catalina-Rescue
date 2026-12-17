@@ -6,7 +6,7 @@
  * Default port: 5174 (override via PORT env var).
  *
  * Supports:
- *  - 4-character room codes (e.g. PAC4)
+ *  - 5-digit room codes
  *  - Multi-Crew Mode (Host simulates world @20Hz snapshots; remote crew stream inputs @30Hz)
  *  - Wingman Multi-Ship Mode (Remote players fly escort / second PBY Catalinas @20Hz poses)
  *  - RFC 6455 framing (fragmentation, masking, ping/pong, close)
@@ -30,7 +30,6 @@ const CLIENT_TIMEOUT_MS = 35_000;
 const BACKPRESSURE_LIMIT_BYTES = 64 * 1024;
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CREW_ROLES = ['pilot', 'gunner', 'ops'];
 const VALID_SEATS = new Set(['pilot', 'gunner', 'ops', 'wingman', 'none']);
 
@@ -301,19 +300,16 @@ function sanitizeName(name) {
 }
 
 function normalizeCode(code) {
-  return String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const digits = String(code ?? '').trim();
+  return /^[0-9]{5}$/.test(digits) ? digits : '';
 }
 
 function generateRoomCode() {
-  for (let attempt = 0; attempt < 64; attempt++) {
-    const bytes = crypto.randomBytes(4);
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
-    }
-    if (!rooms.has(code)) return code;
-  }
-  return crypto.randomBytes(2).toString('hex').toUpperCase();
+  let code;
+  do {
+    code = String(crypto.randomInt(10000,100000));
+  } while (rooms.has(code));
+  return code;
 }
 
 function serializeRoomState(room) {
@@ -325,6 +321,7 @@ function serializeRoomState(room) {
       seat: p.seat,
       host: p.id === room.hostId,
       aircraftId: p.aircraftId,
+      ready: p.id===room.hostId || !!p.ready,
     });
   }
   return {
@@ -371,6 +368,7 @@ function clearClientSeats(room, clientId) {
   for (const player of room.players.values()) {
     if (player.aircraftId === clientId) {
       player.seat = 'none';
+      player.ready = false;
       player.aircraftId = undefined;
     }
   }
@@ -485,7 +483,7 @@ function handleMessage(client, rawText) {
       const code = normalizeCode(msg.code);
       const room = rooms.get(code);
       if (!room) {
-        sendError(client, 'ROOM_NOT_FOUND', `Room ${code || '????'} does not exist.`);
+        sendError(client, 'ROOM_NOT_FOUND', `Room ${code || '?????'} does not exist.`);
         return;
       }
       if (room.locked && !room.players.has(client.id)) {
@@ -504,6 +502,7 @@ function handleMessage(client, rawText) {
       leaveCurrentRoom(client, 'host_left');
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
+      client.ready = false;
 
       if (room.mode === 'wingman') {
         client.seat = 'wingman';
@@ -529,6 +528,16 @@ function handleMessage(client, rawText) {
 
     case 'leave': {
       leaveCurrentRoom(client, 'host_left');
+      return;
+    }
+
+    case 'ready': {
+      const room=rooms.get(client.roomCode);
+      if(!room || client.id===room.hostId || client.seat==='none' || typeof msg.ready!=='boolean')return;
+      if(client.ready!==msg.ready){
+        client.ready=msg.ready;
+        broadcastRoomState(room);
+      }
       return;
     }
 
@@ -563,6 +572,7 @@ function handleMessage(client, rawText) {
       }
       if (client.seat !== role || client.aircraftId !== aircraftId) {
         clearClientSeats(room, client.id);
+        client.ready = role!=='none';
         client.aircraftId = aircraftId;
         client.seat = role;
         if (aircraftId === room.hostId) room.seats[role] = client.id;

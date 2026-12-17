@@ -457,7 +457,7 @@ export class MultiplayerClient {
     return (await reply) || null;
   }
 
-  /** Join a room by 4-char code. Resolves null on bad code / full room / offline. */
+  /** Join a room by five-digit code. Resolves null on bad code / full room / offline. */
   async joinRoom(code: string, playerName: string): Promise<RoomStateMsg | null> {
     if (!(await this.ensureConnected())) return null;
     const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
@@ -466,6 +466,10 @@ export class MultiplayerClient {
   }
 
   /** Claim a crew seat, `wingman`, or `none` (spectate). Resolves true once the relay confirms. */
+  setReady(ready:boolean){
+    return this.inRoom && !this.isHost && this.mySeat!=='none' && this.send({t:'ready',ready});
+  }
+
   setRoomLocked(locked:boolean):boolean {
     return this.isHost && this.send({t:'lock',locked});
   }

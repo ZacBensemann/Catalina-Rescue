@@ -123,3 +123,10 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 }
 
 #crew-link.viewing #link-remote #link-controller:not(:empty) { display:block; font-size:11px; color:#ffd694; }
+
+#link-name { display:block; width:100%; padding:10px; border:1px solid #477186; border-radius:6px; color:white; background:#102f42; font:inherit; margin:5px 0 12px; }
+#link-names > div { display:flex; justify-content:space-between; gap:8px; padding:5px 0; border-top:1px solid #264355; color:#a9c8d9; overflow-wrap:anywhere; }
+#link-names strong { color:white; }
+#link-names .is-ready { color:#71dfc1; }
+#link-ready { width:100%; margin:4px 0; }
+#crew-link.viewing #link-ready { display:none; }

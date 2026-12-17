@@ -27,7 +27,7 @@ with sync_playwright() as p:
     assert len(host.context.pages)==1
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
-    assert len(code) == 4
+    assert len(code) == 5 and code.isdigit()
     host.click('#link-back')
     phone = device(390,844,True)
     join(phone,code)
@@ -36,6 +36,7 @@ with sync_playwright() as p:
     tablet = device(844,390,True)
     join(tablet,code)
     expect(tablet.locator('#link-pad')).to_be_visible()
+    tablet.tap('[data-station=gunner]')
     expect(tablet.locator('[data-station=ops]')).to_be_disabled()
     host.click('[data-sortie=run]')
     host.click('#btn-run')
