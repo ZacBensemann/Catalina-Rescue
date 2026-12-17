@@ -92,7 +92,7 @@ with sync_playwright() as p:
     print('Five-digit lobby, readiness gate and automatic wing launch passed')
     gunner=stations['gunner']
     def live(page):
-        page.wait_for_function("document.querySelector('#link-video').naturalWidth===512 && !document.querySelector('#link-video').hidden",timeout=25000)
+        page.wait_for_function("[320,512].includes(document.querySelector('#link-video').naturalWidth) && !document.querySelector('#link-video').hidden",timeout=25000)
     live(gunner)
     live(remote)
     gunner.bring_to_front()

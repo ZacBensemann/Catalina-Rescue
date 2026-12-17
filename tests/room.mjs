@@ -80,3 +80,38 @@ test('Wingmen have independent crew seats, input routing and pilot departure', {
     assert.equal(p.aircraftId,undefined);
   }
 });
+
+import { FrameWindow } from '../src/graphics/FrameWindow.ts';
+
+test('camera feedback bounds in-flight images and tolerates skipped decodes', () => {
+  const window = new FrameWindow();
+  for (const stamp of [10, 80, 150]) window.sent(stamp);
+  assert.equal(window.available(200), false);
+  window.displayed(999, 210);
+  assert.equal(window.available(210), false);
+  window.displayed(150, 220);
+  assert.equal(window.available(220), true);
+  window.sent(230);
+  window.sent(300);
+  window.sent(370);
+  assert.equal(window.available(400), false);
+  assert.equal(window.available(1130), true);
+  assert.equal(window.compact, true);
+});
+
+test('a slow crew member adapts independently and recovers after sustained low delay', () => {
+  const gunner = new FrameWindow(), ops = new FrameWindow();
+  for (const stamp of [0, 300]) {
+    gunner.sent(stamp);
+    gunner.displayed(stamp, stamp + 250);
+  }
+  assert.equal(gunner.compact, true);
+  assert.equal(ops.compact, false);
+  for (let i = 0; i < 12; i++) {
+    const stamp = 600 + i * 100;
+    assert.equal(gunner.compact, true);
+    gunner.sent(stamp);
+    gunner.displayed(stamp, stamp + 95);
+  }
+  assert.equal(gunner.compact, false);
+});

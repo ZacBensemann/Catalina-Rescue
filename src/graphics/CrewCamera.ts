@@ -1,8 +1,10 @@
 import {type Object3D,PerspectiveCamera, Quaternion, Scene, Vector3, Vector4, WebGLRenderer} from 'three';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
+import {FrameWindow} from './FrameWindow';
+
 type View='nose'|'rear'|'below';
-type Feed={view:View,until:number,next:number};
+type Feed={view:View,until:number,next:number,window?:FrameWindow};
 
 // Only render requested seats. Reuse the pilot's WebGL context and encode off the render path.
 export class CrewCamera {
@@ -17,7 +19,13 @@ export class CrewCamera {
     this.canvas.width=512;
     this.canvas.height=288;
     net.on('gameEvent',msg=>{
-      if(msg.kind!=='stationView'||!msg.from)return;
+      if(!msg.from)return;
+      if(msg.kind==='stationDisplayed'){
+        const stamp=msg.data?.stamp;
+        if(typeof stamp==='number')this.feeds.get(msg.from)?.window?.displayed(stamp, performance.now());
+        return;
+      }
+      if(msg.kind!=='stationView')return;
       const pilot=net.playerId;
       if(!pilot)return;
       const seats=net.crewSeats(pilot);
@@ -28,7 +36,12 @@ export class CrewCamera {
         return;
       }
       const current=this.feeds.get(msg.from);
-      this.feeds.set(msg.from,{view,until:performance.now()+3200,next:current?.view===view?current.next:0});
+      if(current && current.view===view){
+        current.until=performance.now()+3200;
+        return;
+      }
+      this.feeds.set(msg.from,{view,until:performance.now()+3200,next:0,
+        window:msg.data?.feedback===true ? new FrameWindow() : undefined});
     });
     net.on('roomClosed',()=>this.feeds.clear());
   }
@@ -54,7 +67,7 @@ export class CrewCamera {
   }
 
   capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D){
-    if(!this.feeds.size || this.busy || !net.playerId)return;
+    if(!this.feeds.size || this.busy || !net.playerId || net.congested())return;
     const now=performance.now();
     if(now-this.last<32)return;
     const seats=net.crewSeats(net.playerId);
@@ -65,19 +78,27 @@ export class CrewCamera {
         this.feeds.delete(id);
         continue;
       }
+      if(feed.window && !feed.window.available(now))continue;
       if(feed.next<=now && (!due || feed.next<due.next))due=feed;
     }
     if(!due)return;
-    const viewers:string[]=[];
+    const compact=!!due.window?.compact;
+    const viewers=new Map<string,Feed>();
     for(const [id,feed] of this.feeds){
-      if(feed.view!==due.view)continue;
-      viewers.push(id);
-      feed.next=now+65;
+      if(feed.view!==due.view || !!feed.window?.compact!==compact || feed.next>now ||
+          (feed.window && !feed.window.available(now)))continue;
+      viewers.set(id,feed);
+      feed.next=now+(compact?100:65);
     }
     this.last=now;
     const canvas=renderer.domElement;
-    const scale=Math.min(1,canvas.width/512,canvas.height/288);
-    const w=Math.floor(512*scale),h=Math.floor(288*scale);
+    const width=compact?320:512,height=compact?180:288;
+    if(this.canvas.width!==width){
+      this.canvas.width=width;
+      this.canvas.height=height;
+    }
+    const scale=Math.min(1,canvas.width/width,canvas.height/height);
+    const w=Math.floor(width*scale),h=Math.floor(height*scale);
     const ratio=renderer.getPixelRatio();
     renderer.getViewport(this.viewport);
     const shadows=renderer.shadowMap.autoUpdate;
@@ -90,7 +111,7 @@ export class CrewCamera {
       renderer.setRenderTarget(null);
       renderer.setViewport(0,0,w/ratio,h/ratio);
       renderer.render(scene,this.pose(due.view,p,q));
-      this.canvas.getContext('2d')!.drawImage(canvas,0,canvas.height-h,w,h,0,0,512,288);
+      this.canvas.getContext('2d')!.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
     }finally{
       airframe.visible=visible;
       renderer.setViewport(this.viewport);
@@ -106,9 +127,11 @@ export class CrewCamera {
         this.busy=false;
         const active=net.playerId && net.crewSeats(net.playerId);
         if(!active || performance.now()-now>250)return;
-        for(const id of viewers){
-          if((active.gunner===id || active.ops===id) && this.feeds.get(id)?.view===view)
-            net.sendGameEvent('stationFrame',{view,image:reader.result},id);
+        for(const [id,feed] of viewers){
+          if((active.gunner===id || active.ops===id) && this.feeds.get(id)===feed &&
+              net.sendGameEvent('stationFrame',{view,image:reader.result,stamp:now},id)){
+            feed.window?.sent(now);
+          }
         }
       };
       reader.readAsDataURL(blob);

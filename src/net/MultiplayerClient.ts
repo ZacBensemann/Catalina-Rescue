@@ -424,7 +424,7 @@ export class MultiplayerClient {
   }
 
   /** Drop hot-path traffic when the socket is congested (keeps latency low). */
-  private congested(): boolean {
+  congested(): boolean {
     return !this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > 64 * 1024;
   }
 

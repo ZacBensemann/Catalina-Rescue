@@ -14,10 +14,20 @@ with sync_playwright() as p:
     for page in (host,crew):
         page.on('pageerror',lambda e:errors.append(str(e)))
     inputs=[]
+    displayed=[]
     def capture(frame):
         msg=json.loads(frame)
+        if msg.get('kind')=='stationDisplayed':displayed.append(msg['data']['stamp'])
         if msg.get('t')=='input' and 'g' in msg:inputs.append(msg['g'])
     crew.on('websocket',lambda ws:ws.on('framesent',capture))
+    # Suppress only display feedback to exercise the stalled viewer fallback.
+    crew.add_init_script("""
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function(data) {
+        if (window.blockFeedback && typeof data === 'string' && data.includes('stationDisplayed')) return;
+        return send.call(this, data);
+      };
+    """)
     host.goto(url+'/?host=1')
     expect(host.locator('#link-room-code')).to_be_visible()
     crew.goto(url+'/?crew=1&code='+host.locator('#link-room-code').inner_text())
@@ -28,6 +38,11 @@ with sync_playwright() as p:
     host.click('#btn-run')
     crew.bring_to_front()
     crew.wait_for_function("document.querySelector('#link-video').naturalWidth===512")
+    crew.evaluate('window.blockFeedback = true')
+    crew.wait_for_function("document.querySelector('#link-video').naturalWidth===320")
+    crew.evaluate('window.blockFeedback = false')
+    crew.wait_for_timeout(1000)
+    assert displayed, 'Missing camera display feedback'
     crew.click('#link-screen')
     crew.wait_for_function("document.fullscreenElement?.id==='link-remote'")
     expect(crew.locator('#link-swap')).to_be_visible()

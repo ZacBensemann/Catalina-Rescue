@@ -191,6 +191,13 @@ export class CrewLink {
           typeof image!=='string'||!image.startsWith('data:image/jpeg;base64,'))return;
         const video=this.field<HTMLImageElement>('#link-video');
         if(!this.lastFrame && matchMedia('(orientation:landscape) and (max-height:540px)').matches)this.focusView(true);
+        const pilot=msg.from, stamp=msg.data.stamp;
+        // Acknowledge decoded images on a rendering tick, not network arrival.
+        video.onload=typeof stamp==='number' ? () => {
+          requestAnimationFrame(()=>{
+            if(!video.hidden && pilot===this.pilot())net.sendGameEvent('stationDisplayed',{stamp},pilot);
+          });
+        } : null;
         video.src=image;
         video.hidden=false;
         this.lastFrame=performance.now();
@@ -288,7 +295,7 @@ export class CrewLink {
     this.field('#link-pad i').hidden=role!=='gunner';
     this.field('#link-pad span').textContent=live?'Waiting for live view':'Drag to aim';
     if(reset || !live || performance.now()-this.lastFrame>2200)this.field('#link-video').hidden=true;
-    if(active)net.sendGameEvent('stationView',{view:view.value},pilot);
+    if(active)net.sendGameEvent('stationView',{view:view.value,feedback:true},pilot);
   }
 
   private async invite(code: string) {
