@@ -112,7 +112,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link.viewing #link-remote > :not(#link-monitor) { grid-column:1; margin:0; }
   #crew-link.viewing #link-monitor { grid-column:2; grid-row:1/10; margin:0; align-self:center; }
   #crew-link.viewing #link-remote #link-pad { max-width:calc(168dvh - 42px); }
-  #crew-link.viewing #link-focus { grid-row:1; }
+  #crew-link.viewing #link-tools { grid-row:1; }
   #crew-link.viewing #link-view { grid-row:2; }
   #crew-link.viewing :is(#link-gunner,#link-ops) { grid-row:3; }
   #crew-link.viewing #link-ops { grid-template-columns:1fr; gap:4px; }
@@ -130,3 +130,32 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-names .is-ready { color:#71dfc1; }
 #link-ready { width:100%; margin:4px 0; }
 #crew-link.viewing #link-ready { display:none; }
+
+#link-tools { display:flex; gap:5px; margin:5px 0; }
+#link-tools #link-focus { flex:1; }
+#link-screen { min-width:44px; font-size:20px; }
+#link-swap, #link-mouse { display:none; }
+#crew-link.viewing #link-swap { display:block; }
+#crew-link.viewing #link-remote #link-swap { grid-row:4; }
+#link-pad:has(i:not([hidden])) { cursor:crosshair; }
+#crew-link.immersive[open] {
+  position:fixed; inset:0; margin:0; width:100dvw; max-width:100dvw; height:100dvh; max-height:100dvh;
+  border:0; border-radius:0; padding:0;
+}
+#crew-link.immersive #link-remote {
+  box-sizing:border-box; width:100%; height:100dvh; padding:10px;
+  padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  background:#04111b; color:white; overflow:auto;
+}
+@media (orientation:landscape) {
+  #crew-link.immersive #link-remote { grid-template-columns:clamp(150px,20vw,270px) minmax(0,1fr); align-content:center; }
+  #crew-link.immersive #link-remote #link-pad { max-width:calc(177.77dvh - 45px); }
+}
+@media (pointer:fine) and (min-height:520px) {
+  #crew-link.viewing #link-remote #link-mouse { display:block; color:#9cc5d7; }
+}
+@media (orientation:landscape) and (max-height:320px) {
+  #crew-link.viewing #link-remote #link-controller { display:none; }
+  #crew-link.viewing #link-instruments { font-size:10px; }
+  #crew-link.viewing #link-ops { grid-template-columns:1fr 1fr; }
+}

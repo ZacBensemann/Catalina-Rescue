@@ -557,7 +557,7 @@ export class GameEngine {
       this.resizeTargets();
     }
     this.stepSimulation(rawDt);
-    this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion);
+    this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,this.landPlane?.root??this.aircraft.root);
     this.postFX.render();
   };
 

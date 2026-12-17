@@ -60,7 +60,12 @@ export class CrewLink {
         </div>
         <div id="link-remote">
           <button id="link-ready">Ready up</button>
-          <button id="link-focus" hidden>Expand view</button>
+          <div id="link-tools" hidden>
+            <button id="link-focus">Expand view</button>
+            <button id="link-screen" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
+          </div>
+          <button id="link-swap" hidden></button>
+          <small id="link-mouse"></small>
           <select id="link-aircraft" aria-label="Choose aircraft"></select>
           <div class="link-grid"><button data-station="gunner">Gunner</button><button data-station="ops">Operations</button></div>
           <button data-station="wingman">Wingman · Fly your own aircraft</button>
@@ -103,6 +108,21 @@ export class CrewLink {
       if(this.savedSeat)this.savedSeat.view=this.field<HTMLSelectElement>('#link-view').value;
       this.held.clear(); this.requestView(true); this.stream(); };
     this.field('#link-focus').onclick=()=>this.focusView(!this.panel.classList.contains('viewing'));
+    this.field('#link-screen').onclick=()=>this.toggleScreen();
+    document.addEventListener('fullscreenchange',()=>{
+      if(!document.fullscreenElement)this.screenState(false);
+    });
+    this.field('#link-swap').onclick=async()=>{
+      const next=net.mySeat==='gunner'?'ops':'gunner';
+      this.release();
+      if(!await net.claimSeat(next,this.pilot()))this.status('Seat unavailable.');
+    };
+    this.panel.oncancel=event=>{
+      if(this.panel.classList.contains('viewing')){
+        event.preventDefault();
+        this.focusView(false);
+      }
+    };
     this.field('#link-url').style.userSelect='all';
     this.field('#link-ready').onclick=()=>net.setReady(!net.players.find(p=>p.id===net.playerId)?.ready);
     this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
@@ -111,7 +131,14 @@ export class CrewLink {
       if (net.inRoom && !net.isHost && net.mySeat !== 'wingman') net.leaveRoom();
       this.render();
     };
-    this.panel.onkeydown = event => event.stopPropagation();
+    this.panel.onkeydown = event => {
+      event.stopPropagation();
+      if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+         (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
+      if(event.code==='KeyF')this.toggleScreen();
+      if(event.code==='KeyG' && net.mySeat==='ops' || event.code==='KeyO' && net.mySeat==='gunner')
+        this.field('#link-swap').click();
+    };
     const params = new URLSearchParams(location.search);
     const hostMode = params.get('host') === '1';
     this.field('#link-host').onclick = () => void this.connect(true);
@@ -221,7 +248,24 @@ export class CrewLink {
     return net.players.find(p=>p.id===net.playerId)?.aircraftId ?? net.room?.hostId;
   }
 
+  private screenState(on:boolean){
+    this.panel.classList.toggle('immersive',on);
+    this.field('#link-screen').setAttribute('aria-pressed',String(on));
+  }
+
+  private toggleScreen(){
+    const on=!this.panel.classList.contains('immersive');
+    if(on)this.focusView(true);
+    this.screenState(on);
+    const remote=this.field('#link-remote');
+    if(on && document.fullscreenEnabled){
+      // Keep the viewport-filling layout when the browser denies native fullscreen.
+      void remote.requestFullscreen().catch(()=>{});
+    }else if(!on && document.fullscreenElement===remote)void document.exitFullscreen();
+  }
+
   private focusView(on:boolean){
+    if(!on && this.panel.classList.contains('immersive'))this.toggleScreen();
     this.panel.classList.toggle('viewing',on);
     this.field('#link-focus').textContent=on?'Crew & seats':'Expand view';
     this.panel.scrollTop=0;
@@ -234,7 +278,10 @@ export class CrewLink {
     const active=!!pilot && (role==='gunner'||role==='ops');
     const view=this.field<HTMLSelectElement>('#link-view');
     view.hidden=!active;
-    this.field('#link-focus').hidden=!active;
+    this.field('#link-tools').hidden=!active;
+    this.field('#link-swap').hidden=!active;
+    this.field('#link-mouse').hidden=!active;
+    this.field('#link-mouse').textContent=role==='gunner'?'Mouse to aim · Hold left click to fire':'Hold Assist for hoist or defusal';
     if(!active)this.focusView(false);
     const live=active && view.value!=='off';
     this.field('#link-monitor').hidden=!active || (!live && role==='ops');
@@ -417,6 +464,11 @@ export class CrewLink {
     picker.value=this.aircraft;
     picker.hidden=picker.options.length===1;
     const selected=net.crewSeats(this.aircraft);
+    const swap=this.field<HTMLButtonElement>('#link-swap');
+    const target=net.mySeat==='gunner'?'ops':'gunner';
+    swap.disabled=!!net.crewSeats(this.pilot()??room.hostId)[target];
+    const roleName=target==='ops'?'Operations':'Gunner';
+    swap.textContent=swap.disabled?roleName+' occupied':roleName+(target==='ops'?' (O)':' (G)');
     const own=wings.findIndex(w=>w.id===net.playerId);
     const ready=room.players.find(p=>p.id===net.playerId)?.ready;
     const readyButton=this.field<HTMLButtonElement>('#link-ready');
@@ -447,7 +499,7 @@ export class CrewLink {
   private bindTouches() {
     const pad = this.field('#link-pad');
     const aim = (event: PointerEvent) => {
-      if (!pad.hasPointerCapture(event.pointerId)) return;
+      if(net.mySeat!=='gunner' || (event.pointerType!=='mouse' && !pad.hasPointerCapture(event.pointerId)))return;
       const rect = pad.getBoundingClientRect();
       const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
@@ -457,10 +509,15 @@ export class CrewLink {
       this.stream();
     };
     pad.onpointerdown = event => {
+      if(net.mySeat!=='gunner' || event.button!==0)return;
       pad.setPointerCapture(event.pointerId);
+      if(event.pointerType==='mouse')this.held.set(event.pointerId,'fire');
       aim(event);
     };
     pad.onpointermove = aim;
+    pad.onpointercancel=pad.onlostpointercapture=pad.onpointerup=event=>{
+      if(this.held.delete(event.pointerId))this.stream();
+    };
     for (const button of this.panel.querySelectorAll<HTMLButtonElement>('[data-action]')) {
       button.onpointerdown = event => {
         button.setPointerCapture(event.pointerId);
