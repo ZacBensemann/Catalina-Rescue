@@ -87,7 +87,8 @@
 - [x] ~~Resolve simultaneous collision losses as draws and handle disconnected duel pilots and replacements.~~ *(Completed 2026-12-18 by Codex — `a635d95`)*
 - [x] ~~Cooperative dogfight kills, assists and shared aircraft standings.~~ *(Completed 2026-12-18 by Codex — `5b9ddee`)*
 - [x] ~~Show co-op standings and duel results on crew station screens.~~ *(Completed 2026-12-18 by Codex — `4985b03`)*
-- [ ] Preserve credit across pilot reconnections and verify final standings for a wingman eliminated before the host finishes.
+- [x] ~~Respawn a downed co-op wingman with their crew and show final team standings if the host finishes during recovery.~~ *(Completed 2026-12-18 by Codex — `5b013ae`)*
+- [ ] Preserve credit across pilot reconnections. Test recovery under long Wi-Fi interruptions and tune the six-second delay after playtesting.
 - [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous projectile hits and high latency.
 - [ ] Verify collision draws in two live browsers with network jitter. The current automated collision draw test exercises the referee directly.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*

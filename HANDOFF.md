@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Co-op wing recovery `5b013ae` uses six lead flight seconds. The four-browser standings test covers rejoining and a host win during the countdown. A lead loss still ends the round.
+
 Crew dogfight results `4985b03` are covered by `tests/standings.py` and `tests/duel.py` in the hosted suite. Test on a physical phone next.
 
 Co-op aircraft standings `5b9ddee` are included in the isolated hosted tests. Credit follows the pilot connection ID. AI escorts share one row.
@@ -29,7 +31,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **94 / 94 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **96 / 96 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

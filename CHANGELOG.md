@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `5b013ae` · Co-op wingman recovery
+
+- Downed wingmen and their stations share a six-second countdown before joining the moving formation with full hull and existing credit. A team finish during recovery updates points and standings for the whole aircraft. Reset pose interpolation across losses to avoid false collision paths. Lead losses and competitive duels still end the round. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/game/{WingRecovery,Formation,GameEngine}.ts`, `src/net/MultiplayerClient.ts`, `src/types.ts`, `src/ui/{CrewLink,FlightResults,HudUI}.ts`, `tests/{conditions.mjs,standings.py}`.
+- Passed 96/96 tests and production build (large bundle warning). Edge hosted suite passed. Reran the four-browser standings check after the interpolation change, including disappearance and return on the host HUD. The test supplies lethal damage, clock steps and a team victory through controlled relay packets. Local only.
+
 ### Codex · `4985b03` · Crew dogfight results
 
 - Gunner and operations screens show the pilot's dogfight result, points and co-op standings. Camera requests and station inputs pause during the result screen and resume automatically in the next flight. See [Game Feel](GAME_DESIGN.md#game-feel).
