@@ -277,3 +277,20 @@ test('A human wing remains a target with AI escorts switched off',()=>{
   group.update(.02,origin,new Quaternion(),{});
   assert.equal(group.opponent(1,origin),undefined);
 });
+
+import {readShot,wingShotAllowed} from '../src/game/SharedShots.ts';
+
+test('Formation shot checks isolate flights and reject invalid tracer data',()=>{
+  const packet=[5,170,-2,0,0,-1,250,1];
+  assert.equal(readShot(packet,3,2),undefined);
+  assert.equal(readShot(packet,undefined,undefined),undefined);
+  for(const invalid of [null,[],[...packet,0],packet.with(2,NaN),packet.with(4,1),packet.with(6,900),packet.with(7,3)])
+    assert.equal(readShot(invalid,3,3),undefined);
+  const shot=readShot(packet,3,3);
+  const pilot=new Vector3(0,170,0);
+  assert.ok(wingShotAllowed(shot,pilot,100));
+  assert.ok(!wingShotAllowed(shot,pilot,30));
+  assert.ok(!wingShotAllowed(shot,new Vector3(),200));
+  assert.ok(!wingShotAllowed({...shot,kind:0},pilot,100));
+  assert.ok(!wingShotAllowed({...shot,speed:280},pilot,100));
+});

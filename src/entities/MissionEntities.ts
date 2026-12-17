@@ -203,6 +203,7 @@ function createPropBlurTexture(): THREE.CanvasTexture {
 }
 
 export class MissionEntities {
+  onShot?:(origin:THREE.Vector3,direction:THREE.Vector3,speed:number,kind:number)=>void;
   public objectives: WorldObjective[] = [];
   public enemies: EnemyUnit[] = [];
   public projectiles: Projectile[] = [];
@@ -761,8 +762,10 @@ export class MissionEntities {
     direction: THREE.Vector3,
     speed: number,
     damage: number,
-    splashRadius: number
+    splashRadius: number,
+    replay=false
   ): void {
+    if(!replay)this.onShot?.(origin,direction,speed,splashRadius>0?2:1);
     const isFlak = splashRadius > 0;
     const mesh = this.buildTracerMesh(true, isFlak);
     mesh.position.copy(origin);
@@ -795,7 +798,8 @@ export class MissionEntities {
     });
   }
 
-  public spawnEnemyProjectile(origin: THREE.Vector3, direction: THREE.Vector3, speed: number, damage: number): void {
+  public spawnEnemyProjectile(origin: THREE.Vector3, direction: THREE.Vector3, speed: number, damage: number, replay=false): void {
+    if(!replay)this.onShot?.(origin,direction,speed,0);
     const mesh = this.buildTracerMesh(false, false);
     mesh.position.copy(origin);
     mesh.lookAt(origin.clone().add(direction));
@@ -1007,7 +1011,7 @@ export class MissionEntities {
     onPlayerHit: (dmg: number) => void,
     onEnemyKilled: (enemy: EnemyUnit) => void,
     weather?: WeatherState,
-    shared?: {enemies: import('../net/MultiplayerProtocol').EnemySnapshot[],hit:(id:string)=>void},
+    shared?: {enemies: import('../net/MultiplayerProtocol').EnemySnapshot[]},
     escorts?:Escorts
   ): void {
     const windX = weather ? weather.windX : 5.4;
@@ -1249,8 +1253,7 @@ export class MissionEntities {
           const enemy = this.enemies[eIdx];
           const hitRadius = (enemy.kind === 'gunboat' ? 14.5 : 10.5) + p.splashRadius;
           if (p.position.distanceTo(enemy.position) < hitRadius) {
-            if(shared) shared.hit(enemy.id);
-            else enemy.hp -= p.damage;
+            if(!shared) enemy.hp -= p.damage;
             if (p.splashRadius > 0) {
               this.spawnFlakBurst(p.position, 1.15);
             } else {
@@ -1270,7 +1273,7 @@ export class MissionEntities {
         if (escorts?.absorb(p.position,p.velocity,dt,p.damage,this)) {
           remove=true;
         } else if (p.position.distanceTo(playerPos) < 10.5) {
-          onPlayerHit(p.damage);
+          if(!shared && p.damage>0)onPlayerHit(p.damage);
           this.spawnExplosion(p.position, 0xff4d4d, 5, 3.4);
           remove = true;
         }

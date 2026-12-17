@@ -251,8 +251,8 @@ export class GameEngine {
       }
       if(msg.kind==='leadFlight' && msg.from && msg.from===multiplayer.room?.hostId)
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
-      if(msg.from && msg.kind==='wingHit' && this.canResume() && !this.paused)
-        this.formation?.hit(msg.from,msg.data?.id,this.entities);
+      if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
+        this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
       if (!multiplayer.isHost || !this.tasman || msg.kind!=='waypoint' || !msg.from) return;
       const seats=multiplayer.room?.seats;
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
@@ -413,6 +413,7 @@ export class GameEngine {
     this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z))
       : undefined;
+    if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
 
@@ -965,7 +966,7 @@ export class GameEngine {
         this.coopCrew.onBanditSplash(enemy.kind);
       },
       weather,
-      shared ? {enemies:shared.enemies,hit:id=>multiplayer.sendGameEvent('wingHit',{id},multiplayer.room?.hostId)} : undefined,
+      shared ? {enemies:shared.enemies} : undefined,
       shared ? undefined : this.formation?.escorts
     );
 

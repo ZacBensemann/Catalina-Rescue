@@ -1,3 +1,4 @@
+import {readShot,wingShotAllowed} from './SharedShots';
 import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
@@ -67,15 +68,37 @@ export class Formation {
     this.allies.push({x:position.x,z:position.z,integrity});
   }
 
-  hit(from:string, id:unknown, entities:MissionEntities) {
-    if(!net.isHost || this.mode!=='dogfight' || !net.players.some(p=>p.id===from && p.seat==='wingman'))return;
-    const enemy=entities.enemies.find(e=>e.id===id);
-    if(!enemy || !net.getInterpolatedWingmen().some(w=>w.id===from && w.name===this.mode && w.flightId===this.flightId))return;
-    const now=performance.now();
-    if(now-(this.hits.get(from)??-Infinity)<50)return;
-    this.hits.set(from,now);
-    enemy.hp-=9;
-    entities.spawnExplosion(enemy.position.clone(),0xffe066,5,3.2);
+  fire(origin:Vector3,direction:Vector3,speed:number,kind:number){
+    if(!net.inRoom)return;
+    const shot=[origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,speed,kind];
+    if(net.isHost)this.distribute(shot);
+    else if(net.mySeat==='wingman' && this.joinedId!==undefined && kind===1)
+      net.sendGameEvent('wingShot',{flightId:this.joinedId,shot},net.room?.hostId);
+  }
+
+  private distribute(shot:number[],shooter?:string){
+    for(const p of net.players)if(p.seat==='wingman' && p.ready)
+      net.sendGameEvent('flightShot',{flightId:this.flightId,shot,shooter},p.id);
+  }
+
+  receiveShot(from:string,kind:string,data:Record<string,unknown>,entities:MissionEntities){
+    if(net.isHost && kind==='wingShot'){
+      const shot=readShot(data.shot,this.flightId,data.flightId);
+      if(!shot || !net.players.some(p=>p.id===from && p.seat==='wingman' && p.ready))return;
+      const pilot=net.getInterpolatedWingmen(undefined,500).find(w=>w.id===from && w.name===this.mode && w.flightId===this.flightId);
+      const now=performance.now();
+      if(!pilot || pilot.pose.hull<=0 || !wingShotAllowed(shot,pilot.pose.pos,now-(this.hits.get(from)??-Infinity)))return;
+      this.hits.set(from,now);
+      entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true);
+      this.distribute(data.shot as number[],from);
+      return;
+    }
+    if(kind!=='flightShot'||net.mySeat!=='wingman'||from!==net.room?.hostId||data.shooter===net.playerId)return;
+    const shot=readShot(data.shot,this.joinedId,data.flightId);
+    if(!shot)return;
+    // Visual replicas never apply damage. Health arrives from lead snapshots and hit events.
+    if(shot.kind===0)entities.spawnEnemyProjectile(shot.origin,shot.direction,shot.speed,0,true);
+    else entities.spawnPlayerProjectile(shot.origin,shot.direction,shot.speed,0,shot.kind===2?20:0,true);
   }
 
   update(dt:number,f:FlightDynamics,hull:number,entities:MissionEntities):WorldSnapshot|null{

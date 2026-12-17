@@ -37,7 +37,7 @@ with sync_playwright() as p:
         remote.set_viewport_size({'width':844,'height':390})
         expect(remote.locator('#link-' + role)).to_be_visible()
         expect(remote.locator(pilots)).to_be_visible()
-    leads,guests,welcomes=[],[],[]
+    leads,guests,welcomes,events=[],[],[],[]
     def collect(frame,kind,store):
         msg=json.loads(frame)
         if msg['t']==kind:store.append(msg)
@@ -48,6 +48,7 @@ with sync_playwright() as p:
     wing = open_game('?crew=1')
     def track(ws):
         ws.on('framereceived',lambda frame:collect(frame,'welcome',welcomes))
+        ws.on('framereceived',lambda frame:collect(frame,'evt',events))
         ws.on('framereceived',lambda frame:collect(frame,'snap',leads))
         ws.on('framesent',lambda frame:collect(frame,'wing',guests))
     wing.on('websocket',track)
@@ -110,6 +111,19 @@ with sync_playwright() as p:
     print('Xbox bumper switches once per press and stick click centres the reticle')
     live(gunner)
     gunner.screenshot(path='screenshots/crew-tail.jpg')
+    def seen_shot(wing_shot):
+        return any(e.get('kind')=='flightShot' and
+                   e['data'].get('shooter')==(welcomes[-1]['id'] if wing_shot else None) and
+                   e['data']['shot'][6:]==[250,1] and
+                   e['data']['flightId']==leads[-1]['x']['flightId'] for e in events)
+    gunner.evaluate('pad.buttons[7].pressed=true')
+    wait_for(wing,lambda:seen_shot(False))
+    gunner.evaluate('pad.buttons[7].pressed=false')
+    wing.bring_to_front()
+    wing.keyboard.down('Space')
+    wait_for(wing,lambda:seen_shot(True))
+    wing.keyboard.up('Space')
+    print('Lead gunner and wing pilot shot replication passed')
     for selector in ['#link-pad','[data-action=fire]','#link-view','#link-focus']:
         box=gunner.locator(selector).bounding_box()
         assert box and box['y']>=0 and box['y']+box['height']<=390,(selector,box)
