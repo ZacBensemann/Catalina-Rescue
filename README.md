@@ -32,7 +32,7 @@ On Windows double-click `Start Local Game.bat` to build and open the game or reu
 
 ### Co-op dogfight scores
 
-The flight guide shows your aircraft's kills and assists. Your pilot and gunner share credit under the pilot's name. The finishing hit earns a kill, and every other aircraft that damaged that fighter earns one assist. AI escorts share one row. All pilots see the standings when the round ends. The host starts the next round with fresh totals.
+The flight guide shows your aircraft's kills and assists. Your pilot and gunner share credit under the pilot's name. The finishing hit earns a kill, and every other aircraft that damaged that fighter earns one assist. AI escorts share one row. Pilots, gunners and operations crew see the standings when the round ends. Crew cameras pause during results and return to the selected view for the next flight. Controls only stays off video. The host starts the next round with fresh totals.
 
 ### Duel another pilot locally
 

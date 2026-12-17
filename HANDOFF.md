@@ -8,6 +8,8 @@
 
 ## 1. Current State (Verified Green)
 
+Crew dogfight results `4985b03` are covered by `tests/standings.py` and `tests/duel.py` in the hosted suite. Test on a physical phone next.
+
 Co-op aircraft standings `5b9ddee` are included in the isolated hosted tests. Credit follows the pilot connection ID. AI escorts share one row.
 
 Duel recovery `a635d95` supports replacement wingmen after a forfeit. Run `python tests/hosted.py` after building. Simultaneous collision damage is covered by `tests/conditions.mjs`.

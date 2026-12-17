@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `4985b03` · Crew dogfight results
+
+- Gunner and operations screens show the pilot's dogfight result, points and co-op standings. Camera requests and station inputs pause during the result screen and resume automatically in the next flight. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/style.css`, `src/ui/{CrewLink,HudUI,FlightResults}.ts`, `src/ui/crew-link.css`, `tests/{standings,duel}.py`.
+- Passed 94/94 unit tests, production build (large bundle warning) and isolated Edge hosted suite. Four browsers verified a landscape gunner and portrait controls-only wing operations station through scoring and rematch. A targeted duel rerun verified Operations received both win and loss points. Emulated mobile layouts only. Local only.
+
 ### Codex · `5b9ddee` · Co-op dogfight standings
 
 - The host credits the aircraft that finishes a fighter and gives one assist to each other contributing aircraft. Crew share their pilot's row, AI escorts share a separate row and pilots see the totals on the HUD and results screen. Only the host starts rematches. See [Game Feel](GAME_DESIGN.md#game-feel).
