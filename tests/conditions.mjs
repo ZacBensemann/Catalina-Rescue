@@ -368,3 +368,27 @@ test('Late wingman gets authoritative standings and rematch clears them',()=>{
   guest.sync([]);
   assert.deepEqual(guest.rows,[]);
 });
+
+import {WingRecovery} from '../src/game/WingRecovery.ts';
+
+test('Co-op recovery waits for six lead flight seconds and resets on each loss',()=>{
+  const recovery=new WingRecovery();
+  assert.equal(recovery.update(14,'playing'),'waiting');
+  assert.equal(recovery.update(14,'playing'),'waiting');
+  assert.equal(recovery.seconds,6);
+  assert.equal(recovery.update(19.9,'playing'),'waiting');
+  assert.equal(recovery.seconds,1);
+  assert.equal(recovery.update(20,'playing'),'rejoin');
+  assert.equal(recovery.seconds,undefined);
+  assert.equal(recovery.update(21,'playing'),'waiting');
+  assert.equal(recovery.seconds,6);
+});
+
+test('The team result takes priority even on the exact rejoin tick',()=>{
+  for(const result of ['victory','defeat']){
+    const recovery=new WingRecovery();
+    recovery.update(4,'playing');
+    assert.equal(recovery.update(10,result),result);
+    assert.equal(recovery.seconds,undefined);
+  }
+});

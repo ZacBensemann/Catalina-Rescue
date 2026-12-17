@@ -2,6 +2,7 @@ import type {FlightScore} from '../game/FlightScores';
 import type {HudSnapshot} from '../types';
 
 export function dogfightTitle(snap:HudSnapshot){
+  if(snap.standings?.rejoin)return 'REJOINING IN '+snap.standings.rejoin+' S';
   if(!snap.duel)return snap.missionState==='victory'?'MISSION ACCOMPLISHED!':snap.impactReason || 'AIRCRAFT LOST';
   if(snap.duel.result==='draw')return 'DUEL DRAW';
   if(snap.duel.result==='cancelled')return 'DUEL INTERRUPTED';

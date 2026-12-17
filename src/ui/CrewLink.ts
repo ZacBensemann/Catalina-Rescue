@@ -23,6 +23,7 @@ export class CrewLink {
   private aircraft='';
   private lastFrame=0;
   private resultVisible=false;
+  private resultKey='';
   private bumpers=0;
   private station='';
   private aim = { aimX: 0, aimY: 0 };
@@ -294,9 +295,12 @@ export class CrewLink {
   }
 
   private setResult(raw?:unknown){
-    const result=raw as {title?:unknown,points?:unknown,rows?:unknown}|undefined;
+    const result=raw as {title?:unknown,points?:unknown,rows?:unknown,rejoin?:unknown}|undefined;
     const show=typeof result?.title==='string' && Number.isFinite(result.points);
-    if(this.resultVisible===show)return;
+    const key=show ? JSON.stringify(result) : '';
+    if(this.resultKey===key)return;
+    this.resultKey=key;
+    const changed=this.resultVisible!==show;
     this.resultVisible=show;
     this.field('#link-result').hidden=!show;
     this.field('#link-pad').hidden=show;
@@ -307,7 +311,10 @@ export class CrewLink {
       scores.sync(result.rows);
       this.field('#link-result h2').textContent=String(result.title).slice(0,80);
       this.field('#link-result p').textContent=String(result.points)+' points';
+      this.field('#link-result > div').textContent=result.rejoin
+        ? 'Your crew will return with the pilot' : 'Waiting for the host to start the next flight';
       renderStandings(this.field('#link-result table'),scores.rows,this.pilot());
+      if(!changed)return;
       net.sendRemoteInput({
         gunner:{...this.aim,fire:false,altFire:false},
         ops:{interact:false,repair:false,flare:false}
@@ -645,7 +652,7 @@ export class CrewLink {
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
     const result=snap.sortie==='dogfight' && snap.missionState!=='playing'
-      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows} : undefined;
+      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
         net.sendGameEvent('instruments',{flight,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);

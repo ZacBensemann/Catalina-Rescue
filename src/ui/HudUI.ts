@@ -456,12 +456,17 @@ export class HudUI {
       endModal.classList.remove('hidden');
       const table=q('#flight-scores');
       table.hidden=!snap.standings?.rows.length;
-      if(snap.standings && endModal.dataset.scored!=='yes'){
-        endModal.dataset.scored='yes';
+      const scoreKey=snap.standings?.rejoin ? String(snap.standings.rejoin)+'/'+snap.score : 'final';
+      if(snap.standings && endModal.dataset.scored!==scoreKey){
+        endModal.dataset.scored=scoreKey;
         renderStandings(table,snap.standings.rows,snap.standings.pilot);
       }
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
       q('#end-title').textContent=dogfightTitle(snap);
+      if(snap.standings?.rejoin){
+        q('#end-summary').textContent='Aircraft lost · Returning behind the lead · '+snap.score+' team points';
+        return;
+      }
       if(snap.duel?.result){
         const result=snap.duel.result;
         q('#end-summary').textContent=result==='draw'?'Both aircraft lost in the collision · 0 points':

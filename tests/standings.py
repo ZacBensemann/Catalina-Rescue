@@ -88,6 +88,56 @@ with sync_playwright() as driver:
     expect(gunner.locator('[data-action=fire]')).to_be_visible()
     expect(ops.locator('#link-view')).to_have_value('off')
     expect(ops.locator('#link-monitor')).to_be_hidden()
+    # Deliver lethal damage through the pilot's real relay. Advance only the
+    # outgoing mission clock so software rendering doesn't slow the countdown.
+    host.evaluate("""()=>{
+      const send=WebSocket.prototype.send;
+      window.testClock=20;
+      window.downWing=true;
+      WebSocket.prototype.send=function(raw){
+        const packet=JSON.parse(raw);
+        if(packet.t==='snap'){
+          const to=packet.x.scores.find(row=>row.name==='Tui').id;
+          if(window.downWing){
+            window.downWing=false;
+            packet.m[1]=window.testClock;
+            send.call(this,JSON.stringify(packet));
+            for(let i=0;i<32;i++)send.call(this,JSON.stringify({
+              t:'evt',kind:'wingDamage',to,data:{flightId:packet.x.flightId,damage:10}
+            }));
+          }
+          packet.m[1]=window.testClock;
+          if(window.teamWon){
+            packet.m[0]=1;
+            packet.m[2]=1250;
+            packet.m[5]=1;
+            packet.x.scores.find(row=>row.name==='Kea').kills=1;
+            packet.e=[];
+          }
+        }
+        return send.call(this,JSON.stringify(packet));
+      };
+    }""")
+    expect(wing.locator('#end-title')).to_have_text('REJOINING IN 6 S')
+    expect(host.locator('#hud-mission-pill')).not_to_contain_text('ALLIED')
+    expect(ops.locator('#link-result h2')).to_have_text('REJOINING IN 6 S')
+    host.evaluate('window.testClock=25')
+    expect(wing.locator('#end-title')).to_have_text('REJOINING IN 1 S')
+    expect(ops.locator('#link-result h2')).to_have_text('REJOINING IN 1 S')
+    host.evaluate('window.testClock=26')
+    expect(wing.locator('#hud-end-modal')).to_be_hidden()
+    expect(ops.locator('#link-result')).to_be_hidden()
+    expect(ops.locator('#link-instruments')).to_contain_text('Hull 100%')
+    expect(host.locator('#hud-mission-pill')).to_contain_text('1 ALLIED')
+    host.evaluate('window.downWing=true')
+    expect(ops.locator('#link-result h2')).to_have_text('REJOINING IN 6 S')
+    # Simulate the host finishing while this crew is down.
+    host.evaluate('window.teamWon=true')
+    expect(wing.locator('#end-title')).to_have_text('MISSION ACCOMPLISHED!')
+    expect(ops.locator('#link-result p')).to_have_text('1250 points')
+    for table in (wing.locator('#flight-scores'),ops.locator('#link-result table')):
+        expect(table.locator('tbody tr').filter(has_text='Kea').locator('td').nth(1)).to_have_text('1')
+    print('Co-op recovery countdown, full hull and team result during recovery passed')
     print('Landscape gunner and portrait controls-only wing operations results and rematch passed')
     assert not errors,errors
     print('Shared co-op scoreboard, wingman credit and clean rematch passed')

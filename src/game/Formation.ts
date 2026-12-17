@@ -1,3 +1,4 @@
+import {WingRecovery} from './WingRecovery';
 import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed} from './SharedShots';
 import {Duel,crossedHull} from './Duel';
@@ -31,6 +32,23 @@ export class Formation {
   private rivalPosition?:Vector3;
 
   readonly scores?:FlightScores;
+  readonly recovery=new WingRecovery();
+
+  recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number){
+    if(!this.scores || this.joinedId===undefined || net.mySeat!=='wingman')return;
+    const world=net.getLatestSnapshot();
+    if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!=='dogfight')return;
+    const result=this.recovery.update(world.mission.missionTime,world.mission.state);
+    this.scores.sync(world.extra.scores);
+    if(result==='rejoin'){
+      this.joinedId=undefined;
+      this.join(f,world,terrain);
+    }else if(result==='waiting'){
+      // Retire the old pose immediately so it cannot attract fire or collide.
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:'rescue',pose:this.pose(f,0),turret:idle});
+    }
+    return {result,mission:world.mission} as const;
+  }
 
   bindCombat(entities:MissionEntities,lead:Vector3){
     if(this.scores && net.isHost){

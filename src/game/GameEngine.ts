@@ -605,7 +605,34 @@ export class GameEngine {
     this.coopCrew.say('PILOT','Aircraft contact! Break formation!', 'warn','friendly_contact',4);
   }
 
+  private recoverWing(){
+    if(this.aircraft.hull>0 || this.missionState!=='defeat')return;
+    const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z));
+    if(!recovery)return;
+    const {result,mission}=recovery;
+    this.score=mission.score;
+    this.enemiesDestroyed=mission.enemiesDestroyed;
+    this.simTime=mission.missionTime;
+    if(result==='waiting')return;
+    this.impactReason='';
+    if(result!=='rejoin'){
+      this.missionState=result;
+      return;
+    }
+    this.aircraft.hull=this.aircraft.maxHull;
+    this.coopCrew=new CoopCrewSystem(this.config.difficulty);
+    this.director=new MissionDirector(this.coopCrew);
+    this.input.resetControls();
+    this.touch?.reset();
+    this.cameraRig.reset();
+    this.fireCooldown=this.repairCooldown=0;
+    for(const shot of this.entities.projectiles)this.scene.remove(shot.mesh);
+    this.entities.projectiles.length=0;
+    this.missionState='playing';
+  }
+
   private stepSimulation(dt: number): void {
+    if(this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
       const wState = this.weatherSystem.update(dt, this.simTime);
       this.world.update(this.simTime, dt, false, this.flight.position, this.flight.getHeadingRad(), false, wState);
@@ -682,6 +709,7 @@ export class GameEngine {
       this.missionState = 'defeat';
       this.sound.playExplosion(true);
       this.postFX.triggerDamageFlash(1);
+      this.recoverWing();
       this.emitHud(weather);
       return;
     }
@@ -1186,7 +1214,7 @@ export class GameEngine {
     this.onHudUpdate(
       {
         standings:this.formation?.scores ? {
-          rows:this.formation.scores.rows, pilot:multiplayer.playerId, lead:multiplayer.isHost
+          rejoin:this.formation.recovery.seconds, rows:this.formation.scores.rows, pilot:multiplayer.playerId, lead:multiplayer.isHost
         }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,

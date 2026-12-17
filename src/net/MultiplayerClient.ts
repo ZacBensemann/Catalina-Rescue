@@ -719,7 +719,9 @@ export class MultiplayerClient {
           w = { buf: new SnapshotBuffer<WingmanState>(lerpWingman, extrapolateWingman, this.opts.maxExtrapolateMs), latest: state };
           this.wingmen.set(msg.from, w);
         }
-        if(w.latest.flightId!==state.flightId)w.buf.reset();
+        // A replacement aircraft starts at a new formation slot. Never interpolate
+        // a moving target or a collision path between that slot and the wreck.
+        if(w.latest.flightId!==state.flightId || (w.latest.pose.hull<=0)!==(state.pose.hull<=0))w.buf.reset();
         w.latest = state;
         w.buf.push(msg.ts, rt, state);
         this.emit('wingman', state);
