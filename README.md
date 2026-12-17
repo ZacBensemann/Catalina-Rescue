@@ -50,6 +50,8 @@ The flight guide shows your aircraft's kills and assists. Your pilot and gunner 
 
 ### Duel another pilot locally
 
+Choose **Dogfight → Rules → First to 3** for a multi-round match. Each round win earns 1,000 points. Both pilots respawn at full hull after five seconds if the room is ready. The map, AI count and crew seats carry over. A draw awards no round points. The **K** counter tracks lethal gunfire from your aircraft separately, so an opponent crashing can give you the round without a gun kill. The first pilot with three round wins takes the match. **Fly again** starts a fresh series.
+
 Host a room with exactly one other player in the Wingman seat. Either aircraft can carry a gunner and operations crew. Once all players are ready, choose **Dogfight → Rules → Duel**. Choose zero to six optional hostile AI fighters. The two Catalinas start facing each other with identical equipment. Repairs and friendly AI escorts are disabled. The red marker shows the opposing pilot. The first aircraft lost ends the round, the winner earns 1,000 points and the host can start a rematch. The **Hits** counter shows confirmed rounds your aircraft landed on the opposing pilot. If a collision or simultaneous gunfire destroys both aircraft in one simulation step, the round is a draw. A wingman who leaves forfeits the round. Another player can take the seat and ready up for a rematch. If the host disconnects, the round is cancelled. Choose **Co-op** to fly together again.
 
 ### Fly a separate aircraft

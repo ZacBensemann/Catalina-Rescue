@@ -86,7 +86,8 @@
 - [x] ~~Add Storm Reach, a fourth circuit, larger Pacific airspace and map-specific dispatch backgrounds.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
 - [x] ~~Add armed Spitfires to Pacific free flight and co-op dogfights, plus Free Flight bombs and naval targets.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
 - [ ] Extend remapping to remote phone crew shortcuts. Test physical controller chords on an Android phone.
-- [ ] Model wing and tail separation on aircraft contact and keep the damaged aircraft spiraling until impact. Preserve live spectator play and add multi-life competitive scoring.
+- [x] ~~Add multi-life competitive scoring, gun kills and automatic respawns to two-pilot dogfights.~~ *(Completed 2026-12-18 by Codex — `bc58db1`)*
+- [ ] Model wing and tail separation on aircraft contact and keep the damaged aircraft spiraling until impact. Preserve live spectator play and support independent respawns in larger matches.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*

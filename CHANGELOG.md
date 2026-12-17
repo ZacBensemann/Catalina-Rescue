@@ -16,6 +16,14 @@
 
 ## 2026-12-18
 
+### Codex · `bc58db1` · First to 3
+
+- Published Fly v7 after confirming no active rooms. Health passed and two Edge sessions joined and launched First to 3 on the public site.
+
+- New two-pilot Dogfight rule with automatic five-second respawns for both aircraft, mirrored scores, separate gun kills and fresh rematches. Draws award no round points. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Updated src/game/{Duel,Formation,GameEngine}.ts, src/startGame.ts, src/types.ts, src/ui/{CrewLink,FlightResults,HudUI,LobbyUI}.ts, tests/conditions.mjs and tests/duel.py.
+- Passed 117 npm tests, npm run build (large chunk warning) and python tests/hosted.py. Local Edge sessions verified three gun kills, both automatic round restarts, opposing results and score reset using a controlled test firing lane.
+
 ### Codex · `1fce673` · Fly v6 · Storm Reach and multiplayer flight controls
 
 - Published to https://mayday-pacific.fly.dev/ after finding zero active rooms. Fly v5 previously released `ca68f1e` with the shared flight preview. See [Game Feel](GAME_DESIGN.md#game-feel).

@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep competitive pilots in the same match across multiple lives~~ *(Implemented 2026-12-18 by Codex — `bc58db1`: First to 3 uses five-second round breaks, mirrored scores, separate gun kills and automatic fresh aircraft for both crews.)*
+
 - [x] ~~Change callsign and edit settings while waiting for launch~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Keep crew seats and readiness intact. Allow custom throttle buttons and two-button combinations.)*
 - [x] ~~Preview each region with in-game scenery and open the Pacific airspace~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Five dispatch backgrounds, Storm Reach and Storm Chase, 10 km ceiling and a wider 12 km turnback radius for flying boats.)*
 - [x] ~~Fly an armed Pacific Spitfire and practice naval bombing~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Fixed forward guns, manual wheels and aircraft-specific contacts. Pacific Free Flight supports ballistic bombs, a sea impact marker and shared naval targets.)*

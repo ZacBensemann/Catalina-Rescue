@@ -8,7 +8,7 @@
 
 ## 1. Current State (Verified Green)
 
-Lobby preview `aab169b` sends flightPlan from the host while choosing a sortie. Selection changes preserve ready flags. Test with tests/mixedcrew.py. First published on Fly v5. Fly v6 adds callsign editing, settings, controller chords, Storm Reach and armed Spitfires. Run tests/maps.py and tests/hosted.py. Next priorities include aircraft breakup, spirals and competitive respawns.
+Lobby preview `aab169b` sends flightPlan from the host while choosing a sortie. Selection changes preserve ready flags. Test with tests/mixedcrew.py. First published on Fly v5. Fly v6 adds callsign editing, settings, controller chords, Storm Reach and armed Spitfires. Run tests/maps.py and tests/hosted.py. First to 3 `bc58db1` supports two-pilot competitive respawns, round wins and aircraft gun kills. Next priorities include aircraft breakup, spirals and larger matches.
 
 Crew camera `a4c85f2` adds per-viewer Data saver and roster video statistics. Compare camera round trip and frame rate on physical phones with Data saver on and off.
 
@@ -36,14 +36,14 @@ Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the cli
 
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
-Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment v6 (`deployment-01MA2S4K3E0NC4Z4TKBWQAMNAR`, commit `1fce673`) runs at https://mayday-pacific.fly.dev/ on a single `sin` Machine (`7845740ad01628`). Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. The user requested publishing tested milestones. Check /health for active rooms before deployment, keep a single Machine and verify live multiplayer.
+Crew room locks shipped in `0ccb2a4`. Hosted limits are per socket and reset on reconnect. Single-port hosting preview `29bc77d` passes `python tests/hosted.py` on loopback. See README for configuration. Fly deployment v7 (`deployment-01MA2TTQXZ3M6MSQQXBETJF1XH`, commit `bc58db1`) runs at https://mayday-pacific.fly.dev/ on a single `sin` Machine (`7845740ad01628`). Live views and aircraft-specific crew shipped in `e78888b`. Test with tests/hosted.py. The user requested publishing tested milestones. Check /health for active rooms before deployment, keep a single Machine and verify live multiplayer.
 
 Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built LAN server and check screenshots/bars-open.jpg and screenshots/bars-portrait.jpg.
 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **115 / 115 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **117 / 117 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 
