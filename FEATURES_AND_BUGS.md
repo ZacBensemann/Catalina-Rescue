@@ -87,7 +87,9 @@
 - [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Test simultaneous losses, pilot disconnects and high latency.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
 - [ ] Measure capture-to-display latency on physical phones and remote desktops. Compare adaptive frame rates, resolution and bandwidth on congested links.
-- [ ] Unify flight controls across missions, disable rescue gunfire when unnecessary and give Spitfire pilots manual gear control independent of stalls.
+- [x] ~~Give Spitfire pilots manual gear control independent of stalls.~~ *(Completed 2026-12-18 by Codex — `90d40af`)*
+- [ ] Verify mission control parity after the shared flight physics changes and disable rescue gunfire when unnecessary.
+- [ ] Check Spitfire gear on physical Xbox and Bravo hardware and tune approach drag with pilot feedback.
 - [ ] Support multiple detailed regions per mode and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.

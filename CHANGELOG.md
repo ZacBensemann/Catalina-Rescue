@@ -16,6 +16,12 @@
 
 ## 2026-12-18
 
+### Codex · `90d40af` · Pilot-controlled Spitfire gear
+
+- Stalls and low passes no longer deploy the wheels. Runway and final starts have gear down. Abel Tasman and Māpua starts have gear up. The Bravo lever now selects gear position without pulsing the brakes. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed `src/entities/LandPlane.ts`, `src/game/GameEngine.ts`, `src/physics/FlightDynamics.ts`, `src/input/{InputManager,ControlBindings}.ts`, `src/{startGame,types}.ts`, `src/ui/{HudUI.ts,LobbyUI.ts,flight-settings.css}` and `tests/{controllers.mjs,land.mjs,gear.py}`.
+- Passed 88/88 tests and production build (large bundle warning). Headless Edge flew the built Tasman sortie, lowered with G, raised by touch and checked portrait toolbar visibility. Controllers were simulated. Local only.
+
 ### Codex · `dbe7172` · Fullscreen crew stations
 
 - Added fullscreen and viewport fallback, desktop mouse fire, G/O transfers and a clear camera sightline. The scheduler targets a 65 ms interval, shares matching views and drops encodes over 250 ms. See [Game design](GAME_DESIGN.md).

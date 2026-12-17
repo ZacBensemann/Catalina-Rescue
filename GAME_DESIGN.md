@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Manual Spitfire undercarriage with independent wing hinges and a fixed tailwheel.~~ *(Implemented 2026-12-18 by Codex — `90d40af`: Two seconds of reversible travel, proportional drag, a ground interlock and an approach warning. Touchdown requires both legs locked down.)*
+
 - [x] ~~Fullscreen crew stations and unobstructed gunner sight~~ *(Implemented 2026-12-18 by Codex — `dbe7172`: Aim on hover, hold left click to fire and change seats in flight. Hide the own-aircraft model for station renders only. Share one encode for matching cameras and discard slow encodes.)*
 
 - [x] ~~Competitive two-aircraft duel~~ *(Implemented 2026-12-17 by Codex — `7ec3969`: Opposing starts, matching Catalina loadouts and 100 hull per aircraft. The host resolves swept hits and both pilots see opposing results and a fresh rematch.)*

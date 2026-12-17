@@ -40,6 +40,8 @@ Join the same room and select **Wingman**. Wait for the host to launch. In Islan
 
 ### Rendering and touch
 
+In Tasman Bay, use **G**, click the **right stick** or tap **GEAR** to move the Spitfire wheels. Allow two seconds for **GEAR DOWN** before touchdown. The wheels stay down on the runway and on a final approach start. Abel Tasman and Māpua flights start with wheels up.
+
 Choose **Settings → Pilot** or the in-flight gear. Automatic uses a detected gamepad or touch on phones. Select Touch, Xbox / gamepad or Keyboard to override. Choose level chase, banking chase or cockpit and apply to save. Touch Flaps cycles through retracted, half and full.
 
 Pair a compatible Xbox controller to the device running the browser. Focus the game and press a button. Check for the connected indicator in Settings. Browser access may require HTTPS or localhost. Left stick controls pitch and roll, right stick horizontal controls rudder, RT increases power and LT reduces it. Y cycles cameras, A handles engine start and brakes, B toggles assistance, D-pad left/right changes flaps and up/down changes trim.
