@@ -1,0 +1,171 @@
+"""Exercise the local hosted menu using only an emulated standard controller."""
+import os
+from pathlib import Path
+import re
+
+from playwright.sync_api import expect, sync_playwright
+
+
+url = os.environ['GAME_URL'].rstrip('/')
+if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
+    raise ValueError('Run via tests/hosted.py --only menu_navigation')
+shots = Path('screenshots')
+shots.mkdir(exist_ok=True)
+expect.set_options(timeout=15000)
+A, B, START, UP, DOWN, LEFT, RIGHT = 0, 1, 9, 12, 13, 14, 15
+
+
+def set_button(page, index, down):
+    # Sample both edges while keeping directions shorter than auto-repeat.
+    page.evaluate("""async ([index,down]) => {
+        Object.assign(window.testPad.buttons[index], {pressed:down, value:Number(down)});
+        for(let i=0;i<(down ? 2 : 4);i++) await new Promise(requestAnimationFrame);
+    }""", [index, down])
+
+
+def press(page, index, hold=0):
+    set_button(page, index, True)
+    try:
+        if hold:
+            page.wait_for_timeout(hold)
+    finally:
+        set_button(page, index, False)
+
+
+def check(page):
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    # Pairing often takes a button press. Start is already held on discovery.
+    page.add_init_script("""window.testPad = {
+        id:'Xbox Wireless Controller', index:0, connected:true, mapping:'standard',
+        axes:[0,0,0,0], buttons:Array.from({length:17}, (_,i)=>({value:+(i===9),pressed:i===9}))
+    };
+    Object.defineProperty(navigator,'getGamepads',{value:()=>window.testPad.connected?[window.testPad]:[]});
+    window.launches = 0;
+    document.addEventListener('click', e=>{
+        if (e.target.closest('#btn-run')) window.launches++;
+    }, true);""")
+    page.goto(url)
+    expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(1)
+    page.wait_for_timeout(600)
+    launch = page.locator('#btn-run')
+    flight = page.locator('#hud-alt')
+    resume = page.locator('.resume-note')
+    expect(launch).to_be_visible()
+    expect(flight).to_be_hidden()
+    assert page.evaluate('window.launches') == 0
+    set_button(page, START, False)
+    press(page, RIGHT)
+    expect(page.locator('html')).to_have_attribute('data-menu-input', 'pad')
+    expect(page.locator('[data-sortie=run]')).to_be_focused()
+    press(page, RIGHT)
+    press(page, RIGHT)
+    free = page.locator('[data-sortie=free]')
+    expect(free).to_be_focused()
+    press(page, A)
+    expect(free).to_have_attribute('aria-pressed', 'true')
+    press(page, DOWN)
+    expect(page.locator('#pacific-map')).to_be_focused()
+    press(page, DOWN)
+    if page.locator('#naval-count').evaluate('el=>el===document.activeElement'):
+        press(page, LEFT)
+    plane = page.locator('#pacific-plane')
+    expect(plane).to_be_focused()
+    expect(plane).to_have_value('catalina')
+    press(page, A, hold=650)
+    editing = page.locator('html[data-menu-editing]')
+    expect(editing).to_have_count(1)
+    hints = page.locator('#menu-hints')
+    expect(hints).to_contain_text('Cancel')
+    expect(hints).to_be_in_viewport(ratio=.98)
+    press(page, RIGHT)
+    expect(plane).to_have_value('spitfire')
+    expect(page.locator('#aircraft-brief')).to_be_hidden()
+    page.screenshot(path=shots / 'menu-gamepad-aircraft.jpg', quality=90)
+    press(page, B)
+    expect(editing).to_have_count(0)
+    expect(plane).to_have_value('catalina')
+    expect(plane).to_be_focused()
+    press(page, A)
+    press(page, RIGHT)
+    press(page, RIGHT)
+    expect(plane).to_have_value('corsair')
+    press(page, LEFT)
+    press(page, A)
+    expect(editing).to_have_count(0)
+    expect(plane).to_have_value('spitfire')
+    expect(page.locator('#aircraft-brief')).to_be_visible()
+    print('D-pad selected Free Flight, canceled and committed aircraft edits', flush=True)
+
+    opener = page.locator('#flight-settings-open')
+    for _ in range(5):
+        if opener.evaluate('el=>el===document.activeElement'):
+            break
+        press(page, UP)
+    expect(opener).to_be_focused()
+    press(page, A)
+    settings = page.locator('#flight-settings')
+    expect(settings).to_be_visible()
+    expect(page.locator('#fs-pad')).to_contain_text('Xbox Wireless')
+    press(page, B, hold=550)
+    expect(settings).to_be_hidden()
+    expect(plane).to_have_value('spitfire')
+    assert page.evaluate('window.launches') == 0
+
+    def start(show, hide):
+        set_button(page, START, True)
+        try:
+            expect(show).to_be_visible(timeout=30000)
+            page.wait_for_timeout(800)
+            assert show.is_visible() and not hide.is_visible(), 'Held Start repeated'
+        finally:
+            set_button(page, START, False)
+        assert page.evaluate('window.launches') == 1
+
+    start(flight, launch)
+    expect(hints).to_be_hidden()
+    expect(page.locator('#btn-hud-gear')).to_be_visible()
+    expect(page.locator('#run-guide')).to_contain_text('OPEN PACIFIC')
+    start(resume, flight)
+    expect(page.locator('#btn-finish-flight')).to_be_visible()
+    expect(plane).to_have_value('spitfire')
+    start(flight, resume)
+    expect(page.locator('#hud-end-modal')).to_be_hidden()
+    assert not page.evaluate("localStorage.getItem('mayday.pilotLog.v1')")
+    print('Settings closed and Start launched, paused and resumed the same flight once each')
+
+    # Start fresh with an unfinished menu edit, then disconnect before applying.
+    # The lobby rebuilds on device inventory changes. It must not keep the draft
+    # or require a controller to finish launching the selected flight.
+    page.reload()
+    expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(1)
+    set_button(page, START, False)
+    for key in (RIGHT, RIGHT, RIGHT, A, DOWN):
+        press(page, key)
+    expect(free).to_have_attribute('aria-pressed', 'true')
+    chart = page.locator('#pacific-map')
+    expect(chart).to_be_focused()
+    original = chart.input_value()
+    press(page, A)
+    press(page, RIGHT)
+    expect(chart).not_to_have_value(original)
+    page.evaluate('window.testPad.connected=false')
+    expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(0)
+    expect(hints).to_be_hidden()
+    expect(editing).to_have_count(0)
+    expect(chart).to_have_value(original)
+    expect(free).to_have_attribute('aria-pressed', 'true')
+    expect(flight).to_be_hidden()
+    launch.click()
+    expect(flight).to_be_visible(timeout=30000)
+    assert page.evaluate('window.launches') == 1
+    assert not errors, errors
+    print('Disconnect canceled the pending map change and allowed normal mouse launch')
+
+
+with sync_playwright() as driver:
+    browser = driver.chromium.launch(channel='msedge', args=['--mute-audio', '--enable-unsafe-swiftshader'])
+    try:
+        check(browser.new_page(viewport=dict(width=1440, height=900)))
+    finally:
+        browser.close()

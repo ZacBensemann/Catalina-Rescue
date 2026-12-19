@@ -1,3 +1,4 @@
+import {installMenuNavigation} from './ui/MenuNavigation';
 import './style.css';
 import { CrewLink } from './ui/CrewLink';
 import { RoomVoice } from './net/RoomVoice';
@@ -14,3 +15,5 @@ function openGame(){
 window.addEventListener('crew-pilot',openGame);
 if (new URLSearchParams(location.search).get('crew') !== '1') openGame();
 else document.getElementById('lobby-root')!.innerHTML = '<p>Open Multiplayer to join the pilot.</p>';
+
+installMenuNavigation();

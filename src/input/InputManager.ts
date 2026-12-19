@@ -1,4 +1,5 @@
 import {viewport} from '../ui/Viewport.ts';
+import {menuButtonDown, menuDeviceRole} from './MenuPad.ts';
 import {
   connectedDrivers,
   pads as availablePads,
@@ -105,6 +106,7 @@ export class InputManager {
   private prevStickInvert = false;
   private prevStickPause = false;
   private prevStickTrimReset = false;
+  private menuButtons = new Map<number, {id:string; mapping:string; held:Set<number>}>();
 
   // Honeycomb Bravo multi-lever & switch state
   private bravoDeviceKey = '';
@@ -214,6 +216,38 @@ export class InputManager {
 
   private isAutoBtn(action: ButtonAction): boolean {
     return !this.bindings.buttons[action];
+  }
+
+  /** A menu press belongs to the menu until that particular button comes up. */
+  public suppressMenuButtons(): void {
+    this.menuButtons.clear();
+    this.pilotStickFire = this.pilotStickInteract = this.padGround = false;
+    for (const pad of availablePads()) {
+      if (!pad?.connected) continue;
+      const role = menuDeviceRole(pad);
+      if (!role) continue;
+      const buttons = role === 'pad' ? [0,1,9,12,13,14,15] : [0,1];
+      const held = new Set(buttons.filter(i => menuButtonDown(pad,i)));
+      if (held.size) this.menuButtons.set(pad.index, {id:pad.id, mapping:pad.mapping, held});
+    }
+  }
+
+  private releaseMenuButtons(): void {
+    if (!this.menuButtons.size) return;
+    const pads = availablePads();
+    for (const [index, entry] of this.menuButtons) {
+      const pad = pads[index];
+      if (!pad?.connected || pad.id !== entry.id || pad.mapping !== entry.mapping) {
+        this.menuButtons.delete(index);
+        continue;
+      }
+      for (const i of entry.held) if (!menuButtonDown(pad,i)) entry.held.delete(i);
+      if (!entry.held.size) this.menuButtons.delete(index);
+    }
+  }
+
+  private pressed(gp:Gamepad, index:number):boolean {
+    return !!gp.buttons[index]?.pressed && !this.menuButtons.get(gp.index)?.held.has(index);
   }
 
   public getFlaps(): number {
@@ -674,8 +708,8 @@ export class InputManager {
       const binding=this.bindings.buttons[key];
       if(binding?.modifier===undefined)continue;
       const gp=this.findConnectedByDeviceKey(binding.deviceKey);
-      if(!gp?.buttons[binding.buttonIndex]?.pressed)this.heldChord.delete(key);
-      else if(gp.buttons[binding.modifier]?.pressed)this.heldChord.add(key);
+      if(!gp || !this.pressed(gp,binding.buttonIndex))this.heldChord.delete(key);
+      else if(this.pressed(gp,binding.modifier))this.heldChord.add(key);
     }
   }
 
@@ -687,22 +721,22 @@ export class InputManager {
       key??=deviceKeyForGamepad(gp);
       if(b.deviceKey!==key)continue;
       if(b.modifier===index)return true;
-      if(b.modifier===undefined ? !single : this.heldChord.has(action as ButtonAction) || gp.buttons[b.modifier]?.pressed)return true;
+      if(b.modifier===undefined ? !single : this.heldChord.has(action as ButtonAction) || this.pressed(gp,b.modifier))return true;
     }
     return false;
   }
 
   private autoPressed(gp:Gamepad,index:number):boolean {
-    return !!gp.buttons[index]?.pressed && !this.reserved(gp,index);
+    return this.pressed(gp,index) && !this.reserved(gp,index);
   }
 
   private isCustomButtonPressed(action: ButtonAction): boolean {
     const binding = this.bindings.buttons[action];
     if (!binding) return false;
     const gp = this.findConnectedByDeviceKey(binding.deviceKey);
-    if(!gp?.buttons[binding.buttonIndex]?.pressed)return false;
+    if(!gp || !this.pressed(gp,binding.buttonIndex))return false;
     return binding.modifier===undefined ? !this.reserved(gp,binding.buttonIndex,true)
-      : !!gp.buttons[binding.modifier]?.pressed;
+      : this.pressed(gp,binding.modifier);
   }
 
   private applyCustomButtons(): number {
@@ -1095,6 +1129,7 @@ export class InputManager {
   }
 
   public getPilotInput(seat: SeatConfig, isActiveKeyboardRole: boolean): PilotInput | null {
+    this.releaseMenuButtons();
     this.padGround = false;
     this.updateChords();
     if (seat.control === 'ai') {
@@ -1275,6 +1310,7 @@ export class InputManager {
   }
 
   public getGunnerInput(seat: SeatConfig): GunnerInput | null {
+    this.releaseMenuButtons();
     if (seat.control === 'ai') return null;
 
     if (seat.control === 'gamepad') {
@@ -1299,6 +1335,7 @@ export class InputManager {
   }
 
   public getOpsInput(seat: SeatConfig): OpsInput | null {
+    this.releaseMenuButtons();
     if (seat.control === 'ai') return null;
 
     if (seat.control === 'gamepad') {

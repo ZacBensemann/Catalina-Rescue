@@ -27,6 +27,9 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
                               limit = '0', minutes = '0', touch = false): Brief {
   switch (mode) {
     case 'dogfight': {
+      if(rule==='solo')return ['02  /  Solo vs bots',
+        'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
+        'Fly solo'];
       const orders = rule === 'arena' || rule === 'teams'
         ? battleOrders(rule === 'teams', collisions === 'on', limit, minutes)
         : rule === 'series'

@@ -525,6 +525,7 @@ export class GameEngine {
     this.stats = computeAircraftStats(this.config.loadout);
     this.input.setInvertPitch(Boolean(this.config.invertPitch));
     this.input.resetControls(config.rescueRun);
+    this.input.suppressMenuButtons();
     this.touch?.reset();
     this.touch?.ground(true,false,false);
     this.touchGroundHeld=false;
@@ -744,6 +745,7 @@ export class GameEngine {
       this.arena.pointerBail=false;
       this.arena.holdBail(0,false,'');
     }
+    if(!p && this.paused)this.input.suppressMenuButtons();
     this.paused = p;
     if(p)this.endInspection();
     this.announceFlight();

@@ -1,0 +1,66 @@
+#menu-keyboard {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: #01111bba;
+  color: #f6f8ed;
+  font: 600 14px/1.2 'Segoe UI', system-ui, sans-serif;
+}
+#menu-keyboard .mk-panel {
+  box-sizing: border-box;
+  width: min(470px,100%);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  border: 1px solid #779aaa;
+  border-radius: 12px;
+  background: #092230;
+  box-shadow: 0 16px 64px #0008;
+}
+#menu-keyboard.mk-code .mk-panel { width: min(285px,100%); }
+#menu-keyboard .mk-bar { display: flex; justify-content: space-between; align-items: center; }
+#menu-keyboard .mk-preview {
+  margin: 9px 0 12px;
+  padding: 8px;
+  white-space: pre;
+  overflow: hidden;
+  background: #041924;
+  color: #aefbe3;
+  border-bottom: 1px solid #6dcbb7;
+  font: 600 18px/1.25 monospace;
+}
+#menu-keyboard .mk-preview::after { content: '▏'; color: #ffce76; }
+#menu-keyboard.mk-code .mk-preview { text-align: center; letter-spacing: .32em; }
+#menu-keyboard .mk-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+#menu-keyboard.mk-code .mk-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#menu-keyboard .mk-panel button {
+  min-width: 0;
+  min-height: clamp(32px,8dvh,44px);
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid #486978;
+  color: inherit;
+  background: #173848;
+  text-transform: none;
+  letter-spacing: normal;
+  font: inherit;
+  cursor: pointer;
+}
+#menu-keyboard .mk-bar button { padding-inline: 10px; }
+#menu-keyboard .mk-grid button[data-key="Done"] { background: #15574d; color: #adffe5; }
+#menu-keyboard .mk-panel button:is(.mk-selected,:hover) { color: #071b28; background: #ffcb77; }
+#menu-keyboard .mk-panel button:focus { outline-offset: -2px !important; box-shadow: none !important; }
+@media (max-width:420px), (max-height:420px) {
+  #menu-keyboard { font-size: 12px; }
+  #menu-keyboard .mk-grid { gap: 3px; }
+  #menu-keyboard .mk-panel { padding: 7px; }
+  #menu-keyboard .mk-preview { margin: 4px 0 6px; padding: 4px; }
+  #menu-keyboard .mk-panel button { min-height: clamp(26px,9dvh,40px); }
+}
+@media (max-width:360px) {
+  #menu-keyboard .mk-grid button { font-size: 10px; }
+}

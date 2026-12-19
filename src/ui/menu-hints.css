@@ -1,0 +1,57 @@
+/* Directional input is distinct from a selected sortie or checked option. */
+html[data-menu-input] {
+  --menu-ring: #ffe195;
+}
+html[data-menu-input][data-menu-editing] {
+  --menu-ring: #82ffda;
+}
+html[data-menu-input] :is(button, input, select, textarea, summary, a, [tabindex]):focus {
+  outline: 3px solid var(--menu-ring) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #041520, 0 0 0 6px #03131ced, 0 0 16px #ffc76555 !important;
+  scroll-margin-block: 8px;
+}
+html[data-menu-input] :is(input[type=checkbox], input[type=radio], input[type=range]):focus {
+  accent-color: var(--menu-ring);
+}
+html[data-menu-input] .sorties button:focus {
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 5px #041520 !important;
+}
+#menu-hints {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 1000;
+  visibility: hidden;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #95bfcc70;
+  border-radius: 5px;
+  background: #071b28f7;
+  box-shadow: 0 3px 10px #03111c59;
+  color: #f1f7fa;
+  font: 600 12px/1.25 'Segoe UI', system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+#menu-hints kbd {
+  display: inline-block;
+  min-width: 19px;
+  text-align: center;
+  padding: 1px 4px;
+  margin-right: 1px;
+  border: 1px solid #adc4d570;
+  border-radius: 4px;
+  color: var(--menu-ring);
+  background: #173443;
+  font: 750 11px/1.3 system-ui, sans-serif;
+}
+@media (max-width: 460px), (max-height: 420px) {
+  #menu-hints { gap: 8px; padding: 4px 7px; font-size: 11px }
+  #menu-hints kbd { padding: 1px 3px; font-size: 10px }
+}

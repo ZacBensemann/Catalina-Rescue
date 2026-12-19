@@ -39,6 +39,7 @@ export class LobbyUI {
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
+  private syncDogfight=()=>{};
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -92,6 +93,7 @@ export class LobbyUI {
   // Only the host advertises a draft. Actual launch still requires a ready
   // roster and an authoritative flight snapshot.
   private updatePlan(){
+    this.syncDogfight();
     this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!.hidden=
       net.inRoom || !this.container.classList.contains('solo-pause');
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
@@ -305,7 +307,7 @@ export class LobbyUI {
           </div>
           <div id="escort-options" hidden>
             <label class="battle-rule">Rules
-              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+              <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
             </label>
             <label class="battle-rule" hidden>Team victory
               <select id="team-limit">
@@ -333,7 +335,7 @@ export class LobbyUI {
             <label hidden><span>Enemy bots</span><select id="bot-enemies">${botCounts}</select></label>
             <label><span>Enemy skill</span><select id="enemy-skill">${skillOptions}</select></label>
             <label>Friendly AI wingmen
-              <select id="escort-count"><option value="0">Solo</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
+              <select id="escort-count"><option value="0">None</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
             </label>
             <label hidden>Red allies<select id="bot-allies">${botCounts}</select></label>
             <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
@@ -645,8 +647,14 @@ export class LobbyUI {
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
-    const brief=(mode?:string)=>dispatchBrief(mode,rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
+    const soloBots=()=>!net.inRoom && rules.value==='coop';
+    const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
+    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
       document.documentElement.classList.contains('touch-flight'));
+    const showFightBrief=()=>{
+      fightOptions.toggleAttribute('data-solo-bots',soloBots());
+      if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
+    };
     const applyRules=()=>{
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
@@ -668,10 +676,23 @@ export class LobbyUI {
       plane.disabled=duel && sortie==='dogfight';
       if(plane.disabled)plane.value='catalina';
       showHandling();
-      briefing.textContent=brief('dogfight')[1];
+      showFightBrief();
     };
     rules.onchange=applyRules;
-    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=()=>{briefing.textContent=brief('dogfight')[1];};
+    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=showFightBrief;
+    // The local and room-based AI sorties share one setup. On leaving a room,
+    // retire its network-only rules so the next launch is playable offline.
+    let inRoom=net.inRoom;
+    showFightBrief();
+    this.syncDogfight=()=>{
+      if(inRoom===net.inRoom)return;
+      inRoom=net.inRoom;
+      rules.options[0].text=inRoom?'Co-op':'Solo vs bots';
+      if(!inRoom && rules.value!=='coop'){
+        rules.value='coop';
+        applyRules();
+      }else showFightBrief();
+    };
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     const choose=(button:HTMLButtonElement)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -682,7 +703,7 @@ export class LobbyUI {
       showHandling();
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
-      this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
+      fightOptions.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent,briefing.textContent,run.textContent]=brief(mode);
