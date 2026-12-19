@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Resolve first winch camera stall due to late shader compilation.~~ *(Implemented 2026-12-20 by Codex — `3ad7dc0`: All viewing directions now prepare materials during loading. In the last instrumented Catalina run, no slow shader query occurred on either winch transition. Adaptive resize hitches remain possible.)*
+- [x] ~~Light Motueka runway ends, windows and local aircraft at night.~~ *(Implemented 2026-12-20 by Codex — `3ad7dc0`: Warm distant buildings, direction-sensitive green and red threshold rows, local navigation lights and separate sun and moon directions share the current renderer.)*
+- [x] ~~Reduce sustained fire rendering work in a 16-plane dogfight.~~ *(Implemented 2026-12-20 by Codex — `5156c95`: Two instanced tracer layers and three bounded effects batches bring the mean from 335 draws to 98 without changing shot simulation.)*
 - [x] ~~Improve surface flight, directional aircraft shadows and rescue guidance.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Shadows follow seven silhouettes through banks. Spray batches replace per-puff draws. Rescue rings follow the waves and the tender and raft use fewer meshes.)*
 - [x] ~~Refine island and Tasman surfaces, cockpit visibility, navigation and impact effects.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Lower-cost palm geometry, layered reefs, dawn skies, darker mist, runway and field detail, 4 km Storm Reach navigation, bearing cues, torn metal, spray and land scars.)*
 - [x] ~~Measure first cockpit frame on integrated graphics after cold startup.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: First input to GPU completion estimate in fresh 1080p Edge sessions measured 45.2 ms Catalina and 34.5 ms Corsair. A separate winch stall needs investigation.)*

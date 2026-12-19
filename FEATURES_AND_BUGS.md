@@ -52,10 +52,15 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Resolve first winch camera stall due to late shader compilation.~~ *(Completed 2026-12-20 by Codex — `3ad7dc0`: All viewing directions now prepare materials during loading. In the last instrumented Catalina run, no slow shader query occurred on either winch transition. Adaptive resize hitches remain possible.)*
+- [x] ~~Light Motueka runway ends, windows and local aircraft at night.~~ *(Completed 2026-12-20 by Codex — `3ad7dc0`: Warm distant buildings, direction-sensitive green and red threshold rows, local navigation lights and separate sun and moon directions share the current renderer.)*
+- [x] ~~Reduce sustained fire rendering work in a 16-plane dogfight.~~ *(Completed 2026-12-20 by Codex — `5156c95`: Two instanced tracer layers and three bounded effects batches bring the mean from 335 draws to 98 without changing shot simulation.)*
+- [ ] Keep enemy ranges and the lead guide clear of cockpit instruments.
+- [ ] Measure camera tap response on emulated Galaxy landscape.
+- [ ] Check whether dynamic resolution reallocations still interrupt view changes on integrated graphics.
 - [x] ~~Improve surface flight, directional aircraft shadows and rescue guidance.~~ *(Completed 2026-12-20 by Codex — `dc75524`: Shadows follow seven silhouettes through banks. Spray batches replace per-puff draws. Rescue rings follow the waves and the tender and raft use fewer meshes.)*
 - [x] ~~Refine island and Tasman surfaces, cockpit visibility, navigation and impact effects.~~ *(Completed 2026-12-20 by Codex — `dc75524`: Lower-cost palm geometry, layered reefs, dawn skies, darker mist, runway and field detail, 4 km Storm Reach navigation, bearing cues, torn metal, spray and land scars.)*
 - [x] ~~Measure first cockpit frame on integrated graphics after cold startup.~~ *(Completed 2026-12-20 by Codex — `dc75524`: First input to GPU completion estimate in fresh 1080p Edge sessions measured 45.2 ms Catalina and 34.5 ms Corsair. A separate winch stall needs investigation.)*
-- [ ] Resolve first winch camera stall due to late shader compilation.
 - [x] ~~Compare fighter skin weathering baked into existing texture canvases against the same 15-bot benchmark.~~ *(Completed 2026-12-20 by Codex — `1b66b1c`: Detailed wing seams, hinges, chips and exhaust, with matching remote aircraft, instrument and bomber detail. Corsair and Catalina each averaged 59.91 FPS in Edge.)*
 - [x] ~~Filter Pacific reefs and ocean highlights, scale waves with altitude and improve Tasman fields.~~ *(Completed 2026-12-20 by Codex — `1b66b1c`: Full resolution near the surface. Batched Catalina hardware, adaptive resolution and smaller bloom buffers kept the new artwork within the desktop frame budget.)*
 - [x] ~~Correct active arena clock drift and show the remaining beta window before launch.~~ *(Completed 2026-12-20 by Codex — `b99e9f8`: Monotonic scheduling targets 20 Hz without catch-up bursts. Block expired arena starts and preserve co-op access.)*

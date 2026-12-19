@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · Fly v47 · `3ad7dc0` and `5156c95` · Night flying and sustained fire
+
+- [Game Feel](GAME_DESIGN.md#game-feel) records twilight and lighting, off-camera shader preparation, tracer and smoke batching. Files in `src/graphics`, `src/world`, `src/entities/MissionEntities.ts`, `src/game/GameEngine.ts`, `package.json` and `tests`.
+- 691 tests on lighting and 699 after batching, production builds, night approaches, weather, view switching, eight daytime scenes, held fire, gun feedback, wreck preview and two-player wreck persistence passed. In the six-second firing test at 1280×720 with 15 Cadets and Corsair twin .50s, mean calls fell 334.75→98.13, worst frame 116.8→66.9 ms, average FPS 58.91→59.41. Timings vary across runs. One early run still showed a spike when resolution changed. Public v47 in Singapore passed offline-after-load fire and resume checks with no account calls.
+
 ### Codex · Fly v46 · `dc75524` · Low flight and rescue
 
 - [Game Feel](GAME_DESIGN.md#game-feel) includes detailed terrain, shadows, markers, rescue raft and tender, batched spray, impact effects and cockpit/map readability. Files in `src/world`, `src/game`, `src/graphics`, `src/entities`, `src/mechanics`, `src/ui/FlightMap.ts`, `src/style.css`, `package.json` and `tests`.

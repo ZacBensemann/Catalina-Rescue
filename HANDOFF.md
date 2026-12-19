@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v46](https://mayday-pacific.fly.dev/) at `dc75524`. Public accounts excluded. Local testing on 8098.
+**Current build** · [Fly v47](https://mayday-pacific.fly.dev/) at `5156c95`. Accounts remain local on 8098. Portable saves are available publicly.
+
+- 699 tests and build passed. Two cycles in each of two aircraft, weather, night runway, shooting and wrecks checked. Radeon Edge on desktop, no physical phone or remote network pair verification.
+- Next · Remove range tags from cockpit gauges and check camera response on a touch viewport.
+
+## Earlier handoffs
+
+> [Fly v46](https://mayday-pacific.fly.dev/) at `dc75524`. Public accounts excluded. Local testing on 8098.
 
 - 685 checks plus rescue, impact and camera captures. 15 bots 59.91 FPS on Radeon desktop and emulated Galaxy. No physical phone or internet pair test.
 - Next · Investigate first winch stall and verify navigation lighting at night.
-
-## Earlier handoffs
 
 > [Fly v45](https://mayday-pacific.fly.dev/) at `1b66b1c`. Public accounts off. Local-only testing on port 8098.
 
