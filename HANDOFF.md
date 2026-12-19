@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v36 · `26d80c8` · Survivable wingtip grazes and bot evasion. Test with `python -u tests/hosted.py --only wingtip_smoke contact_smoke`.
+
 > Fly v35 · `1438bcb` · Local pilot careers, unlockable solo paint, solo Free Flight completion and clearer instruments. Run `python -u tests/hosted.py --only finish_flight livery pilot_log team_results`. Check the smallest Mitchell gauges, aircraft preview and squadron markings next. Follow the active weekly budget in the development schedule.
 
 > Fly v34 · `5c4d1c6` · Timed team battles support overtime. Run `python -u tests/hosted.py --only timed_battle` after building. Verify full-room frame pacing separately from the two-pilot benchmark.

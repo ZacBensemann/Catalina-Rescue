@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Distinguish a glancing wingtip scrape from a destructive collision.~~ *(Implemented 2026-12-20 by Codex — `26d80c8`: sparks, metal scrape, partial roll loss and recovery.)*
+
 - [x] ~~Keep career totals and badges beyond 100 flights and add eight pilot ranks.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Existing records count immediately, and older records contribute to lifetime totals as they leave recent history.)*
 - [x] ~~Allow pilots to finish a solo free flight without crashing.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Finish flight & log records one completed flight, while pausing and resuming leave history intact.)*
 - [x] ~~Offer cosmetic paint rewards across the seven solo aircraft.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Stock and Rescue start unlocked. Lagoon and Night require 30 and 120 XP. Multiplayer retains standard markings.)*

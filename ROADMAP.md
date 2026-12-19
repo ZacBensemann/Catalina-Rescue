@@ -304,6 +304,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 20 December 2026 · `26d80c8` · Fly v36 · Ranks 2 and 9 · Recoverable wingtip strikes, directional damage and bot evasive breaks.
+
 - 20 December 2026 · `5c4d1c6` · Fly v34 · Rank 1 · Configurable team match duration, synchronized clocks for late joins, overtime and rematch reset.
 
 - 20 December 2026 · `76e4866` · Fly v33 · Rank 2 · Optional enemy collisions and traffic warnings in arena battles. Friendly aircraft remain protected.

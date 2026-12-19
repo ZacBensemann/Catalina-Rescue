@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · Fly v36 · `26d80c8` · Wingtip grazes
+
+- [Game Feel](GAME_DESIGN.md#game-feel) covers glancing impacts. Changed server arena, bots and contacts, SoundEngine, Arena, GameEngine, WingStrike, HudUI, LobbyUI, package.json, hosted.py and the wingtip, bot avoidance, strike audio and contact exit tests.
+- Isolated build passed with existing chunk warning and 341 tests passed. Local simulated graze in 1280×720 Edge on Radeon D3D11 averaged 59.91 FPS, median 16.7 ms and p95 16.8 ms over 10 seconds. Full contact passed locally and live with two pilots, paired wrecks, no kill credit and respawns. Single healthy Singapore Machine, no active rooms before or after deployment. Physical audio balance unverified.
+
 ### Codex · Fly v35 · `1438bcb` · Pilot ranks, solo paint and Free Flight completion
 
 - [Game Feel](GAME_DESIGN.md#game-feel) and [roadmap](ROADMAP.md). Logged flight time earns eight cosmetic ranks. Recent history remains bounded at 100 records, with lifetime badges and totals from retained history onward. Solo flights support four paint choices and a pause-menu finish action. Reworked dial contrast, label placement and night readings.

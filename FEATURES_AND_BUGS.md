@@ -52,6 +52,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Allow survivable low-speed wingtip brushes and earlier enemy avoidance.~~ *(Completed 2026-12-20 by Codex — `26d80c8`)*
+
 - [x] ~~Offer timed team battles with sudden-death overtime and synchronized rematch clocks.~~ *(Completed 2026-12-20 by Codex — `5c4d1c6`)*
 - [ ] Check a full 16-pilot timed round through host transfer and overtime with mobile and desktop clients.
 
