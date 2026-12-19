@@ -52,6 +52,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Detect midair contact between opposing arena aircraft and show paired breakup, traffic alerts and respawns.~~ *(Completed 2026-12-20 by Codex — `76e4866`)*
+- [ ] Test close formation and high-latency crossing passes between separate home and mobile networks. Assess whether glancing hits should be survivable.
+
 - [x] ~~Share recent aircraft wrecks with respawning and late-joining arena pilots.~~ *(Completed 2026-12-20 by Codex — `d9dcfe9`)*
 - [ ] Profile a low-altitude flyover of six new wrecks on integrated graphics. Check smoke occlusion from the cockpit.
 

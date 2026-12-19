@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v33 · `76e4866` · Midair collisions are optional in team and free-for-all battles. Run `python -u tests/hosted.py --only contact_smoke control_smoke` after building. Check network jitter and high-latency near misses across physical devices.
+
 > Fly v32 · `d9dcfe9` · Recent arena crash sites survive respawns. Run `python -u tests/hosted.py --only arena_wrecks control_smoke` after building. Check a six-wreck flyover before increasing the cap.
 
 > Fly v31 · `99f8754` · Arena engine fires spread to the wing after 12 seconds. Glide at ≤10% throttle for three seconds. Verify audio balance on real speakers and test multiple fires in a full room.

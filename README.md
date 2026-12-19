@@ -78,6 +78,8 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 ### Team Deathmatch, free-for-all and voice
 
+**Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Wing, tail or body contact destroys both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
+
 **Crash sites** appear as grey crosses on the expanded flight map. The last six wrecks stay in the battle for up to 90 seconds, including when you join late. Follow the smoke to find a wreck. Floating wrecks settle into the waves and sink during their final eight seconds. The debris is scenery and cannot damage you.
 
 **Engine failures** apply in multiplayer team and free-for-all battles. One direct hit to a Catalina engine halves its power. A second knocks it out and starts a fire. **Reduce throttle to 10% or less for three continuous seconds** to put it out. Lower the nose to maintain airspeed. Adding power too early resets the countdown. The hull starts taking damage after four seconds, and after twelve seconds the fire spreads to the wing. Once the flames die down, bring the surviving engine back up gradually. The failed engine still needs repair. Look for smoke from the damaged side and a slowing propeller. Use right rudder for a left engine failure, or left rudder for a right engine failure. If both quit, lower the nose to preserve airspeed and glide to water. Idle below 15 knots for eight uninterrupted seconds to repair. Taking a hit or firing interrupts repairs.

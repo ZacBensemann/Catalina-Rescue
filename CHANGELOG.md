@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v33 · `76e4866` · Midair collisions
+
+- Opt-in enemy contact in free-for-all, team deathmatch and Hold the Sky. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,contacts}.mjs`, `src/game/{Arena,Traffic}.ts`, `src/ui/{HudUI,LobbyUI}.ts`, src/style.css, tests/hosted.py, tests/contact_smoke.py and `tests/{contacts,contact-match,traffic}.mjs`.
+- 306 tests passed. Production build passed with existing chunk warning. Local Edge warning and breakup screenshots reviewed. Standard Hold the Sky with desktop and emulated mobile averaged 56.84 FPS on Radeon D3D11, median 17.6 ms and p95 18.2 ms. That run used default collision settings.
+- No active rooms before deployment. One healthy Singapore Machine. Straight paths produced warnings but passed roughly eight metres apart vertically. After the higher pilot applied a short pitch correction, both live browsers and a local rerun confirmed midair breakup, zero kills, paired wrecks and respawns. The steering adjustment in tests/contact_smoke.py is a test-only follow-up. Zero clients after testing.
+
 ### Codex · Fly v32 · `d9dcfe9` · Shared crash sites
 
 - Six recent arena impacts persist for up to 90 seconds. See [Game Feel](GAME_DESIGN.md#game-feel). Updated package.json, server/arena.mjs, src/entities/CatalinaWreck.ts, `src/game/{Arena,GameEngine,SettledWrecks,WreckSite}.ts`, src/ui/FlightMap.ts and tests (hosted, air_wreck_preview, arena-sites, arena_wrecks, settled-wrecks and wreck-site).

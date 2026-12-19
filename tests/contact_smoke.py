@@ -63,14 +63,24 @@ with sync_playwright() as driver:
             page.mouse.move(512, 360)
             expect(page.locator('#hud-alt')).to_be_visible()
         expect(host.locator('#run-guide')).to_contain_text('BREAK AWAY',timeout=15000)
+        # Crosswind and client startup timing can separate the opposing tracks
+        # vertically. Give the higher pilot a short nose-down input to intercept.
+        a,b=[r['pose'] for r in sorted(histories[0][-1]['rows'],key=lambda r:r['slot'])]
+        gap=a[1]-b[1]
+        print('Height difference at warning',round(gap,2))
+        if abs(gap)>3:
+            (host if gap>0 else guest).keyboard.press('w',delay=65)
         host.screenshot(path='screenshots/contact-warning.jpg')
-        deadline = monotonic() + 35
+        deadline = monotonic() + 10
         while monotonic() < deadline:
             host.wait_for_timeout(150)
             if all(any(collided(s) for s in h) for h in histories):
                 break
         else:
-            raise AssertionError(('No shared collision', [h[-1:] for h in histories], errors))
+            pairs=[(s['rows'][0]['pose'],s['rows'][1]['pose']) for s in histories[0] if len(s['rows'])==2 and all(r['pose'] for r in s['rows'])]
+            for a,b in pairs:
+                if abs(a[2]-b[2])<32:print(a[:3],b[:3])
+            raise AssertionError(('No shared collision', errors))
         expect(host.locator('#hud-mission-pill')).to_contain_text('MIDAIR COLLISION',timeout=3000)
         host.screenshot(path='screenshots/contact-impact.jpg')
         lost = None
