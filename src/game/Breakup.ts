@@ -16,6 +16,9 @@ export class FallingAircraft {
   readonly axis:Vector3;
   readonly side:number;
   readonly pilot:number;
+  private readonly heading=new Quaternion();
+  private readonly direction=new Vector3();
+  private readonly flame=new Vector3();
   private spin=0;
   private smoke=0;
   impacted=false;
@@ -47,8 +50,15 @@ export class FallingAircraft {
       this.fragmentVelocity.y-=9.81*dt;
       piece.position.addScaledVector(this.fragmentVelocity,dt);
       piece.rotateX(2.8*dt).rotateZ(this.side*4.3*dt);
-      const {x,y,z}=piece.position;
-      if(y<=Math.max(0,world.getIslandCollisionHeight(x,z)))piece.visible=false;
+      const p=piece.position;
+      const ground=world.getIslandCollisionHeight(p.x,p.z);
+      const wave=world.getWaveHeight(p.x,p.z,time,sea);
+      if(p.y<=Math.max(ground,wave)){
+        p.y=Math.max(ground,wave);
+        piece.visible=false;
+        if(wave>=ground)fx.spawnWaterSplash(p,this.section===2 ? .75 : 1.15);
+        else fx.spawnSoftSmoke(p,0xb69b78,2,8,1.2,.62,new Vector3(1,4,0));
+      }
     }
     if(this.impacted)return;
     const p=root.position,v=this.velocity;
@@ -57,14 +67,14 @@ export class FallingAircraft {
     v.multiplyScalar(1-.035*dt);
     v.y-=10.6*dt;
     p.addScaledVector(v,dt);
-    root.quaternion.slerp(new Quaternion().setFromUnitVectors(forward,v.clone().normalize()),dt*.32);
+    root.quaternion.slerp(this.heading.setFromUnitVectors(forward,this.direction.copy(v).normalize()),dt*.32);
     root.rotateZ(-this.side*this.spin*dt);
     if(this.section===2)root.rotateX(-1.4*dt);
     this.plane.update(dt,.3);
     this.smoke-=dt;
     if(this.smoke<=0){
       this.smoke=Math.max(.06,p.y/13000);
-      const fire=new Vector3(this.section===2?0:6.5*this.side,3,this.section===2?7:-1).applyQuaternion(root.quaternion).add(p);
+      const fire=this.flame.set(this.section===2?0:6.5*this.side,3,this.section===2?7:-1).applyQuaternion(root.quaternion).add(p);
       fx.spawnSoftSmoke(fire,0x27211f,2.8,10,1.9,.8);
       fx.spawnFireFlash(fire,0xff7624,4.6,.15);
     }
@@ -116,7 +126,8 @@ export class Breakup {
     if(this.done || !this.focus)return;
     const step=1/90;
     this.accumulator+=Math.min(.1,dt)*Math.min(45,this.rate);
-    while(this.accumulator>=step && !this.aircraft.every(f=>f.impacted)){
+    // Detached panels keep tumbling through the brief impact hold.
+    while(this.accumulator>=step && this.aircraft.some(f=>!f.impacted || f.plane.debris!.visible)){
       this.accumulator-=step;
       this.elapsed+=step;
       for(const f of this.aircraft){

@@ -272,7 +272,7 @@ test('Breakup detaches a panel, falls to water or terrain and ends after one imp
       const land=part===2?80:-1;
       const world={getIslandCollisionHeight:()=>land,getWaveHeight:()=>0};
       let splashes=0,impacts=0;
-      const fx={spawnSoftSmoke(){},spawnFireFlash(){},spawnExplosion(){},spawnWaterSplash(){splashes++},updateEffects(){}};
+      const fx={spawnSoftSmoke(){},spawnFireFlash(){},spawnExplosion(){},spawnWaterSplash(_,size){if(size===4)splashes++},updateEffects(){}};
       const {root,debris}=replay.focus.plane;
       const offset=debris.position.clone().sub(root.position);
       for(let frame=0;frame<fps*8;frame++){
@@ -287,6 +287,21 @@ test('Breakup detaches a panel, falls to water or terrain and ends after one imp
       points.push(root.position);
     }
     assert.ok(points[0].distanceTo(points[1])<.001);
+  }
+});
+
+test('Detached panels cross wave crests or strike terrain once, even after hull impact',()=>{
+  for(const ground of [-4,5]){
+    const replay=new Breakup([[0,1,0,8,0,0,0,0,1,0,-22,-30]],new Scene(),true);
+    const f=replay.focus, piece=f.plane.debris;
+    const camera=new PerspectiveCamera(),contacts=[];
+    const world={getIslandCollisionHeight:()=>ground,getWaveHeight:()=>3};
+    const fx={spawnSoftSmoke(p,color){if(color===0xb69b78)contacts.push(['dust',p.y,f.impacted]);},
+      spawnFireFlash(){},spawnExplosion(){},updateEffects(){},
+      spawnWaterSplash(p,size){if(size<4)contacts.push(['spray',p.y,f.impacted]);}};
+    for(let i=0;i<140;i++)replay.update(1/60,camera,world,fx,0,1,()=>{});
+    assert.equal(piece.visible,false);
+    assert.deepEqual(contacts,[[ground>3?'dust':'spray',Math.max(ground,3),true]]);
   }
 });
 
