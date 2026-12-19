@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v31 · `99f8754` · Arena engine fires spread to the wing after 12 seconds. Glide at ≤10% throttle for three seconds. Verify audio balance on real speakers and test multiple fires in a full room.
+
 > Fly v30 · `81e4896` · Arena Catalina engines can fail independently. Run `python -u tests/hosted.py --only engine_smoke control_smoke` after building. Engine HUD simulation is loopback-only. Verify physical audio balance and mobile handling in a real damaged flight.
 
 > Fly v29 · `9049c4b` · Hold the Sky shipped. Run `python -u tests/hosted.py --only control_smoke debrief` after building. Check frame pacing in two browsers and longest contested rounds before adding multiple sectors.

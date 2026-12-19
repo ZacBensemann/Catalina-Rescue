@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v31 · `99f8754` · Broken Wings
+
+- Arena pilots and bots can glide to suppress fires. Server tracks wing spread, lost control authority and kill credit. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,bots,fire}.mjs`, `src/audio/SoundEngine.ts`, `src/entities/MissionEntities.ts`, `src/game/{Arena,GameEngine}.ts`, `src/ui/HudUI.ts`, `tests/{engine-bots,fire,fire-match}.mjs` and tests/engine_smoke.py.
+- 286 tests passed and production build passed with the existing chunk warning. Local Edge simulated ignition, spread, cooldown and repair. Reviewed the smoke trail after increasing local emission frequency. Audio balance and physical phone handling remain unverified.
+- Zero active rooms before rollout. One healthy Singapore Machine. Live Hold the Sky verified shared progress on desktop and emulated mobile with three bots. Radeon D3D11 host at 1280×720 recorded 689 frame intervals, 56.89 FPS, median 17.5 ms and p95 18.2 ms. No sustained fire stress test. Health confirmed zero clients after testing.
+
 ### Codex · Fly v30 · `81e4896` · Broken Wings
 
 - Direct hits damage each engine independently. See [Game Feel](GAME_DESIGN.md#game-feel) for feedback and recovery. Updated `server/{arena,bots}.mjs`, `src/audio/SoundEngine.ts`, `src/entities/{Catalina,FormationPlane}.ts`, `src/game/{Arena,GameEngine}.ts`, `src/physics/FlightDynamics.ts`, `src/ui/HudUI.ts`, package.json, tests/hosted.py, tests/engine_smoke.py and tests/engine-{bots,flight,hits}.mjs.

@@ -52,6 +52,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Synchronize arena engine fires, wing spread, pilot suppression and bot recovery.~~ *(Completed 2026-12-20 by Codex — `99f8754`)*
+- [ ] Check smoke visibility, audio balance and frame pacing with multiple burning aircraft in a full room.
+
 - [x] ~~Add objective-based team battles with a capture zone, AI defenders and cumulative control clocks.~~ *(Completed 2026-12-19 by Codex — `9049c4b`)*
 - [ ] Measure time to victory with balanced bot squads and test long stalemates. Profile simultaneous desktop and mobile-sized clients under 16.67 ms per frame.
 

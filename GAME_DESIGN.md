@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Give a pilot time to put out an engine fire before it damages the wing.~~ *(Implemented 2026-12-20 by Codex — `99f8754`: exhaust flames, trailing smoke, crackling audio and a three-second idle countdown.)*
+
 - [x] ~~Let pilots recover from independent engine failures in multiplayer arena battles.~~ *(Implemented 2026-12-20 by Codex — `81e4896`: asymmetric thrust, separate radial voices, exhaust smoke, windmilling blades and rudder guidance.)*
 
 - [x] ~~Mark contested airspace in the world, on the minimap and on both pilots’ HUDs.~~ *(Implemented 2026-12-19 by Codex — `9049c4b`: one-draw perimeter with team colors, altitude cues, bearings and separate team clocks.)*
