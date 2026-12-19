@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `2e2b027`, `b62f2b8` · Team radio and Fly v19
+
+- Team Deathmatch pilots can limit outgoing microphone audio to teammates and still hear room calls. Changing audience disarms the mic. Team stays selected but silent when assignments expire. See [Game Feel](GAME_DESIGN.md#game-feel) and [voice notes](VOICE.md).
+- Updated src/net/RoomVoice.ts, src/ui/VoiceChat.ts, src/ui/voice-chat.css, package.json, tests/{team-radio.mjs,team_voice.py,team_mobile.py,hosted.py,battle_smoke.py,voice.py}, README.md, VOICE.md, HANDOFF.md, ROADMAP.md and both checklists.
+- All 175 tests and production build passed with the existing chunk warning. Local Edge confirmed Team audio on the ally and near-zero decoded energy on the opponent. Room restored both. Checked mobile touch controls in both orientations, map votes and 16-aircraft rematch. The full room check connected all 120 pairs and measured a signal above baseline at all 15 listeners using synthetic microphones on one computer. Checked outgoing track teardown.
+- Released `deployment-01MA6GWF2TZG3H2K42G11T0KRE` after checking zero active rooms. Single Singapore Machine passed health checks. Live desktop host and emulated phone guest with 14 bots verified votes, loadouts, voice connection, Red victory, Team selection through rematch and return to Room. Zero rooms afterward.
+
 ### Codex · `94e85f1` · Wingman loadouts and Fly v18
 
 - Room rosters show equipment for each pilot and assigned crew. Wingmen in Pacific Catalina Free Flight and Co-op can select Rescue, Gunship or Scout presets. Competitive modes retain equal defaults. See [Game Feel](GAME_DESIGN.md#game-feel).

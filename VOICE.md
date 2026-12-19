@@ -2,6 +2,14 @@
 
 The game server introduces voice participants over the room WebSocket. Each pair of browsers then exchanges WebRTC audio directly or through a TURN service. **Join voice only with trusted players.** [ICE candidates can expose a participant's public IP address](https://developer.mozilla.org/en-US/docs/Web/API/RTCIceCandidate/address) to other voice peers. Adding TURN alone does not force relay-only connections.
 
+## Choose who hears you
+
+After joining voice, **Room** sends your voice to all connected voice participants by default. In Team Deathmatch, check **Team transmit only** in the Voice panel to send push-to-talk and open mic audio only to teammates. Each pilot chooses their own audience. Ask teammates to check Team before replying with tactics.
+
+Switching audiences releases push-to-talk and turns off open mic. Press again to speak. The Team setting carries into rematches, with the mic off. If the team roster stops updating for three seconds, the game stops Team transmission until updates resume and you press to talk again.
+
+Your browser keeps its WebRTC connections to both sides so you still hear Room calls. The same IP address considerations apply in Team mode. If your team assignment becomes unavailable, Team stays checked and your browser stops sending microphone audio until it knows your team again. Uncheck Team to resume Room transmissions.
+
 ## Host an Internet room
 
 1. With Node 24, run `npm ci` and `npm run build`. Forward HTTPS and WebSocket upgrades at the site root to one game process on port 8080. Set `PUBLIC_ORIGIN` to the exact public HTTPS origin. Browsers require [a secure context and microphone permission](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Localhost works for development. Use HTTPS for phones, even on home Wi-Fi.

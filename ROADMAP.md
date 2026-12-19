@@ -260,6 +260,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `2e2b027` · Team Deathmatch pilots can direct their microphone to teammates while still listening to room calls.
 - 19 December 2026 · `94e85f1` · Rank 3 adds shared loadout previews and individual wingman equipment in Catalina Free Flight and Co-op. The three presets are variants of one aircraft. Rank 4 still needs distinct aircraft.
 
 - 19 December 2026 · `9019f15` · Rank 3 adds Pacific map voting to the room and dispatch screen. Host selection stays explicit. Per-player loadout visibility remains open.

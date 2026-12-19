@@ -364,6 +364,7 @@
 
 ## Game Feel
 
+- [x] ~~Give pilots a choice of team or room radio during Team Deathmatch.~~ *(Implemented 2026-12-19 by Codex — `2e2b027`: independent outgoing audio tracks, teammate counts and silent fallback when team information expires.)*
 - [x] ~~Make crew assignments and aircraft equipment visible before launch.~~ *(Implemented 2026-12-19 by Codex — `94e85f1`: roster loadouts, three selectable wing presets with hull and engine tradeoffs, and identical equipment in competitive rounds.)*
 
 - [x] ~~Use map imagery to help the crew choose a destination together.~~ *(Implemented 2026-12-19 by Codex — `9019f15`: four illustrated choices, live counts, a checkmark on your vote, clear ties and a host action to update the shared briefing.)*
