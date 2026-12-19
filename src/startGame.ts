@@ -78,7 +78,7 @@ export function startGame(crew: CrewLink) {
 
   const engine = new GameEngine(canvas, {
     onHudUpdate: (snap, islands) => {
-      settings.liveView=snap.missionState==='playing' && (snap.cameraMode==='locked'||snap.cameraMode==='fpv'||snap.cameraMode==='chase') ? snap.cameraMode : undefined;
+      settings.liveView=snap.missionState==='playing' ? snap.cameraMode : undefined;
       hud.update(snap,islands);
       flightMap.update(snap,islands,engine.chart);
       crew.update(snap);
@@ -105,6 +105,7 @@ export function startGame(crew: CrewLink) {
     if(!lastConfig.arena)return;
     lastConfig=structuredClone(defaultConfig);
     engine.leaveArena();
+    settings.liveView=undefined;
     resumeAfterSettings=false;
     hud.hide();
     lobby.show(false);
@@ -185,6 +186,7 @@ export function startGame(crew: CrewLink) {
   lobbyRoot.addEventListener('click',event=>{
     if(!(event.target instanceof Element) || !event.target.closest('#btn-finish-flight'))return;
     if(!engine.finishFreeFlight())return;
+    settings.liveView=undefined;
     lobby.show(false);
     lobbyRoot.querySelector<HTMLButtonElement>('#btn-pilot-log')?.focus();
   });
@@ -210,11 +212,13 @@ export function startGame(crew: CrewLink) {
   });
   window.addEventListener('settings-close',()=>{
     engine.setGraphics(settings.graphics);
-    if(settings.applied)engine.setControls(settings.controls,settings.view);
+    if(settings.applied)engine.setControls(settings.controls,settings.appliedView);
     if(resumeAfterSettings)engine.setPaused(false);
     resumeAfterSettings=false;
   });
   window.addEventListener('keydown',e=>{
-    if(e.code==='KeyO' && !e.repeat && !document.querySelector('dialog[open]'))settings.open();
+    if(e.code!=='KeyO' || e.repeat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;
+    if(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input,textarea,select')))return;
+    if(settings.shortcutEnabled && !document.querySelector('dialog[open]'))settings.open();
   });
 }

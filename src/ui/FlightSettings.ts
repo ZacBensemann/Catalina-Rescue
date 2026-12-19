@@ -2,7 +2,9 @@ import {viewport} from './Viewport';
 import {modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
-import type { Conditions, SeatConfig } from '../types';
+import type { CameraMode, Conditions, SeatConfig } from '../types';
+import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
+import {briefingKeys} from './ControlHints';
 
 const key = 'mayday.flightSettings.v1';
 const defaults: Conditions = { hour: 16.5, timeRate: 1, windSpeed: 10, windFrom: 68, weather: 'golden_clear' };
@@ -42,7 +44,10 @@ export class FlightSettings {
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
   public applied=false;
-  public liveView?:StartView;
+  public liveView?:CameraMode;
+  public appliedView?:StartView;
+  public shortcutEnabled=true;
+  private keyboardHint='';
   public view:StartView='chase';
   public graphics = defaultGraphics();
   private weatherChanged = false;
@@ -73,7 +78,14 @@ export class FlightSettings {
 
     const button = document.createElement('button');
     button.id = 'flight-settings-open';
-    button.textContent = 'Settings [O]';
+    const refreshShortcuts=()=>{
+      this.shortcutEnabled=!Object.values(loadControlBindings().keys).includes('KeyO');
+      button.textContent=this.shortcutEnabled?'Settings [O]':'Settings';
+      const keyFor=briefingKeys();
+      this.keyboardHint=`${keyFor('pitchDown')}/${keyFor('pitchUp')} pitch · ${keyFor('rollLeft')}/${keyFor('rollRight')} roll · ${keyFor('yawLeft')}/${keyFor('yawRight')} rudder · ${keyFor('throttleUp')}/${keyFor('throttleDown')} power · ${keyFor('camera')} camera.`;
+    };
+    refreshShortcuts();
+    window.addEventListener(CONTROL_BINDINGS_EVENT,refreshShortcuts);
     button.setAttribute('aria-haspopup', 'dialog');
     button.onclick = () => this.open();
 
@@ -97,6 +109,7 @@ export class FlightSettings {
             </label>
             <label>Camera
               <select name="view">
+                <option value="keep" hidden>Keep current camera</option>
                 <option value="chase">Chase · level</option>
                 <option value="locked">Chase · bank with plane</option>
                 <option value="fpv">Cockpit</option>
@@ -209,7 +222,8 @@ export class FlightSettings {
       this.applied=true;
       this.conditions = undefined;
       this.side = 'right';
-      this.view='chase';
+      this.appliedView=this.view='chase';
+      this.liveView=undefined;
       this.controls='auto';
       assistance.gunner=assistance.ops='mission';
       this.graphics = defaultGraphics();
@@ -248,7 +262,13 @@ export class FlightSettings {
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
-      this.view=values.get('view') as StartView;
+      const camera=values.get('view');
+      // Crew stations are temporary and cannot become another aircraft's launch view.
+      this.appliedView=camera==='keep' ? undefined : camera as StartView;
+      if(this.appliedView){
+        this.view=this.appliedView;
+        this.liveView=undefined; // A paused flight may reopen settings before another HUD update.
+      }
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
       const { conditions, scale, side, graphics, controls, view } = this;
@@ -271,7 +291,11 @@ export class FlightSettings {
     this.applied=false;
     this.weatherChanged=false;
     const c = this.conditions ?? defaults;
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:this.liveView??this.view, ...this.graphics, ...assistance };
+    const keep=this.panel.querySelector<HTMLOptionElement>('[name=view] option[value=keep]')!;
+    keep.hidden=this.liveView!=='blister_gunner' && this.liveView!=='winch_cam';
+    keep.disabled=keep.hidden;
+    if(!keep.hidden)keep.textContent=this.liveView==='blister_gunner'?'Keep blister view':'Keep winch view';
+    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
     const form = this.panel.querySelector('form')!;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);
@@ -291,7 +315,7 @@ export class FlightSettings {
     const choice=this.panel.querySelector<HTMLSelectElement>('[name=controls]')!.value;
     const pad=standardPad();
     const touch='Drag the right stick to bank. Pull down to climb. Use + / − for power.';
-    const keys='W/S pitch · A/D roll · Q/E rudder · Shift/Ctrl power · V camera.';
+    const keys=this.keyboardHint;
     const status=choice==='touch'?touch:choice==='keyboard'?keys:pad?
       'Connected · '+pad.id.slice(0,38)+' · Left stick pitch/roll · right stick rudder · triggers power · Y camera · A ground · B assist · D-pad flaps/trim.':
       (touchDevice()?touch:keys)+' '+(!navigator.getGamepads?'Gamepads unavailable here. Try HTTPS or localhost.':'Pair a controller, then press a button to connect.');

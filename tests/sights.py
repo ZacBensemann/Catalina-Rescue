@@ -24,6 +24,39 @@ def aim(page, x, y):
     }""", arg=[x, y])
 
 
+def check_markers(page):
+    # Breakwater starts on a fixed approach to both a patrol and coastal radar.
+    page.click('#btn-hud-lobby')
+    page.select_option('#naval-count', 'breakwater')
+    page.click('#btn-run')
+    expect(page.locator('#hud-mission-pill')).to_contain_text('BREAKWATER')
+    layer = page.locator('#hud-markers')
+    boat = layer.locator('.enemy-marker:not(.coastal-target)').first
+    radar = layer.locator('.coastal-target')
+    expect(boat).to_be_visible()
+    expect(radar).to_be_visible()
+    # Wait for a real distance change before comparing node identity. Merely
+    # checking two successive animation frames could sample one HUD update.
+    reused = layer.evaluate("""async layer => {
+        const targets = [...layer.children];
+        const first = targets[0].textContent;
+        for (let i=0; i<90; i++) {
+            await new Promise(requestAnimationFrame);
+            if (layer.firstElementChild?.textContent !== first)
+                return targets.every((marker,index) => marker === layer.children[index]);
+        }
+        return false;
+    }""")
+    assert reused, 'Moving target markers were rebuilt or stopped updating'
+    expect(radar.locator('.em-dist')).to_contain_text('RADAR')
+    expect(boat.locator('.em-dist')).to_have_text(re.compile(r'^\d+m$'))
+    legacy = page.locator('.with-flight-map #hud-radar')
+    expect(legacy).to_be_hidden()
+    assert legacy.evaluate("""canvas => canvas.getContext('2d').getImageData(
+        canvas.width/2, canvas.height/2, 1, 1).data[3] === 0"""), 'Hidden radar was painted'
+    print('Patrol and radar markers reused while moving, hidden radar canvas stayed clear')
+
+
 def burst(page, name, pilot=False):
     arcs = page.locator('#hud-reticle .burst-wings')
     expect(arcs).to_be_hidden()
@@ -100,6 +133,7 @@ with sync_playwright() as driver:
         burst(page, 'pilot', pilot=True)
         box = sight.bounding_box()
         assert abs(box['x'] + box['width']/2 - 640) < 50, box
+        check_markers(page)
         assert not errors, errors
         print('Pilot fixed sight stayed on the nose and Space showed burst arcs until release')
     finally:

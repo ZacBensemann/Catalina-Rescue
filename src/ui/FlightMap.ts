@@ -1,3 +1,4 @@
+import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import type { HudSnapshot, IslandInfo } from '../types';
@@ -34,7 +35,13 @@ export class FlightMap {
     this.canvas.setAttribute('role','img');
     const bar = document.createElement('div');
     bar.className = 'flight-map-bar';
-    this.expand.title = 'Toggle chart size (N)';
+    let chartShortcut=true;
+    const refreshShortcut=()=>{
+      chartShortcut=!Object.values(loadControlBindings().keys).includes('KeyN');
+      this.expand.title=chartShortcut ? 'Toggle chart size (N)' : 'Toggle chart size';
+    };
+    refreshShortcut();
+    window.addEventListener(CONTROL_BINDINGS_EVENT,refreshShortcut);
     this.expand.setAttribute('aria-expanded','false');
     this.plus.title = 'Zoom in';
     this.minus.title = 'Zoom out';
@@ -58,7 +65,7 @@ export class FlightMap {
       if (e.deltaY) this.zoomBy(Math.sign(e.deltaY));
     };
     window.addEventListener('keydown',e=>{
-      if(e.code !== 'KeyN' || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+      if(!chartShortcut || e.code !== 'KeyN' || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
          !this.panel.getClientRects().length || e.target instanceof HTMLInputElement ||
          e.target instanceof HTMLSelectElement) return;
       this.toggle();

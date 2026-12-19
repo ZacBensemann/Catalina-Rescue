@@ -283,10 +283,10 @@ export class GameEngine {
   private showTouch=false;
   private nextDevicePoll=0;
 
-  setControls(mode:PilotMode,view:StartView){
+  setControls(mode:PilotMode,view?:StartView){
     this.input.mode=mode;
     this.refreshTouch();
-    if(this.view!==view || this.cameraRig.getMode()!==view){
+    if(view!==undefined && (this.view!==view || this.cameraRig.getMode()!==view)){
       this.view=view;
       this.cameraRig.setMode(view);
       this.syncAircraftCameraVisibility();

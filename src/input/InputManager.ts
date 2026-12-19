@@ -319,7 +319,7 @@ export class InputManager {
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
     if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();
-    if (e.code === this.keyCode('camera') && isFirstPress) this.onToggleCamera?.();
+    if (e.code === this.keyCode('camera') && isFirstPress && !e.repeat) this.onToggleCamera?.();
     if(isFirstPress && !e.repeat){
       for(const action of ['engine','parking','destination'] as const){
         if(e.code===this.keyCode(action))this.onLandAction?.(action);
@@ -366,7 +366,14 @@ export class InputManager {
     this.keys.delete(e.code);
   };
 
+  private overControl(target: EventTarget | null): boolean {
+    return target instanceof Element && !!target.closest('button,select,input,dialog,.flight-map,#touch-pilot');
+  }
+
   private handleMouseMove = (e: MouseEvent): void => {
+    // A tap can emit a compatibility mousemove before the HUD button click.
+    // Keep the previous aim through a view switch, even with a mouse attached.
+    if (this.overControl(e.target)) return;
     const w = viewport.width || 1;
     const h = viewport.height || 1;
     this.mouseNormX = ((e.clientX-viewport.left) / w) * 2 - 1;
@@ -374,7 +381,7 @@ export class InputManager {
   };
 
   private handleMouseDown = (e: MouseEvent): void => {
-    if(e.target instanceof Element && e.target.closest('button,select,input,dialog,.flight-map,#touch-pilot'))return;
+    if (this.overControl(e.target)) return;
     if (e.button === 0) this.mouseDownLeft = true;
     if (e.button === 2) this.mouseDownRight = true;
   };
@@ -759,8 +766,16 @@ export class InputManager {
     );
   }
 
+  private pollCameraButton(gp: Gamepad, role: ControllerProfile['role']): void {
+    const index = role === 'stick' ? 5 : role === 'yoke' ? 2 : role === 'gamepad' ? 3 : -1;
+    const pressed = index >= 0 && this.isAutoBtn('camera') && this.autoPressed(gp,index);
+    if (pressed && !this.prevStickCam) this.onToggleCamera?.();
+    this.prevStickCam = pressed;
+  }
+
   private readGamepadPilotInput(gp: Gamepad, dt: number): PilotInput {
     const profile = identifyController(gp);
+    this.pollCameraButton(gp,profile.role);
     const isXboxStyle = profile.role === 'gamepad';
     const isYoke = profile.role === 'yoke';
     const isStick = profile.role === 'stick';
@@ -802,10 +817,6 @@ export class InputManager {
       if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assistBtn;
 
-      const camBtn = this.isAutoBtn('camera') && this.autoPressed(gp,5);
-      if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
-      this.prevStickCam = camBtn;
-
       if (this.isAutoBtn('repair')) this.pilotStickRepair = this.autoPressed(gp,6);
 
       const trimResetBtn = this.isAutoBtn('trimReset') && this.autoPressed(gp,7);
@@ -843,10 +854,6 @@ export class InputManager {
       if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assistBtn;
 
-      const camBtn = this.isAutoBtn('camera') && this.autoPressed(gp,2);
-      if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
-      this.prevStickCam = camBtn;
-
       if (this.isAutoBtn('interact')) this.pilotStickInteract = this.autoPressed(gp,3);
 
       if (profile.id === 'honeycomb_alpha') {
@@ -883,10 +890,6 @@ export class InputManager {
       const assist = this.isAutoBtn('assist') && this.autoPressed(gp,1);
       if (assist && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
       this.prevStickAssist = assist;
-
-      const camBtn = this.isAutoBtn('camera') && this.autoPressed(gp,3); // Y button cycles camera
-      if (camBtn && !this.prevStickCam) this.onToggleCamera?.();
-      this.prevStickCam = camBtn;
 
       const pauseBtn = this.isAutoBtn('pause') && this.autoPressed(gp,9);
       if (pauseBtn && !this.prevStickPause) this.onPauseToggle?.();
@@ -1138,7 +1141,10 @@ export class InputManager {
     this.pilotFreeLookY = 0;
     this.activeStickLabel = null;
 
-    this.prevStickCam = this.prevStickAssist = this.prevGpFlapUp = this.prevGpFlapDown = false;
+    // Holding a keyboard flight axis overrides steering, not the camera button.
+    if (autoStick) this.pollCameraButton(autoStick,identifyController(autoStick).role);
+    else this.prevStickCam = false;
+    this.prevStickAssist = this.prevGpFlapUp = this.prevGpFlapDown = false;
     // Keyboard control with IL-2 style smooth ramp-in / ramp-out so flight feels weighty & precise
     let rawPitch = 0;
     let rawRoll = 0;

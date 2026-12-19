@@ -88,6 +88,7 @@ export class CameraRig {
   private lookTarget = new THREE.Vector3();
 
   // --- fpv state ---
+  private fpvNeedsSnap = true;
   private headSag = 0; // metres, + = head lifted
   private headSagVel = 0;
   private headYaw = 0;
@@ -99,6 +100,7 @@ export class CameraRig {
   private joltVel = 0;
 
   // --- blister state ---
+  private blisterNeedsSnap = true;
   private gunAz = 0.2;
   private gunEl = 0;
 
@@ -134,6 +136,8 @@ export class CameraRig {
     if (mode === this.mode) return;
     this.mode = mode;
     if (mode === 'chase') this.chaseNeedsSnap = true;
+    if (mode === 'fpv') this.fpvNeedsSnap = true;
+    if (mode === 'blister_gunner') this.blisterNeedsSnap = true;
     if (mode === 'winch_cam') this.winchNeedsSnap = true;
   }
 
@@ -158,10 +162,14 @@ export class CameraRig {
     return this.trauma;
   }
 
-  /** Forces the chase spring to re-snap (call after a respawn/teleport). */
+  /** Seed each station from its next live pose after a respawn or teleport. */
   public reset(): void {
     this.chaseNeedsSnap = true;
+    this.fpvNeedsSnap = true;
+    this.blisterNeedsSnap = true;
     this.winchNeedsSnap = true;
+    this.jolt = this.joltVel = 0;
+    this.smoothedGForce = 1;
     this.trauma = 0;
     this.recoil = 0;
     this.recoilVel = 0;
@@ -343,26 +351,35 @@ export class CameraRig {
   // ---------------------------------------------------------------- Mode 2: FPV
 
   private computeFpv(dt: number, ctx: CameraUpdateContext, bank: number, pitch: number): number {
+    // A station's springs stop updating while another view is active.
+    // Start at the current input so the previous look direction never flashes.
+    const snap = this.fpvNeedsSnap;
+    this.fpvNeedsSnap = false;
     const g = this.smoothedGForce;
 
     // Head sag / lift: body mass pushes head down (+G) or floats it up (−G). Spring-damped for weight.
     const gTarget = THREE.MathUtils.clamp((1 - g) * 0.028, -0.16, 0.07); // + lift, − sag (m)
-    this.headSagVel += ((gTarget - this.headSag) * 70 - this.headSagVel * 11) * dt;
-    this.headSag += this.headSagVel * dt;
+    if (snap) {
+      this.headSag = gTarget;
+      this.headSagVel = 0;
+    } else {
+      this.headSagVel += ((gTarget - this.headSag) * 70 - this.headSagVel * 11) * dt;
+      this.headSag += this.headSagVel * dt;
+    }
 
     // Turn look-into-bank: head yaws toward the inside of the turn, counter-rolls slightly
     const yawTarget = -THREE.MathUtils.clamp(bank, -1.2, 1.2) * 0.2;
     const pitchTarget = THREE.MathUtils.clamp((g - 1) * -0.012, -0.08, 0.05) + Math.abs(bank) * 0.03;
     const rollTarget = THREE.MathUtils.clamp(bank, -1.2, 1.2) * 0.07; // head stays a bit more level than the airframe
-    this.headYaw = damp(this.headYaw, yawTarget, 3.2, dt);
-    this.headPitch = damp(this.headPitch, pitchTarget, 3.0, dt);
-    this.headRoll = damp(this.headRoll, rollTarget, 3.0, dt);
+    this.headYaw = snap ? yawTarget : damp(this.headYaw, yawTarget, 3.2, dt);
+    this.headPitch = snap ? pitchTarget : damp(this.headPitch, pitchTarget, 3.0, dt);
+    this.headRoll = snap ? rollTarget : damp(this.headRoll, rollTarget, 3.0, dt);
 
     // Free-look
     const flx = THREE.MathUtils.clamp(ctx.freeLookX ?? 0, -1, 1);
     const fly = THREE.MathUtils.clamp(ctx.freeLookY ?? 0, -1, 1);
-    this.freeYaw = damp(this.freeYaw, -flx * 1.75, 7, dt);
-    this.freePitch = damp(this.freePitch, fly * 0.85, 7, dt);
+    this.freeYaw = snap ? -flx * 1.75 : damp(this.freeYaw, -flx * 1.75, 7, dt);
+    this.freePitch = snap ? fly * 0.85 : damp(this.freePitch, fly * 0.85, 7, dt);
 
     // Eye point in aircraft local space
     if (this.eye) this._v1.copy(this.eye);
@@ -393,8 +410,9 @@ export class CameraRig {
     // Azimuth measured from straight-out-of-the-blister toward the nose (clamped clear of center wing pylon!)
     const azTarget = THREE.MathUtils.clamp(0.18 - aimX * side * 0.72, -0.85, 0.62);
     const elTarget = THREE.MathUtils.clamp(aimY * 0.75 + 0.06, -0.52, 0.85);
-    this.gunAz = damp(this.gunAz, azTarget, 9, dt);
-    this.gunEl = damp(this.gunEl, elTarget, 9, dt);
+    this.gunAz = this.blisterNeedsSnap ? azTarget : damp(this.gunAz, azTarget, 9, dt);
+    this.gunEl = this.blisterNeedsSnap ? elTarget : damp(this.gunEl, elTarget, 9, dt);
+    this.blisterNeedsSnap = false;
 
     const ce = Math.cos(this.gunEl);
     // Local look direction: outward = side*X, forward = -Z

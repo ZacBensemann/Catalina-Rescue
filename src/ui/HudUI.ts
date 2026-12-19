@@ -1,3 +1,4 @@
+import {CameraButton} from './CameraButton';
 import {courses} from '../game/LagoonCircuit';
 import {recordBest} from '../game/PersonalBests';
 import {pacificMaps} from '../world/PacificMaps';
@@ -52,6 +53,7 @@ export class HudUI {
   private radarCanvas!: HTMLCanvasElement;
   private radarCtx!: CanvasRenderingContext2D;
   private markersLayer!: HTMLElement;
+  private readonly markerPool:{root:HTMLElement,bar:HTMLElement,fill:HTMLElement,label:Text,coastal:boolean}[]=[];
   private leadSvg!: SVGSVGElement;
   private leadPip!: HTMLElement;
   private leadLine!: SVGLineElement;
@@ -64,7 +66,7 @@ export class HudUI {
   private lastArena?: HudSnapshot['arena'];
   private lastHost = false;
 
-  private onToggleCam: () => void;
+  private cameraButton:CameraButton;
   private onOpenLobby: () => void;
   private onToggleMute: () => void;
   private onRestart: () => void;
@@ -83,11 +85,11 @@ export class HudUI {
     }
   ) {
     this.container = container;
-    this.onToggleCam = callbacks.onToggleCam;
     this.onOpenLobby = callbacks.onOpenLobby;
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
     const bail=this.container.querySelector<HTMLButtonElement>('#arena-bail')!;
     bail.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -341,7 +343,6 @@ export class HudUI {
     this.radarCanvas = this.container.querySelector('#hud-radar')!;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
 
-    this.container.querySelector('#btn-hud-cam')?.addEventListener('click', () => this.onToggleCam());
     this.container.querySelector('#btn-hud-lobby')?.addEventListener('click', () => this.onOpenLobby());
     this.container.querySelector('#btn-hud-mute')?.addEventListener('click', () => this.onToggleMute());
     this.container.querySelector('#btn-end-restart')?.addEventListener('click', () => this.onRestart());
@@ -477,6 +478,38 @@ export class HudUI {
         row.insertCell().textContent = pilot.team?.toUpperCase() ?? '—';
       }
     });
+  }
+
+  // Only the visible slots are attached. Slots carry no aircraft or team
+  // identity, so a camera cut or team switch can reuse them immediately.
+  private showMarker(index:number,x:number,y:number,hp:number,text:string,coastal=false){
+    let marker=this.markerPool[index];
+    if(!marker){
+      const root=document.createElement('div');
+      root.className='enemy-marker';
+      const bar=document.createElement('div');
+      bar.className='em-hp';
+      const fill=document.createElement('i');
+      bar.append(fill);
+      const distance=document.createElement('div');
+      distance.className='em-dist';
+      const label=document.createTextNode('');
+      distance.append(label);
+      root.append(bar,distance);
+      marker=this.markerPool[index]={root,bar,fill,label,coastal:false};
+    }
+    const {root,bar,fill,label}=marker;
+    if(coastal!==marker.coastal){
+      marker.coastal=coastal;
+      root.classList.toggle('coastal-target',coastal);
+      if(coastal)root.append(bar);
+      else root.prepend(bar);
+    }
+    root.style.left=x*100+'%';
+    root.style.top=y*100+'%';
+    fill.style.width=hp+'%';
+    if(label.data!==text)label.data=text;
+    if(root.parentNode!==this.markersLayer)this.markersLayer.append(root);
   }
 
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
@@ -637,7 +670,7 @@ export class HudUI {
     }
 
     // Top-Right Utility Buttons
-    q('#btn-hud-cam').textContent = ({fpv:'FPV',locked:'LOCKED',chase:'CHASE',blister_gunner:'BLISTER',winch_cam:'WINCH'})[snap.cameraMode] + ' (V)';
+    this.cameraButton.update(snap.cameraMode);
     q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
@@ -731,7 +764,7 @@ export class HudUI {
 
     // One lead solution near the sight. Measure in screen pixels so a narrow
     // portrait viewport doesn't favor targets above and below the gun.
-    let markersHtml = '';
+    let visibleMarkers=0;
     let bestLead: HudSnapshot['enemies'][number] | undefined;
     let bestCost=Infinity;
     let aimError=Infinity;
@@ -740,12 +773,7 @@ export class HudUI {
     for (const en of snap.enemies) {
       if (!en.inFront) continue;
       if (en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
-        markersHtml += `
-          <div class="enemy-marker" style="left:${en.screenX * 100}%;top:${en.screenY * 100}%">
-            <div class="em-hp"><i style="width:${Math.max(0, en.hpRatio * 100)}%"></i></div>
-            <div class="em-dist">${Math.round(en.distance)}m</div>
-          </div>
-        `;
+        this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
       }
       if (
         sight && en.hpRatio>0 && en.distance < 520 &&
@@ -768,11 +796,10 @@ export class HudUI {
     const radar=operation?.radar;
     if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9){
       const hp=operation!.radarHp;
-      markersHtml+=`<div class="enemy-marker coastal-target" style="left:${radar.screenX*100}%;top:${radar.screenY*100}%">
-        <div class="em-dist">${hp?'RADAR '+hp+'%':'RADAR OFF'} · ${Math.round(radar.distance)}m</div>
-        <div class="em-hp"><i style="width:${hp}%"></i></div></div>`;
+      this.showMarker(visibleMarkers++,radar.screenX,radar.screenY,hp,
+        (hp?'RADAR '+hp+'%':'RADAR OFF')+' · '+Math.round(radar.distance)+'m',true);
     }
-    this.markersLayer.innerHTML = markersHtml;
+    while(this.markersLayer.childElementCount>visibleMarkers)this.markersLayer.lastElementChild!.remove();
 
     // Link the target to its predicted position, leaving the bullet path clear.
     this.leadId=bestLead?.id;
@@ -796,8 +823,8 @@ export class HudUI {
     }
     this.leadSvg.classList.toggle('show-lead',lineVisible);
 
-    // Draw High-Craft Circular Marine Radar (skip when hidden in FPV)
-    if (!isFpv) {
+    // The moving chart hides the circular radar in external views as well.
+    if (!isFpv && !this.container.classList.contains('with-flight-map')) {
       this.drawRadar(snap, islands);
     }
 
