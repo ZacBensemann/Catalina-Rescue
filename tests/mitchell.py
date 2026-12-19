@@ -63,24 +63,42 @@ with sync_playwright() as p:
     crew.click('#link-screen')
     crew.wait_for_function("document.fullscreenElement?.id==='link-remote'")
     box = crew.locator('#link-pad').bounding_box()
+    status = crew.locator('#gun-status')
     crew.mouse.move(box['x'] + .68 * box['width'], box['y'] + .23 * box['height'])
+    expect(status).to_have_attribute('data-state', 'ready')
     crew.mouse.down()
     try:
+        expect(status).to_have_attribute('data-state', 'firing')
         for _ in range(40):
             crew.wait_for_timeout(100)
             if any(abs(b['yaw']) > 1.57 and b['pitch'] > 0 for b in bursts):
                 break
     finally:
         crew.mouse.up()
+    expect(status).to_have_attribute('data-state', 'ready')
     assert any(abs(b['yaw']) > 1.57 and b['pitch'] > 0 for b in bursts), bursts[-5:]
     crew.screenshot(path='screenshots/mitchell-gunner.jpg')
     crew.mouse.move(box['x']+.5*box['width'],box['y']+.78*box['height'])
+    expect(status).to_have_attribute('data-state', 'blocked')
     crew.wait_for_timeout(400)
     before=len(bursts)
     crew.mouse.down()
-    crew.wait_for_timeout(400)
-    crew.mouse.up()
+    try:
+        expect(status).to_have_attribute('data-state', 'blocked')
+        crew.screenshot(path='screenshots/mitchell-gun-blocked.jpg')
+        crew.wait_for_timeout(400)
+    finally:
+        crew.mouse.up()
     assert len(bursts)==before,'Dorsal turret fired below the safety line'
+    crew.select_option('#link-view', 'below')
+    check_camera('below')
+    expect(status).to_have_attribute('data-state', 'safe')
+    expect(crew.locator('#link-pad i')).to_be_hidden()
+    crew.locator('#link-pad').click(delay=350)
+    assert len(bursts)==before,'Observation camera fired a burst'
+    crew.select_option('#link-view', 'rear')
+    expect(crew.locator('#link-pad i')).to_be_visible()
+    print('Dorsal sight tracked ready, firing, blocked and observation-only states')
     crew.locator('#link-swap').press('o')
     expect(crew.locator('#link-ops')).to_be_visible()
     check_camera('below')

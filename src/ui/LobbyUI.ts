@@ -1,4 +1,5 @@
 import {multiplayer as net} from '../net/MultiplayerClient';
+import {openPilotLog} from './PilotLogUI';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses,start} from '../game/LagoonCircuit';
@@ -61,6 +62,7 @@ export class LobbyUI {
   }
 
   public hide(): void {
+    document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
     this.container.classList.add('hidden');
     if(net.isHost)net.sendGameEvent('flightPlan',{brief:''});
   }
@@ -294,6 +296,7 @@ export class LobbyUI {
           <button id="btn-run">Fly rescue run &nbsp; →</button>
           <button id="btn-custom">Custom mission</button>
           <button id="btn-controls">Controls &amp; Keybinds</button>
+          <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook</button>
           <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
         </div>
       </section>
@@ -521,6 +524,7 @@ export class LobbyUI {
       this.container.classList.add('custom');
       this.container.scrollTop = 0;
     });
+    this.container.querySelector('#btn-pilot-log')?.addEventListener('click', openPilotLog);
     this.container.querySelector('#btn-controls')?.addEventListener('click', () => {
       this.remapper.open();
     });

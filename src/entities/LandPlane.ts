@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FlightPanel } from './FlightPanel.ts';
 
 type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang';
 type XYZ = [number, number, number];
@@ -39,11 +40,12 @@ function loft(count: number, segments: number, point: (i:number,a:number) => XYZ
   return geo;
 }
 
-function body(stations: Station[], fighter=false) {
+function body(stations: Station[], cockpit?:'fighter'|'cessna') {
   return loft(stations.length, 32, (i,a) => {
     const [z,w,h,y] = stations[i];
     // Recess the cockpit floor so the fuselage skin stays below the panel.
-    const top=fighter && z>=.14 && z<=2.1 ? .48 : Infinity;
+    const top=cockpit==='fighter' && z>=.14 && z<=2.1 ? .48 :
+      cockpit==='cessna' && z>=-.96 && z<=.31 ? .42 : Infinity;
     return [w*Math.cos(a),Math.min(top,y+h*Math.sin(a)),z];
   });
 }
@@ -234,13 +236,16 @@ export class LandPlane {
   readonly eye: THREE.Vector3;
   private readonly prop = new THREE.Group();
   private readonly cabin = new THREE.Group();
+  readonly cockpitGroup = new THREE.Group();
   private readonly pilot = new THREE.Group();
   private tailPivot?:THREE.Group;
   private readonly gear = new THREE.Group();
   private readonly yoke = new THREE.Group();
   private readonly rudder = new THREE.Group();
   private readonly controls: THREE.Group[] = [];
-  private readonly dash = canvasMap(768,256);
+  private readonly dash?:FlightPanel;
+  private readonly throttle = new THREE.Group();
+  private readonly gearLamp = new THREE.MeshBasicMaterial();
   private readonly glow = new THREE.MeshBasicMaterial({color:0xffeac5});
   private readonly beam = new THREE.SpotLight(0xffedcc,0,110,0.24,0.7,1.5);
   private readonly previous = new THREE.Quaternion();
@@ -258,7 +263,7 @@ export class LandPlane {
   private readonly legs: {pivot: THREE.Group, side: number}[] = [];
   private previousValid = false;
 
-  constructor(scene: THREE.Scene, model:Model) {
+  constructor(scene: THREE.Scene, model:Model, detailed=true) {
     const m=this.mustang=model==='mustang';
     const zero=this.zero=model==='zero';
     const f=this.corsair=model==='corsair';
@@ -267,6 +272,12 @@ export class LandPlane {
     this.eye = c ? vec(-0.17,0.94,-0.11) : vec(0,1.02,1.14);
     this.root.name = model;
     this.root.add(this.cabin,this.prop,this.pilot,this.gear,this.rudder);
+    this.cockpitGroup.userData.interior=true;
+    this.cockpitGroup.visible=false;
+    if(detailed){
+      this.dash=new FlightPanel(model);
+      this.root.add(this.cockpitGroup);
+    }
     this.prop.add(this.blades);
     const skin = paint(c,false,f,zero,m), foil = paint(c,true,f,zero,m);
     const color = finish(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d);
@@ -290,14 +301,14 @@ export class LandPlane {
       [4.32,.235,.31,.25],[5.21,.15,.23,.28],[5.64,.045,.083,.29],[5.8,.01,.01,.3]
     ] : c ? [
       [-2.54,.28,.3,.15],[-2.38,.42,.43,.14],[-1.87,.48,.48,.13],
-      [-1.07,.56,.51,.11],[-.54,.61,.49,.05],[.31,.62,.5,.03],[1.02,.59,.46,.06],
+      [-1.07,.56,.51,.11],[-.96,.57,.51,.10],[-.54,.61,.49,.05],[.31,.62,.5,.03],[1.02,.59,.46,.06],
       [1.65,.46,.43,.12],[2.33,.32,.32,.16],[3.65,.19,.22,.2],[4.9,.11,.13,.21],[5.25,.01,.02,.23]
     ] : [
       [-3.42,.28,.33,.22],[-3.24,.41,.46,.21],[-2.88,.47,.54,.18],[-1.89,.52,.59,.15],
       [-.67,.54,.65,.12],[.15,.54,.64,.07],[.78,.53,.6,.05],[1.55,.48,.58,.08],
       [2.08,.44,.58,.15],[2.88,.35,.47,.18],[4.3,.2,.29,.19],[5.04,.075,.16,.19],[5.26,.01,.01,.24]
     ];
-    this.part(body(stations,!c),skin);
+    this.part(body(stations,c?'cessna':'fighter'),skin);
     if(m){
       // Ventral radiator fairing, intake lip, core and outlet door.
       this.part(body([[.23,.345,.146,-.715],[.41,.374,.194,-.714],[.84,.415,.32,-.626],
@@ -442,7 +453,7 @@ export class LandPlane {
     this.beam.position.set(0,.2,-3.7);
     this.beam.target.position.set(0,-1.5,-38);
     this.root.add(this.beam,this.beam.target);
-    for (const group of [this.root,this.gear,this.cabin,this.blades,this.pilot]) this.batch(group);
+    for (const group of [this.root,this.gear,this.cabin,this.blades,this.pilot,this.yoke,this.cockpitGroup]) this.batch(group);
     scene.add(this.root);
   }
 
@@ -594,8 +605,9 @@ export class LandPlane {
   private buildCabin(paint:THREE.Material,glass:THREE.Material) {
     const c = this.cessna;
     const dashZ = c ? -.92 : .46;
-    const dashY = c ? .566 : .72;
-    const width = c ? 1.06 : .88;
+    const dashY = c ? .623 : .72;
+    const width = c ? 1.02 : .88;
+    const height = width/3;
     const cabin = this.cabin;
     // Closed canopy for the external model. Clear sightline from the pilot seat.
     const shell = c ? new THREE.BoxGeometry(1.09,.7,1.99) :
@@ -631,18 +643,29 @@ export class LandPlane {
     helmet.scale.y = 1.11;
     this.box([.244,.063,.119],[this.eye.x,this.eye.y+.014,this.eye.z-.078],this.rubber,this.pilot);
     this.box([width+.055,.47,.12],[0,dashY-.04,dashZ-.078],this.trim,cabin);
-    this.box([width+.047,.052,.248],[0,dashY+.177,dashZ-.04],this.rubber,cabin);
-    this.part(new THREE.PlaneGeometry(width,.324),
-      new THREE.MeshBasicMaterial({map:this.dash.texture,toneMapped:false}),[0,dashY,dashZ],cabin);
-    const yokeY=dashY-(c?.084:.15);
+    this.box([width+.047,.038,.181],[0,dashY+height/2+.019,dashZ-.042],this.rubber,cabin);
+    if(!this.dash)return;
+    const pit=this.cockpitGroup;
+    this.part(new THREE.PlaneGeometry(width,height),
+      new THREE.MeshBasicMaterial({map:this.dash.texture,toneMapped:false}),[0,dashY,dashZ],pit);
+    this.buildPanelTrim(width,height,dashY,dashZ);
+    const yokeY=dashY-(c?.128:.147);
     this.yoke.position.set(this.eye.x,yokeY,dashZ+.23);
-    cabin.add(this.yoke);
-    this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.23],.019,this.trim,cabin);
+    pit.add(this.yoke);
+    this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.23],.019,this.trim,pit);
     if(c) {
       this.rod([-.125,0,0],[.125,0,0],.014,this.alloy,this.yoke);
       for(const side of [-1,1]) this.rod([side*.121,-.025,0],[side*.135,.092,0],.018,this.rubber,this.yoke);
     } else {
-      this.part(new THREE.TorusGeometry(.083,.013,8,20),this.rubber,[0,0,0],this.yoke);
+      if(!this.mustang && !this.corsair && !this.zero){
+        this.part(new THREE.TorusGeometry(.078,.013,8,24),this.rubber,[0,0,0],this.yoke);
+        this.rod([-.06,0,0],[.06,0,0],.012,this.trim,this.yoke);
+      }else{
+        this.rod([0,-.06,0],[0,.077,-.016],.026,this.rubber,this.yoke);
+        for(let i=-2;i<4;i++)
+          this.rod([0,i*.014,-.007],[0,i*.014+.005,-.007],.027,this.trim,this.yoke);
+      }
+      this.box([.042,.022,.039],[0,.077,-.014],finish(0xb5311e),this.yoke);
       this.rod([0,0,0],[0,-.25,0],.018,this.trim,this.yoke);
     }
     this.part(new THREE.SphereGeometry(.027,10,8),this.alloy,[0,0,.01],this.yoke);
@@ -681,39 +704,96 @@ export class LandPlane {
     this.part(new THREE.CircleGeometry(radius,48),this.blur,[0,0,0],this.prop);
   }
 
-  private instruments(q:THREE.Quaternion,power:number,speed:number,altitude:number,night:boolean) {
-    const c = this.dash.ctx;
-    const euler = new THREE.Euler().setFromQuaternion(q,'YXZ');
-    const hdg = (360 - euler.y*180/Math.PI)%360;
-    const values = [speed*1.94384,-euler.z*180/Math.PI,altitude,hdg,power*100];
-    const max = [this.cessna?180:400,360,1000,360,100];
-    const label = ['KNOTS','BANK','ALT M','HDG','POWER'];
-    c.fillStyle = night?'#191616':this.cessna?'#867b6c':'#3d453a';
-    c.fillRect(0,0,768,256);
-    c.textAlign='center';
-    for(let i=0;i<5;i++) {
-      c.save();
-      c.translate(84+i*150,114);
-      for(const [r,color] of [[73,'#15191a'],[69,'#77756a'],[65,'#171b1d']] as const) {
-        c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=color;c.fill();
-      }
-      c.fillStyle = night?'#ffba71':'#ede4c9';
-      for(let j=0;j<36;j++) {
-        c.fillRect(-1,-61,2,j%3===0?10:5);
-        c.rotate(tau/36);
-      }
-      c.font='bold 16px monospace';
-      c.fillText(label[i],0,-19);
-      c.font='bold 24px monospace';
-      c.fillText(Math.round(values[i]).toString(),0,32);
-      c.rotate(tau*values[i]/max[i]);
-      c.fillStyle='#f58943';c.fillRect(-2,-51,4,58);
-      c.restore();
+  private buildPanelTrim(w:number,h:number,y:number,z:number){
+    const pit=this.cockpitGroup,c=this.cessna;
+    const apron=finish(c?0xb69673:this.zero?0x346860:this.mustang?0x414b33:this.corsair?0x294751:0x57715f,.32,.54);
+    const warning=finish(c?0xd44128:0xf6a72b,.14,.4);
+    const grip=finish(c?0x44372b:0x272523,.08,.78);
+    const edge=w/2;
+    const dialY=y+h*.04;
+    const rail=y+h*.5;
+    const stripY=y-h*.39;
+    // The five dial centres and scale match the 3:1 FlightPanel artwork.
+    for(let i=-2;i<=2;i++){
+      const x=i*w/5;
+      this.part(new THREE.TorusGeometry(h*.28,.005,6,40),this.rubber,[x,dialY,z+.003],pit);
+      this.part(new THREE.TorusGeometry(h*.27,.0016,5,40),this.alloy,[x,dialY,z+.007],pit);
+      for(const side of [-1,1])for(const top of [-1,1])
+        this.part(new THREE.SphereGeometry(.0038,6,4),this.alloy,[x+side*h*.235,dialY+top*h*.226,z+.002],pit);
     }
-    c.font='bold 21px monospace';
-    c.fillStyle = night?'#ffc686':'#e2e2ce';
-    c.fillText(this.cessna ? 'SKYHAWK    /    ZK-PAC' : this.mustang?'P-51D    /    51':this.zero?'A6M ZERO    /    21':this.corsair?'F4U CORSAIR    /    VF-27':'SPITFIRE    /    PACIFIC FLIGHT',384,229);
-    this.dash.texture.needsUpdate=true;
+    // Rolled glare shield, side consoles and the padded canopy sill.
+    this.rod([-edge,rail+.016,z+.05],[edge,rail+.016,z+.05],.013,grip,pit);
+    if(!c){
+      const bow=this.part(new THREE.TorusGeometry(.463,.007,6,36,Math.PI),this.trim,[0,.63,.689],pit);
+      bow.scale.y=1.34;
+    }else{
+      // Headliner rail joins the windshield pillars above the sun visors.
+      this.box([1.04,.052,.072],[0,1.226,-.582],grip,pit);
+    }
+    for(const s of [-1,1]){
+      this.box([.022,h+.02,.038],[s*(edge+.011),y,z],apron,pit);
+      this.box([.085,.138,.53],[s*(edge-.019),y-.145,z+.324],apron,pit);
+      this.rod([s*(edge-.007),y-.065,z+.044],[s*(edge-.007),y-.065,z+.60],.018,grip,pit);
+      for(let i=0;i<4;i++){
+        this.part(new THREE.SphereGeometry(.0038,6,4),this.alloy,[s*(edge+.011),y-.103+i*.072,z+.018],pit);
+      }
+      if(!c){
+        // Interior canopy gasket and screw heads follow the sloping bow.
+        for(let j=1;j<=5;j++){
+          const a=j*.27;
+          this.part(new THREE.SphereGeometry(.005,6,4),this.alloy,[s*.482*Math.cos(a),.63+.646*Math.sin(a),.702],pit);
+        }
+      }else{
+        this.rod([s*.513,.704,-.95],[s*.49,1.20,-.58],.018,grip,pit);
+        this.box([.26,.07,.018],[s*.267,1.165,-.573],apron,pit);
+        this.rod([s*.142,1.198,-.564],[s*.392,1.198,-.564],.005,this.trim,pit);
+        for(const x of [.167,.367]){
+          this.box([.018,.02,.016],[s*x,1.204,-.556],this.alloy,pit);
+        }
+      }
+    }
+    // Inset switch plates and guarded ignition toggle.
+    for(const side of [-1,1]){
+      const x=side*w*.292;
+      this.box([w*.212,.054,.009],[x,stripY,z+.005],this.trim,pit);
+      for(let i=-2;i<=2;i++){
+        const px=x+i*w*.039;
+        this.rod([px,stripY,z+.01],[px,stripY,z+.02],.010,this.rubber,pit);
+        this.rod([px,stripY,z+.018],[px,stripY+(i===1?-.012:.012),z+.036],.004,
+          side===1 && i===2?warning:this.alloy,pit);
+      }
+    }
+    pit.add(this.throttle);
+    if(c){
+      // The trainer uses push-pull throttle and mixture knobs below the stack.
+      this.rod([0,stripY,z],[0,stripY,z+.105],.008,this.alloy,this.throttle);
+      this.rod([0,stripY,z+.094],[0,stripY,z+.12],.021,this.rubber,this.throttle);
+      this.rod([.072,stripY,z],[.072,stripY,z+.044],.008,this.alloy,pit);
+      this.rod([.072,stripY,z+.044],[.072,stripY,z+.066],.019,warning,pit);
+    }else{
+      // Mechanical power lever and retractable gear status jewel.
+      this.throttle.position.set(-w*.443,y-.19,z+.23);
+      this.rod([0,0,0],[0,.18,0],.008,this.alloy,this.throttle);
+      this.rod([-.032,.18,0],[.032,.18,0],.024,grip,this.throttle);
+      this.rod([.027,.18,0],[.034,.18,0],.021,warning,this.throttle);
+      this.box([.060,.071,.235],[-w*.443,y-.106,z+.23],this.rubber,pit);
+      this.box([.013,.004,.184],[-w*.443,y-.07,z+.23],this.alloy,pit);
+      this.rod([w*.14,stripY,z],[w*.14,stripY,z+.016],.015,this.rubber,pit);
+      this.rod([w*.14,stripY,z+.016],[w*.14,stripY,z+.019],.010,this.gearLamp,pit);
+      // Reflector sight leaves the centre open for the projected weapon cue.
+      const half=this.zero?.072:this.corsair?.098:.084;
+      const sightZ=z-.017;
+      this.box([half*2+.022,.024,.091],[0,rail+.044,sightZ],this.trim,pit);
+      for(const s of [-1,1]){
+        this.rod([s*half,rail+.047,sightZ],[s*half,1.074,sightZ-.022],.004,this.trim,pit);
+        this.rod([s*half,rail+.047,sightZ],[s*half,.966,sightZ-.007],.009,this.alloy,pit);
+      }
+      const lens=this.part(new THREE.PlaneGeometry(half*2,.153),
+        new THREE.MeshBasicMaterial({color:0x91c8ba,transparent:true,opacity:.074,depthWrite:false}),
+        [0,.998,sightZ-.011],pit);
+      lens.rotation.x=-.15;
+      this.rod([-half,1.073,sightZ-.022],[half,1.073,sightZ-.022],.0015,this.alloy,pit);
+    }
   }
 
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
@@ -721,6 +801,15 @@ export class LandPlane {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilot.visible=!cockpit;
+    const entering=cockpit && !this.cockpitGroup.visible;
+    this.cockpitGroup.visible=cockpit;
+    if(cockpit){
+      if(this.cessna)this.throttle.position.z=-power*.06;
+      else{
+        this.throttle.rotation.x=.52-power*1.04;
+        this.gearLamp.color.setHex(!running?0x211f1d:gearExtension>.99?0x64ed8d:gearExtension<.01?0x24302c:0xffb034);
+      }
+    }
     this.blades.visible=!running;
     this.blur.visible=running;
     if(running) this.prop.rotation.z += dt*(13+power*27);
@@ -745,6 +834,7 @@ export class LandPlane {
       const yaw=THREE.MathUtils.clamp(delta.y*scale,-1,1);
       const alpha=1-Math.exp(-10*dt);
       this.yoke.rotation.z += (roll*.78-this.yoke.rotation.z)*alpha;
+      this.yoke.rotation.x += (THREE.MathUtils.clamp(delta.x*scale,-1,1)*.28-this.yoke.rotation.x)*alpha;
       this.rudder.rotation.y += (yaw*.48-this.rudder.rotation.y)*alpha;
       this.controls[0].rotation.x += (-roll*.37-this.controls[0].rotation.x)*alpha;
       this.controls[1].rotation.x = -this.controls[0].rotation.x;
@@ -752,9 +842,9 @@ export class LandPlane {
     this.previous.copy(quaternion);
     this.previousValid=true;
     this.panelTime+=dt;
-    if(this.panelTime >= (cockpit?.06:.5)) {
+    if(cockpit && (entering || this.panelTime>=.06)) {
       this.panelTime=0;
-      this.instruments(quaternion,power,speed,altitude,night);
+      this.dash?.update(quaternion,power,speed,altitude,night,running,gearExtension);
     }
   }
 }

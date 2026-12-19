@@ -49,6 +49,10 @@ import {CrewCamera} from '../graphics/CrewCamera';
 import {Arena,type ArenaState} from './Arena';
 import {Breakup} from './Breakup';
 import {CrashReplay} from './CrashReplay';
+import {prepareCockpit} from '../graphics/PrepareCockpit';
+import {recordFlight} from './PilotLog';
+import {aircraftLabel,modeLabel} from './FlightLabels';
+import {interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
@@ -114,6 +118,35 @@ export class GameEngine {
   private entities!: MissionEntities;
   private formation?: Formation;
   private arena?:Arena;
+  private logged=false;
+  private logSeconds=0;
+  private logDeaths=0;
+  private logPilot?:string;
+  private logScoreId?:string;
+
+  private saveFlight(rescued:number,leaving=false){
+    if(this.logged || !this.running || this.logSeconds<=0)return;
+    const arena=this.arena, formation=this.formation, series=formation?.series, duel=formation?.duel;
+    if(arena){
+      if(!arena.state.winner && !leaving)return;
+    }else if(this.missionState==='playing' || formation?.recovery.seconds ||
+        (series && !series.complete && !duel?.interruption))return;
+    const own=arena?.state.rows.find(row=>row.id===this.logPilot);
+    if(arena && !own)return;
+    const personal=formation?.scores?.rows.find(r=>r.id===this.logScoreId);
+    const duelKills=series ? (multiplayer.isHost?series.leadKills:series.rivalKills)
+      : duel?.kills[multiplayer.isHost?'lead':'rival'];
+    const result=arena ? (!arena.state.winner?'Departed':arena.state.winner===own?.team?'Victory':'Defeat')
+      : duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
+      : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
+    recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
+      match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
+      seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,rescued,
+      kills:own?.kills??duelKills??personal?.kills??(formation?.scores?0:this.enemiesDestroyed),
+      assists:own?.assists??personal?.assists??0,
+      deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))});
+    this.logged=true;
+  }
   syncArena(state:ArenaState){
     if(!this.arena || this.arena.state.id!==state.id)return;
     if(state.winner && !this.arena.state.winner && !this.crashReplay){
@@ -129,6 +162,7 @@ export class GameEngine {
   }
   leaveArena(){
     if(!this.arena)return;
+    this.saveFlight(0,true);
     this.arena.disposeReplay();
     this.clearCrash();
     this.running=false;
@@ -434,6 +468,14 @@ export class GameEngine {
   };
 
   public startMission(config: MissionConfig, continuing?:DuelSeries): void {
+    if(this.arena)this.saveFlight(0,true);
+    if(!continuing && !(config.series && this.formation?.series && !this.logged && this.missionState!=='playing')){
+      this.logSeconds=0;
+      this.logDeaths=0;
+    }else if(this.aircraft?.hull<=0)this.logDeaths++;
+    this.logged=false;
+    this.logPilot=multiplayer.playerId??undefined;
+    this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
     this.sound.init();
     this.clearCrash();
     this.arena?.disposeReplay();
@@ -636,6 +678,8 @@ export class GameEngine {
       },
     });
 
+    prepareCockpit(this.renderer,this.scene,this.camera,(this.landPlane??this.aircraft).cockpitGroup,
+      this.graphics.effects!=='off' && this.budget.allowEffects ? this.postFX.composer.readBuffer : undefined);
     this.simTime = 0;
     this.fireCooldown = 0;
     this.repairCooldown = 0;
@@ -815,6 +859,7 @@ export class GameEngine {
       this.missionState=result;
       return;
     }
+    this.logDeaths++;
     this.aircraft.hull=this.aircraft.maxHull;
     this.clearCrash();
     (this.landPlane?.root??this.aircraft.root).visible=true;
@@ -830,6 +875,7 @@ export class GameEngine {
   }
 
   private stepSimulation(dt: number): void {
+    if(this.missionState==='playing' && !this.arena?.state.winner)this.logSeconds+=dt;
     if(this.arena){
       this.score=this.arena.score;
       if(this.arena.state.winner){
@@ -1068,6 +1114,10 @@ export class GameEngine {
 
     // 3. AAA 4-Station Camera Rig update BEFORE projecting gunner aim
     const freeLook = this.input.getFreeLook();
+    const localGunner = localSeat(this.config.seats.gunner);
+    const localAim = crewSeats?.gunner || this.tasman ? null : this.input.getGunnerInput(
+      this.activeKeyboardRole==='gunner' && localGunner.control==='ai'
+        ? {...localGunner,control:'keyboard'} : localGunner);
     this.cameraRig.update(this.camera, dt, {
       terrain: this.tasman,
       position: this.flight.position,
@@ -1082,8 +1132,8 @@ export class GameEngine {
       isStalling: this.flight.telemetry.isStalling,
       stallMargin: this.flight.telemetry.stallMargin,
       turbulence: weather.turbulence,
-      aimX: this.lastAimX,
-      aimY: this.lastAimY,
+      aimX: localAim?.aimX ?? this.lastAimX,
+      aimY: localAim?.aimY ?? this.lastAimY,
       freeLookX: freeLook.x,
       freeLookY: freeLook.y,
       winchTarget: winchState.active ? winchState.basketPos : null,
@@ -1102,15 +1152,14 @@ export class GameEngine {
     }
 
     // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
-    const localGunner = localSeat(this.config.seats.gunner);
     const armed=gunsEnabled(this.config);
     const touchFire=this.touch?.trigger(armed && (!crewSeats?.gunner || this.crewCamera.bomber) && localGunner.control!=='gamepad');
     const forwardFire=touchFire || this.input.isPilotTriggerPressed() ||
       (localGunner.control==='ai' && this.input.pilotFireKey());
     const humanGunner = crewSeats?.gunner
       ? remoteInputs.gunner?.input ?? {aimX:this.lastAimX,aimY:this.lastAimY,fire:false,altFire:false}
-      : this.input.getGunnerInput(localGunner);
-    const remoteRay=remoteInputs.gunner && this.crewCamera.aim(remoteInputs.gunner.playerId,remoteInputs.gunner.input.aimX,remoteInputs.gunner.input.aimY,this.flight.position,this.flight.quaternion);
+      : localAim;
+    const remoteRay=remoteInputs.gunner && this.crewCamera.aim(remoteInputs.gunner.playerId,remoteInputs.gunner.input.aimX,remoteInputs.gunner.input.aimY,this.flight.position,this.flight.quaternion,!!this.landPlane && !this.crewCamera.bomber);
     let fireDir: THREE.Vector3 | null = null;
     let wantsFire = false;
 
@@ -1122,7 +1171,7 @@ export class GameEngine {
       const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
       this.reticleNormX=sight.x;
       this.reticleNormY=sight.y;
-      wantsFire=!!forwardFire || this.input.pilotFireKey() || (!!humanGunner?.fire && !(this.crewCamera.bomber && crewSeats?.gunner));
+      wantsFire=!!forwardFire || this.input.pilotFireKey() || (!!humanGunner?.fire && !remoteRay?.blocked && !(this.crewCamera.bomber && crewSeats?.gunner));
       if(this.landPlane instanceof Mitchell && this.formation){
         const turret=this.formation.turret;
         turret.firing=false;
@@ -1133,7 +1182,7 @@ export class GameEngine {
           const body=dir.clone().applyQuaternion(q.clone().invert());
           turret.yaw=Math.atan2(body.x,-body.z);
           turret.pitch=Math.max(0,Math.asin(THREE.MathUtils.clamp(body.y,-1,1)));
-          if(humanGunner.fire && body.y>=-.001 && this.simTime>=this.dorsalReady){
+          if(humanGunner.fire && !remoteRay?.blocked && body.y>=-.001 && this.simTime>=this.dorsalReady){
             this.dorsalReady=this.simTime+.125;
             turret.firing=true;
             const origin=new THREE.Vector3(0,1.63,-1.3).applyQuaternion(q).add(this.flight.position).addScaledVector(dir,1.56);
@@ -1159,11 +1208,15 @@ export class GameEngine {
       this.lastAimY = humanGunner.aimY;
       this.reticleNormX = THREE.MathUtils.clamp((humanGunner.aimX + 1) * 0.5, 0.05, 0.95);
       this.reticleNormY = THREE.MathUtils.clamp((1 - humanGunner.aimY) * 0.5, 0.05, 0.95);
-      wantsFire = humanGunner.fire;
-      if(remoteRay)fireDir=remoteRay.direction;
-      else {
-        const ndc = new THREE.Vector3(humanGunner.aimX, humanGunner.aimY, 0.5).unproject(this.camera);
-        fireDir = ndc.sub(this.camera.position).normalize();
+      wantsFire = humanGunner.fire && !remoteRay?.blocked;
+      if(remoteRay){
+        fireDir=remoteRay.direction;
+        const sight=this.projectToScreen(remoteRay.origin.clone().addScaledVector(fireDir,250));
+        this.reticleNormX=sight.inFront?sight.x:-1;
+        this.reticleNormY=sight.inFront?sight.y:-1;
+      }else if(wantsFire && this.fireCooldown<=0){
+        const muzzle=this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
+        fireDir=sightDirection(this.camera,muzzle,this.reticleNormX,this.reticleNormY);
       }
     } else {
       const aiGun = this.crewAI.computeGunnerAimAndFire(
@@ -1195,7 +1248,7 @@ export class GameEngine {
         muzzlePos=new THREE.Vector3(this.gunPort%2?x:-x,y,z).applyQuaternion(this.flight.quaternion);
         this.gunPort=(this.gunPort+1)%(2*ports.length);
         // Multiple gun banks converge on the HUD sight.
-        if(ports.length>1)fireDir.multiplyScalar(250).sub(muzzlePos).normalize();
+        fireDir.multiplyScalar(250).sub(muzzlePos).normalize();
         muzzlePos.add(this.flight.position);
       }else muzzlePos=remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
       this.entities.spawnPlayerProjectile(
@@ -1514,11 +1567,12 @@ export class GameEngine {
       inFront: tenderProj.inFront,
     });
 
+    const gunOrigin=this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
     const enemies: EnemyHudTarget[] = this.entities.enemies.map((e) => {
       const dist = this.flight.position.distanceTo(e.position);
       const proj = this.projectToScreen(e.position);
-      const leadPos = e.position.clone().addScaledVector(e.velocity, dist / this.stats.bulletSpeed);
-      const leadProj = this.projectToScreen(leadPos);
+      const intercept=interceptSeconds(gunOrigin,e.position,e.velocity,this.stats.bulletSpeed,this.stats.splashRadius>0?1.75:2.3);
+      const leadProj=intercept===undefined?undefined:this.projectToScreen(e.position.clone().addScaledVector(e.velocity,intercept));
       return {
         id: e.id,
         kind: e.kind,
@@ -1529,8 +1583,8 @@ export class GameEngine {
         distance: dist,
         screenX: proj.x,
         screenY: proj.y,
-        leadScreenX: leadProj.x,
-        leadScreenY: leadProj.y,
+        leadScreenX: leadProj?.inFront?leadProj.x:-1,
+        leadScreenY: leadProj?.inFront?leadProj.y:-1,
         inFront: proj.inFront,
       };
     });
@@ -1604,6 +1658,7 @@ export class GameEngine {
       state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
     },this.weatherSystem);
     if(falling)return;
+    this.saveFlight(rescued);
     this.fate.textContent='';
     this.onHudUpdate(
       {
@@ -1669,6 +1724,7 @@ export class GameEngine {
         missionTime: this.simTime,
         pacificMap:this.config.pacificMap,
         armed:gunsEnabled(this.config),
+        fixedGuns:!!this.landPlane && !this.crewCamera.bomber,
         mitchell:this.crewCamera.bomber,
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
@@ -1683,6 +1739,7 @@ export class GameEngine {
         shipZ: this.flight.position.z,
         shipHeadingRad: this.flight.getHeadingRad(),
         reticleX: this.reticleNormX,
+        gunFiring:this.fireCooldown>0 && this.aircraft.hull>0,
         reticleY: this.reticleNormY,
         muted: this.sound.isMuted(),
       },

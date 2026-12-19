@@ -156,7 +156,7 @@ export class Formation {
 
   private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle){
     if(this.models.length===this.used){
-      const model=this.fighter==='mitchell'?new Mitchell(this.scene):this.fighter?new LandPlane(this.scene,this.fighter):new FormationPlane();
+      const model=this.fighter==='mitchell'?new Mitchell(this.scene,false):this.fighter?new LandPlane(this.scene,this.fighter,false):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
@@ -241,6 +241,8 @@ export class Formation {
         this.duel.surfaces.lead.sync(shared.extra.leadSurfaces);
         const hits=shared.extra.rivalHits;
         if(typeof hits==='number' && Number.isSafeInteger(hits) && hits>=0)this.duel.hits.rival=hits;
+        const kills=shared.extra.rivalKills;
+        if(kills===0 || kills===1)this.duel.kills.rival=kills;
       }
       this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear,shared.turret);
       const poses=shared.extra?.escorts;
@@ -321,7 +323,7 @@ export class Formation {
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
       extra:{sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
-        sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+        sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

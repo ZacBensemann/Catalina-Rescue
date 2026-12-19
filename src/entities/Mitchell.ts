@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {FlightPanel} from './FlightPanel.ts';
 
 type Point=[number,number,number];
 type Ring=[number,number,number,number];
@@ -66,13 +67,18 @@ export class Mitchell {
   private readonly legs:T.Group[]=[];
   private readonly props:T.Group[]=[];
   private readonly pilots=new T.Group();
-  private readonly dash=document.createElement('canvas');
-  private readonly texture=new T.CanvasTexture(this.dash);
+  readonly cockpitGroup=new T.Group();
+  private readonly instruments?:FlightPanel;
+  private readonly throttles=new T.Group();
+  private readonly wheels:T.Group[]=[];
+  private previous?:T.Quaternion;
+  private readonly delta=new T.Quaternion();
   private readonly paint=new T.MeshStandardMaterial({vertexColors:true,metalness:.23,roughness:.53});
   private readonly lamp=new T.MeshBasicMaterial({color:0xbbb8aa});
   private panelTime=1;
 
-  constructor(scene:T.Scene){
+  constructor(scene:T.Scene,detailed=true){
+    this.cockpitGroup.userData.interior=true;
     const skin=new Parts(), windows=new Parts(), pilots=new Parts();
     const glass=0x77b4d3;
     skin.add(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
@@ -171,14 +177,110 @@ export class Mitchell {
     this.root.add(this.pilots);
     guns.flush(this.guns,this.paint);
     windows.flush(this.pilots,new T.MeshStandardMaterial({vertexColors:true,roughness:.18,transparent:true,opacity:.39,depthWrite:false,side:T.DoubleSide}));
-    this.dash.width=896;this.dash.height=224;
-    this.texture.colorSpace=T.SRGBColorSpace;
-    this.texture.generateMipmaps=false;
-    this.texture.minFilter=T.LinearFilter;
-    const panel=new T.Mesh(new T.PlaneGeometry(1.52,.38),new T.MeshBasicMaterial({map:this.texture,toneMapped:false}));
-    panel.position.set(0,.86,-4.2);
-    this.root.add(panel);
+    if(detailed){
+      this.instruments=new FlightPanel('mitchell');
+      this.buildCabin(this.instruments.texture);
+      this.cockpitGroup.visible=false;
+      this.root.add(this.cockpitGroup);
+    }
     scene.add(this.root);
+  }
+
+  private buildCabin(texture:T.Texture){
+    const fixed=new Parts(), handles=new Parts(), cabin=this.cockpitGroup;
+    // Keep the interior on existing world lights, with a little warm fill
+    // inside the closed cabin. Static metalwork shares one vertex-colour draw.
+    const trim=new T.MeshStandardMaterial({vertexColors:true,metalness:.26,roughness:.62,emissive:0x120f09});
+    const leather=0x593a29, zinc=0x657151, cream=0xe3d9bd, red=0xbe3320, steel=0x656d6c;
+    const panel=new T.Mesh(new T.PlaneGeometry(1.52,.38),new T.MeshBasicMaterial({map:texture,toneMapped:false}));
+    panel.position.set(0,.86,-4.192);
+    cabin.add(panel);
+    fixed.box([0,.855,-4.207],[1.62,.419,.025],steel);
+    fixed.rod([-.915,1.08,-4.116],[.915,1.08,-4.116],.029,leather,12);
+    for(let i=0;i<6;i++){
+      const x=(i-2.5)*1.52/6;
+      fixed.add(new T.TorusGeometry(.117,.006,5,32),black,[x,.875,-4.188]);
+      for(const s of [-1,1])for(const t of [-1,1])
+        fixed.rod([x+s*.103,.875+t*.101,-4.193],[x+s*.103,.875+t*.101,-4.186],.005,alloy,6);
+    }
+    // Reinforced roof, front beam and overhead engine cut-out switches.
+    fixed.box([0,1.574,-3.735],[1.37,.049,.054],zinc);
+    // Recess the switch bank so its tips stay above the windscreen header.
+    fixed.box([0,1.571,-3.515],[.201,.032,.226],black);
+    fixed.box([0,.516,-3.56],[1.79,.055,1.21],moss);
+    for(let i=-8;i<=8;i++){
+      const x=i*.075;
+      fixed.rod([x,1.564,-3.703],[x,1.564,-3.696],.006,alloy,6);
+    }
+    for(const s of [-1,1]){
+      for(const z of [-3.588,-3.515,-3.442]){
+        const x=s*.048;
+        fixed.box([x,1.552,z],[.074,.008,.05],steel);
+        fixed.rod([x,1.549,z],[x,1.532,z+.009],.004,alloy);
+        fixed.rod([x-.015,1.532,z+.009],[x+.015,1.532,z+.009],.007,z<-3.56?red:cream,10);
+      }
+      fixed.box([s*.568,1.571,-3.382],[.042,.033,.783],zinc);
+      fixed.rod([s*.648,1.583,-3.735],[s*.82,.937,-4.3],.014,steel);
+      // Sidewalls close the gaps between the instrument coaming and skin.
+      fixed.box([s*.899,.743,-3.57],[.068,.58,1.46],moss);
+      fixed.box([s*.85,1.022,-3.57],[.136,.051,1.46],zinc);
+      fixed.rod([s*.802,1.033,-4.26],[s*.802,1.033,-2.91],.017,leather);
+      fixed.box([s*.862,.866,-3.994],[.083,.32,.39],black);
+      for(let i=0;i<8;i++){
+        const z=-4.17+i*.153;
+        fixed.rod([s*.837,1.046,z],[s*.837,1.051,z],.009,alloy,6);
+      }
+      for(let i=0;i<4;i++){
+        const x=s*(.31+i*.126);
+        fixed.box([x,.583,-4.155],[.113,.104,.116],steel);
+        fixed.rod([x,.588,-4.096],[x,.588,-4.069],.035,black,12);
+        fixed.box([x,.602,-4.064],[.005,.026,.009],cream);
+      }
+      // A linked pair of bomber yokes and their articulated columns.
+      const wheel=new T.Group(), rim=new Parts();
+      wheel.position.set(.386*s,.771,-3.703);
+      fixed.rod([wheel.position.x,.53,-3.885],[wheel.position.x,.77,-3.747],.038,black);
+      fixed.rod([wheel.position.x,.749,-3.765],[wheel.position.x,.774,-3.704],.041,steel);
+      rim.rod([0,0,-.04],[0,0,.025],.056,black,16);
+      rim.rod([0,0,.025],[0,0,.028],.034,alloy,16);
+      rim.rod([0,0,.028],[0,0,.032],.018,steel,6);
+      for(const t of [-1,1]){
+        rim.rod([0,0,0],[t*.143,-.028,0],.018,steel);
+        rim.rod([t*.143,-.028,0],[t*.173,.023,.015],.017,black);
+        rim.rod([t*.173,.023,.015],[t*.173,.132,.027],.022,leather,12);
+        for(let i=1;i<=6;i++){
+          const y=.023+i*.0155,z=.015+i*.0017;
+          rim.rod([t*.173,y,z],[t*.173,y+.004,z+.00045],.0235,black,12);
+        }
+        rim.rod([t*.173,.132,.027],[t*.173,.145,.027],.022,black);
+        rim.box([t*.173,.149,.027],[.02,.01,.019],t===s?red:steel);
+      }
+      rim.flush(wheel,trim);
+      cabin.add(wheel);
+      this.wheels.push(wheel);
+    }
+    // Both throttles follow the common power channel. Blue prop and red
+    // mixture knobs flank them, distinct from the black throttle grips.
+    fixed.box([0,.629,-3.769],[.315,.222,.571],black);
+    fixed.box([0,.739,-3.769],[.298,.025,.545],steel);
+    for(const s of [-1,1]){
+      const x=s*.032;
+      fixed.box([x,.754,-3.789],[.023,.007,.307],black);
+      for(let i=0;i<=10;i++)fixed.box([s*.057,.754,-3.93+i*.028],[i%5?.011:.021,.006,.004],cream);
+      handles.rod([x,0,0],[x,.188,0],.009,alloy);
+      handles.rod([x-.027,.188,0],[x+.027,.188,0],.034,black,16);
+      handles.rod([x+s*.027,.188,0],[x+s*.029,.188,0],.018,cream);
+      for(const [z,color] of [[-3.86,0x326ba6],[-3.675,red]]){
+        fixed.box([s*.107,.754,z],[.015,.006,.145],black);
+        fixed.rod([s*.107,.754,z],[s*.107,.819,z-.03],.007,alloy);
+        fixed.add(new T.SphereGeometry(.025,10,6),color,[s*.107,.827,z-.03]);
+      }
+    }
+    this.throttles.position.set(0,.626,-3.789);
+    handles.flush(this.throttles,trim);
+    cabin.add(this.throttles);
+    fixed.flush(cabin,trim);
+    cabin.traverse(obj=>{if(obj instanceof T.Mesh)obj.castShadow=false;});
   }
 
   private wheel(x:number,y:number,z:number,r:number){
@@ -213,25 +315,23 @@ export class Mitchell {
       prop.children[1].visible=running;
       if(running)prop.rotation.z+=dt*(21+power*30);
     }
+    if(!this.instruments)return;
+    this.previous??=quaternion.clone();
+    const entering=cockpit && !this.cockpitGroup.visible;
+    this.cockpitGroup.visible=cockpit;
     this.panelTime+=dt;
-    if(!cockpit||this.panelTime<.07)return;
-    this.panelTime=0;
-    const ctx=this.dash.getContext('2d')!;
-    const e=new T.Euler().setFromQuaternion(quaternion,'YXZ');
-    const values=[speed*1.94384,altitude,(360-e.y*360/tau)%360,-e.z*360/tau,power*100,gearExtension*100];
-    ctx.fillStyle=night?'#281d18':'#414740';ctx.fillRect(0,0,896,224);
-    ctx.textAlign='center';ctx.font='bold 18px monospace';
-    for(const [i,label] of ['KNOTS','ALT M','HDG','BANK','POWER','GEAR'].entries()){
-      ctx.save();ctx.translate(78+i*148,91);
-      ctx.fillStyle='#101311';ctx.beginPath();ctx.arc(0,0,70,0,tau);ctx.fill();
-      ctx.fillStyle=night?'#ffc273':'#eee7cd';
-      ctx.fillText(label,0,-18);ctx.fillText(String(Math.round(values[i])),0,31);
-      for(let k=0;k<36;k++){ctx.fillRect(-1,-64,2,k%3?5:11);ctx.rotate(tau/36);}
-      ctx.rotate(tau*values[i]/[360,1000,360,360,120,120][i]);
-      ctx.fillStyle='#ee8134';ctx.fillRect(-2,-51,4,57);ctx.restore();
+    if(cockpit){
+      this.throttles.rotation.x=.64-power*1.28;
+      // Estimate visual wheel travel from body roll rate for both linked yokes.
+      this.delta.copy(this.previous).invert().multiply(quaternion);
+      const roll=T.MathUtils.clamp(this.delta.z*Math.sign(this.delta.w)*1.5/Math.max(.001,dt),-.78,.78);
+      for(const wheel of this.wheels)wheel.rotation.z=entering?roll:T.MathUtils.damp(wheel.rotation.z,roll,10,dt);
+      if(entering || this.panelTime>=.07){
+        this.panelTime=0;
+        this.instruments.update(quaternion,power,speed,altitude,night,running,gearExtension);
+      }
     }
-    ctx.fillStyle='#ffe2a9';ctx.fillText('B-25   /   MITCHELL       •       TWIN CYCLONE',448,202);
-    this.texture.needsUpdate=true;
+    this.previous.copy(quaternion);
   }
 
   dispose(){
@@ -243,7 +343,7 @@ export class Mitchell {
       }
     });
     for(const mat of materials)mat.dispose();
-    this.texture.dispose();
+    this.instruments?.texture.dispose();
     this.root.removeFromParent();
   }
 }

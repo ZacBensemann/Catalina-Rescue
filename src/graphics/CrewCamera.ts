@@ -10,6 +10,7 @@ type Feed={view:View,until:number,next:number,window?:FrameWindow};
 export class CrewCamera {
   private camera=new PerspectiveCamera(72,16/9,.2,50000);
   private feeds=new Map<string,Feed>();
+  private controlsOnly?:string;
   private canvas=document.createElement('canvas');
   private viewport=new Vector4();
   private busy=false;
@@ -38,6 +39,7 @@ export class CrewCamera {
       const seats=net.crewSeats(pilot);
       if(msg.from!==seats.gunner && msg.from!==seats.ops)return;
       const view=msg.data?.view;
+      if(msg.from===seats.gunner)this.controlsOnly=view==='off'?msg.from:undefined;
       if(view!=='nose' && view!=='rear' && view!=='below'){
         this.feeds.delete(msg.from);
         return;
@@ -51,7 +53,7 @@ export class CrewCamera {
       this.feeds.set(msg.from,{view,until:performance.now()+3200,next:0,
         window:msg.data?.feedback===true ? new FrameWindow(saver) : undefined});
     });
-    net.on('roomClosed',()=>this.feeds.clear());
+    net.on('roomClosed',()=>{this.feeds.clear();this.controlsOnly=undefined;});
   }
 
   private pose(view:View,p:Vector3,q:Quaternion){
@@ -73,11 +75,17 @@ export class CrewCamera {
     return c;
   }
 
-  aim(id:string,x:number,y:number,p:Vector3,q:Quaternion){
+  aim(id:string,x:number,y:number,p:Vector3,q:Quaternion,fixed=false){
     const feed=this.feeds.get(id);
-    if(!feed || performance.now()>feed.until)return;
-    const c=this.pose(feed.view,p,q);
-    return {origin:c.position.clone(),direction:new Vector3(x,y,.5).unproject(c).sub(c.position).normalize()};
+    // Controls-only uses a stable forward sight. The pilot can change
+    // cameras without redirecting the gunner's burst.
+    const stale=feed ? performance.now()>feed.until : this.controlsOnly!==id;
+    const view=feed?.view ?? 'nose';
+    const c=this.pose(view,p,q);
+    const direction=fixed ? new Vector3(0,0,-1).applyQuaternion(q)
+      : new Vector3(x,y,.5).unproject(c).sub(c.position).normalize();
+    return {origin:c.position.clone(),direction,
+      blocked:stale || (fixed && view!=='nose') || (this.bomber && view==='below')};
   }
 
   capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D,replay?:PerspectiveCamera){

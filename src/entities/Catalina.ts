@@ -748,10 +748,8 @@ export class CatalinaAircraft {
   private buildDetailedFpvCockpit(): void {
     // Authentic WWII Olive-Drab riveted canopy interior matched directly to 1_mayday_pacific_fpv.jpg!
     const framePBR = createCockpitFramePBRMaps();
-    // Warm bounce off the instrument hood, falling off within the cabin.
-    const bounce = new THREE.PointLight(0xffd59a, 1.31, 1.85, 2);
-    bounce.position.set(-0.61, 1.96, -4.27);
-    this.cockpitGroup.add(bounce);
+    // Bake the warm cabin fill into the trim. Toggling a point light here
+    // changes the shader program of every lit object in the Pacific scene.
     const oliveFrame = new THREE.MeshStandardMaterial({
       map: framePBR.map,
       color: 0xffe2b0,
@@ -764,11 +762,13 @@ export class CatalinaAircraft {
     });
     const dashMat = new THREE.MeshStandardMaterial({
       color: 0x37362f,
+      emissive: 0x19150e,
       roughness: 0.74,
       metalness: 0.32,
     });
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xc29848,
+      emissive: 0x231807,
       roughness: 0.32,
       metalness: 0.84,
     });

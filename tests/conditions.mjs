@@ -75,6 +75,25 @@ import {CameraRig} from '../src/graphics/CameraRig.ts';
 import {WeatherSystem} from '../src/physics/WeatherSystem.ts';
 import {strip,runwayPosition} from '../src/world/Tasman.ts';
 
+test('Switching external views follows the moving aircraft on the first frame in both directions', () => {
+  for(const fps of [30,60,120]){
+    const rig=new CameraRig(),camera=new PerspectiveCamera();
+    const ctx={speed:72,position:new Vector3(10,150,0),quaternion:new Quaternion()};
+    rig.update(camera,1/fps,ctx);
+    for(const mode of ['locked','chase']){
+      rig.setMode(mode);
+      ctx.quaternion.setFromAxisAngle(new Vector3(1,1,1).normalize(),mode==='locked' ? .42 : .52);
+      ctx.position.add(new Vector3(0,0,-ctx.speed/fps).applyQuaternion(ctx.quaternion));
+      rig.update(camera,1/fps,ctx);
+      const fresh=new CameraRig(),expected=new PerspectiveCamera();
+      fresh.setMode(mode);
+      fresh.update(expected,1/fps,ctx);
+      assert.ok(camera.position.distanceTo(expected.position)<1e-6,mode);
+      assert.ok(camera.quaternion.angleTo(expected.quaternion)<1e-6,mode);
+    }
+  }
+});
+
 test('Centred chase and body-relative chase preserve their respective axes', () => {
   const rig = new CameraRig(), camera = new PerspectiveCamera();
   const ctx = {speed:52, position:new Vector3(20,240,12), quaternion:new Quaternion()};

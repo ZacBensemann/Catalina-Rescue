@@ -3,6 +3,8 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import './gunsight.css';
+import {viewport} from './Viewport';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
 function normalizeAngleDelta(deg: number): number {
@@ -29,6 +31,9 @@ export class HudUI {
   private radarCtx!: CanvasRenderingContext2D;
   private markersLayer!: HTMLElement;
   private leadSvg!: SVGSVGElement;
+  private leadPip!: HTMLElement;
+  private leadLine!: SVGLineElement;
+  private leadId?:string;
   private reticleEl!: HTMLElement;
   private radarSweepRad = 0;
   private arenaPanel!: HTMLElement;
@@ -132,12 +137,15 @@ export class HudUI {
       </section>
       <div id="hud-markers" class="hud-markers"></div>
 
-      <!-- Subtle golden dotted lead-line from reticle to targeted enemy lead pip -->
-      <svg id="hud-lead-svg" class="hud-lead-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      <svg id="hud-lead-svg" class="hud-lead-svg" aria-hidden="true">
+        <line stroke="#ffd977" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round"/>
+      </svg>
+      <div id="hud-lead-pip" class="lead-pip" hidden aria-hidden="true"></div>
 
       <!-- Ultra-crisp golden cross-ring turret reticle (matches gameplay concept art) -->
       <div id="hud-reticle" class="hud-reticle">
         <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
+          <path class="burst-wings" d="M9 19a21 21 0 0 0 0 18M47 19a21 21 0 0 1 0 18" fill="none"/>
           <circle cx="28" cy="28" r="13" fill="none" stroke="rgba(16,24,28,0.65)" stroke-width="3.2"/>
           <circle cx="28" cy="28" r="13" fill="none" stroke="#f7d36b" stroke-width="1.6"/>
           <line x1="28" y1="4" x2="28" y2="15" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
@@ -304,6 +312,8 @@ export class HudUI {
     this.fpvTargetEl = this.container.querySelector('#hud-fpv-target')!;
     this.markersLayer = this.container.querySelector('#hud-markers')!;
     this.leadSvg = this.container.querySelector('#hud-lead-svg')!;
+    this.leadLine = this.leadSvg.querySelector('line')!;
+    this.leadPip = this.container.querySelector('#hud-lead-pip')!;
     this.reticleEl = this.container.querySelector('#hud-reticle')!;
     this.radarCanvas = this.container.querySelector('#hud-radar')!;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
@@ -637,12 +647,20 @@ export class HudUI {
 
     // Reticle position
     this.reticleEl.hidden=!snap.armed;
+    const sight = snap.armed && !snap.rescueRun && snap.missionState==='playing' &&
+      !snap.arena?.seconds && !snap.arena?.winner && snap.cameraMode!=='winch_cam';
+    this.reticleEl.classList.toggle('combat-sight',sight);
+    this.reticleEl.classList.toggle('is-firing',sight && !!snap.gunFiring);
     this.reticleEl.style.left = `${snap.reticleX * 100}%`;
     this.reticleEl.style.top = `${snap.reticleY * 100}%`;
 
-    // Clean Enemy Brackets + Dotted Golden Lead-Line to Nearest Targeted Enemy
+    // One lead solution near the sight. Measure in screen pixels so a narrow
+    // portrait viewport doesn't favor targets above and below the gun.
     let markersHtml = '';
-    let bestLead: { x: number; y: number; dist: number } | null = null;
+    let bestLead: HudSnapshot['enemies'][number] | undefined;
+    let bestCost=Infinity;
+    let aimError=Infinity;
+    const {width,height}=viewport;
 
     for (const en of snap.enemies) {
       if (!en.inFront) continue;
@@ -655,16 +673,20 @@ export class HudUI {
         `;
       }
       if (
-        en.distance < 520 &&
+        sight && en.hpRatio>0 && en.distance < 520 &&
+        en.screenX>=0 && en.screenX<=1 && en.screenY>=0 && en.screenY<=1 &&
         en.leadScreenX >= 0.04 &&
         en.leadScreenX <= 0.96 &&
         en.leadScreenY >= 0.06 &&
         en.leadScreenY <= 0.94
       ) {
-        markersHtml += `<div class="lead-pip" style="left:${en.leadScreenX * 100}%;top:${en.leadScreenY * 100}%"></div>`;
-        const reticleDist = Math.hypot(en.leadScreenX - snap.reticleX, en.leadScreenY - snap.reticleY);
-        if (!bestLead || reticleDist < bestLead.dist) {
-          bestLead = { x: en.leadScreenX, y: en.leadScreenY, dist: reticleDist };
+        const dist = Math.hypot((en.leadScreenX-snap.reticleX)*width,(en.leadScreenY-snap.reticleY)*height);
+        // Avoid flickering between crossing aircraft.
+        const cost=dist*(en.id===this.leadId ? .82 : 1);
+        if (cost < bestCost) {
+          bestLead=en;
+          bestCost=cost;
+          aimError=dist;
         }
       }
     }
@@ -677,19 +699,27 @@ export class HudUI {
     }
     this.markersLayer.innerHTML = markersHtml;
 
-    // Draw subtle dotted golden lead-line from reticle to nearest targeted enemy lead pip
-    if (bestLead && !isFpv) {
-      const rx = snap.reticleX * 100;
-      const ry = snap.reticleY * 100;
-      const lx = bestLead.x * 100;
-      const ly = bestLead.y * 100;
-      this.leadSvg.innerHTML = `
-        <line x1="${rx.toFixed(2)}" y1="${ry.toFixed(2)}" x2="${lx.toFixed(2)}" y2="${ly.toFixed(2)}"
-          stroke="rgba(247, 211, 107, 0.72)" stroke-width="0.22" stroke-dasharray="0.7 1.1" stroke-linecap="round" />
-      `;
-    } else {
-      this.leadSvg.innerHTML = '';
+    // Link the target to its predicted position, leaving the bullet path clear.
+    this.leadId=bestLead?.id;
+    const aligned=aimError<=(height<=480 ? 7 : 10);
+    this.reticleEl.classList.toggle('on-lead',aligned);
+    this.leadPip.hidden=!bestLead || aligned;
+    let lineVisible=false;
+    if(bestLead && !aligned){
+      const x=bestLead.leadScreenX*width,y=bestLead.leadScreenY*height;
+      this.leadPip.style.left=x+'px';
+      this.leadPip.style.top=y+'px';
+      const dx=x-bestLead.screenX*width,dy=y-bestLead.screenY*height;
+      const span=Math.hypot(dx,dy);
+      if(span>28){
+        this.leadLine.setAttribute('x1',String(x-dx*(1-9/span)));
+        this.leadLine.setAttribute('y1',String(y-dy*(1-9/span)));
+        this.leadLine.setAttribute('x2',String(x-dx*10/span));
+        this.leadLine.setAttribute('y2',String(y-dy*10/span));
+        lineVisible=true;
+      }
     }
+    this.leadSvg.classList.toggle('show-lead',lineVisible);
 
     // Draw High-Craft Circular Marine Radar (skip when hidden in FPV)
     if (!isFpv) {

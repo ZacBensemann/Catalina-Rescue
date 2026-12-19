@@ -489,6 +489,36 @@ select {
   height: 44px;
 }
 
+/* Allow for the bomb reload timer and gear state in Free Flight. Crop the
+   tape symmetrically, keeping the heading under the caret at every HUD zoom. */
+#hud-root:has(#btn-hud-bomb:not([hidden])) .hud-compass-wrap {
+  --action-space: 440px;
+  width: clamp(0px, 100% - 2 * var(--action-space), 440px);
+  overflow: hidden;
+}
+#hud-root:has(#btn-hud-bomb:not([hidden])):has(#btn-hud-gear:not([hidden])) .hud-compass-wrap {
+  --action-space: 530px;
+}
+#hud-root:has(#btn-hud-bomb:not([hidden])) .compass-tape-mask {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+}
+#hud-root:has(#btn-hud-bomb:not([hidden])) #hud-compass-canvas { flex: none }
+@media (min-width: 561px) and (max-width: 1150px) {
+  #hud-root:has(#btn-hud-bomb:not([hidden])) .hud-actions { gap: 3px; right: 9px }
+  #hud-root:has(#btn-hud-bomb:not([hidden])) .hud-actions .hud-btn {
+    padding-inline: 6px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #hud-root:has(#btn-hud-bomb:not([hidden])) .hud-compass-wrap { --action-space: 360px }
+  #hud-root:has(#btn-hud-bomb:not([hidden])):has(#btn-hud-gear:not([hidden])) .hud-compass-wrap {
+    --action-space: 430px;
+  }
+}
+
 /* Hanging Translucent Objective Badges beneath Compass Tape */
 .compass-badges {
   position: relative;

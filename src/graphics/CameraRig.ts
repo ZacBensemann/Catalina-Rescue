@@ -64,11 +64,6 @@ function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
-function smoothstep01(x: number): number {
-  const t = clamp01(x);
-  return t * t * (3 - 2 * t);
-}
-
 function damp(current: number, target: number, rate: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-rate * dt));
 }
@@ -83,16 +78,6 @@ export class CameraRig {
   private recoil = 0;
   private recoilVel = 0;
   private shakeTime = 0;
-
-  // --- transition blending ---
-  private hasLastPose = false;
-  private lastPos = new THREE.Vector3();
-  private lastQuat = new THREE.Quaternion();
-  private lastFov = 60;
-  private blend = 1;
-  private fromPos = new THREE.Vector3();
-  private fromQuat = new THREE.Quaternion();
-  private fromFov = 60;
 
   // --- chase state (spring in aircraft-relative space) ---
   private chaseNeedsSnap = true;
@@ -147,17 +132,7 @@ export class CameraRig {
 
   public setMode(mode: ExtendedCameraMode): void {
     if (mode === this.mode) return;
-    const external = (m: ExtendedCameraMode) => m === 'locked' || m === 'chase';
-    const canBlend = external(this.mode) && external(mode);
     this.mode = mode;
-    this.blend = 1;
-    // Start a smooth cinematic transition from the last rendered pose
-    if (canBlend && this.hasLastPose) {
-      this.fromPos.copy(this.lastPos);
-      this.fromQuat.copy(this.lastQuat);
-      this.fromFov = this.lastFov;
-      this.blend = 0;
-    }
     if (mode === 'chase') this.chaseNeedsSnap = true;
     if (mode === 'winch_cam') this.winchNeedsSnap = true;
   }
@@ -187,8 +162,6 @@ export class CameraRig {
   public reset(): void {
     this.chaseNeedsSnap = true;
     this.winchNeedsSnap = true;
-    this.hasLastPose = false;
-    this.blend = 1;
     this.trauma = 0;
     this.recoil = 0;
     this.recoilVel = 0;
@@ -272,21 +245,6 @@ export class CameraRig {
         fov=Math.min(101,fov+42*(1-camera.aspect));
       }
     }
-
-    // ---- Smooth mode-to-mode transition
-    if (this.blend < 1) {
-      this.blend = Math.min(1, this.blend + dt / 0.55);
-      const k = smoothstep01(this.blend);
-      this._targetPos.lerpVectors(this.fromPos, this._targetPos, k);
-      this._targetQuat.slerpQuaternions(this.fromQuat, this._targetQuat, k);
-      fov = THREE.MathUtils.lerp(this.fromFov, fov, k);
-    }
-
-    // Record pose pre-shake for future transitions
-    this.lastPos.copy(this._targetPos);
-    this.lastQuat.copy(this._targetQuat);
-    this.lastFov = fov;
-    this.hasLastPose = true;
 
     // ---- Shake (trauma² + continuous buffet)
     const traumaTotal = Math.min(1, this.trauma + continuous);

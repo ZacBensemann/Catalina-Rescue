@@ -674,7 +674,10 @@ export class MultiplayerClient {
         const b = track.last.gunner, a = prev?.gunner ?? b;
         res.gunner = {
           playerId: holder, playerName: name, ageMs: age,
-          input: { ...b, aimX: lerp(a.aimX, b.aimX, t), aimY: lerp(a.aimY, b.aimY, t) },
+          // Keep trigger and sight on the same sample. Interpolating the
+          // first shot from the previous pointer position fires behind a flick.
+          input: b.fire || b.altFire ? { ...b } :
+            { ...b, aimX: lerp(a.aimX, b.aimX, t), aimY: lerp(a.aimY, b.aimY, t) },
         };
       } else if (role === 'ops' && track.last.ops) {
         res.ops = { playerId: holder, playerName: name, ageMs: age, input: { ...track.last.ops } };

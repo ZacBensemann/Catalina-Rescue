@@ -215,6 +215,7 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
+  fixedGuns?:boolean;
   breakwater?:import('./game/Breakwater').Breakwater['state'] & {
     order:string;
     radar:{x:number,z:number,distance:number,screenX:number,screenY:number,visible:boolean};
@@ -274,6 +275,7 @@ export interface HudSnapshot {
   shipZ: number;
   shipHeadingRad: number;
   reticleX: number;
+  gunFiring?: boolean;
   reticleY: number;
   muted: boolean;
 }

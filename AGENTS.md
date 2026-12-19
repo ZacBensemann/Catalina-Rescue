@@ -2,6 +2,8 @@
 
 This repository supports **multi-agent orchestration across platforms** (e.g., **Astra** and **Neon** picking up cleanly from each other).
 
+When independent game development tasks are available, use all available agent slots in parallel, assign each agent distinct file ownership, designate one release owner, and stay within the user's current usage budget.
+
 ## Mandatory Handoff Workflow (Every Session)
 
 1. **Before starting work:**

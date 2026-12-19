@@ -2,7 +2,9 @@
 // Match all sixteen client starts (JoinPosition.ts).
 const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
 const skills={
-  cadet:  {reserve:62,turn:.29,lead:.67,error:.038,range:420,delay:800,interval:210,burst:4,pause:1100},
+  // Beginners lead by three quarters. Allow a shot before the long, shallow
+  // turning pass closes, while retaining their slow reaction and short bursts.
+  cadet:  {reserve:62,turn:.29,lead:.75,error:.038,range:470,delay:800,interval:210,burst:4,pause:1100},
   veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650},
   ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440}
 };

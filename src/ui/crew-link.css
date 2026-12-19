@@ -67,7 +67,32 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   background:linear-gradient(#5e97b128 1px,transparent 1px), linear-gradient(90deg,#5e97b128 1px,transparent 1px),#041521;
   background-size:10% 10%; height:clamp(130px,30dvh,280px);
 }
-#link-pad i { position:absolute; top:50%; left:50%; width:30px; height:30px; border-radius:50%; border:2px solid #ffbe65; transform:translate(-50%,-50%); }
+#link-pad { --sight:#ffce72; }
+#link-pad[data-gun=firing] { --sight:#84ffcf; }
+#link-pad[data-gun=blocked] { --sight:#ff9d89; }
+#link-pad[data-gun=safe] { --sight:#dae6eb; }
+#link-pad i {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:clamp(45px,7.5vmin,68px); aspect-ratio:1; color:var(--sight);
+  filter:drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #081016);
+  pointer-events:none;
+}
+#link-pad i svg { width:100%; height:100%; display:block; }
+#link-pad[data-gun=firing] i svg { transform:scale(1.12); }
+#gun-status {
+  position:absolute; top:8px; left:8px; pointer-events:none;
+  color:var(--sight); background:#03121eeb; border-left:3px solid;
+  font:700 11px/1.2 ui-monospace,monospace; letter-spacing:.08em;
+  padding:5px 8px; border-radius:2px;
+}
+#gun-limit {
+  position:absolute; top:50%; inset-inline:0; bottom:0; pointer-events:none;
+  border-top:1px dashed #ffae76; background:#ff77551a;
+}
+#link-video:not([hidden]) + span { visibility:hidden; }
+#link-pad[data-gun] span { transform:translateY(45px); font-size:13px; }
+#crew-link #link-remote:has([data-gun=blocked]) [data-action=fire] { background:#4c221a; color:#ffbfab; }
+#crew-link #link-remote:has([data-gun=firing]) [data-action=fire] { background:#84ffcf; color:#09202b; }
 @media (orientation:landscape) and (max-height:540px) {
   #link-gunner { display:grid; grid-template-columns: 2fr 1fr; gap: 10px; }
   #link-pad { margin:0; height:40dvh; }
@@ -88,8 +113,6 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 }
 #link-pad { width:100%; aspect-ratio:16/9; height:auto; }
 #link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-#link-pad i { pointer-events:none; box-shadow:0 0 2px #000,inset 0 0 3px #000; }
-#link-pad i::after { content:''; position:absolute; width:4px; height:4px; border-radius:50%; background:#ffb952; top:calc(50% - 2px); left:calc(50% - 2px); }
 #link-gunner { grid-template-columns:1fr; }
 #crew-link:has(#link-room:not([hidden]) #link-monitor:not([hidden])) { width:min(660px,96vw); }
 @media (orientation:landscape) and (max-height:540px) {
@@ -143,7 +166,8 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-swap, #link-mouse { display:none; }
 #crew-link.viewing #link-swap { display:block; }
 #crew-link.viewing #link-remote #link-swap { grid-row:4; }
-#link-pad:has(i:not([hidden])) { cursor:crosshair; }
+#link-pad:has(i:not([hidden])) { cursor:none; }
+#link-pad.fixed-guns:has(i:not([hidden])) { cursor:pointer; }
 #crew-link.immersive[open] {
   position:fixed; inset:0; margin:0; width:100dvw; max-width:100dvw; height:100dvh; max-height:100dvh;
   border:0; border-radius:0; padding:0;

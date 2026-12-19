@@ -1,4 +1,4 @@
-import {Box3,BufferAttribute,BufferGeometry,DoubleSide,Float32BufferAttribute,InstancedMesh,
+import {Box3,BufferAttribute,BufferGeometry,DoubleSide,InstancedMesh,
   Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Scene,Vector3} from 'three';
 
 type Piece={
@@ -11,12 +11,16 @@ type Piece={
 function split(source:Object3D){
   const bounds=new Box3(),local=new Matrix4(),p=new Vector3();
   const skins:{positions:Float32Array,index:BufferAttribute|null}[]=[];
+  let triangles=0;
   source.updateWorldMatrix(true,true);
   const inverse=source.matrixWorld.clone().invert();
   source.traverse(obj=>{
     // Include FPV-hidden airframe groups but omit prop blur, glass, lamps
     // and small instanced fittings. No source buffer or material is edited.
     if(!(obj instanceof Mesh) || obj instanceof InstancedMesh || !obj.visible)return;
+    for(let parent=obj.parent;parent && parent!==source;parent=parent.parent){
+      if(parent.userData.interior)return;
+    }
     const material=Array.isArray(obj.material)?obj.material[0]:obj.material;
     if(!material?.visible || material.transparent && material.opacity<.75)return;
     const geo:BufferGeometry=obj.geometry;
@@ -29,9 +33,13 @@ function split(source:Object3D){
       bounds.expandByPoint(p);
     }
     skins.push({positions,index:geo.index});
+    triangles+=Math.floor((geo.index?.count??attr.count)/3);
   });
   const span=Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x));
-  const parts:number[][]=Array.from({length:7},()=>[]);
+  // Classify once, then write directly into the exact-size GPU attributes.
+  // One byte per triangle avoids growing seven JS arrays on the impact frame.
+  const sections=new Uint8Array(triangles),offsets=new Uint32Array(7);
+  let face=0;
   for(const {positions:v,index} of skins){
     const n=index?.count??v.length/3;
     for(let i=0;i+2<n;i+=3){
@@ -42,7 +50,23 @@ function split(source:Object3D){
       // Tail, nose, outer wings, engine/wing roots, centre section.
       const section=z>bounds.max.z*.56?1:z<bounds.min.z*.56?2:
         Math.abs(x)>span*.48?(x<0?3:4):Math.abs(x)>span*.2?(x<0?5:6):0;
-      parts[section].push(v[a],v[a+1],v[a+2],v[b],v[b+1],v[b+2],v[c],v[c+1],v[c+2]);
+      sections[face++]=section;
+      offsets[section]+=9;
+    }
+  }
+  const parts=Array.from(offsets,size=>new Float32Array(size));
+  offsets.fill(0);
+  face=0;
+  for(const {positions:v,index} of skins){
+    const n=index?.count??v.length/3;
+    for(let i=0;i+2<n;i+=3){
+      const section=sections[face++],out=parts[section];
+      let at=offsets[section];
+      for(let j=i;j<i+3;j++){
+        const a=(index?index.getX(j):j)*3;
+        out[at++]=v[a];out[at++]=v[a+1];out[at++]=v[a+2];
+      }
+      offsets[section]=at;
     }
   }
   return parts;
@@ -61,11 +85,19 @@ export class CrashFragments {
     for(let i=0;i<parts.length;i++){
       if(!parts[i].length)continue;
       const geo=new BufferGeometry();
-      geo.setAttribute('position',new Float32BufferAttribute(parts[i],3));
+      const vertices=parts[i];
+      geo.setAttribute('position',new BufferAttribute(vertices,3));
       geo.computeBoundingBox();
       const center=geo.boundingBox!.getCenter(new Vector3());
       const extent=geo.boundingBox!.getSize(new Vector3()).multiplyScalar(.5);
-      geo.translate(-center.x,-center.y,-center.z);
+      // Pure translation needs no matrix multiplication or second bounds scan.
+      for(let j=0;j<vertices.length;j+=3){
+        vertices[j]-=center.x;
+        vertices[j+1]-=center.y;
+        vertices[j+2]-=center.z;
+      }
+      geo.boundingBox!.min.sub(center);
+      geo.boundingBox!.max.sub(center);
       const mesh=new Mesh(geo,this.scorch);
       mesh.name='Crash fragment '+i;
       mesh.position.copy(center).applyQuaternion(rotation).add(origin);

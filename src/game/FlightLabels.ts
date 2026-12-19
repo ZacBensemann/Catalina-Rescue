@@ -1,0 +1,24 @@
+import { fighters, isFighter, type MissionConfig } from '../types.ts';
+import { courses } from './LagoonCircuit.ts';
+
+export function aircraftLabel(config: MissionConfig): string {
+  const { model, region, sortie } = config;
+  if (region === 'tasman' && (!model || model === 'cessna')) return 'Cessna 172';
+  // Competitive arenas, duels, circuits and rescue flights use the Catalina.
+  if (!config.arena && !config.duel && isFighter(model) &&
+      (region === 'tasman' || sortie === 'free' || sortie === 'dogfight')) {
+    return fighters[model].label;
+  }
+  return 'PBY Catalina';
+}
+
+export function modeLabel(config: MissionConfig): string {
+  if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
+  if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
+  if (config.region === 'tasman') return 'Tasman Bay';
+  if (config.breakwater) return 'Operation Breakwater';
+  if (config.sortie === 'circuit') return courses[config.pacificMap ?? 'lagoon'].name;
+  if (config.sortie === 'dogfight') return 'Island Fury';
+  if (config.sortie === 'free') return config.enemyGunboats ? 'Naval Practice' : 'Free Flight';
+  return config.rescueRun ? 'Orange Smoke' : 'Custom Mission';
+}

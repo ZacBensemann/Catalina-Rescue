@@ -559,12 +559,24 @@ export class FlightDynamics {
       rollCtrl + dihedralRoll + rollDamp
     );
 
-    // High-energy stick-force stiffening at fast dive/loop speeds only;
-    // at normal cruise and climb speeds the pilot has full elevator authority to pull right into an authentic stall!
+    // Ease the last part of an aggressive pull on high-rate aircraft. Reduce
+    // the moment only while driving deeper into the buffet, never on recovery.
     const clean = 1 - this.flaps;
     const load = smoothstep(stats.cruiseSpeed * 1.04, stats.cruiseSpeed * 1.38, airspeed) * clean * 0.42;
     if (alpha * this.elevatorDeflection > 0) {
-      this.angAccelBody.x -= pitchCtrl * load * smoothstep(0.65, 1.0, liftEval.stallRatio);
+      const pressure = load * smoothstep(0.65, 1.0, liftEval.stallRatio);
+      let resistance = pressure;
+      if (this.retractable) {
+        // Ease earlier on nimble fighters and the heavily loaded bomber.
+        // At low energy the stick can still request more lift than is available.
+        const pull = this.landModel === 'mitchell' ? .5 : .38 + .06 * smoothstep(1.32, 1.65, stats.pitchRate);
+        // Hand back to the existing high-speed stiffening in a power dive.
+        const speedRatio = airspeed / stats.cruiseSpeed;
+        const energy = smoothstep(.62, .95, speedRatio) * (1 - smoothstep(1.02, 1.18, speedRatio));
+        const easing = (alpha < 0 ? .55 : pull) * energy * smoothstep(.24, .82, liftEval.stallRatio);
+        resistance = Math.max(pressure, easing);
+      }
+      this.angAccelBody.x -= pitchCtrl * resistance;
     }
 
     // Sustained full rudder (with stick centered) coordinates a gentle turn;

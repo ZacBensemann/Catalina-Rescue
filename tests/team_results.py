@@ -39,6 +39,15 @@ def scores(page, winner=None):
             expect(row.locator(f'td:nth-child({index})')).to_have_text(str(value))
 
 
+def logbook(page, wins):
+    # Each browser has independent storage. A rematch must preserve the prior
+    # result without logging a second copy when the scoreboard changes.
+    rows = page.evaluate("JSON.parse(localStorage.getItem('mayday.pilotLog.v1') ?? '[]')")
+    actual = [(row['score'], row['kills'], row['assists'], row['deaths']) for row in rows]
+    expected = [(1000, 1, 0, 0) if won else (0, 0, 0, 1) for won in reversed(wins)]
+    assert actual == expected, (actual, expected)
+
+
 def win(shooter, team):
     shooter.bring_to_front()
     shooter.keyboard.down('Space')
@@ -84,6 +93,7 @@ with sync_playwright() as p:
     host.click('#btn-run')
 
     previous = None
+    winners = []
     for shooter, team in ((host, 'red'), (guest, 'blue')):
         if previous:
             host.click('#arena-rematch')
@@ -93,9 +103,13 @@ with sync_playwright() as p:
             expect(page.locator('#arena-results')).to_be_hidden()
             expect(page.locator('#arena-goal')).to_contain_text('First to 1')
             scores(page)
+            logbook(page, [winner is page for winner in winners])
         previous = host.evaluate('window.matchId')
         assert previous == guest.evaluate('window.matchId')
         win(shooter, team)
+        winners.append(shooter)
+        for page in (host, guest):
+            logbook(page, [winner is page for winner in winners])
         print(team.title(), 'won a fresh match in the same room, both pilots saw the final scores')
 
     host.close()
@@ -104,6 +118,8 @@ with sync_playwright() as p:
     expect(guest.locator('#arena-winner')).to_contain_text('BLUE WINS')
     guest.click('#arena-rematch')
     expect(guest.locator('#arena-waiting')).to_contain_text('Invite a wingman')
+    logbook(guest, [False, True])
+    print('Both logbooks recorded one result per match and host transfer added no duplicate')
     print('Host transfer preserved the winner and handed rematch controls to the remaining pilot')
     assert not errors, errors
     browser.close()
