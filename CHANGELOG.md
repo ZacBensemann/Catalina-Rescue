@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `78fd21c` · Breakwater radar · Fly v25
+
+- Optional coastal fort takes gunfire and bomb damage. Loss of its radar cuts gunboat range from 550 to 260 m, slows fire and awards 350 points once. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Files include src/entities/{CoastalRadar,MissionEntities}.ts, src/game/{BombRack,Breakwater,GameEngine}.ts, src/style.css, src/types.ts, src/ui/{CrewLink,FlightMap,HudUI,LobbyUI}.ts, src/world/PacificWorld.ts and tests/{breakwater.mjs,breakwater.py,hosted.py}.
+- An in-progress bot test initially failed. The isolated radar snapshot passed 228 tests. After bot fixes landed in `d94c2fc`, the integrated build passed 236 tests, npm run build with a large chunk warning and two-browser radar verification. Recon branch also passed locally. Excluded concurrent crash replay edits.
+- Local B-25 storm patrol on Edge ANGLE Radeon D3D11 with crew, High 1080p adaptive rendering. Pilot averaged 59.54 FPS over 30.01 s, median 16.7 ms, p95 16.8 ms, p99 17.1 ms, maximum 83.5 ms. Crew averaged 14.03 FPS with a 172 ms maximum gap. Resolution varied between 1440×810 and 1920×1080.
+- No rooms before rollout. Fly v25 image deployment-01MA6TZ77XPYHKC5FK600E4X6A on one Singapore Machine 7845740ad01628. Live lead sank a boat and destroyed the radar. Both pilots saw the outage and the lead reported 850 points. Healthy with zero rooms and clients after exit. Trial uptime limit remains.
+
 ### Codex · `899e518` · Operation Breakwater · Fly v24
 
 - Added optional branching naval orders in Free Flight with shared scan and score progress. Wing clients now follow replicated boat motion and shots. See [Game Feel](GAME_DESIGN.md#game-feel) for the release cue and navigation changes.

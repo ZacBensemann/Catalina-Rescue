@@ -16,6 +16,8 @@ Choose **Free Flight → Naval targets → Operation Breakwater**. Try the B-25 
 - Otherwise, fly reconnaissance. Pass within 230 metres of two different patrols at 60–450 metres altitude. Sunk patrols also count. Wingmen can split up and share progress.
 - Completing either objective awards 500 points. Follow the gold ring back to the tender and pass within 300 metres at 60–450 metres altitude for another 500 points. Any surviving pilot can finish the return.
 
+**Optional radar strike** — Continue north after your first pass. The orange antenna on the chart marks the coastal fort. Bomb on the coastal radar cue or strafe the tower. Destroying it awards 350 team points, cuts the gunboats’ firing range from 550 to 260 metres and slows their fire. The radar does not count as a gunboat for the opening objective.
+
 For untimed target practice, select **3 gunboats** instead.
 
 ### Fly the B-25 Mitchell with friends

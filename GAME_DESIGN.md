@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Link an offshore radar installation to gunboat defence.~~ *(Implemented 2026-12-19 by Codex — `78fd21c`: rotating antenna, beacon, fort, collapsed mast and smoke. Bombs and gunfire can disable the radar for all pilots.)*
+
 - [x] ~~Branch naval orders into strike or reconnaissance and guide pilots back to the tender.~~ *(Implemented 2026-12-19 by Codex — `899e518`: moving target release cue, gold radar and chart rings, course, range, shared scans and route-specific debrief.)*
 
 - [x] ~~Fly the B-25 with independent pilot guns, a remote dorsal gunner and an Operations bombsight.~~ *(Implemented 2026-12-19 by Codex — `f0a2e31`: twin radial engines on one throttle, paired fins, tricycle gear, cockpit gauges, projected sea-level impact and a marked dorsal firing limit.)*

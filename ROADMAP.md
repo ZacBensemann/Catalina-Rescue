@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `78fd21c` · Rank 6 connects air attacks, a coastal fort and naval patrols. Destroying the radar halves gunboat range and slows fire. Check concurrent crash effects work before starting rank 7.
+
 - 19 December 2026 · `899e518` · Rank 5 adds Operation Breakwater. The first 45 seconds determine whether the flight receives strike or reconnaissance orders. Rank 6 can build on this patrol with destructible coastal infrastructure.
 
 - 19 December 2026 · `f0a2e31` · Rank 4 reaches six playable combat aircraft with the B-25 Mitchell. Crew can defend the bomber and release bombs in Pacific Free Flight. Competitive modes still use the Catalina. Next is rank 5, dynamic missions.
