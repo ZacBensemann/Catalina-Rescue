@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · Fly v46 · `dc75524` · Low flight and rescue
+
+- [Game Feel](GAME_DESIGN.md#game-feel) includes detailed terrain, shadows, markers, rescue raft and tender, batched spray, impact effects and cockpit/map readability. Files in `src/world`, `src/game`, `src/graphics`, `src/entities`, `src/mechanics`, `src/ui/FlightMap.ts`, `src/style.css`, `package.json` and `tests`.
+- 685 tests and build passed. Edge D3D11 checked 14 fixed views, contact and takeoff, winch and extraction, plus 3.22 s water and 3.31 s ground impact holds. Observed 59.91 FPS on approach to NZMK and in three 15-bot runs. Catalina and Corsair held 1280×720, emulated Galaxy held 777×306. Lagoon cockpit 218 calls, 697,750 triangles versus 319 and 1,025,346 in v44. Live 15-bot launch, offline play after load and resume passed. First winch switch can stall on shader queries.
+
 ### Codex · Fly v45 · `1b66b1c` · Aircraft, water and landscapes
 
 - [Game Feel](GAME_DESIGN.md#game-feel) covers cockpit hardware, fighter, trainer, Mitchell and Catalina finishes, reefs, vegetation and rural Tasman. Changes span `src/entities`, `src/world`, `src/graphics`, `package.json` and `tests` including two new galleries.

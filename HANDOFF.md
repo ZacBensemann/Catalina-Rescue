@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v45](https://mayday-pacific.fly.dev/) at `1b66b1c`. Public accounts off. Local-only testing on port 8098.
+**Current build** · [Fly v46](https://mayday-pacific.fly.dev/) at `dc75524`. Public accounts excluded. Local testing on 8098.
+
+- 685 checks plus rescue, impact and camera captures. 15 bots 59.91 FPS on Radeon desktop and emulated Galaxy. No physical phone or internet pair test.
+- Next · Investigate first winch stall and verify navigation lighting at night.
+
+## Earlier handoffs
+
+> [Fly v45](https://mayday-pacific.fly.dev/) at `1b66b1c`. Public accounts off. Local-only testing on port 8098.
 
 - Aircraft paint, cockpit and islands verified in 14 views. 669 tests passed. 15 bots held 59.91 FPS on desktop and emulated mobile. Physical S24 and remote internet pair remain unverified.
 - Next check · Low passes, night lighting, map visibility and crash visuals.
-
-## Earlier handoffs
 
 > [Fly v44](https://mayday-pacific.fly.dev/) at `ca822b7`. Online accounts remain local-only on port 8098. No paid services requested.
 

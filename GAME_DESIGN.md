@@ -160,10 +160,10 @@
 - [ ] Transmission
 - [ ] Multi-Scatter Energy Compensation
 - [ ] GGX / Microfacet BRDF
-- [ ] Detail Textures
+- [x] ~~Detail Textures~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Mineral albedo and close-up turf grain)*
 - [ ] Texture Atlases
 - [ ] Trim Sheets
-- [ ] Tileable Textures
+- [x] ~~Tileable Textures~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Wrapped gravel and fracture seams on Pacific slopes)*
 - [ ] Texture Bombing / Anti-Tiling
 - [ ] Stochastic Texturing
 - [ ] Decals
@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Improve surface flight, directional aircraft shadows and rescue guidance.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Shadows follow seven silhouettes through banks. Spray batches replace per-puff draws. Rescue rings follow the waves and the tender and raft use fewer meshes.)*
+- [x] ~~Refine island and Tasman surfaces, cockpit visibility, navigation and impact effects.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Lower-cost palm geometry, layered reefs, dawn skies, darker mist, runway and field detail, 4 km Storm Reach navigation, bearing cues, torn metal, spray and land scars.)*
+- [x] ~~Measure first cockpit frame on integrated graphics after cold startup.~~ *(Implemented 2026-12-20 by Codex — `dc75524`: First input to GPU completion estimate in fresh 1080p Edge sessions measured 45.2 ms Catalina and 34.5 ms Corsair. A separate winch stall needs investigation.)*
 - [x] ~~Compare fighter skin weathering baked into existing texture canvases against the same 15-bot benchmark.~~ *(Implemented 2026-12-20 by Codex — `1b66b1c`: Detailed wing seams, hinges, chips and exhaust, with matching remote aircraft, instrument and bomber detail. Corsair and Catalina each averaged 59.91 FPS in Edge.)*
 - [x] ~~Filter Pacific reefs and ocean highlights, scale waves with altitude and improve Tasman fields.~~ *(Implemented 2026-12-20 by Codex — `1b66b1c`: Full resolution near the surface. Batched Catalina hardware, adaptive resolution and smaller bloom buffers kept the new artwork within the desktop frame budget.)*
 - [x] ~~Correct active arena clock drift and show the remaining beta window before launch.~~ *(Implemented 2026-12-20 by Codex — `b99e9f8`: Monotonic scheduling targets 20 Hz without catch-up bursts. Block expired arena starts and preserve co-op access.)*
