@@ -1,4 +1,4 @@
-"""Capture all pilot interiors via the normal cockpit controls on a local hosted build."""
+"""Capture all pilot interiors. Set COCKPIT_NIGHT=1 for a focused midnight run."""
 import os
 import re
 from pathlib import Path
@@ -11,6 +11,7 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
     raise ValueError('Run python -u tests/hosted.py --only cockpits')
 shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
+night = os.getenv('COCKPIT_NIGHT') == '1'
 expect.set_options(timeout=30000)
 
 
@@ -22,7 +23,7 @@ def check(browser, aircraft, phone=False):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error'
             and ('WebGL' in msg.text or 'Shader Error' in msg.text) else None)
-    name = aircraft + ('-phone' if phone else '')
+    name = aircraft + ('-phone' if phone else '') + ('-night' if night else '')
     try:
         page.goto(url)
         tasman = aircraft == 'cessna'
@@ -36,6 +37,14 @@ def check(browser, aircraft, phone=False):
         button = page.locator('#btn-hud-cam')
         expect(button).to_be_visible()
         expect(button).to_contain_text('CHASE')
+        if night:
+            page.click('#btn-hud-settings')
+            settings = page.locator('#flight-settings')
+            settings.locator('[name=timeRate]').select_option('0')
+            settings.locator('[name=minutes]').press('Home')
+            expect(settings.locator('#fs-clock')).to_have_text('00:00')
+            settings.locator('button[type=submit]').click()
+            expect(settings).to_be_hidden()
         if not phone:
             page.mouse.move(640, 360)
         modes = ['FPV', 'LOCKED', 'CHASE', 'FPV']
@@ -72,8 +81,12 @@ with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=[
         '--enable-gpu', '--use-angle=d3d11', '--enable-unsafe-swiftshader', '--mute-audio'])
     try:
-        for model in ('catalina', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'cessna'):
+        models = ('mustang', 'mitchell') if night else (
+            'catalina', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'cessna')
+        for model in models:
             check(browser, model)
         check(browser, 'mustang', phone=True)
+        if night:
+            check(browser, 'mitchell', phone=True)
     finally:
         browser.close()

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type {Livery} from '../game/Livery';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FlightPanel} from './FlightPanel.ts';
 
@@ -77,18 +78,21 @@ export class Mitchell {
   private readonly lamp=new T.MeshBasicMaterial({color:0xbbb8aa});
   private panelTime=1;
 
-  constructor(scene:T.Scene,detailed=true){
+  constructor(scene:T.Scene,detailed=true,livery?:Livery){
+    // Bake paint into the existing batches. Keep markings and prop safety tips intact.
+    const custom=livery?.id==='stock' ? undefined : livery;
+    const primary=custom?.primary??olive, accent=custom?.accent??gold;
     this.cockpitGroup.userData.interior=true;
     const skin=new Parts(), windows=new Parts(), pilots=new Parts();
     const glass=0x77b4d3;
     skin.add(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
-      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],olive,belly));
+      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly));
     windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
     skin.add(loft([[-6.55,.79,.69,-.13],[-6.4,.8,.7,-.13]],moss));
     skin.add(loft([[-7.45,.68,.6,-.15],[-7.39,.69,.61,-.15]],moss));
     skin.box([0,-.34,-7.06],[1.1,.09,1.65],black);
     windows.add(loft([[-4.57,.93,.09,.69],[-3.74,.94,.58,1.03],[-2.51,.9,.63,1.03],[-1.9,.82,.31,.87]],glass));
-    skin.box([0,1.63,-3.08],[1.38,.09,1.38],olive);
+    skin.box([0,1.63,-3.08],[1.38,.09,1.38],primary);
     skin.rod([0,1.61,-3.76],[0,.71,-4.59],.044,black);
     skin.box([0,.78,-4.4],[1.83,.62,.38],black);
     skin.box([0,1.085,-4.36],[1.9,.055,.47],moss);
@@ -118,7 +122,7 @@ export class Mitchell {
       for(const z of [1.8,2.53,3.26])skin.box([s*(1.09-z*.079),.45,z],[.035,.39,.43],navy);
 
       // Cranked wing panels with shallow outboard anhedral.
-      const wing=loft([[0,2.05,.32,.18],[3.45,1.73,.265,.61],[7,1.31,.18,.56],[9.98,.91,.105,.51],[10.29,.67,.07,.5],[10.32,.01,.01,.5]],olive,belly);
+      const wing=loft([[0,2.05,.32,.18],[3.45,1.73,.265,.61],[7,1.31,.18,.56],[9.98,.91,.105,.51],[10.29,.67,.07,.5],[10.32,.01,.01,.5]],primary,belly);
       const points=wing.attributes.position;
       for(let i=0;i<points.count;i++)points.setX(i,points.getX(i)+s*(.5-.086*points.getZ(i)));
       wing.computeVertexNormals();
@@ -129,11 +133,11 @@ export class Mitchell {
         skin.rod([s*x,y+.26-(x-3.45)*.024,z],[s*x,y,z+chord],.014,moss);
       }
       skin.rod([s*5,.68,.98],[s*9.94,.59,.92],.022,moss);
-      skin.box([s*9.83,.525,.32],[.25,.21,1.45],gold);
+      skin.box([s*9.83,.525,.32],[.25,.21,1.45],accent);
       skin.add(new T.SphereGeometry(.09,8,6),s<0?0xed3639:0x33ec97,[s*10.26,.5,.36]);
       const x=s*3.45;
-      skin.add(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],olive,belly),undefined,[x,0,0]);
-      skin.rod([x,.14,-3.72],[x,.14,-3.57],.846,gold,24);
+      skin.add(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],primary,belly),undefined,[x,0,0]);
+      skin.rod([x,.14,-3.72],[x,.14,-3.57],.846,accent,24);
       skin.rod([x,.14,-3.73],[x,.14,-3.72],.742,black,24);
       for(let i=0;i<14;i++){
         const a=i*tau/14,c=Math.cos(a),v=Math.sin(a);
@@ -152,10 +156,10 @@ export class Mitchell {
       hub.add(new T.Mesh(new T.CircleGeometry(1.81,48),blur));
       this.props.push(hub);this.root.add(hub);
       this.wheel(x,-.45,.28,.465);
-      skin.add(loft([[-.4,1.17,.13,.78],[2.84,.92,.104,.78],[3.62,.74,.076,.78],[3.7,.01,.01,.78]],olive,belly).rotateY(s*Math.PI/2),undefined,[0,0,6.61]);
-      const fin=loft([[-.34,.038,.05,7.16],[-.15,.13,.83,7.19],[1.63,.13,.89,7.03],[2.48,.1,.62,7.18],[2.7,.014,.28,7.32]],moss,olive);
+      skin.add(loft([[-.4,1.17,.13,.78],[2.84,.92,.104,.78],[3.62,.74,.076,.78],[3.7,.01,.01,.78]],primary,belly).rotateY(s*Math.PI/2),undefined,[0,0,6.61]);
+      const fin=loft([[-.34,.038,.05,7.16],[-.15,.13,.83,7.19],[1.63,.13,.89,7.03],[2.48,.1,.62,7.18],[2.7,.014,.28,7.32]],custom?.primary??moss,primary);
       skin.add(fin.rotateX(-Math.PI/2).rotateY(Math.PI),undefined,[s*3.4,0,0]);
-      skin.box([s*3.4,2.18,7.14],[.237,.25,1.36],gold);
+      skin.box([s*3.4,2.18,7.14],[.237,.25,1.36],accent);
       skin.rod([s*3.53,.12,7.56],[s*3.52,2.37,7.55],.019,black);
       const light=new T.Mesh(new T.SphereGeometry(.094,10,6),this.lamp);
       light.position.set(s*5.25,.57,-1.58);this.root.add(light);

@@ -1,4 +1,6 @@
-import {readFlights} from '../game/PilotLog';
+import {readCareer,readFlights} from '../game/PilotLog';
+import {careerRank} from '../game/Career';
+import {getLivery,liveries,setLivery} from '../game/Livery';
 import './pilot-log.css';
 
 function duration(seconds:number){
@@ -7,9 +9,42 @@ function duration(seconds:number){
     : minutes ? minutes+'m '+total%60+'s' : total+'s';
 }
 
+function paintSelector(dialog:HTMLDialogElement,xp:number){
+  const current=dialog.querySelector('#pilot-log-current')!;
+  const options=dialog.querySelector('#pilot-log-paints')!;
+  const hex=(color:number)=>'#'+color.toString(16).padStart(6,'0');
+  function refresh(){
+    const chosen=getLivery(xp);
+    current.textContent=chosen.name;
+    for(const button of options.querySelectorAll('button')){
+      const selected=chosen.id===button.dataset.livery;
+      button.setAttribute('aria-pressed',String(selected));
+      if(!button.disabled)button.querySelector('span')!.textContent=selected?'Selected':'Available';
+    }
+  }
+  for(const paint of liveries){
+    const button=document.createElement('button');
+    button.type='button';
+    button.disabled=xp<paint.xp;
+    button.dataset.livery=paint.id;
+    button.style.setProperty('--paint',hex(paint.primary));
+    button.style.setProperty('--stripe',hex(paint.accent));
+    const label=document.createElement('strong'),status=document.createElement('span');
+    label.textContent=paint.name;
+    status.textContent='Unlock at '+paint.xp.toLocaleString()+' XP';
+    button.append(label,status);
+    button.addEventListener('click',()=>{
+      if(setLivery(paint.id,xp))refresh();
+    });
+    options.append(button);
+  }
+  refresh();
+}
+
 export function openPilotLog():void {
   if(document.querySelector('#pilot-log[open]'))return;
   const flights=readFlights();
+  const career=readCareer(),rank=careerRank(career);
   const dialog=document.createElement('dialog');
   dialog.id='pilot-log';
   dialog.setAttribute('aria-labelledby','pilot-log-title');
@@ -19,19 +54,40 @@ export function openPilotLog():void {
       <button type="button" id="pilot-log-close" autofocus>Close</button>
     </header>
     <div id="pilot-log-scroll" tabindex="0" role="region" aria-label="Flight records">
-      <p>Based on your latest 100 flights in this browser.</p>
+      <section aria-label="Pilot rank" id="pilot-log-career">
+        <svg viewBox="0 0 88 42" width="76" height="38" aria-hidden="true" fill="currentColor">
+          <path d="M0 8h27l2 6H6zm8 9h21v5H14zm9 8h13l3 5H22zM88 8H61l-2 6h23zm-8 9H59v5h15zm-9 8H58l-3 5h11z"/>
+          <path d="M44 2l13 6v13q0 11-13 18-13-7-13-18V8z" stroke="currentColor" fill="none" stroke-width="2"/>
+          <path d="M44 9l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z"/>
+        </svg>
+        <div>
+          <div class="pilot-rank-line"><strong id="pilot-log-rank"></strong><b id="pilot-log-xp"></b></div>
+          <progress aria-label="Rank progress" id="pilot-log-progress" max="1"></progress>
+          <p id="pilot-log-next"></p>
+        </div>
+      </section>
+      <details id="pilot-log-paint">
+        <summary>Solo paint · <span id="pilot-log-current"></span></summary>
+        <p>Applies to your next solo flight. Multiplayer keeps standard markings.</p>
+        <div id="pilot-log-paints" role="group" aria-label="Aircraft paint"></div>
+      </details>
+      <h3>Lifetime totals · This browser</h3>
       <dl id="pilot-log-stats"></dl>
       <h3>Achievements</h3>
       <ul id="pilot-log-awards"></ul>
-      <h3>Flight history</h3>
+      <h3>Flight history · Latest 100</h3>
       <ol id="pilot-log-history"></ol>
     </div>`;
+  dialog.querySelector('#pilot-log-rank')!.textContent=rank.title;
+  dialog.querySelector('#pilot-log-xp')!.textContent=rank.xp.toLocaleString()+' XP';
+  dialog.querySelector<HTMLProgressElement>('#pilot-log-progress')!.value=rank.progress;
+  dialog.querySelector('#pilot-log-next')!.textContent=rank.nextXp===null
+    ? 'Highest rank' : (rank.nextXp-rank.xp).toLocaleString()+' XP to '+rank.nextTitle;
+  paintSelector(dialog,rank.xp);
   const stats=dialog.querySelector('#pilot-log-stats')!;
-  const sum=(key:'seconds'|'kills'|'assists'|'rescued'|'deaths')=>
-    flights.reduce((n,row)=>n+row[key],0);
   const totals=[
-    ['Flights',flights.length],['Flight time',duration(sum('seconds'))],['Rescues',sum('rescued')],
-    ['Kills',sum('kills')],['Assists',sum('assists')],['Deaths',sum('deaths')]
+    ['Flights',career.flights],['Flight time',duration(career.seconds)],['Rescues',career.rescued],
+    ['Kills',career.kills],['Assists',career.assists],['Deaths',career.deaths]
   ];
   for(const [name,value] of totals){
     const item=document.createElement('div');
@@ -43,10 +99,10 @@ export function openPilotLog():void {
   }
   const awards=dialog.querySelector('#pilot-log-awards')!;
   const milestones=[
-    {name:'First flight',goal:'Log one flight',earned:flights.length>0},
-    {name:'Wingman',goal:'Earn an assist',earned:sum('assists')>0},
-    {name:'Ace',goal:'Score five kills in one flight',earned:flights.some(f=>f.kills>=5)},
-    {name:'Lifeline',goal:'Complete a rescue',earned:sum('rescued')>0}
+    {name:'First flight',goal:'Log one flight',earned:career.flights>0},
+    {name:'Wingman',goal:'Earn an assist',earned:career.assists>0},
+    {name:'Ace',goal:'Score five kills in one flight',earned:career.bestKills>=5},
+    {name:'Lifeline',goal:'Complete a rescue',earned:career.rescued>0}
   ];
   for(const {name,goal,earned} of milestones){
     const badge=document.createElement('li');

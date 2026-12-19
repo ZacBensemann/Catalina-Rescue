@@ -50,11 +50,82 @@
   touch-action:pan-y;
 }
 #pilot-log :is(dl,ul,ol) {list-style:none}
+#pilot-log-career {
+  display:grid;
+  grid-template-columns:clamp(48px,10vw,76px) minmax(0,1fr);
+  align-items:center;
+  gap:clamp(12px,2vw,20px);
+}
+#pilot-log-career svg {width:100%; height:auto; color:#f4c971}
+#pilot-log-career .pilot-rank-line {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:2px 12px;
+  flex-wrap:wrap;
+  color:#f4c971;
+}
+#pilot-log-rank {font-size:clamp(17px,3vw,21px); color:#fff5dc}
+#pilot-log-next {font-size:13px}
+#pilot-log-progress {
+  appearance:none;
+  display:block;
+  width:100%;
+  height:6px;
+  margin:6px 0;
+  background:#315165;
+  border:none;
+  border-radius:4px;
+  overflow:hidden;
+}
+#pilot-log-progress::-webkit-progress-bar {background:#315165}
+#pilot-log-progress::-webkit-progress-value {background:#f4c971}
+#pilot-log-progress::-moz-progress-bar {background:#f4c971}
+#pilot-log-paint {margin-top:12px; background:#102633; border-radius:7px}
+#pilot-log-paint summary {
+  min-height:44px;
+  padding:12px;
+  cursor:pointer;
+  color:#d6edf7;
+  font-weight:600;
+}
+#pilot-log-current {color:#f4c971}
+#pilot-log-paint p {padding:0 12px; font-size:13px}
+#pilot-log-paints {
+  display:grid;
+  gap:8px;
+  grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));
+  padding:12px;
+}
+#pilot-log-paints button {
+  background:#0a1c29;
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr);
+  column-gap:8px;
+  padding:8px;
+  min-height:52px;
+  color:#d6edf7;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+  border:1px solid #527184;
+  border-radius:6px;
+}
+#pilot-log-paints button::before {
+  content:'';
+  grid-row:span 2;
+  border:1px solid #ffffff54;
+  border-radius:3px;
+  background:linear-gradient(145deg,var(--paint) 42%,var(--stripe) 42% 62%,var(--paint) 62%);
+}
+#pilot-log-paints button span {font-size:12px}
+#pilot-log-paints button:disabled {cursor:default; border-color:transparent; color:#95afbf}
+#pilot-log-paints button:enabled:hover {background:#214156}
+#pilot-log-paints button[aria-pressed=true] {border-color:#f4c971; color:#f4c971}
 #pilot-log-stats {
   display:grid;
   grid-template-columns:repeat(6,1fr);
   gap:1px;
-  margin-top:14px;
   background:#315165;
   border:1px solid #315165;
   border-radius:8px;

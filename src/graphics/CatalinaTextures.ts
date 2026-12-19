@@ -45,7 +45,7 @@ export function createSoftParticleTexture(
  * carbon exhaust soot plumes, bare-aluminum edge chipping, salt-spray weathering,
  * non-slip wing walkways, red NO STEP / RESCUE stencils, and VP-54 squadron markings.
  */
-export function createCatalinaPBRMaps(variant: AirframeVariant): CatalinaPBRMaps {
+export function createCatalinaPBRMaps(variant: AirframeVariant, primary?: number): CatalinaPBRMaps {
   const size = 2048;
   const rand = seededRand(variant === 'gunship' ? 4201 : variant === 'scout' ? 7719 : 1943);
 
@@ -72,6 +72,8 @@ export function createCatalinaPBRMaps(variant: AirframeVariant): CatalinaPBRMaps
         ? { base: [44, 78, 106], dark: [32, 60, 84], light: [64, 102, 132], accent: '#e8b620' }
         : { base: [108, 127, 137], dark: [57, 79, 96], light: [98, 126, 145], accent: '#e24a38' };
 
+  // Paint the panels beneath the stencils, weathering and identification marks.
+  if (primary !== undefined) palette.base = [primary >> 16 & 255, primary >> 8 & 255, primary & 255];
   aCtx.fillStyle = `rgb(${palette.base[0]},${palette.base[1]},${palette.base[2]})`;
   aCtx.fillRect(0, 0, size, size);
 

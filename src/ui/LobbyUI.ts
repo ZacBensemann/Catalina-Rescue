@@ -55,7 +55,8 @@ export class LobbyUI {
     });
   }
 
-  public show(paused = false): void {
+  public show(paused = false, finishFreeFlight = false): void {
+    this.container.classList.toggle('solo-pause',finishFreeFlight);
     this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
     this.updatePlan();
@@ -70,6 +71,8 @@ export class LobbyUI {
   // Only the host advertises a draft. Actual launch still requires a ready
   // roster and an authoritative flight snapshot.
   private updatePlan(){
+    this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!.hidden=
+      net.inRoom || !this.container.classList.contains('solo-pause');
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
     status.hidden=!net.isHost;
     // Keep the host informed after closing the room dialog. The option text
@@ -251,7 +254,11 @@ export class LobbyUI {
     this.container.innerHTML = `
       <section class="dispatch">
         <div class="dispatch-copy">
-          <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button><div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
+          <div class="paused-actions">
+            <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button>
+            <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>Finish flight &amp; log</button>
+          </div>
+          <div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
           <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
           <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>

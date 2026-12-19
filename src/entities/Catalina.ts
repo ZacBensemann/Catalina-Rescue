@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Livery } from '../game/Livery';
 import {
   AircraftStats,
   CameraMode,
@@ -85,14 +86,14 @@ export class CatalinaAircraft {
   private scene: THREE.Scene;
   private eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  constructor(scene: THREE.Scene, loadout: LoadoutConfig, stats: AircraftStats) {
+  constructor(scene: THREE.Scene, loadout: LoadoutConfig, stats: AircraftStats, livery?: Livery) {
     this.scene = scene;
     this.maxHull = stats.maxHull;
     this.hull = stats.maxHull;
     this.sprayTex = createSoftParticleTexture('rgba(240,252,255,0.92)', 'rgba(182,235,248,0.46)');
     this.vortexTex = createSoftParticleTexture('rgba(248,252,255,0.58)', 'rgba(220,238,248,0.22)');
 
-    this.buildHeroExterior(loadout);
+    this.buildHeroExterior(loadout, livery?.id === 'stock' ? undefined : livery);
     this.buildDetailedFpvCockpit();
     this.buildWinchBeam(scene);
 
@@ -126,13 +127,13 @@ export class CatalinaAircraft {
     return geometry;
   }
 
-  private buildHeroExterior(loadout: LoadoutConfig): void {
-    const pbr = createCatalinaPBRMaps(loadout.airframe);
+  private buildHeroExterior(loadout: LoadoutConfig, paint?: Livery): void {
+    const pbr = createCatalinaPBRMaps(loadout.airframe, paint?.primary);
     const roundelTex = createRoundelTexture();
     const propBlurTex = createPropBlurTexture();
 
-    const accentColor =
-      loadout.airframe === 'gunship' ? 0xb53c2e : loadout.airframe === 'scout' ? 0xf2b705 : 0xe8a838;
+    const accentColor = paint?.accent ??
+      (loadout.airframe === 'gunship' ? 0xb53c2e : loadout.airframe === 'scout' ? 0xf2b705 : 0xe8a838);
 
     const hullMat = new THREE.MeshStandardMaterial({
       map: pbr.map,

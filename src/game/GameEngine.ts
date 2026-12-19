@@ -50,7 +50,9 @@ import {Arena,type ArenaState} from './Arena';
 import {Breakup} from './Breakup';
 import {CrashReplay} from './CrashReplay';
 import {prepareCockpit} from '../graphics/PrepareCockpit';
-import {recordFlight} from './PilotLog';
+import {readCareer,recordFlight} from './PilotLog';
+import {careerRank} from './Career';
+import {getLivery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
 import {interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
@@ -124,12 +126,27 @@ export class GameEngine {
   private logPilot?:string;
   private logScoreId?:string;
 
+  canFinishFreeFlight(){
+    return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
+      this.config.sortie==='free' && !this.config.breakwater && !this.arena &&
+      !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
+  }
+
+  finishFreeFlight(){
+    if(!this.canFinishFreeFlight())return false;
+    this.saveFlight(0,true);
+    if(!this.logged)return false;
+    this.running=false;
+    this.input.resetControls();
+    return true;
+  }
+
   private saveFlight(rescued:number,leaving=false){
     if(this.logged || !this.running || this.logSeconds<=0)return;
     const arena=this.arena, formation=this.formation, series=formation?.series, duel=formation?.duel;
     if(arena){
       if(!arena.state.winner && !leaving)return;
-    }else if(this.missionState==='playing' || formation?.recovery.seconds ||
+    }else if((this.missionState==='playing' && !leaving) || formation?.recovery.seconds ||
         (series && !series.complete && !duel?.interruption))return;
     const own=arena?.state.rows.find(row=>row.id===this.logPilot);
     if(arena && !own)return;
@@ -137,7 +154,7 @@ export class GameEngine {
     const duelKills=series ? (multiplayer.isHost?series.leadKills:series.rivalKills)
       : duel?.kills[multiplayer.isHost?'lead':'rival'];
     const result=arena ? (!arena.state.winner?'Departed':arena.state.winner===own?.team?'Victory':'Defeat')
-      : duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
+      : leaving?'Completed':duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
     recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
@@ -475,7 +492,7 @@ export class GameEngine {
       this.logDeaths=0;
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
     this.logged=false;
-    this.logPilot=multiplayer.playerId??undefined;
+    this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
     this.sound.init();
     this.clearCrash();
@@ -531,7 +548,10 @@ export class GameEngine {
     this.cameraRig.compact=false;
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
     if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
-    this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats);
+    // Keep competitive markings identical across pilots. Read local paint only at launch.
+    const livery = multiplayer.inRoom || config.arena || config.duel
+      ? undefined : getLivery(careerRank(readCareer()).xp);
+    this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats, livery);
     this.cameraRig.setMode(this.view);
     this.cameraRig.reset();
     this.syncAircraftCameraVisibility();
@@ -562,7 +582,7 @@ export class GameEngine {
       if(start!=='air') this.input.setFlaps(0.5);
       if(model!=='catalina'){
         this.aircraft.root.visible=false;
-        this.landPlane=model==='mitchell'?new Mitchell(this.scene):new LandPlane(this.scene,model);
+        this.landPlane=model==='mitchell'?new Mitchell(this.scene,true,livery):new LandPlane(this.scene,model,true,livery);
         this.cameraRig.eye=this.landPlane.eye;
         this.cameraRig.compact=model!=='mitchell';
       }
@@ -579,7 +599,7 @@ export class GameEngine {
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
         this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         this.aircraft.root.visible=false;
-        this.landPlane=config.model==='mitchell'?new Mitchell(this.scene):new LandPlane(this.scene,config.model);
+        this.landPlane=config.model==='mitchell'?new Mitchell(this.scene,true,livery):new LandPlane(this.scene,config.model,true,livery);
         this.cameraRig.eye=this.landPlane.eye;
         this.cameraRig.compact=config.model!=='mitchell';
       }

@@ -15,6 +15,20 @@ key = 'mayday.pilotLog.v1'
 rows = '#pilot-log-history > li'
 
 
+def check_career(page, flights, badges):
+    expect(page.locator('#pilot-log-stats dd').first).to_have_text(str(flights))
+    expect(page.locator('#pilot-log-awards .earned')).to_have_count(badges)
+    rank = page.locator('#pilot-log-rank')
+    expect(rank).to_have_text(re.compile(r'\S+'))
+    expect(page.locator('#pilot-log-xp')).to_contain_text('XP')
+    expect(page.locator('#pilot-log-next')).to_have_text(re.compile(r'\S+'))
+    progress = page.locator('#pilot-log-progress')
+    assert progress.evaluate('el => el.hasAttribute("value") && el.max === 1 && el.value >= 0 && el.value <= 1')
+    assert page.locator('#pilot-log-scroll').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    expect(page.locator('#pilot-log-close')).to_be_in_viewport()
+    return rank.text_content()
+
+
 def check_flight(page):
     page.goto(url)
     trigger = page.locator('#btn-pilot-log')
@@ -26,6 +40,8 @@ def check_flight(page):
     expect(close).to_be_focused()
     expect(page.locator('#pilot-log-empty')).to_be_visible()
     expect(page.locator(rows)).to_have_count(0)
+    assert check_career(page, 0, 0) == 'Cadet'
+    expect(page.locator('#pilot-log-xp')).to_have_text('0 XP')
     page.screenshot(path=shots / 'pilot-log-empty.jpg')
     page.keyboard.press('Escape')
     expect(dialog).to_have_count(0)
@@ -37,6 +53,20 @@ def check_flight(page):
     expect(dialog).to_have_count(0)
     expect(trigger).to_be_focused()
     print('Keyboard open, Escape, reopen and Close restored lobby focus')
+    crash_and_reopen(page, 1)
+    expect(page.locator(rows)).to_have_count(1)
+    check_career(page, 1, 1)
+    saved = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+    assert len(saved) == 1 and saved[0]['seconds'] > 0, saved
+    record = saved[0]
+    assert 'catalina' in record['aircraft'].lower(), record
+    expect(page.locator(rows)).to_contain_text(record['aircraft'], ignore_case=True)
+    page.screenshot(path=shots / 'pilot-log-flight.jpg')
+    print('Free Flight crash persisted exactly once through debrief, lobby and reload')
+    return record
+
+
+def crash_and_reopen(page, count):
     page.click('[data-sortie=free]')
     page.select_option('#pacific-plane', 'catalina')
     page.click('#btn-run')
@@ -50,19 +80,32 @@ def check_flight(page):
     expect(page.locator('#end-title')).to_be_visible()
     page.click('#btn-end-lobby')
     page.click('#btn-pilot-log')
-    expect(page.locator(rows)).to_have_count(1)
+    expect(page.locator(rows)).to_have_count(count)
     expect(page.locator('#pilot-log-empty')).to_be_hidden()
     page.reload()
     page.click('#btn-pilot-log')
-    expect(page.locator(rows)).to_have_count(1)
+
+
+def check_retention(page, record):
+    # Only the oldest flight qualifies for Ace, Wingman and Lifeline.
+    page.evaluate("""([key,record]) => localStorage.setItem(key, JSON.stringify(
+        Array.from({length: 100}, (_, i) => ({...record, seconds:1800, at:record.at-(i+1)*3600000,
+            kills:i===99?5:0, assists:i===99?1:0, rescued:i===99?1:0}))
+    ))""", [key, record])
+    page.reload()
+    page.click('#btn-pilot-log')
+    expect(page.locator(rows)).to_have_count(100)
+    assert check_career(page, 100, 4) == 'Air Marshal'
+    expect(page.locator('#pilot-log-next')).to_have_text('Highest rank')
+    expect(page.locator('#pilot-log-progress')).to_have_js_property('value', 1)
+    page.click('#pilot-log-close')
+    crash_and_reopen(page, 100)
+    expect(page.locator(rows)).to_have_count(100)
     saved = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
-    assert len(saved) == 1 and saved[0]['seconds'] > 0, saved
-    record = saved[0]
-    assert 'catalina' in record['aircraft'].lower(), record
-    expect(page.locator(rows)).to_contain_text(record['aircraft'], ignore_case=True)
-    page.screenshot(path=shots / 'pilot-log-flight.jpg')
-    print('Free Flight crash persisted exactly once through debrief, lobby and reload')
-    return record
+    assert len(saved) == 100 and not any(r['kills'] or r['rescued'] or r['assists'] for r in saved)
+    assert check_career(page, 101, 4) == 'Air Marshal'
+    page.screenshot(path=shots / 'pilot-log-career.jpg')
+    print('Lifetime totals and all badges survived eviction and reload after flight 101')
 
 
 def check_touch(page, record):
@@ -75,6 +118,7 @@ def check_touch(page, record):
     page.tap('#btn-pilot-log')
     scroll = page.locator('#pilot-log-scroll')
     expect(scroll).to_be_visible()
+    check_career(page, 24, 1)
     expect(page.locator(rows).first).to_be_visible()
     assert scroll.evaluate('el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1')
     page.screenshot(path=shots / 'pilot-log-phone.jpg')
@@ -96,6 +140,13 @@ def check_touch(page, record):
     page.tap('#pilot-log-close')
     expect(page.locator('#pilot-log')).to_be_hidden()
     print('Portrait logbook opened, scrolled by touch and closed')
+    page.set_viewport_size(dict(width=740, height=305))
+    page.tap('#btn-pilot-log')
+    check_career(page, 24, 1)
+    expect(page.locator('#pilot-log-rank')).to_be_in_viewport()
+    page.screenshot(path=shots / 'pilot-log-compact.jpg')
+    page.tap('#pilot-log-close')
+    expect(page.locator('#pilot-log')).to_be_hidden()
 
 
 with sync_playwright() as driver:
@@ -105,6 +156,7 @@ with sync_playwright() as driver:
         desktop = browser.new_page(viewport=dict(width=1024, height=720))
         desktop.on('pageerror', lambda error: errors.append(str(error)))
         record = check_flight(desktop)
+        check_retention(desktop, record)
         desktop.close()
         mobile = browser.new_page(viewport=dict(width=412, height=846), device_scale_factor=3.5,
                                   is_mobile=True, has_touch=True)

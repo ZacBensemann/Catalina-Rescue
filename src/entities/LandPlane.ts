@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FlightPanel } from './FlightPanel.ts';
+import type { Livery } from '../game/Livery';
 
 type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang';
 type XYZ = [number, number, number];
@@ -84,16 +85,28 @@ function mustangWing(){
   });
 }
 
-function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false){
-  c.fillStyle='#183956';
+// Colour the base coats before applying insignia, stencils and rivets.
+// Material tinting would also recolour those markings.
+function colours(livery:Livery){
+  const primary=new THREE.Color(livery.primary);
+  const accent=new THREE.Color(livery.accent);
+  return {primary:primary.getStyle(),accent:accent.getStyle(),
+    muted:primary.clone().lerp(accent,.24).getStyle(),
+    ink:.2126*primary.r+.7152*primary.g+.0722*primary.b>.2?'#18202b':'#faf1d7'};
+}
+type Coats=ReturnType<typeof colours>;
+
+function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false,coat?:Coats){
+  c.fillStyle=coat?.primary??'#183956';
   c.fillRect(0,0,1024,512);
-  c.fillStyle='#476987';
+  c.fillStyle=coat?.accent??'#476987';
   c.fillRect(0,isWing?128:0,1024,isWing?256:266);
-  c.fillStyle='#a1b5be';
+  c.fillStyle=coat?.muted??'#a1b5be';
   c.fillRect(0,isWing?149:40,1024,isWing?214:186);
   if(mustang){
     for(let x=0;x<1024;x+=64){
       c.fillStyle=['#d0d6da','#c0c9d1','#dbe0e3','#c8ced2'][x/64%4];
+      if(coat)c.fillStyle=x%128?coat.primary:coat.muted;
       c.fillRect(x,0,64,512);
     }
     if(!isWing){
@@ -102,7 +115,7 @@ function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false){
         c.fillStyle=(i+j)%2?'#edb729':'#171b22';c.fillRect(32*i,32*j,32,32);
       }
     }
-    c.fillStyle='#ac1f29'; c.fillRect(isWing?928:848,0,176,512);
+    c.fillStyle=coat?.accent??'#ac1f29'; c.fillRect(isWing?928:848,0,176,512);
     c.fillStyle='#151a21'; c.fillRect(isWing?391:742,0,40,512);
   }
   c.fillStyle='#faf1d7';
@@ -133,7 +146,8 @@ function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false){
     c.font='bold 78px Arial';c.textAlign='center';
     for(const x of [0,256]){
       c.save(); c.translate(673,x); c.scale(x?1:-1,x?1:-1);
-      if(mustang)c.fillStyle='#18202b';
+      if(coat)c.fillStyle=coat.ink;
+      else if(mustang)c.fillStyle='#18202b';
       c.fillText(mustang?'51':'27',0,27);
       c.restore();
     }
@@ -150,10 +164,10 @@ function zeroWing(){
   });
 }
 
-function zeroPaint(c:CanvasRenderingContext2D,isWing:boolean){
-  c.fillStyle='#17473e';
+function zeroPaint(c:CanvasRenderingContext2D,isWing:boolean,coat?:Coats){
+  c.fillStyle=coat?.primary??'#17473e';
   c.fillRect(0,0,1024,512);
-  c.fillStyle='#c2cabd';
+  c.fillStyle=coat?.accent??'#c2cabd';
   c.fillRect(0,isWing?128:13,1024,isWing?256:230);
   if(isWing){
     c.fillStyle='#efad28';
@@ -177,20 +191,20 @@ function zeroPaint(c:CanvasRenderingContext2D,isWing:boolean){
   }
 }
 
-function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false) {
+function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false,coat?:Coats) {
   const {texture,ctx:c} = canvasMap(1024,512);
-  c.fillStyle = cessna ? '#ede9dd' : '#68716a';
+  c.fillStyle = coat?.primary??(cessna ? '#ede9dd' : '#68716a');
   c.fillRect(0,0,1024,512);
-  if(zero) zeroPaint(c,isWing);
-  else if(corsair||mustang) navy(c,isWing,mustang);
+  if(zero) zeroPaint(c,isWing,coat);
+  else if(corsair||mustang) navy(c,isWing,mustang,coat);
   else if (!cessna) {
-    c.fillStyle = '#394b3e';
+    c.fillStyle = coat?.muted??'#394b3e';
     for (let i=0; i<6; i++) {
       c.beginPath();
       c.ellipse(i*222,218+(i%2)*110,95,355,0.3+Math.sin(i)*0.4,0,tau);
       c.fill();
     }
-    c.fillStyle = '#adbec0';
+    c.fillStyle = coat?.accent??'#adbec0';
     if (isWing) c.fillRect(0,128,1024,256);
     else c.fillRect(0,12,1024,230);
     if (isWing) {
@@ -206,7 +220,7 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
       }
     }
   } else {
-    c.fillStyle = '#173e62';
+    c.fillStyle = coat?.accent??'#173e62';
     if (isWing) c.fillRect(932,0,92,512);
     else for(const y of [248,496]) c.fillRect(0,y-8,1024,18);
     c.fillStyle = '#ca5630';
@@ -263,7 +277,7 @@ export class LandPlane {
   private readonly legs: {pivot: THREE.Group, side: number}[] = [];
   private previousValid = false;
 
-  constructor(scene: THREE.Scene, model:Model, detailed=true) {
+  constructor(scene: THREE.Scene, model:Model, detailed=true, livery?:Livery) {
     const m=this.mustang=model==='mustang';
     const zero=this.zero=model==='zero';
     const f=this.corsair=model==='corsair';
@@ -279,9 +293,11 @@ export class LandPlane {
       this.root.add(this.cockpitGroup);
     }
     this.prop.add(this.blades);
-    const skin = paint(c,false,f,zero,m), foil = paint(c,true,f,zero,m);
-    const color = finish(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d);
-    const accent = finish(m?0xb01a27:zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528);
+    const custom=detailed && livery?.id!=='stock'?livery:undefined;
+    const coat=custom && colours(custom);
+    const skin = paint(c,false,f,zero,m,coat), foil = paint(c,true,f,zero,m,coat);
+    const color = finish(custom?.primary??(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d));
+    const accent = finish(custom?.accent??(m?0xb01a27:zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528));
     const glass = new THREE.MeshPhysicalMaterial({color:0x86adbd,transparent:true,opacity:0.38,
       depthWrite:false,metalness:0.24,roughness:0.11,clearcoat:1,side:THREE.DoubleSide});
     const stations: Station[] = m ? [

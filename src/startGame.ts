@@ -44,7 +44,7 @@ export function startGame(crew: CrewLink) {
     onOpenLobby: () => {
       engine.setPaused(true);
       hud.hide();
-      lobby.show(engine.canReturnToMatch());
+      lobby.show(engine.canReturnToMatch(),engine.canFinishFreeFlight());
     },
     onToggleMute: () => engine.toggleMute(),
     onArenaRematch: () => {
@@ -93,7 +93,7 @@ export function startGame(crew: CrewLink) {
       } else {
         engine.setPaused(true);
         hud.hide();
-        lobby.show(true);
+        lobby.show(true,engine.canFinishFreeFlight());
       }
     },
   },settings.graphics);
@@ -182,6 +182,12 @@ export function startGame(crew: CrewLink) {
   lobby.show();
 
   document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
+  lobbyRoot.addEventListener('click',event=>{
+    if(!(event.target instanceof Element) || !event.target.closest('#btn-finish-flight'))return;
+    if(!engine.finishFreeFlight())return;
+    lobby.show(false);
+    lobbyRoot.querySelector<HTMLButtonElement>('#btn-pilot-log')?.focus();
+  });
   lobbyRoot.addEventListener('click',event=>{
     if(!(event.target instanceof Element) || !event.target.closest('.resume-note') || !engine.canReturnToMatch())return;
     lobby.hide();

@@ -92,11 +92,17 @@ export class FlightPanel {
       disc(c,72,'#0b0d0e');
       disc(c,70,metal);
       disc(c,65,'#030506');
-      const glass=c.createLinearGradient(0,-62,0,62);
-      glass.addColorStop(0,night?'#3a2016':'#304047');
-      glass.addColorStop(.45,night?'#1e1410':'#131a1e');
-      glass.addColorStop(1,'#080b0c');
+      const glass=c.createRadialGradient(-18,-26,0,0,0,62);
+      glass.addColorStop(0,night?'#382219':'#203239');
+      glass.addColorStop(.75,night?'#150f0c':'#0a1015');
+      glass.addColorStop(1,night?'#4e2613':'#24323a');
       disc(c,62,glass);
+      // Reflected lip of the bezel, baked once along with the graduations.
+      c.beginPath();
+      c.arc(0,0,63,1.12*Math.PI,1.68*Math.PI);
+      c.strokeStyle=night?'#bc733f':'#879991';
+      c.lineWidth=1.6;
+      c.stroke();
       for(const x of [-59,59])for(const y of [-59,59]){
         c.save();
         c.translate(x,y);
@@ -113,9 +119,9 @@ export class FlightPanel {
       for(let j=0;j<(circular?ticks:ticks+1);j++){
         c.save();
         c.rotate(rad*(circular?360*j/ticks:-135+270*j/ticks));
-        c.fillStyle=this.ink;
         const major=j%(compass?3:5)===0;
-        c.fillRect(major?-1.7:-.8,-60,major?3.4:1.6,major?10:5);
+        c.fillStyle=major?this.ink:night?'#be915e':'#b8bdb2';
+        c.fillRect(major?-2:-1,-60,major?4:2,major?10:5);
         if(compass && j%9===0){
           c.translate(0,-42);
           c.rotate(-rad*j*10);
@@ -123,7 +129,6 @@ export class FlightPanel {
         }
         c.restore();
       }
-      if(i!==1)text(c,dials[i],-15,15,this.ink);
       c.restore();
     }
   }
@@ -176,16 +181,27 @@ export class FlightPanel {
         c.rotate(angle*rad);
         c.fillStyle=this.needle;
         c.beginPath();
-        c.moveTo(-3.5,10);c.lineTo(-2,-47);c.lineTo(0,-57);c.lineTo(2,-47);c.lineTo(3.5,10);
+        c.moveTo(-3.5,8);c.lineTo(-2,-43);c.lineTo(-5,-43);c.lineTo(0,-61);
+        c.lineTo(5,-43);c.lineTo(2,-43);c.lineTo(3.5,8);
         c.fill();
         c.restore();
         disc(c,7,'#060708');
         disc(c,4,this.needle);
+        // Keep the unit plate above the moving shaft, even at due north.
+        const half=dials[i].length*5.5+2;
+        c.fillStyle=this.night?'#180f09':'#091014';
+        c.fillRect(-half,-32,half*2,23);
+        text(c,dials[i],-15,18,this.ink);
       }
-      const y=i===3?23:29;
-      c.fillStyle='#070b0e';
-      c.fillRect(-36,y-18,72,25);
-      text(c,value,y+2,value.length>4?20:23,i===5 && gearExtension>=.999?'#86ec9b':this.ink);
+      // A narrow window leaves the compass rose and pointer tip visible.
+      const size=value.length>4?22:value.length===4?25:28;
+      const half=Math.max(27,Math.min(36,value.length*size*.3+4));
+      const y=i===3?7:10;
+      c.fillStyle=this.night?'#70452a':'#475151';
+      c.fillRect(-half,y,half*2,29);
+      c.fillStyle='#030607';
+      c.fillRect(-half,y,half*2,27);
+      text(c,value,y+22,size,i===5 && gearExtension>=.999?'#86ec9b':this.ink);
       c.restore();
     }
     this.texture.needsUpdate=true;
