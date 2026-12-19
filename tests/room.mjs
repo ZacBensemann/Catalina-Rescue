@@ -5,6 +5,75 @@ import {createRelayServer} from '../server/relay.mjs';
 
 import {arenaEvent,tickArena} from '../server/arena.mjs';
 
+test('Bailout requires fresh altitude and damage, preserves assists and last attacker through rejoin, then resets',()=>{
+  let state;
+  const lead={id:'a',name:'Lead',sendRawText:s=>state=JSON.parse(s).data};
+  const wing={id:'b',name:'Wing',seat:'wingman',scoreId:'wing',ready:true,sendRawText(){}};
+  const ace={...wing,id:'c',name:'Ace',scoreId:'ace'};
+  const room={hostId:'a',players:new Map([['a',lead],['b',wing],['c',ace]])};
+  arenaEvent(room,lead,'arenaOpen',{map:'reach',teams:true},1000);
+  const {id,rows}=room.arena;
+  const send=(p,kind,t,data={})=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},t);
+  const pose=(p,t,y=100,z=0)=>send(p,'arenaPose',t,{pose:[0,y,z,0,0,0,1,0,0,0]});
+  pose(wing,3000);
+  send(wing,'arenaBail',3001);
+  assert.equal(rows.get('b').hp,100);
+  for(const [p,t] of [[lead,3000],[ace,3100]]){
+    pose(p,t,100,20);
+    send(p,'arenaShot',t,{shot:[0,100,20,0,0,-1]});
+    tickArena(room,t+100);
+  }
+  send(wing,'arenaBail',3600);
+  assert.equal(rows.get('b').hp,72);
+  room.players.delete('b');
+  room.players.delete('c');
+  tickArena(room,3620);
+  wing.id='d';ace.id='e';
+  room.players.set('d',wing);
+  room.players.set('e',ace);
+  tickArena(room,3640);
+  pose(wing,3700,99);
+  send(wing,'arenaBail',3701,{altitude:550});
+  assert.equal(rows.get('d').hp,72);
+  pose(wing,3800);
+  send(wing,'arenaBail',3800,{killer:'a'});
+  send(wing,'arenaBail',3801);
+  send(wing,'arenaCrash',3802);
+  tickArena(room,3803);
+  assert.match(state.feed,/Wing bailed out.*Ace/);
+  assert.equal(rows.get('e').kills,1);
+  assert.equal(rows.get('e').assists,0);
+  assert.equal(rows.get('a').assists,1);
+  assert.equal(rows.get('d').deaths,1);
+  assert.deepEqual(state.teams,{red:1,blue:0});
+  tickArena(room,8799);
+  const survivor=state.rows.find(r=>r.id==='d');
+  assert.ok(survivor.bailed && survivor.shotDown);
+  assert.equal(survivor.pose[1],100);
+  assert.equal(survivor.seconds,1);
+  tickArena(room,8800);
+  const next=state.rows.find(r=>r.id==='d');
+  assert.equal(next.bailed,undefined);
+  assert.equal(next.pose,null);
+  assert.equal(next.hp,100);
+  assert.notEqual(next.life,survivor.life);
+});
+
+test('An AI hit earns one free-for-all kill if its target bails',()=>{
+  const lead={id:'a',name:'Lead',sendRawText(){}};
+  const room={hostId:'a',players:new Map([['a',lead]])};
+  arenaEvent(room,lead,'arenaOpen',{map:'reach',enemies:1},1000);
+  const {id,rows,bots,bullets}=room.arena;
+  const life=rows.get('a').life;
+  arenaEvent(room,lead,'arenaPose',{id,life,pose:[0,550,0,0,0,0,1,0,0,0]},3100);
+  bullets.push({x:0,y:550,z:20,u:0,v:0,w:-1,owner:bots[0].id,start:3100,at:3100});
+  tickArena(room,3200);
+  arenaEvent(room,lead,'arenaBail',{id,life},3201);
+  arenaEvent(room,lead,'arenaBail',{id,life},3202);
+  assert.equal(rows.get('a').deaths,1);
+  assert.equal(bots[0].kills,1);
+});
+
 test('Water repair needs eight continuous seconds of idle, slow, unopposed contact per life',()=>{
   let state;
   const lead={id:'a',name:'Lead',sendRawText:s=>state=JSON.parse(s).data};
@@ -53,6 +122,7 @@ test('Water repair needs eight continuous seconds of idle, slow, unopposed conta
   assert.equal(state.rows[1].hp,100);
   assert.equal(pilot.surfaces,undefined);
   assert.equal(pilot.hits,undefined);
+  assert.equal(pilot.lastHitBy,undefined);
   assert.equal(pilot.life,life);
   assert.equal(pilot.shield,shield);
   assert.deepEqual(state.teams,{red:0,blue:0});

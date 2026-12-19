@@ -581,7 +581,15 @@ export class GameEngine {
     this.announceFlight();
   }
 
+  public setBailHeld(held:boolean){
+    if(this.arena)this.arena.pointerBail=held && !this.paused;
+  }
+
   public setPaused(p: boolean): void {
+    if(p && this.arena){
+      this.arena.pointerBail=false;
+      this.arena.holdBail(0,false,'');
+    }
     this.paused = p;
     this.announceFlight();
     if(p)this.touch?.reset();
@@ -755,7 +763,10 @@ export class GameEngine {
       }
       const state=this.arena.update(dt,this.flight,this.entities);
       if(!state)return;
-      this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,this.weatherSystem.getState().seaState);
+      const sea=this.weatherSystem.getState().seaState;
+      this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,sea);
+      this.arena.updateChutes(dt,this.world,this.simTime,sea,this.camera);
+      this.arena.holdBail(dt,this.input.bailHeld(),this.input.bailKeyLabel());
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
         this.cameraRig.reset();
@@ -772,8 +783,10 @@ export class GameEngine {
       this.aircraft.hull=hull;
       if(hull<=0){
         if(this.aircraft.root.visible){
-          this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);
-          this.sound.playExplosion(true);
+          if(!state.bailed){
+            this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);
+            this.sound.playExplosion(true);
+          }
           this.aircraft.root.visible=false;
         }
         this.simTime+=dt;

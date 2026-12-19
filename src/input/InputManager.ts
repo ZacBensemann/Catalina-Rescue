@@ -9,6 +9,7 @@ import {
 import {
   CONTROL_BINDINGS_EVENT,
   deviceKeyForGamepad,
+  formatKeyCode,
   getEffectiveKey,
   loadControlBindings,
   type AxisAction,
@@ -646,6 +647,14 @@ export class InputManager {
 
   public dropBombPressed():boolean {
     return this.keys.has(this.keyCode('dropBomb')) || this.isCustomButtonPressed('dropBomb');
+  }
+
+  public bailHeld():boolean {
+    return this.keys.has(this.keyCode('bail')) || this.isCustomButtonPressed('bail');
+  }
+
+  public bailKeyLabel():string {
+    return formatKeyCode(this.keyCode('bail'));
   }
 
   // Reserve modifiers so that pressing the first button never toggles its

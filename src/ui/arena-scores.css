@@ -28,6 +28,26 @@ html[data-map-side=right] #arena-panel {
 #arena-team-score [data-team=red], #arena-scores [data-team=red] td:last-child { color: #ffb4ad }
 #arena-team-score [data-team=blue], #arena-scores [data-team=blue] td:last-child { color: #99ddff }
 #arena-scores [data-team] td:last-child { font-size: .9em; font-weight: 700 }
+/* A downed aircraft's last heading and instruments no longer match the camera. */
+.arena-respawning :is(#hud-reticle,.hud-bottom-left,.hud-compass-wrap) { display:none!important }
+#arena-bail:not([hidden]) {
+  display:block;
+  width:100%;
+  min-height:42px;
+  padding:6px 10px;
+  border:0;
+  border-top:1px solid #fe95624d;
+  background:linear-gradient(90deg,#a03820 var(--hold,0%),#491e19 var(--hold,0%));
+  color:#ffe6d4;
+  font:700 11px system-ui;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
 #arena-toggle {
   width: 100%;
   padding: 8px 11px;

@@ -41,6 +41,7 @@ export function startGame(crew: CrewLink) {
 
   const hud = new HudUI(hudRoot, {
     onDropBomb: () => engine.dropBomb(),
+    onBailHeld: held => engine.setBailHeld(held),
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onOpenLobby: () => {

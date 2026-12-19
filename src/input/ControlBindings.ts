@@ -19,6 +19,7 @@ export type AxisAction =
 
 export type ButtonAction = KeyboardFlightAction
   | 'dropBomb'
+  | 'bail'
   | 'engine'
   | 'parking'
   | 'destination'
@@ -81,6 +82,7 @@ export interface ControlBindingsState {
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
   dropBomb: 'KeyZ',
+  bail: 'KeyC',
   engine: 'KeyK',
   parking: 'KeyP',
   destination: 'KeyT',
@@ -207,6 +209,7 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'throttleUp', label: 'Throttle Up', description: 'Increase power', supportsButton: true },
   { action: 'throttleDown', label: 'Throttle Down', description: 'Decrease power', supportsButton: true },
   { action: 'dropBomb', label: 'Drop bomb', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'bail', label: 'Bail out (hold)', description: 'Escape a damaged arena aircraft above 100 m', supportsButton: true },
   { action: 'engine', label: 'Engine start / stop', description: 'Tasman', supportsButton: true },
   { action: 'parking', label: 'Parking brake', description: 'Tasman', supportsButton: true },
   { action: 'destination', label: 'Next destination', description: 'Tasman', supportsButton: true },

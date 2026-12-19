@@ -1,6 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene, Vector3, Quaternion, PerspectiveCamera} from 'three';
+import {Bailout} from '../src/game/Bailout.ts';
+
+test('Bailout opens, decelerates and tracks a pilot at 20 and 60 FPS, then releases its assets',()=>{
+  const world={getIslandCollisionHeight:()=>-10,getWaveHeight:()=>1};
+  const results=[];
+  for(const fps of [20,60]){
+    const scene=new Scene(),camera=new PerspectiveCamera(58,1.6,.1,2000);
+    const rig=new Bailout(scene,[0,100,0,0,0,0,1,0,-25,-80]);
+    const canopy=rig.root.children[1];
+    assert.ok(canopy.scale.x<.1);
+    let prev;
+    for(let frame=1;frame<=fps*5;frame++){
+      if(frame===4*fps)prev=rig.root.position.clone();
+      rig.update(1/fps,world,frame/fps,1,camera);
+    }
+    assert.equal(canopy.scale.x,1);
+    assert.ok(Math.abs(prev.y-rig.root.position.y-5.2)<.6);
+    assert.ok(rig.root.position.y>2 && rig.root.position.z<0);
+    assert.ok(Math.abs(rig.root.position.clone().project(camera).y)<1);
+    results.push(rig.root.position.clone());
+    rig.root.position.y=0;
+    rig.update(1/fps,world,6,1);
+    assert.equal(rig.root.position.y,2.1);
+    let disposed=0;
+    for(const child of rig.root.children){
+      for(const asset of [child.geometry,child.material])asset.addEventListener('dispose',()=>disposed++);
+    }
+    rig.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(disposed,6);
+  }
+  assert.ok(results[0].distanceTo(results[1])<.2);
+});
 import {CameraRig} from '../src/graphics/CameraRig.ts';
 import {WeatherSystem} from '../src/physics/WeatherSystem.ts';
 import {strip,runwayPosition} from '../src/world/Tasman.ts';

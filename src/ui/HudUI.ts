@@ -46,6 +46,7 @@ export class HudUI {
     container: HTMLElement,
     callbacks: {
       onDropBomb: () => void;
+      onBailHeld: (held:boolean) => void;
       onToggleGear: () => void;
       onToggleCam: () => void;
       onOpenLobby: () => void;
@@ -60,6 +61,17 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    const bail=this.container.querySelector<HTMLButtonElement>('#arena-bail')!;
+    bail.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();
+      e.stopPropagation();
+      bail.setPointerCapture(e.pointerId);
+      callbacks.onBailHeld(true);
+    };
+    bail.onlostpointercapture=bail.onpointercancel=bail.onpointerup=()=>callbacks.onBailHeld(false);
+    bail.oncontextmenu=e=>e.preventDefault();
+    window.addEventListener('blur',()=>callbacks.onBailHeld(false));
     this.container.querySelector('#arena-rematch')?.addEventListener('click', () => {
       if (!net.isHost || !this.lastArena?.winner) return;
       // The roster may promote a host before the next arena snapshot removes the old one.
@@ -99,6 +111,7 @@ export class HudUI {
           <span id="arena-goal" hidden></span>
         </div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
+        <button id="arena-bail" hidden title="Hold for one second to abandon the aircraft. This counts as a loss.">Hold to bail out</button>
         <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
           <table id="arena-scores" aria-label="Free-for-all standings">
             <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th><th hidden aria-label="Assists" title="Assists">A</th><th hidden>Team</th></tr></thead>
@@ -439,6 +452,15 @@ export class HudUI {
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+    }
+    this.container.classList.toggle('arena-respawning',!!snap.arena?.seconds);
+    const bail=q('#arena-bail');
+    bail.hidden=!snap.arena?.canBail;
+    if(snap.arena?.canBail){
+      const {bailKey,bailProgress}=snap.arena;
+      const label='Hold to bail out'+(bailKey && bailKey!=='Unbound'?' · '+bailKey:'');
+      if(bail.textContent!==label)bail.textContent=label;
+      bail.style.setProperty('--hold',Math.round(bailProgress*100)+'%');
     }
     this.updateArena(snap.arena);
     if(snap.arena){

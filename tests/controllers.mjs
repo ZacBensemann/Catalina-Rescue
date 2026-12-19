@@ -465,6 +465,40 @@ test('Custom axis, keyboard key, and controller button remaps override defaults 
   resetControlBindings();
 });
 
+test('Bailout tracks keyboard holds, conflicts, focus loss and both buttons of an Xbox chord',()=>{
+  resetControlBindings();
+  const input=new InputManager({});
+  const xbox=makePad({id:'Xbox Wireless Controller',mapping:'standard',axes:[0,0,0,0]});
+  mockPads=[xbox];
+  const down=code=>[...windowListeners.get('keydown')].at(-1)({code,target:null,preventDefault(){}});
+  const up=code=>[...windowListeners.get('keyup')].at(-1)({code});
+  assert.equal(input.bailKeyLabel(),'C');
+  down('KeyC');
+  assert.equal(input.bailHeld(),true);
+  [...windowListeners.get('blur')].at(-1)();
+  assert.equal(input.bailHeld(),false);
+  input.setBindings({version:1,keys:{camera:'KeyC'},axes:{},buttons:{}});
+  assert.equal(input.bailKeyLabel(),'Unbound');
+  down('KeyC');
+  assert.equal(input.bailHeld(),false);
+  up('KeyC');
+  input.setBindings({version:1,keys:{bail:'Digit6'},axes:{},buttons:{
+    bail:{deviceKey:deviceKeyForGamepad(xbox),deviceName:'Xbox',buttonIndex:3,modifier:4}
+  }});
+  assert.equal(input.bailKeyLabel(),'6');
+  down('Digit6');
+  assert.equal(input.bailHeld(),true);
+  up('Digit6');
+  setBtn(xbox,3,true);
+  assert.equal(input.bailHeld(),false);
+  setBtn(xbox,4,true);
+  assert.equal(input.bailHeld(),true);
+  setBtn(xbox,3,false);
+  assert.equal(input.bailHeld(),false);
+  input.dispose();
+  resetControlBindings();
+});
+
 test('Xbox throttle and combo bindings suppress conflicting defaults and work after release', () => {
   let cameras=0;
   const input=new InputManager({onToggleCamera:()=>cameras++});

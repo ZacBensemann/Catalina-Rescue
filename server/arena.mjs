@@ -79,6 +79,11 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     r.pose=data.pose;r.at=now;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
+  if(kind==='arenaBail' && !r.bot && r.hp<100 && now>=r.shield &&
+    r.pose && now-r.at<600 && r.pose[1]>=100){
+    r.bailed=true;
+    down(a,r,scorer(a,r.lastHitBy),now);
+  }
   if(kind==='arenaShot')shoot(room,r,data.shot,now);
   return true;
 }
@@ -98,7 +103,7 @@ function updateRepair(r,now){
   }
   if(r.at-r.repairStart<8000)return;
   r.hp=100;
-  r.hits=r.surfaces=r.repairStart=undefined;
+  r.hits=r.lastHitBy=r.surfaces=r.repairStart=undefined;
   r.repairedUntil=now+2000;
 }
 
@@ -126,6 +131,14 @@ function freeSlot(rows){
   return slot;
 }
 
+// A pilot's score survives a socket change, and displaced bots keep theirs
+// in the roster even while no slot is available.
+function scorer(a,id){
+  if(id===undefined)return;
+  return a.returns.get(id) ?? a.bots.find(b=>b.id===id) ??
+    [...a.rows.values()].find(p=>p.scoreId===id);
+}
+
 function down(a,r,killer,now){
   interruptRepair(r);
   r.shotDown=killer?true:undefined;
@@ -133,20 +146,18 @@ function down(a,r,killer,now){
   if(killer){
     killer.kills++;
     if(a.teams){
-      // Credit each helper once. Score IDs survive a lost connection while
-      // aircraft and WebSocket IDs change. A displaced bot stays in its roster.
       for(const [id,at] of r.hits??[]){
         if(now-at>10000 || id===(killer.scoreId??killer.id))continue;
-        const helper=a.returns.get(id) ?? a.bots.find(b=>b.id===id) ??
-          [...a.rows.values()].find(p=>p.scoreId===id);
+        const helper=scorer(a,id);
         if(helper?.team===killer.team)helper.assists++;
       }
       a.teams[killer.team]++;
       if(a.killLimit && a.teams[killer.team]>=a.killLimit)a.winner=killer.team;
     }
   }
-  r.hits=undefined;
-  a.feed=killer?killer.name+' downed '+r.name:r.name+' crashed';
+  r.hits=r.lastHitBy=undefined;
+  a.feed=r.bailed?r.name+' bailed out'+(killer?' · Kill for '+killer.name:'')
+    :killer?killer.name+' downed '+r.name:r.name+' crashed';
   a.until=now+4500;
 }
 
@@ -172,8 +183,10 @@ export function tickArena(room,now=Date.now()){
     // Release the slot but don't let a seat change repair the hull, renew
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
-    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces};
-    if(a.winner)Object.assign(record,{life:row.life,pose:row.pose,at:row.at});
+    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,
+      name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits};
+    if(a.winner || row.bailed)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
+      bailed:row.bailed,shotDown:row.shotDown});
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
@@ -216,7 +229,7 @@ export function tickArena(room,now=Date.now()){
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,shotDown:r.shotDown,
-    pose:a.time-r.at<1000 && r.pose?r.pose.map(packPose):null,
+    bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,
@@ -271,7 +284,7 @@ function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
-      r.surfaces=undefined;
+      r.surfaces=r.lastHitBy=r.bailed=undefined;
     }
   }
   const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
@@ -303,11 +316,12 @@ function simulate(room,a,activeBots,now){
         r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
       }
       interruptRepair(r);
+      r.lastHitBy=shooter.scoreId??shooter.id;
       r.hp-=14;
       if(r.hp<=0)down(a,r,shooter,now);
       else if(a.teams){
         r.hits??=new Map();
-        r.hits.set(shooter.scoreId??shooter.id,now);
+        r.hits.set(r.lastHitBy,now);
       }
       return false;
     }
