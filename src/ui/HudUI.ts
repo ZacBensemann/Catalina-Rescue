@@ -485,6 +485,8 @@ export class HudUI {
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
       if(a.zone) pill='HOLD THE SKY  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
+      if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
+      else if(a.collisions && !a.seconds)pill+='  /  CONTACT ON';
     }
     else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)pill='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
@@ -507,7 +509,7 @@ export class HudUI {
         cue+='  /  '+course+'° · '+distance;
       }
       if(guide.textContent!==cue)guide.textContent=cue;
-    }else if (snap.sortie) {
+    }else if (snap.sortie && !snap.arena) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
@@ -523,10 +525,12 @@ export class HudUI {
       bail.style.setProperty('--hold',Math.round(bailProgress*100)+'%');
     }
     this.updateArena(snap.arena);
+    const guide=q('#run-guide');
+    guide.classList.toggle('collision-warning',!!snap.arena?.traffic);
     if(snap.arena){
       const a=snap.arena;
-      q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
-        : a.repair?a.repair
+      const cue=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+        : a.traffic || (a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
         : a.fire?.mask ? fireGuide(a.fire)
         : a.engineWarning ? a.engineWarning+(snap.altitudeMeters<80?'  /  WATER REPAIR':
@@ -535,7 +539,8 @@ export class HudUI {
         : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
         : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
-        : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';
+        : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS');
+      if(guide.textContent!==cue)guide.textContent=cue;
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;

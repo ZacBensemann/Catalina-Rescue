@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
 import {ignite,advanceFire} from './fire.mjs';
+import {contactPairs} from './contacts.mjs';
 const capacity=16;
 const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
 const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
@@ -64,7 +65,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const teams=data.teams===true;
       const control=teams && data.control===true;
       const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      openArena(room,client,{map:data.map,teams,killLimit,control,
+      openArena(room,client,{map:data.map,teams,killLimit,control,collisions:data.collisions===true,
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
@@ -159,7 +160,7 @@ function wreckSnapshot(a,now){
 
 function down(a,r,killer,now){
   interruptRepair(r);
-  r.shotDown=killer?true:undefined;
+  r.shotDown=killer || r.collision?true:undefined;
   if(r.pose){
     // Match SurfaceDamage.fracture and ArenaWrecks' fallback for hull hits.
     const [left,right,tail]=r.surfaces??[0,0,0];
@@ -212,8 +213,8 @@ export function tickArena(room,now=Date.now()){
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
     const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
-    if(a.winner || row.bailed)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
-      bailed:row.bailed,shotDown:row.shotDown});
+    if(a.winner || row.bailed || row.collision)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
+      bailed:row.bailed,shotDown:row.shotDown,collision:row.collision});
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
@@ -257,11 +258,11 @@ export function tickArena(room,now=Date.now()){
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
-    bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
+    collision:r.collision,bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,
-    zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
+    collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
@@ -314,11 +315,21 @@ function sectionHit(p,b,length,x,y,z,distanceSq){
   return first<=length || distanceSq<=110.25?3:-1;
 }
 
+function collisionLoss(a,r,part,now){
+  r.collision=true;
+  if(part<3){
+    // Resolve ties with a previously destroyed surface in favour of impact.
+    r.surfaces??=[0,0,0];
+    for(let i=0;i<3;i++)r.surfaces[i]=i===part?100:Math.min(99,r.surfaces[i]);
+  }
+  down(a,r,null,now);
+}
+
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
-      r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=undefined;
+      r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=undefined;
       r.throttle=1;
     }
   }
@@ -376,6 +387,15 @@ function simulate(room,a,activeBots,now){
     b.x+=b.u*length;b.y+=b.v*length;b.z+=b.w*length;
     return true;
   });
+  // Resolve the earliest pair first. Never award points for deliberate ramming.
+  if(!a.winner && a.settings.collisions){
+    for(const [first,second,p,q] of contactPairs(a.rows.values(),now)){
+      if(!first.hp || !second.hp)continue;
+      collisionLoss(a,first,p,now);
+      collisionLoss(a,second,q,now);
+      a.feed=first.name+' and '+second.name+' collided';
+    }
+  }
   // Finish projectile damage first so a direct kill cannot score again from fire.
   for(const r of a.rows.values()){
     if(a.winner)break;

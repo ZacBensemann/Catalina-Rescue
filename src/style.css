@@ -1169,6 +1169,10 @@ select {
 .sortie .crew-card{display:none!important}
 .sortie #run-guide{display:block!important;position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#071c28db;color:#ffcc83;font:bold 12px system-ui;padding:10px 16px;letter-spacing:1px}
 /* Keep the instruments and yoke clear in the pilot seat. */
+.sortie #run-guide.collision-warning {
+  background:#861f13ed;color:#fff7d9;border:1px solid #ffb967;
+  box-shadow:0 0 18px #ec491552;text-align:center;
+}
 .fpv-mode #run-guide {
   top: 16px;
   left: 16px;

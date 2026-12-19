@@ -16,5 +16,6 @@
 !server/arena.mjs
 !server/control.mjs
 !server/fire.mjs
+!server/contacts.mjs
 !server/bots.mjs
 !server/voice.mjs

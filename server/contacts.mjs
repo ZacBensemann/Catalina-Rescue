@@ -1,0 +1,103 @@
+// Body-space spheres in metres. The thinner leading edges use a tighter
+// spacing than the keel so a grazing wing strike stays on the struck side.
+const spheres=[];
+for(let z=-8;z<=6;z+=2)spheres.push([0,0,z,1.9,3]);
+for(let side of [-1,1]){
+  for(let i=0;i<7;i++)spheres.push([side*(2.5+1.8*i),3.2,-1.3,1.2,side<0?0:1]);
+  spheres.push([side*3.9,3.24,-3.15,1.15,side<0?0:1]);
+}
+for(let x=-4;x<=4;x+=2)spheres.push([x,2.5,8,1.2,2]);
+spheres.push([0,4.7,8,1.3,2]);
+
+function project(out,p){
+  const x=p[3],y=p[4],z=p[5],w=p[6];
+  const norm=x*x+y*y+z*z+w*w;
+  const s=norm>1e-10?2/norm:0;
+  for(let i=0;i<spheres.length;i++){
+    const b=spheres[i],u=b[0],v=b[1],t=b[2];
+    const a=(y*t-z*v)*s,c=(z*u-x*t)*s,d=(x*v-y*u)*s;
+    out[3*i]=p[0]+u+w*a+y*d-z*c;
+    out[3*i+1]=p[1]+v+w*c+z*a-x*d;
+    out[3*i+2]=p[2]+t+w*d+x*c-y*a;
+  }
+}
+
+// Earliest intersection of a moving centre with a stationary sphere in
+// relative space. Sweep both endpoints so a bank also moves the wing tips.
+function entry(x,y,z,u,v,w,r){
+  const c=x*x+y*y+z*z-r*r;
+  if(c<=0)return 0;
+  const b=x*u+y*v+z*w;
+  if(b>=0)return Infinity;
+  const a=u*u+v*v+w*w,disc=b*b-a*c;
+  if(disc<0)return Infinity;
+  return (-b-Math.sqrt(disc))/a;
+}
+
+const history=new WeakMap();
+function sample(row,now){
+  const pose=row.pose;
+  if(!row.hp || row.bailed || !pose || row.shield>now || now-row.at>500){
+    history.delete(row);
+    return;
+  }
+  let h=history.get(row);
+  if(!h){
+    h={p:new Float64Array(10),old:new Float64Array(10),
+      points:new Float64Array(3*spheres.length),start:new Float64Array(3*spheres.length)};
+    history.set(row,h);
+  }
+  const elapsed=row.at-h.at;
+  const track=h.life===row.life && elapsed>=0 && elapsed<=250 && now-h.time<=250 &&
+    Math.hypot(pose[0]-h.p[0],pose[1]-h.p[1],pose[2]-h.p[2])<=4+.24*elapsed;
+  h.old.set(track?h.p:pose);
+  h.p.set(pose);
+  h.life=row.life;h.at=row.at;h.time=now;
+  h.taxi=pose[1]<=7 && Math.hypot(pose[7],pose[8],pose[9])<10;
+  h.ready=false;
+  return h;
+}
+
+function prepare(h){
+  if(h.ready)return;
+  project(h.start,h.old);
+  project(h.points,h.p);
+  h.ready=true;
+}
+
+function testPair(a,b){
+  const x=a.old[0]-b.old[0],y=a.old[1]-b.old[1],z=a.old[2]-b.old[2];
+  if(entry(x,y,z,a.p[0]-b.p[0]-x,a.p[1]-b.p[1]-y,a.p[2]-b.p[2]-z,30)>1)return;
+  prepare(a);prepare(b);
+  let first=Infinity,left,right;
+  for(let i=0;i<spheres.length;i++){
+    for(let j=0;j<spheres.length;j++){
+      const m=i*3,n=j*3;
+      const dx=a.start[m]-b.start[n],dy=a.start[m+1]-b.start[n+1],dz=a.start[m+2]-b.start[n+2];
+      const t=entry(dx,dy,dz,a.points[m]-b.points[n]-dx,a.points[m+1]-b.points[n+1]-dy,
+        a.points[m+2]-b.points[n+2]-dz,spheres[i][3]+spheres[j][3]);
+      if(t<=1 && t<first){
+        first=t;left=spheres[i][4];right=spheres[j][4];
+        if(t===0)return {first,left,right};
+      }
+    }
+  }
+  if(first<=1)return {first,left,right};
+}
+
+export function contactPairs(rows,now){
+  const pilots=[],hits=[];
+  for(const row of rows){
+    const b=sample(row,now);
+    if(!b)continue;
+    for(const other of pilots){
+      if(row.team && row.team===other.team)continue;
+      const a=history.get(other);
+      if(a.taxi && b.taxi)continue;
+      const hit=testPair(a,b);
+      if(hit)hits.push({time:hit.first,pair:[other,row,hit.left,hit.right]});
+    }
+    pilots.push(row);
+  }
+  return hits.sort((a,b)=>a.time-b.time).map(h=>h.pair);
+}
