@@ -1,3 +1,4 @@
+import {kitLabel,wingKit} from '../game/WingKits';
 import {pacificMaps} from '../world/PacificMaps';
 import {FlightScores} from '../game/FlightScores';
 import {dogfightTitle,renderStandings} from './FlightResults';
@@ -6,7 +7,7 @@ import './crew-link.css';
 import { landmarks } from '../world/landmarks';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
-import type { HudSnapshot } from '../types';
+import { computeAircraftStats, type HudSnapshot } from '../types';
 
 type Station = 'gunner' | 'ops' | 'wingman';
 
@@ -17,6 +18,8 @@ export class CrewLink {
   private nextUpdate = 0;
   private received = 0;
   private voteLeader='';
+  private leadKit='';
+  private wingMode='none';
   private mapSelectable=false;
   private code = '';
   private savedSeat?: {role:Station,pilot?:string,view:string};
@@ -97,6 +100,14 @@ export class CrewLink {
         <div id="link-remote">
           <div id="link-role-guide"></div>
           <button id="link-ready">Ready up</button>
+          <label id="link-kit" hidden>Wingman loadout
+            <select id="link-wing-kit">
+              <option value="standard">PBY Rescue · Balanced</option>
+              <option value="gunship">PBY Gunship · Heavy armor</option>
+              <option value="scout">XP-44 Scout · Supercharged</option>
+            </select>
+            <small id="link-kit-note"></small>
+          </label>
           <div id="link-tools" hidden>
             <button id="link-focus">Expand view</button>
             <button id="link-screen" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
@@ -167,6 +178,9 @@ export class CrewLink {
       this.release();
       const {openControlRemapper}=await import('./ControlRemapper');
       if(this.panel.open)openControlRemapper();
+    };
+    this.field<HTMLSelectElement>('#link-wing-kit').onchange=e=>{
+      net.setWingKit((e.target as HTMLSelectElement).value);
     };
     this.field('#link-maps').onclick=event=>{
       const button=(event.target as Element).closest<HTMLButtonElement>('button[data-vote]');
@@ -493,7 +507,29 @@ export class CrewLink {
     this.field('#link-vote-status').textContent=result+'. '+hint;
   }
 
-  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown}){
+  private showKits(){
+    const me=net.players.find(p=>p.id===net.playerId);
+    const selectable=this.wingMode==='choice';
+    this.field('#link-kit').hidden=me?.seat!=='wingman' || !selectable;
+    const picker=this.field<HTMLSelectElement>('#link-wing-kit');
+    picker.value=me?.wingKit || 'standard';
+    const stats=computeAircraftStats(wingKit(picker.value));
+    this.field('#link-kit-note').textContent=stats.maxHull+' hull · '+(picker.value==='gunship'?'Heavier armored frame'
+      :picker.value==='scout'?'Lighter frame and more thrust':'Standard engines and fast winch');
+    this.field('#link-names').querySelectorAll<HTMLElement>('[data-kit]').forEach(line=>{
+      const pilot=net.players.find(p=>p.id===line.dataset.kit);
+      const text=!this.leadKit || !pilot?'':pilot.host?this.leadKit
+        :selectable?kitLabel(wingKit(pilot.wingKit))
+        :this.wingMode==='none'?'Choose Free Flight or Dogfight':this.leadKit;
+      line.hidden=!text;
+      if(line.textContent!==text)line.textContent=text;
+    });
+  }
+
+  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown}){
+    this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
+    this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
+    this.showKits();
     const plan=this.field('#link-plan');
     plan.hidden=typeof data.brief!=='string'||!data.brief;
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,160);
@@ -688,11 +724,14 @@ export class CrewLink {
       job.textContent=player.host?'Host pilot':role+(pilot?' / '+pilot.name:'');
       const state=document.createElement('span');
       state.textContent=player.ready?'Ready':'Waiting';
-      row.append(title,job,state);
+      const kit=document.createElement('div');
+      kit.dataset.kit=player.host || player.seat==='wingman'?player.id:player.aircraftId || '';
+      row.append(title,job,state,kit);
       row.classList.toggle('is-ready',player.ready);
       row.classList.toggle('is-me',player.id===net.playerId);
       return row;
     }));
+    this.showKits();
     const wings=room.players.filter(p=>p.seat==='wingman');
     const count=wings.length;
     const picker=this.field<HTMLSelectElement>('#link-aircraft');

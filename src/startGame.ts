@@ -11,6 +11,8 @@ import { FlightSettings } from './ui/FlightSettings';
 
 import {readPacificMap} from './world/PacificMaps';
 
+import {wingKit} from './game/WingKits';
+
 export function startGame(crew: CrewLink) {
   const defaultConfig: MissionConfig = {
     seats: {
@@ -18,12 +20,7 @@ export function startGame(crew: CrewLink) {
       gunner: { role: 'gunner', control: 'keyboard', gamepadIndex: -1, label: 'MOUSE' },
       ops: { role: 'ops', control: 'ai', gamepadIndex: -1, label: 'AI' },
     },
-    loadout: {
-      airframe: 'rescue',
-      turret: 'fifty_cal',
-      engines: 'standard',
-      opsGear: 'fast_winch',
-    },
+    loadout: wingKit(),
     enemyFighters: 3,
     enemyGunboats: 1,
     rescueCount: 2,
@@ -166,6 +163,9 @@ export function startGame(crew: CrewLink) {
     if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
     cfg.model=!cfg.duel && world.extra?.spitfire===true?'spitfire':'catalina';
+    if(!cfg.duel && cfg.model==='catalina'){
+      cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);
+    }
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
     cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;

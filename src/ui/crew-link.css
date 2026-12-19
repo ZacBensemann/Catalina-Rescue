@@ -224,6 +224,10 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #crew-link #link-latency:empty{display:none}
 #crew-link #link-latency{margin:5px 0;font-size:11px}
 #link-names>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;padding:8px;font-size:13px}
+#link-names [data-kit]{grid-column:1/-1;font-size:11px;line-height:1.35;color:#b6d7e8;margin-top:-4px}
+#crew-link #link-kit:not([hidden]){display:block;background:#0d2c3a;border:1px solid #43637b;border-radius:7px;padding:10px;margin:8px 0;color:#ffcf85}
+#crew-link #link-wing-kit{width:100%;max-width:100%;margin-top:5px}
+#crew-link #link-kit-note{margin-top:5px;color:#c2e5f5}
 #link-names>div>span:first-of-type{text-transform:capitalize;color:#adc9da}
 #link-names>div>span:last-child{color:#ffd494}
 #link-names>.is-ready>span:last-child{color:#75efc6}
@@ -251,7 +255,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link:not(.viewing) #link-names>div{padding:6px;font-size:12px}
   #crew-link:not(.viewing) .link-band{margin:4px 0}
   #crew-link:not(.viewing) #link-profile button{padding-inline:6px}
-  #crew-link:not(.viewing) #link-names{max-height:clamp(88px,18dvh,140px);overflow-y:auto}
+  #crew-link:not(.viewing) #link-names{max-height:clamp(112px,18dvh,140px);overflow-y:auto}
   #crew-link:not(.viewing) :is(#link-name,#link-callsign,#link-aircraft,#link-view){font-size:16px}
   #crew-link:not(.viewing) #link-role-guide{margin-top:0}
 }

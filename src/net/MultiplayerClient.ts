@@ -478,6 +478,10 @@ export class MultiplayerClient {
     return this.inRoom && !!name.trim() && this.send({t:'rename',name:name.trim().slice(0,20)});
   }
 
+  setWingKit(kit:string){
+    return this.inRoom && this.mySeat==='wingman' && this.send({t:'wingKit',kit});
+  }
+
   voteMap(map:string|null){
     return this.inRoom && this.send({t:'voteMap',map});
   }

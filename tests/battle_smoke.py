@@ -83,7 +83,21 @@ with sync_playwright() as driver:
             page.click('#voice-toggle')
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
+        if args.vote:
+            expect(guest.locator('#link-wing-kit')).to_be_visible()
+            guest.select_option('#link-wing-kit','gunship')
+            expect(guest.locator('#link-kit-note')).to_contain_text('245 hull')
+            expect(host.locator('#link-names')).to_contain_text('PBY Gunship')
+            if args.mobile_guest:
+                assert guest.locator('#link-names').evaluate('n=>n.scrollHeight<=n.clientHeight'), 'Second pilot clipped'
+            if not args.live:
+                guest.locator('#link-names').screenshot(path='screenshots/wing-kits.png')
         host.select_option('#fight-rules','teams' if args.teams else 'arena')
+        if args.vote:
+            expect(guest.locator('#link-wing-kit')).to_be_hidden()
+            expect(guest.locator('#link-names')).to_contain_text('Match rules')
+            expect(guest.locator('#link-names')).not_to_contain_text('Gunship')
+            print('Wingman preset synchronized and competitive default restored')
         if args.debrief:
             host.select_option('#team-limit','1')
         if args.bots:

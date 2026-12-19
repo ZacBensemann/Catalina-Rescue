@@ -98,7 +98,17 @@ with sync_playwright() as p:
     expect(host.locator('#dispatch-ready')).to_contain_text('Waiting for')
     for guest in (wing,stations['ops']):
         expect(guest.locator('#link-plan')).to_contain_text('Dogfight · Coral Crown · Co-op · 4 enemy AI')
+    expect(wing.locator('#link-wing-kit')).to_be_visible()
+    wing.select_option('#link-wing-kit','gunship')
+    for page in (host,wing,remote):
+        expect(page.locator('#link-names')).to_contain_text('PBY Gunship')
+    expect(wing.locator('#link-ready')).to_have_attribute('aria-pressed','true')
+    wing.select_option('#link-wing-kit','scout')
+    expect(host.locator('#link-names')).to_contain_text('XP-44 Scout')
     host.select_option('#fight-rules','duel')
+    expect(wing.locator('#link-wing-kit')).to_be_hidden()
+    expect(wing.locator('#link-names')).not_to_contain_text('XP-44 Scout')
+    expect(wing.locator('#link-names')).to_contain_text('Match rules')
     expect(wing.locator('#link-plan')).to_contain_text('Duel · 0 enemy AI')
     host.click('#btn-custom')
     expect(wing.locator('#link-plan')).to_contain_text('Custom mission')
@@ -108,6 +118,8 @@ with sync_playwright() as p:
     expect(wing.locator('#link-plan')).to_contain_text('Coral Crown · Duel · 0 enemy AI')
     expect(host.locator('#escort-count')).to_be_disabled()
     host.select_option('#fight-rules','coop')
+    expect(wing.locator('#link-wing-kit')).to_have_value('scout')
+    expect(host.locator('#link-names')).to_contain_text('XP-44 Scout')
     host.select_option('#fighter-count','4')
     host.click('#btn-run')
     expect(host.locator('#link-status')).to_contain_text('Waiting for')
@@ -120,6 +132,8 @@ with sync_playwright() as p:
     print('Host readiness, map, AI and rule previews passed')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     assert len(leads[0]['e'])==4
+    wait_for(wing,lambda:any(packet.get('a')=='scout' for packet in guests))
+    print('Wing loadout synchronized, locked for duels and launched as Scout in co-op')
     for page in [host,wing]:
         expect(page.locator('.flight-map-bar span').first).to_have_text('CORAL')
     expect(remote.locator('#link-sortie')).to_contain_text('Coral Crown')

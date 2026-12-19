@@ -1,5 +1,6 @@
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
+import {kitLabel,wingKit} from '../game/WingKits';
 import {courses,start} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
@@ -114,7 +115,14 @@ export class LobbyUI {
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
-    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom'};
+    const formation=mode==='free' || mode==='dogfight';
+    const fighter=formation && !duel && select('pacific-plane').value==='spitfire';
+    const wingMode=!formation?'none':duel?'locked':fighter?'spitfire':'choice';
+    const leadKit=duel?'PBY Catalina · Twin .50 · Match rules'
+      : fighter?'Spitfire · Guns'+(mode==='free'?' · Bombs':'')
+      : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
+      : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
+    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }
@@ -669,7 +677,7 @@ export class LobbyUI {
           return;
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';
-        if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
+        if(duel)cfg.loadout=wingKit();
         const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',

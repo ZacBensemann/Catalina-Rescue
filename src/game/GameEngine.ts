@@ -501,6 +501,7 @@ export class GameEngine {
       : undefined;
     if(this.formation){
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
+      this.formation.airframe=config.loadout.airframe;
       this.formation.spitfire=!!this.landPlane;
       this.formation.boats=config.enemyGunboats;
     }

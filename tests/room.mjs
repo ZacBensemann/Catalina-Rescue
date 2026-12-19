@@ -517,6 +517,35 @@ test('a slow crew member adapts independently and recovers after sustained low d
   assert.equal(gunner.compact, false);
 });
 
+test('Wing kit belongs to its pilot, survives ready changes and clears on room exit',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),guest=await open(),other=await open();
+  const {code}=await host({t:'host',name:'Kea'},'room');
+  await guest({t:'join',code,name:'Tui'},'room');
+  guest.send({t:'wingKit',kit:'gunship'});
+  const claim={t:'claim',role:'wingman'};
+  const initial=await guest(claim,'room');
+  assert.equal(initial.players[1].wingKit,'standard');
+  await other({t:'join',code,name:'Kiwi'},'room');
+  const roster=await other(claim,'room');
+  const seen=host(null,'room',r=>r.players[1]?.wingKit==='gunship');
+  guest.send({t:'wingKit',kit:'gunship',id:roster.players[2].id});
+  const updated=await seen;
+  assert.deepEqual(updated.players.map(p=>p.wingKit),[undefined,'gunship','standard']);
+  assert.equal(updated.players[1].ready,true);
+  guest.send({t:'wingKit',kit:'invalid'});
+  for(const ready of [false,true]){
+    const state=await guest({t:'ready',ready},'room',r=>r.players[1]?.ready===ready);
+    assert.equal(state.players[1].wingKit,'gunship');
+  }
+  assert.equal((await guest({t:'wingKit',kit:'scout'},'room')).players[1].wingKit,'scout');
+  const left=host(null,'room',r=>r.players.length===2);
+  guest.send({t:'leave'});
+  await left;
+  await guest({t:'join',code,name:'Tui'},'room');
+  assert.equal((await guest(claim,'room')).players[2].wingKit,'standard');
+});
+
 test('Map votes are per member, independent of seat and scoped to one room',{timeout:5000},async t=>{
   const open=await roomServer(t);
   const host=await open(),guest=await open();

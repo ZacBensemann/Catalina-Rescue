@@ -20,6 +20,7 @@ type Mode = 'dogfight'|'free';
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
+  airframe:import('../types').AirframeVariant='rescue';
   spitfire=false;
   boats=0;
   series?:DuelSeries;
@@ -66,7 +67,7 @@ export class Formation {
       this.join(f,world,terrain);
     }else if(result==='waiting'){
       // Retire the old pose immediately so it cannot attract fire or collide.
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:'rescue',pose:this.pose(f,0),turret:idle});
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,0),turret:idle});
     }
     return {result,mission:world.mission} as const;
   }
@@ -232,7 +233,7 @@ export class Formation {
         const hp=Array.isArray(health)&&Number.isFinite(health[index])?health[index]:100;
         this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75,hp);
       }
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:'rescue',pose:this.pose(f,hull),turret:idle});
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:idle});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
       this.contacts.record('lead',f);

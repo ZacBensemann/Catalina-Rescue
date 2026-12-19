@@ -327,6 +327,7 @@ function serializeRoomState(room) {
       aircraftId: p.aircraftId,
       ready: p.id===room.hostId || !!p.ready,
       mapVote: p.mapVote,
+      wingKit: p.seat==='wingman' ? p.wingKit ?? 'standard' : undefined,
     });
   }
   return {
@@ -388,6 +389,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   const room = rooms.get(code);
   client.roomCode = null;
   client.mapVote = undefined;
+  client.wingKit = undefined;
   client.aircraftId = undefined;
   client.seat = 'none';
   if (!room) return;
@@ -426,6 +428,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
     for (const p of room.players.values()) {
       p.roomCode = null;
       p.mapVote = undefined;
+      p.wingKit = undefined;
       p.aircraftId = undefined;
       p.seat = 'none';
       p.sendRawText(closedMsg);
@@ -579,6 +582,17 @@ function handleMessage(client, rawText) {
       const name=sanitizeName(msg.name);
       if(client.name!==name){
         client.name=name;
+        broadcastRoomState(room);
+      }
+      return;
+    }
+
+    case 'wingKit': {
+      const room=rooms.get(client.roomCode);
+      if(!room || room.players.get(client.id)!==client || client.seat!=='wingman' ||
+        !['standard','gunship','scout'].includes(msg.kit))return;
+      if((client.wingKit ?? 'standard')!==msg.kit){
+        client.wingKit=msg.kit;
         broadcastRoomState(room);
       }
       return;
