@@ -15,6 +15,7 @@ observe = """
 window.calls = [];
 window.mics = [];
 window.links = [];
+window.senders = [];
 const devices = navigator.mediaDevices;
 const capture = devices.getUserMedia.bind(devices);
 devices.getUserMedia = async constraints => {
@@ -27,6 +28,10 @@ window.RTCPeerConnection = class extends RTCPeerConnection {
     constructor(...args) {
         super(...args);
         links.push(this);
+    }
+    addTrack(track, ...streams) {
+        senders.push(track);
+        return super.addTrack(track, ...streams);
     }
 };
 window.received = async () => {
@@ -60,11 +65,16 @@ def connected(page, count):
         arg=count)
 
 
-def audible(page):
+def energy(reports):
+    return sum(r.get('energy') or 0 for r in reports)
+
+
+def audible(page, baseline=0):
     deadline = monotonic() + 15
     while monotonic() < deadline:
         reports = page.evaluate('received()')
-        if any(r['bytes'] > 0 and r['packets'] > 0 and (r.get('energy') or 0) > 0 for r in reports):
+        # A disabled Chromium track can accumulate tiny amounts of codec noise.
+        if energy(reports) - baseline > 1e-5:
             return reports
         page.wait_for_timeout(100)
     raise AssertionError(f'No decoded audio energy: {reports}')
@@ -72,6 +82,7 @@ def audible(page):
 
 def released(page):
     page.wait_for_function("""mics[0].readyState === 'ended' &&
+                              senders.length && senders.every(track => track.readyState === 'ended') &&
                               links.every(pc => pc.signalingState === 'closed')""")
     expect(page.locator('audio[data-voice-peer]')).to_have_count(0)
 
@@ -161,11 +172,13 @@ with sync_playwright() as p:
             for peer in [host,guest,third,*others]:
                 print(peer.evaluate('links.map(pc => pc.iceConnectionState).join(",")'))
             raise
+        listeners = [guest, third, *others]
+        before = [energy(peer.evaluate('received()')) for peer in listeners]
         host.bring_to_front()
         host.keyboard.down('y')
         try:
-            for peer in [third,*others]:
-                audible(peer)
+            for peer, baseline in zip(listeners, before):
+                audible(peer, baseline)
         finally:
             host.keyboard.up('y')
         print('All 120 voice pairs connected and full-room transmission checked')
