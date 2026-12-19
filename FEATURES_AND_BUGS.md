@@ -98,7 +98,8 @@
 - [x] ~~Keep the missing-opponent prompt visible when a newly promoted host immediately requests a rematch.~~ *(Completed 2026-12-19 by Codex — `9b32eaa`)*
 - [x] ~~Extend breakup beyond duels and follow surviving pilots during arena respawns.~~ *(Completed 2026-12-19 by Codex — `a454bbc`)*
 - [x] ~~Let a damaged Catalina ditch safely, repair on water and rejoin the fight without a death or lost score.~~ *(Completed 2026-12-19 by Codex — `4710a66`)*
-- [ ] Add bailout for damaged aircraft. Test rescue handoffs and prevent duplicate score credit.
+- [x] ~~Add bailout for damaged arena aircraft, with a parachute view and one kill credited to the last attacker.~~ *(Completed 2026-12-19 by Codex — `bdfc8cf`)*
+- [ ] Add persistent survivor and raft rescue handoffs after parachute descent. Preserve arena scoring and avoid extending the standard respawn by default.
 - [ ] Evaluate rough-weather repair accessibility under swell and wind with human pilots.
 - [ ] Measure frame pacing during simultaneous breakups on a physical phone. Test low-frame-rate impact visibility before respawn.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*

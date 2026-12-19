@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `bdfc8cf` · Rank 2 adds a deliberate bailout above 100 m, with controller bindings, a parachute descent and attacker credit. Survivor retrieval, controllable canopy flight and longer rescue missions remain open.
+
 - 19 December 2026 · `4710a66` · Rank 2 adds water recovery for damaged human pilots in both arena modes. Bailout and survivor rescue remain open.
 
 - 19 December 2026 · `a454bbc` · Rank 2 adds live breakup and a survivor camera to arena battles. The pilot sees the fall while the server continues the match. Bailout and ditching remain open.

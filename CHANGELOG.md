@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `bdfc8cf` · Pilot bailout and Fly v16
+
+- Hold C or the HUD control for one second in a damaged arena aircraft at 100 m or higher. The relay awards a single kill to the last attacker. Follow the descending parachute during the standard respawn. Extraction is still open. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed server/arena.mjs, src/game/{Arena,Bailout,GameEngine}.ts, src/input/{ControlBindings,InputManager}.ts, src/startGame.ts, src/ui/{HudUI.ts,arena-scores.css}, tests/arena.py and tests/{conditions,controllers,room}.mjs. Updated both ledgers, README, HANDOFF and ROADMAP.
+- 170 tests passed and production build passed with chunk warning. Local Edge verified release-to-cancel, pointer hold, deployment, score and respawn. Screenshot review led to darker lines and hiding stale instruments and gunsight. High team battle, Radeon D3D11, 15 bots plus pilot, 30 seconds averaged 59.91 FPS at adaptive 1680×945 to 1920×1080. Median 16.7 ms, p95 16.8 ms, max 17.6 ms.
+- Zero rooms before deploying `deployment-01MA6D0AR4D5P5KBYHRNHWQ9TX`. Singapore Machine healthy. Live battle_smoke.py --live --debrief --mobile-guest passed five-digit entry, readiness, synthetic voice, Coral, Red win and same-room rematch with two Edge clients and 14 bots. Zero rooms afterward. Fly trial limits remain.
+
 ### Codex · `4710a66` · Water recovery and Fly v15
 
 - Damaged arena pilots can land on water, idle for eight seconds and fly again with full control. The client reports idle water contact and the relay checks height, speed and continuity. Gunfire, hits or loss of contact interrupt the timer. No respawn, score change or shield. See [Game Feel](GAME_DESIGN.md#game-feel).
