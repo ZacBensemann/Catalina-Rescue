@@ -16,6 +16,13 @@
 
 ## 2026-12-20
 
+### Codex · Fly v38 · `4adbc2c` and `6f96322` · Pilot profiles and Catalina flooding
+
+- See [Game Feel](GAME_DESIGN.md#game-feel) and [roadmap](ROADMAP.md). Pilot 1 inherits existing progress. New pilots have separate careers and manual JSON backups. Room and flight locks protect scoring. Storage failures retain a temporary copy and warn the pilot.
+- Profile files in `4adbc2c` include `package.json`, `src/game/GameEngine.ts`, `src/game/Livery.ts`, `src/game/PilotLog.ts`, `src/game/PersonalBests.ts`, `src/game/ProfileBackup.ts`, `src/game/Profiles.ts`, `src/net/MultiplayerClient.ts`, `src/ui/CrewLink.ts`, `src/ui/HudUI.ts`, `src/ui/LobbyUI.ts`, `src/ui/PilotLogUI.ts`, `src/ui/dispatch.css`, `src/ui/PilotProfiles.ts`, `src/ui/pilot-profiles.css`, `tests/hosted.py`, `tests/profile_callsign.py`, `tests/profile_network.mjs`, `tests/profile_transfer.py`, `tests/profiles.mjs`, `tests/profiles.py`, `tests/personal-bests.mjs`.
+- Water damage in `6f96322` includes leak warnings, repair cues, pumping, sinking audio, shared loss cameras and final replay. Files include `.dockerignore`, `Dockerfile`, `package.json`, `server/arena.mjs`, `server/flood.mjs`, `src/audio/SoundEngine.ts`, `src/game/Arena.ts`, `src/game/GameEngine.ts`, `src/game/SettledWrecks.ts`, `src/physics/FlightDynamics.ts`, `src/ui/HudUI.ts`, `tests/hosted.py`, `tests/settled-wrecks.mjs`, `tests/flood-flight.mjs`, `tests/flood-match.mjs`, `tests/flood.mjs`, `tests/flood_smoke.py`, `tests/sinking-audio.mjs`.
+- Both builds passed with the existing chunk warning. 392 tests passed for flooding and 408 for profiles. Local Edge checks covered seeded flooding and sinking, team results, two phone orientations, legacy records, import failure, duplicate saves, logbook, lobby and mixed crew. Live Edge retained a Mustang flight and paint on reload. Two browsers with simulated microphones and 14 bots completed voting, standings and a rematch on Fly. Health passed with zero rooms afterward.
+
 ### Codex · Fly v37 · `b8a7eac` · Flight dispatch and paint preview
 
 - See [Game Feel](GAME_DESIGN.md#game-feel) and [roadmap](ROADMAP.md). Reused the Catalina illustration with new squadron insignia, mission navigation, charts, aircraft profiles, action layout and cockpit controls guide. Added a Catalina paint preview with separate browsing and selection.

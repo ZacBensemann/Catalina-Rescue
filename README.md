@@ -28,7 +28,13 @@ Veteran and Ace AI pilots can break away to cover a damaged teammate or avoid cr
 
 ### Pilot logbook
 
-Open **Pilot logbook** in the lobby to review your latest 100 flight records in this browser. Each entry shows the aircraft, mode, date, flight time, result, points, kills, assists, deaths and rescues. A completed arena match gets one entry across all respawns. Leaving an unfinished arena through the game records **Departed**.
+Open **Pilot logbook** in the lobby. Choose a name under **Pilot**, or select **New pilot**, enter a unique name of 1–24 characters and press **Create**. Each pilot has a separate career, badges, personal bests and solo paint. **Pilot 1** inherits any records and paint already saved in this browser. **Rename** keeps that pilot’s progress.
+
+**Finish your flight and leave multiplayer** before switching, creating, renaming or transferring pilots. These controls stay locked while a flight is paused, while you connect and while you are in a multiplayer room, even before takeoff.
+
+**Personal bests.** Complete **Orange Smoke** or **Circuit** to set a time. The results show **New personal best** on your first win or a faster finish. Otherwise, look for **Best** alongside your time. After your first recorded win, open **Pilot logbook → Personal bests** to compare your fastest times in both modes. The table shows only maps where that pilot has a time.
+
+Each pilot's latest 100 flights show the aircraft, mode, date, flight time, result, points, kills, assists, deaths and rescues. A completed arena match gets one entry across all respawns. Leaving an unfinished arena through the game records **Departed**.
 
 In solo Free Flight, open **Lobby** to pause, then choose **Finish flight & log**. This logs the flight as **Completed** without having to crash.
 
@@ -51,7 +57,15 @@ When you rejoin the same arena, the logbook replaces **Departed** with the updat
 | Group Captain | 3,600 |
 | Air Marshal | 7,200 |
 
-**Local saves.** Your career starts with the records this browser still has. Flights discarded by older versions cannot be recovered. Progress stays in this browser profile on this site and does not sync between devices. Clearing site data erases it. If storage is unavailable, new records last only for the current page session.
+#### Back up or transfer a pilot
+
+1. Choose the pilot, then open **Transfer pilot → Download backup**. Save `mayday-pilot.json` somewhere safe. Repeat for each pilot you want to keep.
+2. On the destination device, open **Pilot logbook → Transfer pilot → Import backup** and choose the UTF-8 `.json` file (up to 1 MB).
+3. Check the newly selected pilot’s rank, history and paint. Import creates a separate pilot every time. If the name already exists, the copy gets a suffix such as **(2)**. Existing careers stay intact.
+
+The file contains the local pilot name, recent flight records, totals for older flights, saved personal bests and the selected paint. Older backups without best times still work. The game recalculates rank and badges from the flight records and totals. It leaves out multiplayer callsigns, room codes, match and scoreboard IDs, rejoin tickets and device settings. Anyone with the file can read the pilot name and flight history.
+
+**Local saves.** Progress stays in this browser on this site. There is no online sync. Anyone sharing this browser can select its pilots. Clearing site data erases all local pilots, and backups cannot recover flights discarded by older versions. If storage is unavailable, download a backup before closing or reloading the tab.
 
 ### Operation Breakwater
 
@@ -127,7 +141,17 @@ Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to ban
 
 **Bail out** · In Team Deathmatch and Free-for-all, a damaged pilot at least 100 m above sea level can hold **C** or the **Hold to bail out** button beneath Standings for one second. Release early to cancel. You can remap the key or assign a controller button or chord. This abandons the aircraft and credits the last attacker with a kill. The camera follows your parachute until the five-second respawn, unless the kill ends the match.
 
-**Repair without losing a life** · In Team Deathmatch or Free-for-all, bring your damaged Catalina down gently on open water. Set throttle to idle and let the aircraft slow below 15 knots over the water. Keep the wings level and hold fire for eight seconds while the countdown runs. Shooting, taking a hit or leaving the water interrupts repairs. A chime confirms full hull and control authority. You keep your score and remain vulnerable throughout.
+### Hull leaks and water repairs
+
+In Team Deathmatch, Hold the Sky and Free-for-all, a round through the Catalina’s hull can trigger **HULL LEAK**. The hull takes on water after splashdown. The extra weight and drag make takeoff harder. Watch **FLOOD** on the HUD and find sheltered water before you land.
+
+1. Touch down gently, keep the wings level and reduce throttle to **10% or less**. Hold **Left Ctrl** on the default keyboard layout to reduce power.
+2. Aim for **under 15 knots** over the water. Automatic repair starts at a horizontal speed of 8 m/s or less (about 15.5 knots), with vertical speed no greater than 4 m/s in either direction and the aircraft within about 30° of upright. Watch for **PUMPING** or **REPAIRING**.
+3. Stay settled and hold fire for **eight uninterrupted seconds**, even if the flood gauge reaches zero sooner. Firing, taking a hit or losing the settled position interrupts the countdown. A chime confirms the leak is sealed and hull, engines and controls are restored. You remain vulnerable throughout.
+
+Flooding rises by 5 percentage points per second on the water, or 2 above 15 m/s (about 29 knots). Pumping removes 10 points per second. In the air, the hull drains by 1 point per second, but the leak stays open until repaired.
+
+At **100% flooding**, the aircraft sinks and you lose a life. The last attacker can earn the kill. If the battle continues, you respawn after five seconds. The wreck slips below the waves over eight seconds. Its chart marker lasts up to 90 seconds, with room for the six most recent wrecks.
 
 **To practice with bots**, host a room, choose **Dogfight → Team Deathmatch**, set Red allies to 1 and Blue enemies to 2, then choose the skill of each side. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
 

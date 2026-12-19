@@ -14,10 +14,10 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
 | 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Hold the Sky ships one sector. Add linked airfields and forward spawns |
-| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire and recent crash sites shipped. Extend damage to crew flights |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
-| 6 · Squadron | Match standings, eight career ranks, lifetime totals, four badges and solo paint previews | Share earned paint in co-op with consistent teammate markings |
+| 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
@@ -85,6 +85,10 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 |Undercarriage and hydraulics|Gear collapse, uneven landing and sluggish controls|
 |Canopy and fuselage|Cracks, wind noise and weakening structure|
 |Catalina hull|Flooding after a water landing|
+
+**Rank 2 · Catalina flooding in arena battles.** A hull hit can leave a leak. Water aboard increases drag and lowers the aircraft in the water. An untreated leak at low speed can sink a dry aircraft in 20 seconds. Planing slows the leak. Taking off drains water gradually, but the breach remains. To pump and seal it, settle upright on the water below 15 kt and hold idle for eight uninterrupted seconds. Watch the flood percentage and repair countdown. A fresh aircraft starts dry.
+
+**Next checks.** Ditch in rough water with one engine out, interrupt a repair with gunfire and reconnect while pumping. Compare the flood indication on both pilots’ screens and verify a single kill after sinking. Check phone readability when fire and flooding warnings overlap. Shared crew damage control and rescue of survivors from a sinking aircraft remain open.
 
 Show penetration sparks, fragments, flutter under load, separation, rolling descent, recovery or bailout, impact spray, floating debris, spectating and respawn. Preserve momentum and energy. Simulate local atmosphere, engine performance, indicated versus true airspeed, propeller efficiency, climb limits, optional oxygen, condensation and contrails. Use service ceilings where practical.
 
@@ -217,6 +221,10 @@ Mobile goals include gyro aim, touch maps and cockpit switches, independent came
 
 **Pilot logbook.** Open the logbook in the lobby to see your rank, progress toward promotion and the latest 100 flights by aircraft and mode. Lifetime totals start with the records still in this browser. Earlier discarded records cannot be recovered. As flights leave the list, their statistics and earned badges stay in your career. Clearing site data removes the career. With browser storage blocked, new results last for the current page session.
 
+**Pilot profiles and portable saves.** The original pilot keeps the existing career. Create or rename pilots in the logbook to give each person separate flight records, progress and solo paint on a shared device. Under **Transfer pilot**, use **Download backup** to save a JSON file and **Import backup** to restore it as a new pilot. The file carries the pilot name, recent flights, older totals and equipped paint. It omits multiplayer match references and room credentials.
+
+**Next transfer check.** Move a career with over 100 flights from desktop to a physical phone. Import it alongside a pilot with the same name, reload and compare rank, badges, lifetime totals and paint. Log one more flight and transfer it back, checking that the original career remains unchanged. A future opt-in cloud save would need a way to resolve conflicting offline flights without counting them twice.
+
 **Promotion.** Every ten seconds of logged flight time earns 1 XP. Kills add 3 XP each, assists 2 and rescues 6. The combined bonus cannot exceed half the XP earned from flight time. Pilots can reach every rank through flying alone.
 
 **Earned badges.** First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. Arena respawns count toward the same flight.
@@ -225,7 +233,7 @@ Mobile goals include gyro aim, touch maps and cockpit switches, independent came
 
 Solo Pacific and Tasman free flights also have a **Finish flight & log** action in the paused lobby.
 
-**Next milestone — shared markings.** Preview each airframe’s actual paint scheme and share equipped colours in co-op. Verify that another pilot sees the selected paint after joining mid-flight and that team markings remain legible. Paint choices must leave aircraft access, handling, damage and weapons unchanged. Cross-device saves and the human rescue award remain open.
+**Next milestone — shared markings.** Preview each airframe’s actual paint scheme and share equipped colours in co-op. Verify that another pilot sees the selected paint after joining mid-flight and that team markings remain legible. Paint choices must leave aircraft access, handling, damage and weapons unchanged. Automatic cross-device sync and the human rescue award remain open.
 
 | Rank | Career XP |
 |---|---:|

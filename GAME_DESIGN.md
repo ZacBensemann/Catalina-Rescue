@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Save independent pilot careers and transfer backups between devices.~~ *(Implemented 2026-12-20 by Codex — `4adbc2c`: Each pilot retains XP, paint, flight history and map records. Multiplayer callsigns and reconnect scores stay separate.)*
+- [x] ~~Simulate Catalina hull leaks and sinking in the arena.~~ *(Implemented 2026-12-20 by Codex — `6f96322`: Floodwater adds weight. Pumps and idle repairs can save the hull. The final loss camera plays before standings.)*
 - [x] ~~Redesign the landing screen with squadron artwork and a clear launch action.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: Five illustrated mode buttons support arrows and Home/End. Six viewport sizes passed with no horizontal overflow.)*
 - [x] ~~Show an aircraft silhouette, map contours and plotted circuit routes in the menu.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: Seven airframes have individual profiles. Chart markers and gate paths use level coordinates.)*
 - [x] ~~Preview locked and available solo paint without changing equipped colours.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: A Catalina illustration updates on keyboard focus, hover and touch navigation.)*
