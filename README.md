@@ -8,6 +8,10 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Fly the F4U Corsair
+
+Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly the same fighter. Cycle views with V and toggle the gear with G after takeoff. The six wing guns converge at 250 metres. For a runway departure, choose Tasman, Motueka and a ground start. Competitive matches still use the Catalina.
+
 ### Choose your wingman loadout
 
 When the host selects the Catalina in Pacific Free Flight or a Co-op dogfight, join as **Wingman** and choose a preset below Ready. The room roster shows what each pilot and crew member will fly. PBY Rescue has 160 hull points and a fast winch. PBY Gunship carries extra armor for 245 hull points. XP-44 Scout trades protection for a lighter frame and supercharged engines, with 120 hull points.

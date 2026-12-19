@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `817e81b` · Rank 4 adds the F4U Corsair. High storm dogfight at 1080p averaged 59.91 FPS with adaptive resolution on Radeon hardware. Next aircraft is the A6M Zero.
+
 - 19 December 2026 · `2e2b027` · Team Deathmatch pilots can direct their microphone to teammates while still listening to room calls.
 - 19 December 2026 · `94e85f1` · Rank 3 adds shared loadout previews and individual wingman equipment in Catalina Free Flight and Co-op. The three presets are variants of one aircraft. Rank 4 still needs distinct aircraft.
 

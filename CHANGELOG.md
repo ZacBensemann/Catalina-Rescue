@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `817e81b` · F4U Corsair · Fly v20
+
+- Added the Corsair for Pacific Free Flight, Co-op and Motueka departures. Shared flights replicate the fighter type and gun ports. Adjusted instrument clearance and voice button placement. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Files under src include entities/LandPlane.ts, game/{Formation,GameEngine}.ts, physics/{AirframeContacts,FlightDynamics}.ts, startGame.ts, types.ts, ui/LobbyUI.ts, ui/voice-chat.css and world/SceneryContacts.ts. Tests changed in tests/{benchmark,corsair,hosted}.py and tests/land.mjs.
+- npm test passed 186 tests. npm run build passed with a chunk size warning. Local Edge corsair and pilotfire checks passed including runway gear lock and shared Spitfire bombing. Reviewed chase and cockpit captures.
+- Hardware Radeon D3D11 Edge, High storm dogfight, 30.01 s at 1920×1080 output. 1,798 frames averaged 59.91 FPS, median 16.7 ms, p95 16.9 ms and p99 17.2 ms. Adaptive rendering used 1680×945 for 593 frames and native for 1,205.
+- Preflight zero rooms. Released archive to one Singapore Machine 7845740ad01628, image deployment-01MA6J638SKX6VD41YBG2R4EB1. Fly check passed. Two live pilots verified the Corsair, six gun ports, cockpit, retractable gear and wing bomb. Health returned OK with zero clients and rooms after exit. Trial uptime restriction remains.
+
 ### Codex · `2e2b027`, `b62f2b8` · Team radio and Fly v19
 
 - Team Deathmatch pilots can limit outgoing microphone audio to teammates and still hear room calls. Changing audience disarms the mic. Team stays selected but silent when assignments expire. See [Game Feel](GAME_DESIGN.md#game-feel) and [voice notes](VOICE.md).

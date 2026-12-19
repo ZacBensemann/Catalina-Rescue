@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Give the Corsair a recognisable inverted gull wing, radial nose, cockpit and six wing gun ports.~~ *(Implemented 2026-12-19 by Codex — `817e81b`: heavier handling, manual folding gear, swept contacts and shared fire cadence.)*
+
 - [x] ~~Give pilots a choice of team or room radio during Team Deathmatch.~~ *(Implemented 2026-12-19 by Codex — `2e2b027`: independent outgoing audio tracks, teammate counts and silent fallback when team information expires.)*
 - [x] ~~Make crew assignments and aircraft equipment visible before launch.~~ *(Implemented 2026-12-19 by Codex — `94e85f1`: roster loadouts, three selectable wing presets with hull and engine tradeoffs, and identical equipment in competitive rounds.)*
 
