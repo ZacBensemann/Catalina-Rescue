@@ -28,6 +28,7 @@ export class FlightMap {
   private width = 0;
   private height = 0;
   private zoom = 3;
+  private defaultZoom = -1;
   private expanded = false;
   private chart?: HTMLCanvasElement;
   private drawnAt = -Infinity;
@@ -119,10 +120,17 @@ export class FlightMap {
   }
 
   update(snap:HudSnapshot,islands:IslandInfo[],chart?:HTMLCanvasElement):void {
-    if(snap.missionTime < this.time || this.chart !== chart) {
+    // Storm Reach starts between two islands beyond the normal 2 km chart.
+    // Keep the tighter combat scale, and never auto-zoom during a flight.
+    const wide=snap.pacificMap==='reach' && (snap.sortie==='free' || snap.sortie==='circuit');
+    const defaultZoom=chart ? 5 : wide ? 4 : 3;
+    if(snap.missionTime < this.time || this.chart !== chart || this.defaultZoom!==defaultZoom) {
       this.track = [];
       this.drawnAt = -Infinity;
-      if(this.chart !== chart) this.zoom = chart ? 5 : 3;
+      if(this.defaultZoom!==defaultZoom){
+        this.defaultZoom=defaultZoom;
+        this.zoom=defaultZoom;
+      }
       this.chart = chart;
     }
     this.time = snap.missionTime;
@@ -249,6 +257,17 @@ export class FlightMap {
       const relativeX = X(x)-w/2, relativeY = Y(y)-h/2;
       const edge = Math.max(1,Math.abs(relativeX)/(w/2-9),Math.abs(relativeY)/(h/2-10));
       c.save();
+      // Keep the true position below the aircraft. A short arc outside its
+      // silhouette shows the bearing of a contact that would be obscured.
+      const near=relativeX*relativeX+relativeY*relativeY;
+      if(near<14*14 && (kind==='enemy' || kind==='ally' || kind==='friendly' || (kind==='extract' && !chart))){
+        const bearing=Math.atan2(relativeY,relativeX);
+        const half=near<.25?Math.PI:.32;
+        c.beginPath();
+        c.arc(w/2,h/2,15,bearing-half,bearing+half);
+        c.lineWidth=4;c.strokeStyle='#062032';c.stroke();
+        c.lineWidth=2.5;c.strokeStyle=color;c.stroke();
+      }
       c.translate(w/2+relativeX/edge,h/2+relativeY/edge);
       c.fillStyle=color;
       c.strokeStyle='#062032';

@@ -4,9 +4,11 @@ import {wreckMotion} from '../game/WreckMotion';
 import {crossedHull} from '../game/Duel';
 import {escortsId} from '../game/FlightScores.ts';
 import {arenaWeapons} from '../../server/weapons.mjs';
+import {AIR_WINCH_RANGE,approachRing} from '../mechanics/RescueWinchSystem.ts';
 import type {Escorts} from '../game/Escorts';
 import { fighterAim, type EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Difficulty, ObjectiveType, WeatherState } from '../types';
 import { PacificWorld } from '../world/PacificWorld';
 
@@ -19,9 +21,22 @@ export interface WorldObjective {
   completed: boolean;
   mesh: THREE.Group;
   ring: THREE.Mesh;
+  ringSampleAt?: number;
   smokeTimer: number;
   flareCanister?: THREE.Object3D;
   survivorArm?: THREE.Object3D;
+}
+
+function objectiveRing(radius:number,color:number){
+  const geometry=approachRing(radius,1.25,24);
+  const material=new THREE.MeshBasicMaterial({
+    color,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide
+  });
+  material.forceSinglePass=true;
+  (geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere!.radius+=1;
+  return new THREE.Mesh(geometry,material);
 }
 
 export interface EnemyUnit {
@@ -421,66 +436,103 @@ export class MissionEntities {
     });
   }
 
+  private rescueModel?: { hull: THREE.Mesh; arm: THREE.Mesh };
+
+  private buildRescueModel() {
+    const parts:THREE.BufferGeometry[]=[];
+    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68});
+    const paint=(g:THREE.BufferGeometry,hex:number)=>{
+      const color=new THREE.Color(hex);
+      const rgb=new Float32Array(g.attributes.position.count*3);
+      for(let i=0;i<rgb.length;i+=3)color.toArray(rgb,i);
+      g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+      parts.push(g);
+    };
+    const box=(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,roll=0)=>{
+      paint(new THREE.BoxGeometry(w,h,d).rotateZ(roll).translate(x,y,z),tint);
+    };
+    const oval=(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,roll=0)=>{
+      paint(new THREE.SphereGeometry(1,7,h<.18 ? 4 : 5).scale(w,h,d).rotateZ(roll).translate(x,y,z),tint);
+    };
+    const bake=()=>{
+      const mesh=new THREE.Mesh(mergeGeometries(parts),material);
+      parts.length=0;
+      return mesh;
+    };
+    const canvas=0x314b50,webbing=0x232e34,signal=0xff5916,reflector=0xfff5d8;
+    // Lower the gunwale so the vest and waving hand read from water level.
+    // Each chamber has a short, high-contrast band visible from overhead.
+    const arc=Math.PI/4;
+    for(let i=0;i<8;i++){
+      const chamber=i*arc;
+      for(const band of [false,true]){
+        const g=new THREE.TorusGeometry(3.15,.84,10,band ? 1 : 4,arc*(band ? .16 : .84));
+        g.rotateZ(chamber+(band ? .84*arc : 0)).rotateX(Math.PI/2)
+          .scale(1.21,.9,.86).translate(0,.63,0);
+        paint(g,band?(i%2?reflector:webbing):(i%4===0?signal:0xffbc14));
+      }
+    }
+    paint(new THREE.CylinderGeometry(2.74,2.74,.32,24).scale(1.21,1,.86).translate(0,.48,0),canvas);
+    // Dark perimeter lifeline attached at the chamber seams.
+    paint(new THREE.TorusGeometry(3.98,.057,4,32).rotateX(Math.PI/2).scale(1.21,1,.86)
+      .translate(0,.78,0),webbing);
+    for(let i=0;i<8;i++){
+      const angle=arc*(i+.92);
+      box(4.77*Math.cos(angle),.8,3.4*Math.sin(angle),.23,.23,.23,signal);
+    }
+    // A strapped survival pack and the airman's low thwart.
+    box(-1.77,.93,-.24,.82,.56,1.36,signal);
+    for(const z of [-.67,.19])box(-1.77,.94,z,.86,.58,.12,webbing);
+    box(.1,.92,-.18,1.75,.54,.79,0x576b50);
+
+    // Seated pilot facing the incoming aircraft, legs bent and boots forward.
+    const suit=0x586347,leather=0x492f20,skin=0xda8e5a,vest=0xff9910;
+    for(const side of [-1,1]){
+      const x=.16+side*.23;
+      oval(x,1.23,.24,.2,.18,.54,suit);
+      box(x,.99,.67,.31,.5,.3,suit);
+      box(x,.77,.79,.33,.25,.5,leather);
+    }
+    oval(.16,1.79,0,.46,.73,.35,suit);
+    for(const side of [-1,1]){
+      oval(.16+side*.22,1.94,.23,.21,.49,.2,vest,side*.11);
+      box(.16+side*.22,2.08,.425,.19,.085,.025,reflector);
+    }
+    box(.16,1.71,.368,.85,.104,.11,webbing);
+    box(.16,1.71,.435,.135,.115,.035,0xafb8b4);
+    oval(-.38,1.88,.02,.165,.42,.17,suit,-.26);
+    oval(-.48,1.52,.27,.15,.16,.37,suit);
+    oval(-.43,1.48,.63,.135,.13,.17,leather);
+    // Leather flying cap, ear pads and goggles pushed above the eyes.
+    oval(.16,2.56,.04,.285,.35,.28,leather);
+    oval(.16,2.52,.168,.242,.28,.216,skin);
+    for(const side of [-1,1]){
+      oval(.16+side*.26,2.54,.064,.075,.144,.116,webbing);
+      oval(.16+side*.12,2.73,.289,.127,.088,.061,0x324958);
+      box(.16+side*.12,2.756,.345,.092,.023,.018,0xb2dfec);
+      box(.16+side*.09,2.56,.366,.051,.034,.024,leather);
+    }
+    oval(.16,2.49,.375,.049,.058,.05,skin);
+    const hull=bake();
+
+    // Local shoulder coordinates keep the glove and cuff on the existing wave.
+    oval(.06,.27,0,.156,.43,.17,suit,-.22);
+    oval(.114,.79,0,.135,.36,.14,suit,.04);
+    box(.11,1.02,0,.253,.1,.245,reflector);
+    oval(.1,1.22,0,.143,.209,.105,leather);
+    oval(-.03,1.18,.01,.064,.133,.075,leather,.58);
+    return {hull,arm:bake()};
+  }
+
   private createRescueRaft(id: string, label: string, pos: THREE.Vector3): void {
     const group = new THREE.Group();
     group.position.copy(pos);
 
-    const raftMat = new THREE.MeshStandardMaterial({ color: 0xf6c428, roughness: 0.52, metalness: 0.06 });
-    const ribMat = new THREE.MeshStandardMaterial({ color: 0xd99e16, roughness: 0.62 });
-    const innerMat = new THREE.MeshStandardMaterial({ color: 0x384e5e, roughness: 0.85 });
-
-    // Oblong ribbed WWII yellow inflatable raft
-    const torus = new THREE.Mesh(new THREE.TorusGeometry(3.6, 1.05, 12, 24), raftMat);
-    torus.rotation.x = Math.PI / 2;
-    torus.scale.set(1.22, 0.88, 1.0);
-    torus.position.y = 0.85;
-    group.add(torus);
-
-    // Circumferential seam bands
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.1, 6, 12), ribMat);
-      rib.position.set(Math.cos(a) * 3.6 * 1.22, 0.85, Math.sin(a) * 3.6 * 0.88);
-      rib.rotation.y = -a;
-      group.add(rib);
-    }
-
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.45, 16), innerMat);
-    floor.scale.set(1.18, 1, 0.84);
-    floor.position.y = 0.45;
-    group.add(floor);
-
-    // Downed airman in Mae West life vest waving up at the Catalina
-    const pilotBody = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.42, 0.95, 5, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6f6848, roughness: 0.8 })
-    );
-    pilotBody.position.set(0.3, 1.45, 0);
-    group.add(pilotBody);
-
-    const vest = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.62, 0.68),
-      new THREE.MeshStandardMaterial({ color: 0xe6a81e, roughness: 0.6 })
-    );
-    vest.position.set(0.3, 1.55, 0);
-    group.add(vest);
-
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.7 })
-    );
-    head.position.set(0.3, 2.35, 0);
-    group.add(head);
-
-    const armPivot = new THREE.Group();
-    armPivot.position.set(0.75, 1.85, 0);
-    const arm = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.14, 0.85, 4, 6),
-      new THREE.MeshStandardMaterial({ color: 0x807652, roughness: 0.8 })
-    );
-    arm.position.y = 0.45;
-    armPivot.add(arm);
-    group.add(armPivot);
+    // Share both baked meshes across pods, with an independent shoulder pivot.
+    const model=this.rescueModel??=this.buildRescueModel();
+    const armPivot=model.arm.clone();
+    armPivot.position.set(.58,2.17,.02);
+    group.add(model.hull.clone(),armPivot);
 
     // Floating orange smoke flare canister bobbing beside the raft (exact match to concept art!)
     const flareCanister = new THREE.Group();
@@ -520,17 +572,7 @@ export class MissionEntities {
 
     group.add(flareCanister);
 
-    // Subtle rescue range ring on water
-    const ringGeo = new THREE.RingGeometry(64, 66.5, 48);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffb84d,
-      transparent: true,
-      opacity: 0.32,
-      side: THREE.DoubleSide,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 1.2;
+    const ring = objectiveRing(AIR_WINCH_RANGE,0xffbd65);
     group.add(ring);
 
     this.scene.add(group);
@@ -579,16 +621,7 @@ export class MissionEntities {
     beacon.position.y = 5.6;
     group.add(beacon);
 
-    const ringGeo = new THREE.RingGeometry(68, 70.5, 48);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xff4d4d,
-      transparent: true,
-      opacity: 0.35,
-      side: THREE.DoubleSide,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 1.2;
+    const ring = objectiveRing(76,0xff6358); // SeaMineDefusal DEFUSE_MAX_RANGE
     group.add(ring);
 
     this.scene.add(group);
@@ -1097,6 +1130,30 @@ export class MissionEntities {
       obj.mesh.rotation.z = Math.sin(time * 2.1 + obj.position.x) * 0.09;
       obj.mesh.rotation.x = Math.cos(time * 1.7 + obj.position.z) * 0.07;
 
+      // A small tilt at the raft would lift the far side of an 80 m circle
+      // through the aircraft. Cancel that tilt and follow the local swell
+      // at each end of the dashes, sharing the sample across their width.
+      const ring=obj.ring;
+      ring.quaternion.copy(obj.mesh.quaternion).invert();
+      ring.position.set(0,-wy,0).applyQuaternion(ring.quaternion);
+      const rangeSq=playerPos.distanceToSquared(obj.position);
+      const approach=THREE.MathUtils.smoothstep(rangeSq,40**2,135**2);
+      const mat=ring.material as THREE.MeshBasicMaterial;
+      mat.opacity=obj.type==='mine' ? .16+approach*(.17+.08*Math.sin(time*3)) : .1+approach*.22;
+      if(time>=(obj.ringSampleAt??0)){
+        const points=ring.geometry.attributes.position;
+        const stride=points.count/2;
+        for(let i=0;i<stride-1;i++){
+          const x=obj.position.x+points.getX(i)*ring.scale.x;
+          const z=obj.position.z+points.getZ(i)*ring.scale.z;
+          const y=this.sampleWaveHeight(x,z,time,seaState)+.48;
+          points.setY(i,y);
+          points.setY(i+stride,y);
+        }
+        points.needsUpdate=true;
+        obj.ringSampleAt=time+(rangeSq<300**2 ? .08 : .25);
+      }
+
       if (obj.type === 'rescue') {
         if (obj.survivorArm) {
           obj.survivorArm.rotation.z = -0.35 + Math.sin(time * 6.5 + obj.position.x) * 0.45;
@@ -1137,9 +1194,6 @@ export class MissionEntities {
 
           this.emitSignal(emitPos, windX, windZ);
         }
-      } else if (obj.type === 'mine') {
-        const ringMat = obj.ring.material as THREE.MeshBasicMaterial;
-        ringMat.opacity = 0.22 + Math.abs(Math.sin(time * 4)) * 0.36;
       }
     }
 

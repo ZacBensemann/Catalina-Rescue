@@ -28,11 +28,16 @@ export class FrameBudget {
   configure(auto: boolean) {
     if (auto === this.automatic) return false;
     this.automatic = auto;
+    this.beginFlight();
+    return this.change(auto ? this.initialRatio : this.ceiling,0);
+  }
+
+  /** Keep the current render settings while the new scene settles for one second. */
+  beginFlight(): void {
     this.count = this.elapsed = this.stable = 0;
     this.longFrames = this.lastLongFrame = 0;
     this.previousStutter = false;
     this.cool = 1;
-    return this.change(auto ? this.initialRatio : this.ceiling,0);
   }
 
   private change(value: number, pressure=this.pressure) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FlightPlumes } from '../graphics/FlightPlumes';
 import type { Livery } from '../game/Livery';
 import {
   AircraftStats,
@@ -19,16 +20,7 @@ import {
   createSoftParticleTexture,
 } from '../graphics/CatalinaTextures';
 
-interface ParticleEntry {
-  sprite: THREE.Sprite;
-  vel: THREE.Vector3;
-  life: number;
-  maxLife: number;
-  startScale: number;
-  endScale: number;
-  gravity: number;
-  baseOpacity: number;
-}
+const sprayInterval = .022, vortexInterval = .024;
 
 export class CatalinaAircraft {
   public readonly root = new THREE.Group();
@@ -79,20 +71,23 @@ export class CatalinaAircraft {
 
   // Winch & particles (water spray + high-G wingtip vortices)
   private winchLine!: THREE.Line;
-  private sprayTex: THREE.CanvasTexture;
-  private vortexTex: THREE.CanvasTexture;
-  private particles: ParticleEntry[] = [];
+  private readonly spray: FlightPlumes;
+  private readonly vortex: FlightPlumes;
+  private readonly plumeOrigin = new THREE.Vector3();
+  private readonly plumeRight = new THREE.Vector3();
+  private readonly plumeForward = new THREE.Vector3();
+  private readonly plumeUp = new THREE.Vector3();
   private sprayTimer = 0;
   private vortexTimer = 0;
-  private scene: THREE.Scene;
   private eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(scene: THREE.Scene, loadout: LoadoutConfig, stats: AircraftStats, livery?: Livery) {
-    this.scene = scene;
     this.maxHull = stats.maxHull;
     this.hull = stats.maxHull;
-    this.sprayTex = createSoftParticleTexture('rgba(240,252,255,0.92)', 'rgba(182,235,248,0.46)');
-    this.vortexTex = createSoftParticleTexture('rgba(248,252,255,0.58)', 'rgba(220,238,248,0.22)');
+    this.spray = new FlightPlumes(this.root,
+      createSoftParticleTexture('rgba(240,252,255,0.92)', 'rgba(182,235,248,0.46)'), .78, 11.5, sprayInterval);
+    this.vortex = new FlightPlumes(this.root,
+      createSoftParticleTexture('rgba(248,252,255,0.58)', 'rgba(220,238,248,0.22)'), .52, 0, vortexInterval);
 
     this.buildHeroExterior(loadout, livery?.id === 'stock' ? undefined : livery);
     this.buildDetailedFpvCockpit();
@@ -1325,109 +1320,42 @@ export class CatalinaAircraft {
   }
 
   private updateEffects(dt: number, waveHeight: number, gForce: number, isPlaning: boolean): void {
-    const right = this.getRightVector();
-    const fwd = this.getForwardVector();
-    const up = this.getUpVector();
-
-    // 1. Lush Dual V-Wake Water Spray Plumes when skimming/planing on waves
     if (this.isOnWater) {
       this.sprayTimer += dt;
-      const interval = isPlaning ? 0.022 : 0.036;
-      if (this.sprayTimer >= interval) {
+      if (this.sprayTimer >= (isPlaning ? sprayInterval : .036)) {
         this.sprayTimer = 0;
-        for (const side of [-1, 1]) {
-          const mat = new THREE.SpriteMaterial({
-            map: this.sprayTex,
-            transparent: true,
-            opacity: 0.84,
-            depthWrite: false,
-          });
-          const sp = new THREE.Sprite(mat);
-          sp.position
-            .copy(this.position)
-            .addScaledVector(right, side * 2.15)
-            .addScaledVector(fwd, -1.8);
-          sp.position.y = waveHeight + 0.95;
-          const startScale = isPlaning ? 2.8 : 2.1;
-          sp.scale.set(startScale, startScale, 1);
-          this.scene.add(sp);
-
-          const outward = 6.5 + this.speed * 0.16;
-          this.particles.push({
-            sprite: sp,
-            vel: new THREE.Vector3(
-              right.x * side * outward + (Math.random() - 0.5) * 3.2,
-              4.6 + Math.random() * 4.8 + (isPlaning ? 2.0 : 0),
-              right.z * side * outward + (Math.random() - 0.5) * 3.2
-            ),
-            life: 0.78,
-            maxLife: 0.78,
-            startScale,
-            endScale: isPlaning ? 9.2 : 6.8,
-            gravity: 11.5,
-            baseOpacity: 0.76,
-          });
+        const right = this.getRightVector(this.plumeRight);
+        const fwd = this.getForwardVector(this.plumeForward);
+        const outward = 6.5 + this.speed * .16;
+        for (let side = -1; side <= 1; side += 2) {
+          this.plumeOrigin.copy(this.position).addScaledVector(right,side*2.15).addScaledVector(fwd,-1.8);
+          this.plumeOrigin.y = waveHeight + .95;
+          this.spray.emit(this.plumeOrigin,
+            right.x * side * outward + (Math.random() - .5) * 3.2,
+            4.6 + Math.random() * 4.8 + (isPlaning ? 2 : 0),
+            right.z * side * outward + (Math.random() - .5) * 3.2,
+            isPlaning ? 2.8 : 2.1, isPlaning ? 9.2 : 6.8, .76);
         }
       }
-    }
-
-    // 2. Wingtip Condensation Trails / Vortex Wisps during high-G banking turns (gForce > 1.7)
-    if (!this.isOnWater && gForce > 1.7 && this.speed > 26) {
+    } else if (gForce > 1.7 && this.speed > 26) {
       this.vortexTimer += dt;
-      if (this.vortexTimer >= 0.024) {
+      if (this.vortexTimer >= vortexInterval) {
         this.vortexTimer = 0;
-        const intensity = THREE.MathUtils.clamp((gForce - 1.7) / 1.4, 0.25, 1.0);
-        for (const side of [-1, 1]) {
-          const mat = new THREE.SpriteMaterial({
-            map: this.vortexTex,
-            transparent: true,
-            opacity: 0.42 * intensity,
-            depthWrite: false,
-          });
-          const sp = new THREE.Sprite(mat);
-          sp.position
-            .copy(this.position)
-            .addScaledVector(right, side * 13.15)
-            .addScaledVector(up, 3.34)
-            .addScaledVector(fwd, 0.8);
-          sp.scale.set(1.2, 1.2, 1);
-          this.scene.add(sp);
-
-          this.particles.push({
-            sprite: sp,
-            vel: new THREE.Vector3(
-              (Math.random() - 0.5) * 1.4,
-              (Math.random() - 0.5) * 1.2,
-              (Math.random() - 0.5) * 1.4
-            ),
-            life: 0.52,
-            maxLife: 0.52,
-            startScale: 1.1,
-            endScale: 4.4,
-            gravity: 0,
-            baseOpacity: 0.42 * intensity,
-          });
+        const right = this.getRightVector(this.plumeRight);
+        const fwd = this.getForwardVector(this.plumeForward);
+        const up = this.getUpVector(this.plumeUp);
+        const intensity = THREE.MathUtils.clamp((gForce - 1.7) / 1.4, .25, 1);
+        for (let side = -1; side <= 1; side += 2) {
+          this.plumeOrigin.copy(this.position).addScaledVector(right,side*13.15)
+            .addScaledVector(up,3.34).addScaledVector(fwd,.8);
+          this.vortex.emit(this.plumeOrigin,
+            (Math.random() - .5) * 1.4, (Math.random() - .5) * 1.2, (Math.random() - .5) * 1.4,
+            1.1, 4.4, .42 * intensity);
         }
       }
     }
-
-    // Step & clean up active particles
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.scene.remove(p.sprite);
-        (p.sprite.material as THREE.SpriteMaterial).dispose();
-        this.particles.splice(i, 1);
-      } else {
-        p.sprite.position.addScaledVector(p.vel, dt);
-        p.vel.y -= p.gravity * dt;
-        const t = 1 - p.life / p.maxLife;
-        const s = THREE.MathUtils.lerp(p.startScale, p.endScale, t);
-        p.sprite.scale.set(s, s, 1);
-        (p.sprite.material as THREE.SpriteMaterial).opacity = (p.life / p.maxLife) * p.baseOpacity;
-      }
-    }
+    this.spray.update(dt);
+    this.vortex.update(dt);
   }
 
   private syncTransform(): void {

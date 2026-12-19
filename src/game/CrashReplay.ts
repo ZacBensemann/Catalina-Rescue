@@ -22,7 +22,7 @@ export class CrashReplay {
     this.label=airborne?'AIRFRAME DESTROYED':water?'WATER IMPACT':'GROUND IMPACT';
     this.fragments=new CrashFragments(scene,source,p,rotation,velocity);
     if(!airborne)p.y=floor;
-    this.blast=new CrashBlast(scene,p,water && !airborne);
+    this.blast=new CrashBlast(scene,p,water && !airborne,!water && !airborne ? surface : undefined);
     this.focus=p.clone();
     this.focus.y+=4;
     const heading=velocity.clone().setY(0);

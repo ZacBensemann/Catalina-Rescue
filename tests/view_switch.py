@@ -1,8 +1,12 @@
 """Use hosted.py --only view_switch or run standalone after building.
 
+VIEW_SWITCH_COLD=1 or --cold runs two cycles on fresh Catalina and Corsair
+browser launches, without pixel copies or readback. Cold here means the first
+flight in a new browser process. OS and driver caches can still be warm.
 frameMs measures the first post-render animation callback. gpuReadyMs is an
 upper bound from a nonblocking WebGL fence, including browser scheduling.
-Neither measures physical display scanout. No fixed frame-rate budget applies.
+nextRafAfterFenceMs measures the next animation callback after observing
+GPU completion. This is a presentation opportunity, not display scanout.
 """
 import argparse
 import json
@@ -16,19 +20,23 @@ from playwright.sync_api import sync_playwright
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--aircraft', choices=['catalina', 'corsair', 'spitfire', 'zero', 'mustang', 'mitchell'],
-                    default='catalina')
-parser.add_argument('--cycles', type=int, default=3)
-parser.add_argument('--warmup', type=float, default=5.5)
+parser.add_argument('--cold', action='store_true', default=os.getenv('VIEW_SWITCH_COLD') == '1')
+parser.add_argument('--aircraft', choices=['catalina', 'corsair', 'spitfire', 'zero', 'mustang', 'mitchell'])
+parser.add_argument('--cycles', type=int)
+parser.add_argument('--warmup', type=float)
 parser.add_argument('--input', choices=['key', 'button'], default='key')
 args = parser.parse_args()
+if args.cycles is None:
+    args.cycles = 2 if args.cold else 3
+if args.warmup is None:
+    args.warmup = 0 if args.cold else 5.5
 if args.cycles < 2 or not 0 <= args.warmup < float('inf'):
     parser.error('Use at least two cycles and a nonnegative warmup.')
 
 # Register after launch so this callback samples the end of game frames.
 # Include the frame straddling input in the post-switch gaps. Recording
 # performance.now() captures synchronous work that the rAF timestamp omits.
-observe = """() => {
+observe = """cold => {
     const label = document.querySelector('#btn-hud-cam');
     const canvas = document.querySelector('#game-canvas');
     const gl = canvas.getContext('webgl2');
@@ -56,34 +64,48 @@ observe = """() => {
     }
     const frames = [];
     window.samples = [];
+    let worstGap = 0;
     let current;
     function frame() {
         const now = performance.now();
+        if (current || samples.length) worstGap = Math.max(worstGap,now-frames.at(-1));
         frames.push(now);
-        if (frames.length === 1) previous = thumbnail();
-        if (frames.length === 22) window.baselineReady = true;
+        if (!cold && frames.length === 1) previous = thumbnail();
+        if (frames.length === (cold ? 2 : 22)) window.baselineReady = true;
         if (current && current.labelAt && !current.frameAt) {
+            current.cockpit = document.querySelector('#hud-root').classList.contains('fpv-mode');
             current.frameAt = now;
             current.size = [canvas.width, canvas.height];
             const sample = current;
             const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
             gl.flush();
             setTimeout(() => checkFence(sample, fence), 0);
-            current.image = thumbnail();
+            if (!cold) current.image = thumbnail();
         }
+        if (current?.readyAt && !current.nextRaf) current.nextRaf = now;
         if (current && current.readyAt && now >= current.frameAt + 650) {
             const i = current.index;
             const gaps = times => times.slice(1).map((t,j) => t-times[j]);
-            const before = previous(), after = current.image();
-            let delta = 0;
-            for (let j=0; j<before.length; j++) delta += Math.abs(after[j]-before[j]);
-            previous = current.image;
+            let pixelDelta;
+            if (!cold) {
+                const before = previous(), after = current.image();
+                let delta = 0;
+                for (let j=0; j<before.length; j++) delta += Math.abs(after[j]-before[j]);
+                previous = current.image;
+                pixelDelta = delta / before.length;
+            }
             samples.push({
                 from:current.from, to:current.to,
+                cockpit:current.cockpit,
+                dispatchMs:current.dispatchAt-current.inputAt,
+                launchToInputMs:current.inputAt-window.launchAt,
+                framesBeforeInput:i,
+                worstGapSoFarMs:worstGap,
                 labelMs:current.labelAt-current.inputAt,
                 frameMs:current.frameAt-current.inputAt,
                 gpuReadyMs:current.failed ? null : current.readyAt-current.inputAt,
-                pixelDelta:delta / before.length,
+                nextRafAfterFenceMs:current.nextRaf-current.inputAt,
+                pixelDelta,
                 size:current.size,
                 before:gaps(frames.slice(Math.max(0,i-21), i)),
                 after:gaps(frames.slice(i-1))
@@ -93,10 +115,12 @@ observe = """() => {
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-    function start() {
-        current = {from:label.textContent, inputAt:performance.now(), index:frames.length};
+    function start(event) {
+        const dispatchAt = performance.now();
+        current = {from:label.textContent, dispatchAt, index:frames.length,
+                   inputAt:cold ? event.timeStamp : dispatchAt};
     }
-    window.addEventListener('keydown', e => { if(e.code === 'KeyV' && !e.repeat) start(); }, true);
+    window.addEventListener('keydown', e => { if(e.code === 'KeyV' && !e.repeat) start(e); }, true);
     label.addEventListener('click', start, true);
     new MutationObserver(() => {
         if(current && !current.labelAt && label.textContent !== current.from) {
@@ -119,37 +143,43 @@ else:
     url = 'http://127.0.0.1:' + port
     server = subprocess.Popen(['node', 'server/hosted.mjs'], env=dict(os.environ, PORT=port, PUBLIC_ORIGIN=url),
                               stdout=subprocess.PIPE, text=True)
-try:
-    if server:
-        assert url in server.stdout.readline()
+
+
+def measure(aircraft):
     with sync_playwright() as driver:
         browser = driver.chromium.launch(channel='msedge', args=['--enable-gpu', '--use-angle=d3d11'])
         page = browser.new_page(viewport=dict(width=1920, height=1080))
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(url)
-        page.evaluate("""localStorage.setItem('mayday.flightSettings.v1',JSON.stringify({
+        page.add_init_script("""localStorage.setItem('mayday.flightSettings.v1',JSON.stringify({
             graphics:{preset:'high'},conditions:{hour:16,timeRate:0,windSpeed:0,windFrom:0,weather:'golden_clear'}
         }))""")
-        page.reload()
+        page.goto(url)
         page.click('[data-sortie=free]')
-        page.select_option('#pacific-plane', args.aircraft)
+        page.select_option('#pacific-plane', aircraft)
+        page.evaluate("""document.querySelector('#btn-run').addEventListener('click',
+            e => window.launchAt=e.timeStamp, {capture:true,once:true})""")
         page.click('#btn-run')
         page.wait_for_selector('#hud-fps')
-        renderer = page.evaluate(observe)
-        print(args.aircraft, args.input, renderer)
+        renderer = page.evaluate(observe, args.cold)
+        print(aircraft, args.input, renderer, 'cold' if args.cold else 'standard', flush=True)
         software = any(s in renderer.lower() for s in ('swiftshader','llvmpipe','softpipe','warp','basic render'))
         if software or renderer == 'Unavailable':
             print('Software or unknown renderer. Treat timings as diagnostic only.')
-        page.wait_for_timeout(args.warmup * 1000)
+        if args.cold:
+            assert not software and 'D3D11' in renderer, renderer
+        if args.warmup:
+            page.wait_for_timeout(args.warmup * 1000)
         page.wait_for_function('window.baselineReady')
         page.mouse.move(960, 540)
         modes = ['CHASE', 'FPV', 'LOCKED']
-        if args.aircraft == 'catalina':
+        if aircraft == 'catalina':
             modes[2:2] = ['BLISTER', 'WINCH']
         first = page.locator('#btn-hud-cam').text_content().split()[0]
         start = modes.index(first)
+        assert first == 'CHASE', first
         timings = {mode: [] for mode in modes}
+        rows = []
         for i in range(len(modes) * args.cycles):
             if args.input == 'key':
                 page.keyboard.press('v')
@@ -160,22 +190,44 @@ try:
             assert row['from'].split()[0] == modes[(start+i) % len(modes)], row
             assert row['to'].split()[0] == modes[(start+i+1) % len(modes)], row
             assert row['gpuReadyMs'] is not None and row['gpuReadyMs'] >= row['frameMs'], row
-            assert row['pixelDelta'] > 0, ('Unchanged canvas across camera modes', row)
+            assert row['nextRafAfterFenceMs'] >= row['gpuReadyMs'], row
+            assert row['cockpit'] == (row['to'].split()[0] == 'FPV'), row
+            if not args.cold:
+                assert row['pixelDelta'] > 0, ('Unchanged canvas across camera modes', row)
             assert not errors, errors
             assert not page.evaluate("document.hidden || !document.querySelector('#hud-end-modal').classList.contains('hidden')")
             for key in ('before', 'after'):
                 gaps = row.pop(key)
                 row[key + 'MedianMs'] = round(statistics.median(gaps), 1)
                 row[key + 'MaxMs'] = round(max(gaps), 1)
-            for key in ('labelMs', 'frameMs', 'gpuReadyMs', 'pixelDelta'):
-                row[key] = round(row[key], 1)
+            for key in ('dispatchMs', 'launchToInputMs', 'labelMs', 'frameMs', 'gpuReadyMs',
+                        'nextRafAfterFenceMs', 'pixelDelta'):
+                if row.get(key) is not None:
+                    row[key] = round(row[key], 1)
             timings[row['to'].split()[0]].append(row['gpuReadyMs'])
-            print(json.dumps(dict(cycle=i//len(modes)+1, **row)), flush=True)
+            row['cycle'] = i//len(modes)+1
+            rows.append(row)
+            print(json.dumps(row), flush=True)
         for mode, samples in timings.items():
             print(json.dumps(dict(mode=mode, firstGpuReadyMs=samples[0],
                                   repeatMedianGpuReadyMs=round(statistics.median(samples[1:]), 1),
                                   maxGpuReadyMs=max(samples))), flush=True)
+        worst = max(rows, key=lambda row: row['afterMaxMs'])
+        print(json.dumps(dict(aircraft=aircraft, cycles=args.cycles,
+                              firstCockpitGpuReadyMs=rows[0]['gpuReadyMs'],
+                              firstCockpitNextRafAfterFenceMs=rows[0]['nextRafAfterFenceMs'],
+                              worstFrameAcrossCyclesMs=round(rows[-1]['worstGapSoFarMs'],1),
+                              worstSwitchFrameMs=worst['afterMaxMs'], worstTo=worst['to'],
+                              worstCycle=worst['cycle'])), flush=True)
         browser.close()
+
+
+try:
+    if server:
+        assert url in server.stdout.readline()
+    models = ['catalina', 'corsair'] if args.cold else ['catalina']
+    for model in ([args.aircraft] if args.aircraft else models):
+        measure(model)
 finally:
     if server:
         server.terminate()

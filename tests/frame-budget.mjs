@@ -11,6 +11,41 @@ function sampleWindow(budget, fps, ...spikes) {
   }
 }
 
+test('each launch skips one second of startup frames and grades a fresh full window', () => {
+  const budget = new FrameBudget(1);
+  // Leave a slow window nearly complete before switching missions.
+  for (let i = 0; i < 11; i++) budget.sample(.125);
+  for (let launch = 0; launch < 2; launch++) {
+    budget.beginFlight();
+    for (let i = 0; i < 8; i++) assert.equal(budget.sample(.125), false);
+    sampleWindow(budget, 60);
+    assert.equal(budget.ratio, 1);
+    for (let i = 0; i < 11; i++) assert.equal(budget.sample(.125), false);
+  }
+  assert.equal(budget.sample(.125), true);
+  assert.equal(budget.ratio, .75);
+});
+
+test('launch preserves existing pressure and fixed graphics but forgets prior recovery credit', () => {
+  const budget = new FrameBudget(1);
+  // Exhaust the four 1.5 s overload windows and each 2 s cooldown.
+  for (let i = 0; i < 4 * (12 + 16); i++) budget.sample(.125);
+  const state = () => [budget.ratio, budget.allowBloom, budget.allowShadows, budget.allowEffects];
+  assert.deepEqual(state(), [.75, false, false, false]);
+  for (let i = 0; i < 7; i++) sampleWindow(budget, 60);
+  budget.beginFlight();
+  assert.deepEqual(state(), [.75, false, false, false]);
+  for (let i = 0; i < 8; i++) budget.sample(.125);
+  for (let i = 0; i < 7; i++) sampleWindow(budget, 60);
+  assert.deepEqual(state(), [.75, false, false, false]);
+  sampleWindow(budget, 60);
+  assert.ok(budget.allowEffects);
+  budget.configure(false);
+  budget.beginFlight();
+  for (let i = 0; i < 100; i++) assert.equal(budget.sample(.125), false);
+  assert.deepEqual(state(), [1, true, true, true]);
+});
+
 test('One slow frame spares a fluid scene without granting recovery credit', () => {
   for (const spike of [.125, .35, .4]) {
     const budget = new FrameBudget(1);

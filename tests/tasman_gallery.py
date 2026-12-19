@@ -1,5 +1,10 @@
-"""Capture Tasman daylight views via tests/hosted.py --only tasman_gallery."""
+"""Capture Tasman daylight views via tests/hosted.py --only tasman_gallery.
+
+GALLERY_FRAMES=1 measures browser frame intervals on the C172 approach
+instead of capturing screenshots. Run in isolation on the same renderer.
+"""
 from base64 import b64encode
+import json
 import os
 from pathlib import Path
 import re
@@ -16,6 +21,51 @@ if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', label):
 shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
 expect.set_options(timeout=30000)
+
+
+def benchmark(page, canvas, renderer):
+    camera = page.locator('#btn-hud-cam')
+    expect(camera).to_contain_text('CHASE')
+    expect(page.locator('#run-guide')).to_contain_text('NZMK')
+    page.evaluate('() => document.fonts.ready.then(() => true)')
+    page.wait_for_timeout(3000)
+    report = canvas.evaluate("""canvas => new Promise((resolve, reject) => {
+        const guide = document.querySelector('#run-guide');
+        const distance = () => Number(guide.textContent.match(/NZMK\\s+([\\d.]+) KM/)?.[1]);
+        const fromKm = distance(), gaps = [], sizes = {};
+        const timeout = setTimeout(() => reject(Error('Tasman frame sampling stalled')), 30000);
+        let start, last;
+        function frame(now) {
+            if (document.hidden || !canvas.isConnected) {
+                clearTimeout(timeout);
+                return reject(Error('Lost foreground Tasman flight'));
+            }
+            if (last === undefined) start = now;
+            else {
+                gaps.push(now-last);
+                const size = canvas.width+'x'+canvas.height;
+                sizes[size] = (sizes[size] || 0)+1;
+            }
+            last = now;
+            if (now-start < 10000) return requestAnimationFrame(frame);
+            clearTimeout(timeout);
+            gaps.sort((a,b) => a-b);
+            const round = n => Math.round(n*100)/100;
+            const percentile = p => round(gaps[Math.ceil(gaps.length*p)-1]);
+            resolve({
+                fromKm, toKm:distance(), framesByBuffer:sizes,
+                seconds:round((now-start)/1000), frames:gaps.length,
+                averageFps:round(1000*gaps.length/(now-start)),
+                medianMs:percentile(.5), p95Ms:percentile(.95), p99Ms:percentile(.99)
+            });
+        }
+        requestAnimationFrame(frame);
+    })""")
+    expect(camera).to_contain_text('CHASE')
+    expect(page.locator('#hud-end-modal')).to_be_hidden()
+    assert report['toKm'] < report['fromKm'], report
+    report.update(renderer=renderer, label=label)
+    print('Tasman C172 NZMK approach rAF', json.dumps(report, sort_keys=True), flush=True)
 
 
 def check_image(page, frame, path):
@@ -41,7 +91,7 @@ def check_image(page, frame, path):
     assert bright > 40 and bright - dark > 12, (path, 'low daylight contrast', stats)
 
 
-def capture(browser, plane, start):
+def capture(browser, plane, start, measure=False):
     page = browser.new_page(viewport=dict(width=1280, height=720), device_scale_factor=1)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -88,6 +138,10 @@ def capture(browser, plane, start):
         assert 'D3D11' in renderer or 'Direct3D11' in renderer, renderer
         print(browser.version, renderer, flush=True)
         page.mouse.move(640, 360)
+        if measure:
+            benchmark(page, canvas, renderer)
+            assert not errors, errors
+            return
         for view in ('chase', 'fpv'):
             if view == 'fpv':
                 page.keyboard.press('v')
@@ -110,8 +164,11 @@ with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=[
         '--mute-audio', '--enable-gpu', '--use-angle=d3d11'])
     try:
-        capture(browser, 'mitchell', 'runway')
-        capture(browser, 'cessna', 'air')
-        capture(browser, 'mitchell', 'abel')
+        if os.getenv('GALLERY_FRAMES') == '1':
+            capture(browser, 'cessna', 'air', measure=True)
+        else:
+            capture(browser, 'mitchell', 'runway')
+            capture(browser, 'cessna', 'air')
+            capture(browser, 'mitchell', 'abel')
     finally:
         browser.close()

@@ -127,7 +127,12 @@ export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
       imgB.data[idx + 2] = bumpVal;
       imgB.data[idx + 3] = 255;
 
-      imgR.data[idx] = roughVal;
+      // Standard roughness consumes green only. R stores a centred detail
+      // multiplier so geological seams survive even on slopes facing away
+      // from the key light, without sampling another terrain texture.
+      const mineral = .52 + .36*(macro-.5) + .31*(micro-.5)
+        + .2*(ridge-.5) + broken*(.063*strata-.29*seam);
+      imgR.data[idx] = Math.round(mineral*255);
       imgR.data[idx + 1] = roughVal;
       imgR.data[idx + 2] = roughVal;
       imgR.data[idx + 3] = 255;
@@ -171,7 +176,7 @@ export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
       bCtx.strokeStyle = 'rgba(20,20,20,.31)';
       bCtx.lineWidth = w;
       fracture(bCtx, ox, oy);
-      rCtx.strokeStyle = 'rgba(116,116,116,.25)';
+      rCtx.strokeStyle = 'rgba(8,116,116,.35)';
       rCtx.lineWidth = w * 1.4;
       fracture(rCtx, ox, oy);
     });

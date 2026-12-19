@@ -1,5 +1,6 @@
 import {Box3,BufferAttribute,BufferGeometry,DoubleSide,InstancedMesh,
-  Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Scene,Vector3} from 'three';
+  Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Scene,Vector3,type Color,
+  type InterleavedBufferAttribute} from 'three';
 
 type Piece={
   mesh:Mesh,velocity:Vector3,spin:Vector3,extent:Vector3,resting:boolean
@@ -10,7 +11,8 @@ type Piece={
 // space, then render the wreck with one draw per independently tumbling part.
 function split(source:Object3D){
   const bounds=new Box3(),local=new Matrix4(),p=new Vector3();
-  const skins:{positions:Float32Array,index:BufferAttribute|null}[]=[];
+  const skins:{positions:Float32Array,index:BufferAttribute|null,tint?:Color,
+    paint?:BufferAttribute|InterleavedBufferAttribute}[]=[];
   let triangles=0;
   source.updateWorldMatrix(true,true);
   const inverse=source.matrixWorld.clone().invert();
@@ -32,10 +34,12 @@ function split(source:Object3D){
       p.fromBufferAttribute(attr,i).applyMatrix4(local).toArray(positions,i*3);
       bounds.expandByPoint(p);
     }
-    skins.push({positions,index:geo.index});
+    skins.push({positions,index:geo.index,tint:material.color,
+      paint:material.vertexColors?geo.getAttribute('color'):undefined});
     triangles+=Math.floor((geo.index?.count??attr.count)/3);
   });
   const span=Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x));
+  const nose=bounds.min.z*.56,tail=bounds.max.z*.56,root=span*.2,wing=span*.48;
   // Classify once, then write directly into the exact-size GPU attributes.
   // One byte per triangle avoids growing seven JS arrays on the impact frame.
   const sections=new Uint8Array(triangles),offsets=new Uint32Array(7);
@@ -48,22 +52,39 @@ function split(source:Object3D){
       const c=(index?index.getX(i+2):i+2)*3;
       const x=(v[a]+v[b]+v[c])/3,z=(v[a+2]+v[b+2]+v[c+2])/3;
       // Tail, nose, outer wings, engine/wing roots, centre section.
-      const section=z>bounds.max.z*.56?1:z<bounds.min.z*.56?2:
-        Math.abs(x)>span*.48?(x<0?3:4):Math.abs(x)>span*.2?(x<0?5:6):0;
+      const section=z>tail?1:z<nose?2:
+        Math.abs(x)>wing?(x<0?3:4):Math.abs(x)>root?(x<0?5:6):0;
       sections[face++]=section;
       offsets[section]+=9;
     }
   }
-  const parts=Array.from(offsets,size=>new Float32Array(size));
+  const parts=Array.from(offsets,size=>({vertices:new Float32Array(size),colors:new Uint8Array(size)}));
+  // Store linear RGB in three bytes per vertex. The wing tips and tail keep
+  // more of their original paint than the engine bays and charred centre.
+  const retention=[12,63,20,84,84,30,30];
+  const edgeScale=1/Math.max(.08,span*.022);
   offsets.fill(0);
   face=0;
-  for(const {positions:v,index} of skins){
+  for(const {positions:v,index,tint,paint} of skins){
+    const red=Math.min(1,tint?.r??1),green=Math.min(1,tint?.g??1),blue=Math.min(1,tint?.b??1);
     const n=index?.count??v.length/3;
     for(let i=0;i+2<n;i+=3){
-      const section=sections[face++],out=parts[section];
+      const section=sections[face++],{vertices:out,colors}=parts[section];
       let at=offsets[section];
       for(let j=i;j<i+3;j++){
-        const a=(index?index.getX(j):j)*3;
+        const k=index?index.getX(j):j,a=k*3;
+        // The split planes expose bright alloy bordered by a narrow band
+        // of scorched paint. Shade in aircraft space so adjoining triangles
+        // agree even on the mirrored wing and after the fragments rotate.
+        const x=Math.abs(v[a]),z=v[a+2];
+        const cut=Math.min(Math.abs(tail-z),Math.abs(z-nose));
+        const d=(section===1 || section===2 ? cut :
+          Math.min(cut,Math.abs(x-root),Math.abs(x-wing)))*edgeScale;
+        const bare=Math.max(0,1-d);
+        const keep=retention[section]*Math.min(1,d*.32);
+        colors[at]=11+bare*100+keep*(paint?Math.min(1,red*paint.getX(k)):red);
+        colors[at+1]=7+bare*106+keep*(paint?Math.min(1,green*paint.getY(k)):green);
+        colors[at+2]=5+bare*112+keep*(paint?Math.min(1,blue*paint.getZ(k)):blue);
         out[at++]=v[a];out[at++]=v[a+1];out[at++]=v[a+2];
       }
       offsets[section]=at;
@@ -75,7 +96,7 @@ function split(source:Object3D){
 export class CrashFragments {
   private readonly pieces:Piece[]=[];
   private readonly scorch=new MeshStandardMaterial({
-    color:0x504943,metalness:.46,roughness:.77,side:DoubleSide,flatShading:true
+    vertexColors:true,metalness:.46,roughness:.65,side:DoubleSide,flatShading:true
   });
   private readonly up=new Vector3();
   private readonly inverse=new Quaternion();
@@ -83,10 +104,11 @@ export class CrashFragments {
   constructor(scene:Scene,source:Object3D,origin:Vector3,rotation:Quaternion,velocity:Vector3){
     const parts=split(source);
     for(let i=0;i<parts.length;i++){
-      if(!parts[i].length)continue;
+      const {vertices,colors}=parts[i];
+      if(!vertices.length)continue;
       const geo=new BufferGeometry();
-      const vertices=parts[i];
       geo.setAttribute('position',new BufferAttribute(vertices,3));
+      geo.setAttribute('color',new BufferAttribute(colors,3,true));
       geo.computeBoundingBox();
       const center=geo.boundingBox!.getCenter(new Vector3());
       const extent=geo.boundingBox!.getSize(new Vector3()).multiplyScalar(.5);

@@ -155,12 +155,23 @@ export class Tasman {
     const map=new T.CanvasTexture(plots);
     map.wrapS=map.wrapT=T.RepeatWrapping;
     map.offset.set(.5,.5);map.anisotropy=4;
+    const turf=document.createElement('canvas');turf.width=turf.height=512;
+    const turfMap=new T.CanvasTexture(turf);
+    turfMap.wrapS=turfMap.wrapT=T.RepeatWrapping;turfMap.repeat.set(1,9);
     const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,map});
     mat.onBeforeCompile=shader=>{
+      shader.uniforms.fieldGrain={value:turfMap};
       shader.vertexShader='varying float farmland;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nfarmland=smoothstep(3.,9.,position.y)*(1.-smoothstep(35.,110.,position.y));');
-      shader.fragmentShader='varying float farmland;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-        'diffuseColor.rgb *= mix(vec3(1.),texture2D(map,vMapUv).rgb,farmland);');
+      // The 8 km farm atlas resolves fields, not grass. Reuse the airport
+      // turf at a 40 m scale only on close approaches and crash views.
+      shader.fragmentShader='varying float farmland; uniform sampler2D fieldGrain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        diffuseColor.rgb *= mix(vec3(1.),texture2D(map,vMapUv).rgb,farmland);
+        if(vViewPosition.z<180. && farmland>0.){
+          vec3 grain=texture2D(fieldGrain,vMapUv*200.).rgb;
+          float nearField=farmland*(1.-smoothstep(45.,180.,vViewPosition.z));
+          diffuseColor.rgb *= 1.+(grain-.80)*1.45*nearField;
+        }`);
     };
     for(let row=0;row<800;row+=100)for(let col=0;col<600;col+=100){
       const geo=new T.PlaneGeometry(8000,8000,100,100);
@@ -194,28 +205,63 @@ export class Tasman {
       const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:tint}));
       m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=h>1;airport.add(m);return m;
     };
-    const verge=box(145,.04,881,-5,0,0,0x758342);
-    const turf=document.createElement('canvas');turf.width=turf.height=512;
+    const verge=box(145,.04,881,-5,0,0,0x788049);
     const grass=turf.getContext('2d')!;
-    grass.fillStyle='#dadada';grass.fillRect(0,0,512,512);
+    grass.fillStyle='#d6d9ce';grass.fillRect(0,0,512,512);
+    // A separate stream keeps surface wear independent of obstacle placement.
+    let wearSeed=719;
+    const wear=()=> (wearSeed=(Math.imul(wearSeed,1664525)+1013904223)>>>0)/4294967296;
+    for(let i=0;i<640;i++){
+      grass.fillStyle=i%3?'#49582f1f':'#f6c8864a';
+      grass.fillRect(wear()*512,wear()*512,3+wear()*13,4+wear()*24);
+    }
     for(let i=0;i<24000;i++){
-      grass.fillStyle=i%2?'#4c5b3b33':'#f6efba50';
-      grass.fillRect(rand()*512,rand()*512,rand()*3,rand()*8);
+      grass.fillStyle=i%2?'#384b2c78':'#fff2be80';
+      grass.fillRect(rand()*512,rand()*512,.5+rand()*2,.6+rand()*6);
     }
     for(let i=0;i<512;i+=64){
-      grass.fillStyle='#25302022';grass.fillRect(i,0,32,512);
+      grass.fillStyle='#25302014';grass.fillRect(i,0,32,512);
     }
-    const turfMap=new T.CanvasTexture(turf);turfMap.wrapT=T.RepeatWrapping;turfMap.repeat.set(1,9);
     verge.material.map=turfMap;
-    const grassStrip=box(30,.03,733,-32,.027,0,0x9fa45c);
+    const grassStrip=box(30,.03,733,-32,.027,0,0x909655);
     grassStrip.material.map=turfMap;
-    box(55,.05,280,43,.023,45,0x787870);
+    const apron=box(55,.05,280,43,.023,45,0x888784);
+    const slabs=document.createElement('canvas');slabs.width=128;slabs.height=512;
+    const concrete=slabs.getContext('2d')!;
+    concrete.fillStyle='#737475';concrete.fillRect(0,0,128,512);
+    for(let x=0;x<128;x+=16)for(let y=0;y<512;y+=14){
+      concrete.fillStyle=['#d0cfbf','#e4e0d3','#c7c9bc','#d9d9cc'][Math.floor(wear()*4)];
+      concrete.fillRect(x,y,15.5,13.5);
+    }
+    // Worn yellow taxi line, pale gravel and grass encroaching from the west.
+    concrete.fillStyle='#fab932b5';concrete.fillRect(25,0,.86,512);
+    concrete.fillStyle='#beb78b';concrete.fillRect(0,0,4,512);
+    for(let y=0;y<512;y++){
+      concrete.fillStyle=y%3?'#a4ac55':'#888d46';
+      concrete.fillRect(0,y,1+wear()*3,1);
+    }
+    for(let i=0;i<2800;i++){
+      concrete.fillStyle=i%3?'#514e4625':'#fffde92c';
+      concrete.fillRect(wear()*128,wear()*512,1,1+wear()*3);
+    }
+    apron.material.map=new T.CanvasTexture(slabs);
     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=8192;
     const paint=canvas.getContext('2d')!;
     paint.fillStyle='#434448';paint.fillRect(0,0,128,8192);
     for(let i=0;i<70000;i++){
       paint.fillStyle=rand()>.5?'#ffffff11':'#00000017';
       paint.fillRect(rand()*128,rand()*8192,2,4);
+    }
+    // Irregular aggregate along the seal and rubber at both touchdown zones.
+    for(let y=0;y<8192;y+=4){
+      paint.fillStyle=y%12?'#928563af':'#756f52b0';
+      paint.fillRect(0,y,1+wear()*4,4);
+      paint.fillRect(128,y,-1-wear()*4,4);
+    }
+    paint.fillStyle='#17181b24';
+    for(let i=0;i<320;i++){
+      const y=410+wear()*1240;
+      paint.fillRect(64+(i%2?1:-1)*(8+wear()*14),i%4<2?y:8192-y,1+wear()*2,12+wear()*95);
     }
     paint.fillStyle='#f3f1d9';
     for(let i=350;i<7500;i+=300)paint.fillRect(62,i,4,145);

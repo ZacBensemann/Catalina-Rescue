@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
 import {pacificMaps,type PacificMap} from './PacificMaps';
 import {oceanSegments,oceanIndices,oceanRanges,oceanLevel} from './OceanGrid';
@@ -50,6 +51,7 @@ function buildOceanLattice(){
   return texture;
 }
 const oceanLattice=buildOceanLattice();
+const whiteMist=new THREE.Color(0xf4f9fc);
 
 export class PacificWorld {
   public readonly group = new THREE.Group();
@@ -72,6 +74,7 @@ export class PacificWorld {
   private readonly cloudDrift = {value: new THREE.Vector2()};
   private readonly dayEnvironment: number;
   private hemiLight!: THREE.HemisphereLight;
+  private readonly aircraftShadow=new AircraftShadow();
   private skyUniforms!: {
     uTime: { value: number };
     uSunDir: { value: THREE.Vector3 };
@@ -88,7 +91,8 @@ export class PacificWorld {
     uFogColor: { value: THREE.Color };
     uFogDensity: { value: number };
     uAircraftPos: { value: THREE.Vector3 };
-    uAircraftHeading: { value: number };
+    uShadowFrame: { value: THREE.Vector4 };
+    uShadowAlpha: { value: number };
     uWake: { value: THREE.Vector4[] };
     uWakeBounds: { value: THREE.Vector4 };
     uIslands: { value: THREE.Vector4[] };
@@ -134,7 +138,7 @@ export class PacificWorld {
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: { ...this.skyUniforms, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.horizonFog },
+      uniforms: { ...this.skyUniforms, uLattice:{value:oceanLattice}, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.horizonFog },
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -157,15 +161,12 @@ export class PacificWorld {
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
+        // The same noise tile as the sea, offset so that a cloud does not
+        // reproduce the pattern on the water. One bilinear read per octave.
+        uniform sampler2D uLattice;
         float vnoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
+          vec2 u = smoothstep(0.0,1.0,fract(p));
+          return texture2D(uLattice,(floor(p)+u+vec2(103.5,91.5))/256.0).r;
         }
         float fbm(vec2 p) {
           float v = 0.0;
@@ -202,6 +203,12 @@ export class PacificWorld {
 
           float sunDot = max(dot(d, sunDir), 0.0);
           float sunVis = 1.0 - uStorminess * 0.86;
+          float warm = uTwilight*sunVis;
+          float facing = smoothstep(-0.65,0.97,dot(d,sunDir));
+          // Violet in the earth shadow, copper along the solar horizon.
+          vec3 twilightHue = mix(vec3(0.34,0.20,0.38), vec3(1.08,0.32,0.088),facing);
+          vec3 scatter = mix(vec3(1.0),vec3(1.22,0.66,0.39),warm*facing);
+          col = mix(col,twilightHue,warm*0.86*exp(-4.4*y));
           col += vec3(1.0, 0.84, 0.58) * pow(sunDot, 7.0) * 0.11 * sunVis;
           col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 55.0) * 0.27 * sunVis;
           col += vec3(1.42, 1.26, 0.96) * smoothstep(0.99946, 0.99978, sunDot) * sunVis;
@@ -228,7 +235,7 @@ export class PacificWorld {
               float silver = (1.0-smoothstep(0.0,0.025,cap))*sunVis;
               vec3 baseCol = mix(vec3(0.29,0.36,0.46),vec3(0.13,0.18,0.24),uStorminess);
               vec3 capCol = mix(vec3(1.18,1.10,0.95),vec3(0.48,0.54,0.61),uStorminess);
-              vec3 deck = mix(baseCol, capCol, clamp(shade+silver*0.46,0.0,1.0));
+              vec3 deck = mix(baseCol*(1.0-0.5*warm), capCol*scatter, clamp(shade+silver*0.46,0.0,1.0));
               col = mix(col, deck, cloud*0.86);
             }
             vec2 wind = sunDir.xz * 0.24;
@@ -248,7 +255,9 @@ export class PacificWorld {
             float lit = clamp(0.48 + edge * 0.66 - density * 0.40 + relief*0.36, 0.0, 1.0);
             vec3 cloudDark = mix(vec3(0.22,0.30,0.43), vec3(0.045,0.072,0.105), uStorminess);
             vec3 cloudLit = mix(vec3(1.15,1.04,0.86),vec3(0.54,0.61,0.68), uStorminess);
-            vec3 cloudCol = mix(cloudDark, cloudLit, lit);
+            vec3 cloudCol = mix(cloudDark*(1.0-0.6*warm), cloudLit*scatter, lit);
+            float rim = density*(1.0-density)*4.0;
+            cloudCol += scatter * rim * (0.09+0.51*pow(sunDot,9.0))*sunVis;
             cloudCol += vec3(0.90,0.69,0.44)*pow(sunDot,12.0)*(1.0-density*0.90)*sunVis;
             col = mix(col, cloudCol, density * smoothstep(0.07,0.19,d.y));
 
@@ -267,8 +276,7 @@ export class PacificWorld {
 
           float hMist = exp(-abs(d.y) * 18.0);
           col = mix(col, horizon, hMist * 0.46);
-          float dusk = uTwilight * exp(-5.4*y) * sunVis;
-          col = mix(col, vec3(1.0,0.39,0.13), dusk*(0.36+0.48*pow(sunDot,6.0)));
+          col += vec3(0.69,0.20,0.045)*warm*pow(sunDot,6.0)*exp(-5.4*y);
           if (uDay < 0.999) {
             vec3 night = mix(vec3(0.022,0.044,0.091),vec3(0.0009,0.0027,0.013),smoothstep(0.0,0.48,y));
             // Spherical star field anchored in world space. Moonlight illuminates the same
@@ -279,7 +287,7 @@ export class PacificWorld {
             float star = 1.0 - smoothstep(0.02,0.19,length(fract(lattice)-vec2(0.5)));
             float stars = star * smoothstep(0.967,1.0,seed) * smoothstep(0.035,0.20,y);
             night += stars * vec3(0.50,0.61,0.78) * (1.0-overcast) * sunVis;
-            night += col * vec3(0.016,0.027,0.051);
+            night += col * vec3(0.025,0.041,0.080);
             night += vec3(0.68,0.79,1.0)*sunVis*(smoothstep(0.99952,0.9997,sunDot)+0.084*pow(sunDot,95.0));
             col = mix(night,col,uDay);
           }
@@ -381,7 +389,8 @@ export class PacificWorld {
       uFogColor: { value: new THREE.Color(0xb8dce8) },
       uFogDensity: { value: 0.00027 },
       uAircraftPos: { value: new THREE.Vector3(0, 36, 130) },
-      uAircraftHeading: { value: 0 },
+      uShadowFrame: { value: this.aircraftShadow.transform },
+      uShadowAlpha: { value: 0 },
       uWake: { value: Array.from({ length: 19 }, () => new THREE.Vector4(0,0,-10,0)) },
       uWakeBounds: { value: new THREE.Vector4() },
       uIslands: { value: islandVecs },
@@ -468,7 +477,8 @@ export class PacificWorld {
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform vec3 uAircraftPos;
-        uniform float uAircraftHeading;
+        uniform vec4 uShadowFrame;
+        uniform float uShadowAlpha;
         uniform vec4 uWake[19];
         uniform vec4 uWakeBounds;
         uniform vec4 uIslands[8];
@@ -577,7 +587,7 @@ export class PacificWorld {
           float backLight = pow(max(dot(V, -L + N * 0.45), 0.0), 3.0);
           waterBody = mix(waterBody, crestEmerald, clamp(backLight * 0.5 + crest * 0.34, 0.0, 0.85) * (0.45 + 0.55 * detailFade));
           waterBody = mix(waterBody, lagoonAqua, shallow * 0.88);
-          waterBody *= mix(0.058,1.0,uDay);
+          waterBody *= mix(0.106,1.0,uDay);
           waterBody *= 0.62 + 0.55*smoothstep(0.24,0.76,vnoise(p*0.003 + uTime*0.013)+0.12*(reef-0.5));
           float F0 = 0.042;
           float fresnel = F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 3.8);
@@ -607,20 +617,29 @@ export class PacificWorld {
           float filaments = smoothstep(0.39,0.72,bubbles + (foamStreak-0.5)*0.36);
           float spindrift = smoothstep(0.64,0.84,crest+0.27*(bubbles-0.5));
           float breaker = shoreSurf * (0.38+0.64*filaments);
-          float caps=whitecap*(0.13+filaments)+0.24*spindrift*detailFade;
+          // White water breaks into streaks instead of painting a continuous
+          // sheet over every calm crest. Squalls retain full foam coverage.
+          float windFoam = smoothstep(0.65,1.65,uSeaState);
+          float caps=(whitecap*(0.08+filaments)+0.20*spindrift*detailFade)
+            * mix(0.41,1.05,windFoam);
           float totalFoam = clamp(caps*(0.28+0.72*fine)*swell+breaker,0.0,0.94);
 
-          // Real-time Catalina silhouette shadow + white V-wake foam on the ocean waves!
-          float cH = cos(uAircraftHeading);
-          float sH = sin(uAircraftHeading);
-          vec2 shadowCenter = uAircraftPos.xz - L.xz * (uAircraftPos.y / max(L.y, 0.28));
-          vec2 relSh = vWorldPos.xz - shadowCenter;
-          vec2 localSh = vec2(relSh.x * cH - relSh.y * sH, relSh.x * sH + relSh.y * cH);
-          float altScale = 1.0 + uAircraftPos.y * 0.004;
-          // Cross-shaped wing + fuselage aircraft shadow silhouette!
-          float wingMask = (1.0 - smoothstep(9.0 * altScale, 15.0 * altScale, abs(localSh.x))) * (1.0 - smoothstep(1.8 * altScale, 4.5 * altScale, abs(localSh.y)));
-          float fuseMask = (1.0 - smoothstep(1.5 * altScale, 3.8 * altScale, abs(localSh.x))) * (1.0 - smoothstep(6.5 * altScale, 11.0 * altScale, abs(localSh.y)));
-          float shAlpha = clamp(max(wingMask, fuseMask), 0.0, 1.0) * clamp(1.0 - uAircraftPos.y / 145.0, 0.0, 0.75) * mix(0.46,1.0,uDay);
+          // Project the current airframe onto the displaced wave, in units of
+          // half-span and half-length. Skip silhouette work above the haze.
+          float shAlpha = 0.0;
+          if (uShadowAlpha > 0.001) {
+            vec2 center = uAircraftPos.xz - L.xz * ((uAircraftPos.y-vWorldPos.y) / max(L.y, 0.28));
+            vec2 delta = vWorldPos.xz - center;
+            vec2 body = vec2(abs(dot(delta,uShadowFrame.xy)),dot(delta,uShadowFrame.zw));
+            if (max(body.x,abs(body.y)) < 1.5) {
+              float blur = 0.035 + max(uAircraftPos.y,0.0)*0.003;
+              float wing = max(body.x-0.99,abs(body.y+0.13-body.x*0.05)-0.22+0.11*body.x);
+              float tail = max(body.x-0.34,abs(body.y-0.79)-0.13+body.x*0.2);
+              float fuselage = max(body.x-0.115+0.074*smoothstep(0.1,0.88,body.y),abs(body.y)-0.97);
+              float sdf = min(min(wing,tail),fuselage);
+              shAlpha = uShadowAlpha*(1.0-smoothstep(-blur,blur,sdf));
+            }
+          }
 
           float wakeAlpha = 0.0;
           if (all(greaterThan(p,uWakeBounds.xy)) && all(lessThan(p,uWakeBounds.zw))) {
@@ -643,12 +662,19 @@ export class PacificWorld {
             float halfWidth = 1.6 + age*5.6;
             float edge = 1.0-smoothstep(0.4,1.9+age*0.74,abs(lateral-halfWidth));
             float churn = 1.0-smoothstep(0.0,4.5+age*2.2,lateral);
-            wakeAlpha = strength*(edge + churn*0.84);
+            // Curling spray on the two rails with a broken, aerated trail
+            // between them. Only pixels in the local wake pay for this noise.
+            vec2 ripples = p*1.95 + vec2(uTime*0.2,h0);
+            float froth = vnoise(ripples) + 0.42*vnoise(ripples*3.2);
+            float fleck = smoothstep(0.26,1.05,froth);
+            float rail = edge*(0.48+0.53*fleck);
+            float boil = churn*(0.14+0.54*fleck)*(1.0-smoothstep(0.0,3.2,age));
+            wakeAlpha = strength*max(rail,boil);
             col = mix(col,vec3(0.14,0.62,0.56)*mix(0.1,1.0,uDay),strength*churn*0.55);
           }
 
           col *= (1.0 - shAlpha);
-          col = mix(col, vec3(0.95, 0.99, 1.0)*mix(0.085,1.0,uDay), clamp(totalFoam + wakeAlpha*(0.65+filaments), 0.0, 0.95));
+          col = mix(col, vec3(0.95, 0.99, 1.0)*mix(0.085,1.0,uDay), clamp(totalFoam + wakeAlpha*(0.72+0.48*filaments), 0.0, 0.95));
 
           float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
           #ifdef TASMAN
@@ -705,6 +731,12 @@ export class PacificWorld {
   private terrainGrids: { x:number; z:number; size:number; segs:number; pos:THREE.BufferAttribute }[] = [];
 
   private buildVolcanicIslands(): void {
+    const fade=THREE.MathUtils.smoothstep;
+    const wetSand=new THREE.Color(0xb18c64),shell=new THREE.Color(0xf5dfac);
+    const dune=new THREE.Color(0xbca75e),scrub=new THREE.Color(0x889343);
+    const jungle=new THREE.Color(0x346533),scree=new THREE.Color(0x897761);
+    const basalt=new THREE.Color(0x575d60),tuff=new THREE.Color(0xb69572);
+    const mineral=new THREE.Color();
     const terrainMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       bumpMap: this.textures.bumpMap,
@@ -713,6 +745,14 @@ export class PacificWorld {
       roughness: 0.9,
       metalness: 0.02,
     });
+
+    terrainMat.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        diffuseColor.rgb *= clamp(0.39 + 1.14*texelRoughness.r,0.48,1.42);
+      `);
+    };
+    terrainMat.customProgramCacheKey = () => 'basalt-detail-v1';
 
     const palmTrunkMatrices: THREE.Matrix4[] = [];
     const palmFrondMatrices: THREE.Matrix4[] = [];
@@ -740,6 +780,7 @@ export class PacificWorld {
         const effR = normR + warp;
 
         let h = -8;
+        col.setHex(0x1db8b2);
         if (effR < 1.08) {
           const t = Math.max(0, 1 - effR / 1.05);
           const ridge = fbm2((lx + d.seed * 53) * 0.018, (lz + d.seed * 29) * 0.018);
@@ -752,19 +793,20 @@ export class PacificWorld {
             h=-4+d.h*(.18*t+.82*shoulder)*(.52+ridge*.61)+crag*t*19;
           }
           if (effR < 0.16 && h > d.h * 0.65) h -= (0.16 - effR) * 78;
+          // Reuse the height noise so sheltered bays collect broad sweeps of
+          // shell sand, while the grassy berm reaches lower on rocky points.
+          const pocket=THREE.MathUtils.clamp(.5+warp*3+crag-ridge,0,1);
+          const berm=3.6+pocket*5.4;
+          const moisture=fade(ridge*.6+crag*.4,.22,.65);
+          col.lerp(wetSand,fade(h,-1.6,.6))
+            .lerp(shell,fade(h,.45,1.7+pocket))
+            .lerp(dune,fade(h,berm-2.1,berm))
+            .lerp(scrub,fade(h,berm-1,berm+1.6))
+            .lerp(jungle,fade(h,berm,berm+5)*(.36+.64*moisture))
+            .lerp(scree,fade(h/d.h-.3*crag,.33,.58));
+          col.multiplyScalar(.82+.32*crag);
         }
         pos.setY(i, h);
-
-        if (h < 0.5) col.setHex(0x1db8b2);
-        else if (h < 2.5) col.setHex(0xb89e76);
-        else if (h < 6.4) col.setHex(0xebd4a2);
-        else if (h < d.h * (0.46 + 0.39 * fbm2(lx*0.041,lz*0.041))) {
-          const lush = fbm2(lx * 0.055, lz * 0.055);
-          col.setRGB(0.018 + lush ** 3 * 0.24, 0.052 + lush ** 2 * 0.31, 0.018 + lush * 0.038);
-        } else {
-          const rock = 0.036 + fbm2(lx * 0.09, lz * 0.09) ** 2 * 0.34;
-          col.setRGB(rock, rock * 0.96, rock * 0.89);
-        }
         colors[i * 3] = col.r;
         colors[i * 3 + 1] = col.g;
         colors[i * 3 + 2] = col.b;
@@ -807,7 +849,6 @@ export class PacificWorld {
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
       // Expose weathered basalt along sharply cut ridges, with warm sandy margins.
-      const basalt = new THREE.Color(0x625c50);
       for (let i=0; i<pos.count; i++) {
         if (pos.getY(i) < 4) continue;
         const lx = pos.getX(i), lz = pos.getZ(i), h = pos.getY(i);
@@ -828,13 +869,17 @@ export class PacificWorld {
         const light = 1 - 0.68 * THREE.MathUtils.smoothstep(occlusion,0,0.42);
         // Strata follow the local relief. Vary exposed rock by height and
         // fracture rather than tinting every steep face a uniform grey.
-        const rockFace=THREE.MathUtils.smoothstep(slope,0.12,0.42);
-        const vein = noise2(lx*.061 + d.seed, lz*.051 + h*.14);
-        const shelf = Math.sin(h*.46 + vein*3.2 + lx*.033);
-        const shade = 0.62 + hash2(i,d.seed)*0.23 + rockFace*(0.24*shelf+0.42*(vein-.5));
-        basalt.setRGB(.12+vein*.084,.113+vein*.051,.099+vein*.018);
-        col.fromArray(colors,i*3).lerp(basalt,rockFace)
-          .multiplyScalar(shade * light).toArray(colors,i*3);
+        const vein=noise2(lx*.046+d.seed,lz*.043+h*.009);
+        const rockFace=fade(slope+.15*(vein-.5),.14,.48);
+        // Ochre seams dip gently across cooler basalt. Scale the spacing
+        // with the grid so large Storm Reach cliffs retain coherent bands.
+        const layer=Math.sin((h+.08*lx-.05*lz)*42/d.r+vein*3.1+d.seed);
+        mineral.copy(basalt).lerp(tuff,.36*vein+.39*fade(layer,.12,.98));
+        const grain=.9+hash2(i,d.seed)*.23;
+        // Leave ambient bounce in the gullies. Directional lighting will
+        // already shade the reverse slope when the material is rendered.
+        col.fromArray(colors,i*3).lerp(mineral,rockFace)
+          .multiplyScalar(grain*(.49+.51*light)).toArray(colors,i*3);
 
         // Leave steep cliff faces bare. Group forest by moisture and aspect,
         // with smaller wind-pruned trees near exposed ridges.
@@ -919,24 +964,46 @@ export class PacificWorld {
     if (palmTrunkMatrices.length > 0) {
       const trunkGeo = new THREE.CylinderGeometry(0.24, 0.56, 9.0, 6);
       trunkGeo.translate(0, 4.5, 0);
+      // Retain the six-sided taper and crown cap. The base is below ground.
+      trunkGeo.setDrawRange(0, trunkGeo.groups[2].start);
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.94 });
       const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, palmTrunkMatrices.length);
       palmTrunkMatrices.forEach((m, idx) => trunkInst.setMatrixAt(idx, m));
       trunkInst.instanceMatrix.needsUpdate = true;
       this.group.add(trunkInst);
 
-      const frondGeo = new THREE.PlaneGeometry(1.65, 6.2, 2, 10);
-      const fp = frondGeo.attributes.position as THREE.BufferAttribute;
-      const tint = new Float32Array(fp.count*3);
-      for (let i = 0; i < fp.count; i++) {
-        const py = THREE.MathUtils.clamp(fp.getY(i) + 3.1,0,6.2);
-        const t = py / 6.2;
-        const edge = fp.getX(i)*Math.sin(t*Math.PI)*(i%2 ? .78 : 1.12);
-        fp.setXYZ(i,edge,Math.sin(t*Math.PI)*1.2 - Math.pow(t,1.9)*1.65 - Math.abs(edge)*.4,py);
-        const s=.39+t*.72+(i%3===1 ? .36 : 0);
-        tint.set([s*(.7+t*.6),s,s*.78],i*3);
+      // Six spans retain the curved midrib and staggered leaf edges. Each end
+      // converges to one vertex, avoiding the collapsed quads of a plane.
+      const frondGeo = new THREE.BufferGeometry();
+      const positions:number[]=[], tint:number[]=[], indices:number[]=[];
+      const spans=6;
+      let prev=0;
+      for(let row=0;row<=spans;row++){
+        const t=1-row/spans, arch=Math.sin(t*Math.PI);
+        const height=arch*1.2-Math.pow(t,1.9)*1.65;
+        const width=.825*arch*(row%2 ? .78 : 1.12);
+        const end=row===0 || row===spans;
+        const center=positions.length/3+(end?0:1);
+        const extent=end?0:1;
+        for(let side=-extent;side<=extent;side++){
+          const edge=side*width;
+          positions.push(edge,height-Math.abs(edge)*.4,6.2*t);
+          const s=.39+t*.72+(side===0 ? .36 : 0);
+          tint.push(s*(.7+t*.6),s,s*.78);
+        }
+        if(row===1)indices.push(prev,center-1,center, prev,center,center+1);
+        else if(row===spans)indices.push(prev-1,center,prev, prev,center,prev+1);
+        else if(row>1){
+          for(let side=-1;side<=0;side++){
+            const a=prev+side,b=center+side;
+            indices.push(a,b,a+1, b,b+1,a+1);
+          }
+        }
+        prev=center;
       }
-      frondGeo.setAttribute('color',new THREE.BufferAttribute(tint,3));
+      frondGeo.setIndex(indices);
+      frondGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      frondGeo.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
       frondGeo.computeVertexNormals();
       const frondMat = new THREE.MeshStandardMaterial({ color: 0x648238, vertexColors:true, roughness: 0.78, side: THREE.DoubleSide });
       this.foliageWind.bind(frondGeo,frondMat,(_,z)=>1.95*(z/6.2)**1.5);
@@ -951,30 +1018,85 @@ export class PacificWorld {
     const ship = new THREE.Group();
     ship.position.copy(this.tenderPosition);
 
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0x455562, roughness: 0.52, metalness: 0.42 });
-    const redAntiFoul = new THREE.MeshStandardMaterial({ color: 0x7a2b24, roughness: 0.7 });
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x2d3840, roughness: 0.85 });
-    const superMat = new THREE.MeshStandardMaterial({ color: 0x6f818e, roughness: 0.5, metalness: 0.3 });
-    const craneMat = new THREE.MeshStandardMaterial({ color: 0xd99b2e, roughness: 0.45, metalness: 0.4 });
+    ship.name = 'Seaplane tender';
+    // One opaque batch for the ship, another for the rotating scanner.
+    // Bake the shadow below each overhang into the lower edge of its panels.
+    const steel = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.62, metalness:.32});
+    const xyz:number[]=[], normals:number[]=[], rgb:number[]=[], indices:number[]=[];
+    const unit=new THREE.BoxGeometry(), tint=new THREE.Color();
+    const add=(g:THREE.BufferGeometry,color:number,x:number,y:number,z:number,w=1,h=1,l=1,angle=0)=>{
+      const {position:p,normal:n}=g.attributes, start=xyz.length/3;
+      const sn=Math.sin(angle),cs=Math.cos(angle);
+      tint.setHex(color);
+      for(let i=0;i<p.count;i++){
+        const py=p.getY(i)*h,pz=p.getZ(i)*l;
+        xyz.push(x+p.getX(i)*w,y+py*cs-pz*sn,z+py*sn+pz*cs);
+        normals.push(n.getX(i),n.getY(i)*cs-n.getZ(i)*sn,n.getY(i)*sn+n.getZ(i)*cs);
+        const light=py<0 ? .66 : 1;
+        rgb.push(tint.r*light,tint.g*light,tint.b*light);
+      }
+      const index=g.index!;
+      for(let i=0;i<index.count;i++)indices.push(start+index.getX(i));
+      if(g!==unit)g.dispose();
+    };
+    const box=(color:number,x:number,y:number,z:number,w:number,h:number,l:number,tilt=0)=>
+      add(unit,color,x,y,z,w,h,l,tilt);
+    const bake=(parent:THREE.Group,name:string)=>{
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+      geo.setIndex(indices);
+      const mesh=new THREE.Mesh(geo,steel);
+      mesh.name=name;
+      parent.add(mesh);
+      xyz.length=normals.length=rgb.length=indices.length=0;
+    };
+    const hull=0x476072, house=0x8b9da3, ivory=0xe3dfc6, dark=0x1e303a, ochre=0xe3a02e;
+    box(0x8b3429,0,.5,0,23,3.2,98);
+    box(hull,0,5.2,0,23.92,7.5,95.96);
+    box(dark,0,2.19,0,24,.72,96);
+    box(0x35434a,0,9.2,0,22.2,1.2,92);
+    // The prow narrows to the tip used by AirframeContacts.tenderHeight.
+    const bow=new THREE.BoxGeometry(23.72,8.56,28.06);
+    const points=bow.attributes.position;
+    for(let i=0;i<points.count;i++)if(points.getZ(i)<0){
+      points.setX(i,points.getX(i)*.001);
+      if(points.getY(i)>0)points.setY(i,0);
+    }
+    bow.computeVertexNormals();
+    add(bow,hull,0,5.2,-61.97);
 
-    const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(23, 3.2, 98), redAntiFoul);
-    lowerHull.position.y = 0.5;
-    ship.add(lowerHull);
-
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(24, 7.5, 96), hullMat);
-    hull.position.y = 5.2;
-    ship.add(hull);
-
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(16.8, 28, 4), hullMat);
-    bow.rotation.x = -Math.PI / 2;
-    bow.rotation.z = Math.PI / 4;
-    bow.scale.set(1, 1, 0.36);
-    bow.position.set(0, 5.2, -62);
-    ship.add(bow);
-
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(22.2, 1.2, 92), deckMat);
-    deck.position.y = 9.2;
-    ship.add(deck);
+    // Bridge wings, shaded windows, overhanging brows and running lights.
+    box(house,0,14.5,-14,14.6,10,25.6);
+    box(dark,0,18.5,-14,14.8,.4,25.8);
+    box(0x536b75,0,19.18,-14,15,.64,26);
+    box(house,0,22,-16,10.5,7,13.5);
+    box(0x385461,0,24.35,-16,10.8,1.36,13.8);
+    box(ivory,0,25.24,-16,11,.52,14);
+    for(const side of [-1,1]){
+      for(let i=-3;i<=3;i++){
+        box(i%3 ? 0x142a36 : 0x244552,i*1.42,24.35,-16+side*6.93,1.19,1.07,.09);
+        box(0x142b35,side*5.43,24.35,-16+i*1.82,.09,1.07,1.54);
+      }
+      box(side<0?0xdc4b39:0x39b88e,side*7.31,18.03,-25,.25,.49,.78);
+      for(let i=0;i<9;i++){
+        box(dark,side*7.31,16.4,-24+i*2.55,.08,1.12,1.71);
+        box(0x233742,side*11.96,6.7,-39+i*9,.08,.77,1.38);
+      }
+      // Deck edge, tie-down points and recovery lanes flank the landing circle.
+      box(ivory,side*10.56,9.82,0,.17,.06,89);
+      box(ochre,side*8.98,9.82,25,.29,.06,39);
+      for(let z=-40;z<=40;z+=8){
+        box(dark,side*9.8,9.84,z,.55,.1,.83);
+        box(house,side*9.8,9.94,z,.24,.14,.58);
+      }
+      box(dark,side*4.2,9.83,-36,5.5,.12,10);
+      box(0x667c85,side*4.2,9.92,-36,5.1,.1,9.6);
+      for(let i=-2;i<=2;i++)box(house,side*4.2,9.99,-36+i*1.74,5.16,.08,.2);
+    }
+    for(const z of [13.8,16.1,31.9,34.2,36.5,38.8,41.1,43.4])
+      box(ivory,0,9.83,z,.35,.06,1.27);
 
     // Aft seaplane landing circle deck marking
     const padRing = new THREE.Mesh(
@@ -985,26 +1107,35 @@ export class PacificWorld {
     padRing.position.set(0, 9.85, 24);
     ship.add(padRing);
 
-    const bridge1 = new THREE.Mesh(new THREE.BoxGeometry(15, 10, 26), superMat);
-    bridge1.position.set(0, 14.5, -14);
-    ship.add(bridge1);
-    const bridge2 = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 14), superMat);
-    bridge2.position.set(0, 22, -16);
-    ship.add(bridge2);
+    // Banded stack, soot-black cap and mast fittings.
+    add(new THREE.CylinderGeometry(2.65,3,11,16),hull,0,15.25,8);
+    add(new THREE.CylinderGeometry(2.62,2.66,1.3,16),ivory,0,21.4,8);
+    add(new THREE.CylinderGeometry(2.6,2.63,2.45,16),dark,0,23.275,8);
+    add(new THREE.CylinderGeometry(2.25,2.25,.08,16),0x111719,0,24.49,8);
+    add(new THREE.CylinderGeometry(.35,.75,28,8),house,0,32,-16);
+    for(const y of [28,36,44])add(new THREE.CylinderGeometry(.84,.78,.48,10),dark,0,y,-16);
 
-    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 13, 12), hullMat);
-    funnel.position.set(0, 18, 8);
-    ship.add(funnel);
-
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 28, 8), superMat);
-    mast.position.set(0, 32, -16);
-    ship.add(mast);
+    // The stern recovery crane follows the existing sloping collision bar.
+    add(new THREE.CylinderGeometry(.95,.98,2.7,10),dark,0,11,28.4);
+    for(const side of [-1,1]){
+      for(const edge of [-1,1])box(ochre,side*.65,16+edge*.59,38,.25,.24,22,-.38);
+      for(let i=-5;i<=5;i++){
+        const z=38+i*1.84;
+        box(ochre,side*.65,16+(z-38)*.4,z,.18,.2,2.25,-.38+(i%2 ? .56 : -.56));
+      }
+    }
+    box(ochre,0,12.16,28.4,1.75,1.62,1.1,-.38);
+    box(dark,0,19.94,47.85,1.64,1.37,1.14,-.38);
+    bake(ship,'Tender hull and deck fittings');
 
     // Rotating naval search radar dish on top of mast
     this.tenderRadarDish = new THREE.Group();
     this.tenderRadarDish.position.set(0, 46, -16);
-    const dishBar = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.6, 0.5), superMat);
-    this.tenderRadarDish.add(dishBar);
+    box(dark,0,0,0,8.5,1.34,.34);
+    for(const y of [-.69,.69])box(ivory,0,y,0,8.5,.2,.5);
+    for(let i=-4;i<=4;i++)box(house,i,0,0,.14,1.36,.47);
+    bake(this.tenderRadarDish,'Search radar');
+    unit.dispose();
     ship.add(this.tenderRadarDish);
 
     // Bow & stern wake foam decals
@@ -1018,11 +1149,6 @@ export class PacificWorld {
     sternWake.rotation.x = -Math.PI / 2;
     sternWake.position.set(0, 0.9, 78);
     ship.add(sternWake);
-
-    const crane = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 22), craneMat);
-    crane.position.set(0, 16, 38);
-    crane.rotation.x = -0.38;
-    ship.add(crane);
 
     const ringGeo = new THREE.RingGeometry(this.tenderRadius - 3.5, this.tenderRadius, 56);
     ringGeo.rotateX(-Math.PI / 2);
@@ -1107,9 +1233,9 @@ export class PacificWorld {
     this.sunDirection.normalize();
     this.skyUniforms.uSunDir.value.copy(this.sunDirection);
     this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
-    this.hemiLight.intensity = 0.125 + daylight*0.975;
+    this.hemiLight.intensity = 0.19 + daylight*0.91;
     this.bounce.intensity = 0.055 + daylight*0.665;
-    this.scene.environmentIntensity = this.dayEnvironment * (0.085+daylight*0.915);
+    this.scene.environmentIntensity = this.dayEnvironment * (0.14+daylight*0.86);
     this.sunLight.color.setHex(0x9bbcff).lerp(new THREE.Color(0xfff1d9),daylight)
       .lerp(new THREE.Color(0xff9c5e),dusk*daylight);
     this.oceanUniforms.uSkyZenith.value.setHex(0x091534).lerp(new THREE.Color(0x1f6aa8),daylight);
@@ -1120,9 +1246,10 @@ export class PacificWorld {
     dt: number,
     extractionReady: boolean,
     focusTarget?: THREE.Vector3,
-    aircraftHeadingRad = 0,
+    orientation: THREE.Quaternion | undefined = undefined,
     isOnWater = false,
-    weather?: WeatherState
+    weather?: WeatherState,
+    model = 'catalina'
   ): void {
     const seaState = weather?.seaState ?? 1.0;
     const cloudCover = weather?.cloudCover ?? 0.48;
@@ -1131,7 +1258,6 @@ export class PacificWorld {
 
     this.oceanUniforms.uTime.value = time;
     this.oceanUniforms.uSeaState.value = seaState;
-    this.oceanUniforms.uAircraftHeading.value = aircraftHeadingRad;
     if (focusTarget) {
       const level=oceanLevel(this.oceanDetail,focusTarget.y);
       if(level!==this.oceanDetail){
@@ -1178,9 +1304,14 @@ export class PacificWorld {
       }
       this.oceanUniforms.uSunColor.value.copy(this.sunLight.color)
         .multiplyScalar((1 - storminess*0.87)*(0.12+0.88*day));
-      this.sunLight.intensity = (0.27 + day*2.28) * (1 - storminess * 0.55);
+      this.sunLight.intensity = (0.36 + day*2.19) * (1 - storminess * 0.55);
     }
 
+    const height = focusTarget?.y ?? Infinity;
+    this.oceanUniforms.uShadowAlpha.value = orientation && height < 145 && height > -1
+      ? this.aircraftShadow.update(model,orientation,this.sunDirection)
+        * (1-THREE.MathUtils.smoothstep(height,0,145)) * (0.12+0.53*this.lightLevel.value) * (1-0.8*storminess)
+      : 0;
     if (focusTarget) {
       this.oceanUniforms.uAircraftPos.value.copy(focusTarget);
       this.sunLight.target.position.copy(focusTarget);
@@ -1193,6 +1324,8 @@ export class PacificWorld {
 
     // Drift mountain valley mist wisps gently
     for (const m of this.valleyMists) {
+      m.sprite.material.color.copy(this.horizonFog.value).lerp(whiteMist,0.65*this.lightLevel.value);
+      m.sprite.material.opacity=(0.12+0.18*storminess)*(0.25+0.75*this.lightLevel.value);
       m.sprite.position.x = m.baseX + Math.sin(time * 0.25 + m.phase) * 18;
     }
 

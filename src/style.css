@@ -1092,13 +1092,36 @@ select {
   display: inline-flex;
 }
 
-.fpv-mode .hud-actions {
-  opacity: 0.55;
-  transition: opacity 0.15s ease;
+/* In the cockpit, keep the lettering opaque even over sunlit clouds.
+   The tape's canvas already shades the centre more than its ends. */
+.fpv-mode .compass-tape-mask {
+  background: linear-gradient(90deg, #071b2cc4, #071b2c80 50%, #071b2cc4) center / 100% 40px no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
-
-.fpv-mode .hud-actions:hover {
-  opacity: 1;
+.fpv-mode .compass-caret {
+  border-top-color: #ffce76;
+  filter: drop-shadow(0 1px 1px #081929);
+}
+.fpv-mode .hud-actions .hud-btn {
+  color: #f1f7fa;
+  background: rgba(7, 27, 43, .84);
+  border-color: rgba(179, 215, 228, .42);
+  box-shadow: inset 0 1px 0 #ffffff0d, 0 1px 2px #06192740;
+  backdrop-filter: none;
+}
+.fpv-mode .hud-actions .hud-btn:where(#btn-hud-cam) {
+  border-color: #ffce7699;
+  color: #ffdfa3;
+}
+.fpv-mode .hud-actions .hud-btn:is(:hover, :focus-visible, :active) {
+  background: #102e42;
+  border-color: #ffce76;
+  color: #fff1ce;
+}
+.fpv-mode .hud-actions .hud-btn:focus-visible {
+  outline: 2px solid #ffce76;
+  outline-offset: 1px;
 }
 
 /* End Modal */

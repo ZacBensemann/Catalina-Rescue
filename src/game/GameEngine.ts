@@ -803,6 +803,7 @@ export class GameEngine {
       },
     });
 
+    this.budget.beginFlight();
     prepareCockpit(this.renderer,this.scene,this.camera,(this.landPlane??this.aircraft).cockpitGroup,
       this.graphics.effects!=='off' && this.budget.allowEffects ? this.postFX.composer.readBuffer : undefined);
     this.simTime = 0;
@@ -1021,7 +1022,7 @@ export class GameEngine {
           this.sinkingTime-=elapsed;
           this.simTime+=elapsed;
           const weather=this.weatherSystem.update(elapsed,this.simTime);
-          this.world.update(this.simTime,elapsed,false,this.camera.position,0,false,weather);
+          this.world.update(this.simTime,elapsed,false,this.camera.position,undefined,false,weather);
           this.arena.sites.update(elapsed*2.5,this.world,this.entities,this.simTime,weather.seaState,this.camera.position);
           this.entities.updateEffects(elapsed);
           this.fate.textContent='FINAL KILL  /  HULL SUNK';
@@ -1076,7 +1077,7 @@ export class GameEngine {
         }
         this.simTime+=dt;
         const weather=this.weatherSystem.update(dt,this.simTime);
-        this.world.update(this.simTime,dt,false,this.flight.position,this.flight.getHeadingRad(),false,weather);
+        this.world.update(this.simTime,dt,false,this.flight.position,undefined,false,weather);
         if(!this.crashReplay || this.crashReplay.done)this.arena.lossCamera(dt,this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
           this.sound.playExplosion(true);
           this.postFX.triggerDamageFlash(.5);
@@ -1091,7 +1092,7 @@ export class GameEngine {
     if(this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
       const wState = this.weatherSystem.update(dt, this.simTime);
-      this.world.update(this.simTime, dt, false, this.flight.position, this.flight.getHeadingRad(), false, wState);
+      this.world.update(this.simTime, dt, false, this.flight.position, undefined, false, wState);
       this.sound.stopContinuous();
       this.emitHud(wState);
       return;
@@ -1190,7 +1191,7 @@ export class GameEngine {
     const blips = this.buildCockpitRadarBlips();
     if(this.landPlane){
       this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
-        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry);
+        this.cameraRig.getMode()==='fpv',atmosphere.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry);
     } else this.aircraft.syncFromFlight(
       this.flight.position,
       this.flight.quaternion,
@@ -1311,8 +1312,8 @@ export class GameEngine {
 
     if(this.tasman){
       const f=this.flight;
-      this.tasman.update(this.weatherSystem.night,weather.windX,weather.windZ,this.simTime);
-      this.world.update(this.simTime,dt,false,f.position,f.getHeadingRad(),f.telemetry.isOnWater,weather);
+      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime);
+      this.world.update(this.simTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
       if(f.engineRunning) this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall);
       else this.sound.stopContinuous();
@@ -1528,9 +1529,10 @@ export class GameEngine {
       dt,
       extractionReady,
       this.flight.position,
-      this.flight.getHeadingRad(),
+      this.flight.quaternion,
       this.flight.telemetry.isOnWater,
-      weather
+      weather,
+      this.config.model
     );
 
     const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);

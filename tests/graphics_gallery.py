@@ -1,5 +1,6 @@
 """Use GALLERY_LABEL=before or after via hosted.py --only graphics_gallery.
 Set GALLERY_WEATHER=1 to run the 800 m arena weather series instead.
+Set GALLERY_TENDER=1 to follow an AI Catalina through pickup and final approach.
 """
 from base64 import b64encode
 import json
@@ -104,7 +105,68 @@ measure = """async canvas => {
 }"""
 
 
-def capture(browser, plane, region, views, sky=None):
+def tender_run(page, errors):
+    # The regular casualty pickup and extraction route. AI flies and winches,
+    # freeing the player to change cameras without disturbing the approach.
+    page.click('#btn-custom')
+    for role in ['pilot', 'ops']:
+        page.select_option(f'[data-role={role}]', 'ai')
+    page.select_option('#sel-weather', 'golden_clear')
+    for objective in ['fighters', 'gunboats', 'mines', 'rescues']:
+        field = page.locator('#rng-' + objective)
+        field.press('Home')
+        expect(field).to_have_value('1' if objective == 'rescues' else '0')
+    page.click('#btn-launch')
+    camera = page.locator('#btn-hud-cam')
+    expect(camera).to_contain_text('CHASE')
+    page.mouse.move(640, 360)
+
+    def cycle(*views):
+        for view in views:
+            page.keyboard.press('v')
+            expect(camera).to_contain_text(view)
+
+    def snapshot(selector, name):
+        path = shots / f'{label}-lagoon-catalina-{name}.png'
+        before = page.locator('#hud-alt').text_content()
+        distance = page.evaluate('selector => document.querySelector(selector)?.textContent', selector)
+        if name == 'raft-aft' and not distance:
+            return
+        assert distance, (selector, 'objective disappeared before capture')
+        page.screenshot(path=path)
+        expect(page.locator('#hud-end-modal')).to_be_hidden()
+        assert not errors, errors
+        print(path, 'target', distance, 'altitude', before, flush=True)
+        brightness(page, path)
+
+    def approach(selector, metres, name):
+        # Compass badges are rebuilt in flight. Read the live distance,
+        # without touching the simulation.
+        page.wait_for_function("""([selector, metres]) =>
+            parseFloat(document.querySelector(selector)?.textContent) <= metres
+        """, arg=[selector, metres], timeout=90000)
+        snapshot(selector, name)
+
+    cycle('FPV', 'BLISTER', 'WINCH')
+    raft = '.cb-rescue .cb-dist'
+    approach(raft, 35, 'raft-winch')
+    # The cable trails aft. Capture the raft passing beneath it if the
+    # survivor is still being hoisted on the far side of the pass.
+    page.wait_for_function("""selector => !document.querySelector(selector)
+        || parseFloat(document.querySelector(selector).textContent)>=38""", arg=raft)
+    if page.locator(raft).count():
+        snapshot(raft, 'raft-aft')
+    # The tender becomes the active objective only after the rescue.
+    expect(page.locator('.cb-extract .cb-dist')).to_be_attached(timeout=60000)
+    cycle('LOCKED', 'CHASE', 'FPV')
+    expect(page.locator('.fpv-target-title')).to_have_text('TENDER')
+    approach('.fpv-target-dist', 220, 'tender-fpv')
+    cycle('BLISTER', 'WINCH', 'LOCKED', 'CHASE')
+    # Stay just outside the 115 m extraction radius to keep results off screen.
+    approach('.cb-extract .cb-dist', 150, 'tender-chase')
+
+
+def capture(browser, plane, region, views, sky=None, tender=False):
     scene = f'{label}-{region}-{plane}' + (f'-arena-{sky}' if sky else '')
     # Fresh profiles keep the standard launch heading, paint and saved view.
     page = browser.new_page(viewport=dict(width=1280, height=720), device_scale_factor=1)
@@ -129,6 +191,9 @@ def capture(browser, plane, region, views, sky=None):
         panel.locator('[name=windSpeed]').press('Home')
         panel.locator('button[type=submit]').click()
         expect(panel).to_be_hidden()
+        if tender:
+            tender_run(page, errors)
+            return
         page.click('[data-sortie=dogfight]' if sky else '[data-sortie=free]')
         page.select_option('#pacific-map', region)
         page.select_option('#pacific-plane', plane)
@@ -193,7 +258,9 @@ with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=[
         '--mute-audio', '--enable-gpu', '--use-angle=d3d11'])
     try:
-        if os.getenv('GALLERY_WEATHER') == '1':
+        if os.getenv('GALLERY_TENDER') == '1':
+            capture(browser, 'catalina', 'lagoon', (), tender=True)
+        elif os.getenv('GALLERY_WEATHER') == '1':
             for sky in weather_hours:
                 capture(browser, 'catalina', 'lagoon', ('chase', 'fpv'), sky)
         else:

@@ -19,22 +19,34 @@ const vertex = /* glsl */ `
     float t = clock-launch.w;
     float age = t/flight.w;
     float kind = shape.z;
-    style = vec4(age,shape.y,kind,t);
+    style = vec4(age,shape.y,kind,age*.34);
     pigment = tint;
     uvLocal = position.xy;
     if(age<0. || age>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+    if(kind==5.) {
+      // The scorch shares the haze batch. Its flight.xz holds terrain grade.
+      vec2 offset=position.xy*shape.x;
+      style.w=0.;
+      gl_Position=projectionMatrix*modelViewMatrix*
+        vec4(offset.x,launch.y+dot(offset,flight.xz),offset.y,1.);
+      return;
+    }
     float drag = kind==2. ? .65 : 1.8;
     float travel = (1.-exp(-drag*t))/drag;
     vec3 p = launch.xyz + flight.xyz*travel;
     p.y -= .5*shape.w*t*t;
     float size = shape.x*(.24+.76*sqrt(age));
-    if(kind==0.) { // smoke and dust
+    if(kind==0. || kind==4.) { // smoke, dust and spray
       p.y += t*t*1.1;
       p.x += t*1.8;
     }
     if(kind==1.) { // fuel fire
       p.y += 2.*t;
       size *= 1.35-.7*age;
+      // Faster rising lobes roll through their grain faster. Bake the
+      // cooling edge into vertex color, leaving a hot core below it.
+      style.w=age*(.52+flight.y*.025);
+      pigment.g*=1.2-.58*position.y-.42*age;
     }
     vec4 center = modelViewMatrix*vec4(p,1.);
     if(kind==2.) {
@@ -48,6 +60,11 @@ const vertex = /* glsl */ `
       if(p.y<0.) { gl_Position=vec4(2.,2.,2.,1.); return; }
     } else if(kind==3.) {
       center = modelViewMatrix*vec4(p+vec3(position.x,0.,position.y)*size,1.);
+    } else if(kind==4.) {
+      // Narrow jets fan out and settle into a low sheet of mist.
+      float height=.62-.36*age;
+      center.xy+=position.xy*size*vec2(.16/height,height);
+      pigment*=.9+.22*position.y;
     } else {
       center.xy += position.xy*.5*size;
       if(kind==0. && shape.w>0.) center.y-=position.y*.18*size;
@@ -69,23 +86,32 @@ const fragment = /* glsl */ `
     if(kind==2.) {
       opacity*=1.-smoothstep(.12,1.,r);
     } else {
-      vec2 uv=uvLocal+vec2(phase,phase*.41-age*.34);
+      vec2 uv=uvLocal+vec2(phase,phase*.41-style.w);
+      float fleck=texture2D(grain,uv*.36).r;
       float n=.6*texture2D(grain,uv*.058).r
              +.27*texture2D(grain,uv*.14).r
-             +.13*texture2D(grain,uv*.36).r;
-      if(kind==3.) {
-        float band=abs(r-.85+.12*(n-.5));
-        opacity*=.6*(1.-smoothstep(.015,.085,band))*n;
+             +.13*fleck;
+      if(kind==5.) {
+        // Fixed grain leaves a charred core and a broken, feathered perimeter.
+        float edge=r+.42*(n-.5)+.13*abs(uvLocal.y);
+        opacity=(1.-smoothstep(.14,.84,edge))*(.58+.27*fleck);
+        opacity*=smoothstep(0.,.055,age)*(1.-smoothstep(.91,1.,age));
+      } else if(kind==3.) {
+        // A bright breaking crest leaves broken foam on the inside.
+        float band=r-.85+.12*(n-.5);
+        float crest=1.-smoothstep(.008,.054,abs(band));
+        float foam=max(0.,1.-abs(band+.085)*9.)*fleck;
+        opacity*=(.28+.52*n)*crest+.52*foam;
       } else {
         float mass=1.-r+(n-.5)*.66;
         opacity*=smoothstep(.06,.55,mass);
-        if(kind==0.) {
+        if(kind==0. || kind==4.) {
           color*=.55+n+uvLocal.y*.32;
           opacity*=.69*smoothstep(0.,.11,age);
         } else {
-          float heat=clamp(mass+.18-age*.88,0.,1.);
-          color=mix(pigment,vec3(4.,1.7,.35),heat*heat);
-          opacity*=.57;
+          float heat=clamp(mass+.18-age*.88-.18*uvLocal.y,0.,1.);
+          color=mix(pigment,vec3(4.,2.3,.75),heat*heat);
+          opacity*=.34+.34*heat;
         }
       }
     }
@@ -95,13 +121,33 @@ const fragment = /* glsl */ `
   }
 `;
 
+type Ground=(x:number,z:number)=>number|null|undefined;
+
+// Fit one quad at impact, before the billowing dust. Reject discontinuities,
+// curved or steep slopes, and low shores where waves may cross the surface.
+function addScorch(haze:number[],origin:Vector3,ground:Ground){
+  const {x,y,z}=origin,r=7.5;
+  if(!Number.isFinite(y) || y<4)return;
+  const east=ground(x+r,z),south=ground(x,z+r);
+  if(east==null || south==null)return;
+  const dx=(east-y)/r,dz=(south-y)/r;
+  if(!(Math.hypot(dx,dz)<=.25))return;
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+    const u=i*r/2,v=j*r/2;
+    const h=ground(x+u,z+v);
+    if(h==null || h<4 || !(Math.abs(h-y-dx*u-dz*v)<.035))return;
+  }
+  // Clear the thin runway overlay as well as the terrain depth buffer.
+  haze.push(0,.085,0,0, dx,0,dz,3.2, r,0,5,0, .018,.011,.007);
+}
+
 export class CrashBlast {
   private root=new Group();
   private clock={value:0};
   private grain:DataTexture;
   private batches:Mesh<InstancedBufferGeometry,ShaderMaterial>[]=[];
 
-  constructor(scene:Scene,origin:Vector3,water:boolean){
+  constructor(scene:Scene,origin:Vector3,water:boolean,ground?:Ground){
     this.root.position.copy(origin);
     scene.add(this.root);
     // Seed locally to keep replays reproducible without changing game RNG.
@@ -112,6 +158,7 @@ export class CrashBlast {
     this.grain.minFilter=this.grain.magFilter=LinearFilter;
     this.grain.needsUpdate=true;
     const haze:number[]=[],fire:number[]=[];
+    if(!water && ground)addScorch(haze,origin,ground);
     // Each row supplies one instance. Emit outward from the impact point.
     const emit=(out:number[],kind:number,delay:number,life:number,size:number,
       radius:number,speed:number,rise:number,gravity:number,r:number,g:number,b:number)=>{
@@ -129,7 +176,7 @@ export class CrashBlast {
       else emit(haze,2,rand()*.12,1.2+rand(),.08+rand()*.21,1,3+rand()*17,3+rand()*16,13,.063,.041,.026);
     }
     for(let i=0;i<23;i++){
-      if(water)emit(haze,0,rand()*.2,1.4+rand(),8+rand()*6,3,9+rand()*16,6+rand()*17,6,.74,.88,.96);
+      if(water)emit(haze,4,rand()*.2,1.4+rand(),8+rand()*6,3,9+rand()*16,6+rand()*17,6,.74,.88,.96);
       else emit(haze,0,rand()*.24,1.8+rand(),10+rand()*9,3,10+rand()*19,rand()*5,1.7,.38,.26,.15);
     }
     if(water)for(let i=0;i<3;i++)emit(haze,3,i*.42,2.3,22,0,0,0,0,.86,.98,1);

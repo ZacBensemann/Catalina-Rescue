@@ -37,7 +37,7 @@ with sync_playwright() as p:
           if(nz){await loadTerrain();new Tasman(scene);}
           world.setHour(hour);
           const weather=new WeatherSystem('golden_clear');
-          world.update(2,1/60,false,camera.position,0,false,weather.update(1/60,2,camera.position));
+          world.update(2,1/60,false,camera.position,undefined,false,weather.update(1/60,2,camera.position));
           renderer.render(scene,camera);
         }""",[name,view])
         page.screenshot(path=str(out/(name+'.jpg')),quality=85)

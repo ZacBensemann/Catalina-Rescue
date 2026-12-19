@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ObjectiveType } from '../types';
+import type { ObjectiveType } from '../types';
 
 export type WinchMode = 'air_winch' | 'water_rescue' | 'idle';
 
@@ -15,6 +15,7 @@ export interface WinchObjectiveInput {
   position: THREE.Vector3;
   progress: number;
   completed: boolean;
+  ring?: THREE.Mesh;
 }
 
 export interface WinchCallbacks {
@@ -63,7 +64,7 @@ export interface WinchState {
 
 const CABLE_SEGMENTS = 12;
 const MAX_CABLE_LENGTH = 45;
-const AIR_WINCH_RANGE = 70;
+export const AIR_WINCH_RANGE = 70;
 const AIR_WINCH_MAX_ALT = 48;
 const AIR_WINCH_IDEAL_KT = 58;
 const AIR_WINCH_MAX_NORMAL_KT = 75;
@@ -75,6 +76,16 @@ const WATER_RESCUE_BONUS = 250;
 const GRAVITY = 9.81;
 
 const ANCHOR_LOCAL_OFFSET = new THREE.Vector3(0, -1.55, 2.2);
+
+// Keep every other sector in a single indexed surface. No extra meshes,
+// texture lookups or overdraw in the gaps between the navigation marks.
+export function approachRing(radius:number,width:number,dashes:number){
+  const g=new THREE.RingGeometry(radius-width/2,radius+width/2,dashes*2);
+  const index=g.index!.array;
+  for(let i=1;i<dashes;i++)index.copyWithin(i*6,i*12,i*12+6);
+  g.setDrawRange(0,dashes*6);
+  return g.rotateX(-Math.PI/2);
+}
 
 export class RescueWinchSystem {
   private readonly scene: THREE.Scene;
@@ -246,8 +257,8 @@ export class RescueWinchSystem {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.guideRing = new THREE.Mesh(new THREE.RingGeometry(24, 27.5, 40), this.guideRingMat);
-    this.guideRing.rotation.x = -Math.PI / 2;
+    this.guideRingMat.forceSinglePass=true;
+    this.guideRing = new THREE.Mesh(approachRing(25.75,1,20), this.guideRingMat);
     this.approachGroup.add(this.guideRing);
 
     this.guideInnerRingMat = new THREE.MeshBasicMaterial({
@@ -257,8 +268,8 @@ export class RescueWinchSystem {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.guideInnerRing = new THREE.Mesh(new THREE.RingGeometry(9, 11, 32), this.guideInnerRingMat);
-    this.guideInnerRing.rotation.x = -Math.PI / 2;
+    this.guideInnerRingMat.forceSinglePass=true;
+    this.guideInnerRing = new THREE.Mesh(approachRing(10,.68,12), this.guideInnerRingMat);
     this.approachGroup.add(this.guideInnerRing);
 
     this.chevronMat = new THREE.MeshBasicMaterial({
@@ -399,6 +410,8 @@ export class RescueWinchSystem {
     let nearestDist = Infinity;
     for (const obj of ctx.objectives) {
       if (obj.type !== 'rescue' || obj.completed) continue;
+      const scale=ctx.isOnWater ? WATER_RESCUE_RANGE/AIR_WINCH_RANGE : 1;
+      obj.ring?.scale.set(scale,1,scale);
       const d = Math.hypot(ctx.position.x - obj.position.x, ctx.position.z - obj.position.z);
       if (d < nearestDist) {
         nearestDist = d;
@@ -683,33 +696,21 @@ export class RescueWinchSystem {
     }
 
     this.approachGroup.visible = true;
-    const waterY = (ctx.waveHeight ?? 0) + 0.55;
+    const waterY = this.tmpTargetPos.y + 0.45;
     this.approachGroup.position.set(this.tmpTargetPos.x, waterY, this.tmpTargetPos.z);
 
-    // Guide rings pulse gently on the water
+    this.tmpApproachDir.subVectors(ctx.position,this.tmpTargetPos).setY(0);
+    const horizLen=this.tmpApproachDir.length();
+    // Fade guidance near the hoist so it cannot dominate the chase view.
+    const approach=THREE.MathUtils.smoothstep(horizLen,12,74);
     const pulse = 0.5 + 0.5 * Math.sin(ctx.time * 3.4);
     const ringColor = isTender ? 0x38f2a6 : 0x48e5ff;
     this.guideRingMat.color.setHex(ringColor);
-    this.guideRingMat.opacity = 0.22 + pulse * 0.16;
-    const ringScale = 1 + pulse * 0.06;
-    this.guideRing.scale.set(ringScale, ringScale, 1);
+    this.guideRingMat.opacity = .07 + approach * (.23 + pulse * .1);
 
-    this.guideInnerRingMat.opacity = 0.2 + (1 - pulse) * 0.18;
-    this.guideInnerRing.rotation.z = ctx.time * 0.4;
+    this.guideInnerRingMat.opacity = .1 + approach * (.17 + (1 - pulse) * .1);
 
     // Align 5 translucent approach chevrons along aircraft-to-target glideslope
-    this.tmpApproachDir.set(
-      ctx.position.x - this.tmpTargetPos.x,
-      0,
-      ctx.position.z - this.tmpTargetPos.z
-    );
-    const horizLen = this.tmpApproachDir.length();
-    if (horizLen > 12) {
-      this.tmpApproachDir.divideScalar(horizLen);
-    } else {
-      this.tmpApproachDir.set(0, 0, 1);
-    }
-
     const yawToTarget = Math.atan2(-this.tmpApproachDir.x, -this.tmpApproachDir.z);
     this.chevronMat.color.setHex(isTender ? 0x66ffbe : 0x66f0ff);
     this.chevronMat.opacity = ctx.isOnWater ? 0.18 : 0.34;
@@ -721,13 +722,16 @@ export class RescueWinchSystem {
       const scale = 0.85 + Math.sin(phase * Math.PI) * 0.25;
 
       const chev = this.chevrons[i];
+      // Retire each gate before it passes between the pilot and chase camera.
+      chev.visible = horizLen > distOut;
+      if(!chev.visible)continue;
       chev.position.set(
         this.tmpApproachDir.x * distOut,
         glideHeight,
         this.tmpApproachDir.z * distOut
       );
       chev.rotation.set(0, yawToTarget, 0);
-      chev.scale.setScalar(scale);
+      chev.scale.setScalar(scale * THREE.MathUtils.smoothstep(horizLen-distOut,0,22));
     }
   }
 
