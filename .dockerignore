@@ -17,5 +17,6 @@
 !server/control.mjs
 !server/fire.mjs
 !server/contacts.mjs
+!server/round-clock.mjs
 !server/bots.mjs
 !server/voice.mjs

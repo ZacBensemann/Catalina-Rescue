@@ -5,6 +5,7 @@ import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
 import {ignite,advanceFire} from './fire.mjs';
 import {contactPairs} from './contacts.mjs';
+import {roundClock} from './round-clock.mjs';
 const capacity=16;
 const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
 const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
@@ -43,7 +44,7 @@ function openArena(room,client,settings,now){
     return;
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
-  room.arena={id:randomUUID(),settings,map:settings.map,teams,killLimit:settings.killLimit,
+  room.arena={id:randomUUID(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
     zone:settings.control?createControl(settings.map):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
@@ -65,7 +66,8 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const teams=data.teams===true;
       const control=teams && data.control===true;
       const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      openArena(room,client,{map:data.map,teams,killLimit,control,collisions:data.collisions===true,
+      const minutes=teams && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
+      openArena(room,client,{map:data.map,teams,killLimit,minutes,control,collisions:data.collisions===true,
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
@@ -253,7 +255,10 @@ export function tickArena(room,now=Date.now()){
     a.rows.set(bot.id,bot);
   }
   // Keep the roster and room authority live while the final flight is frozen.
-  if(!a.winner)simulate(room,a,activeBots,now);
+  if(!a.winner){
+    simulate(room,a,activeBots,now);
+    a.clock=roundClock(a,now);
+  }
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
@@ -261,7 +266,7 @@ export function tickArena(room,now=Date.now()){
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
-  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,
+  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,clock:a.clock,
     collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 

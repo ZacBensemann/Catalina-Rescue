@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','cockpits','crash_replay','breakwater','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['timed_battle','contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','cockpits','crash_replay','breakwater','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
@@ -38,6 +38,7 @@ try:
         if scenario in ('zero','mustang'):
             script='corsair'
             flags=['--aircraft',scenario]
+        if scenario=='timed_battle':flags=['--overtime']
         if scenario=='radar':
             script='breakwater'
             flags=['--radar']

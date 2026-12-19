@@ -135,6 +135,7 @@ export class HudUI {
         <div id="arena-team-score" hidden aria-label="Team kills">
           <span data-team="red"></span> · <span data-team="blue"></span>
           <span id="arena-goal" hidden></span>
+          <span id="arena-clock" role="timer" hidden></span>
         </div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
         <button id="arena-bail" hidden title="Hold for one second to abandon the aircraft. This counts as a loss.">Hold to bail out</button>
@@ -397,16 +398,26 @@ export class HudUI {
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks,teams,winner,killLimit,zone } = arena;
+    const { ranks,teams,winner,killLimit,zone,clock } = arena;
     const previous = this.lastArena;
     const last = previous?.ranks;
+    if (!previous || clock?.seconds !== previous.clock?.seconds || clock?.overtime !== previous.clock?.overtime) {
+      const timer = this.arenaPanel.querySelector<HTMLElement>('#arena-clock')!;
+      timer.hidden = !clock;
+      timer.classList.toggle('urgent', !!clock && !clock.overtime && clock.seconds <= 60);
+      timer.classList.toggle('overtime', !!clock?.overtime);
+      timer.textContent = !clock ? '' : clock.overtime ? 'OVERTIME' :
+        String(Math.floor(clock.seconds / 60)).padStart(2,'0')+':'+String(clock.seconds % 60).padStart(2,'0');
+    }
     // Keep ticking capture clocks independent of the standings table.
     if (zone) {
       for (const team of ['red','blue'] as const) {
         const seconds = Math.floor(zone[team]);
-        if (previous?.zone && Math.floor(previous.zone[team]) === seconds) continue;
+        if (previous?.zone && previous.winner === winner && Math.floor(previous.zone[team]) === seconds) continue;
+        // A time limit can settle a capture match by a fraction of a second.
+        const score = winner && clock?.seconds===0 ? zone[team].toFixed(3) : seconds;
         this.arenaPanel.querySelector(`#arena-team-score [data-team="${team}"]`)!.textContent =
-          team.toUpperCase()+' '+seconds+'s';
+          team.toUpperCase()+' '+score+'s';
       }
     }
     if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
@@ -426,8 +437,11 @@ export class HudUI {
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams;
     strip.setAttribute('aria-label',zone?'Team control time':'Team kills');
+    const reachedGoal = winner && (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
+    const outcome = clock?.overtime ? 'Overtime win' :
+      clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
     this.arenaResults.querySelector('.arena-kicker')!.textContent =
-      (zone?'Hold the Sky':'Team deathmatch')+' · Final standings';
+      (zone?'Hold the Sky':'Team deathmatch')+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
     goal.hidden = !teams || (!killLimit && !zone);
     goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s' : 'First to '+killLimit;
@@ -486,6 +500,8 @@ export class HudUI {
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
       if(a.zone) pill='HOLD THE SKY  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
       if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
+      else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
+      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.seconds)pill+='  /  CONTACT ON';
     }
     else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
@@ -539,6 +555,7 @@ export class HudUI {
         : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
         : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
+        : a.clock?.overtime ? 'OVERTIME  /  NEXT KILL WINS'
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS');
       if(guide.textContent!==cue)guide.textContent=cue;
     }

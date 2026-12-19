@@ -25,6 +25,29 @@ html[data-map-side=right] #arena-panel {
 }
 #arena-team-score .mine::before { content: 'YOU · '; color: #ecf6fa; font-size: .85em }
 #arena-goal { margin-left: 6px; color: #ffcf85; font-size: .88em; text-transform: uppercase }
+#arena-clock {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #05212e;
+  color: #adf5e2;
+  box-shadow: inset 0 0 0 1px #8dddc34d;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+#arena-clock[hidden] { display: none }
+#arena-clock.urgent { background: #46281c; color: #ffcf85; box-shadow: inset 0 0 0 1px #ffcf8566 }
+#arena-clock.overtime { background: #ffcf85; color: #142e3b; font-size: .9em }
+/* Keep the score on its own line when a timed objective would widen the panel. */
+#arena-team-score:has(#arena-clock:not([hidden])) #arena-goal:not([hidden]) {
+  margin-left: 0;
+}
+#arena-team-score:has(#arena-clock:not([hidden])) #arena-goal:not([hidden])::before {
+  content: '';
+  display: block;
+  height: 2px;
+}
 #arena-team-score [data-team=red], #arena-scores [data-team=red] td:last-child { color: #ffb4ad }
 #arena-team-score [data-team=blue], #arena-scores [data-team=blue] td:last-child { color: #99ddff }
 #arena-scores [data-team] td:last-child { font-size: .9em; font-weight: 700 }

@@ -11,7 +11,7 @@ RUN npm run build
 FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY server/hosted.mjs server/relay.mjs server/arena.mjs server/control.mjs server/fire.mjs server/contacts.mjs server/bots.mjs server/voice.mjs ./server/
+COPY server/hosted.mjs server/relay.mjs server/arena.mjs server/control.mjs server/fire.mjs server/contacts.mjs server/round-clock.mjs server/bots.mjs server/voice.mjs ./server/
 USER node
 ENV PORT=8080
 EXPOSE 8080

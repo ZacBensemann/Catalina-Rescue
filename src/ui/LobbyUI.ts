@@ -102,6 +102,7 @@ export class LobbyUI {
       if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
       else if(teams)parts.push('Team Deathmatch',label('team-limit'));
       else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
+      if(teams)parts.push(select('team-minutes').value==='0'?'No time limit':label('team-minutes')+' + overtime');
       if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
       const seats=MAX_ROOM_PLAYERS-1-wings;
       if(arena && enemies+allies>seats){
@@ -276,6 +277,12 @@ export class LobbyUI {
                 <option value="0">Unlimited</option>
                 <option value="control">Hold the Sky</option>
                 ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">First to ${limit} ${limit===1?'kill':'kills'}</option>`).join('')}
+              </select>
+            </label>
+            <label class="battle-rule" hidden>Time limit
+              <select id="team-minutes">
+                <option value="0">Unlimited</option>
+                ${[1,3,5,10,15].map(minutes=>`<option value="${minutes}">${minutes} ${minutes===1?'minute':'minutes'}</option>`).join('')}
               </select>
             </label>
             <label hidden>Midair collisions
@@ -581,6 +588,7 @@ export class LobbyUI {
     preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
+    const teamMinutes=this.container.querySelector<HTMLSelectElement>('#team-minutes')!;
     const collisions=this.container.querySelector<HTMLSelectElement>('#arena-collisions')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
@@ -599,8 +607,9 @@ export class LobbyUI {
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
     const battleBrief=()=> (collisions.value==='on'?'Midair contact with an enemy destroys both aircraft. Neither pilot earns kill points. ':'')+
       (rules.value==='teams'
-      ? (teamLimit.value==='control'?'Hold the marked airspace for 60 seconds total to win. Enemies inside pause the clock. Bots count. '
+      ? (teamLimit.value==='control'?'Hold the marked airspace for 60 seconds total to win. Enemies inside pause scoring. Bots count. '
         :teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+
+        (teamMinutes.value==='0'?'No time limit. ':`After ${teamMinutes.selectedOptions[0].text}, the team with more ${teamLimit.value==='control'?'control time':'kills'} wins. Ties go to overtime. The next lead wins. `)+
         'Host flies Red. Wingmen join the side with fewer human pilots, regardless of bots. Friendly fire is off. '
       : 'Every pilot fights for themselves. Join as Wingman. ')+
       `Host a room and add an enemy bot to fly solo. Human pilots replace bots at the ${MAX_ROOM_PLAYERS}-pilot limit. Respawn in five seconds.`;
@@ -609,6 +618,7 @@ export class LobbyUI {
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
       teamLimit.parentElement!.hidden=!teams;
+      teamMinutes.parentElement!.hidden=!teams;
       collisions.parentElement!.hidden=!isArena();
       fighters.disabled=isArena();
       fighters.parentElement!.hidden=isArena();
@@ -628,7 +638,7 @@ export class LobbyUI {
       briefing.textContent=isArena()?battleBrief():rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
-    collisions.onchange=teamLimit.onchange=()=>{briefing.textContent=battleBrief();};
+    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=()=>{briefing.textContent=battleBrief();};
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     const choose=(button:HTMLButtonElement)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -707,7 +717,7 @@ export class LobbyUI {
           }
           const control=teams && teamLimit.value==='control';
           net.sendGameEvent('arenaOpen',{map:this.map,teams,control,killLimit:teams && !control?Number(teamLimit.value):0,
-            collisions:collisions.value==='on',enemies,allies:teams?Number(botAllies.value):0,
+            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies:teams?Number(botAllies.value):0,
             enemySkill:enemySkill.value,allySkill:allySkill.value});
           return;
         }
