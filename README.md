@@ -14,7 +14,9 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 The relay flies the bots, scores their kills and brings them back after five seconds. Standings show their skill. Up to 16 aircraft can fly in a battle. Human pilots take priority and bots refill open slots. New humans join the side with fewer human pilots. In **Free-for-all** all bots are opponents. In **Co-op**, choose separate skills for your escorts and enemy fighters to keep all humans on one side. **Duel** and **First to 3** allow optional enemy fighters that can engage either pilot.
 
-Choose **Dogfight → Team Deathmatch** to split pilots into Red and Blue. Join as **Wingman** to fly. New pilots fill the smaller side. Cyan squares mark allies and red dots mark enemies. Friendly fire is off. Each enemy kill adds one to your team total and 1,000 personal points. The score stays visible when you collapse Standings. The battle continues until the host starts another flight. Voice is shared across both teams.
+Choose **Dogfight → Team Deathmatch** to split pilots into Red and Blue. Join as **Wingman** to fly. Cyan squares mark allies and red dots mark enemies. Friendly fire is off. Voice is shared across both teams.
+
+Choose **Unlimited** or race to 1, 3, 5, 10, 20, 30 or 50 kills. Each kill earns one team point and 1,000 personal points. Damage an enemy in the ten seconds before a teammate finishes them to earn one assist worth 250 personal points. At the target, fighting stops and both sides see the final standings. The host can start a **Rematch** with the same map, bots and target, or return to the lobby to change the rules.
 
 Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Dogfight → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
 

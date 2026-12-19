@@ -73,7 +73,9 @@
 
 - [x] ~~Tasman terrain, airport, three aircraft, engine starts, weather, chart and body-fixed camera~~ *(Completed 2026-12-17 by Codex — `0102942`)*
 - [x] ~~Adaptive resolution, wind-driven foliage, individual Tasman obstacles and swept wingtip contacts~~ *(Completed 2026-12-17 by Codex — `6dfda84`)*
+- [x] ~~Verify two-finger flight and fire, voice controls, rotation, standings and rematches in S24 Ultra browser emulation.~~ *(Completed 2026-12-19 by Codex — `f2d8288`)*
 - [ ] Validate simultaneous physical phone controls on iOS and Android, including interruptions and screen rotation.
+- [ ] Recheck uninterrupted long matches after the hosting trial ends. On 2026-12-19 Fly stopped the Machine five minutes after startup during a live battle. In-memory rooms were lost.
 - [ ] Profile sustained 60 FPS at Motueka, in storms and during busy Pacific flights. Test quality recovery on integrated graphics.
 - [ ] Add split-screen crew views and compare the frame cost with controller-only phones.
 
@@ -115,8 +117,10 @@
 - [x] ~~Make duel fighters consider either pilot and share host difficulty with wingmen.~~ *(Completed 2026-12-19 by Codex — `d0ae921`)*
 - [x] ~~Prevent prolonged AI turning stalemates and reduce battle snapshot traffic.~~ *(Completed 2026-12-19 by Codex — `d0ae921`)*
 - [x] ~~Verify bot skill selection and shared standings in a public team match.~~ *(Completed 2026-12-19 by Codex — `d0ae921`, Fly v11)*
-- [ ] Validate bot terrain clearance over every island and measure full battles with geographically separated pilots. Current arena bots use conservative altitude floors.
-- [ ] Add assists, an optional victory target and a team debrief. Measure hit registration under sustained real-world latency and packet loss.
+- [x] ~~Measure bot clearance against all four Pacific maps and improve Storm Reach dive recovery.~~ *(Completed 2026-12-19 by Codex — `76f228a`)*
+- [ ] Measure full battles with geographically separated pilots. Refresh terrain clearance fixtures when terrain changes.
+- [x] ~~Add assists, an optional victory target, a team debrief and same-room rematches.~~ *(Completed 2026-12-19 by Codex — `76f228a`)*
+- [ ] Measure hit registration under sustained real-world latency and packet loss.
 - [x] ~~Publish 16-player rooms and voice to Fly and verify a two-browser public match.~~ *(Completed 2026-12-19 by Codex — `3eb988c`, Fly v9)*
 - [ ] Check USB OTG flight joystick detection on the Galaxy S24 Ultra, including axis travel, throttle, trigger and touch overlay behavior.
 - [ ] Test 16 separate devices on different networks with crew video and voice. Evaluate TURN, crew and team channels and selective forwarding before considering 32 players. One Edge process struggled to connect 16 synthetic clients, four processes passed.

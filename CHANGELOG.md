@@ -16,6 +16,20 @@
 
 ## 2026-12-19
 
+### Codex · `f2d8288` · Mobile and internet validation
+
+- tests/team_mobile.py passed on local Edge with touch and a synthetic microphone at 412×846 and 915×360 CSS pixels, DPR 3.5. Verified simultaneous banking and firing, release, scroll, rotation, push-to-talk, results and a 16-aircraft rematch. The test waits for viewport layout and scroll completion after initial timing failures.
+- tests/battle_smoke.py on Fly v12 passed with a desktop host, emulated landscape phone guest and 14 bots. Both saw Red win and joined the same rematch. Both browser pilots ran on one computer. Physical phone performance, microphone quality and cross-network reachability remain unmeasured.
+- Fly stopped the trial Machine at five minutes of uptime mid-match. A repeat three-minute battle within the trial window delivered 3,592 updates per desktop client, 63 ms p95 update interval, 187 and 359 ms maximum gaps and matching 44–2 scores. Voice connected and both public checks left zero rooms.
+- Updated README.md, HANDOFF.md, GAME_DESIGN.md, ROADMAP.md, FEATURES_AND_BUGS.md and CHANGELOG.md. All 160 tests and production build passed with a large chunk warning.
+
+### Codex · `76f228a` · Team results and Fly v12
+
+- Team Deathmatch now awards 250 points for an assist within ten seconds of a kill. Hosts can set a kill target or play indefinitely. The relay freezes final standings and lets the current host restart with the same settings. Storm Reach bots recover earlier from dives. The full-speed dive fixture improved minimum clearance from 38 m to 73 m. See [game design](GAME_DESIGN.md).
+- Runtime changes in server/arena.mjs, server/bots.mjs, src/game/Arena.ts, src/game/GameEngine.ts, src/startGame.ts, src/style.css, src/ui/HudUI.ts, src/ui/LobbyUI.ts and src/ui/arena-scores.css.
+- Updated package.json, tests/bot-flight.mjs, tests/team-results.mjs, tests/hosted.py, tests/team_results.py, tests/team_mobile.py, tests/phone_session.py and tests/battle_smoke.py. All 160 tests passed and the production build passed with the existing chunk size warning. Local Edge checked wins by both teams, host transfer, rematch and bot joins.
+- Deployed `76f228a` including `34f00b5` to mayday-pacific.fly.dev after verifying no active rooms. Fly v12 image `deployment-01MA6662VT8RWZJQSRGN2JMCWT` passed health checks on the single Singapore Machine.
+
 ### Codex · `34f00b5` · Duel fragment impacts
 
 - src/game/Breakup.ts keeps detached panels moving through the camera hold. Each panel produces one smaller splash or dust puff at the surface under it, independently of the fuselage. Reused rotation and flame vectors in the fixed-step loop. See [Game Feel](GAME_DESIGN.md#game-feel).

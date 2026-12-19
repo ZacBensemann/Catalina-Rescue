@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Reward teamwork and provide a clear end to team battles~~ *(Implemented 2026-12-19 by Codex — `76f228a`: Ten-second assist window, optional kill limit, frozen victory screen and a same-room rematch.)*
+- [x] ~~Give bots room to recover from steep dives on Storm Reach~~ *(Implemented 2026-12-19 by Codex — `76f228a`: Begin pulling up earlier and leave a larger clearance margin above measured terrain.)*
+
 - [x] ~~Give a detached wing or tail its own spray or dust impact through the duel camera hold.~~ *(Implemented 2026-12-19 by Codex — `34f00b5`: sample the wave and terrain under the fragment once per simulation step until contact.)*
 
 - [x] ~~Let a host choose bot counts and Cadet, Veteran or Ace skill for each side~~ *(Implemented 2026-12-19 by Codex — `d0ae921`: Relay pilots bank, anticipate moving targets, break out of prolonged turns and rejoin after losses. Skill badges appear alongside callsigns.)*

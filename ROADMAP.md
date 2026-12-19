@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `76f228a` · Team assists, selectable kill targets, final team scores, rematches after host changes and improved bot dive clearance.
+
 - 19 December 2026 · `34f00b5` · Duel fragments keep moving during the impact hold and throw spray or dust at their own point of contact. Recovery, ditching and arena damage remain open.
 
 - 19 December 2026 · `d0ae921` · Independent AI counts and skills in team battles and co-op, free-for-all opponents, solo bot starts and human priority at capacity.
