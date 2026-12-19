@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
+parser.add_argument('--mobile-guest', action='store_true', help='Emulate a landscape phone for the second pilot')
 parser.add_argument('--teams', action='store_true')
 parser.add_argument('--bots', action='store_true')
 parser.add_argument('--soak', action='store_true', help='Run a three-minute, 16-aircraft team battle')
@@ -24,7 +25,10 @@ with sync_playwright() as driver:
         '--enable-unsafe-swiftshader', '--mute-audio'])
     try:
         errors = []
-        host, guest = [browser.new_page(viewport={'width': 1280, 'height': 720}) for _ in range(2)]
+        desktop = dict(viewport=dict(width=1280, height=720))
+        mobile = dict(viewport=dict(width=915, height=360), is_mobile=True, has_touch=True, device_scale_factor=3.5)
+        host = browser.new_page(**desktop)
+        guest = browser.new_page(**(mobile if args.mobile_guest else desktop))
         samples = [[], []]
         def monitor(raw, history):
             msg = json.loads(raw)
@@ -82,7 +86,10 @@ with sync_playwright() as driver:
             expect(host.locator('#arena-results')).to_be_visible(timeout=90000)
             expect(guest.locator('#arena-results')).to_be_visible()
             for selector in ('#arena-winner','#arena-team-score'):
-                expect(guest.locator(selector)).to_have_text(host.locator(selector).inner_text())
+                expect(guest.locator(selector)).to_have_text(host.locator(selector).text_content())
+            if args.mobile_guest:
+                expect(guest.locator('#arena-winner')).to_be_in_viewport(ratio=.99)
+                expect(guest.locator('#arena-waiting')).to_be_in_viewport(ratio=.99)
             expect(guest.locator('#arena-rematch')).to_be_hidden()
             print('Both pilots saw',host.locator('#arena-winner').inner_text())
             host.click('#arena-rematch')

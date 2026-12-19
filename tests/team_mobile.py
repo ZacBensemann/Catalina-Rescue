@@ -1,4 +1,5 @@
 """Edge touch emulation, not a physical phone. Run tests/hosted.py --only team_mobile."""
+import json
 import os
 import re
 
@@ -15,6 +16,14 @@ portrait = dict(width=412, height=846)
 landscape = dict(width=915, height=360)
 
 
+def rotate(page, viewport):
+    page.set_viewport_size(viewport)
+    # The game applies visualViewport changes on the next animation frame.
+    screen = page.locator('#flight-screen')
+    for axis, pixels in viewport.items():
+        expect(screen).to_have_css(axis, f'{pixels}px')
+
+
 def reachable(page, selector):
     element = page.locator(selector)
     expect(element).to_be_visible()
@@ -28,6 +37,37 @@ def reachable(page, selector):
 def touch(session, event, x=0, y=0):
     points = [] if event == 'touchEnd' else [dict(x=x, y=y)]
     session.send('Input.dispatchTouchEvent', dict(type=event, touchPoints=points))
+
+
+def check_flight(page, session, poses, shots):
+    stick = reachable(page, '#touch-stick').bounding_box()
+    fire = reachable(page, '#touch-fire').bounding_box()
+    finger = dict(id=1, x=stick['x']+stick['width']/2, y=stick['y']+stick['height']/2)
+    trigger = dict(id=2, x=fire['x']+fire['width']/2, y=fire['y']+fire['height']/2)
+    poses.clear()
+    shots.clear()
+    session.send('Input.dispatchTouchEvent', dict(type='touchStart', touchPoints=[finger]))
+    try:
+        finger['x'] += stick['width']*.32
+        session.send('Input.dispatchTouchEvent', dict(type='touchMove', touchPoints=[finger]))
+        session.send('Input.dispatchTouchEvent', dict(type='touchStart', touchPoints=[finger, trigger]))
+        for _ in range(50):
+            page.wait_for_timeout(100)
+            if poses and len(shots) >= 2:
+                x, y, z, w = poses[-1][3:7]
+                # Vertical component of the aircraft's local right axis.
+                if abs(2*(x*y + z*w)) > .1:
+                    break
+        else:
+            raise AssertionError(f'No simultaneous bank and fire ({len(poses)} poses, {len(shots)} shots)')
+    finally:
+        touch(session, 'touchEnd')
+    expect(page.locator('#touch-stick i')).to_have_css('transform', 'none')
+    page.wait_for_timeout(250)
+    n = len(shots)
+    page.wait_for_timeout(500)
+    assert len(shots) == n, 'Trigger stuck after touch release'
+    print('Two-finger bank and fire sent over the relay, controls released')
 
 
 def check_voice(page, session):
@@ -55,6 +95,14 @@ with sync_playwright() as driver:
     page = browser.new_page(viewport=portrait, has_touch=True, is_mobile=True, device_scale_factor=3.5)
     session = page.context.new_cdp_session(page)
     errors = []
+    poses, shots = [], []
+    def observe(raw):
+        msg = json.loads(raw)
+        if msg.get('kind') == 'arenaPose':
+            poses.append(msg['data']['pose'])
+        elif msg.get('kind') == 'arenaShot':
+            shots.append(msg['data']['shot'])
+    page.on('websocket', lambda ws: ws.on('framesent', observe))
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url + '/?host=1')
     expect(page.locator('#link-room-code')).to_be_visible()
@@ -64,13 +112,14 @@ with sync_playwright() as driver:
               '#enemy-skill': 'cadet', '#bot-allies': '7', '#ally-skill': 'ace'}
     for selector, value in fields.items():
         reachable(page, selector).select_option(value)
-    page.set_viewport_size(landscape)
+    rotate(page, landscape)
     for selector, value in fields.items():
         expect(reachable(page, selector)).to_have_value(value)
     reachable(page, '#btn-run').tap()
     expect(page.locator('#touch-stick')).to_be_visible()
     expect(page.locator('#arena-team-score')).to_be_visible()
     print('Host retained unlimited team setup and bot selections through rotation')
+    check_flight(page, session, poses, shots)
 
     reachable(page, '#arena-toggle').tap()
     rows = '#arena-scores tbody tr'
@@ -83,20 +132,46 @@ with sync_playwright() as driver:
     assert scores.evaluate('el => el.scrollHeight > el.clientHeight && el.scrollTop === 0')
     box = scores.bounding_box()
     x = box['x'] + box['width']/2
+    # Tapping during momentum scrolling only stops the fling on mobile Chromium.
+    scores.evaluate("""el => {
+        window.rankingScroll = new Promise(resolve =>
+            el.addEventListener('scrollend', () => resolve(el.scrollTop), {once:true}))
+    }""")
     touch(session, 'touchStart', x, box['y'] + box['height']*.8)
     try:
         for i in range(1, 7):
             touch(session, 'touchMove', x, box['y'] + box['height']*(.8 - .1*i))
     finally:
         touch(session, 'touchEnd')
-    page.wait_for_function("document.querySelector('#arena-list').scrollTop > 0")
+    page.wait_for_function('async () => (await window.rankingScroll) > 0')
     reachable(page, '#arena-toggle').tap()
     expect(scores).to_be_hidden()
     print('16-player standings opened, scrolled by touch and collapsed')
 
     check_voice(page, session)
-    page.set_viewport_size(portrait)
+    rotate(page, portrait)
     check_voice(page, session)
     assert not errors, errors
     print('Synthetic microphone join, push-to-talk, release and leave passed in both orientations')
+    page.reload()
+    expect(page.locator('#link-room-code')).to_be_visible()
+    page.tap('#link-back')
+    page.tap('[data-sortie=dogfight]')
+    for selector, value in {**fields, '#team-limit': '1'}.items():
+        reachable(page, selector).select_option(value)
+    reachable(page, '#btn-run').tap()
+    results = page.locator('#arena-results')
+    expect(results).to_be_visible(timeout=90000)
+    for viewport in (portrait, landscape):
+        rotate(page, viewport)
+        expect(page.locator('#arena-winner')).to_be_in_viewport(ratio=.99)
+        expect(page.locator(rows)).to_have_count(16)
+        expect(page.locator('#arena-rematch')).to_be_in_viewport(ratio=.99)
+        reachable(page, '#arena-rematch')
+    page.tap('#arena-rematch')
+    expect(results).to_be_hidden()
+    expect(page.locator('#arena-goal')).to_contain_text('First to 1')
+    expect(page.locator(rows)).to_have_count(16)
+    assert not errors, errors
+    print('Both orientations showed winner and rematch, touch restarted all 16 pilots')
     browser.close()
