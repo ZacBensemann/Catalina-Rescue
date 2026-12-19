@@ -517,6 +517,34 @@ test('a slow crew member adapts independently and recovers after sustained low d
   assert.equal(gunner.compact, false);
 });
 
+test('Map votes are per member, independent of seat and scoped to one room',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),guest=await open();
+  const {code}=await host({t:'host',name:'Kea'},'room');
+  await guest({t:'join',code,name:'Tui'},'room');
+  const votes=r=>r.players.map(p=>p.mapVote);
+  const hostVote=guest(null,'room',r=>votes(r)[0]==='coral');
+  host.send({t:'voteMap',map:'coral'});
+  assert.deepEqual(votes(await hostVote),['coral',undefined]);
+  const observed=host(null,'room',r=>votes(r)[1]==='reach');
+  await guest({t:'voteMap',map:'reach'},'room');
+  assert.deepEqual(votes(await observed),['coral','reach']);
+  guest.send({t:'voteMap',map:'reach'});
+  guest.send({t:'voteMap',map:'invalid'});
+  const ready=await guest({t:'ready',ready:true},'room');
+  assert.equal(ready.players[1].ready,true);
+  assert.deepEqual(votes(ready),['coral','reach']);
+  const claimed=await guest({t:'claim',role:'wingman'},'room');
+  assert.deepEqual(votes(claimed),['coral','reach']);
+  assert.deepEqual(votes(await guest({t:'voteMap',map:'spires'},'room')),['coral','spires']);
+  assert.deepEqual(votes(await guest({t:'voteMap',map:null},'room')),['coral',undefined]);
+  await guest({t:'voteMap',map:'lagoon'},'room');
+  const left=host(null,'room',r=>r.players.length===1);
+  guest.send({t:'leave'});
+  assert.deepEqual(votes(await left),['coral']);
+  assert.deepEqual(votes(await guest({t:'join',code,name:'Tui'},'room')),['coral',undefined]);
+});
+
 test('Changing a callsign keeps seat, identity and ready state', {timeout:5000},async t=>{
   const open=await roomServer(t);
   const host=await open(),guest=await open();

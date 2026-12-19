@@ -95,6 +95,7 @@ export interface WingmanState {
 }
 
 export interface RoomPlayer {
+  mapVote?: string;
   scoreId?:string;
   ready: boolean;
   aircraftId?: string;
@@ -216,6 +217,7 @@ export interface RoomSummary {
 export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
 
 export type ClientToRelayMsg =
+  | { t:'voteMap'; map:string|null }
   | { t:'rename'; name:string } | { t:'ready'; ready:boolean } | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 

@@ -326,6 +326,7 @@ function serializeRoomState(room) {
       host: p.id === room.hostId,
       aircraftId: p.aircraftId,
       ready: p.id===room.hostId || !!p.ready,
+      mapVote: p.mapVote,
     });
   }
   return {
@@ -386,6 +387,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   const code = client.roomCode;
   const room = rooms.get(code);
   client.roomCode = null;
+  client.mapVote = undefined;
   client.aircraftId = undefined;
   client.seat = 'none';
   if (!room) return;
@@ -423,6 +425,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
     const closedMsg = JSON.stringify({ t: 'closed', reason });
     for (const p of room.players.values()) {
       p.roomCode = null;
+      p.mapVote = undefined;
       p.aircraftId = undefined;
       p.seat = 'none';
       p.sendRawText(closedMsg);
@@ -576,6 +579,18 @@ function handleMessage(client, rawText) {
       const name=sanitizeName(msg.name);
       if(client.name!==name){
         client.name=name;
+        broadcastRoomState(room);
+      }
+      return;
+    }
+
+    case 'voteMap': {
+      const room=rooms.get(client.roomCode);
+      if(!room || !room.players.has(client.id) ||
+        ![null,'lagoon','coral','reach','spires'].includes(msg.map))return;
+      const vote=msg.map ?? undefined;
+      if(client.mapVote!==vote){
+        client.mapVote=vote;
         broadcastRoomState(room);
       }
       return;

@@ -35,6 +35,15 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
+    document.addEventListener('apply-map-vote',event=>{
+      const id=(event as CustomEvent).detail;
+      if(!net.isHost || !this.isVisible() || this.container.classList.contains('custom')
+        || this.container.querySelector<HTMLElement>('#pacific-options')!.hidden
+        || !Object.prototype.hasOwnProperty.call(pacificMaps,id))return;
+      const picker=this.container.querySelector<HTMLSelectElement>('#pacific-map')!;
+      picker.value=id;
+      picker.dispatchEvent(new Event('change',{bubbles:true}));
+    });
     net.on('room',()=>this.updatePlan());
     net.on('status',()=>{if(!net.inRoom)this.updatePlan();});
     this.container.addEventListener('change',()=>this.updatePlan());
@@ -59,6 +68,12 @@ export class LobbyUI {
   private updatePlan(){
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
     status.hidden=!net.isHost;
+    // Keep the host informed after closing the room dialog. The option text
+    // stays unchanged so guest briefings still use the canonical map name.
+    this.container.querySelectorAll<HTMLOptionElement>('#pacific-map option').forEach(option=>{
+      const votes=net.isHost?net.players.filter(p=>p.mapVote===option.value).length:0;
+      option.label=option.text+(votes?' · '+votes+(votes===1?' vote':' votes'):'');
+    });
     if(!net.isHost || !this.isVisible())return;
     const choice=this.container.querySelector<HTMLButtonElement>('[data-sortie][aria-pressed=true]')!;
     const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
@@ -99,7 +114,7 @@ export class LobbyUI {
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
-    const plan={brief:parts.join(' · '),map};
+    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom'};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }

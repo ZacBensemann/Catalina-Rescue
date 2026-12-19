@@ -16,6 +16,8 @@ export class CrewLink {
   private field = <T extends HTMLElement = HTMLElement>(selector: string) => this.panel.querySelector<T>(selector)!;
   private nextUpdate = 0;
   private received = 0;
+  private voteLeader='';
+  private mapSelectable=false;
   private code = '';
   private savedSeat?: {role:Station,pilot?:string,view:string};
   private restoring=false;
@@ -61,6 +63,14 @@ export class CrewLink {
         </section>
         <small id="link-latency"></small>
         <div id="link-names" role="region" aria-label="Crew and readiness" tabindex="0"></div>
+        <details id="link-ballot">
+          <summary>Vote for a Pacific map <span id="link-vote-total"></span></summary>
+          <div id="link-maps">
+            ${Object.entries(pacificMaps).map(([id,map])=>`<button type="button" data-vote="${id}" aria-pressed="false"><span>${map.name}</span><b>0</b></button>`).join('')}
+          </div>
+          <div id="link-vote-status" role="status"></div>
+          <button id="link-use-map" hidden></button>
+        </details>
         <section id="link-profile">
           <form id="link-rename">
             <label for="link-callsign">Callsign</label>
@@ -157,6 +167,15 @@ export class CrewLink {
       this.release();
       const {openControlRemapper}=await import('./ControlRemapper');
       if(this.panel.open)openControlRemapper();
+    };
+    this.field('#link-maps').onclick=event=>{
+      const button=(event.target as Element).closest<HTMLButtonElement>('button[data-vote]');
+      if(button)net.voteMap(button.getAttribute('aria-pressed')==='true'?null:button.dataset.vote!);
+    };
+    this.field('#link-use-map').onclick=()=>{
+      if(net.isHost && this.voteLeader && this.mapSelectable){
+        document.dispatchEvent(new CustomEvent('apply-map-vote',{detail:this.voteLeader}));
+      }
     };
     this.toggle.onclick = () => this.open();
     this.field<HTMLSelectElement>('#link-aircraft').onchange=event=>{
@@ -446,12 +465,42 @@ export class CrewLink {
     if(active)net.sendGameEvent('stationView',{view:live?view.value:'off',feedback:true,saver},pilot);
   }
 
-  private preview(data:{brief?:unknown,map?:unknown}){
+  private updateVotes(){
+    const players=net.players;
+    const mine=players.find(p=>p.id===net.playerId)?.mapVote;
+    let best=0,total=0;
+    const leaders:string[]=[];
+    this.field('#link-maps').querySelectorAll<HTMLButtonElement>('button').forEach(button=>{
+      const id=button.dataset.vote!;
+      const count=players.filter(p=>p.mapVote===id).length;
+      total+=count;
+      button.setAttribute('aria-pressed',String(mine===id));
+      button.querySelector('b')!.textContent=String(count);
+      if(count>best){best=count;leaders.length=0;}
+      if(count && count===best)leaders.push(id);
+    });
+    this.voteLeader=leaders.length===1?leaders[0]:'';
+    const leader=pacificMaps[this.voteLeader as keyof typeof pacificMaps]?.name;
+    const result=!total?'No votes yet':leader?leader+' leads':'Tied · host decides';
+    this.field('#link-vote-total').textContent=total+' / '+players.length;
+    const selected=this.field('#link-briefing').dataset.map===this.voteLeader;
+    const apply=this.field<HTMLButtonElement>('#link-use-map');
+    apply.hidden=!net.isHost || !leader || !this.mapSelectable;
+    apply.disabled=selected;
+    apply.textContent=leader?(selected?leader+' selected':'Use '+leader):'';
+    const hint=net.isHost && !this.mapSelectable?'Choose a Pacific flight to use votes.'
+      :mine?'Tap your vote again to clear.':'Pick one. The host chooses the map.';
+    this.field('#link-vote-status').textContent=result+'. '+hint;
+  }
+
+  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown}){
     const plan=this.field('#link-plan');
     plan.hidden=typeof data.brief!=='string'||!data.brief;
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,160);
     const map=String(data.map);
     this.field('#link-briefing').dataset.map=map==='tasman'||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
+    this.mapSelectable=data.selectable===true;
+    this.updateVotes();
   }
 
   private async invite(code: string) {
@@ -591,6 +640,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
+      this.field<HTMLDetailsElement>('#link-ballot').open=false;
       this.preview({});
       this.invitation = '';
       this.station='';
@@ -610,6 +660,7 @@ export class CrewLink {
       callsign.dataset.player=me.id;
       callsign.value=me.name;
     }
+    this.updateVotes();
     this.field('#link-room-code').textContent = room.code;
     if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
     this.field('#link-lock').textContent = room.locked ? 'Unlock room' : 'Lock room';

@@ -478,6 +478,10 @@ export class MultiplayerClient {
     return this.inRoom && !!name.trim() && this.send({t:'rename',name:name.trim().slice(0,20)});
   }
 
+  voteMap(map:string|null){
+    return this.inRoom && this.send({t:'voteMap',map});
+  }
+
   setReady(ready:boolean){
     return this.inRoom && !this.isHost && this.mySeat!=='none' && this.send({t:'ready',ready});
   }

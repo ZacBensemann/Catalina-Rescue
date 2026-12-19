@@ -1,11 +1,13 @@
 """Opt-in hosted smoke test. Use normal UI, synthetic microphones and no pose overrides."""
 import argparse
+import os
 import json
 from time import monotonic
 from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
+parser.add_argument('--vote', action='store_true')
 parser.add_argument('--mobile-guest', action='store_true', help='Emulate a landscape phone for the second pilot')
 parser.add_argument('--teams', action='store_true')
 parser.add_argument('--bots', action='store_true')
@@ -17,7 +19,7 @@ if args.soak and args.debrief:
 if args.soak or args.debrief:
     args.teams = args.bots = True
 allies, enemies = (7,7) if args.soak or args.debrief else (1,2)
-url = 'https://mayday-pacific.fly.dev' if args.live else 'http://127.0.0.1:4198'
+url = 'https://mayday-pacific.fly.dev' if args.live else os.getenv('GAME_URL','http://127.0.0.1:4198')
 expect.set_options(timeout=30000)
 with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=[
@@ -48,6 +50,31 @@ with sync_playwright() as driver:
         guest.click('#link-join')
         guest.click('[data-station=wingman]')
         expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
+        if args.vote:
+            for page in (host,guest):
+                page.click('#link-ballot summary')
+            guest.click('[data-vote=coral]')
+            expect(host.locator('[data-vote=coral] b')).to_have_text('1')
+            host.click('[data-vote=reach]')
+            expect(guest.locator('#link-vote-status')).to_contain_text('Tied')
+            expect(host.locator('#link-use-map')).to_be_hidden()
+            host.click('[data-vote=reach]')
+            expect(guest.locator('#link-vote-total')).to_have_text('1 / 2')
+            host.click('[data-vote=coral]')
+            expect(guest.locator('[data-vote=coral] b')).to_have_text('2')
+            expect(guest.locator('#link-use-map')).to_be_hidden()
+            expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
+            if not args.live:
+                os.makedirs('screenshots',exist_ok=True)
+                host.locator('#link-ballot').screenshot(path='screenshots/lobby-vote.png')
+                guest.locator('#link-ballot').screenshot(path='screenshots/guest-vote.png')
+            expect(host.locator('#link-use-map')).to_be_enabled()
+            host.click('#link-use-map')
+            expect(host.locator('#link-use-map')).to_be_disabled()
+            for page in (host,guest):
+                expect(page.locator('#link-briefing')).to_have_attribute('data-map','coral')
+                page.click('#link-ballot summary')
+            print('Votes synced, tied, cleared and applied by host without resetting readiness')
         for page in (host,guest):
             page.click('#voice-toggle')
             page.click('#voice-enable')
@@ -66,7 +93,11 @@ with sync_playwright() as driver:
                 host.select_option('#bot-allies',str(allies))
                 host.select_option('#ally-skill','ace')
             expect(guest.locator('#link-plan')).to_contain_text('Cadet')
-        host.select_option('#pacific-map','coral')
+        if args.vote:
+            expect(host.locator('#pacific-map')).to_have_value('coral')
+            expect(host.locator('#pacific-map option:checked')).to_have_attribute('label','Coral Crown · 2 votes')
+        else:
+            host.select_option('#pacific-map','coral')
         host.click('#btn-run')
         count = 2 + (enemies + (allies if args.teams else 0)) * int(args.bots)
         for page in (host,guest):
