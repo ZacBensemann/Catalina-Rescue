@@ -14,7 +14,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
 | 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Hold the Sky ships one sector. Add linked airfields and forward spawns |
-| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Add independent engine failures, spreading fire and lasting wrecks |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures shipped. Add spreading fire and lasting aircraft wrecks |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
 | 6 · Squadron | Per-match standings, a local 100-flight logbook and four rolling achievements | Preserve lifetime records and earned badges, then add career ranks and cosmetic rewards with equal competitive performance |
@@ -284,6 +284,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 20 December 2026 · `81e4896` · Fly v30 · Rank 2 · Independent Catalina engine hits, power loss, rudder recovery and repair in team and free-for-all battles.
 
 - 19 December 2026 · `9049c4b` · Fly v29 · Hold the Sky adds a contested sector to persistent team battles. Shared scoring verified live on Coral.
 

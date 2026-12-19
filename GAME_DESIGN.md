@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Let pilots recover from independent engine failures in multiplayer arena battles.~~ *(Implemented 2026-12-20 by Codex — `81e4896`: asymmetric thrust, separate radial voices, exhaust smoke, windmilling blades and rudder guidance.)*
+
 - [x] ~~Mark contested airspace in the world, on the minimap and on both pilots’ HUDs.~~ *(Implemented 2026-12-19 by Codex — `9049c4b`: one-draw perimeter with team colors, altitude cues, bearings and separate team clocks.)*
 
 - [x] ~~Leave a listing, smoking hull and slick in the waves after a gunboat sinks.~~ *(Implemented 2026-12-19 by Codex — `bee8329`: shared sinking motion, settling and pooled effects.)*

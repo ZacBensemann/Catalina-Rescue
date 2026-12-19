@@ -14,6 +14,14 @@
 
 ---
 
+## 2026-12-20
+
+### Codex · Fly v30 · `81e4896` · Broken Wings
+
+- Direct hits damage each engine independently. See [Game Feel](GAME_DESIGN.md#game-feel) for feedback and recovery. Updated `server/{arena,bots}.mjs`, `src/audio/SoundEngine.ts`, `src/entities/{Catalina,FormationPlane}.ts`, `src/game/{Arena,GameEngine}.ts`, `src/physics/FlightDynamics.ts`, `src/ui/HudUI.ts`, package.json, tests/hosted.py, tests/engine_smoke.py and tests/engine-{bots,flight,hits}.mjs.
+- 279 tests passed, including hit replication, rejoin, repair, reset and opposite rudder at 30/60/120 Hz. Production build passed with the existing chunk warning. Local Edge simulated a disabled motor and recovery. Two-browser Hold the Sky on Radeon D3D11 measured 56.83 FPS with 17.6 ms median and 18.2 ms p95 at 1280×720 alongside a 915×360 emulated phone. This measures ordinary combat, not sustained engine damage.
+- Zero rooms before rollout. One healthy Singapore Machine. Two live browsers saw identical control scores, averaging 56.76 FPS on the host. Health confirmed zero clients after testing.
+
 ## 2026-12-19
 
 ### Codex · Fly v29 · `9049c4b` · Hold the Sky

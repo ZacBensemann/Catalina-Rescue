@@ -2,9 +2,11 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-19 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-20 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 ## Resume prompt for a new chat
+
+> Fly v30 · `81e4896` · Arena Catalina engines can fail independently. Run `python -u tests/hosted.py --only engine_smoke control_smoke` after building. Engine HUD simulation is loopback-only. Verify physical audio balance and mobile handling in a real damaged flight.
 
 > Fly v29 · `9049c4b` · Hold the Sky shipped. Run `python -u tests/hosted.py --only control_smoke debrief` after building. Check frame pacing in two browsers and longest contested rounds before adding multiple sectors.
 
