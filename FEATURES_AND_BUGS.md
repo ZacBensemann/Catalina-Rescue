@@ -94,6 +94,18 @@
 - [x] ~~Add armed Spitfires to Pacific free flight and co-op dogfights, plus Free Flight bombs and naval targets.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
 - [ ] Extend remapping to remote phone crew shortcuts. Test physical controller chords on an Android phone.
 - [x] ~~Add multi-life competitive scoring, gun kills and automatic respawns to two-pilot dogfights.~~ *(Completed 2026-12-18 by Codex — `bc58db1`)*
+- [x] ~~Show the aircraft breaking up and exploding on a fatal impact before the results screen across modes.~~ *(Completed 2026-12-19 by Codex — `d9b4c55`)*
+- [x] ~~Give team bots defensive cover, airspeed recovery and a clear line of fire.~~ *(Completed 2026-12-19 by Codex — `d94c2fc`)*
+- [x] ~~Fit the land planes and B-25 with live instruments and individual cockpit fittings.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Reduce first cockpit switch lag and remove the pause on external camera changes.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Give fast aircraft more room to turn at cruise before stalling.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Align gunsights with the guns, show lead, firing and blocked cues and stop stale camera shots.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Add a browser pilot logbook and four rolling badges.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Tune Cadet combat pacing on Storm Reach.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Reduce wreck fragment preparation work.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [ ] Check Lagoon Cadet lulls across more seeds. The longest quiet stretch in the reference match rose from 57 to 60 seconds.
+- [ ] Compare fighter and bomber switches with the Catalina and make more controls operable. Test gunner feedback on a physical phone.
+- [ ] Measure first-impact shader compilation and fragment creation on phone hardware. Keep long-lived wrecks within a fixed draw budget.
 - [x] ~~Model wing and tail separation on competitive aircraft contact and show the spiral through impact before the result.~~ *(Completed 2026-12-18 by Codex — `d6a81f4`)*
 - [x] ~~Continue detached wing and tail physics after hull impact with separate wave spray and terrain dust.~~ *(Completed 2026-12-19 by Codex — `34f00b5`)*
 - [ ] Stabilize the local duel browser fixture. The first left wing separation timed out once before a complete successful rerun.

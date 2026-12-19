@@ -366,6 +366,16 @@
 
 - [x] ~~Leave a listing, smoking hull and slick in the waves after a gunboat sinks.~~ *(Implemented 2026-12-19 by Codex — `bee8329`: shared sinking motion, settling and pooled effects.)*
 
+- [x] ~~Fit the land planes and B-25 with live instruments and individual cockpit fittings.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Five instruments, plus Mitchell gear, with remote aircraft skipping cockpit detail.)*
+- [x] ~~Reduce first cockpit switch lag and remove the pause on external camera changes.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Prepare materials before flight, avoid changing the world light count and follow the active aircraft immediately.)*
+- [x] ~~Give fast aircraft more room to turn at cruise before stalling.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Ease pulls near the critical angle while preserving low-speed stalls and recovery.)*
+- [x] ~~Align gunsights with the guns, show lead, firing and blocked cues and stop stale camera shots.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Fixed fighters fire forward, flexible mounts use camera rays and the Mitchell dorsal gun observes its lower limit.)*
+- [x] ~~Add a browser pilot logbook and four rolling badges.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Keep 100 flights and merge reconnects without recounting the same kills.)*
+- [x] ~~Tune Cadet combat pacing on Storm Reach.~~ *(Implemented 2026-12-19 by Codex — `b876375`: The longest gap between kills in the five-minute fixture fell from 105 to 47 seconds.)*
+- [x] ~~Reduce wreck fragment preparation work.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Size triangle buffers once and omit cabin geometry from new aircraft wrecks.)*
+- [x] ~~Show destructive aircraft impacts before debrief across flight modes.~~ *(Implemented 2026-12-19 by Codex — `d9b4c55`: aircraft mesh sections tumble independently, sparks and fire give way to dust or spray, and the final team kill gets a shared replay.)*
+- [x] ~~Give AI pilots airspeed management and cooperative tactics.~~ *(Implemented 2026-12-19 by Codex — `d94c2fc`: bank and dive recovery, teammate cover, less crowding and a check for allies crossing the gun line.)*
+
 - [x] ~~Link an offshore radar installation to gunboat defence.~~ *(Implemented 2026-12-19 by Codex — `78fd21c`: rotating antenna, beacon, fort, collapsed mast and smoke. Bombs and gunfire can disable the radar for all pilots.)*
 
 - [x] ~~Branch naval orders into strike or reconnaissance and guide pilots back to the tender.~~ *(Implemented 2026-12-19 by Codex — `899e518`: moving target release cue, gold radar and chart rings, course, range, shared scans and route-specific debrief.)*

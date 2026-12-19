@@ -8,6 +8,23 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 
 **Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
 
+## Playable roadmap · 19 December 2026
+
+| Milestone | What you can play | What would complete the next step |
+|---|---|---|
+| 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
+| 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Add objective-based battles with capture zones |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Add independent engine failures, spreading fire and lasting wrecks |
+| 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
+| 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
+| 6 · Squadron | Per-match standings, a local 100-flight logbook and four rolling achievements | Preserve lifetime records and earned badges, then add career ranks and cosmetic rewards with equal competitive performance |
+| 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
+| 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
+| 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
+| 10 · World of Flight | Free flight and circuits | Civilian routes, skydiving and a mission editor |
+
+The first end-to-end **Mayday** test should use two players over Tasman Bay. One bails out and signals from the water. The other flies a Catalina from Motueka, locates the beacon, lands safely and takes the survivor home. Both players should see the rescue credited in the same debrief.
+
 ## Ranked backlog
 
 | Rank | Feature | Priority /100 | Engagement /10 | Effort | Playable outcome |
@@ -172,6 +189,10 @@ Animate propeller blur, stall vibration, turbulent gauges, runway dust, prop was
 
 ## Many screens, one crew
 
+**Cockpit and gunnery in Fly v28.** The Cessna, Spitfire, Zero, Corsair, Mustang and Mitchell show airspeed, bank, altitude, heading and power on aircraft-specific panels. The Catalina retains its own cockpit. Preparing cockpit materials before flight reduces first-view work, and switching between locked and chase views follows the moving aircraft immediately. The pilot sight shows lead and burst cues. The gunner can check trigger state and turret limits, and controls-only aim stays aligned with the nose when the pilot changes views.
+
+**Next checks.** Measure first and repeat view changes separately on physical phones, including a flight with a remote gunner. Check instrument readability at night and in portrait. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
+
 A desktop pilot with a yoke, phone gunner with Xbox controller, tablet navigator, laptop rear gunner, phone bombardier and tablet engineer can share one aircraft. Other players escort or fly the rescue aircraft. Independently render each station from shared state where supported. Retain a low-data video option and controls-only mode.
 
 | Role | Task | Engagement /100 |
@@ -189,6 +210,10 @@ Squadron commander|Assignments and team direction|95|
 Mobile goals include gyro aim, touch maps and cockpit switches, independent cameras, gauges, optional haptics, movable controls, wired or wireless controllers, second displays, simpler rendering and both orientations. Release held inputs on focus loss.
 
 ## Career, records and recognition
+
+**Rank 8 in Fly v28.** Open **Pilot logbook** in the lobby to see flight time, results, points, kills, assists, deaths and rescues by aircraft and mode. The latest 100 entries in this browser determine the totals and four badges. First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. An individual arena respawn does not start a new record.
+
+**Next step.** Keep lifetime totals and earned awards when older flights leave the log. Verify with a 101st entry that the history remains bounded and the first flight's qualifying badge survives. Permanent ranks, cross-device saves, unlockable liveries and the human rescue award remain future work.
 
 Progress from Cadet through Pilot Officer, Flying Officer, Flight Lieutenant, Squadron Leader, Wing Commander, Group Captain and Air Commodore. Tie milestones to training, missions, combat qualifications, aircraft proficiency, squadron identity, campaign leadership, prestige and recognition. Keep competitive access equal. Reward variants, historic liveries, colours, nose art, insignia, uniforms, cockpit items, victory markings, aerobatic smoke, titles, medals and ribbons.
 
@@ -261,6 +286,9 @@ Overall estimate|6.2|9.5|
 ## Verified milestones
 
 - 19 December 2026 · `bee8329` · Rank 7 · Shared gunboat wrecks, surface slicks and pooled impact effects shipped in Fly v27.
+
+- 19 December 2026 · `d9b4c55` · Rank 7 adds physical crash fragments, surface effects, a camera hold before results and a shared final kill replay. Wrecks are temporary. Rank 8 starts with a local pilot logbook.
+- 19 December 2026 · `d94c2fc` · Rank 9 adds energy management, damaged teammate cover, target sharing and a check for friendlies before firing. Continue measuring Cadet pacing.
 
 - 19 December 2026 · `78fd21c` · Rank 6 connects air attacks, a coastal fort and naval patrols. Destroying the radar halves gunboat range and slows fire. Check concurrent crash effects work before starting rank 7.
 

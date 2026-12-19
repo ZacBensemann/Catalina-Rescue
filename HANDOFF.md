@@ -12,6 +12,10 @@
 >
 > Start with the highest incomplete playable outcome. Team combat supports assists, optional kill targets, final standings and rematches. Keep the first flight simple, advanced controls remappable and mobile controls inside the visible viewport. Target sustained 60 FPS on the Ryzen 7 6800H ThinkBook with integrated Radeon graphics and 16 GB RAM. Measure hardware frame times and crew video separately.
 
+Fly v28 · `b876375` · [Playable roadmap](ROADMAP.md#playable-roadmap--19-december-2026). Six upgraded cockpits, faster view switches, eased cruise pulls, gunner safety and local logbook. Includes the v27 naval wrecks. All 264 tests and production build passed. Live Mitchell and 16-aircraft rematch passed. Next checks include night instruments, more working switches, sustained phone frame times and lifetime logbook milestones. Keep the 75% weekly reserve.
+
+Fly v26 · `d9b4c55` · [Crash and recovery](README.md#crash-and-recovery). Live checks passed for Pacific and Tasman crashes, retries, free-for-all respawn and a 16-aircraft team rematch. Run `python -u tests/crash_replay.py --live` and `python -u tests/battle_smoke.py --live --vote --debrief --mobile-guest`. See the [release log](CHANGELOG.md) for the deployment and frame timings.
+
 Fly v25 · `78fd21c` includes radar and bot changes `d94c2fc`. Two live pilots verified destruction and shared points via `python -u tests/breakwater.py --live --radar`. Crash replay work was in progress outside this release.
 
 Fly v24 · `899e518` · [Operation Breakwater](README.md#operation-breakwater). Live host and wingman verified the strike transition using `python -u tests/breakwater.py --live`. Recon tested locally. Both final returns have unit coverage only.

@@ -8,6 +8,22 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Crash and recovery
+
+In Pacific or Tasman Free Flight, dive into the sea or ground to try the impact camera. The aircraft breaks into sections, with spray over water or dust over land. You get about three seconds to see the wreck before the result. Retry starts with a fresh aircraft. A controlled Catalina water landing still lets you float and repair in arena combat.
+
+In multiplayer, crashes leave the other pilots flying. The five-second arena respawn clock runs during the replay. A shot that wins Team Deathmatch triggers a final kill replay before standings. Bailouts retain their parachute view during regular play.
+
+Veteran and Ace AI pilots can break away to cover a damaged teammate or avoid crowding the same target. They gain speed in dives and ease out of steep climbs to recover airspeed. Friendly pilots hold fire when a wingman is about to cross their burst.
+
+### Pilot logbook
+
+Open **Pilot logbook** in the lobby to review your latest 100 flight records in this browser. Each entry shows the aircraft, mode, date, flight time, result, points, kills, assists, deaths and rescues. A completed arena match gets one entry across all respawns. Leaving an unfinished arena through the game records **Departed**.
+
+When you rejoin the same arena, the logbook replaces **Departed** with the updated result. It uses the match ID and your public scoreboard ID to match records. Room codes and rejoin tickets stay out of the logbook.
+
+Totals and achievements use the same rolling history. Earn **First flight** by logging a flight, **Wingman** by earning an assist, **Ace** by scoring five kills in one flight and **Lifeline** by completing a rescue. A badge can disappear when its last qualifying flight drops out of the latest 100. Records stay on this browser and do not sync between devices. If storage is unavailable, new records last only for the current page session.
+
 ### Operation Breakwater
 
 A gunboat destroyed by bombs or gunfire leaves a broken hull, foam and an oil slick. Smoke fades as the wreck settles. Wingmen joining later can still see where the boat went down.
@@ -43,6 +59,10 @@ Select A6M Zero in Pacific Free Flight or Co-op Dogfight. Try a slow climbing tu
 ### Fly the F4U Corsair
 
 Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly the same fighter. Cycle views with V and toggle the gear with G after takeoff. The six wing guns converge at 250 metres. For a runway departure, choose Tasman, Motueka and a ground start. Competitive matches still use the Catalina.
+
+### Tight turns and stall recovery
+
+At cruise, the fighters and B-25 now soften hard pulls as the wings approach a stall. You have more time to react, but holding full back stick can still stall the plane, especially at low speed. In a tight turn, ease off just enough to clear the stall warning. On a keyboard, use short taps. If the wings stall, release the pull, let the nose drop and rebuild speed before pulling up gently.
 
 ### Choose your wingman loadout
 
@@ -84,7 +104,15 @@ Choose **Voice → Join voice** and allow microphone access. Hold **Y** or hold 
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
-Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. In the latest local build press **F** for fullscreen and **G** or **O** for an open Gunner or Operations seat on your current aircraft. Move the mouse over the image and hold the left button to fire. On touch screens drag to aim and use Hold to fire. Select Nose, Tail, Downward or Controls only. Each requested camera streams silent JPEG frames at up to about 15 fps on the local build from its pilot. Slow viewers automatically switch from 512×288 to 320×180 at up to 10 fps until their connection recovers. Open **Crew & seats** and select **Data saver** to keep your own feed at 320×180 while still requesting up to 15 fps when the link is healthy. This preference is saved in your browser. The roster shows resolution, approximate displayed fps and camera round trip. That time includes capture, encoding, delivery, browser decode and the acknowledgement back to the pilot. This uses pilot upload and server bandwidth. Choose Controls only for a lower data rate and pilot-screen aiming.
+Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Press **F** for fullscreen and **G** or **O** for an open Gunner or Operations seat on your current aircraft.
+
+**Fighter guns.** The Corsair, Mustang, Spitfire and Zero fire straight ahead. Use Nose or Controls only to fire. Tail and Downward are observation views. When live video stops, wait for a fresh frame before firing again.
+
+**Gunner station.** Select **Nose**, **Tail** or **Downward** for live video. Move the mouse over the image and hold the left button to fire. On a phone, drag to aim and press **Hold to fire**. **Controls only** turns off video to save bandwidth. The aiming pad stays aligned with the aircraft’s nose even when the pilot changes cameras.
+
+The sight shows **READY** when the gun can fire and **FIRING** while the trigger is held in a valid direction. **SAFE** means observation only. On the B-25, **BLOCKED · AIM HIGHER** means the dorsal gun cannot fire below the horizontal line. Drag the sight above it. The B-25 downward view is always safe.
+
+Each requested camera streams silent JPEG frames at up to about 15 fps from its pilot. Slow viewers automatically switch from 512×288 to 320×180 at up to 10 fps until their connection recovers. Open **Crew & seats** and select **Data saver** to keep your own feed at 320×180 while still requesting up to 15 fps when the link is healthy. This preference is saved in your browser. The roster shows resolution, approximate displayed fps and camera round trip. That time includes capture, encoding, delivery, browser decode and the acknowledgement back to the pilot. This uses pilot upload and server bandwidth.
 
 Enter a session name and five-digit room code, then choose a role or confirm your assigned seat with **Ready up**. Select **Wingman** to automatically follow the host into Free Flight or Dogfight. The host can choose one to six enemy fighters. Each pilot can set Gunner and Operations assistance independently in Flight settings. In the room, edit **Callsign** and press **Save** to rename yourself without leaving your seat. Open **Flight settings** or **Key bindings** while waiting. Cancel readiness first if you need more time.
 
@@ -145,6 +173,8 @@ In Tasman Bay, use **G**, click the **right stick** or tap **GEAR** to move the 
 Choose **Settings → Pilot** or the in-flight gear. Automatic uses a detected gamepad or touch on phones. Select Touch, Xbox / gamepad or Keyboard to override. Choose level chase, banking chase or cockpit and apply to save. Touch Flaps cycles through retracted, half and full.
 
 In Pacific Free Flight and Dogfight, hold **Fire** beside Flaps with your left thumb and steer with your right. Touch Fire and Xbox X fire forward, with a sight set for 250 m. On desktop aim with the mouse and hold left click or Space. A separate gunner takes control of the weapon when assigned. Unopposed rescues, Tasman and Lagoon Circuit keep the crew cameras available for observation with guns disabled.
+
+**Pilot gunsight.** For a nearby moving target, aim at the gold diamond marking its predicted position. A dotted line connects the target to the diamond when they are far enough apart on screen. The sight turns mint green and the diamond clears when your aim lines up. Orange arcs light up as you fire.
 
 Pair a compatible Xbox controller to the device running the browser. Focus the game and press a button. Check for the connected indicator in Settings. Browser access may require HTTPS or localhost. Left stick controls pitch and roll, right stick horizontal controls rudder, RT increases power and LT reduces it. Y cycles cameras, A handles engine start and brakes, B toggles assistance, D-pad left/right changes flaps and up/down changes trim.
 

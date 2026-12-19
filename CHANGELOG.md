@@ -23,6 +23,27 @@
 - Radeon D3D11 High adaptive 1080p storm patrol with Mitchell and crew over 30.01 s averaged 59.74 FPS. Median 16.7 ms, p95 16.8 ms, p99 17.2 ms. Crew video averaged 13.16 FPS. Multiple wrecks under sustained fire remain unmeasured.
 - Zero rooms before deployment. One healthy Singapore Machine on v27. Live wingman received stable wreck records before v28 replaced v27 mid-test. The v28 retry passed with two pilots, radar destroyed and 850 shared points.
 
+### Codex · `b876375` · Cockpits, flight handling, guns and flight history · Fly v28
+
+- Fly v28 image `deployment-01MA6WN3J6JJ5S3H3JETGFVCCQ` includes the preceding naval wreck update `bee8329`. One healthy Singapore Machine, zero rooms at deployment start. Live Mitchell gunner views, turret limits, role transfer and bomb release passed. A separate 16-aircraft match with two browser pilots, synthetic microphones, one emulated phone and 14 bots passed voting, standings, team voice, debrief and same-room rematch.
+- See [Game Feel](GAME_DESIGN.md#game-feel) and [playable roadmap](ROADMAP.md). Added six instrument panels, prepared cockpit lighting and materials before flight, removed camera delay, softened high-angle cruise pulls and refreshed the pilot and crew sights. The logbook keeps 100 local entries and merges reconnected arena scores. Cadet pacing improved on Storm Reach. Wreck fragments exclude detailed cabin groups.
+- Changed src/entities/{Catalina,FlightPanel,LandPlane,Mitchell}, src/game/{CrashFragments,FlightLabels,Formation,GameEngine,GunSight,PilotLog}, src/graphics/{CameraRig,CrewCamera,PrepareCockpit}, src/net/MultiplayerClient, src/physics/FlightDynamics, src/{style.css,types.ts}, src/ui/{CrewLink,HudUI,LobbyUI,PilotLogUI,crew-link.css,gunsight.css,pilot-log.css}, server/bots.mjs, package.json, .gitignore and AGENTS.md. Updated README, HANDOFF, ROADMAP and both checklists.
+- Tests changed in tests/{cockpits,hosted,mitchell,pilot_log,sights,stations,team_results,view_switch}.py and tests/{conditions,crash-benchmark,crew-sight,fighter-stalls,gun-sight,pilot-log}.mjs. All 264 tests and production build passed with a large chunk warning. Edge verified seven cockpit cycles, emulated Mustang touch layout, blister and pilot firing, mobile crew controls, mixed seats, Mitchell turret limits, logbook reload and touch scroll, team scores, rematch, host migration and bot difficulty.
+- Radeon D3D11, 16 aircraft, High, adaptive 1680×945–1920×1080, 30.01 s. Mean 59.91 FPS, p95 16.8 ms, max 17.6 ms. Separate Edge input-to-frame tests measured first Catalina cockpit entry at 945 ms before and 34–46 ms after. Repeat entry took 9–18 ms. These measure browser timing, not physical display latency. Calm-air fighter cruise tests moved full-pull stall onset from 0.55–0.63 s to 1.23–1.57 s. A 70% pull stayed clear over two seconds.
+
+### Codex · `d9b4c55` · Aircraft destruction before results · Fly v26
+
+- Split aircraft geometry into up to seven independent sections. Added surface-specific explosions, debris, smoke and a terrain-aware camera. Free flight and mission crashes hold for about three seconds. Arena respawn clocks continue. Both teams see the decisive shootdown before standings. See [Game Feel](GAME_DESIGN.md#game-feel) and the [playable roadmap](ROADMAP.md).
+- Changed src/game/{GameEngine,Arena,Breakup,CrashReplay,CrashFragments,CrashBlast}.ts and tests/{conditions.mjs,crash_replay.py,hosted.py,team_results.py}. Updated README, ROADMAP, HANDOFF and both checklists.
+- 237 tests and production build passed with a large chunk warning. Local Edge verified Pacific and Tasman impacts, retries, co-op recovery, arena bailout and respawn, final kills for both teams, host transfer, rematch, duel draws and three rounds. The first free-for-all dive did not register the expected banner. A controlled dive based on observed vertical speed and an isolated server passed twice.
+- Radeon D3D11, High, 16 aircraft, 30.01 s at adaptive 1680×945 to 1920×1080. Mean 59.64 FPS, median 16.7 ms, p95 16.8 ms, maximum 133.6 ms. General battle measurement only.
+- Fly v26 image `deployment-01MA6VJDV4TMW13W47QZP03B22` passed health checks on one Singapore Machine. Zero rooms before rollout and after testing. `python -u tests/crash_replay.py --live` verified Pacific and Tasman impacts, retries and free-for-all respawn while the guest kept flying. `python -u tests/battle_smoke.py --live --vote --debrief --mobile-guest` verified voting, voice, results and rematch with two browser pilots using synthetic microphones and 14 bots. The guest used phone emulation.
+
+### Codex · `d94c2fc` · Team bot tactics
+
+- Updated server/bots.mjs, package.json and tests/{bot-flight,bot-energy,bot-targets,bot-benchmark}.mjs. Pilots trade altitude for speed and wait for a clear shot. Veteran and Ace bots can cover a damaged wingman and choose less crowded targets. See [Game Feel](GAME_DESIGN.md#game-feel).
+- 236 tests passed and production build passed with chunk warning. Eight deterministic five-minute matches measured pacing on Lagoon and Storm Reach. On Lagoon equal-skill Cadet, Veteran and Ace matches averaged 3.2, 11.2 and 21.4 kills per minute respectively.
+
 ### Codex · `78fd21c` · Breakwater radar · Fly v25
 
 - Optional coastal fort takes gunfire and bomb damage. Loss of its radar cuts gunboat range from 550 to 260 m, slows fire and awards 350 points once. See [Game Feel](GAME_DESIGN.md#game-feel).
