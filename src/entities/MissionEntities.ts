@@ -1,3 +1,6 @@
+import {wreckHull} from './WreckHull';
+import {wreckSlick} from './WreckSlick';
+import {wreckMotion} from '../game/WreckMotion';
 import {crossedHull} from '../game/Duel';
 import type {Escorts} from '../game/Escorts';
 import { fighterAim, type EnemyTacticsAI } from '../ai/EnemyTacticsAI';
@@ -217,6 +220,52 @@ export class MissionEntities {
   private scene: THREE.Scene;
   private world: PacificWorld;
   private readonly maxEffects = 360;
+  private readonly spareEffects:SoftEffect[]=[];
+  readonly sunkBoats:[string,number,number,number,number][]=[];
+  private readonly wrecks:{hull:THREE.Group,slick:THREE.Mesh,born:number,phase:number,next:number}[]=[];
+  private leadTime?:number;
+
+  private sink(id:string,x:number,z:number,yaw:number,born:number){
+    if(this.sunkBoats.length>=8 || this.sunkBoats.some(row=>row[0]===id))return;
+    this.sunkBoats.push([id,x,z,yaw,born]);
+    const first=this.wrecks[0];
+    const hull=first?first.hull.clone():wreckHull();
+    const slick=first?first.slick.clone():wreckSlick();
+    hull.position.set(x,0,z);
+    slick.position.copy(hull.position);
+    hull.rotation.order='YXZ';
+    hull.rotation.y=slick.rotation.y=yaw;
+    this.scene.add(hull,slick);
+    this.wrecks.push({hull,slick,born,phase:yaw,next:0});
+  }
+
+  syncWrecks(rows:unknown,time:number){
+    this.leadTime=time;
+    if(!Array.isArray(rows) || rows.length===this.sunkBoats.length)return;
+    for(const row of rows.slice(0,8)){
+      if(!Array.isArray(row)||row.length!==5||typeof row[0]!=='string'||!row.slice(1).every(Number.isFinite))continue;
+      this.sink(row[0],row[1],row[2],row[3],row[4]);
+    }
+  }
+
+  private updateWrecks(time:number,sea:number,windX:number,windZ:number){
+    for(const w of this.wrecks){
+      const p=w.hull.position,age=Math.max(0,(this.leadTime??time)-w.born);
+      const motion=wreckMotion(age,w.phase);
+      const surface=this.sampleWaveHeight(p.x,p.z,time,sea);
+      p.y=surface-motion.depth;
+      w.slick.position.y=surface+.12;
+      w.hull.rotation.x=motion.pitch;
+      w.hull.rotation.z=motion.roll;
+      if(motion.smoke>.01 && age>=w.next){
+        w.next=age+.16+.38*(1-motion.smoke);
+        const origin=new THREE.Vector3(p.x,p.y+2.6,p.z);
+        if(age<7)this.spawnFireFlash(origin,0xff7622,6*motion.smoke,.26);
+        this.spawnSoftSmoke(origin,0x2e2c29,4,19,3.5,.72*motion.smoke,new THREE.Vector3(windX*.65,7,windZ*.65));
+      }
+    }
+  }
+
 
   // Glowing bloom-friendly golden tracer streaks (inner core + outer aura)
   private playerCoreGeo = new THREE.BoxGeometry(0.16, 0.16, 9.2);
@@ -840,41 +889,36 @@ export class MissionEntities {
     initialAge?: number;
     fadeInFrac?: number;
   }): void {
-    // Keep active particle count bounded for locked 60 FPS
-    if (this.effects.length >= this.maxEffects) {
-      const oldest = this.effects.shift();
-      if (oldest) {
-        this.scene.remove(oldest.sprite);
-        (oldest.sprite.material as THREE.SpriteMaterial).dispose();
-      }
+    // Hidden spares stay attached for the scene's normal GPU teardown.
+    let effect=this.spareEffects.pop();
+    if(!effect && this.effects.length>=this.maxEffects)effect=this.effects.shift();
+    if(!effect){
+      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false}));
+      this.scene.add(sprite);
+      effect={sprite,velocity:new THREE.Vector3(),life:0,maxLife:0,startScale:0,endScale:0,
+        baseOpacity:0,rotSpeed:0,gravity:0,drag:0,fadeInFrac:0};
     }
-
-    const mat = new THREE.SpriteMaterial({
-      map: opts.tex,
-      color: opts.colorHex,
-      transparent: true,
-      opacity: opts.fadeInFrac ? 0.01 : opts.opacity,
-      blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      depthWrite: false,
-      rotation: Math.random() * Math.PI * 2,
-    });
-    const sp = new THREE.Sprite(mat);
+    const sp=effect.sprite,mat=sp.material;
+    sp.visible=true;
     sp.position.copy(opts.pos);
-    sp.scale.set(opts.startScale, opts.startScale, 1);
-    this.scene.add(sp);
-    this.effects.push({
-      sprite: sp,
-      velocity: opts.vel ? opts.vel.clone() : new THREE.Vector3(),
-      life: opts.life - (opts.initialAge ?? 0),
-      maxLife: opts.life,
-      startScale: opts.startScale,
-      endScale: opts.endScale,
-      baseOpacity: opts.opacity,
-      rotSpeed: opts.rotSpeed ?? 0,
-      gravity: opts.gravity ?? 0,
-      drag: opts.drag ?? 0,
-      fadeInFrac: opts.fadeInFrac ?? 0,
-    });
+    sp.scale.set(opts.startScale,opts.startScale,1);
+    mat.map=opts.tex;
+    mat.color.setHex(opts.colorHex);
+    mat.opacity=opts.fadeInFrac ? .01 : opts.opacity;
+    mat.blending=opts.additive?THREE.AdditiveBlending:THREE.NormalBlending;
+    mat.rotation=Math.random()*Math.PI*2;
+    if(opts.vel)effect.velocity.copy(opts.vel);
+    else effect.velocity.set(0,0,0);
+    effect.life=opts.life-(opts.initialAge??0);
+    effect.maxLife=opts.life;
+    effect.startScale=opts.startScale;
+    effect.endScale=opts.endScale;
+    effect.baseOpacity=opts.opacity;
+    effect.rotSpeed=opts.rotSpeed??0;
+    effect.gravity=opts.gravity??0;
+    effect.drag=opts.drag??0;
+    effect.fadeInFrac=opts.fadeInFrac??0;
+    this.effects.push(effect);
   }
 
   public spawnFireFlash(pos: THREE.Vector3, colorHex: number, scale: number, life: number): void {
@@ -1101,6 +1145,7 @@ export class MissionEntities {
     for (let i=this.enemies.length-1;i>=0;i--) {
       const lost=this.enemies[i];
       if (lost.hp>0) continue;
+      if(!shared && lost.kind==='gunboat')this.sink(lost.id,lost.position.x,lost.position.z,lost.yaw,time);
       this.scene.remove(lost.mesh);
       this.enemies.splice(i,1);
       onEnemyKilled(lost);
@@ -1277,6 +1322,7 @@ export class MissionEntities {
             remove = true;
             if (enemy.hp <= 0) {
               this.spawnExplosion(enemy.position, 0xff5a1f, 16, 8.2);
+              if(!shared && enemy.kind==='gunboat')this.sink(enemy.id,enemy.position.x,enemy.position.z,enemy.yaw,time);
               this.scene.remove(enemy.mesh);
               this.enemies.splice(eIdx, 1);
               onEnemyKilled(enemy);
@@ -1300,6 +1346,7 @@ export class MissionEntities {
       }
     }
 
+    if(this.wrecks.length)this.updateWrecks(time,seaState,windX,windZ);
     this.updateEffects(dt);
   }
 
@@ -1309,8 +1356,8 @@ export class MissionEntities {
       const ef = this.effects[i];
       ef.life -= dt;
       if (ef.life <= 0) {
-        this.scene.remove(ef.sprite);
-        (ef.sprite.material as THREE.SpriteMaterial).dispose();
+        ef.sprite.visible=false;
+        this.spareEffects.push(ef);
         this.effects.splice(i, 1);
       } else {
         if (ef.gravity !== 0) {

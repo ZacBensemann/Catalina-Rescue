@@ -17,12 +17,19 @@ with sync_playwright() as p:
     wing=browser.new_page(viewport={'width':915,'height':360},has_touch=True)
     errors=[]
     frames=[]
+    received=[]
     def capture(raw):
         if not isinstance(raw,str):return
         msg=json.loads(raw)
         if msg.get('t')=='snap':frames.append(msg)
     for page in (lead,wing):
         page.on('pageerror',lambda e:errors.append(str(e)))
+    def observe(raw):
+        if isinstance(raw,str):
+            packet=json.loads(raw)
+            if packet.get('t')=='snap' and packet.get('x',{}).get('sunkBoats'):
+                received.append(packet['x']['sunkBoats'])
+    wing.on('websocket',lambda ws:ws.on('framereceived',observe))
     lead.on('websocket',lambda ws:ws.on('framesent',capture))
     lead.goto(url+'/?host=1')
     expect(lead.locator('#link-room-code')).to_be_visible()
@@ -56,6 +63,12 @@ with sync_playwright() as p:
     for page in (lead,wing):
         expect(page.locator('#hud-mission-pill')).to_contain_text(route,timeout=5000)
         expect(page.locator('#run-guide')).to_contain_text(route.title())
+    if not args.recon:
+        for _ in range(50):
+            if len(received)>2:break
+            wing.wait_for_timeout(100)
+        assert len(received)>2 and received[0]==received[-1] and len(received[0])==1,received[-1:]
+        assert received[0][0][0]=='gunboat-1' and len(received[0][0])==5
     lead.screenshot(path='screenshots/breakwater-'+route.lower()+'.jpg')
     if args.radar:
         lead.wait_for_function("document.querySelector('#run-guide').textContent.includes('DROP NOW · Coastal radar')",timeout=22000)
