@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v42 · `bfc9a05` · Live in Singapore, public accounts excluded. Local accounts refreshed on 127.0.0.1 port 8098. The public build includes portable loadouts, a network-aware lead cue, adaptive formation smoothing, connection warnings and compact solo standings. Real remote hardware jitter still needs field testing.
+
 > Fly v41 · `d6da429` · Solo arena equipment follows the pilot locally. Online starts standard, change kit with 7/8, D-pad or picker during the five-second respawn. Online damage stays standard. Local-only accounts remain excluded.
 
 > Fly v40 · `1fbe15a` · `python -u tests/hosted.py --only solo_arena solo_dogfight menu_navigation menu_joystick menu_text`. Run `--only beta_cutoff` separately. Beta shutdown is based on machine uptime. Local accounts only. No Fly volume or billing changes.

@@ -52,9 +52,13 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Smooth aircraft through delayed updates and clear stale targets and gun cues.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Online 400 ms and 800 ms warnings. Guest formation buffer trims up to 20 ms after sustained stable traffic. Late shots use up to 150 ms of measured round-trip time for sight prediction only.)*
+- [x] ~~Use single-engine wreckage for fallen fighters and gold labels for the tracked target.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Shared fighter debris silhouette, preserved Catalina fractures. Large offline rosters open collapsed on shorter screens.)*
+- [x] ~~Include per-pilot starting equipment in portable saves with backward-compatible restore.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Optional validated kit in v1 files and local account saves. Older files restore stock equipment.)*
+- [x] ~~Protect final standings when a host leaves at the beta deadline.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Settle before roster changes. Drop redundant updates and cosmetic tracers under pressure, preserve the first final result.)*
+- [ ] Measure two real internet connections under jitter and compare online gun lead with the local simulation.
 - [x] ~~Choose aircraft and weapon between arena lives and retain preferred solo equipment.~~ *(Completed 2026-12-20 by Codex — `d6da429`: Five aircraft and three guns, keyboard, pad and touch. The 30 XP upgrade applies only to local arenas.)*
 - [x] ~~Smooth nearby aircraft, align lead indicators and confirm effective gun range.~~ *(Completed 2026-12-20 by Codex — `d6da429`: Coast at most 75 ms or 12 m. Weapon cadence follows simulation time.)*
-- [ ] Include per-pilot starting equipment in portable saves with backward-compatible restore.
 - [x] ~~Offer solo free-for-all, team and territory battles with respawns.~~ *(Completed 2026-12-20 by Codex — `1fbe15a`: The browser runs the shared referee and up to 15 bots. Pause suspends the match clock. Hosted arenas use the trial server deadline.)*
 - [x] ~~Provide a visible intercept point against arena opponents.~~ *(Completed 2026-12-20 by Codex — `1fbe15a`: An outlined gold diamond tracks moving enemy aircraft in gun range. Dead and allied aircraft are excluded.)*
 - [x] ~~Navigate menus, forms and callsigns with a gamepad or flight stick.~~ *(Completed 2026-12-20 by Codex — `2cc8465`: Direction, confirmation, cancel, neutral arming and a gamepad keyboard work with host and solo settings.)*

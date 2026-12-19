@@ -53,6 +53,8 @@ Load the game and open **Dogfight** before disconnecting. Keep that tab open. Ba
 
 Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight** to continue or **End battle & log** to save the unfinished match as **Departed**. A completed battle records one result across all lives. **Rematch** starts a fresh score and log entry.
 
+On screens up to 768 pixels tall, offline battles with seven or more aircraft start with **Standings** collapsed. The button shows your rank. Tap it for the full table. Score changes keep your choice in place.
+
 ### Battle aircraft and weapons
 
 Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots in a Catalina with **Twin .50** guns. In both, the **Next loadout** panel opens during the five-second respawn countdown. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
@@ -122,7 +124,9 @@ When you rejoin the same arena, the logbook replaces **Departed** with the updat
 2. On the destination device, open **Pilot logbook → Transfer pilot → Import backup** and choose the UTF-8 `.json` file (up to 1 MB).
 3. Check the newly selected pilot’s rank, history and paint. Import creates a separate pilot every time. If the name already exists, the copy gets a suffix such as **(2)**. Existing careers stay intact.
 
-The file contains the local pilot name, recent flight records, totals for older flights, saved personal bests and the selected paint. Older backups without best times still work. The game recalculates rank and badges from the flight records and totals. It leaves out multiplayer callsigns, room codes, match and scoreboard IDs, rejoin tickets and device settings. Anyone with the file can read the pilot name and flight history.
+The file contains the local pilot name, recent flight records, totals for older flights, saved personal bests, selected paint and the pilot’s last offline Dogfight aircraft and weapon. The default Catalina with **Twin .50** is omitted. Older backups without best times or a saved loadout still work. If the loadout is missing, the pilot starts with the default pair.
+
+The game recalculates rank, badges and eligibility for the Pilot upgrade from the flight records and totals. It leaves out multiplayer callsigns, room codes, match and scoreboard IDs, rejoin tickets and device settings. Anyone with the file can read the pilot name and flight history.
 
 **Local saves.** Progress stays in this browser on this site. There is no automatic sync. Anyone sharing this browser can select its pilots. Clearing site data erases all local pilots, and backups cannot recover flights discarded by older versions. If storage is unavailable, download a backup before closing or reloading the tab.
 
@@ -205,7 +209,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 **Wingtip grazes** cost each aircraft 25 hull points and reduce roll authority on the struck side. Separate and steady the wings. Land on water and idle to repair. Bots now break away earlier in collision-enabled fights.
 
-**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts it.
+**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. The separate **Fly beta countdown** still ends play at zero, even during overtime.
 
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Hard impacts destroy both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
 
@@ -273,7 +277,7 @@ Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins
 
 The sight shows **READY** when the gun can fire and **FIRING** while the trigger is held in a valid direction. **SAFE** means observation only. On the B-25, **BLOCKED · AIM HIGHER** means the dorsal gun cannot fire below the horizontal line. Drag the sight above it. The B-25 downward view is always safe.
 
-**HIT** flashes briefly when the game confirms a gun hit by your aircraft. Pilot and gunner share the same indicator. Several rounds can extend one flash, and a hit alone does not confirm a kill. In team battles and free-for-all the server confirms hits. In Duel and First to 3, only hits on the opposing pilot count. In solo and co-op, the marker covers hits on enemy fighters by the solo or lead aircraft. Gunboats and co-op wingmen’s hits are excluded.
+**HIT** flashes briefly when the game confirms a gun hit by your aircraft. Pilot and gunner share the same indicator. Several rounds can extend one flash, and a hit alone does not confirm a kill. In team battles and free-for-all, the server confirms online hits and your device confirms offline hits. In Duel and First to 3, only hits on the opposing pilot count. In Solo vs bots and co-op, the marker covers hits on enemy fighters by the solo or lead aircraft. Gunboats and co-op wingmen’s hits are excluded.
 
 Each requested camera streams silent JPEG frames at up to about 15 fps from its pilot. Slow viewers automatically switch from 512×288 to 320×180 at up to 10 fps until their connection recovers. Open **Crew & seats** and select **Data saver** to keep your own feed at 320×180 while still requesting up to 15 fps when the link is healthy. This preference is saved in your browser. The roster shows resolution, approximate displayed fps and camera round trip. That time includes capture, encoding, delivery, browser decode and the acknowledgement back to the pilot. This uses pilot upload and server bandwidth.
 
@@ -337,13 +341,20 @@ Choose **Settings → Pilot** or the in-flight gear. Automatic uses a detected g
 
 In Pacific Free Flight and Dogfight, hold **Fire** beside Flaps with your left thumb and steer with your right. Touch Fire and Xbox X fire forward, with a sight set for 250 m. On desktop aim with the mouse and hold left click or Space. A separate gunner takes control of the weapon when assigned. Unopposed rescues, Tasman and Lagoon Circuit keep the crew cameras available for observation with guns disabled.
 
-**Pilot gunsight.** Follow the dotted line from the target and aim at the gold diamond. It predicts where the target will be when your round arrives if it holds its current velocity. The sight turns mint green and the diamond clears when your aim lines up. Orange arcs show firing. **HIT** confirms an impact.
+**Pilot gunsight.** When aircraft cross, look for the gold range label and health bar to identify the enemy your sight is tracking. Follow the dotted line to the gold diamond and aim there. It predicts where the target will be when your round arrives if it holds its current velocity. The sight turns mint green and the diamond clears when your aim lines up. Orange arcs show firing. **HIT** confirms an impact.
 
 In free-for-all and team battles, the sight tracks one visible enemy near your aim within 900 m. All three weapons fire at 250 m/s and their rounds last 3.6 seconds. The diamond only appears for an intercept within that time and on screen. A fast opponent flying away may already be out of reach. Close the distance or turn to intercept.
+
+Online, the diamond also accounts for up to 150 ms of round-trip delay when the latest measurement is less than five seconds old. Offline, there’s no extra lead for network delay. The adjustment affects only the aiming cue.
 
 Pair a compatible Xbox controller to the device running the browser. Focus the game and press a button. Check for the connected indicator in Settings. Browser access may require HTTPS or localhost. Left stick controls pitch and roll, right stick horizontal controls rudder, RT increases power and LT reduces it. Y cycles cameras, A handles engine start and brakes, B toggles assistance, D-pad left/right changes flaps and up/down changes trim.
 
 Open **Settings → Rendering** in the lobby or press **O** during flight. Mobile caps 3D resolution at 85% of CSS size and disables dynamic shadows and post-processing. Balanced keeps shadows and color grading. High detail includes bloom. Custom lets you change each setting. Adaptive targets 60 fps while Fixed keeps the chosen resolution up to the screen's pixel ratio. The controller-only phone page skips 3D entirely. Relay milliseconds indicate round-trip time to the server.
+
+**If the action stutters**, watch your own turn and the FPS counter.
+
+- If the scenery moves smoothly but other aircraft jump or freeze, their updates may be arriving unevenly. In online battles, **Updates delayed** appears after 400 ms without a match update. At 800 ms, **Waiting for aircraft** replaces it. The game hides stale aircraft, chart contacts and aiming cues until updates resume.
+- If the whole scene stutters and FPS drops, try **Balanced** with **Adaptive** resolution. Repeat the same turn in an offline bot battle to check how smoothly your device runs without the relay.
 
 On a touch screen, drag the right stick sideways to bank or down to pull up. Hold **+** or **−** for power and use the left and right arrows for rudder. The runway action changes between engine start, parking brake release and braking. Landscape is recommended.
 

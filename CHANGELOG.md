@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · Fly v42 · `bfc9a05` · Multiplayer timing and aim
+
+- See [Game Feel](GAME_DESIGN.md#game-feel). Updated server arena, relay and backup, game Arena, Formation, FormationHold, GameEngine, GunSight, PilotKit, ProfileBackup, RemoteMotion and SettledWrecks, network protocol/client, fighter wreckage, MissionEntities, HUD, map, profiles, CSS, world water order and cockpit preparation. Tests and npm scripts updated.
+- 626 automated tests, production build and diff check passed. Two local browsers completed a scored respawn. At 150 ms simulated RTT the moving lead shifted 22.4 px while the marker shifted less than 1 px. The stationary control stayed fixed. Lost contacts cleared by 850 ms and returned on the next snapshot. Loaded public v42 and completed a disconnected 15-bot launch and resume. File restore and local-only account revisions passed in Edge. Phone emulation exercised team voice controls and 16-player rematch. Longer local bailout and duel scenarios timed out and are being rechecked.
+
 ### Codex · Fly v41 · `d6da429` · Aircraft and weapons
 
 - See [Game Feel](GAME_DESIGN.md#game-feel). Updated server arena, weapons, backup and contacts, game Arena, LocalArena, GameEngine, GunSight, GunTiming, PilotKit, PilotLog, Career, RemoteMotion, multiplayer client, lobby, HUD and respawn controls, CSS, Docker build and tests.
