@@ -215,6 +215,7 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
+  inspection?:boolean;
   fixedGuns?:boolean;
   breakwater?:import('./game/Breakwater').Breakwater['state'] & {
     order:string;

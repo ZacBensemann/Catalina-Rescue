@@ -1,3 +1,4 @@
+import {PanelGlance} from '../ui/PanelGlance';
 import {FormationHold} from './FormationHold';
 import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
@@ -60,6 +61,13 @@ import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
 export class GameEngine {
+  private readonly glance=new PanelGlance(document.getElementById('hud-root')!);
+  private inspecting=false;
+  private endInspection(){
+    this.glance.update(false);
+    if(this.inspecting)this.cameraRig.recentrePilot();
+    this.inspecting=false;
+  }
   private station?:CoastalRadar;
   private readonly mast=new THREE.Vector3(radarSite.x,radarSite.y+20,radarSite.z);
   private radarNoticeUntil=0;
@@ -496,6 +504,7 @@ export class GameEngine {
   };
 
   public startMission(config: MissionConfig, continuing?:DuelSeries): void {
+    this.endInspection();
     if(this.arena)this.saveFlight(0,true);
     if(!continuing && !(config.series && this.formation?.series && !this.logged && this.missionState!=='playing')){
       this.logSeconds=0;
@@ -735,6 +744,7 @@ export class GameEngine {
       this.arena.holdBail(0,false,'');
     }
     this.paused = p;
+    if(p)this.endInspection();
     this.announceFlight();
     if(p)this.touch?.reset();
     if (p) this.sound.stopContinuous();
@@ -758,6 +768,7 @@ export class GameEngine {
   }
 
   public toggleCameraMode(): void {
+    this.endInspection();
     if (this.landPlane) {
       const mode=this.cameraRig.getMode();
       this.cameraRig.setMode(mode==='chase'?'fpv':mode==='fpv'?'locked':'chase');
@@ -802,6 +813,7 @@ export class GameEngine {
         this.emitHud(this.weatherSystem.update(0,this.simTime));
       }
     }
+    if(!this.canResume() || this.waitingForLead() || this.crashReplay || this.breakup)this.endInspection();
     if (this.paused || this.waitingForLead()) return;
     if(series && multiplayer.isHost && !duel?.interruption && this.missionState!=='playing'){
       const ready=multiplayer.players.every(p=>p.ready && p.seat!=='none') &&
@@ -957,6 +969,7 @@ export class GameEngine {
       if(this.aircraft.hull>hull+.001)this.postFX.triggerDamageFlash(.6);
       this.aircraft.hull=hull;
       if(hull<=0){
+        this.endInspection();
         if(this.aircraft.root.visible){
           if(state.sunk){
             this.entities.spawnWaterSplash(this.flight.position,1.2);
@@ -1082,7 +1095,7 @@ export class GameEngine {
     const blips = this.buildCockpitRadarBlips();
     if(this.landPlane){
       this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
-        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension);
+        this.cameraRig.getMode()==='fpv',this.weatherSystem.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry);
     } else this.aircraft.syncFromFlight(
       this.flight.position,
       this.flight.quaternion,
@@ -1167,7 +1180,14 @@ export class GameEngine {
     }
 
     // 3. AAA 4-Station Camera Rig update BEFORE projecting gunner aim
+    const inspecting=this.glance.update(this.cameraRig.getMode()==='fpv' && this.canResume() &&
+      !this.crashReplay && !this.breakup && !this.arena?.state.winner );
+    // A local Catalina gun uses the camera ray. Restore that ray immediately on release.
+    if(this.inspecting && !inspecting)this.cameraRig.recentrePilot();
+    this.inspecting=inspecting;
     const freeLook = this.input.getFreeLook();
+    const twin=this.landPlane instanceof Mitchell;
+    const trainer=this.config.model==='cessna';
     const localGunner = localSeat(this.config.seats.gunner);
     const localAim = crewSeats?.gunner || this.tasman ? null : this.input.getGunnerInput(
       this.activeKeyboardRole==='gunner' && localGunner.control==='ai'
@@ -1188,8 +1208,8 @@ export class GameEngine {
       turbulence: weather.turbulence,
       aimX: localAim?.aimX ?? this.lastAimX,
       aimY: localAim?.aimY ?? this.lastAimY,
-      freeLookX: freeLook.x,
-      freeLookY: freeLook.y,
+      freeLookX: inspecting ? (!this.landPlane ? .124 : twin ? .146 : trainer ? .118 : 0) : freeLook.x,
+      freeLookY: inspecting ? (!this.landPlane ? -.501 : twin ? -.34 : trainer ? -.36 : -.418) : freeLook.y,
       winchTarget: winchState.active ? winchState.basketPos : null,
       winchExtension: winchState.cableExtension01,
     });
@@ -1223,8 +1243,8 @@ export class GameEngine {
       this.lastAimX=this.lastAimY=0;
       fireDir=this.flight.getForwardVector();
       const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
-      this.reticleNormX=sight.x;
-      this.reticleNormY=sight.y;
+      this.reticleNormX=sight.inFront?sight.x:-1;
+      this.reticleNormY=sight.inFront?sight.y:-1;
       wantsFire=!!forwardFire || this.input.pilotFireKey() || (!!humanGunner?.fire && !remoteRay?.blocked && !(this.crewCamera.bomber && crewSeats?.gunner));
       if(this.landPlane instanceof Mitchell && this.formation){
         const turret=this.formation.turret;
@@ -1254,15 +1274,15 @@ export class GameEngine {
       this.lastAimX=this.lastAimY=0;
       fireDir=this.flight.getForwardVector();
       const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
-      this.reticleNormX=sight.x;
-      this.reticleNormY=sight.y;
+      this.reticleNormX=sight.inFront?sight.x:-1;
+      this.reticleNormY=sight.inFront?sight.y:-1;
       wantsFire=!!forwardFire || this.input.pilotFireKey();
     } else if (humanGunner) {
       this.lastAimX = humanGunner.aimX;
       this.lastAimY = humanGunner.aimY;
       this.reticleNormX = THREE.MathUtils.clamp((humanGunner.aimX + 1) * 0.5, 0.05, 0.95);
       this.reticleNormY = THREE.MathUtils.clamp((1 - humanGunner.aimY) * 0.5, 0.05, 0.95);
-      wantsFire = humanGunner.fire && !remoteRay?.blocked;
+      wantsFire = humanGunner.fire && !remoteRay?.blocked && (!inspecting || !!remoteRay);
       if(remoteRay){
         fireDir=remoteRay.direction;
         const sight=this.projectToScreen(remoteRay.origin.clone().addScaledVector(fireDir,250));
@@ -1781,6 +1801,7 @@ export class GameEngine {
         missionTime: this.simTime,
         pacificMap:this.config.pacificMap,
         armed:gunsEnabled(this.config),
+        inspection:this.inspecting,
         fixedGuns:!!this.landPlane && !this.crewCamera.bomber,
         mitchell:this.crewCamera.bomber,
         rescueRun: this.config.rescueRun,

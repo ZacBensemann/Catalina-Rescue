@@ -128,6 +128,8 @@ export class CameraRig {
 
   // ---------------------------------------------------------------- public API
 
+  public recentrePilot(){this.fpvNeedsSnap=true;}
+
   public getMode(): ExtendedCameraMode {
     return this.mode;
   }

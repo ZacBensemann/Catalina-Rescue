@@ -1,0 +1,51 @@
+#pilot-account {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-top: 1px solid #375263;
+  overflow-wrap: anywhere;
+}
+#pilot-account fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+#pilot-account[open] { padding-bottom: 8px; }
+#pilot-account #account-user {
+  display: inline-block;
+  max-width: 100%;
+  font: 600 13px/1.4 'Segoe UI', system-ui, sans-serif;
+  color: #b5deef;
+}
+#account-user:not(:empty)::before { content: ' · '; }
+#pilot-account p {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #b5deef;
+}
+#pilot-account .account-fields,
+#pilot-account .account-actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#pilot-account .account-fields label { flex: 1 1 180px; min-width: 0; margin: 0; }
+#pilot-account .account-fields input {
+  display: block;
+  margin-top: 4px;
+  user-select: text;
+  caret-color: #f4c971;
+}
+#pilot-account .account-actions button { flex: 1 1 auto; }
+#pilot-account :is(#account-login,#account-save):enabled {
+  background: #f4c971;
+  color: #071a27;
+  border-color: #f9d693;
+}
+#pilot-account :is(#account-login,#account-save):enabled:hover { background: #ffdf9a; }
+#pilot-account :is(#account-help,#account-question,#account-lock) { color: #ffda91; }
+#pilot-account #account-confirm:enabled { color: #ffd1bd; border-color: #f29f7b; }
+#pilot-account #account-slot { color: #fff5dc; font-weight: 700; }
+#pilot-account #account-status { margin-bottom: 0; color: #9de8c2; }
+#pilot-account #account-status[data-error] { color: #ffb49e; }

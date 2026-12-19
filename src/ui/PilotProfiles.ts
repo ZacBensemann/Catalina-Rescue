@@ -106,6 +106,11 @@ export function mountProfiles(host:HTMLElement, refresh:()=>void, locked:boolean
     return;
   }
 
+  if(document.querySelector('meta[name="local-pilot-accounts"]')){
+    void import('./PilotAccount').then(({mountAccount})=>{
+      if(host.isConnected && !isLocked())mountAccount(host,refresh,isLocked);
+    });
+  }
   function report(text:string,error=false){
     status.textContent=text;
     status.toggleAttribute('data-error',error);

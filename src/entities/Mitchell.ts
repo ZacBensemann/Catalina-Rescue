@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type {Livery} from '../game/Livery';
+import type {FlightTelemetry} from '../types';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FlightPanel} from './FlightPanel.ts';
 
@@ -72,8 +73,8 @@ export class Mitchell {
   private readonly instruments?:FlightPanel;
   private readonly throttles=new T.Group();
   private readonly wheels:T.Group[]=[];
-  private previous?:T.Quaternion;
-  private readonly delta=new T.Quaternion();
+  private readonly columns=new T.Group();
+  private readonly pedals:T.Group[]=[];
   private readonly paint=new T.MeshStandardMaterial({vertexColors:true,metalness:.23,roughness:.53});
   private readonly lamp=new T.MeshBasicMaterial({color:0xbbb8aa});
   private panelTime=1;
@@ -191,7 +192,8 @@ export class Mitchell {
   }
 
   private buildCabin(texture:T.Texture){
-    const fixed=new Parts(), handles=new Parts(), cabin=this.cockpitGroup;
+    const fixed=new Parts(), handles=new Parts(), shafts=new Parts(), cabin=this.cockpitGroup;
+    this.columns.position.set(0,.543,-3.756);
     // Keep the interior on existing world lights, with a little warm fill
     // inside the closed cabin. Static metalwork shares one vertex-colour draw.
     const trim=new T.MeshStandardMaterial({vertexColors:true,metalness:.26,roughness:.62,emissive:0x120f09});
@@ -234,17 +236,35 @@ export class Mitchell {
         const z=-4.17+i*.153;
         fixed.rod([s*.837,1.046,z],[s*.837,1.051,z],.009,alloy,6);
       }
-      for(let i=0;i<4;i++){
-        const x=s*(.31+i*.126);
+      for(let i=0;i<2;i++){
+        const x=s*(.562+i*.126);
         fixed.box([x,.583,-4.155],[.113,.104,.116],steel);
         fixed.rod([x,.588,-4.096],[x,.588,-4.069],.035,black,12);
         fixed.box([x,.602,-4.064],[.005,.026,.009],cream);
       }
-      // A linked pair of bomber yokes and their articulated columns.
+      // Both pilot stations share each rudder linkage, with opposed travel.
+      const linkage=new T.Group(), tread=new Parts();
+      linkage.position.set(0,.547,-4.025);
+      for(const seat of [-1,1]){
+        const x=seat*.386+s*.105;
+        fixed.rod([x-.048,.553,-4.025],[x+.048,.553,-4.025],.014,steel);
+        tread.rod([x,0,0],[x,.057,-.015],.013,alloy);
+        tread.box([x,.058,-.012],[.093,.071,.014],steel);
+        tread.box([x,.058,-.003],[.082,.062,.007],black);
+        for(let i=-2;i<=2;i++)tread.box([x,.058+i*.012,.001],[.075,.003,.003],alloy);
+      }
+      tread.flush(linkage,trim);
+      cabin.add(linkage);
+      this.pedals.push(linkage);
+      // The linked columns pivot at the floor and the wheels turn on the hubs.
       const wheel=new T.Group(), rim=new Parts();
-      wheel.position.set(.386*s,.771,-3.703);
-      fixed.rod([wheel.position.x,.53,-3.885],[wheel.position.x,.77,-3.747],.038,black);
-      fixed.rod([wheel.position.x,.749,-3.765],[wheel.position.x,.774,-3.704],.041,steel);
+      const x=.386*s;
+      wheel.position.set(x,.216,.059);
+      wheel.scale.setScalar(.82);
+      shafts.rod([x,0,0],[x,.216,.013],.031,black,12);
+      shafts.rod([x,.14,.008],[x,.168,.01],.034,steel,12);
+      shafts.rod([x,.216,0],[x,.216,.055],.039,steel,12);
+      shafts.box([x,.255,.017],[.008,.004,.02],cream);
       rim.rod([0,0,-.04],[0,0,.025],.056,black,16);
       rim.rod([0,0,.025],[0,0,.028],.034,alloy,16);
       rim.rod([0,0,.028],[0,0,.032],.018,steel,6);
@@ -260,9 +280,11 @@ export class Mitchell {
         rim.box([t*.173,.149,.027],[.02,.01,.019],t===s?red:steel);
       }
       rim.flush(wheel,trim);
-      cabin.add(wheel);
+      this.columns.add(wheel);
       this.wheels.push(wheel);
     }
+    shafts.flush(this.columns,trim);
+    cabin.add(this.columns);
     // Both throttles follow the common power channel. Blue prop and red
     // mixture knobs flank them, distinct from the black throttle grips.
     fixed.box([0,.629,-3.769],[.315,.222,.571],black);
@@ -305,7 +327,8 @@ export class Mitchell {
   }
 
   sync(position:T.Vector3, quaternion:T.Quaternion, dt:number, power:number, running:boolean,
-       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number){
+       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
+       controls?:Pick<FlightTelemetry,'elevatorDeflection'|'aileronDeflection'|'rudderDeflection'>){
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilots.visible=!cockpit;
@@ -320,22 +343,25 @@ export class Mitchell {
       if(running)prop.rotation.z+=dt*(21+power*30);
     }
     if(!this.instruments)return;
-    this.previous??=quaternion.clone();
     const entering=cockpit && !this.cockpitGroup.visible;
     this.cockpitGroup.visible=cockpit;
     this.panelTime+=dt;
     if(cockpit){
       this.throttles.rotation.x=.64-power*1.28;
-      // Estimate visual wheel travel from body roll rate for both linked yokes.
-      this.delta.copy(this.previous).invert().multiply(quaternion);
-      const roll=T.MathUtils.clamp(this.delta.z*Math.sign(this.delta.w)*1.5/Math.max(.001,dt),-.78,.78);
-      for(const wheel of this.wheels)wheel.rotation.z=entering?roll:T.MathUtils.damp(wheel.rotation.z,roll,10,dt);
+      // Surface travel already includes pilot input smoothing. A gust alone
+      // should not move the yoke, and the first cockpit frame must be current.
+      const pitch=(controls?.elevatorDeflection??0)*.18;
+      const roll=-(controls?.aileronDeflection??0)*.84;
+      const rudder=(controls?.rudderDeflection??0)*.42;
+      this.columns.rotation.x=pitch;
+      for(const wheel of this.wheels)wheel.rotation.set(-pitch,0,roll);
+      this.pedals[0].rotation.x=rudder;
+      this.pedals[1].rotation.x=-rudder;
       if(entering || this.panelTime>=.07){
         this.panelTime=0;
         this.instruments.update(quaternion,power,speed,altitude,night,running,gearExtension);
       }
     }
-    this.previous.copy(quaternion);
   }
 
   dispose(){

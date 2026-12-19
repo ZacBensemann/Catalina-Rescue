@@ -73,6 +73,7 @@ export class CatalinaAircraft {
   private fpvYokeWheel!: THREE.Group;
   private fpvThrottleLevers: THREE.Group[] = [];
   private fpvPropLevers: THREE.Group[] = [];
+  private fpvFlapLever!: THREE.Group;
   private cockpitInstruments = new CockpitInstrumentsCanvas();
   private instrumentUpdateTimer = 0;
 
@@ -963,13 +964,17 @@ export class CatalinaAircraft {
 
     // 5. Animated WWII Open-Top / U-Shaped Pilot Control Yoke (Lower-Left, like Image 3!)
     this.fpvYokeColumn = new THREE.Group();
-    this.fpvYokeColumn.position.set(-0.44, 1.325, -4.86);
+    // Hinge the column at the deck. Keep the grips to port of the panel
+    // so even the forward stop leaves the turn and heading scales readable.
+    this.fpvYokeColumn.position.set(-0.81, 0.65, -4.86);
 
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.48, 10), dashMat);
-    col.position.y = -0.24;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.60, 10), dashMat);
+    col.position.y = 0.30;
     this.fpvYokeColumn.add(col);
 
     this.fpvYokeWheel = new THREE.Group();
+    this.fpvYokeWheel.position.y = 0.60;
+    this.fpvYokeWheel.scale.setScalar(.80);
     // Twin posts, diagonal braces, ribbed leather grips and machined hub.
     const spokeGeo = new THREE.CylinderGeometry(0.013,0.018,0.174,12);
     const cuffGeo = new THREE.TorusGeometry(0.022,0.0023,5,16);
@@ -1008,18 +1013,18 @@ export class CatalinaAircraft {
 
     // 6. Center-Console Multi-Lever Metal Throttle / Prop / Mixture Quadrant (clear of the radar CRT!)
     const quadrantGroup = new THREE.Group();
-    quadrantGroup.position.set(0.05, 1.03, -4.84);
+    quadrantGroup.position.set(0.015, 0.94, -4.84);
 
-    const qBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.28), dashMat);
+    const qBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.28), dashMat);
+    qBase.position.set(.03,-.10,0);
     quadrantGroup.add(qBase);
 
     // Serrated metallic quadrant arc side plates
-    for (const sx of [-0.12, -0.04, 0.04, 0.12]) {
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.014, 16, 1, false, 0, Math.PI), steelMat);
-      plate.rotation.z = Math.PI / 2;
-      plate.position.set(sx, 0.09, 0);
-      quadrantGroup.add(plate);
-    }
+    const plates = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(.11,.11,.01,16,1,false,0,Math.PI),steelMat,5);
+    const mount = new THREE.Matrix4().makeRotationZ(Math.PI/2);
+    [-.127,-.031,.055,.137,.186].forEach((x,i)=>plates.setMatrixAt(i,mount.setPosition(x,.09,0)));
+    quadrantGroup.add(plates);
 
     const knobConfigs: Array<{ x: number; color: number; isThrottle: boolean; isProp: boolean }> = [
       { x: -0.095, color: 0x1b1f22, isThrottle: true, isProp: false },
@@ -1049,6 +1054,17 @@ export class CatalinaAircraft {
       else leverPivot.rotation.x = -0.35; // mixture rich forward
     }
 
+    // A flattened amber paddle distinguishes flap travel from the paired
+    // round engine controls. Drive it from actual extension, including transit.
+    this.fpvFlapLever = new THREE.Group();
+    this.fpvFlapLever.position.set(.162,.09,0);
+    const flapArm = new THREE.Mesh(new THREE.BoxGeometry(.009,.22,.012),steelMat);
+    flapArm.position.y=.11;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(.047,.028,.058),
+      new THREE.MeshStandardMaterial({color:0xffb52d,emissive:0x502200,roughness:.5}));
+    paddle.position.y=.22;
+    this.fpvFlapLever.add(flapArm,paddle);
+    quadrantGroup.add(this.fpvFlapLever);
     this.cockpitGroup.add(quadrantGroup);
   }
 
@@ -1157,7 +1173,8 @@ export class CatalinaAircraft {
 
     // 3. Animate FPV cockpit yoke & multi-lever throttle/prop quadrant
     this.fpvYokeWheel.rotation.z = -THREE.MathUtils.clamp(telemetry.aileronDeflection, -1, 1) * 0.78;
-    this.fpvYokeColumn.position.z = -4.86 + THREE.MathUtils.clamp(telemetry.elevatorDeflection, -1, 1) * 0.11;
+    this.fpvYokeColumn.rotation.x = THREE.MathUtils.clamp(telemetry.elevatorDeflection, -1, 1) * .16;
+    this.fpvFlapLever.rotation.x = -.36 + THREE.MathUtils.clamp(telemetry.flaps,0,1) * .64;
 
     const thrAngle = 0.52 - throttle * 1.05; // forward = high throttle
     for (const lever of this.fpvThrottleLevers) {

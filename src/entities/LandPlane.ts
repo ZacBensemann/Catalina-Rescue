@@ -255,6 +255,7 @@ export class LandPlane {
   private tailPivot?:THREE.Group;
   private readonly gear = new THREE.Group();
   private readonly yoke = new THREE.Group();
+  private readonly pedals:THREE.Group[]=[];
   private readonly rudder = new THREE.Group();
   private readonly controls: THREE.Group[] = [];
   private readonly dash?:FlightPanel;
@@ -665,11 +666,13 @@ export class LandPlane {
     this.part(new THREE.PlaneGeometry(width,height),
       new THREE.MeshBasicMaterial({map:this.dash.texture,toneMapped:false}),[0,dashY,dashZ],pit);
     this.buildPanelTrim(width,height,dashY,dashZ);
-    const yokeY=dashY-(c?.128:.147);
+    const yokeY=c?.472:.594;
     this.yoke.position.set(this.eye.x,yokeY,dashZ+.23);
     pit.add(this.yoke);
-    this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.23],.019,this.trim,pit);
     if(c) {
+      // Sliding column. Its forward end stays inside the instrument panel.
+      this.rod([0,0,-.28],[0,0,0],.016,this.alloy,this.yoke);
+      this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.063],.022,this.trim,pit);
       this.rod([-.125,0,0],[.125,0,0],.014,this.alloy,this.yoke);
       for(const side of [-1,1]) this.rod([side*.121,-.025,0],[side*.135,.092,0],.018,this.rubber,this.yoke);
     } else {
@@ -682,9 +685,26 @@ export class LandPlane {
           this.rod([0,i*.014,-.007],[0,i*.014+.005,-.007],.027,this.trim,this.yoke);
       }
       this.box([.042,.022,.039],[0,.077,-.014],finish(0xb5311e),this.yoke);
-      this.rod([0,0,0],[0,-.25,0],.018,this.trim,this.yoke);
+      this.rod([0,0,0],[0,-.104,0],.018,this.trim,this.yoke);
     }
     this.part(new THREE.SphereGeometry(.027,10,8),this.alloy,[0,0,.01],this.yoke);
+    if(!c){
+      // Pivot at the floor bearing rather than twisting the grip in place.
+      for(const part of this.yoke.children)part.position.y+=.104;
+      this.yoke.position.y-=.104;
+      this.part(new THREE.CylinderGeometry(.032,.055,.032,12),this.rubber,
+        [this.eye.x,this.yoke.position.y,dashZ+.23],pit);
+    }
+    for(const side of [-1,1]){
+      const pedal=new THREE.Group();
+      pedal.position.set(this.eye.x+side*.118,c?.425:.485,dashZ+.125);
+      pit.add(pedal);
+      this.pedals.push(pedal);
+      this.box([.078,.057,.011],[0,.041,0],this.trim,pedal);
+      for(let j=0;j<4;j++)this.box([.074,.004,.006],[0,.019+j*.014,.008],this.trim,pedal);
+      this.rod([0,-.008,0],[0,.02,0],.01,this.trim,pedal);
+      this.batch(pedal);
+    }
   }
 
   private buildProp(paint:THREE.Material) {
@@ -813,13 +833,27 @@ export class LandPlane {
   }
 
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
-       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number):void {
+       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
+       input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number}):void {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilot.visible=!cockpit;
     const entering=cockpit && !this.cockpitGroup.visible;
     this.cockpitGroup.visible=cockpit;
     if(cockpit){
+      // Flight dynamics already smooths control travel. Read actual deflection
+      // so the stick moves during a ground check and centres during a steady bank.
+      if(input && this.dash){
+        const {aileronDeflection:roll,elevatorDeflection:pitch,rudderDeflection:yaw}=input;
+        if(this.cessna){
+          this.yoke.rotation.z=-roll*.38;
+          this.yoke.position.z=-.69+pitch*.042;
+        }else{
+          this.yoke.rotation.set(pitch*.27,0,-roll*.42);
+        }
+        this.pedals[0].rotation.x=.16+yaw*.42;
+        this.pedals[1].rotation.x=.16-yaw*.42;
+      }
       if(this.cessna)this.throttle.position.z=-power*.06;
       else{
         this.throttle.rotation.x=.52-power*1.04;
@@ -849,8 +883,10 @@ export class LandPlane {
       const roll=THREE.MathUtils.clamp(delta.z*scale,-1,1);
       const yaw=THREE.MathUtils.clamp(delta.y*scale,-1,1);
       const alpha=1-Math.exp(-10*dt);
-      this.yoke.rotation.z += (roll*.78-this.yoke.rotation.z)*alpha;
-      this.yoke.rotation.x += (THREE.MathUtils.clamp(delta.x*scale,-1,1)*.28-this.yoke.rotation.x)*alpha;
+      if(!input && cockpit){
+        this.yoke.rotation.z += (roll*.38-this.yoke.rotation.z)*alpha;
+        this.yoke.rotation.x += (THREE.MathUtils.clamp(delta.x*scale,-1,1)*.28-this.yoke.rotation.x)*alpha;
+      }
       this.rudder.rotation.y += (yaw*.48-this.rudder.rotation.y)*alpha;
       this.controls[0].rotation.x += (-roll*.37-this.controls[0].rotation.x)*alpha;
       this.controls[1].rotation.x = -this.controls[0].rotation.x;

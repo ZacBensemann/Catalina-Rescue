@@ -754,8 +754,8 @@ export class HudUI {
     }
 
     // Reticle position
-    this.reticleEl.hidden=!snap.armed;
-    const sight = snap.armed && !snap.rescueRun && snap.missionState==='playing' &&
+    this.reticleEl.hidden=!snap.armed || !!snap.inspection || snap.reticleX<0 || snap.reticleX>1 || snap.reticleY<0 || snap.reticleY>1;
+    const sight = !this.reticleEl.hidden && !snap.rescueRun && snap.missionState==='playing' &&
       !snap.arena?.seconds && !snap.arena?.winner && snap.cameraMode!=='winch_cam';
     this.reticleEl.classList.toggle('combat-sight',sight);
     this.reticleEl.classList.toggle('is-firing',sight && !!snap.gunFiring);

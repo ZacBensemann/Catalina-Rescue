@@ -4,3 +4,4 @@ screenshots/
 .DS_Store
 *.local
 __pycache__/
+.mayday-test.sqlite*

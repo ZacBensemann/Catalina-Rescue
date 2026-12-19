@@ -138,7 +138,9 @@ export class FlightPanel {
     c.beginPath();
     c.arc(0,0,48,0,2*Math.PI);
     c.clip();
-    c.rotate(-roll);
+    // Aircraft roll is about local +Z. A right bank has negative roll,
+    // so the horizon must rise to the right on the Y-down canvas.
+    c.rotate(roll);
     c.translate(0,Math.max(-46,Math.min(46,pitch*66)));
     c.fillStyle=this.night?'#254456':'#427996';
     c.fillRect(-50,-105,100,105);

@@ -1,0 +1,31 @@
+#btn-panel-glance {
+  position: absolute;
+  right: max(18px,env(safe-area-inset-right));
+  bottom: max(18px,env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #f9ce868c;
+  border-radius: 7px;
+  background: #071b2ad9;
+  color: #ffe2ab;
+  font: 700 12px/1.1 'Segoe UI',system-ui,sans-serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#btn-panel-glance[hidden] { display: none; }
+#btn-panel-glance[aria-keyshortcuts]::after { content: ' · End'; }
+#btn-panel-glance:focus-visible { outline: 2px solid #fff5d8; outline-offset: 2px; }
+#btn-panel-glance[aria-pressed=true] { color: #071b2a; background: #ffca78; }
+html.touch-flight #btn-panel-glance {
+  right: auto;
+  left: calc(max(14px,env(safe-area-inset-left)) + 119px);
+  bottom: max(16px,env(safe-area-inset-bottom));
+  width: 48px;
+  padding: 0;
+  letter-spacing: 0;
+}
+html.touch-flight #btn-panel-glance::after { content: none; }
