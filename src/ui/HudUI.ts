@@ -21,6 +21,13 @@ function bearingToPointDeg(fromX: number, fromZ: number, toX: number, toZ: numbe
   return ((rad * 180) / Math.PI + 360) % 360;
 }
 
+function fireGuide(fire: {mask:number, age:number, idle:number}) {
+  const side = fire.mask===3 ? 'BOTH' : fire.mask===1 ? 'LEFT' : 'RIGHT';
+  const hazard = fire.age>=12 ? 'WING FIRE!' : 'ENGINE FIRE';
+  const action = fire.idle>0 ? 'HOLD IDLE' : 'THROTTLE ≤10%';
+  return `${side} ${hazard} / ${action} · ${Math.max(1,Math.ceil(3-fire.idle))}S`;
+}
+
 function controlGuide(snap: HudSnapshot) {
   const zone = snap.arena?.zone;
   if (!zone) return '';
@@ -521,6 +528,7 @@ export class HudUI {
       q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
+        : a.fire?.mask ? fireGuide(a.fire)
         : a.engineWarning ? a.engineWarning+(snap.altitudeMeters<80?'  /  WATER REPAIR':
           a.engineWarning==='BOTH ENGINES OUT'?'  /  GLIDE TO WATER':
           a.engineWarning.endsWith('OUT')?'  /  '+(a.engineWarning.startsWith('LEFT')?'RIGHT':'LEFT')+' RUDDER':'')

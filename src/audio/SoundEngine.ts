@@ -43,6 +43,7 @@ export class SoundEngine {
   private winchGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
+  private fire?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; next: number };
   private muted = false;
   private initialized = false;
 
@@ -419,7 +420,44 @@ export class SoundEngine {
     }
   }
 
+  public setEngineFire(active: boolean): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    if (!active) {
+      if (this.fire) {
+        const { source, gain } = this.fire;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0, now, .025);
+        source.stop(now + .15);
+        this.fire = undefined;
+      }
+      return;
+    }
+    if (!this.fire) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.noiseBuffer;
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 290;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(filter).connect(gain).connect(this.masterGain);
+      source.start();
+      this.fire = { source, filter, gain, next: now };
+    }
+    const fire = this.fire;
+    if (now < fire.next) return;
+    // Open the low-pass briefly for irregular pops above the steady rumble.
+    fire.filter.frequency.setTargetAtTime(1300 + Math.random() * 2300, now, .002);
+    fire.filter.frequency.setTargetAtTime(290, now + .008, .009);
+    fire.gain.gain.setTargetAtTime(.17 + Math.random() * .12, now, .004);
+    fire.gain.gain.setTargetAtTime(.15, now + .01, .024);
+    fire.next = now + .06 + Math.random() * .17;
+  }
+
   public stopContinuous(): void {
+    this.setEngineFire(false);
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
     this.propGain?.gain.setTargetAtTime(0, now, 0.08);

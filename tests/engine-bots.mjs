@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {flyBot} from '../server/bots.mjs';
 
-function approach(engines,seconds=5){
-  const bot={id:'pilot',slot:0,life:1,hp:100,engines};
+function approach(engines,seconds=5,throttle){
+  const bot={id:'pilot',slot:0,life:1,hp:100,engines,throttle};
   const target={id:'target',hp:100,pose:[0,550,-4000,0,0,0,1,0,0,0]};
   const rows=new Map([[bot.id,bot],[target.id,target]]);
   for(let t=50;t<=1000*seconds;t+=50){
@@ -21,6 +21,12 @@ test('Undamaged engines preserve patrol flight, individual failures pull toward 
   assert.ok(left.flight.speed<approach([50,0]).flight.speed);
   assert.ok(right.flight.speed<normal.flight.speed);
   assert.equal(left.pose[1],550);
+});
+
+test('A pilot idling for suppression loses airspeed and asymmetric yaw',()=>{
+  const idle=approach([100,0],3,0);
+  assert.ok(idle.flight.speed<approach([100,0],3,1).flight.speed);
+  assert.deepEqual(idle.pose,approach([100,100],3).pose);
 });
 
 test('A powerless bot glides below its terrain recovery floor and reaches the water',()=>{

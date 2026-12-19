@@ -1,4 +1,4 @@
-"""Check simulated Catalina engine loss and recovery on hosted.py's local relay."""
+"""Check simulated Catalina fire, suppression and recovery on the local relay."""
 import json
 import os
 import re
@@ -11,6 +11,7 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
 
 expect.set_options(timeout=30000)
 damaged = True
+fire = dict(mask=1, age=5, idle=0)
 
 
 def local_relay(socket):
@@ -22,6 +23,10 @@ def local_relay(socket):
             if packet.get('kind') == 'arenaState':
                 # Only the host is human. Leave all outbound messages unchanged.
                 pilot = next(row for row in packet['data']['rows'] if not row.get('bot'))
+                if fire:
+                    pilot['fire'] = fire
+                else:
+                    pilot.pop('fire', None)
                 if damaged:
                     pilot.update(engines=[100, 0], hp=72)
                 else:
@@ -50,11 +55,20 @@ with sync_playwright() as driver:
         page.click('#btn-run')
         expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
         guide = page.locator('#run-guide')
+        expect(guide).to_have_text('LEFT ENGINE FIRE / THROTTLE ≤10% · 3S')
+        expect(guide).to_be_visible()
+        page.wait_for_timeout(1200)
+        page.screenshot(path='screenshots/engine-fire.jpg')
+        fire.update(age=12)
+        expect(guide).to_have_text('LEFT WING FIRE! / THROTTLE ≤10% · 3S')
+        fire.update(age=13.5, idle=1.5)
+        expect(guide).to_contain_text('HOLD IDLE · 2S')
+        fire = None
         expect(guide).to_contain_text('LEFT ENGINE OUT')
         expect(guide).to_be_visible()
         damaged = False
         expect(guide).not_to_contain_text('LEFT ENGINE OUT')
         assert not errors, errors
-        print('Local engine failure and recovery HUD passed')
+        print('Local engine fire, spread, suppression and recovery HUD passed')
     finally:
         browser.close()

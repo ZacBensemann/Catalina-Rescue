@@ -1460,6 +1460,7 @@ export class GameEngine {
     // 7. Audio & Cinematic PostFX updates
     const wetness = Math.max(weather.rainIntensity, this.flight.telemetry.isOnWater ? 0.55 : 0);
     this.postFX.updateEffects(dt, this.flight.telemetry.gForce, wetness, this.simTime);
+    this.sound.setEngineFire(!!this.arena?.own?.fire);
     this.sound.updateContinuous(
       this.flight.throttle,
       this.flight.telemetry.isOnWater,

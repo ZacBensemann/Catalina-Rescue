@@ -124,7 +124,9 @@ export function flyBot(bot,rows,dt,now,zone){
   // Experienced pilots unload sooner in steep pursuits. Wait for a useful
   // speed margin before pitching up again, even if the target changes.
   const left=bot.engines?.[0]??0,right=bot.engines?.[1]??0;
-  const loss=(left+right)/200;
+  // During fire suppression, idle the remaining engine and coast into a glide.
+  const throttle=bot.throttle??1;
+  const loss=1-throttle*(1-(left+right)/200);
   if(s.speed>=72-20*loss)s.recovering=false;
   else if(s.speed<=57-14*loss || (target && climb>.23 && s.speed<=k.reserve-20*loss))s.recovering=true;
   // Equal-speed opponents can get stuck circling together. Extend on a
@@ -171,7 +173,7 @@ export function flyBot(bot,rows,dt,now,zone){
   const rollStep=dt*1.8*authority;
   s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-rollStep,rollStep);
   // Residual yaw towards the weak side after rudder compensation.
-  s.yaw+=(9.81*Math.tan(s.roll)/s.speed+(left-right)*.00045)*dt;
+  s.yaw+=(9.81*Math.tan(s.roll)/s.speed+(left-right)*.00045*throttle)*dt;
   // A single engine can still sustain a shallow climb. With neither
   // running, trade altitude for a steady glide even below the safety floor.
   if(loss)climb=Math.min(climb,.33-.44*loss);

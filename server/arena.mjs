@@ -3,6 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
+import {ignite,advanceFire} from './fire.mjs';
 const capacity=16;
 const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
 const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
@@ -79,6 +80,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       if(!resting)r.repairStart=undefined;
       else if(r.repairStart===undefined || now-r.at>500)r.repairStart=now;
     }
+    r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
     r.pose=data.pose;r.at=now;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
@@ -106,7 +108,7 @@ function updateRepair(r,now){
   }
   if(r.at-r.repairStart<8000)return;
   r.hp=100;
-  r.hits=r.lastHitBy=r.surfaces=r.engines=r.repairStart=undefined;
+  r.hits=r.lastHitBy=r.surfaces=r.engines=r.fire=r.repairStart=undefined;
   r.repairedUntil=now+2000;
 }
 
@@ -158,7 +160,7 @@ function down(a,r,killer,now){
       if(a.killLimit && a.teams[killer.team]>=a.killLimit)a.winner=killer.team;
     }
   }
-  r.hits=r.lastHitBy=undefined;
+  r.hits=r.lastHitBy=r.fire=undefined;
   a.feed=r.bailed?r.name+' bailed out'+(killer?' · Kill for '+killer.name:'')
     :killer?killer.name+' downed '+r.name:r.name+' crashed';
   a.until=now+4500;
@@ -187,7 +189,7 @@ export function tickArena(room,now=Date.now()){
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
     const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
-      name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits};
+      name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
     if(a.winner || row.bailed)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
       bailed:row.bailed,shotDown:row.shotDown});
     a.returns.set(row.scoreId,record);
@@ -231,7 +233,7 @@ export function tickArena(room,now=Date.now()){
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
-    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,shotDown:r.shotDown,
+    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
@@ -293,7 +295,8 @@ function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
-      r.surfaces=r.engines=r.lastHitBy=r.bailed=undefined;
+      r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=undefined;
+      r.throttle=1;
     }
   }
   const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
@@ -301,6 +304,7 @@ function simulate(room,a,activeBots,now){
   for(let i=0;i<activeBots;i++){
     const bot=a.bots[i];
     if(!bot.hp)continue;
+    bot.throttle=bot.fire?.age>=5?0:1;
     const shot=flyBot(bot,a.rows,dt,now,a.zone);
     bot.at=now;
     if(bot.pose[1]<=2 && bot.engines?.[0]===100 && bot.engines[1]===100){
@@ -330,7 +334,11 @@ function simulate(room,a,activeBots,now){
         r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
       }else if(part>=4){
         r.engines??=[0,0];
-        r.engines[part-4]=Math.min(100,r.engines[part-4]+50);
+        const index=part-4;
+        if(r.engines[index]<100){
+          r.engines[index]+=50;
+          if(r.engines[index]===100)ignite(r,index);
+        }
       }
       interruptRepair(r);
       r.lastHitBy=shooter.scoreId??shooter.id;
@@ -345,6 +353,13 @@ function simulate(room,a,activeBots,now){
     b.x+=b.u*length;b.y+=b.v*length;b.z+=b.w*length;
     return true;
   });
+  // Finish projectile damage first so a direct kill cannot score again from fire.
+  for(const r of a.rows.values()){
+    if(a.winner)break;
+    if(!r.hp || !r.fire)continue;
+    if(advanceFire(r,dt,now))down(a,r,scorer(a,r.lastHitBy),now);
+    if(r.bot && !r.fire)r.throttle=1;
+  }
   if(a.zone){
     // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.
     const live=[];

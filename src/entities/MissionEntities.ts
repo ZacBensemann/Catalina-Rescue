@@ -921,6 +921,12 @@ export class MissionEntities {
     this.effects.push(effect);
   }
 
+  public spawnEngineFlame(pos:THREE.Vector3,vel:THREE.Vector3,spread:boolean):void {
+    const scale=(spread?4.8:3.3)*(0.85+Math.random()*.3);
+    this.spawnEffect({pos,vel,tex:this.glowCoreTex,colorHex:0xff6a19,startScale:scale,
+      endScale:scale*.6,life:.32,opacity:.98,additive:true,rotSpeed:2,drag:.6});
+  }
+
   public spawnFireFlash(pos: THREE.Vector3, colorHex: number, scale: number, life: number): void {
     this.spawnEffect({
       pos,

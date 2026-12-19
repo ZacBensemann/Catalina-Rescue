@@ -13,7 +13,7 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
@@ -28,6 +28,7 @@ export class Arena {
   damage=new SurfaceDamage();
   private smokeClock=0;
   private readonly source=new Vector3();
+  private readonly flameVelocity=new Vector3();
   private readonly drift=new Vector3(1,3,0);
 
   private trail(row:Row,pos:Vector3,q:Quaternion,entities:MissionEntities){
@@ -37,6 +38,19 @@ export class Arena {
         const damage=row.engines[i];
         if(!damage)continue;
         this.source.set(i?4.66:-4.66,3.02,-2.095).applyQuaternion(q).add(pos);
+        const fire=row.fire;
+        if(fire && (fire.mask & (1<<i))){
+          // Short-lived embers carry most of the aircraft's momentum.
+          const spread=fire.age>=12;
+          if(spread)this.source.set((i?1:-1)*(5+Math.random()*2.8),3.2,-1).applyQuaternion(q).add(pos);
+          if(row.pose)this.flameVelocity.fromArray(row.pose,7).multiplyScalar(.84);
+          else this.flameVelocity.set(0,0,0);
+          this.flameVelocity.y+=3;
+          entities.spawnEngineFlame(this.source,this.flameVelocity,spread);
+          const local=row.id===net.playerId;
+          entities.spawnSoftSmoke(this.source,0x211b19,local?3.2:1.8,spread?10:7,1.65,local?.55:.8,this.drift);
+          continue;
+        }
         const failed=damage>=100;
         entities.spawnSoftSmoke(this.source,failed?0x282422:0x716b62,1.1,failed?6:4,
           failed?1.5:.9,failed?.68:.4,this.drift);
@@ -160,7 +174,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -263,11 +277,11 @@ export class Arena {
       const section=this.damage.fracture || (own.slot%2?1:-1);
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
     }
-    if(!this.crashed && own.slot%4===slot)this.trail(own,f.position,f.quaternion,entities);
+    if(!this.crashed && (own.fire?slot>=0:own.slot%4===slot))this.trail(own,f.position,f.quaternion,entities);
     const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
       this.last=now;
-      this.send('arenaPose',{moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+      this.send('arenaPose',{throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
     }
     return {spawn,repaired,bailed:own.bailed,hp:this.crashed?0:own.hp};
   }
