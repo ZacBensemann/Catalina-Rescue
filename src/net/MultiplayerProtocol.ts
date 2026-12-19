@@ -39,6 +39,7 @@ export interface ShipPose {
   throttle: number; // 0..1
   hull: number;     // 0..1 hull ratio
   flaps: number;    // 0..1
+  gear?: number;    // fighter wheel extension, absent on legacy poses
 }
 
 export interface TurretState {
@@ -139,7 +140,7 @@ export interface RemoteInputMsg {
 
 /**
  * Packed world snapshot, host -> relay -> everyone.
- *  s: ship  [x,y,z, qx,qy,qz,qw, vx,vy,vz, throttle, hull, flaps]
+ *  s: ship  [x,y,z, qx,qy,qz,qw, vx,vy,vz, throttle, hull, flaps, gear?]
  *  u: turret [yaw, pitch, firing(0|1)]
  *  e: enemies [[id, kind(0=fighter,1=gunboat), x,y,z, yaw, hp], ...]
  *  o: objectives [[id, progress, completed(0|1)], ...]
@@ -316,12 +317,14 @@ export function unpackOpsInput(p: PackedOps | undefined): OpsInput {
 // --- poses ---
 
 export function packShipPose(s: ShipPose): number[] {
-  return [
+  const pose = [
     q(s.pos.x, 2), q(s.pos.y, 2), q(s.pos.z, 2),
     q(s.quat.x, 4), q(s.quat.y, 4), q(s.quat.z, 4), q(s.quat.w, 4),
     q(s.vel.x, 2), q(s.vel.y, 2), q(s.vel.z, 2),
     q(s.throttle, 3), q(s.hull, 3), q(s.flaps, 2),
   ];
+  if(s.gear!==undefined)pose.push(q(s.gear,2));
+  return pose;
 }
 
 export function unpackShipPose(a: unknown): ShipPose {
@@ -336,6 +339,7 @@ export function unpackShipPose(a: unknown): ShipPose {
     throttle: clamp(num(p[10]), 0, 1),
     hull: clamp(num(p[11], 1), 0, 1),
     flaps: clamp(num(p[12]), 0, 1),
+    gear: clamp(num(p[13]), 0, 1),
   };
 }
 

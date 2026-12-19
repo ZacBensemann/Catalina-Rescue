@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {packShipPose,unpackShipPose} from '../src/net/MultiplayerProtocol.ts';
+
+test('fighter gear extends the legacy pose without shifting flight fields',()=>{
+  const pose=unpackShipPose([]);
+  pose.flaps=.25;
+  const old=packShipPose({...pose,gear:undefined});
+  assert.equal(old.length,13);
+  assert.equal(unpackShipPose(old).gear,0);
+  const next=packShipPose({...pose,gear:.637});
+  assert.deepEqual(next.slice(0,13),old);
+  assert.equal(unpackShipPose(next).gear,.64);
+  assert.equal(unpackShipPose([...old,2]).gear,1);
+  assert.equal(unpackShipPose([...old,-1]).gear,0);
+});
 import {createRelayServer} from '../server/relay.mjs';
 
 import {arenaEvent,tickArena} from '../server/arena.mjs';

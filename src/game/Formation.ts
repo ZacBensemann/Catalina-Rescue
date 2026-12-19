@@ -146,7 +146,7 @@ export class Formation {
     };
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0){
     if(this.models.length===this.used){
       const model=this.fighter?new LandPlane(this.scene,this.fighter):new FormationPlane();
       this.scene.add(model.root);
@@ -156,7 +156,7 @@ export class Formation {
     model.root.visible=true;
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
-    if(model instanceof LandPlane)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,0);
+    if(model instanceof LandPlane)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,gear);
     else model.update(dt,power);
     this.allies.push({x:position.x,z:position.z,integrity});
   }
@@ -225,7 +225,7 @@ export class Formation {
         const hits=shared.extra.rivalHits;
         if(typeof hits==='number' && Number.isSafeInteger(hits) && hits>=0)this.duel.hits.rival=hits;
       }
-      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100);
+      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear);
       const poses=shared.extra?.escorts;
       const health=shared.extra?.escortHealth;
       if(Array.isArray(poses)) for(const [index,row] of poses.slice(0,3).entries()){
@@ -245,7 +245,7 @@ export class Formation {
       for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100);
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear);
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
           this.rivalPosition=this.models[this.used-1].root.position;
@@ -293,7 +293,7 @@ export class Formation {
   }
 
   private pose(f:FlightDynamics,hull:number){
-    return {pos:f.position,quat:f.quaternion,vel:f.velocity,throttle:f.throttle,flaps:f.flaps,hull};
+    return {pos:f.position,quat:f.quaternion,vel:f.velocity,throttle:f.throttle,flaps:f.flaps,hull,gear:this.fighter?f.gearExtension:undefined};
   }
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){

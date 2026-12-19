@@ -874,7 +874,7 @@ export class GameEngine {
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
-      environmentTime, weather.seaState, this.entities.enemies,this.config.model==='corsair'||this.config.model==='zero'?this.config.model:!!this.landPlane);
+      environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
       if(this.arena){this.arena.crash();return;}

@@ -28,6 +28,7 @@ export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 export const fighters = {
   spitfire: { label:'Spitfire', tip:'Balanced handling. Keep the target between your wing guns.', ports:[[2.34,-.04,-2.04]] },
   corsair: { label:'F4U Corsair', tip:'Fast and heavy. Make a diving pass, then climb away.', ports:[[2.72,-.42,-1.6],[2.97,-.42,-1.6],[3.22,-.42,-1.6]] },
+  mustang: { label:'P-51 Mustang', tip:'High-speed escort. Keep your speed through wide turns and climb after each pass.', ports:[[2.36,-.03,-1.57],[2.61,-.01,-1.53],[2.86,.01,-1.49]] },
   zero: { label:'A6M Zero', tip:'Tight turns at low speed. Roll response drops in a fast dive.', ports:[[.19,.75,-3.26],[2.48,-.035,-1.68]] },
 } as const;
 export type Fighter = keyof typeof fighters;

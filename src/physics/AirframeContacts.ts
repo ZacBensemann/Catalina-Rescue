@@ -60,6 +60,17 @@ export const zeroProbes = [
   new Vector3(0, 1.45, 4.8), new Vector3(-2, .15, 4.5), new Vector3(2, .15, 4.5),
 ];
 
+// Include the low radiator scoop below the Mustang's centreline.
+export const mustangProbes = [
+  ...Array.from({ length: 25 }, (_, i) => {
+    const x = (i - 12) * 5.65 / 12;
+    return new Vector3(x, -.23 + .085 * Math.abs(x), -.5);
+  }),
+  ...Array.from({ length: 12 }, (_, i) => new Vector3(0, -.44, -4.35 + i * 9.83 / 11)),
+  new Vector3(0, -.96, 1.2), new Vector3(0, 1.65, 4.9),
+  new Vector3(-2, .18, 4.6), new Vector3(2, .18, 4.6),
+];
+
 export function tenderHeight(x: number, z: number) {
   if (Math.abs(x) < 1 && Math.abs(z + 16) < 1) return 46.8;
   if (Math.abs(x) < 5.5 && Math.abs(z + 16) < 7) return 25.5;
@@ -103,7 +114,7 @@ export class AirframeContacts {
   }
 
   check(position: Vector3, orientation: Quaternion, world: Surface, time: number, sea: number,
-        traffic: readonly Traffic[],fighter:boolean|'corsair'|'zero'=false) {
+        traffic: readonly Traffic[],fighter:boolean|'corsair'|'zero'|'mustang'=false) {
     const travel = this.previous.distanceTo(position) + 14*this.orientation.angleTo(orientation);
     // The engine advances traffic after checking contacts. Predict its movement
     // during this same frame, accounting for closing speed in the sample spacing.
@@ -123,7 +134,7 @@ export class AirframeContacts {
     }
     this.nearby.length = count;
     const steps = Math.max(1, Math.ceil((travel + maxTravel) / 0.9));
-    const points = fighter === 'zero' ? zeroProbes : fighter === 'corsair' ? corsairProbes : fighter ? spitfireProbes : probes;
+    const points = fighter === 'mustang' ? mustangProbes : fighter === 'zero' ? zeroProbes : fighter === 'corsair' ? corsairProbes : fighter ? spitfireProbes : probes;
     for (let i = 0; i <= steps; i++) {
       const fraction = i / steps;
       const sampleTime = time - dt * (1 - fraction);
@@ -137,7 +148,7 @@ export class AirframeContacts {
         if (Math.abs(x) < 12 && (p.y < tenderHeight(x, z)
           || (Math.abs(x) < 1 && Math.abs(z-38) < 10.5 && Math.abs(p.y-16-(z-38)*0.4) < 1)
           || (Math.abs(p.y-46) < 1 && x*x + (z+16)**2 < 18.1))) return 'Tender collision';
-        if ((probe.y >= 2 || fighter==='corsair' || fighter==='zero') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
+        if ((probe.y >= 2 || typeof fighter==='string') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
           return 'Wing or tail submerged';
         }
         for (const { unit, inverse } of this.nearby) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero';
+type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang';
 type XYZ = [number, number, number];
 type Station = [z: number, width: number, height: number, centre: number];
 const tau = Math.PI * 2;
@@ -73,13 +73,36 @@ function gull(){
   });
 }
 
-function navy(c:CanvasRenderingContext2D,isWing:boolean){
+function mustangWing(){
+  return loft(49,24,(i,a)=>{
+    const t=i/48, x=5.65*t;
+    const u=(1+Math.sin(a))/2;
+    const chord=(2.61-1.45*t)*Math.sqrt(1-.999*Math.max(0,(t-.95)/.05)**2);
+    return [x,.085*x+chord*(.011+.061*Math.cos(a)),chord*(u-.5)-.09*t];
+  });
+}
+
+function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false){
   c.fillStyle='#183956';
   c.fillRect(0,0,1024,512);
   c.fillStyle='#476987';
   c.fillRect(0,isWing?128:0,1024,isWing?256:266);
   c.fillStyle='#a1b5be';
   c.fillRect(0,isWing?149:40,1024,isWing?214:186);
+  if(mustang){
+    for(let x=0;x<1024;x+=64){
+      c.fillStyle=['#d0d6da','#c0c9d1','#dbe0e3','#c8ced2'][x/64%4];
+      c.fillRect(x,0,64,512);
+    }
+    if(!isWing){
+      c.fillStyle='#363e30'; c.fillRect(0,330,376,107);
+      for(let i=0;i<4;i++)for(let j=0;j<16;j++){
+        c.fillStyle=(i+j)%2?'#edb729':'#171b22';c.fillRect(32*i,32*j,32,32);
+      }
+    }
+    c.fillStyle='#ac1f29'; c.fillRect(isWing?928:848,0,176,512);
+    c.fillStyle='#151a21'; c.fillRect(isWing?391:742,0,40,512);
+  }
   c.fillStyle='#faf1d7';
   if(isWing){
     c.fillRect(320,0,6,512);
@@ -108,7 +131,8 @@ function navy(c:CanvasRenderingContext2D,isWing:boolean){
     c.font='bold 78px Arial';c.textAlign='center';
     for(const x of [0,256]){
       c.save(); c.translate(673,x); c.scale(x?1:-1,x?1:-1);
-      c.fillText('27',0,27);
+      if(mustang)c.fillStyle='#18202b';
+      c.fillText(mustang?'51':'27',0,27);
       c.restore();
     }
   }
@@ -151,12 +175,12 @@ function zeroPaint(c:CanvasRenderingContext2D,isWing:boolean){
   }
 }
 
-function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false) {
+function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false) {
   const {texture,ctx:c} = canvasMap(1024,512);
   c.fillStyle = cessna ? '#ede9dd' : '#68716a';
   c.fillRect(0,0,1024,512);
   if(zero) zeroPaint(c,isWing);
-  else if(corsair) navy(c,isWing);
+  else if(corsair||mustang) navy(c,isWing,mustang);
   else if (!cessna) {
     c.fillStyle = '#394b3e';
     for (let i=0; i<6; i++) {
@@ -202,7 +226,7 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false) {
     c.fillRect(80,448,910,3);
     c.fillRect(80,61,910,3);
   }
-  return new THREE.MeshStandardMaterial({map:texture,roughness:0.45,metalness:0.28});
+  return new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
 }
 
 export class LandPlane {
@@ -211,6 +235,7 @@ export class LandPlane {
   private readonly prop = new THREE.Group();
   private readonly cabin = new THREE.Group();
   private readonly pilot = new THREE.Group();
+  private tailPivot?:THREE.Group;
   private readonly gear = new THREE.Group();
   private readonly yoke = new THREE.Group();
   private readonly rudder = new THREE.Group();
@@ -228,11 +253,13 @@ export class LandPlane {
   private readonly cessna:boolean;
   private readonly corsair:boolean;
   private readonly zero:boolean;
+  private readonly mustang:boolean;
   private panelTime = 1;
   private readonly legs: {pivot: THREE.Group, side: number}[] = [];
   private previousValid = false;
 
   constructor(scene: THREE.Scene, model:Model) {
+    const m=this.mustang=model==='mustang';
     const zero=this.zero=model==='zero';
     const f=this.corsair=model==='corsair';
     this.cessna = model === 'cessna';
@@ -241,12 +268,17 @@ export class LandPlane {
     this.root.name = model;
     this.root.add(this.cabin,this.prop,this.pilot,this.gear,this.rudder);
     this.prop.add(this.blades);
-    const skin = paint(c,false,f,zero), foil = paint(c,true,f,zero);
-    const color = finish(zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d);
-    const accent = finish(zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528);
+    const skin = paint(c,false,f,zero,m), foil = paint(c,true,f,zero,m);
+    const color = finish(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d);
+    const accent = finish(m?0xb01a27:zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528);
     const glass = new THREE.MeshPhysicalMaterial({color:0x86adbd,transparent:true,opacity:0.38,
       depthWrite:false,metalness:0.24,roughness:0.11,clearcoat:1,side:THREE.DoubleSide});
-    const stations: Station[] = zero ? [
+    const stations: Station[] = m ? [
+      [-3.81,.304,.317,.22],[-3.67,.35,.41,.17],[-3.46,.387,.47,.13],[-3.22,.398,.53,.1],
+      [-2.47,.422,.57,.1],[-1.57,.472,.616,.08],[-.83,.507,.663,.065],[-.09,.541,.68,.07],
+      [.29,.53,.676,.058],[.87,.509,.64,.06],[1.52,.489,.612,.088],[2.07,.443,.592,.106],
+      [2.48,.407,.517,.135],[3.24,.313,.426,.14],[4.06,.235,.321,.157],[4.86,.125,.213,.185],[5.38,.013,.026,.2]
+    ] : zero ? [
       [-2.21,.58,.59,.16],[-1.84,.585,.62,.14],[-1.25,.57,.64,.13],[-.68,.55,.63,.11],
       [-.12,.54,.62,.08],[.33,.525,.62,.07],[.82,.52,.6,.06],[1.33,.49,.59,.08],
       [1.92,.46,.58,.105],[2.29,.426,.56,.14],[2.67,.39,.51,.16],[3.23,.324,.45,.18],
@@ -266,6 +298,18 @@ export class LandPlane {
       [2.08,.44,.58,.15],[2.88,.35,.47,.18],[4.3,.2,.29,.19],[5.04,.075,.16,.19],[5.26,.01,.01,.24]
     ];
     this.part(body(stations,!c),skin);
+    if(m){
+      // Ventral radiator fairing, intake lip, core and outlet door.
+      this.part(body([[.23,.345,.146,-.715],[.41,.374,.194,-.714],[.84,.415,.32,-.626],
+        [1.31,.43,.371,-.589],[1.98,.36,.317,-.49],[2.68,.241,.135,-.255]]),color);
+      const inlet=this.part(new THREE.CircleGeometry(.317,24),this.rubber,[0,-.715,.228]);
+      inlet.rotation.y=Math.PI; inlet.scale.y=.39;
+      this.box([.024,.26,.051],[0,-.71,.22],this.alloy);
+      this.box([.63,.04,.66],[0,-.84,1.98],this.trim).rotation.x=-.19;
+      this.box([.32,.12,.52],[0,-.285,-3.31],color);
+      this.box([.29,.085,.026],[0,-.286,-3.572],this.rubber);
+      this.rod([0,.592,2.56],[0,1.26,2.66],.023,this.trim);
+    }
     if(zero)this.zeroEngine(color);
     if(f){
       this.part(new THREE.CircleGeometry(.658,32),this.rubber,[0,.16,-3.59]).rotation.y=Math.PI;
@@ -281,13 +325,13 @@ export class LandPlane {
       this.rod([0,1.71,2.83],[0,1.9,5.18],.006,this.trim);
       this.rod([0,-.28,3.28],[0,.015,5.21],.034,this.alloy);
     }
-    const span = zero?6:f?6.25:c ? 5.5 : 5.62;
-    const wingY = f?0:c ? 1.27 : -0.23, wingZ = f?0:c ? 0.14 : -0.45;
-    const main = zero?zeroWing():f?gull():wing(span,c?1.68:2.45,!c,c?0.11:0.47);
-    const tail = wing(zero?1.87:f?2.13:c?1.7:1.78,f?1.44:1.08,!c&&!f,0.03);
+    const span = m?5.65:zero?6:f?6.25:c ? 5.5 : 5.62;
+    const wingY = f?0:c ? 1.27 : -0.23, wingZ = m?-.5:f?0:c ? 0.14 : -0.45;
+    const main = m?mustangWing():zero?zeroWing():f?gull():wing(span,c?1.68:2.45,!c,c?0.11:0.47);
+    const tail = m?wing(2.01,1.19,false,.04):wing(zero?1.87:f?2.13:c?1.7:1.78,f?1.44:1.08,!c&&!f,0.03);
     for(const side of [-1,1]) {
       this.part(main,foil,[0,wingY,wingZ]).scale.x = side;
-      this.part(tail,color,[0,0.39,f?4.75:4.17]).scale.x = side;
+      this.part(tail,color,[0,0.39,m?4.47:f?4.75:4.17]).scale.x = side;
       if(f){
         // Leading-edge intakes, three gun ports per panel, and flap lines.
         for(let j=0;j<3;j++){
@@ -302,6 +346,17 @@ export class LandPlane {
         }
         this.rod([side*.51,.086,-2.01],[side*.658,.096,-1.58],.086,this.trim);
         this.box([.14,.038,.67],[side*1.55,-.34,-.48],this.rubber).rotation.z=-side*.26;
+      } else if(m){
+        for(let j=0;j<3;j++){
+          const x=side*(2.36+.25*j),y=-.03+.02*j,z=-1.57+.04*j;
+          this.rod([x,y,-1.24],[x,y,z+.029],.058,this.trim);
+          this.rod([x,y,z+.036],[x,y,z],.039,this.rubber);
+        }
+        for(let j=0;j<6;j++){
+          const z=-3.15+j*.205,x=.392+j*.009;
+          this.rod([side*x,.226,z],[side*(x+.086),.208,z+.137],.059,this.trim);
+        }
+        this.box([.16,.038,1.51],[side*.704,-.106,-.41],this.rubber).rotation.z=side*.085;
       } else if(zero){
         this.rod([side*2.48,-.035,-1.21],[side*2.48,-.035,-1.68],.041,this.trim);
         this.rod([side*2.48,-.035,-1.56],[side*2.48,-.035,-1.68],.057,this.rubber);
@@ -331,13 +386,15 @@ export class LandPlane {
         new THREE.MeshBasicMaterial({color:side<0?0xff3624:0x4aff90}),[side*(span-.045),f?.265:wingY+(c?.11:.47),f?-.2:wingZ+.13]);
       tip.scale.z=1.48;
       const control = new THREE.Group();
-      if(zero) control.position.set(side*4.08,.108,.472);
+      if(m) control.position.set(side*4.23,.135,-.052);
+      else if(zero) control.position.set(side*4.08,.108,.472);
       else if(f) control.position.set(side*4.52,-.078,.49);
       else control.position.set(side*(c?3.9:3.79),wingY+(c?.08:.33),wingZ+(c?.72:.915));
       this.controls.push(control);
       this.root.add(control);
-      const flap = this.box([zero?2.68:f?2.54:c?2.4:1.86,.045,.24],[0,0,.12],color,control);
-      if(zero)control.rotation.set(0,side*.069,side*.078,'YZX');
+      const flap = this.box([m?2.24:zero?2.68:f?2.54:c?2.4:1.86,.045,.24],[0,0,.12],color,control);
+      if(m)control.rotation.set(0,side*.145,side*.085,'YZX');
+      else if(zero)control.rotation.set(0,side*.069,side*.078,'YZX');
       else if(f)control.rotation.set(0,side*.092,side*.205,'YZX');
       else if(!c) control.rotation.y = side*.22;
       flap.scale.y=.85;
@@ -345,7 +402,9 @@ export class LandPlane {
     }
     const fin = new THREE.Shape();
     fin.moveTo(0,0);
-    if(f){
+    if(m){
+      fin.lineTo(1.77,0);fin.lineTo(.85,.58);fin.lineTo(.41,1.66);fin.lineTo(0,1.66);
+    }else if(f){
       fin.lineTo(1.63,0);fin.lineTo(.88,.65);fin.bezierCurveTo(.54,1.48,.63,1.75,0,1.75);
     }else if(c) {
       fin.lineTo(1.7,0); fin.lineTo(.62,1.61); fin.lineTo(-.04,1.61);
@@ -355,26 +414,30 @@ export class LandPlane {
     fin.closePath();
     const finGeo = new THREE.ExtrudeGeometry(fin,{depth:.095,bevelSize:.027,bevelThickness:.03});
     finGeo.rotateY(Math.PI/2);
-    this.part(finGeo,color,[-.047,.235,f?5.33:4.84]);
+    this.part(finGeo,m?accent:color,[-.047,.235,f?5.33:4.84]);
     this.rudder.position.set(0,.24,f?5.33:4.84);
     const profile = new THREE.Shape();
     profile.moveTo(0,-.11);
-    if(f){
+    if(m){
+      profile.lineTo(-.579,.01);profile.lineTo(-.46,1.42);profile.quadraticCurveTo(-.426,1.66,0,1.66);
+    }else if(f){
       profile.lineTo(-.56,.01);profile.lineTo(-.43,1.55);profile.lineTo(0,1.75);
     }else profile.bezierCurveTo(-.63,-.08,-.65,c?1.62:1.45,0,c?1.62:1.45);
     profile.closePath();
     const rudderGeo = new THREE.ExtrudeGeometry(profile,{depth:.064,bevelSize:.02,bevelThickness:.02});
     rudderGeo.rotateY(Math.PI/2);
     this.part(rudderGeo,zero?color:accent,[-.032,0,0],this.rudder);
-    if(f){
+    if(m){
+      for(const y of [1.36,1.49])this.box([.168,.059,.485],[0,y,4.595],color);
+    }else if(f){
       this.box([.168,.135,.59],[0,1.75,5.13],accent);
       this.box([.166,.069,.72],[0,1.53,5.06],accent);
     }else if(zero){
       this.box([.165,.059,.51],[0,1.34,4.605],accent);
       this.box([.165,.042,.59],[0,1.23,4.565],accent);
     }else this.rod([0,1.73,4.37],[0,1.73,4.83],.046,accent);
-    this.part(new THREE.SphereGeometry(.052,8,6),this.glow,[0,zero?1.713:f?2:1.86,zero?4.8:f?5.3:4.69]);
-    this.buildCabin(color,glass);
+    this.part(new THREE.SphereGeometry(.052,8,6),this.glow,[0,m?1.92:zero?1.713:f?2:1.86,zero?4.8:f?5.3:4.69]);
+    this.buildCabin(m?this.trim:color,glass);
     this.buildProp(zero?this.alloy:accent);
     this.beam.position.set(0,.2,-3.7);
     this.beam.target.position.set(0,-1.5,-38);
@@ -454,7 +517,7 @@ export class LandPlane {
     let assembly = this.gear;
     if (!c) {
       const pivot = new THREE.Group();
-      if(this.zero)pivot.position.set(side*1.73,-.16,-.89);
+      if(this.mustang||this.zero)pivot.position.set(side*1.73,-.16,-.89);
       else if(this.corsair)pivot.position.set(side*2.04,-.63,-1.11);
       else pivot.position.set(side*1.41,-.21,-.51);
       this.gear.add(pivot);
@@ -470,18 +533,30 @@ export class LandPlane {
       this.rod([x-r*.3,y,z],[x+r*.3,y,z],r*.46,this.alloy,assembly);
       this.rod([x-r*.33,y,z],[x+r*.33,y,z],r*.23,this.trim,assembly);
     };
-    if(this.zero){
+    const tailWheel=(z:number,r:number)=>{
+      const pivot=this.tailPivot=new THREE.Group();
+      pivot.position.set(0,0,z-.1);
+      this.gear.add(pivot);
+      assembly=new THREE.Group();
+      assembly.position.copy(pivot.position).negate();
+      pivot.add(assembly);
+      wheel(0,z,r);
+      for(const s of [-1,1]){
+        this.rod([s*.12,0,z-.24],[0,-.84,z-.08],.036,this.trim,assembly);
+        this.rod([0,-1.08,z-.06],[s*r*.32,-1.5+r,z],.025,this.trim,assembly);
+      }
+      this.rod([0,.05,z-.1],[0,-.85,z-.08],.061,this.trim,assembly);
+      this.rod([0,-.82,z-.08],[0,-1.12,z-.06],.043,this.alloy,assembly);
+      this.batch(assembly);
+    };
+    if(this.mustang||this.zero){
       const x=side*1.73;
       wheel(x,-.92,.305);
       this.rod([x,-1.19,-.92],[x,-.13,-.89],.06,this.alloy,assembly);
       this.rod([x,-.89,-.92],[x-side*.36,-.18,-.86],.034,this.trim,assembly);
       this.box([.052,.86,.426],[x+side*.15,-.62,-.91],this.alloy,assembly);
       this.batch(assembly);
-      if(side<0){
-        assembly=this.gear;
-        wheel(0,4.41,.14);
-        this.rod([0,.05,4.28],[0,-1.36,4.41],.043,this.trim,assembly);
-      }
+      if(side<0)tailWheel(4.41,.14);
       return;
     }
     if(this.corsair){
@@ -491,11 +566,7 @@ export class LandPlane {
       this.rod([x,-1.08,-1.15],[x,-.64,-.65],.032,this.trim,assembly);
       this.box([.045,.46,.49],[x+side*.18,-.86,-1.12],this.trim,assembly);
       this.batch(assembly);
-      if(side<0){
-        assembly=this.gear;
-        wheel(0,4.96,.16);
-        this.rod([0,.1,4.87],[0,-1.34,4.96],.052,this.trim,assembly);
-      }
+      if(side<0)tailWheel(4.96,.16);
       return;
     }
     const x = (c?1.22:.95)*side, z = c?.62:-.92;
@@ -548,7 +619,7 @@ export class LandPlane {
       }
     }
     if(!c) {
-      for(const z of [.68,1.65,2.12]) {
+      for(const z of this.mustang?[.68]:[.68,1.65,2.12]) {
         const hoop = this.part(new THREE.TorusGeometry(.482,.022,8,28,Math.PI),paint,[0,.63,z],cabin);
         hoop.scale.y = z === 2.12 ? .92 : 1.34;
       }
@@ -579,12 +650,12 @@ export class LandPlane {
 
   private buildProp(paint:THREE.Material) {
     const c = this.cessna;
-    this.prop.position.set(0,this.zero||this.corsair?.16:c?.15:.22,this.zero?-3.44:this.corsair?-3.88:c?-2.58:-3.48);
+    this.prop.position.set(0,this.zero||this.corsair?.16:c?.15:.22,this.mustang?-3.875:this.zero?-3.44:this.corsair?-3.88:c?-2.58:-3.48);
     const spinner = this.part(body([[-.47,.007, .007,0],[-.36,.153,.153,0],[-.15,.242,.242,0],
       [.075,.286,.286,0]]),paint,[0,0,0],this.prop);
     if(c || this.corsair) spinner.scale.setScalar(.77);
     const radius = this.zero?1.45:this.corsair?1.62:c?.946:1.52;
-    const n = c ? 2 : 3;
+    const n = this.mustang?4:c ? 2 : 3;
     const tip = finish(0xe8af38);
     const {texture,ctx} = canvasMap(256,256);
     ctx.translate(128,128);
@@ -641,7 +712,7 @@ export class LandPlane {
     }
     c.font='bold 21px monospace';
     c.fillStyle = night?'#ffc686':'#e2e2ce';
-    c.fillText(this.cessna ? 'SKYHAWK    /    ZK-PAC' : this.zero?'A6M ZERO    /    21':this.corsair?'F4U CORSAIR    /    VF-27':'SPITFIRE    /    PACIFIC FLIGHT',384,229);
+    c.fillText(this.cessna ? 'SKYHAWK    /    ZK-PAC' : this.mustang?'P-51D    /    51':this.zero?'A6M ZERO    /    21':this.corsair?'F4U CORSAIR    /    VF-27':'SPITFIRE    /    PACIFIC FLIGHT',384,229);
     this.dash.texture.needsUpdate=true;
   }
 
@@ -660,10 +731,13 @@ export class LandPlane {
       if(this.corsair){
         const fold=travel*travel*(3-2*travel);
         pivot.rotation.set(-1.57*fold,side*1.57*fold,0);
-      }else pivot.rotation.z = side * (this.zero?-1.57:2.03) * travel * travel * (3 - 2 * travel);
+      }else pivot.rotation.z = side * (this.zero||this.mustang?-1.57:2.03) * travel * travel * (3 - 2 * travel);
       pivot.visible = gearExtension > .04;
     }
-    if(this.zero||this.corsair)this.gear.visible=gearExtension>.04;
+    if(this.tailPivot){
+      this.tailPivot.rotation.x=1.57*travel*travel*(3-2*travel);
+      this.gear.visible=gearExtension>.04;
+    }
     if(this.previousValid && dt>0) {
       const delta = this.rate.copy(this.previous).invert().multiply(quaternion);
       const scale=(delta.w<0?-2:2)/dt;

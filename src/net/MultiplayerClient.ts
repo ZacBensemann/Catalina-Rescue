@@ -115,6 +115,7 @@ function lerpPose(a: ShipPose, b: ShipPose, t: number): ShipPose {
     throttle: lerp(a.throttle, b.throttle, t),
     hull: lerp(a.hull, b.hull, t),
     flaps: lerp(a.flaps, b.flaps, t),
+    gear: lerp(a.gear ?? 0, b.gear ?? 0, t),
   };
 }
 

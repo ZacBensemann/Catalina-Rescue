@@ -32,7 +32,7 @@ function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   return { f, run };
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catalina']) {
   test(model + ' cold start, taxi steering and wheel braking', () => {
     const { f, run } = prepare(model, 'cold');
     assert.equal(f.engineRunning, false);
@@ -83,7 +83,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
   });
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catalina']) {
   test(model + ' has equal pitch and roll authority over runway and open water', () => {
     const inland = prepare(model, 'air', wheelY + 4);
     const coast = prepare(model, 'air', wheelY + 4);
@@ -111,7 +111,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
   }
 }
 
-for(const fighter of ['spitfire','corsair','zero']){
+for(const fighter of ['spitfire','corsair','zero','mustang']){
   test(fighter+' gear stays up through a stall and reverses mid-travel on command', () => {
     for (const hz of [20, 60]) {
       const { f, run } = prepare(fighter, 'air', 1200, hz);
@@ -150,13 +150,16 @@ for(const fighter of ['spitfire','corsair','zero']){
   });
 }
 
-test('Zero rolls faster in a slow turn but stiffens before the Corsair in a dive', () => {
+test('Zero wins slow turns while Mustang retains more roll authority in dives than Zero or Corsair', () => {
   function rollRate(model, speed) {
     const { f, run } = prepare(model, 'air', 800);
     f.velocity.set(0, 0, -speed);
     run(.25, { roll: .6 });
     return -f.angularVelocity.z;
   }
+  assert.ok(rollRate('mustang', 70) < rollRate('zero', 70));
+  assert.ok(rollRate('mustang', 180) > rollRate('corsair', 180));
+  assert.ok(rollRate('mustang', 180) > rollRate('zero', 180));
   assert.ok(rollRate('zero', 70) > rollRate('corsair', 70));
   assert.ok(rollRate('zero', 145) < rollRate('corsair', 145));
 });
@@ -210,4 +213,18 @@ test('Pilot, crew and AI share one armament rule across missions',()=>{
   assert.equal(gunsEnabled({sortie:'free',region:'tasman'}),false);
   assert.equal(gunsEnabled({sortie:'free'}),true);
   assert.equal(gunsEnabled({sortie:'dogfight',duel:true}),true);
+});
+
+test('Mustang radiator scoop clips ridgelines and airport scenery below the fuselage', () => {
+  const p = new Vector3(0, 10, 0), q = new Quaternion();
+  const world = { tenderPosition: new Vector3(200, 0, 0), getWaveHeight: () => 0,
+    getIslandCollisionHeight: (x,z) => Math.abs(z - 1.2) < .05 ? 9.2 : 0 };
+  const terrain = new AirframeContacts();
+  terrain.begin(p, q);
+  assert.equal(terrain.check(p, q, world, 0, 0, [], 'mustang'), 'Terrain strike');
+  const airport = new SceneryContacts();
+  airport.add('Fence', new Vector3(0, 8.7, 1.2), .1, .1, .1);
+  airport.begin(p, q);
+  assert.equal(airport.check(p, q, 'mustang'), 'Fence');
+  assert.equal(airport.check(p, q, 'zero'), '');
 });
