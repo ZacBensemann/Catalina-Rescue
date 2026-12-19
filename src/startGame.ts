@@ -49,6 +49,9 @@ export function startGame(crew: CrewLink) {
       lobby.show(engine.canReturnToMatch());
     },
     onToggleMute: () => engine.toggleMute(),
+    onArenaRematch: () => {
+      if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaRematch',{id:lastConfig.arena.id});
+    },
     onRestart: () => {
       if(!crew.canLaunch(lastConfig.region!=='tasman' && (lastConfig.sortie==='dogfight'||lastConfig.sortie==='free'),lastConfig.duel))return;
       engine.startMission({...lastConfig,conditions:settings.conditions});

@@ -88,8 +88,12 @@ export function flyBot(bot,rows,dt,now){
     turn=-1; // Both pilots break right on a head-on pass.
     climb=bot.slot<threat.slot ? .28 : -.28;
   }
-  const floor=bot.map==='reach' && hypot(p[0],p[2])>600?630:360;
-  if(p[1]<floor+35)climb=Math.max(climb,(floor+35-p[1])*.014);
+  // Storm Reach's generated peaks reach 608 m (540 m nominal). Start
+  // climbing outside the central bay and ease out of dives before the
+  // ridge, leaving a banked wing clear even at maximum descent speed.
+  if(bot.map==='reach' && radius>600){
+    climb=Math.max(climb,(680-p[1])*.014);
+  }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
   if(p[1]>1390)climb=Math.min(climb,(1390-p[1])*.014);
   const rate=clamp(turn*2,-k.turn,k.turn);
   s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-dt*1.8,dt*1.8);

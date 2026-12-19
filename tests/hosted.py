@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['arena','maps','voice','dogfight_bots'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['arena','maps','voice','dogfight_bots','team_results','team_mobile'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:

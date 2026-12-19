@@ -746,6 +746,13 @@ export class GameEngine {
 
   private stepSimulation(dt: number): void {
     if(this.arena){
+      this.score=this.arena.score;
+      if(this.arena.state.winner){
+        // Hold the last scene while the roster and host role can still change.
+        this.sound.stopContinuous();
+        this.emitHud(this.weatherSystem.getState());
+        return;
+      }
       const state=this.arena.update(dt,this.flight,this.entities);
       if(!state)return;
       const hull=state.hp*this.aircraft.maxHull/100;
@@ -761,7 +768,6 @@ export class GameEngine {
       }
       if(this.aircraft.hull>hull+.001)this.postFX.triggerDamageFlash(.6);
       this.aircraft.hull=hull;
-      this.score=(this.arena.own?.kills??0)*1000;
       if(hull<=0){
         if(this.aircraft.root.visible){
           this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);

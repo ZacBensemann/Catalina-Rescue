@@ -1,12 +1,21 @@
 """Opt-in hosted smoke test. Use normal UI, synthetic microphones and no pose overrides."""
 import argparse
+import json
+from time import monotonic
 from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
 parser.add_argument('--teams', action='store_true')
 parser.add_argument('--bots', action='store_true')
+parser.add_argument('--soak', action='store_true', help='Run a three-minute, 16-aircraft team battle')
+parser.add_argument('--debrief', action='store_true', help='Play to one kill with 14 bots, then rematch')
 args = parser.parse_args()
+if args.soak and args.debrief:
+    parser.error('Choose an unlimited soak or a scored debrief')
+if args.soak or args.debrief:
+    args.teams = args.bots = True
+allies, enemies = (7,7) if args.soak or args.debrief else (1,2)
 url = 'https://mayday-pacific.fly.dev' if args.live else 'http://127.0.0.1:4198'
 expect.set_options(timeout=30000)
 with sync_playwright() as driver:
@@ -16,8 +25,16 @@ with sync_playwright() as driver:
     try:
         errors = []
         host, guest = [browser.new_page(viewport={'width': 1280, 'height': 720}) for _ in range(2)]
-        for page in (host, guest):
+        samples = [[], []]
+        def monitor(raw, history):
+            msg = json.loads(raw)
+            if msg.get('kind') == 'arenaState':
+                state = msg['data']
+                history.append((monotonic(), len(state['rows']), state['teams']))
+        for page, history in zip((host, guest), samples):
             page.on('pageerror', lambda error: errors.append(str(error)))
+            if args.soak:
+                page.on('websocket',lambda ws,h=history: ws.on('framereceived',lambda raw:monitor(raw,h)))
         host.goto(url+'/?host=1')
         expect(host.locator('#link-room-code')).to_be_visible()
         code = host.locator('#link-room-code').inner_text()
@@ -36,29 +53,60 @@ with sync_playwright() as driver:
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
         host.select_option('#fight-rules','teams' if args.teams else 'arena')
+        if args.debrief:
+            host.select_option('#team-limit','1')
         if args.bots:
-            host.select_option('#bot-enemies','2')
+            host.select_option('#bot-enemies',str(enemies))
             host.select_option('#enemy-skill','cadet')
             if args.teams:
-                host.select_option('#bot-allies','1')
+                host.select_option('#bot-allies',str(allies))
                 host.select_option('#ally-skill','ace')
             expect(guest.locator('#link-plan')).to_contain_text('Cadet')
         host.select_option('#pacific-map','coral')
         host.click('#btn-run')
-        count = 2 + (3 if args.teams else 2) * int(args.bots)
+        count = 2 + (enemies + (allies if args.teams else 0)) * int(args.bots)
         for page in (host,guest):
             expect(page.locator('#hud-mission-pill')).to_contain_text(f'{count} PILOTS')
             expect(page.locator('.flight-map-bar span').first).to_have_text('CORAL')
             expect(page.locator('#arena-scores tbody tr')).to_have_count(count)
             if args.bots:
-                expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(2)
+                expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(enemies)
             expect(page.locator('#voice-hold')).to_be_visible()
             if args.teams:
                 expect(page.locator('#arena-team-score')).to_contain_text('RED ')
                 if args.bots:
-                    expect(page.locator('#arena-scores tr[data-team=red][data-bot=ace]')).to_have_count(1)
+                    expect(page.locator('#arena-scores tr[data-team=red][data-bot=ace]')).to_have_count(allies)
                 for side in ['red','blue']:
                     expect(page.locator('#arena-scores tbody tr[data-team='+side+']:not([data-bot])')).to_have_count(1)
+        if args.debrief:
+            expect(host.locator('#arena-results')).to_be_visible(timeout=90000)
+            expect(guest.locator('#arena-results')).to_be_visible()
+            for selector in ('#arena-winner','#arena-team-score'):
+                expect(guest.locator(selector)).to_have_text(host.locator(selector).inner_text())
+            expect(guest.locator('#arena-rematch')).to_be_hidden()
+            print('Both pilots saw',host.locator('#arena-winner').inner_text())
+            host.click('#arena-rematch')
+            for page in (host, guest):
+                expect(page.locator('#arena-results')).to_be_hidden()
+                expect(page.locator('#arena-goal')).to_contain_text('First to 1')
+                expect(page.locator('#arena-scores tbody tr')).to_have_count(count)
+            print('Same-room rematch passed')
+        if args.soak:
+            for history in samples:
+                history.clear()
+            for step in range(6):
+                host.wait_for_timeout(30000)
+                print('Elapsed seconds',30*(step+1),'updates',[len(h) for h in samples],flush=True)
+                for history in samples:
+                    assert history and monotonic()-history[-1][0]<5, 'Arena updates stopped'
+            for page,history in zip((host,guest),samples):
+                gaps=sorted((b[0]-a[0])*1000 for a,b in zip(history,history[1:]))
+                print('Updates',len(history),'p95/max gap ms',round(gaps[int(.95*len(gaps))]),round(max(gaps)),
+                      'score',history[-1][2])
+                assert all(item[1]==16 for item in history)
+                assert sum(history[-1][2].values())>0
+                expect(page.locator('#voice-toggle')).to_contain_text('1')
+            assert samples[0][-1][2] in [h[2] for h in samples[1][-50:]] or samples[1][-1][2] in [h[2] for h in samples[0][-50:]]
         assert not errors, errors
         print('Code entry, readiness, voice, Coral map and standings passed', url, count, 'pilots')
     finally:

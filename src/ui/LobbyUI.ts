@@ -81,6 +81,7 @@ export class LobbyUI {
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
       parts.push(teams?'Team Deathmatch':arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
+      if(teams)parts.push(label('team-limit'));
       const seats=MAX_ROOM_PLAYERS-1-wings;
       if(arena && enemies+allies>seats){
         // The relay alternates Blue then Red, filling any spare slots from either side.
@@ -237,8 +238,14 @@ export class LobbyUI {
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option></select></label>
           </div>
           <div id="escort-options" hidden>
-            <label>Rules
+            <label class="battle-rule">Rules
               <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team Deathmatch · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+            </label>
+            <label class="battle-rule" hidden>Team victory
+              <select id="team-limit">
+                <option value="0">Unlimited</option>
+                ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">First to ${limit} ${limit===1?'kill':'kills'}</option>`).join('')}
+              </select>
             </label>
             <label>Enemy fighters
               <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
@@ -534,6 +541,7 @@ export class LobbyUI {
     picker.onchange=preview;
     preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
+    const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
@@ -544,13 +552,15 @@ export class LobbyUI {
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
     const battleBrief=()=> (rules.value==='teams'
-      ? 'Host flies Red. Wingmen join the side with fewer human pilots. Bots don’t affect team assignment. Friendly fire is off. '
+      ? (teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+
+        'Host flies Red. Wingmen join the side with fewer human pilots, regardless of bots. Friendly fire is off. '
       : 'Every pilot fights for themselves. Join as Wingman. ')+
       `Host a room and add an enemy bot to fly solo. Human pilots replace bots at the ${MAX_ROOM_PLAYERS}-pilot limit. Respawn in five seconds.`;
     const seriesBrief='First pilot to win three rounds takes the match. Both aircraft return after five seconds. Draws score nothing. Crew stay in their seats.';
     const applyRules=()=>{
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
+      teamLimit.parentElement!.hidden=!teams;
       fighters.disabled=isArena();
       fighters.parentElement!.hidden=isArena();
       escort.parentElement!.hidden=duel;
@@ -568,6 +578,7 @@ export class LobbyUI {
       briefing.textContent=isArena()?battleBrief():rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
+    teamLimit.onchange=()=>{briefing.textContent=battleBrief();};
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     const choose=(button:HTMLButtonElement)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -637,7 +648,8 @@ export class LobbyUI {
             if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          net.sendGameEvent('arenaOpen',{map:this.map,teams,enemies,allies:teams?Number(botAllies.value):0,
+          net.sendGameEvent('arenaOpen',{map:this.map,teams,killLimit:teams?Number(teamLimit.value):0,
+            enemies,allies:teams?Number(botAllies.value):0,
             enemySkill:enemySkill.value,allySkill:allySkill.value});
           return;
         }

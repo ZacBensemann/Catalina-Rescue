@@ -9,6 +9,34 @@ const pilot=(slot,skill='veteran')=>({id:'p'+slot,slot,skill,life:1,hp:100,at:0,
 const roster=(...rows)=>new Map(rows.map(r=>[r.id,r]));
 const target=()=>({...pilot(1),pose:[0,550,60,0,0,0,1,0,0,0]});
 
+test('A low chase clears the Pacific summits even when starting in a steep dive',()=>{
+  // Highest vertices from PacificWorld.buildVolcanicIslands (89×89 per
+  // island, rounded up in metres), plus the first high ridge out of the bay.
+  for(const [map,x,z,height,runIn=360,altitude=396] of [
+    ['lagoon',-175,-765,201],['spires',407,17,276],['coral',782,-206,37],
+    ['reach',706,-1461,541,1023],['reach',-1957,-2850,608,360,780]
+  ]){
+    const bot={...pilot(0,'ace'),map},foe=target(),rows=roster(bot,foe);
+    const radius=Math.hypot(x,z);
+    // Chase an aircraft flying low beyond the peak. Approach the first
+    // Storm Reach ridge from the bay and the tallest from a high dive.
+    const start=radius-runIn;
+    foe.pose.splice(0,3,x*(1+900/radius),10,z*(1+900/radius));
+    flyBot(bot,rows,0,0);
+    bot.pose.splice(0,3,x*start/radius,altitude,z*start/radius);
+    Object.assign(bot.flight,{yaw:Math.atan2(-x,-z),pitch:-.42,speed:77});
+    let clearance=Infinity;
+    for(let now=100;now<=16000;now+=100){
+      foe.at=now;
+      flyBot(bot,rows,.1,now);
+      if(Math.hypot(bot.pose[0]-x,bot.pose[2]-z)<35){
+        clearance=Math.min(clearance,bot.pose[1]-height);
+      }
+    }
+    assert.ok(Number.isFinite(clearance) && clearance>=60,map+' summit clearance '+clearance);
+  }
+});
+
 test('Equal-skill wingmen break prolonged turning fights and re-engage over five minutes',()=>{
   for(const skill of ['cadet','veteran','ace']){
     // The host never sends a pose, leaving just two opposing bots in play.

@@ -3,6 +3,7 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import {multiplayer as net} from '../net/MultiplayerClient';
 
 function normalizeAngleDelta(deg: number): number {
   let d = ((deg + 180) % 360 + 360) % 360 - 180;
@@ -32,8 +33,9 @@ export class HudUI {
   private radarSweepRad = 0;
   private arenaPanel!: HTMLElement;
   private arenaRows!: HTMLTableSectionElement;
-  private lastRanks?: NonNullable<HudSnapshot['arena']>['ranks'];
-  private lastTeams?: NonNullable<HudSnapshot['arena']>['teams'];
+  private arenaResults!: HTMLElement;
+  private lastArena?: HudSnapshot['arena'];
+  private lastHost = false;
 
   private onToggleCam: () => void;
   private onOpenLobby: () => void;
@@ -49,6 +51,7 @@ export class HudUI {
       onOpenLobby: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
+      onArenaRematch: () => void;
     }
   ) {
     this.container = container;
@@ -57,6 +60,18 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.container.querySelector('#arena-rematch')?.addEventListener('click', () => {
+      if (!net.isHost || !this.lastArena?.winner) return;
+      const opponent = this.lastArena.ranks.some(p => !p.mine && (!p.skill || p.team==='blue'));
+      if (!opponent) {
+        const note = this.arenaResults.querySelector<HTMLElement>('#arena-waiting')!;
+        note.hidden = false;
+        note.textContent = 'Invite a wingman or add an enemy bot in the lobby.';
+        return;
+      }
+      callbacks.onArenaRematch();
+    });
+    this.container.querySelector('#arena-lobby')?.addEventListener('click', callbacks.onOpenLobby);
     this.container.querySelector('#btn-hud-bomb')?.addEventListener('click', callbacks.onDropBomb);
     this.container.querySelector('#btn-hud-gear')?.addEventListener('click', callbacks.onToggleGear);
   }
@@ -80,13 +95,27 @@ export class HudUI {
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
       <section id="arena-panel" hidden>
-        <div id="arena-team-score" hidden aria-label="Team kills"><span data-team="red"></span> · <span data-team="blue"></span></div>
+        <div id="arena-team-score" hidden aria-label="Team kills">
+          <span data-team="red"></span> · <span data-team="blue"></span>
+          <span id="arena-goal" hidden></span>
+        </div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
         <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
           <table id="arena-scores" aria-label="Free-for-all standings">
-            <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th><th hidden>Team</th></tr></thead>
+            <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th><th hidden aria-label="Assists" title="Assists">A</th><th hidden>Team</th></tr></thead>
             <tbody></tbody>
           </table>
+        </div>
+      </section>
+      <section id="arena-results" hidden role="dialog" aria-labelledby="arena-winner" tabindex="-1">
+        <div class="arena-debrief">
+          <div class="arena-kicker">Team deathmatch · Final standings</div>
+          <h2 id="arena-winner"></h2>
+          <footer>
+            <span id="arena-waiting">Waiting for the host to start a rematch.</span>
+            <button id="arena-rematch" hidden>Rematch</button>
+            <button id="arena-lobby">Crew lobby</button>
+          </footer>
         </div>
       </section>
       <div id="hud-markers" class="hud-markers"></div>
@@ -240,6 +269,7 @@ export class HudUI {
     `;
 
     this.arenaPanel = this.container.querySelector('#arena-panel')!;
+    this.arenaResults = this.container.querySelector('#arena-results')!;
     const toggle = this.arenaPanel.querySelector('button')!;
     const scores = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
     this.arenaRows = scores.querySelector('table')!.tBodies[0];
@@ -248,7 +278,7 @@ export class HudUI {
       if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End','Space'].includes(event.code)) event.stopPropagation();
     });
     const expand = (open:boolean) => {
-      scores.hidden = !open;
+      scores.hidden = !open && this.arenaResults.hidden;
       toggle.setAttribute('aria-expanded', String(open));
     };
     const roomy = matchMedia('(min-width:900px) and (min-height:600px)');
@@ -275,28 +305,64 @@ export class HudUI {
 
   private runResult = '';
 
+  // Use the same score table in flight and at debrief. A narrow screen can
+  // collapse it in flight, but the final standings always remain available.
+  private showArenaResults(winner?: 'red'|'blue') {
+    const result = this.arenaResults;
+    const list = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
+    const entering = result.hidden;
+    result.hidden = !winner;
+    if (!winner) {
+      if (!entering) {
+        result.before(this.arenaPanel);
+        list.hidden = this.arenaPanel.querySelector('button')!.getAttribute('aria-expanded') !== 'true';
+        list.scrollTop = 0;
+      }
+      return;
+    }
+    result.dataset.winner = winner;
+    result.querySelector('#arena-winner')!.textContent = winner.toUpperCase()+' WINS';
+    result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !net.isHost;
+    const note = result.querySelector<HTMLElement>('#arena-waiting')!;
+    note.hidden = net.isHost;
+    note.textContent = 'Waiting for the host to start a rematch.';
+    if (entering) {
+      result.querySelector('footer')!.before(this.arenaPanel);
+      list.hidden = false;
+      list.scrollTop = 0;
+      result.focus({preventScroll:true});
+    }
+  }
+
   private updateArena(arena: HudSnapshot['arena']) {
     if (!arena) {
-      if (this.lastRanks) {
+      if (this.lastArena) {
+        if (this.lastArena.winner) this.showArenaResults();
         this.arenaPanel.hidden = true;
         this.arenaRows.replaceChildren();
-        this.lastRanks = undefined;
-        this.lastTeams = undefined;
+        this.lastArena = undefined;
       }
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks,teams } = arena;
-    const last = this.lastRanks;
-    if (this.lastTeams?.red === teams?.red && this.lastTeams?.blue === teams?.blue &&
+    const { ranks,teams,winner,killLimit } = arena;
+    const previous = this.lastArena;
+    const last = previous?.ranks;
+    if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
+      previous?.winner === winner && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
       last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
-      r.kills === last[i].kills && r.deaths === last[i].deaths)) return;
-    this.lastRanks = ranks;
-    this.lastTeams = teams;
+      r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
+      r.points === last[i].points)) return;
+    this.lastArena = arena;
+    this.lastHost = net.isHost;
     this.arenaPanel.hidden = false;
+    if (winner || previous?.winner) this.showArenaResults(winner);
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams;
+    const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
+    goal.hidden = !teams || !killLimit;
+    goal.textContent = goal.hidden ? '' : 'First to '+killLimit;
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
@@ -306,6 +372,7 @@ export class HudUI {
     }
     this.arenaPanel.querySelector('table')!.setAttribute('aria-label',teams?'Team standings':'Free-for-all standings');
     this.arenaPanel.querySelector<HTMLTableCellElement>('th:last-child')!.hidden = !teams;
+    this.arenaPanel.querySelector<HTMLTableCellElement>('th[aria-label=Assists]')!.hidden = !teams;
     const rank = ranks.findIndex(pilot=>pilot.mine);
     this.arenaPanel.querySelector('button')!.textContent = rank<0 ? 'Standings' : `Standings · #${rank+1} of ${ranks.length}`;
     this.arenaRows.replaceChildren();
@@ -323,6 +390,7 @@ export class HudUI {
       }
       if (teams) {
         row.dataset.team = pilot.team;
+        row.insertCell().textContent = String(pilot.assists);
         row.insertCell().textContent = pilot.team?.toUpperCase() ?? '—';
       }
     });
@@ -346,7 +414,7 @@ export class HudUI {
     if(snap.arena){
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
-      missionPill.textContent=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D';
+      missionPill.textContent=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
     }
     else if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';

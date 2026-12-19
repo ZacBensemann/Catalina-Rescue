@@ -7,8 +7,9 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
-export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>};
+type Row={id:string,slot:number,life:number,hp:number,kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
+const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
 export class Arena {
   private models=new Map<string,FormationPlane>();
@@ -20,13 +21,15 @@ export class Arena {
   readonly contacts:{x:number,z:number,integrity:number,slot:number,friendly:boolean}[]=[];
   constructor(private scene:Scene,public state:ArenaState){}
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
+  get score(){const own=this.own;return own?points(own.kills,own.assists):0;}
   get hud(){
     const own=this.own;
-    const ranks=this.state.rows.map(({id,slot,kills,deaths,team,bot,name,skill})=>({
-      slot,kills,deaths,team,skill:bot?skill:undefined,points:kills*1000,mine:id===net.playerId,
+    const ranks=this.state.rows.map(({id,slot,kills,assists=0,deaths,team,bot,name,skill})=>({
+      slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     return {kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+      assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){

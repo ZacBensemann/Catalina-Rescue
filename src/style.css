@@ -1169,7 +1169,7 @@ select {
   grid-template-columns:minmax(0,1fr);
   gap:4px;
 }
-#escort-options > label:first-child:not([hidden]) {
+#escort-options > .battle-rule:not([hidden]) {
   grid-column:1/-1;
   grid-template-columns:auto minmax(0,1fr);
   align-items:center;
@@ -1192,7 +1192,7 @@ select {
   #escort-options select {min-height:44px;font-size:16px}
 }
 @media (max-width:400px) {
-  #escort-options > label:first-child:not([hidden]) {grid-template-columns:minmax(0,1fr);gap:4px}
+  #escort-options > .battle-rule:not([hidden]) {grid-template-columns:minmax(0,1fr);gap:4px}
 }
 @media (max-width:340px) {
   #escort-options:not([hidden]) {grid-template-columns:minmax(0,1fr)}
