@@ -130,6 +130,14 @@ export class FormationPlane {
       this.root.add(prop);
     }
   }
+  disposeFracture(){
+    if(!this.debris)return;
+    this.root.removeFromParent();
+    this.debris.removeFromParent();
+    // Only the severed body and panel have private geometry. Keep props and paint shared.
+    (this.root.children[0] as T.Mesh).geometry.dispose();
+    this.debris.geometry.dispose();
+  }
   update(dt:number,throttle:number){
     const step=dt*(7+T.MathUtils.clamp(throttle,0,1)*37);
     for(const prop of this.props)prop.rotation.z=(prop.rotation.z+step)%(2*Math.PI);

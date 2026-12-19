@@ -443,7 +443,7 @@ export class HudUI {
     this.updateArena(snap.arena);
     if(snap.arena){
       const a=snap.arena;
-      q('#run-guide').textContent=a.seconds?'RESPAWN IN '+a.seconds+' S'
+      q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
         : a.damage?a.damage+'  /  HULL '+Math.round(snap.hullRatio*100)+'%'
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';

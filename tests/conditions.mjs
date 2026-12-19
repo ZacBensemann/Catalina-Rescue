@@ -247,6 +247,52 @@ function contactPass(){
 }
 
 import {Breakup} from '../src/game/Breakup.ts';
+import {ArenaWrecks} from '../src/game/ArenaWrecks.ts';
+
+test('Remote wrecks preserve fracture priority, cap active models and retire unique geometry only',()=>{
+  const scene=new Scene(),wrecks=new ArenaWrecks(scene);
+  const pose=[0,550,0,0,0,0,1,0,0,-72];
+  wrecks.add(0,pose.slice(1),undefined);
+  assert.equal(scene.children.length,0);
+  wrecks.add(0,pose,[28,14,28]);
+  const [root,panel]=scene.children;
+  assert.ok(panel.position.z>6);
+  const disposed=[];
+  for(const asset of [root.children[0].geometry,panel.geometry,root.children[1].geometry,panel.material]){
+    asset.addEventListener('dispose',()=>disposed.push(asset));
+  }
+  wrecks.add(1,pose,[42,14,0]);
+  wrecks.add(2,pose,[0,42,0]);
+  wrecks.add(3,pose,undefined);
+  assert.equal(scene.children.length,6);
+  assert.equal(root.parent,null);
+  assert.equal(panel.parent,null);
+  assert.deepEqual(scene.children.filter(c=>c.isMesh).map(c=>Math.sign(c.position.x)),[-1,1,1]);
+  assert.equal(disposed.length,2);
+  assert.ok(disposed.includes(root.children[0].geometry) && disposed.includes(panel.geometry));
+  const world={getIslandCollisionHeight:()=>-1e6,getWaveHeight:()=>-1e6};
+  const fx={spawnSoftSmoke(){},spawnFireFlash(){}};
+  for(let frame=0;frame<98;frame++)wrecks.update(.05,world,fx,0,0);
+  assert.equal(scene.children.length,0);
+  assert.equal(disposed.length,2);
+});
+
+test('Remote aircraft impact once before respawn with bounded smoke across frame rates',()=>{
+  const world={getIslandCollisionHeight:()=>-1,getWaveHeight:()=>0};
+  for(const fps of [20,60]){
+    const scene=new Scene(),wrecks=new ArenaWrecks(scene);
+    let impacts=0,splashes=0,smoke=0;
+    const fx={spawnSoftSmoke(){smoke++},spawnFireFlash(){},spawnExplosion(){impacts++},
+      spawnWaterSplash(_,size){if(size===4)splashes++}};
+    wrecks.add(1,[0,10000,0,0,0,0,1,0,0,-72],undefined);
+    for(let frame=0;frame<4*fps;frame++)wrecks.update(1/fps,world,fx,0,0);
+    assert.equal(impacts,1);
+    assert.equal(splashes,1);
+    assert.ok(smoke>0 && smoke<=33);
+    for(let frame=0;frame<fps;frame++)wrecks.update(1/fps,world,fx,0,0);
+    assert.equal(scene.children.length,0);
+  }
+});
 
 test('Swept contacts identify the opposing outer wings and distinguish tail strikes',()=>{
   const contact=(x,y,z)=>{

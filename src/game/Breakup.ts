@@ -42,7 +42,16 @@ export class FallingAircraft {
     scene.add(root,debris!);
   }
 
-  step(dt:number,world:PacificWorld,fx:MissionEntities,time:number,sea:number){
+  // Both live observers and the pilot use the same time compression.
+  get fallRate(){
+    const climb=Math.max(0,this.velocity.y);
+    const height=Math.max(1,this.plane.root.position.y)+climb*climb/19.62;
+    return Math.max(1,(climb/9.81+Math.sqrt(height/4.9)+height/300)/4);
+  }
+
+  dispose(){this.plane.disposeFracture();}
+
+  step(dt:number,world:PacificWorld,fx:MissionEntities,time:number,sea:number,smokeInterval=.06){
     const {root,debris}=this.plane;
     const piece=debris!;
     if(piece.visible){
@@ -73,7 +82,7 @@ export class FallingAircraft {
     this.plane.update(dt,.3);
     this.smoke-=dt;
     if(this.smoke<=0){
-      this.smoke=Math.max(.06,p.y/13000);
+      this.smoke=Math.max(smokeInterval,p.y/13000);
       const fire=this.flame.set(this.section===2?0:6.5*this.side,3,this.section===2?7:-1).applyQuaternion(root.quaternion).add(p);
       fx.spawnSoftSmoke(fire,0x27211f,2.8,10,1.9,.8);
       fx.spawnFireFlash(fire,0xff7624,4.6,.15);
@@ -113,31 +122,32 @@ export class Breakup {
       if(Math.abs(row[3])>11000 || Math.abs(row[2])>100000 || Math.abs(row[4])>100000)continue;
       const f=new FallingAircraft(row,scene);
       this.aircraft.push(f);
-      const climb=Math.max(0,f.velocity.y);
-      const height=Math.max(1,row[3])+climb*climb/19.62;
-      this.rate=Math.max(this.rate,(climb/9.81+Math.sqrt(height/4.9)+height/300)/4);
+      this.rate=Math.max(this.rate,f.fallRate);
     }
     this.aircraft.sort((a,b)=>lead?a.pilot-b.pilot:b.pilot-a.pilot);
     if(this.focus)this.offset.copy(this.focus.axis).multiplyScalar(-28)
       .addScaledVector(this.focus.axis.clone().cross(up),18).setY(10);
   }
 
-  update(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
+  dispose(){for(const f of this.aircraft)f.dispose();}
+
+  update(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void,live=false){
     if(this.done || !this.focus)return;
     const step=1/90;
-    this.accumulator+=Math.min(.1,dt)*Math.min(45,this.rate);
+    const rate=Math.min(45,this.rate);
+    this.accumulator+=Math.min(.1,dt)*rate;
     // Detached panels keep tumbling through the brief impact hold.
     while(this.accumulator>=step && this.aircraft.some(f=>!f.impacted || f.plane.debris!.visible)){
       this.accumulator-=step;
       this.elapsed+=step;
       for(const f of this.aircraft){
         const hit=f.impacted;
-        f.step(step,world,fx,time+this.elapsed,sea);
+        f.step(step,world,fx,live?time:time+this.elapsed,sea,live?rate*.065:.06);
         if(!hit && f.impacted)impact();
       }
     }
     if(this.aircraft.every(f=>f.impacted))this.aftermath+=dt;
-    fx.updateEffects(dt*(this.aftermath?1:Math.min(3,this.rate)));
+    if(!live)fx.updateEffects(dt*(this.aftermath?1:Math.min(3,this.rate)));
     const p=this.focus.plane.root.position;
     camera.position.copy(p).add(this.offset);
     camera.position.y=Math.max(camera.position.y,world.getIslandCollisionHeight(camera.position.x,camera.position.z)+5);

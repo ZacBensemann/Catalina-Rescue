@@ -64,11 +64,13 @@ test('Arena relay owns scores and independent respawns, rejects stale lives and 
     tickArena(room,t+80);
   }
   assert.equal(a.hp,0);
+  assert.equal(a.shotDown,true);
   assert.equal(a.deaths,1);
   assert.equal(b.kills,1);
   tickArena(room,8779);
   assert.equal(a.hp,0);
   tickArena(room,8780);
+  assert.equal(a.shotDown,undefined);
   assert.notEqual(a.life,life);
   send(host,'arenaCrash',{life},8790);
   assert.equal(a.hp,100);

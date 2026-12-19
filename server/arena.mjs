@@ -95,6 +95,7 @@ function freeSlot(rows){
 }
 
 function down(a,r,killer,now){
+  r.shotDown=killer?true:undefined;
   r.hp=0;r.deaths++;r.back=now+5000;
   if(killer){
     killer.kills++;
@@ -180,7 +181,7 @@ export function tickArena(room,now=Date.now()){
   if(!a.winner)simulate(room,a,activeBots,now);
   const rows=Array.from(a.rows.values(),r=>({
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
-    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,
+    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,shotDown:r.shotDown,
     pose:a.time-r.at<1000 && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
@@ -235,7 +236,7 @@ function sectionHit(p,b,length,x,y,z,distanceSq){
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
-      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;
+      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
       r.surfaces=undefined;
     }
   }

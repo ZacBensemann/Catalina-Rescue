@@ -1,14 +1,17 @@
-import {Scene,Vector3,Quaternion} from 'three';
+import {Scene,Vector3,Quaternion,type PerspectiveCamera} from 'three';
 import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
+import {ArenaWrecks} from './ArenaWrecks';
+import {Breakup} from './Breakup';
+import type {PacificWorld} from '../world/PacificWorld';
 import {SurfaceDamage} from './Duel';
 import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={id:string,slot:number,life:number,hp:number,shotDown?:boolean,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
@@ -34,7 +37,39 @@ export class Arena {
     entities.spawnSoftSmoke(this.source,0x322e30,1.6,7,1.35,.6,this.drift);
   }
   readonly contacts:{x:number,z:number,integrity:number,slot:number,friendly:boolean}[]=[];
-  constructor(private scene:Scene,public state:ArenaState){}
+  readonly wrecks:ArenaWrecks;
+  private replay?:Breakup;
+  private watching?:string;
+  private view='';
+  constructor(private scene:Scene,public state:ArenaState){this.wrecks=new ArenaWrecks(scene);}
+
+  // Only the wreck runs on compressed time. The room and other aircraft stay live.
+  lossCamera(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
+    if(this.replay?.focus && !this.replay.done){
+      this.replay.update(dt,camera,world,fx,time,sea,impact,true);
+      this.view=this.replay.label;
+      return;
+    }
+    const own=this.own;
+    const eligible=(r:Row)=>r.id!==net.playerId && r.hp && (!own?.team || r.team===own.team)
+      && this.models.get(r.id)?.root.visible;
+    const rows=this.state.rows;
+    const target=rows.find(r=>r.id===this.watching && eligible(r)) ?? rows.find(eligible);
+    if(!target){
+      this.view=this.replay?.focus?this.replay.label:'';
+      return;
+    }
+    this.watching=target.id;
+    const root=this.models.get(target.id)!.root;
+    this.target.set(0,0,1).applyQuaternion(root.quaternion).setY(0).normalize().multiplyScalar(34);
+    if(this.target.lengthSq()<1)this.target.set(0,0,34);
+    camera.position.copy(root.position).add(this.target);
+    camera.position.y=Math.max(root.position.y+10,world.getIslandCollisionHeight(camera.position.x,camera.position.z)+6);
+    camera.up.set(0,1,0);
+    camera.lookAt(root.position);
+    camera.updateMatrixWorld();
+    this.view='WATCHING '+(target.name ?? net.players.find(p=>p.id===target.id)?.name ?? 'PILOT');
+  }
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
   get score(){const own=this.own;return own?points(own.kills,own.assists):0;}
   get hud(){
@@ -43,7 +78,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {view:this.view,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -73,7 +108,12 @@ export class Arena {
       if(row.id===net.playerId)continue;
       let model=this.models.get(row.id);
       if(!row.hp || !row.pose){
-        if(model?.root.visible && !row.hp)entities.spawnExplosion(model.root.position,0xff7432,16,10);
+        if(model?.root.visible && !row.hp){
+          if(row.shotDown && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
+            this.wrecks.add(row.slot,row.pose,row.surfaces);
+            entities.spawnExplosion(model.root.position,0xff7432,8,4);
+          }else entities.spawnExplosion(model.root.position,0xff7432,16,10);
+        }
         if(model)model.root.visible=false;
         continue;
       }
@@ -99,6 +139,10 @@ export class Arena {
     if(!own)return;
     const spawn=own.life!==this.life;
     if(spawn){
+      this.replay?.dispose();
+      this.replay=undefined;
+      this.watching=undefined;
+      this.view='';
       this.crashed=false;
       this.damage=new SurfaceDamage();
       this.life=own.life;
@@ -108,6 +152,10 @@ export class Arena {
       f.throttle=.86;
     }
     this.damage.sync(own.surfaces);
+    if(!own.hp && own.shotDown && !this.replay && !this.crashed && own.pose){
+      const section=this.damage.fracture || (own.slot%2?1:-1);
+      this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
+    }
     if(!this.crashed && own.slot%4===slot)this.trail(own,f.position,f.quaternion,entities);
     const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){

@@ -688,7 +688,7 @@ export class GameEngine {
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
-      this.landPlane?.root??this.aircraft.root,this.breakup?this.camera:undefined);
+      this.landPlane?.root??this.aircraft.root,(this.breakup || (this.arena && !this.aircraft.hull))?this.camera:undefined);
     this.postFX.render();
   };
 
@@ -755,6 +755,7 @@ export class GameEngine {
       }
       const state=this.arena.update(dt,this.flight,this.entities);
       if(!state)return;
+      this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,this.weatherSystem.getState().seaState);
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
         this.cameraRig.reset();
@@ -777,6 +778,10 @@ export class GameEngine {
         this.simTime+=dt;
         const weather=this.weatherSystem.update(dt,this.simTime);
         this.world.update(this.simTime,dt,false,this.flight.position,this.flight.getHeadingRad(),false,weather);
+        this.arena.lossCamera(dt,this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
+          this.sound.playExplosion(true);
+          this.postFX.triggerDamageFlash(.5);
+        });
         this.entities.updateEffects(dt);
         this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
         this.sound.stopContinuous();

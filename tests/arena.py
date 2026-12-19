@@ -127,6 +127,10 @@ with sync_playwright() as p:
             const m=JSON.parse(raw);
             if(m.kind==='arenaPose'){
                 window.arenaSocket=this;
+                if(window.forceCrash){
+                    window.forceCrash=false;
+                    m.kind='arenaCrash';
+                }
                 m.data.pose.splice(0,7,0,550,z,0,0,0,1);
             }
             if(m.kind==='arenaShot')m.data.shot=[-12,553,z,0,0,-1];
@@ -144,7 +148,9 @@ with sync_playwright() as p:
     expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
     wing.keyboard.up('Space')
     host.wait_for_function("Array.from(window.damageWarnings).some(line=>line.includes('L WING DAMAGED'))")
+    expect(host.locator('#run-guide')).to_contain_text('LEFT WING LOST')
     expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
+    host.wait_for_function("Array.from(window.damageWarnings).some(line=>line.includes('IMPACT'))")
     expect(late.locator('#hud-end-modal')).to_be_hidden()
     expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
     expect(host.locator('#hud-mission-pill')).to_contain_text('1 D')
@@ -187,6 +193,12 @@ with sync_playwright() as p:
     expect(third.locator('#arena-scores tbody tr')).to_have_count(3)
     expect(host.locator('#arena-scores tbody tr[data-team=red]')).to_have_count(2)
     print('Team battle started after free flight and balanced a late pilot')
+    host.evaluate('window.forceCrash=true')
+    expect(host.locator('#run-guide')).to_contain_text('WATCHING')
+    expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
+    expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
+    expect(host.locator('#run-guide')).not_to_contain_text('WATCHING')
+    print('Surviving teammate camera returned to pilot after crash respawn')
     third.close()
     late.close()
     wing.close()
