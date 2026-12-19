@@ -58,6 +58,7 @@ const skyTop=new THREE.Color(0x1f6aa8);
 const stormFog=new THREE.Color(0x7c8f9b);
 const warmFog=new THREE.Color(0xfab487);
 const nightFog=new THREE.Color(0x283c55);
+const probeBearing=Math.atan2(.54,-.78);
 const whiteMist=new THREE.Color(0xf4f9fc);
 
 export class PacificWorld {
@@ -1318,6 +1319,10 @@ export class PacificWorld {
         this.skyUniforms.uSunDir.value.copy(this.sunDirection);
         this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
       }
+      // Match the static probe's bright side to the key light. Keeping
+      // the horizon level prevents a tilted ocean reflection at noon.
+      this.scene.environmentRotation.y = this.hour === undefined ? 0
+        : Math.atan2(this.sunDirection.x,this.sunDirection.z)-probeBearing;
       this.oceanUniforms.uSunColor.value.copy(this.sunLight.color)
         .multiplyScalar(direct*(1 - storminess*0.87)*(0.12+0.88*day));
       this.sunLight.intensity = direct*(0.36 + day*2.19) * (1 - storminess * 0.55);

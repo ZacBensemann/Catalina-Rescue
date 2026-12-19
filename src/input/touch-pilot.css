@@ -53,7 +53,7 @@ html.touch-flight .short-screen #hud-root {
   .hud-compass-wrap { top:6px; width:clamp(110px, 100vw - 600px, 290px) }
   .compass-tape-mask {display:flex;justify-content:center;width:100%;overflow:hidden}
   #hud-compass-canvas {flex:none}
-  .flight-map:not(.expanded) { width:118px; top:46px; transform:none }
+  .flight-map:not(.expanded) { width:118px; top:var(--chart-top,46px); transform:none }
   .flight-map:not(.expanded) canvas {aspect-ratio:2.1}
   .flight-map-bar {padding:3px;gap:2px}
   .flight-map-bar span:first-child {display:none}
@@ -82,3 +82,16 @@ html.touch-flight #touch-fire {
 }
 html.touch-flight #touch-fire:active {background:#e46521}
 html.touch-flight .short-screen #hud-root #touch-fire {bottom:calc(max(9px,env(safe-area-inset-bottom)) + 102px)}
+
+/* Keep guidance high in the windscreen and clear of the instrument panel. */
+html.touch-flight .short-screen #hud-root.fpv-mode #run-guide {
+  top: 57px;
+  bottom: auto;
+  max-width: min(44vw, 370px);
+  padding: 4px 8px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+@media (max-width:690px) {
+  html.touch-flight .short-screen #hud-root.fpv-mode #run-guide {top:45px}
+}

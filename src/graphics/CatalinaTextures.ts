@@ -601,6 +601,19 @@ export class CockpitInstrumentsCanvas {
   public readonly canvas: HTMLCanvasElement;
   public readonly texture: THREE.CanvasTexture;
   private ctx: CanvasRenderingContext2D;
+  // Shared across aircraft and retries. Only the live panel becomes a GPU texture.
+  private static plate?: HTMLCanvasElement;
+  // Start and span are multiples of pi. Both ticks and hands use the same scale.
+  private static readonly scales = {
+    speed: {x:106,y:144,r:68,title:'AIRSPEED', start:-1.3,span:1.6,ticks:18, green:[.28,.78],red:[.82,1]},
+    altitude: {x:446,y:144,r:68,title:'ALTITUDE', start:-.5,span:2,ticks:20},
+    climb: {x:446,y:304,r:62,title:'CLIMB', start:.22,span:1.56,ticks:16},
+    load: {x:140,y:432,r:46,title:'AoA / G', start:-1.2,span:1.4,ticks:12,red:[.76,1]},
+    rpm: {x:854,y:118,r:62,title:'RPM L/R', start:-1.25,span:1.5,ticks:16,green:[.35,.84],red:[.88,1]},
+    boost: {x:952,y:218,r:54,title:'BOOST', start:-1.22,span:1.45,ticks:14,red:[.85,1]},
+    oil: {x:834,y:258,r:52,title:'OIL °C', start:-1.2,span:1.4,ticks:12,red:[.78,1]},
+    fuel: {x:894,y:392,r:56,title:'FUEL', start:-1.2,span:1.4,ticks:12,green:[.22,1],red:[0,.18]},
+  } as const;
   private radarSweep = 0;
   private stallBlinkTime = 0;
 
@@ -608,10 +621,14 @@ export class CockpitInstrumentsCanvas {
     this.canvas = document.createElement('canvas');
     this.canvas.width = 1024;
     this.canvas.height = 512;
-    this.ctx = this.canvas.getContext('2d')!;
+    this.ctx = this.canvas.getContext('2d', {alpha:false})!;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 8;
+    // Small phone viewports can compress four or more canvas pixels
+    // into one. Use the nearest filtered level to keep fine ticks steady.
+    this.texture.generateMipmaps = true;
+    this.texture.minFilter = THREE.LinearMipmapNearestFilter;
+    CockpitInstrumentsCanvas.plate ??= this.buildPlate();
 
     this.update(
       {
@@ -654,6 +671,84 @@ export class CockpitInstrumentsCanvas {
     this.radarSweep = (this.radarSweep + dt * 2.4) % (Math.PI * 2);
     this.stallBlinkTime += dt;
 
+    ctx.drawImage(CockpitInstrumentsCanvas.plate!, 0, 0);
+
+    // 2. Top Annunciator Lamp Strip + Glowing Red STALL Warning Lamp
+    const stallFlash = telemetry.isStalling && Math.sin(this.stallBlinkTime * 18) > -0.2;
+    const lamps: Array<{ x: number; label: string; on: boolean; color: string }> = [
+      { x: 118, label: 'STALL', on: stallFlash, color: '#ff2b2b' },
+      { x: 204, label: 'ENG HOT', on: engineHeat > 0.72, color: '#ff8a1f' },
+      { x: 290, label: 'WATER', on: telemetry.isOnWater, color: '#38d9f2' },
+      { x: 376, label: 'FLAPS', on: telemetry.flaps > 0.1, color: '#f4c842' },
+      { x: 462, label: 'INVRT', on: telemetry.isInverted, color: '#ff5252' },
+    ];
+    for (const lamp of lamps) {
+      ctx.save();
+      ctx.fillStyle = '#0a0d0c';
+      ctx.fillRect(lamp.x - 34, 24, 68, 26);
+      ctx.strokeStyle = '#3b4440';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lamp.x - 34, 24, 68, 26);
+
+      if (lamp.on) {
+        ctx.shadowColor = lamp.color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = lamp.color;
+        ctx.fillRect(lamp.x - 30, 28, 60, 18);
+        ctx.fillStyle = '#100e0c';
+      } else {
+        ctx.fillStyle = '#242b28';
+        ctx.fillRect(lamp.x - 30, 28, 60, 18);
+        ctx.fillStyle = '#aabbb0';
+      }
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 14px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lamp.label, lamp.x, 42, 57);
+      ctx.restore();
+    }
+
+    const clamp = THREE.MathUtils.clamp;
+    this.drawDial('speed', Math.round(telemetry.airspeedKnots)+' KT', clamp(telemetry.airspeedKnots/180,0,1));
+    this.drawArtificialHorizon(276,148,78,THREE.MathUtils.degToRad(telemetry.pitchDeg),
+      THREE.MathUtils.degToRad(telemetry.bankDeg));
+    this.drawDial('altitude', Math.round(telemetry.altitudeMeters)+'m',
+      (telemetry.altitudeMeters%500)/500, telemetry.altitudeMeters/2000);
+    this.drawTurnSlipDial(106,304,62,telemetry.bankDeg,telemetry.sideslipDeg);
+    this.drawHeadingGyro(276,308,66,telemetry.headingDeg);
+    const climb = Math.round(telemetry.verticalSpeedMs);
+    this.drawDial('climb', (telemetry.verticalSpeedMs>=0?'+':'')+climb, .5+.5*clamp(telemetry.verticalSpeedMs/25,-1,1));
+    this.drawDial('load', telemetry.gForce.toFixed(1)+'G', clamp((telemetry.aoaDeg+6)/28,0,1),
+      undefined,telemetry.isStalling);
+    this.drawFlapsDial(276,432,46,telemetry.flaps);
+    this.drawMarineRadarCRT(666,206,86,radarBlips);
+
+    this.drawDial('rpm', String(Math.round(1050+throttle*1650)), throttle, throttle+.045/(Math.PI*1.5));
+    this.drawDial('boost', Math.round(18+throttle*32)+'"', throttle);
+    const oilTemp=Math.round(62+throttle*36+engineHeat*42);
+    this.drawDial('oil', oilTemp+'°', clamp((oilTemp-40)/110,0,1), undefined,engineHeat>.72);
+    this.drawDial('fuel', '84%', .84);
+
+    // Skylight drifting across the dial glass as the aircraft banks.
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const x = 320 + 190 * Math.sin(telemetry.bankDeg * Math.PI / 180);
+    const glare = ctx.createLinearGradient(x-400, 0, x+190, 512);
+    glare.addColorStop(0, 'rgba(255,213,149,0.07)');
+    glare.addColorStop(0.3, 'rgba(255,226,193,0.025)');
+    glare.addColorStop(0.32, 'rgba(255,240,199,0.04)');
+    glare.addColorStop(0.6, 'rgba(196,210,216,0)');
+    ctx.fillStyle = glare;
+    ctx.fillRect(0,0,1024,512);
+    ctx.restore();
+    this.texture.needsUpdate = true;
+  }
+
+  private buildPlate(): HTMLCanvasElement {
+    const plate=document.createElement('canvas');
+    plate.width=this.canvas.width;
+    plate.height=this.canvas.height;
+    const ctx=plate.getContext('2d',{alpha:false})!;
     // 1. Matte black-olive weathered steel panel backing
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
     bgGrad.addColorStop(0, '#474039');
@@ -685,304 +780,91 @@ export class CockpitInstrumentsCanvas {
       ctx.fill();
     }
 
-    // 2. Top Annunciator Lamp Strip + Glowing Red STALL Warning Lamp
-    const stallFlash = telemetry.isStalling && Math.sin(this.stallBlinkTime * 18) > -0.2;
-    const lamps: Array<{ x: number; label: string; on: boolean; color: string }> = [
-      { x: 118, label: 'STALL', on: stallFlash, color: '#ff2b2b' },
-      { x: 204, label: 'ENG HOT', on: engineHeat > 0.72, color: '#ff8a1f' },
-      { x: 290, label: 'WATER', on: telemetry.isOnWater, color: '#38d9f2' },
-      { x: 376, label: 'FLAPS', on: telemetry.flaps > 0.1, color: '#f4c842' },
-      { x: 462, label: 'INVRT', on: telemetry.isInverted, color: '#ff5252' },
-    ];
-    for (const lamp of lamps) {
+    this.drawSwitchBank(ctx,370,404,174,64);
+    this.drawSwitchBank(ctx,588,336,156,128);
+    for(const dial of Object.values(CockpitInstrumentsCanvas.scales)){
+      const {x,y,r,ticks}=dial;
+      const start=dial.start*Math.PI, span=dial.span*Math.PI;
       ctx.save();
-      ctx.fillStyle = '#0a0d0c';
-      ctx.fillRect(lamp.x - 34, 24, 68, 26);
-      ctx.strokeStyle = '#3b4440';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(lamp.x - 34, 24, 68, 26);
-
-      if (lamp.on) {
-        ctx.shadowColor = lamp.color;
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = lamp.color;
-        ctx.fillRect(lamp.x - 30, 28, 60, 18);
-        ctx.fillStyle = '#ffffff';
-      } else {
-        ctx.fillStyle = '#242b28';
-        ctx.fillRect(lamp.x - 30, 28, 60, 18);
-        ctx.fillStyle = '#62706a';
+      ctx.translate(x,y);
+      ctx.fillStyle='#081110';
+      ctx.strokeStyle='#927c52';
+      ctx.lineWidth=4;
+      ctx.beginPath();
+      ctx.arc(0,0,r,0,2*Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      const arc=(range:readonly [number,number], colour:string)=>{
+        ctx.strokeStyle=colour;
+        ctx.lineWidth=5;
+        ctx.beginPath();
+        ctx.arc(0,0,r-8,start+range[0]*span,start+range[1]*span);
+        ctx.stroke();
+      };
+      if('green' in dial)arc(dial.green,'#45d487');
+      if('red' in dial)arc(dial.red,'#ff5640');
+      // The altimeter closes a full circle. Avoid printing its zero mark twice.
+      const marks=dial.span===2?ticks:ticks+1;
+      for(let i=0;i<marks;i++){
+        const angle=start+span*i/ticks;
+        const major=i%2===0;
+        const inner=r-(major?14:9);
+        ctx.strokeStyle=major?'#f5f9e9':'#a9c6b7';
+        ctx.lineWidth=major?3:2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle)*inner,Math.sin(angle)*inner);
+        ctx.lineTo(Math.cos(angle)*(r-4),Math.sin(angle)*(r-4));
+        ctx.stroke();
       }
-      ctx.shadowBlur = 0;
-      ctx.font = 'bold 11px Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(lamp.label, lamp.x, 41);
+      ctx.fillStyle='#bce4cf';
+      ctx.font='bold '+Math.round(r*.26)+'px Arial, sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(dial.title,0,-r*.29,r*1.21);
       ctx.restore();
     }
-
-    // =========================================================================
-    // LEFT FLIGHT INSTRUMENT CLUSTER (6 primary flight dials + AoA)
-    // =========================================================================
-    // 1. Airspeed (KT)
-    const iasFrac = THREE.MathUtils.clamp(telemetry.airspeedKnots / 180, 0, 1);
-    this.drawAnalogDial(
-      106,
-      144,
-      68,
-      'AIRSPEED',
-      `${Math.round(telemetry.airspeedKnots)} KT`,
-      iasFrac * Math.PI * 1.6 - Math.PI * 1.3,
-      { greenArc: [0.28, 0.78], redArc: [0.82, 1.0], ticks: 18 }
-    );
-
-    // 2. Artificial Horizon (with pitch ladder & roll bank index)
-    this.drawArtificialHorizon(
-      276,
-      148,
-      78,
-      THREE.MathUtils.degToRad(telemetry.pitchDeg),
-      THREE.MathUtils.degToRad(telemetry.bankDeg)
-    );
-
-    // 3. Altimeter (m)
-    const altFrac = ((telemetry.altitudeMeters % 500) / 500);
-    this.drawAnalogDial(
-      446,
-      144,
-      68,
-      'ALTITUDE',
-      `${Math.round(telemetry.altitudeMeters)}m`,
-      altFrac * Math.PI * 2 - Math.PI * 0.5,
-      { ticks: 20, secondaryNeedleAngle: (telemetry.altitudeMeters / 2000) * Math.PI * 2 - Math.PI * 0.5 }
-    );
-
-    // 4. Turn & Slip Coordinator (with sliding ball!)
-    this.drawTurnSlipDial(106, 304, 62, telemetry.bankDeg, telemetry.sideslipDeg);
-
-    // 5. Heading Gyro (rotating compass rose)
-    this.drawHeadingGyro(276, 308, 66, telemetry.headingDeg);
-
-    // 6. VSI (Vertical Speed m/s)
-    const vsiNorm = THREE.MathUtils.clamp(telemetry.verticalSpeedMs / 25, -1, 1);
-    this.drawAnalogDial(
-      446,
-      304,
-      62,
-      'CLIMB',
-      `${telemetry.verticalSpeedMs >= 0 ? '+' : ''}${Math.round(telemetry.verticalSpeedMs)}`,
-      Math.PI + vsiNorm * Math.PI * 0.78,
-      { ticks: 16 }
-    );
-
-    // 7. AoA & G-Force Dial (bottom left-center)
-    const aoaNorm = THREE.MathUtils.clamp((telemetry.aoaDeg + 6) / 28, 0, 1);
-    this.drawAnalogDial(
-      140,
-      432,
-      46,
-      'AoA / G',
-      `${telemetry.gForce.toFixed(1)}G`,
-      aoaNorm * Math.PI * 1.4 - Math.PI * 1.2,
-      { redArc: [0.76, 1.0], ticks: 12, accentColor: telemetry.isStalling ? '#ff3b30' : '#ffdf5e' }
-    );
-
-    // 8. Flaps Position Indicator (bottom center)
-    this.drawFlapsDial(276, 432, 46, telemetry.flaps);
-
-    // Toggle switch & breaker strip under VSI
-    this.drawSwitchBank(370, 404, 174, 64);
-
-    // =========================================================================
-    // CENTER-RIGHT: LIVE SWEEPING GREEN PHOSPHOR MARINE RADAR CRT (Image 3!)
-    // =========================================================================
-    this.drawMarineRadarCRT(666, 206, 86, radarBlips);
-
-    // Knobs & gain switches below CRT
-    this.drawSwitchBank(588, 336, 156, 128);
-
-    // =========================================================================
-    // FAR-RIGHT: TWIN ENGINE INSTRUMENT CLUSTER (RPM, BOOST, OIL TEMP, FUEL)
-    // =========================================================================
-    // 9. Twin Engine RPM (Dual L/R needles)
-    const rpmVal = Math.round(1050 + throttle * 1650);
-    const rpmAngle = throttle * Math.PI * 1.5 - Math.PI * 1.25;
-    this.drawAnalogDial(
-      854,
-      118,
-      62,
-      'RPM L/R',
-      `${rpmVal}`,
-      rpmAngle,
-      {
-        greenArc: [0.35, 0.84],
-        redArc: [0.88, 1.0],
-        ticks: 16,
-        secondaryNeedleAngle: rpmAngle + 0.045,
-      }
-    );
-
-    // 10. Manifold Boost
-    const boostInHg = Math.round(18 + throttle * 32);
-    this.drawAnalogDial(
-      952,
-      218,
-      54,
-      'BOOST',
-      `${boostInHg}"`,
-      throttle * Math.PI * 1.45 - Math.PI * 1.22,
-      { redArc: [0.85, 1.0], ticks: 14 }
-    );
-
-    // 11. Oil Temp
-    const oilTemp = Math.round(62 + throttle * 36 + engineHeat * 42);
-    const oilFrac = THREE.MathUtils.clamp((oilTemp - 40) / 110, 0, 1);
-    this.drawAnalogDial(
-      834,
-      258,
-      52,
-      'OIL °C',
-      `${oilTemp}°`,
-      oilFrac * Math.PI * 1.4 - Math.PI * 1.2,
-      { redArc: [0.78, 1.0], ticks: 12, accentColor: engineHeat > 0.72 ? '#ff4f38' : '#ffdf5e' }
-    );
-
-    // 12. Fuel Gauge
-    this.drawAnalogDial(
-      894,
-      392,
-      56,
-      'FUEL',
-      '84%',
-      0.84 * Math.PI * 1.4 - Math.PI * 1.2,
-      { greenArc: [0.22, 1.0], redArc: [0, 0.18], ticks: 12 }
-    );
-
-    // Skylight drifting across the dial glass as the aircraft banks.
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const x = 320 + 190 * Math.sin(telemetry.bankDeg * Math.PI / 180);
-    const glare = ctx.createLinearGradient(x-400, 0, x+190, 512);
-    glare.addColorStop(0, 'rgba(255,213,149,0.15)');
-    glare.addColorStop(0.3, 'rgba(255,226,193,0.04)');
-    glare.addColorStop(0.32, 'rgba(255,240,199,0.07)');
-    glare.addColorStop(0.6, 'rgba(196,210,216,0)');
-    ctx.fillStyle = glare;
-    ctx.fillRect(0,0,1024,512);
-    ctx.restore();
-    this.texture.needsUpdate = true;
+    return plate;
   }
 
-  private drawAnalogDial(
-    cx: number,
-    cy: number,
-    r: number,
-    title: string,
-    valueText: string,
-    needleAngle: number,
-    opts?: {
-      greenArc?: [number, number];
-      redArc?: [number, number];
-      ticks?: number;
-      secondaryNeedleAngle?: number;
-      accentColor?: string;
-    }
-  ): void {
-    const ctx = this.ctx;
+  private drawDial(
+    name:keyof typeof CockpitInstrumentsCanvas.scales, value:string, fraction:number,
+    second?:number, warning=false
+  ):void {
+    const ctx=this.ctx;
+    const {x,y,r,start,span}=CockpitInstrumentsCanvas.scales[name];
+    const needleAngle=(start+span*fraction)*Math.PI;
     ctx.save();
-
-    // Outer metallic gunmetal/brass bezel
+    ctx.translate(x,y);
+    if(second!==undefined){
+      const angle=(start+span*second)*Math.PI;
+      ctx.strokeStyle='#ff9838';
+      ctx.lineWidth=4;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.lineTo(Math.cos(angle)*r*.56,Math.sin(angle)*r*.56);
+      ctx.stroke();
+    }
+    const dx=Math.cos(needleAngle),dy=Math.sin(needleAngle);
+    ctx.strokeStyle=warning?'#ff5036':'#ffe06b';
+    ctx.lineWidth=4;
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#242b28';
+    ctx.moveTo(-dx*r*.16,-dy*r*.16);
+    ctx.lineTo(dx*(r-12),dy*(r-12));
+    ctx.stroke();
+    ctx.fillStyle='#b68a45';
+    ctx.beginPath();
+    ctx.arc(0,0,r*.1,0,Math.PI*2);
     ctx.fill();
 
-    // Dark backlit instrument face
-    const faceGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-    faceGrad.addColorStop(0, '#2a2622');
-    faceGrad.addColorStop(1, '#101414');
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = faceGrad;
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#6f5c37';
-    ctx.stroke();
-
-    // Colored operational arcs
-    const startA = -Math.PI * 1.25;
-    const spanA = Math.PI * 1.5;
-    if (opts?.greenArc) {
-      ctx.strokeStyle = 'rgba(72, 224, 148, 0.72)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r - 9, startA + opts.greenArc[0] * spanA, startA + opts.greenArc[1] * spanA);
-      ctx.stroke();
-    }
-    if (opts?.redArc) {
-      ctx.strokeStyle = 'rgba(255, 68, 56, 0.85)';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r - 9, startA + opts.redArc[0] * spanA, startA + opts.redArc[1] * spanA);
-      ctx.stroke();
-    }
-
-    // Phosphor-tinted WWII tick marks
-    const tickCount = opts?.ticks ?? 16;
-    for (let i = 0; i < tickCount; i++) {
-      const a = (i / tickCount) * Math.PI * 2;
-      const major = i % 2 === 0;
-      ctx.strokeStyle = major ? '#d7f4dd' : 'rgba(152, 208, 178, 0.55)';
-      ctx.lineWidth = major ? 2.2 : 1.3;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * (r - (major ? 14 : 10)), cy + Math.sin(a) * (r - (major ? 14 : 10)));
-      ctx.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4));
-      ctx.stroke();
-    }
-
-    // Title & crisp digital-style backlit readout
-    ctx.fillStyle = '#97cbb4';
-    ctx.font = `bold ${Math.max(10, Math.round(r * 0.21))}px Consolas, monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText(title, cx, cy - r * 0.34);
-
-    ctx.fillStyle = '#f2f7f5';
-    ctx.font = `bold ${Math.max(12, Math.round(r * 0.28))}px Consolas, monospace`;
-    ctx.fillText(valueText, cx, cy + r * 0.52);
-
-    // Optional secondary needle (e.g. 1000m altimeter or right engine RPM)
-    if (opts?.secondaryNeedleAngle !== undefined) {
-      ctx.strokeStyle = '#ff9838';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(
-        cx + Math.cos(opts.secondaryNeedleAngle) * (r * 0.56),
-        cy + Math.sin(opts.secondaryNeedleAngle) * (r * 0.56)
-      );
-      ctx.stroke();
-    }
-
-    // Main luminous needle
-    ctx.strokeStyle = opts?.accentColor ?? '#ffe26a';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - Math.cos(needleAngle) * (r * 0.16), cy - Math.sin(needleAngle) * (r * 0.16));
-    ctx.lineTo(cx + Math.cos(needleAngle) * (r - 14), cy + Math.sin(needleAngle) * (r - 14));
-    ctx.stroke();
-
-    // Center cap
-    ctx.fillStyle = '#9e8147';
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(4.5, r * 0.11), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle curved glass reflection
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 3, -Math.PI * 0.85, -Math.PI * 0.25);
-    ctx.stroke();
-
+    // Keep digits readable when a hand crosses the lower half of the face.
+    ctx.font='bold '+Math.round(r*.39)+'px Arial, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#060b0b';
+    ctx.lineWidth=4;
+    ctx.fillStyle='#fff9e5';
+    ctx.strokeText(value,0,r*.41,r*1.35);
+    ctx.fillText(value,0,r*.41,r*1.35);
     ctx.restore();
   }
 
@@ -1046,7 +928,7 @@ export class CockpitInstrumentsCanvas {
     for (const deg of [-60, -45, -30, -15, 0, 15, 30, 45, 60]) {
       const a = -Math.PI / 2 + THREE.MathUtils.degToRad(deg);
       ctx.strokeStyle = deg === 0 ? '#ffe26a' : 'rgba(220,240,235,0.75)';
-      ctx.lineWidth = deg === 0 ? 3 : 1.8;
+      ctx.lineWidth = deg === 0 ? 3.6 : 2.4;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10));
       ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
@@ -1090,8 +972,8 @@ export class CockpitInstrumentsCanvas {
     ctx.strokeStyle = '#6f5c37';
     ctx.stroke();
 
-    ctx.fillStyle = '#97cbb4';
-    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.fillStyle = '#bce4cf';
+    ctx.font = 'bold 15px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('TURN / SLIP', cx, cy - 30);
 
@@ -1157,13 +1039,13 @@ export class CockpitInstrumentsCanvas {
       const a = THREE.MathUtils.degToRad(deg - 90);
       const isCard = deg % 90 === 0;
       ctx.strokeStyle = isCard ? '#ffe26a' : 'rgba(180, 224, 200, 0.72)';
-      ctx.lineWidth = isCard ? 2.5 : 1.5;
+      ctx.lineWidth = isCard ? 3 : 2.2;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * (r - (isCard ? 16 : 11)), Math.sin(a) * (r - (isCard ? 16 : 11)));
       ctx.lineTo(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4));
       ctx.stroke();
     }
-    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.font = 'bold 18px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const cardinals: Array<[string, number]> = [
@@ -1188,11 +1070,11 @@ export class CockpitInstrumentsCanvas {
     ctx.fill();
 
     ctx.fillStyle = '#121a18';
-    ctx.fillRect(cx - 24, cy - 11, 48, 22);
+    ctx.fillRect(cx - 27, cy - 13, 54, 26);
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.font = 'bold 22px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`, cx, cy + 5);
+    ctx.fillText(`${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`, cx, cy + 8);
 
     ctx.restore();
   }
@@ -1208,14 +1090,14 @@ export class CockpitInstrumentsCanvas {
     ctx.strokeStyle = '#6f5c37';
     ctx.stroke();
 
-    ctx.fillStyle = '#97cbb4';
-    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.fillStyle = '#bce4cf';
+    ctx.font = 'bold 15px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('FLAPS', cx, cy - 18);
 
     const lbl = flaps > 0.75 ? 'LDG' : flaps > 0.2 ? 'T.O.' : 'UP';
     ctx.fillStyle = flaps > 0.2 ? '#ffe26a' : '#e2f0e8';
-    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.font = 'bold 18px Arial, sans-serif';
     ctx.fillText(lbl, cx, cy + 28);
 
     // Moving wing-flap bar
@@ -1346,8 +1228,7 @@ export class CockpitInstrumentsCanvas {
     ctx.restore();
   }
 
-  private drawSwitchBank(x: number, y: number, w: number, h: number): void {
-    const ctx = this.ctx;
+  private drawSwitchBank(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number): void {
     ctx.save();
     ctx.fillStyle = '#0e1312';
     ctx.fillRect(x, y, w, h);

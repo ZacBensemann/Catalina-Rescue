@@ -1,3 +1,4 @@
+import { buildMarineEnvironment } from '../graphics/MarineEnvironment';
 import { PositionLights } from '../graphics/PositionLights';
 import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
 import {arenaWeapon,localBoostXp,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
@@ -113,7 +114,7 @@ export class GameEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private cameraRig = new CameraRig();
-  private envTexture: THREE.Texture;
+  private environmentTarget: THREE.WebGLRenderTarget;
   private sound: SoundEngine;
   private input: InputManager;
   private crewAI = new CrewAI();
@@ -436,8 +437,18 @@ export class GameEngine {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(64, viewport.width / viewport.height, 0.22, 4600);
-    this.envTexture = this.buildTropicalEnvironment();
-    this.scene.environment = this.envTexture;
+    this.environmentTarget=buildMarineEnvironment(this.renderer);
+    this.scene.environment=this.environmentTarget.texture;
+    // The renderer survives mission changes. A WebGL context restoration
+    // needs a fresh capture because render targets no longer hold pixels.
+    this.renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      this.environmentTarget.dispose();
+      this.environmentTarget=buildMarineEnvironment(this.renderer);
+      this.scene.environment=this.environmentTarget.texture;
+    });
+    window.addEventListener('pagehide',event=>{
+      if(!event.persisted)this.environmentTarget.dispose();
+    });
     this.scene.environmentIntensity = 0.88;
 
     this.postFX = new PostFX(this.renderer, this.scene, this.camera);
@@ -529,42 +540,6 @@ export class GameEngine {
     this.loop(this.lastFrameTs);
   }
 
-  private buildTropicalEnvironment(): THREE.Texture {
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    pmrem.compileEquirectangularShader();
-    const envScene = new THREE.Scene();
-    const envSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(50, 24, 16),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        vertexShader: `
-          varying vec3 vDir;
-          void main() {
-            vDir = normalize(position);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          varying vec3 vDir;
-          void main() {
-            vec3 d = normalize(vDir);
-            vec3 sunDir = normalize(vec3(0.54, 0.32, -0.78));
-            vec3 sky = mix(vec3(0.86, 0.91, 0.90), vec3(0.14, 0.44, 0.80), smoothstep(0.0, 0.75, max(d.y, 0.0)));
-            vec3 sea = mix(vec3(0.12, 0.56, 0.64), vec3(0.03, 0.20, 0.34), smoothstep(0.0, 0.5, max(-d.y, 0.0)));
-            vec3 col = d.y >= 0.0 ? sky : sea;
-            float s = max(dot(d, sunDir), 0.0);
-            col += vec3(1.5, 1.3, 0.95) * pow(s, 18.0);
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-      })
-    );
-    envScene.add(envSphere);
-    const rt = pmrem.fromScene(envScene, 0.03);
-    pmrem.dispose();
-    return rt.texture;
-  }
-
   private handleResize = (): void => {
     this.camera.aspect = viewport.width / viewport.height;
     this.camera.updateProjectionMatrix();
@@ -620,7 +595,7 @@ export class GameEngine {
         if (resources.has(material)) continue;
         resources.add(material);
         for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture && value !== this.envTexture) resources.add(value);
+          if (value instanceof THREE.Texture && value !== this.environmentTarget.texture) resources.add(value);
         }
       }
     });

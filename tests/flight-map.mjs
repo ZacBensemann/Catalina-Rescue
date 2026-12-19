@@ -15,14 +15,15 @@ hooks.deregister();
 function setup(t,width=204,height=161){
   let time=0;
   t.mock.method(performance,'now',()=>time+=100);
-  const fills=[],strokes=[];
+  const fills=[],strokes=[],symbols=[],labels=[];
   const noop=()=>{};
   const ctx={
     save:noop,restore:noop,moveTo:noop,lineTo:noop,setTransform:noop,fillRect:noop,
-    translate:noop,rotate:noop,rect:noop,closePath:noop,fillText:noop,
+    translate:noop,rotate:noop,rect:noop,closePath:noop,strokeText:noop,
+    fillText(text){labels.push([this.fillStyle,text]);},
     beginPath(){this.path=null;},
     arc(...args){this.path=args;},
-    fill(){if(this.path)fills.push([this.fillStyle,...this.path]);},
+    fill(rule){if(this.path)fills.push([this.fillStyle,...this.path]);else symbols.push([this.fillStyle,rule]);},
     stroke(){if(this.path)strokes.push([this.strokeStyle,...this.path]);}
   };
   const createElement=()=>({clientWidth:width,clientHeight:height,getContext:()=>ctx,
@@ -31,15 +32,40 @@ function setup(t,width=204,height=161){
   globalThis.document={createElement,documentElement:{dataset:{}}};
   const map=new FlightMap(createElement());
   t.after(()=>{map.dispose();delete globalThis.window;delete globalThis.document;});
-  function draw(sortie,region='reach',enemies=[]){
-    fills.length=strokes.length=0;
+  function draw(sortie,region='reach',enemies=[],extra={}){
+    fills.length=strokes.length=symbols.length=labels.length=0;
     const islands=pacificMaps[region].islands.map(({x,z,r})=>({x,z,radius:r}));
     map.update({missionTime:time/1000,missionState:'playing',headingDeg:0,shipX:0,shipZ:130,
-      pacificMap:region,sortie,objectives:[],enemies},islands);
+      pacificMap:region,sortie,objectives:[],enemies,...extra},islands);
     return map.scale.textContent;
   }
-  return {draw,fills,strokes,map};
+  return {draw,fills,strokes,map,symbols,labels};
 }
+
+test('15 pilots keep exact chart positions with no extra copy from the gunsight',t=>{
+  const {draw,fills,symbols}=setup(t,116,84);
+  const allies=Array.from({length:15},(_,i)=>({x:(i-7)*75,z:-370,slot:i,friendly:i===0}));
+  const enemies=allies.slice(1).map(p=>({...p,hpRatio:1}));
+  draw('dogfight','lagoon',enemies,{arena:{},allies});
+  assert.deepEqual(fills.filter(([color])=>color==='#ff4052').map(([,x,y])=>[x,y]),
+    enemies.map(p=>[58+p.x*(116/2000),42-500*(116/2000)]));
+  assert.equal(fills.filter(([color])=>color==='#ff6863').length,0);
+  assert.ok(symbols.some(([color,rule])=>color==='#41deff' && rule==='evenodd'));
+});
+
+test('edge counts are per team, reset on each draw and leave close threats intact',t=>{
+  const {draw,fills,labels,symbols,strokes}=setup(t);
+  const allies=[{x:60,z:130},...Array.from({length:9},(_,i)=>({x:i,z:-2200,friendly:i<3}))];
+  draw('dogfight','lagoon',[],{arena:{},allies});
+  assert.ok(labels.some(([color,text])=>color==='#9af5ff' && text==='3'));
+  assert.ok(labels.some(([color,text])=>color==='#ffd6d4' && text==='6'));
+  assert.equal(symbols.filter(([color])=>color==='#ff4052'||color==='#41deff').length,2);
+  assert.equal(fills.filter(([color])=>color==='#ff4052').length,1);
+  assert.ok(strokes.some(([color])=>color==='#ff4052'));
+  draw('dogfight','lagoon',[],{arena:{},allies:[]});
+  assert.deepEqual(labels.map(([,text])=>text),['N']);
+  assert.ok(!symbols.some(([color])=>color==='#ff4052'||color==='#41deff'));
+});
 
 test('Storm Reach starts with land in view, preserves pilot zoom and restores the combat scale',t=>{
   const {draw,fills,map}=setup(t);

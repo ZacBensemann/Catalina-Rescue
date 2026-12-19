@@ -51,3 +51,35 @@ html[data-map-side=off] .flight-map, .flight-map[hidden] { display: none; }
   .flight-map { top: 40%; width: 129px; }
   .flight-map:not(.expanded) canvas { aspect-ratio: 1.9; }
 }
+
+/* Leave room for the status line on the left, and the taller of
+   the stacked power controls and the stick below each map position. */
+html.touch-flight .short-screen #hud-root .flight-map {
+  --thumb-height: 148px;
+  --chart-top: 58px;
+  --chart-room: calc(100% - var(--chart-top) - 8px - var(--thumb-height) - max(9px, env(safe-area-inset-bottom)));
+  top: var(--chart-top);
+  transform: none;
+  height: min(148px, var(--chart-room));
+}
+html.touch-flight[data-map-side=right] .short-screen #hud-root .flight-map {
+  --thumb-height: 106px;
+  --chart-top: 46px;
+}
+html.touch-flight .short-screen #hud-root .flight-map.expanded {
+  width: min(32vw, 235px);
+  height: min(214px, var(--chart-room));
+}
+html.touch-flight .short-screen #hud-root .flight-map canvas {
+  height: calc(100% - 34px);
+}
+html.touch-flight .short-screen #hud-root .flight-map .flight-map-bar {
+  padding: 2px;
+  gap: 2px;
+}
+html.touch-flight .short-screen #hud-root .flight-map button {
+  flex: 1 1 26px;
+  min-width: 24px;
+  height: 30px;
+  touch-action: manipulation;
+}

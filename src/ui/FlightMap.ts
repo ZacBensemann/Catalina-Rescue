@@ -13,6 +13,8 @@ const mapLabel = 'North-up moving map';
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
+type Traffic = {x:number;y:number;friendly:boolean;color:string;count:number;crowded:boolean};
+
 /** North-up chart. The displayed scale is the full width in metres. */
 export class FlightMap {
   private readonly panel = document.createElement('section');
@@ -37,6 +39,101 @@ export class FlightMap {
   private hopLabel = '';
   private time = -1;
   private track: {x:number;z:number;t:number}[] = [];
+  private readonly traffic:Traffic[]=[];
+
+  private drawTraffic(snap:HudSnapshot,w:number,h:number,px:number) {
+    const c=this.ctx, cx=w/2, cy=h/2;
+    const compact=w<160 || h<96;
+    const gap=compact ? 7 : 9;
+    let used=0;
+    const add=(x:number,z:number,friendly:boolean,color:string)=>{
+      const dx=(x-snap.shipX)*px, dy=(z-snap.shipZ)*px;
+      const edge=Math.abs(dx)<=cx && Math.abs(dy)<=cy ? 1
+        : Math.max(Math.abs(dx)/Math.max(1,cx-5),Math.abs(dy)/Math.max(1,cy-5));
+      const u=dx/edge,v=dy/edge;
+      let crowded=false;
+      for(let i=0;i<used;i++){
+        const p=this.traffic[i],d=(u-p.x)**2+(v-p.y)**2;
+        // Combine only arrows of the same allegiance. Keep every visible
+        // pilot at its measured position, even inside a tight formation.
+        if(edge>1 && p.count && p.friendly===friendly && d<12*12){
+          p.count++;
+          p.x+=(u-p.x)/p.count;
+          p.y+=(v-p.y)/p.count;
+          return;
+        }
+        if(d<gap*gap)crowded=p.crowded=true;
+      }
+      const p=this.traffic[used] ??= {x:0,y:0,friendly:false,color:'',count:0,crowded:false};
+      p.x=u;p.y=v;p.friendly=friendly;p.color=color;p.count=edge>1 ? 1 : 0;p.crowded=crowded;
+      used++;
+    };
+    // Arena contacts cover both teams, including aircraft behind the pilot.
+    // Its enemies array is the gunsight's projected subset of those contacts.
+    for(const p of snap.allies??[]){
+      const friendly=!!p.friendly || (!snap.arena && !snap.duel);
+      add(p.x,p.z,friendly,!friendly?'#ff4052':!snap.arena && p.integrity<=50?'#ffb03a':'#41deff');
+    }
+    if(!snap.arena)for(const p of snap.enemies)if(p.hpRatio>0)add(p.x,p.z,false,'#ff6863');
+
+    c.save();
+    c.textAlign='center';c.textBaseline='middle';
+    c.font='bold 10px "Segoe UI",sans-serif';
+    c.lineJoin='round';
+    // Edge arrows first. Prioritise live, on-chart threats over distant counts.
+    for(let i=0;i<used;i++){
+      const p=this.traffic[i];
+      if(!p.count)continue;
+      const angle=Math.atan2(p.y,p.x);
+      c.save();
+      // Separate friendly and hostile arrows on a shared bearing.
+      let u=cx+p.x,v=cy+p.y;
+      if(p.friendly)for(let j=0;j<used;j++){
+        const other=this.traffic[j];
+        if(!other.count || other.friendly || (p.x-other.x)**2+(p.y-other.y)**2>=100)continue;
+        if(Math.abs(p.y)*cx>=Math.abs(p.x)*cy)u=cx+other.x+(other.x>0?-10:10);
+        else v=cy+other.y+(other.y>0?-10:10);
+        break;
+      }
+      c.translate(u,v);
+      c.rotate(angle);
+      c.beginPath();c.moveTo(4,0);c.lineTo(-3,-4);
+      if(p.friendly)c.lineTo(-1,0);
+      c.lineTo(-3,4);c.closePath();
+      c.fillStyle=p.color;c.strokeStyle='#062032';c.lineWidth=2;
+      c.stroke();c.fill();
+      if(p.count>1){
+        c.translate(-9,0);c.rotate(-angle);
+        const count=String(p.count);
+        c.lineWidth=3;c.strokeText(count,0,0);
+        c.fillStyle=p.friendly?'#9af5ff':'#ffd6d4';c.fillText(count,0,0);
+      }
+      c.restore();
+    }
+    // Draw hollow allied squares below hostile dots so even a stacked pair
+    // has two distinct silhouettes. Bearing arcs remain outside the ownship.
+    for(let pass=0;pass<2;pass++)for(let i=0;i<used;i++){
+      const p=this.traffic[i];
+      if(p.count || p.friendly!==(pass===0))continue;
+      const near=p.x*p.x+p.y*p.y;
+      if(near<14*14){
+        const bearing=Math.atan2(p.y,p.x),half=near<.25 ? Math.PI : p.crowded ? .17 : .29;
+        c.beginPath();c.arc(cx,cy,p.friendly?12:15,bearing-half,bearing+half);
+        c.strokeStyle='#062032';c.lineWidth=4;c.stroke();
+        c.strokeStyle=p.color;c.lineWidth=2.5;c.stroke();
+      }
+      const x=cx+p.x,y=cy+p.y;
+      c.beginPath();
+      if(p.friendly){
+        const r=compact?3.6:4.4;
+        c.rect(x-r,y-r,r*2,r*2);
+        c.rect(x-r+1.7,y-r+1.7,r*2-3.4,r*2-3.4);
+      }else c.arc(x,y,p.crowded?2.1:compact?2.8:3.5,0,tau);
+      c.strokeStyle='#062032';c.lineWidth=2;c.stroke();
+      c.fillStyle=p.color;c.fill('evenodd');
+    }
+    c.restore();
+  }
 
   constructor(root:HTMLElement) {
     root.classList.add('with-flight-map');
@@ -387,24 +484,18 @@ export class FlightMap {
       }
       c.restore();
     }
-    for(const contact of snap.allies ?? []) {
-      if(contact.friendly) marker(contact.x,contact.z,'#41deff','friendly');
-      else if(snap.arena || snap.duel) marker(contact.x,contact.z,'#ff4052','enemy');
-      else marker(contact.x,contact.z,contact.integrity<=50?'#ffb03a':'#41deff','ally');
+    const combat=snap.arena || snap.duel || snap.sortie==='dogfight';
+    if(!combat){
+      for(const contact of snap.allies ?? []) {
+        if(contact.friendly) marker(contact.x,contact.z,'#41deff','friendly');
+        else marker(contact.x,contact.z,contact.integrity<=50?'#ffb03a':'#41deff','ally');
+      }
+      for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     }
-    for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     const radar=snap.breakwater?.radar;
     if(radar)marker(radar.x,radar.z,snap.breakwater?.radarHp?'#ffac67':'#99acb0','radar');
     const next=snap.breakwater?.target;
     if(next)marker(next.x,next.z,'#ffda68','breakwater');
-    c.save();
-    c.translate(w/2,h/2);
-    c.rotate(snap.headingDeg*Math.PI/180);
-    c.beginPath();
-    c.moveTo(0,-11);
-    for(const [x,y] of [[2,-8],[2,-3],[10,1],[10,3],[2,2],[1.5,6],[4,8],[4,9],[0,8],[-4,9],[-4,8],[-1.5,6],[-2,2],[-10,3],[-10,1],[-2,-3],[-2,-8]]) c.lineTo(x,y);
-    c.closePath(); c.fillStyle='#fffdf2'; c.strokeStyle='#102733'; c.lineWidth=3;
-    c.stroke(); c.fill(); c.restore();
     dot(14,14,10,'#041d29ca');
     c.fillStyle='#f9f5e8'; c.font='bold 10px "Segoe UI"'; c.textAlign='center'; c.fillText('N',14,18);
     if(hop){
@@ -424,5 +515,14 @@ export class FlightMap {
       this.hopSector=-1;
       this.canvas.setAttribute('aria-label',mapLabel);
     }
+    if(combat)this.drawTraffic(snap,w,h,px);
+    c.save();
+    c.translate(w/2,h/2);
+    c.rotate(snap.headingDeg*Math.PI/180);
+    c.beginPath();
+    c.moveTo(0,-11);
+    for(const [x,y] of [[2,-8],[2,-3],[10,1],[10,3],[2,2],[1.5,6],[4,8],[4,9],[0,8],[-4,9],[-4,8],[-1.5,6],[-2,2],[-10,3],[-10,1],[-2,-3],[-2,-8]]) c.lineTo(x,y);
+    c.closePath(); c.fillStyle='#fffdf2'; c.strokeStyle='#102733'; c.lineWidth=3;
+    c.stroke(); c.fill(); c.restore();
   }
 }

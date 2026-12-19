@@ -872,12 +872,15 @@ export class CatalinaAircraft {
       map: this.cockpitInstruments.texture, toneMapped: false,
       color: new THREE.Color(1.15, 1.15, 1.15),
     });
-    const instPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.51, 0.59), instMat);
-    instPlane.position.set(-0.02, 1.205, -5.108);
+    // Preserve the top sight line. A near 2:1 panel keeps circular dials
+    // round at the normal eye position instead of stretching the scales.
+    const panelWidth=1.39, panelHeight=.665;
+    const instPlane = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth,panelHeight), instMat);
+    instPlane.position.set(-0.02,1.50-panelHeight/2,-5.108);
     instPlane.rotation.x = -0.09;
     this.cockpitGroup.add(instPlane);
 
-    // The instrument canvas is wider than its source aspect. Map the raised
+    // Align the raised
     // metal bezels and fasteners in the same pixel coordinates as each dial.
     const dialLayout = [
       [106,144,68], [276,148,78], [446,144,68], [106,304,62], [276,308,66],
@@ -886,7 +889,7 @@ export class CatalinaAircraft {
     ];
     const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.045, 8, 48), steelMat, dialLayout.length);
     const bolts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0042, 8, 6), rivetMat, dialLayout.length * 4);
-    const sx = 1.51 / 1024, sy = 0.59 / 512;
+    const sx = panelWidth / 1024, sy = panelHeight / 512;
     dialLayout.forEach(([cx, cy, r], i) => {
       const x = (cx - 512) * sx, y = (256 - cy) * sy;
       rims.setMatrixAt(i, new THREE.Matrix4().makeScale((r + 2) * sx, (r + 2) * sy, 0.1).setPosition(x, y, 0.004));
