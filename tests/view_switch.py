@@ -7,6 +7,8 @@ frameMs measures the first post-render animation callback. gpuReadyMs is an
 upper bound from a nonblocking WebGL fence, including browser scheduling.
 nextRafAfterFenceMs measures the next animation callback after observing
 GPU completion. This is a presentation opportunity, not display scanout.
+Set VIEW_PROFILE=1 with --cold to diagnose synchronous WebGL calls over 3 ms
+and browser long frames. These CPU timings overlap, and profiling adds cost.
 """
 import argparse
 import json
@@ -26,12 +28,137 @@ parser.add_argument('--cycles', type=int)
 parser.add_argument('--warmup', type=float)
 parser.add_argument('--input', choices=['key', 'button'], default='key')
 args = parser.parse_args()
+profile = os.getenv('VIEW_PROFILE') == '1'
 if args.cycles is None:
     args.cycles = 2 if args.cold else 3
 if args.warmup is None:
     args.warmup = 0 if args.cold else 5.5
 if args.cycles < 2 or not 0 <= args.warmup < float('inf'):
     parser.error('Use at least two cycles and a nonnegative warmup.')
+
+# Three can link an unseen program during setup but query its status on the
+# first draw much later. Follow those handles from page creation, including
+# when the program is attached before the first camera measurement.
+track_shaders = r"""(() => {
+    const proto=WebGL2RenderingContext.prototype;
+    const sources=new WeakMap(), attached=new WeakMap(), links=new WeakMap();
+    const source=proto.shaderSource, attach=proto.attachShader, link=proto.linkProgram;
+    let shaders=0, programs=0;
+    proto.shaderSource=function(shader,text) {
+        const result=source.apply(this,arguments);
+        if(this.canvas.id==='game-canvas' && typeof text==='string'){
+            sources.set(shader,{header:text.slice(0,4096),length:text.length});
+            shaders++;
+        }
+        return result;
+    };
+    proto.attachShader=function(program,shader) {
+        const result=attach.apply(this,arguments);
+        if(this.canvas.id==='game-canvas'){
+            if(!attached.has(program)) attached.set(program,new Set());
+            attached.get(program).add(shader);
+        }
+        return result;
+    };
+    proto.linkProgram=function(program) {
+        const result=link.apply(this,arguments);
+        if(this.canvas.id==='game-canvas')links.set(program,++programs);
+        return result;
+    };
+    window.shaderTrace={
+        counts:()=>({shaders,programs}),
+        describe(handle) {
+            const inputs = attached.has(handle) ? [...attached.get(handle)] : [handle];
+            const parts = inputs.map(s=>sources.get(s)).filter(Boolean);
+            if(!parts.length)return;
+            // Parse only slow calls, not every compilation. Both stages
+            // matter: instancing is vertex-only and opacity fragment-only.
+            const header=parts.map(p=>p.header).join('\n');
+            const type=/#define SHADER_TYPE[ \t]+([^\r\n]+)/.exec(header)?.[1]?.trim();
+            const name=/#define SHADER_NAME[ \t]+([^\r\n]+)/.exec(header)?.[1]?.trim();
+            const flags=new Set();
+            for(const match of header.matchAll(/^#define (?:USE_([A-Z0-9_]+)|(DOUBLE_SIDED|FLIP_SIDED|OPAQUE|TONE_MAPPING|FOG_EXP2|SHADOWMAP_TYPE_\w+))\b/gm))
+                flags.add(match[1] || match[2]);
+            return {program:links.get(handle),type:(type || 'GLSL').slice(0,48),
+                name:name?.slice(0,48),flags:[...flags].sort().join('|').slice(0,180),
+                lengths:parts.map(p=>p.length)};
+        }
+    };
+})()"""
+
+# Keep all wrappers outside normal timing runs. Use only the game's WebGL
+# context and never force a GPU query, readback or extra synchronization.
+install_profile = r"""() => {
+    const gl = document.querySelector('#game-canvas').getContext('webgl2');
+    const round = n => Math.round(n*100)/100;
+    const status = new Map(['LINK_STATUS','COMPILE_STATUS','VALIDATE_STATUS',
+        'ACTIVE_UNIFORMS','ACTIVE_ATTRIBUTES'].map(key => [gl[key],key]));
+    let inputAt, events, initial;
+    const methods = [
+        'createShader','shaderSource','compileShader','createProgram','attachShader','linkProgram',
+        'getShaderParameter','getProgramParameter','getShaderInfoLog','getProgramInfoLog',
+        'validateProgram','getActiveUniform','getActiveAttrib','getUniformLocation','getAttribLocation',
+        'useProgram','createBuffer','bufferData','bufferSubData','getBufferSubData','createVertexArray',
+        'createTexture','texImage2D','texSubImage2D','texStorage2D','generateMipmap','copyTexSubImage2D',
+        'createFramebuffer','checkFramebufferStatus','renderbufferStorage','renderbufferStorageMultisample',
+        'blitFramebuffer','readPixels','getParameter','clear','drawArrays','drawElements',
+        'drawArraysInstanced','drawElementsInstanced','fenceSync','clientWaitSync','flush','finish'
+    ];
+    for (const method of methods) {
+        const original = gl[method];
+        if (!original) continue;
+        gl[method] = function() {
+            if (!events) return original.apply(this,arguments);
+            const begin = performance.now();
+            const result = original.apply(this,arguments);
+            const duration = performance.now()-begin;
+            if (duration>3) {
+                const item = {method,atMs:round(begin-inputAt),ms:round(duration)};
+                const shader=window.shaderTrace.describe(arguments[0]);
+                if (shader) item.shader=shader;
+                if (method==='getShaderParameter' || method==='getProgramParameter')
+                    item.query=status.get(arguments[1]) ?? arguments[1];
+                if (method==='bufferData' || method==='bufferSubData') {
+                    const data=arguments[method==='bufferData'?1:2];
+                    item.sourceBytes=data?.byteLength ?? data;
+                }
+                events.push(item);
+            }
+            return result;
+        };
+    }
+    const types = PerformanceObserver.supportedEntryTypes.filter(type =>
+        type==='longtask' || type==='long-animation-frame');
+    function collect(entries) {
+        if (!events) return;
+        for (const e of entries) {
+            if (e.startTime+e.duration<=inputAt || e.duration<=3) continue;
+            const item = {method:e.entryType,atMs:round(e.startTime-inputAt),ms:round(e.duration)};
+            if (e.entryType==='long-animation-frame') {
+                item.blockingMs=round(e.blockingDuration);
+                item.scripts=e.scripts.filter(s=>s.duration>3).map(s=>({
+                    source:s.sourceFunctionName || s.invoker,ms:round(s.duration),
+                    layoutMs:round(s.forcedStyleAndLayoutDuration)
+                }));
+            }
+            events.push(item);
+        }
+    }
+    const observer = new PerformanceObserver(list=>collect(list.getEntries()));
+    if (types.length) observer.observe({entryTypes:types});
+    window.viewTrace = {
+        start(time) { inputAt=time; events=[]; initial=window.shaderTrace.counts(); },
+        finish() {
+            collect(observer.takeRecords());
+            const trace=events.sort((a,b)=>a.atMs-b.atMs);
+            events=null;
+            const counts=window.shaderTrace.counts();
+            return {slowEvents:trace,shaderCount:counts.shaders-initial.shaders,
+                    links:counts.programs-initial.programs,totalLinks:counts.programs};
+        }
+    };
+    return types;
+}"""
 
 # Register after launch so this callback samples the end of game frames.
 # Include the frame straddling input in the post-switch gaps. Recording
@@ -95,6 +222,7 @@ observe = """cold => {
                 pixelDelta = delta / before.length;
             }
             samples.push({
+                ...(window.viewTrace ? window.viewTrace.finish() : {}),
                 from:current.from, to:current.to,
                 cockpit:current.cockpit,
                 dispatchMs:current.dispatchAt-current.inputAt,
@@ -119,6 +247,7 @@ observe = """cold => {
         const dispatchAt = performance.now();
         current = {from:label.textContent, dispatchAt, index:frames.length,
                    inputAt:cold ? event.timeStamp : dispatchAt};
+        window.viewTrace?.start(current.inputAt);
     }
     window.addEventListener('keydown', e => { if(e.code === 'KeyV' && !e.repeat) start(e); }, true);
     label.addEventListener('click', start, true);
@@ -151,6 +280,8 @@ def measure(aircraft):
         page = browser.new_page(viewport=dict(width=1920, height=1080))
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        if profile:
+            page.add_init_script(track_shaders)
         page.add_init_script("""localStorage.setItem('mayday.flightSettings.v1',JSON.stringify({
             graphics:{preset:'high'},conditions:{hour:16,timeRate:0,windSpeed:0,windFrom:0,weather:'golden_clear'}
         }))""")
@@ -161,6 +292,8 @@ def measure(aircraft):
             e => window.launchAt=e.timeStamp, {capture:true,once:true})""")
         page.click('#btn-run')
         page.wait_for_selector('#hud-fps')
+        if profile:
+            print('WebGL CPU calls >3 ms and browser entries', page.evaluate(install_profile), flush=True)
         renderer = page.evaluate(observe, args.cold)
         print(aircraft, args.input, renderer, 'cold' if args.cold else 'standard', flush=True)
         software = any(s in renderer.lower() for s in ('swiftshader','llvmpipe','softpipe','warp','basic render'))
@@ -213,6 +346,15 @@ def measure(aircraft):
                                   repeatMedianGpuReadyMs=round(statistics.median(samples[1:]), 1),
                                   maxGpuReadyMs=max(samples))), flush=True)
         worst = max(rows, key=lambda row: row['afterMaxMs'])
+        if profile:
+            summary = {}
+            for row in rows:
+                for event in row['slowEvents']:
+                    item = summary.setdefault(event['method'], dict(count=0, maxMs=0))
+                    item['count'] += 1
+                    if event['ms'] > item['maxMs']:
+                        item.update(maxMs=event['ms'], to=row['to'], cycle=row['cycle'])
+            print(json.dumps(dict(aircraft=aircraft, slowEventSummary=summary)), flush=True)
         print(json.dumps(dict(aircraft=aircraft, cycles=args.cycles,
                               firstCockpitGpuReadyMs=rows[0]['gpuReadyMs'],
                               firstCockpitNextRafAfterFenceMs=rows[0]['nextRafAfterFenceMs'],

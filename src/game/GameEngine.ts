@@ -1,3 +1,4 @@
+import { PositionLights } from '../graphics/PositionLights';
 import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
 import {arenaWeapon,localBoostXp,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
 import {RespawnKit} from '../ui/RespawnKit';
@@ -142,6 +143,7 @@ export class GameEngine {
     this.kitChoice={model,weapon};
     this.arena?.selectKit(model,weapon);
   });
+  private readonly positionLights=new WeakMap<THREE.Object3D,PositionLights>();
   private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
   private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
@@ -1203,6 +1205,17 @@ export class GameEngine {
       waveH,
       blips
     );
+
+    // Arena respawns may switch to a cached airframe. Lights stay on
+    // their original parent and inherit its visibility and disposal.
+    const airframe=this.landPlane?.root??this.aircraft.exteriorGroup;
+    const view=this.cameraRig.getMode();
+    let lamps=this.positionLights.get(airframe);
+    if (!lamps && atmosphere.night) {
+      lamps=new PositionLights(airframe,this.config.model??'catalina');
+      this.positionLights.set(airframe,lamps);
+    }
+    lamps?.update(atmosphere.night,view==='locked'||view==='chase',this.flight.engineRunning);
 
     // 2. Ops / Rescue Winch & Sea-Mine Defusal
     // Occupied seats stay neutral during packet gaps. AI may resume only on release.

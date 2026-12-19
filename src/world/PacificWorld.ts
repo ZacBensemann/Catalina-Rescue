@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Twilight } from '../graphics/Twilight';
 import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
 import {pacificMaps,type PacificMap} from './PacificMaps';
@@ -51,6 +52,12 @@ function buildOceanLattice(){
   return texture;
 }
 const oceanLattice=buildOceanLattice();
+const dayKey=new THREE.Color(0xfff1d9);
+const lowKey=new THREE.Color(0xff9c5e);
+const skyTop=new THREE.Color(0x1f6aa8);
+const stormFog=new THREE.Color(0x7c8f9b);
+const warmFog=new THREE.Color(0xfab487);
+const nightFog=new THREE.Color(0x283c55);
 const whiteMist=new THREE.Color(0xf4f9fc);
 
 export class PacificWorld {
@@ -74,6 +81,7 @@ export class PacificWorld {
   private readonly cloudDrift = {value: new THREE.Vector2()};
   private readonly dayEnvironment: number;
   private hemiLight!: THREE.HemisphereLight;
+  private readonly orbit=new Twilight();
   private readonly aircraftShadow=new AircraftShadow();
   private skyUniforms!: {
     uTime: { value: number };
@@ -138,7 +146,7 @@ export class PacificWorld {
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: { ...this.skyUniforms, uLattice:{value:oceanLattice}, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.horizonFog },
+      uniforms: { ...this.skyUniforms, uMoonDir:{value:this.orbit.moon}, uLattice:{value:oceanLattice}, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.horizonFog },
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -150,6 +158,7 @@ export class PacificWorld {
       fragmentShader: `
         uniform float uTime;
         uniform vec3 uSunDir;
+        uniform vec3 uMoonDir;
         uniform float uCloudCover;
         uniform float uStorminess;
         uniform float uDay;
@@ -288,7 +297,10 @@ export class PacificWorld {
             float stars = star * smoothstep(0.967,1.0,seed) * smoothstep(0.035,0.20,y);
             night += stars * vec3(0.50,0.61,0.78) * (1.0-overcast) * sunVis;
             night += col * vec3(0.025,0.041,0.080);
-            night += vec3(0.68,0.79,1.0)*sunVis*(smoothstep(0.99952,0.9997,sunDot)+0.084*pow(sunDot,95.0));
+            float moonDot = clamp(dot(d,uMoonDir),0.0,1.0);
+            float silver = smoothstep(0.99976,0.99985,moonDot);
+            float halo = pow(moonDot,112.0);
+            night += vec3(0.68,0.79,1.0)*sunVis*(1.0-0.9*overcast)*(silver+0.093*halo);
             col = mix(night,col,uDay);
           }
           col = mix(uHorizonFog, col, smoothstep(0.0,0.063+0.04*uStorminess,d.y));
@@ -530,7 +542,10 @@ export class PacificWorld {
             * (1.0-smoothstep(65.0,225.0,dist));
           // The stretched mesh aliases against the swells at long distances.
           // Fade unresolved wave slopes into the broad sky reflection.
-          float swell = 1.0-smoothstep(680.0,2100.0,dist);
+          // A low-angle view compresses far swell into bright horizontal
+          // lines. Fade sooner for those rays, keeping the overhead view.
+          float foreshortening = mix(0.39,1.0,smoothstep(0.015,0.24,abs(V.y)));
+          float swell = 1.0-smoothstep(680.0,2100.0,dist/foreshortening);
           vec3 N = normalize(mix(vec3(0.,1.,0.),vNormal,swell) - vec3(chop.x,0.0,chop.y)*detailFade*sqrt(uSeaState));
           float crest = mix(0.47,vWaveCrest,swell);
           vec3 R = reflect(-V, N);
@@ -676,10 +691,17 @@ export class PacificWorld {
           col *= (1.0 - shAlpha);
           col = mix(col, vec3(0.95, 0.99, 1.0)*mix(0.085,1.0,uDay), clamp(totalFoam + wakeAlpha*(0.72+0.48*filaments), 0.0, 0.95));
 
-          float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-          #ifdef TASMAN
+          // Seen above the trade-wind layer, the long sight line to
+          // the sea passes through less haze. Retain a blue horizon and
+          // broad cloud shadows, but keep the original squall visibility.
+          float thinAir = smoothstep(140.0,1150.0,cameraPosition.y)
+                        * (1.0-smoothstep(0.00019,0.00046,uFogDensity));
+          float distanceInMist = dist*uFogDensity*(1.0-0.39*thinAir);
+          float fogFactor = 1.0-exp(-distanceInMist*distanceInMist);
+          float offshore = smoothstep(800.0,3400.0,dist);
+          fogFactor *= 1.0-0.26*thinAir*offshore;
+          col *= 1.0 + (0.13-0.42*reef)*offshore*thinAir;
           fogFactor = max(fogFactor,smoothstep(18500.0,34000.0,dist));
-          #endif
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
         }
@@ -1219,26 +1241,19 @@ export class PacificWorld {
       this.oceanUniforms.uSkyZenith.value.setHex(0x1f6aa8);
       return;
     }
-    this.hour = ((hour % 24) + 24) % 24;
-    const angle = (this.hour-12)*Math.PI/12;
-    const altitude = Math.cos(angle)*0.91;
-    const daylight = THREE.MathUtils.smoothstep(altitude,-0.16,0.2);
-    const dusk = 1-THREE.MathUtils.smoothstep(Math.abs(altitude),0.03,0.35);
-    this.lightLevel.value = daylight;
-    this.twilight.value = dusk;
-    // Southern-hemisphere noon is north. Opposing moon takes over the shadow map at night.
-    this.sunDirection.set(-Math.sin(angle),altitude,-0.415*Math.cos(angle)).normalize();
-    if (altitude < 0) this.sunDirection.negate();
-    this.sunDirection.y = Math.max(this.sunDirection.y,0.055);
-    this.sunDirection.normalize();
-    this.skyUniforms.uSunDir.value.copy(this.sunDirection);
+    const {hour:localHour,daylight,twilight:dusk,sun,key}=this.orbit.setHour(hour);
+    this.hour=localHour;
+    this.lightLevel.value=daylight;
+    this.twilight.value=dusk;
+    this.sunDirection.copy(key);
+    this.skyUniforms.uSunDir.value.copy(sun);
     this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
     this.hemiLight.intensity = 0.19 + daylight*0.91;
     this.bounce.intensity = 0.055 + daylight*0.665;
     this.scene.environmentIntensity = this.dayEnvironment * (0.14+daylight*0.86);
-    this.sunLight.color.setHex(0x9bbcff).lerp(new THREE.Color(0xfff1d9),daylight)
-      .lerp(new THREE.Color(0xff9c5e),dusk*daylight);
-    this.oceanUniforms.uSkyZenith.value.setHex(0x091534).lerp(new THREE.Color(0x1f6aa8),daylight);
+    this.sunLight.color.setHex(0x9bbcff).lerp(dayKey,daylight)
+      .lerp(lowKey,dusk*daylight);
+    this.oceanUniforms.uSkyZenith.value.setHex(0x091534).lerp(skyTop,daylight);
   }
 
   public update(
@@ -1251,6 +1266,7 @@ export class PacificWorld {
     weather?: WeatherState,
     model = 'catalina'
   ): void {
+    const direct=this.hour===undefined ? 1 : this.orbit.intensity;
     const seaState = weather?.seaState ?? 1.0;
     const cloudCover = weather?.cloudCover ?? 0.48;
     const rain = weather?.rainIntensity ?? 0;
@@ -1286,9 +1302,9 @@ export class PacificWorld {
           / (1 + Math.max(0,(focusTarget?.y??0)-350) / (1450+2200*storminess));
       this.oceanUniforms.uFogDensity.value = density;
       const fogCol = this.oceanUniforms.uFogColor.value;
-      fogCol.setHex(0x8cbada).lerp(new THREE.Color(0x7c8f9b), storminess * 0.7)
-        .lerp(new THREE.Color(0xfab487), this.twilight.value*0.55)
-        .lerp(new THREE.Color(0x283c55), 1-day);
+      fogCol.setHex(0x8cbada).lerp(stormFog, storminess * 0.7)
+        .lerp(warmFog, this.twilight.value*0.55)
+        .lerp(nightFog, 1-day);
       this.horizonFog.value.copy(fogCol);
       this.oceanUniforms.uSkyHorizon.value.copy(fogCol);
       if (this.scene.fog instanceof THREE.FogExp2) {
@@ -1303,13 +1319,13 @@ export class PacificWorld {
         this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
       }
       this.oceanUniforms.uSunColor.value.copy(this.sunLight.color)
-        .multiplyScalar((1 - storminess*0.87)*(0.12+0.88*day));
-      this.sunLight.intensity = (0.36 + day*2.19) * (1 - storminess * 0.55);
+        .multiplyScalar(direct*(1 - storminess*0.87)*(0.12+0.88*day));
+      this.sunLight.intensity = direct*(0.36 + day*2.19) * (1 - storminess * 0.55);
     }
 
     const height = focusTarget?.y ?? Infinity;
     this.oceanUniforms.uShadowAlpha.value = orientation && height < 145 && height > -1
-      ? this.aircraftShadow.update(model,orientation,this.sunDirection)
+      ? direct*this.aircraftShadow.update(model,orientation,this.sunDirection)
         * (1-THREE.MathUtils.smoothstep(height,0,145)) * (0.12+0.53*this.lightLevel.value) * (1-0.8*storminess)
       : 0;
     if (focusTarget) {

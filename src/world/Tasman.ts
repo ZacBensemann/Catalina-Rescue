@@ -1,3 +1,5 @@
+import { createRunwayLights } from '../graphics/RunwayLights.ts';
+import { tasmanWindows } from '../graphics/TasmanWindows.ts';
 import { SceneryContacts } from './SceneryContacts.ts';
 import * as T from 'three';
 
@@ -294,9 +296,7 @@ export class Tasman {
       part.rotation.x=Math.PI/2;part.position.z=-(i+.5)*.72;this.sock.add(part);
     }
     airport.add(this.sock);
-    const lamps=new T.InstancedMesh(new T.SphereGeometry(.27,5,4),new T.MeshBasicMaterial({color:0xffe7a1}),54);
-    for(let i=0;i<54;i++)lamps.setMatrixAt(i,new T.Matrix4().makeTranslation(i%2?7:-7,.33,Math.floor(i/2)*30-390));
-    this.lights.add(lamps);
+    this.lights.add(createRunwayLights());
     const houses=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1800);
     const dummy=new T.Object3D();
     let n=0;
@@ -309,6 +309,7 @@ export class Tasman {
       houses.setMatrixAt(n,dummy.matrix);houses.setColorAt(n++,color.setHex([0xc6c3b5,0x727878,0xab7661,0x999b88][i%4]));
     }
     houses.count=n;scene.add(houses);
+    this.lights.add(tasmanWindows(houses,(x,z)=>this.height(x,z),runwayPosition));
     // Single indexed silhouette with layered, uneven branch skirts and dark undersides.
     const pine=new T.BufferGeometry(), branches:number[]=[], shades:number[]=[], faces:number[]=[];
     for(const [layer,[y,r,light]] of [[-.5,.55,.23],[1,.55,.32],[2.5,3.8,.51],[5,3.3,.8],[6.6,3.5,.76],[10,2.2,1.04],[12,0,1.35]].entries()){
