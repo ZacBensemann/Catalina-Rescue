@@ -34,13 +34,18 @@ try:
           const pos=new T.Vector3(1,2,3);
           for(let i=0;i<400;i++)sim.spawnFireFlash(pos,0xffcc00,3,.1);
           if(sim.effects.length!==360)throw Error('Particle cap');
-          const pool=new Set(sim.effects.map(e=>e.sprite));
+          const pool=new Set(sim.effects);
+          const glow=effectsScene.getObjectByName('combat-glow');
+          const smoke=effectsScene.getObjectByName('combat-smoke');
+          if(pool.size!==360||!glow.visible||glow.geometry.instanceCount!==360||
+             glow.material.blending!==T.AdditiveBlending)throw Error('Flash batch mismatch');
           sim.updateEffects(1);
-          if(sim.effects.length || [...pool].some(s=>s.visible))throw Error('Expired sprites visible');
+          if(sim.effects.length||glow.visible||glow.geometry.instanceCount)throw Error('Expired flashes visible');
           sim.spawnSoftSmoke(pos,0x555555,2,8,3,.7);
           const e=sim.effects[0];
-          if(!pool.has(e.sprite)||!e.sprite.visible||e.sprite.material.blending!==T.NormalBlending||
-             e.sprite.material.color.getHex()!==0x555555||e.maxLife!==3)throw Error('Incorrect pool reset');
+          if(!pool.has(e)||e.additive||e.color.getHex()!==0x555555||e.maxLife!==3||
+             !smoke.visible||smoke.geometry.instanceCount!==1||e.tex!==smoke.material.map||
+             smoke.material.blending!==T.NormalBlending)throw Error('Incorrect pool reset');
           const row=['gunboat-1',0,0,0,1];
           sim.syncWrecks([row,row],11);
           sim.syncWrecks([row],12);

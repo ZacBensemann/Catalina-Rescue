@@ -1,3 +1,5 @@
+import {CombatPlumes, type CombatPlumeOptions, type CombatEffect} from '../graphics/CombatPlumes.ts';
+import {TracerBatch} from '../graphics/TracerBatch.ts';
 import {wreckHull} from './WreckHull';
 import {wreckSlick} from './WreckSlick';
 import {wreckMotion} from '../game/WreckMotion';
@@ -67,22 +69,9 @@ export interface Projectile {
   splashRadius: number;
   life: number;
   contrailTimer: number;
-  mesh: THREE.Object3D;
 }
 
-export interface SoftEffect {
-  sprite: THREE.Sprite;
-  velocity: THREE.Vector3;
-  life: number;
-  maxLife: number;
-  startScale: number;
-  endScale: number;
-  baseOpacity: number;
-  rotSpeed: number;
-  gravity: number;
-  drag: number;
-  fadeInFrac: number;
-}
+export type SoftEffect = CombatEffect;
 
 function createBillowingSmokeTexture(): THREE.CanvasTexture {
   const size = 256;
@@ -238,12 +227,11 @@ export class MissionEntities {
   public personalAssists = 0;
   private damagedFighters = new WeakSet<EnemyUnit>();
   public projectiles: Projectile[] = [];
-  public effects: SoftEffect[] = [];
+  public readonly effects: SoftEffect[];
+  private readonly plumes: CombatPlumes;
 
   private scene: THREE.Scene;
   private world: PacificWorld;
-  private readonly maxEffects = 360;
-  private readonly spareEffects:SoftEffect[]=[];
   readonly sunkBoats:[string,number,number,number,number][]=[];
   private readonly wrecks:{hull:THREE.Group,slick:THREE.Mesh,born:number,phase:number,next:number}[]=[];
   private leadTime?:number;
@@ -290,37 +278,7 @@ export class MissionEntities {
   }
 
 
-  // Glowing bloom-friendly golden tracer streaks (inner core + outer aura)
-  private playerCoreGeo = new THREE.BoxGeometry(0.16, 0.16, 9.2);
-  private playerAuraGeo = new THREE.BoxGeometry(0.42, 0.42, 11.4);
-  private enemyCoreGeo = new THREE.BoxGeometry(0.18, 0.18, 7.2);
-  private enemyAuraGeo = new THREE.BoxGeometry(0.44, 0.44, 9.0);
-
-  private playerCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.85, 1.55) });
-  private playerAuraMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.4, 1.55, 0.35),
-    transparent: true,
-    opacity: 0.55,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  private flakCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.7, 0.55) });
-  private flakAuraMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.6, 0.85, 0.18),
-    transparent: true,
-    opacity: 0.62,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  private enemyCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.0, 1.15, 0.55) });
-  private enemyAuraMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.5, 0.35, 0.22),
-    transparent: true,
-    opacity: 0.52,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-
+  public readonly tracers:TracerBatch;
   private billowSmokeTex: THREE.CanvasTexture;
   private glowCoreTex: THREE.CanvasTexture;
   private waterSprayTex: THREE.CanvasTexture;
@@ -328,11 +286,14 @@ export class MissionEntities {
 
   constructor(scene: THREE.Scene, world: PacificWorld, private tactics: EnemyTacticsAI) {
     this.scene = scene;
+    this.tracers=new TracerBatch(scene);
     this.world = world;
     this.billowSmokeTex = createBillowingSmokeTexture();
     this.glowCoreTex = createGlowCoreTexture();
     this.waterSprayTex = createWaterSprayTexture();
     this.propBlurTex = createPropBlurTexture();
+    this.plumes = new CombatPlumes(scene, this.billowSmokeTex, this.glowCoreTex, this.waterSprayTex);
+    this.effects = this.plumes.effects;
   }
 
   private sampleWaveHeight(x: number, z: number, time: number, seaState?: number): number {
@@ -843,18 +804,6 @@ export class MissionEntities {
     });
   }
 
-  private buildTracerMesh(isPlayer: boolean, isFlak: boolean): THREE.Group {
-    const g = new THREE.Group();
-    if (isPlayer) {
-      g.add(new THREE.Mesh(this.playerCoreGeo, isFlak ? this.flakCoreMat : this.playerCoreMat));
-      g.add(new THREE.Mesh(this.playerAuraGeo, isFlak ? this.flakAuraMat : this.playerAuraMat));
-    } else {
-      g.add(new THREE.Mesh(this.enemyCoreGeo, this.enemyCoreMat));
-      g.add(new THREE.Mesh(this.enemyAuraGeo, this.enemyAuraMat));
-    }
-    return g;
-  }
-
   public spawnPlayerProjectile(
     origin: THREE.Vector3,
     direction: THREE.Vector3,
@@ -865,10 +814,6 @@ export class MissionEntities {
   ): void {
     if(!replay)this.onShot?.(origin,direction,speed,splashRadius>0?2:1);
     const isFlak = splashRadius > 0;
-    const mesh = this.buildTracerMesh(true, isFlak);
-    mesh.position.copy(origin);
-    mesh.lookAt(origin.clone().add(direction));
-    this.scene.add(mesh);
 
     // Bright starburst muzzle flash + tiny gunsmoke wisp
     this.spawnFireFlash(origin, isFlak ? 0xffae42 : 0xffe880, isFlak ? 4.4 : 3.1, 0.085);
@@ -893,16 +838,11 @@ export class MissionEntities {
       // Both local fire and remote tracers use the shared arena trajectory.
       life: isFlak ? 1.75 : this.arenaRounds ? arenaWeapons.fifty_cal.lifeSeconds : 2.3,
       contrailTimer: 0,
-      mesh,
     });
   }
 
   public spawnEnemyProjectile(origin: THREE.Vector3, direction: THREE.Vector3, speed: number, damage: number, replay=false): void {
     if(!replay)this.onShot?.(origin,direction,speed,0);
-    const mesh = this.buildTracerMesh(false, false);
-    mesh.position.copy(origin);
-    mesh.lookAt(origin.clone().add(direction));
-    this.scene.add(mesh);
 
     this.spawnFireFlash(origin, 0xff7b42, 2.8, 0.075);
 
@@ -914,56 +854,11 @@ export class MissionEntities {
       splashRadius: 0,
       life: 2.6,
       contrailTimer: 0,
-      mesh,
     });
   }
 
-  private spawnEffect(opts: {
-    pos: THREE.Vector3;
-    tex: THREE.CanvasTexture;
-    colorHex: number;
-    startScale: number;
-    endScale: number;
-    life: number;
-    opacity: number;
-    vel?: THREE.Vector3;
-    additive?: boolean;
-    rotSpeed?: number;
-    gravity?: number;
-    drag?: number;
-    initialAge?: number;
-    fadeInFrac?: number;
-  }): void {
-    // Hidden spares stay attached for the scene's normal GPU teardown.
-    let effect=this.spareEffects.pop();
-    if(!effect && this.effects.length>=this.maxEffects)effect=this.effects.shift();
-    if(!effect){
-      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false}));
-      this.scene.add(sprite);
-      effect={sprite,velocity:new THREE.Vector3(),life:0,maxLife:0,startScale:0,endScale:0,
-        baseOpacity:0,rotSpeed:0,gravity:0,drag:0,fadeInFrac:0};
-    }
-    const sp=effect.sprite,mat=sp.material;
-    sp.visible=true;
-    sp.position.copy(opts.pos);
-    sp.scale.set(opts.startScale,opts.startScale,1);
-    mat.map=opts.tex;
-    mat.color.setHex(opts.colorHex);
-    mat.opacity=opts.fadeInFrac ? .01 : opts.opacity;
-    mat.blending=opts.additive?THREE.AdditiveBlending:THREE.NormalBlending;
-    mat.rotation=Math.random()*Math.PI*2;
-    if(opts.vel)effect.velocity.copy(opts.vel);
-    else effect.velocity.set(0,0,0);
-    effect.life=opts.life-(opts.initialAge??0);
-    effect.maxLife=opts.life;
-    effect.startScale=opts.startScale;
-    effect.endScale=opts.endScale;
-    effect.baseOpacity=opts.opacity;
-    effect.rotSpeed=opts.rotSpeed??0;
-    effect.gravity=opts.gravity??0;
-    effect.drag=opts.drag??0;
-    effect.fadeInFrac=opts.fadeInFrac??0;
-    this.effects.push(effect);
+  private spawnEffect(opts: CombatPlumeOptions): void {
+    this.plumes.emit(opts);
   }
 
   public spawnEngineFlame(pos:THREE.Vector3,vel:THREE.Vector3,spread:boolean):void {
@@ -1341,7 +1236,6 @@ export class MissionEntities {
       const p = this.projectiles[i];
       p.life -= dt;
       p.position.addScaledVector(p.velocity, dt);
-      p.mesh.position.copy(p.position);
 
       // Subtle golden/white smoke contrails trailing behind tracers (matches gameplay & FPV images!)
       p.contrailTimer += dt;
@@ -1432,51 +1326,16 @@ export class MissionEntities {
       }
 
       if (remove) {
-        this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       }
     }
 
+    this.tracers?.sync(this.projectiles);
     if(this.wrecks.length)this.updateWrecks(time,seaState,windX,windZ);
     this.updateEffects(dt);
   }
 
   public updateEffects(dt:number){
-    // 4. Update billowing smoke, water geysers & explosion sprites
-    for (let i = this.effects.length - 1; i >= 0; i--) {
-      const ef = this.effects[i];
-      ef.life -= dt;
-      if (ef.life <= 0) {
-        ef.sprite.visible=false;
-        this.spareEffects.push(ef);
-        this.effects.splice(i, 1);
-      } else {
-        if (ef.gravity !== 0) {
-          ef.velocity.y -= ef.gravity * dt;
-        }
-        if (ef.drag > 0) {
-          const damp = Math.max(0, 1 - ef.drag * dt);
-          ef.velocity.multiplyScalar(damp);
-        }
-        ef.sprite.position.addScaledVector(ef.velocity, dt);
-
-        const t = 1 - ef.life / ef.maxLife;
-        const s = THREE.MathUtils.lerp(ef.startScale, ef.endScale, Math.pow(t, 0.85));
-        ef.sprite.scale.set(s, s, 1);
-
-        const mat = ef.sprite.material as THREE.SpriteMaterial;
-        if (ef.rotSpeed !== 0) {
-          mat.rotation += ef.rotSpeed * dt;
-        }
-
-        let alpha = 1 - t;
-        if (ef.fadeInFrac > 0 && t < ef.fadeInFrac) {
-          alpha = t / ef.fadeInFrac;
-        } else if (ef.fadeInFrac > 0) {
-          alpha = (1 - t) / (1 - ef.fadeInFrac);
-        }
-        mat.opacity = Math.max(0, alpha) * ef.baseOpacity;
-      }
-    }
+    this.plumes?.update(dt);
   }
 }

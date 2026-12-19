@@ -805,6 +805,7 @@ export class GameEngine {
       },
     });
 
+    if (!nz) this.entities.tracers.prepare();
     this.budget.beginFlight();
     prepareCockpit(this.renderer,this.scene,this.camera,(this.landPlane??this.aircraft).cockpitGroup,
       this.graphics.effects!=='off' && this.budget.allowEffects ? this.postFX.composer.readBuffer : undefined);
@@ -1007,7 +1008,7 @@ export class GameEngine {
     this.touch?.reset();
     this.cameraRig.reset();
     this.fireCooldown=this.repairCooldown=0;
-    for(const shot of this.entities.projectiles)this.scene.remove(shot.mesh);
+    this.entities.tracers.clear();
     this.entities.projectiles.length=0;
     this.missionState='playing';
   }
@@ -1845,7 +1846,7 @@ export class GameEngine {
           this.breakup=replay;
           this.aircraft.root.visible=false;
           formation.hideTraffic();
-          for(const shot of this.entities.projectiles)shot.mesh.visible=false;
+          this.entities.tracers.clear();
           this.camera.fov=58;
           this.camera.updateProjectionMatrix();
           this.touch?.reset();
