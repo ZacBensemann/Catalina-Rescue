@@ -86,32 +86,34 @@ export const CinematicGradeShader = {
 
     void main() {
       vec2 uv = vUv;
-      float aspect = uResolution.x / max(uResolution.y, 1.0);
       vec2 p = (uv - 0.5) * 2.0;
       float r = length(p) * 0.7071;            // ~1.0 at the corners
-      float edge = smoothstep(0.38, 1.0, r);   // screen-edge mask
 
       // ---------- Tropical rain / sea-spray lens droplets ----------
       vec2 duv = vec2(0.0);
       float sheen = 0.0;
       float wet = clamp(uWetness, 0.0, 1.0);
-      if (wet > 0.01) {
-        float wmask = clamp(edge * 1.25 + wet * 0.12, 0.0, 1.0);
+      if (wet > 0.01 && r > 0.26) {
+        // Keep the sight picture clear. Scale the displacement in the
+        // same units as the droplets, even on ultrawide displays.
+        float aspect = uResolution.x / uResolution.y;
+        float wmask = smoothstep(0.26, 0.78, r);
 
-        // Beaded droplets (static cells, slowly sliding)
-        vec2 g = uv * vec2(aspect, 1.0) * 8.0;
-        g.y += uTime * 0.035 * (0.5 + wet);
+        // Wetness changes coverage, never speed times elapsed flight time.
+        vec2 g = uv * vec2(aspect, 1.0) * 13.0;
+        g.y += uTime * 0.065;
         vec2 id = floor(g);
         vec2 f = fract(g) - 0.5;
         vec2 h = hash22(id);
         vec2 c = (h - 0.5) * 0.55;
-        float rad = 0.10 + 0.13 * h.x;
-        vec2 dd = (f - c) * vec2(1.0, 0.75);
+        float rad = 0.075 + 0.095 * h.x;
+        vec2 dd = (f - c) * vec2(1.0, 0.8);
         float d = length(dd);
-        float present = step(h.y, wet * wmask * 0.9);
-        float drop = smoothstep(rad, rad * 0.35, d) * present;
-        duv += (f - c) * drop * 0.045;
-        sheen += pow(drop, 2.2) * 0.10 + smoothstep(rad * 0.45, 0.0, length(dd - vec2(-0.03, 0.035))) * present * 0.10;
+        float present = wmask * smoothstep(h.y, h.y + 0.1, wet * 0.68);
+        float drop = (1.0 - smoothstep(rad * 0.35, rad, d)) * present;
+        duv += (f - c) * drop * 0.029;
+        float glint = 1.0 - smoothstep(0.0, rad * 0.45, length(dd - rad * vec2(-0.32, 0.36)));
+        sheen += drop * (0.055 + glint * 0.14);
 
         // Water streaks running down the glass
         float cols = 46.0;
@@ -121,10 +123,11 @@ export const CinematicGradeShader = {
         float ch = hash11(cid + 17.0);
         float speed = 0.05 + 0.09 * ch;
         float yy = fract(uv.y * (0.6 + ch * 0.5) + uTime * speed + ch * 9.0);
-        float streak = smoothstep(0.07, 0.0, abs(cf - (ch - 0.5) * 0.4))
-                     * smoothstep(0.30, 0.0, yy) * smoothstep(0.0, 0.12, yy)
-                     * step(ch, wet * wmask * 0.6);
-        duv.x += streak * 0.0025 * sin(uv.y * 40.0 + uTime);
+        float streak = (1.0 - smoothstep(0.0, 0.05, abs(cf - (ch - 0.5) * 0.4)))
+                     * (1.0 - smoothstep(0.0, 0.18, yy)) * smoothstep(0.0, 0.055, yy)
+                     * wmask * smoothstep(ch, ch + 0.1, wet * 0.6);
+        duv.x += streak * 0.0018 * sin(uv.y * 40.0 + uTime);
+        duv.x /= aspect;
         sheen += streak * 0.045;
       }
 
@@ -155,7 +158,7 @@ export const CinematicGradeShader = {
 
       // ---------- G-force blackout / redout (IL-2 style) ----------
       float blackout = smoothstep(3.8, 7.6, uGForce);
-      float redout = smoothstep(-1.5, -4.2, uGForce);
+      float redout = smoothstep(1.5, 4.2, -uGForce);
       if (blackout > 0.0) {
         // tunnel vision closes in, colour drains, whole image dims at extreme load
         float inner = mix(1.05, 0.04, pow(blackout, 0.8));
@@ -225,7 +228,9 @@ export class PostFX {
       samples: 0,
     });
     this.composer = new EffectComposer(renderer, target);
-    this.composer.setPixelRatio(renderer.getPixelRatio());
+    // The supplied target already uses physical pixels. setPixelRatio
+    // resizes immediately, so keep the composer at 1 and scale only once.
+    this.composer.setPixelRatio(1);
 
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
@@ -241,16 +246,18 @@ export class PostFX {
     this.gradePass = new ShaderPass(CinematicGradeShader);
     this.composer.addPass(this.gradePass);
 
-    this.setSize(size.x / renderer.getPixelRatio(), size.y / renderer.getPixelRatio());
+    (this.gradePass.uniforms.uResolution.value as THREE.Vector2).copy(size);
   }
 
   /** Resize in CSS pixels (same values passed to renderer.setSize). */
   public setSize(w: number, h: number): void {
     const pr = this.renderer.getPixelRatio();
-    this.composer.setPixelRatio(pr);
-    this.composer.setSize(w, h);
-    this.bloomPass.resolution.set(w * pr, h * pr);
-    (this.gradePass.uniforms.uResolution.value as THREE.Vector2).set(w * pr, h * pr);
+    const width=Math.max(1,Math.floor(w*pr)),height=Math.max(1,Math.floor(h*pr));
+    const resolution=this.gradePass.uniforms.uResolution.value as THREE.Vector2;
+    if(resolution.x===width && resolution.y===height)return;
+    this.composer.setSize(width,height);
+    this.bloomPass.resolution.set(width,height);
+    resolution.set(width,height);
   }
 
   /** Update the camera used by the render pass (e.g. if the camera object is swapped). */

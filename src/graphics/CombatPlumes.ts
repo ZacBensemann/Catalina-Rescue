@@ -187,6 +187,26 @@ class Batch {
   }
 }
 
+// Geometry uploads precede Mesh.onBeforeRender. Share a single scene hook
+// across concurrent emitters so removal order can't resurrect a retired hook.
+type RenderHook = THREE.Scene['onBeforeRender'];
+const passes = new WeakMap<RenderHook, {before:RenderHook, batches:Batch[]}>();
+
+function sortPass(scene:THREE.Scene) {
+  const before = scene.onBeforeRender;
+  const existing = passes.get(before);
+  if (existing) return existing;
+  const batches:Batch[] = [];
+  const hook:RenderHook = (renderer,world,camera,geometry,material,group) => {
+    before.call(scene,renderer,world,camera,geometry,material,group);
+    for (let i=0;i<batches.length;i++) batches[i].sort(camera);
+  };
+  const pass = {before,batches};
+  passes.set(hook,pass);
+  scene.onBeforeRender = hook;
+  return pass;
+}
+
 export class CombatPlumes {
   readonly effects: CombatEffect[] = [];
   private readonly spare: CombatEffect[];
@@ -200,18 +220,20 @@ export class CombatPlumes {
     this.glow = new Batch('glow',glow,true,capacity);
     this.spray = new Batch('spray',spray,false,capacity);
     scene.add(this.smoke.mesh,this.glow.mesh,this.spray.mesh);
-    // Geometry uploads precede Mesh.onBeforeRender. Sort here instead, after
-    // the current camera matrix is available but before Three collects meshes.
-    const before = scene.onBeforeRender;
-    const hook:THREE.Scene['onBeforeRender'] = (renderer,world,camera,geometry,material,group) => {
-      before.call(scene,renderer,world,camera,geometry,material,group);
-      this.smoke.sort(camera);
-      this.spray.sort(camera);
+    const pass = sortPass(scene);
+    pass.batches.push(this.smoke,this.spray);
+    const detach = () => {
+      this.smoke.mesh.removeEventListener('removed',detach);
+      pass.batches.splice(pass.batches.indexOf(this.smoke),2);
+      this.clear();
+      // A renderer installed after us may wrap the hook. Leave its callback
+      // intact; the retired pass holds no particle, texture or mesh references.
+      if (!pass.batches.length && passes.get(scene.onBeforeRender) === pass) {
+        passes.delete(scene.onBeforeRender);
+        scene.onBeforeRender = pass.before;
+      }
     };
-    scene.onBeforeRender = hook;
-    this.smoke.mesh.addEventListener('removed',()=>{
-      if (scene.onBeforeRender === hook) scene.onBeforeRender = before;
-    });
+    this.smoke.mesh.addEventListener('removed',detach);
   }
 
   emit(opts:CombatPlumeOptions) {

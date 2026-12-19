@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {AdditiveBlending, DynamicDrawUsage, Group, Matrix4, Scene, Vector3} from 'three';
+import {AdditiveBlending, DynamicDrawUsage, Group, Matrix4, Scene, ShaderLib, Vector3} from 'three';
 import {TracerBatch} from '../src/graphics/TracerBatch.ts';
 import {arenaWeapons} from '../server/weapons.mjs';
 
@@ -23,7 +23,7 @@ function inspect(mesh, index, round, width, length, tint) {
   assert.deepEqual(colour.array.slice(4*index, 4*index+4), Float32Array.from(tint));
 }
 
-test('gunner, flak, enemy and replay rounds preserve box poses and linear HDR colours', () => {
+test('gunner, flak, enemy and replay rounds preserve shot poses and linear HDR colours', () => {
   const scene = new Scene(), batch = new TracerBatch(scene);
   batch.sync([]);
   assert.equal(scene.children.length, 0);
@@ -56,6 +56,43 @@ test('gunner, flak, enemy and replay rounds preserve box poses and linear HDR co
     inspect(core, i, rounds[i], .18, 7.2, [3, 1.15, .55, 1]);
     inspect(aura, i, rounds[i], .44, 9, [2.5, .35, .22, .52]);
   }
+});
+
+test('both tracer layers taper along velocity with outward faces and a shared bright shoulder', () => {
+  const scene = new Scene(), batch = new TracerBatch(scene);
+  const round = shot(10);
+  batch.sync([round]);
+  const [core, aura] = scene.children;
+  assert.notEqual(core.material.customProgramCacheKey(), aura.material.customProgramCacheKey());
+  const shoulders = [];
+  for (const mesh of [core, aura]) {
+    const {index, attributes: {position}} = mesh.geometry;
+    const pose = new Matrix4();
+    mesh.getMatrixAt(0, pose);
+    const vertices = Array.from({length:position.count}, (_,i) => new Vector3().fromBufferAttribute(position,i));
+    const [tail,nose,...ring] = vertices;
+    assert.deepEqual(tail.toArray(), [0,0,-.5]);
+    assert.deepEqual(nose.toArray(), [0,0,.5]);
+    const world = p => p.clone().applyMatrix4(pose);
+    assert.ok(world(nose).sub(world(tail)).normalize().dot(round.velocity.clone().normalize()) > .99999);
+    assert.equal(ring.length,6);
+    assert.ok(ring.every(p => p.z > .2 && p.z < .4 && Math.abs(Math.hypot(p.x,p.y)-.5) < 1e-6));
+    shoulders.push(world(ring[0]).sub(round.position).dot(round.velocity.clone().normalize()));
+    for (let i=0; i<index.count; i+=3) {
+      const [a,b,c] = [0,1,2].map(j => vertices[index.getX(i+j)]);
+      const normal = b.clone().sub(a).cross(c.clone().sub(a));
+      assert.ok(normal.dot(a)>0, 'no inward or degenerate triangles');
+    }
+    const shader = {...ShaderLib.basic};
+    mesh.material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /#include <fog_fragment>/);
+    if (mesh === core) assert.match(shader.vertexShader, /vColor\.rgb \*=/);
+    else {
+      assert.match(shader.vertexShader, /vAcross =/);
+      assert.match(shader.fragmentShader, /diffuseColor\.a \*= falloff/);
+    }
+  }
+  assert.ok(Math.abs(shoulders[0]-shoulders[1]) < .05);
 });
 
 test('16 pilots at full cadence fit, visual overflow retains recent rounds without changing simulation', () => {

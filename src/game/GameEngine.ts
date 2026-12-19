@@ -406,6 +406,7 @@ export class GameEngine {
     this.postFX.setSize(viewport.width, viewport.height);
   }
   private lastFrameTs = 0;
+  private readonly cockpitProjection=new THREE.Matrix4();
   private onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
   private onGamepadPoll: (pads: ReturnType<InputManager['getConnectedGamepads']>) => void;
 
@@ -1872,6 +1873,13 @@ export class GameEngine {
     if(falling)return;
     this.saveFlight(rescued);
     this.fate.textContent='';
+    if(camMode==='fpv'){
+      // The HUD updates before WebGLRenderer refreshes the scene graph.
+      const root=this.landPlane?.root??this.aircraft.root;
+      root.updateWorldMatrix(true,false);
+      this.cockpitProjection.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse)
+        .multiply(root.matrixWorld);
+    }
     this.onHudUpdate(
       {
         standings:this.formation && (this.formation.scores || (patrol && multiplayer.inRoom)) ? {
@@ -1918,6 +1926,8 @@ export class GameEngine {
         invertPitch: this.input.invertPitch,
         weather,
         cameraMode: camMode,
+        pilotModel:this.config.model??'catalina',
+        pilotView:camMode==='fpv'?this.cockpitProjection:undefined,
         activeKeyboardRole: this.activeKeyboardRole,
         seats: {
           ...hudSeats,

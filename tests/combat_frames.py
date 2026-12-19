@@ -3,6 +3,9 @@
 GALLERY_LABEL identifies the run. Use the same GPU, viewport and power profile
 for comparisons. This measures browser frame delivery and submitted geometry,
 including shadow and post-processing passes, not GPU completion time.
+
+COMBAT_COCKPITS=1 runs the short FPV overlay gallery instead. Optionally
+limit repeat runs with COMBAT_AIRCRAFT=corsair,catalina.
 """
 import json
 import os
@@ -82,10 +85,10 @@ measure = """async () => {
 }"""
 
 
-def settings(page):
+def settings(page, view='chase', touch=False):
     page.click('#flight-settings-open')
     panel = page.locator('#flight-settings')
-    for name, value in [('controls', 'keyboard'), ('view', 'chase'), ('preset', 'high'),
+    for name, value in [('controls', 'touch' if touch else 'keyboard'), ('view', view), ('preset', 'high'),
                         ('resolution', 'full'), ('detail', '1'), ('shadows', 'on'),
                         ('effects', 'bloom'), ('weather', 'golden_clear'), ('timeRate', '0')]:
         panel.locator(f'[name={name}]').select_option(value)
@@ -94,6 +97,116 @@ def settings(page):
     expect(panel.locator('#fs-clock')).to_have_text('16:45')
     panel.locator('button[type=submit]').click()
     expect(panel).to_be_hidden()
+
+
+# Estimated instrument areas from straight-ahead 1280x720 screenshots. The
+# cockpit uses vertical FOV in landscape, so scale both axes by viewport height.
+# Keep these as diagnostics: the panel is rendered in 3D and moves with the eye.
+overlays = """model => {
+    const reference = model==='mitchell' ? [480,462,1050,565] :
+                      model==='catalina' ? [420,480,1080,710] : [310,430,970,612];
+    const scale=innerHeight/720;
+    const [l,t,r,b]=reference.map((n,i)=>Math.round(i%2 ? n*scale : innerWidth/2+(n-640)*scale));
+    function bounds(el){
+        if(!el?.checkVisibility({visibilityProperty:true,opacityProperty:true}))return null;
+        const box=el.getBoundingClientRect();
+        if(!box.width || !box.height)return null;
+        const {left,top,right,bottom}=box;
+        return {rect:[left,top,right,bottom].map(Math.round),overlap:left<r&&right>l&&top<b&&bottom>t};
+    }
+    const ranges=[];
+    for(const label of document.querySelectorAll('#hud-markers .enemy-marker .em-dist')){
+        const box=bounds(label);
+        if(box) ranges.push({...box,text:label.textContent,tracked:label.parentElement.classList.contains('lead-target')});
+    }
+    const pip=bounds(document.querySelector('#hud-lead-pip:not([hidden])'));
+    const line=document.querySelector('#hud-lead-svg.show-lead line');
+    let guide=null;
+    if(line?.checkVisibility({visibilityProperty:true,opacityProperty:true})){
+        const matrix=line.getScreenCTM();
+        const point=(x,y)=>new DOMPoint(x.baseVal.value,y.baseVal.value).matrixTransform(matrix);
+        const a=point(line.x1,line.y1),z=point(line.x2,line.y2);
+        // Clip the actual segment against the instrument area. Testing its
+        // bounding rectangle would flag diagonals passing outside a corner.
+        let start=0,end=1;
+        for(const [origin,delta,low,high] of [[a.x,z.x-a.x,l,r],[a.y,z.y-a.y,t,b]]){
+            if(!delta){
+                if(origin<low || origin>high)end=-1;
+                continue;
+            }
+            const u=(low-origin)/delta,v=(high-origin)/delta;
+            start=Math.max(start,Math.min(u,v));
+            end=Math.min(end,Math.max(u,v));
+        }
+        guide={segment:[a.x,a.y,z.x,z.y].map(Math.round),overlap:start<=end};
+    }
+    const overlaps=[...ranges,pip,guide].filter(item=>item?.overlap).length;
+    return {viewport:[innerWidth,innerHeight],estimatedDials:[l,t,r,b],ranges,pip,guide,overlaps};
+}"""
+
+
+def cockpit_gallery(browser, url, prefix):
+    models = ['corsair', 'catalina', 'spitfire', 'mitchell', 'zero', 'mustang']
+    requested = os.getenv('COMBAT_AIRCRAFT', ','.join(models)).split(',')
+    if not set(requested).issubset(models):
+        raise ValueError('Choose COMBAT_AIRCRAFT from ' + ','.join(models))
+    for touch in (False, True):
+        profile = 's24-landscape' if touch else 'desktop'
+        viewport = dict(width=915, height=360) if touch else dict(width=1280, height=720)
+        page = browser.new_page(viewport=viewport, is_mobile=touch, has_touch=touch,
+                                device_scale_factor=3.5 if touch else 1)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('console', lambda msg: errors.append(msg.text[:500])
+                if 'Shader Error' in msg.text or 'CONTEXT_LOST_WEBGL' in msg.text else None)
+        try:
+            page.goto(url)
+            settings(page, 'fpv', touch)
+            press = page.tap if touch else page.click
+            for index, model in enumerate(requested):
+                if index:
+                    page.reload()
+                press('[data-sortie=dogfight]')
+                # The Mitchell is disabled in the competitive arena. Use the
+                # maximum solo fighter count and label this different scenario.
+                arena = model != 'mitchell'
+                rules = 'arena' if arena else 'coop'
+                page.select_option('#fight-rules', rules)
+                page.select_option('#pacific-map', 'lagoon')
+                page.select_option('#pacific-plane', model)
+                expect(page.locator('#pacific-plane')).to_have_value(model)
+                if arena:
+                    page.select_option('#bot-enemies', '15')
+                    page.select_option('#arena-collisions', 'off')
+                else:
+                    page.select_option('#fighter-count', '6')
+                    page.select_option('#escort-count', '0')
+                page.select_option('#enemy-skill', 'cadet')
+                press('#btn-run')
+                expect(page.locator('#btn-hud-cam')).to_contain_text('FPV')
+                expect(page.locator('#hud-root')).to_have_class(re.compile(r'\bfpv-mode\b'))
+                if arena:
+                    expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(15)
+                if touch:
+                    expect(page.locator('#touch-stick')).to_be_visible()
+                else:
+                    page.mouse.move(640, 360)
+                page.evaluate("""async () => {
+                    await document.fonts.ready;
+                    for(let i=0;i<20;i++) await new Promise(requestAnimationFrame);
+                }""")
+                expect(page.locator('#hud-end-modal')).to_be_hidden()
+                output = f'{prefix}-{profile}-{model}'
+                report = page.evaluate(overlays, model)
+                page.screenshot(path=output+'.png', scale='css')
+                report.update(aircraft=model, profile=profile, mode=rules, enemies=15 if arena else 6,
+                              afterCapture=page.evaluate(overlays, model))
+                Path(output+'.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+                assert not errors, errors
+                print(output, 'visible ranges', len(report['ranges']), 'estimated overlaps before/after',
+                      report['overlaps'], report['afterCapture']['overlaps'], flush=True)
+        finally:
+            page.close()
 
 
 def launch(page):
@@ -170,6 +283,9 @@ if __name__ == '__main__':
     with hosted() as url, sync_playwright() as driver:
         browser = driver.chromium.launch(channel='msedge', args=['--enable-gpu', '--use-angle=d3d11', '--mute-audio'])
         try:
-            combat(browser, url, shots / f'{label}-combat')
+            if os.getenv('COMBAT_COCKPITS') == '1':
+                cockpit_gallery(browser, url, shots / f'{label}-combat-fpv')
+            else:
+                combat(browser, url, shots / f'{label}-combat')
         finally:
             browser.close()

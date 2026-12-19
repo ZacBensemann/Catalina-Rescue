@@ -3,6 +3,9 @@
 VIEW_SWITCH_COLD=1 or --cold runs two cycles on fresh Catalina and Corsair
 browser launches, without pixel copies or readback. Cold here means the first
 flight in a new browser process. OS and driver caches can still be warm.
+VIEW_SWITCH_MOBILE=1 or --mobile runs the same two cycles with touch taps,
+915x360 CSS pixels at 3.5 DPR and the game's default mobile graphics. The
+browser still uses the host CPU and GPU. Use --warmup SECONDS to settle first.
 frameMs measures the first post-render animation callback. gpuReadyMs is an
 upper bound from a nonblocking WebGL fence, including browser scheduling.
 nextRafAfterFenceMs measures the next animation callback after observing
@@ -23,11 +26,17 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--cold', action='store_true', default=os.getenv('VIEW_SWITCH_COLD') == '1')
+parser.add_argument('--mobile', action='store_true', default=os.getenv('VIEW_SWITCH_MOBILE') == '1',
+                    help='Emulate a coarse touch screen and time camera taps with mobile defaults')
 parser.add_argument('--aircraft', choices=['catalina', 'corsair', 'spitfire', 'zero', 'mustang', 'mitchell'])
 parser.add_argument('--cycles', type=int)
 parser.add_argument('--warmup', type=float)
-parser.add_argument('--input', choices=['key', 'button'], default='key')
+parser.add_argument('--input', choices=['key', 'button'])
 args = parser.parse_args()
+if args.mobile and args.input:
+    parser.error('--mobile uses the touch camera button. Omit --input.')
+args.input = 'tap' if args.mobile else args.input or 'key'
+args.cold = args.cold or args.mobile
 profile = os.getenv('VIEW_PROFILE') == '1'
 if args.cycles is None:
     args.cycles = 2 if args.cold else 3
@@ -163,7 +172,7 @@ install_profile = r"""() => {
 # Register after launch so this callback samples the end of game frames.
 # Include the frame straddling input in the post-switch gaps. Recording
 # performance.now() captures synchronous work that the rAF timestamp omits.
-observe = """cold => {
+observe = """({cold,mobile}) => {
     const label = document.querySelector('#btn-hud-cam');
     const canvas = document.querySelector('#game-canvas');
     const gl = canvas.getContext('webgl2');
@@ -249,8 +258,14 @@ observe = """cold => {
                    inputAt:cold ? event.timeStamp : dispatchAt};
         window.viewTrace?.start(current.inputAt);
     }
-    window.addEventListener('keydown', e => { if(e.code === 'KeyV' && !e.repeat) start(e); }, true);
-    label.addEventListener('click', start, true);
+    if (mobile) {
+        // The camera changes on contact. A compatibility click on release
+        // must never restart the timer or mask a duplicate transition.
+        label.addEventListener('pointerdown', e => { if(e.pointerType==='touch') start(e); }, true);
+    } else {
+        window.addEventListener('keydown', e => { if(e.code === 'KeyV' && !e.repeat) start(e); }, true);
+        label.addEventListener('click', start, true);
+    }
     new MutationObserver(() => {
         if(current && !current.labelAt && label.textContent !== current.from) {
             current.labelAt = performance.now();
@@ -277,24 +292,36 @@ else:
 def measure(aircraft):
     with sync_playwright() as driver:
         browser = driver.chromium.launch(channel='msedge', args=['--enable-gpu', '--use-angle=d3d11'])
-        page = browser.new_page(viewport=dict(width=1920, height=1080))
+        options = dict(viewport=dict(width=915, height=360), is_mobile=True, has_touch=True,
+                       device_scale_factor=3.5) if args.mobile else dict(viewport=dict(width=1920, height=1080))
+        page = browser.new_page(**options)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         if profile:
             page.add_init_script(track_shaders)
-        page.add_init_script("""localStorage.setItem('mayday.flightSettings.v1',JSON.stringify({
-            graphics:{preset:'high'},conditions:{hour:16,timeRate:0,windSpeed:0,windFrom:0,weather:'golden_clear'}
-        }))""")
+        if not args.mobile:
+            page.add_init_script("""localStorage.setItem('mayday.flightSettings.v1',JSON.stringify({
+                graphics:{preset:'high'},conditions:{hour:16,timeRate:0,windSpeed:0,windFrom:0,weather:'golden_clear'}
+            }))""")
         page.goto(url)
-        page.click('[data-sortie=free]')
+        if args.mobile:
+            screen = page.evaluate("""() => ({
+                viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+                coarse:matchMedia('(pointer: coarse)').matches,touches:navigator.maxTouchPoints
+            })""")
+            assert screen['coarse'] and screen['touches'] > 0, screen
+            assert screen['viewport'] == [915,360] and screen['dpr'] == 3.5, screen
+            print('Touch emulation on host hardware', screen, flush=True)
+        press = page.tap if args.mobile else page.click
+        press('[data-sortie=free]')
         page.select_option('#pacific-plane', aircraft)
         page.evaluate("""document.querySelector('#btn-run').addEventListener('click',
             e => window.launchAt=e.timeStamp, {capture:true,once:true})""")
-        page.click('#btn-run')
-        page.wait_for_selector('#hud-fps')
+        press('#btn-run')
+        page.wait_for_selector('#touch-stick' if args.mobile else '#hud-fps')
         if profile:
             print('WebGL CPU calls >3 ms and browser entries', page.evaluate(install_profile), flush=True)
-        renderer = page.evaluate(observe, args.cold)
+        renderer = page.evaluate(observe, dict(cold=args.cold, mobile=args.mobile))
         print(aircraft, args.input, renderer, 'cold' if args.cold else 'standard', flush=True)
         software = any(s in renderer.lower() for s in ('swiftshader','llvmpipe','softpipe','warp','basic render'))
         if software or renderer == 'Unavailable':
@@ -304,7 +331,8 @@ def measure(aircraft):
         if args.warmup:
             page.wait_for_timeout(args.warmup * 1000)
         page.wait_for_function('window.baselineReady')
-        page.mouse.move(960, 540)
+        if not args.mobile:
+            page.mouse.move(960, 540)
         modes = ['CHASE', 'FPV', 'LOCKED']
         if aircraft == 'catalina':
             modes[2:2] = ['BLISTER', 'WINCH']
@@ -317,11 +345,13 @@ def measure(aircraft):
             if args.input == 'key':
                 page.keyboard.press('v')
             else:
-                page.click('#btn-hud-cam')
+                press('#btn-hud-cam')
             page.wait_for_function('n => samples.length > n', arg=i, timeout=60000)
             row = page.evaluate('samples.at(-1)')
             assert row['from'].split()[0] == modes[(start+i) % len(modes)], row
             assert row['to'].split()[0] == modes[(start+i+1) % len(modes)], row
+            if args.mobile:
+                assert page.locator('#btn-hud-cam').text_content() == row['to'] == modes[(start+i+1) % len(modes)], row
             assert row['gpuReadyMs'] is not None and row['gpuReadyMs'] >= row['frameMs'], row
             assert row['nextRafAfterFenceMs'] >= row['gpuReadyMs'], row
             assert row['cockpit'] == (row['to'].split()[0] == 'FPV'), row

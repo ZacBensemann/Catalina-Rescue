@@ -1,10 +1,42 @@
+/* The range and health bar share a compact footprint. Retain the distinct
+   amber coastal objective and reserve solid gold for the tracked target. */
+#hud-markers .enemy-marker:not(.coastal-target) .em-hp {
+  background: #08131de6;
+  border-color: #07141cde;
+}
+#hud-markers .enemy-marker:not(.coastal-target,.lead-target) .em-hp i {
+  background: #ff7764;
+}
+#hud-markers .enemy-marker:not(.coastal-target,.lead-target) .em-dist {
+  color: #ffede4;
+  background: #091925c4;
+  font-variant-numeric: tabular-nums;
+}
+#hud-markers .lead-target .em-dist {
+  background: #ffe08b;
+  box-shadow: 0 0 0 1px #07141c, inset 0 1px #fff5;
+}
+/* At alignment a range tag can touch the sight ring. Keep the aircraft
+   silhouette visible through it and match the sight's confirmation colour. */
+#hud-markers:has(~ #hud-reticle.on-lead) .lead-target .em-dist {
+  background: #061522a8;
+  color: #85ffda;
+  text-shadow: 0 1px 1px #04111a;
+  box-shadow: none;
+}
+#hud-markers:has(~ #hud-reticle.on-lead) .lead-target .em-hp i {
+  background: #85ffda;
+}
+
 /* Keep the bore dot fixed when the gun fires. Only the outer arcs light up. */
 #hud-reticle .burst-wings { visibility: hidden }
 #hud-reticle.combat-sight {
-  --sight-ink: #ffe190;
-  filter: drop-shadow(0 1px 1px #07141c);
+  --sight-ink: #ffea9e;
+  /* Use the SVG's backing strokes instead of a blur across the target. */
+  filter: none;
 }
-#hud-reticle.combat-sight.on-lead { --sight-ink: #71ffcc }
+#hud-reticle.combat-sight [stroke-width="3.2"] { stroke: #07141ceb }
+#hud-reticle.combat-sight.on-lead { --sight-ink: #85ffda }
 /* The tracking diamond hides at alignment. A single contracting ring
    acknowledges the handoff without scaling the bore or the firing arcs. */
 @media (prefers-reduced-motion: no-preference) {
@@ -23,22 +55,29 @@
   }
 }
 #hud-reticle.combat-sight [stroke="#f7d36b"] { stroke: var(--sight-ink) }
-#hud-reticle.combat-sight circle:last-child { fill: var(--sight-ink) }
+#hud-reticle.combat-sight circle:last-child {
+  r: 1.55px;
+  fill: var(--sight-ink);
+  stroke: #07141c;
+  stroke-width: 1;
+}
+#hud-reticle.combat-sight.on-lead circle:last-child { r: 1.1px }
 #hud-reticle.combat-sight.is-firing .burst-wings {
   visibility: visible;
   stroke: #ff9d46;
-  stroke-width: 3.5;
+  stroke-width: 3;
   stroke-linecap: round;
+  filter: drop-shadow(0 0 1px #07141c) drop-shadow(0 1px 0 #07141c);
 }
 #hud-lead-pip {
   /* Stay within the guide's 10px end gap and keep the aiming point clear. */
   width: 14px;
   height: 14px;
   box-sizing: border-box;
-  border: 2.5px solid #ffdb68;
+  border: 2px solid #ffdf78;
   border-radius: 2px;
   transform: translate(-50%, -50%) rotate(45deg);
-  box-shadow: 0 0 0 1.5px #061522, inset 0 0 0 1px #061522, 0 0 5px #03121ecc;
+  box-shadow: 0 0 0 1.25px #061522, inset 0 0 0 1px #061522;
   pointer-events: none;
 }
 #hud-lead-svg { display: none }
@@ -47,8 +86,8 @@
 }
 #hud-lead-svg line {
   stroke: #ffdf78;
-  stroke-width: 2;
-  stroke-dasharray: 4 5;
+  stroke-width: 1.75;
+  stroke-dasharray: 3 5;
   filter: drop-shadow(0 0 1px #03101c) drop-shadow(0 1px 0 #03101c);
 }
 @media (max-height: 480px), (max-width: 540px) {

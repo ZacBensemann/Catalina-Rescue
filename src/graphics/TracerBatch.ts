@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, DynamicDrawUsage, InstancedBufferAttribute,
+  AdditiveBlending, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute,
   InstancedMesh, Matrix4, MeshBasicMaterial, NormalBlending, Vector3, type Scene,
 } from 'three';
 
@@ -31,18 +31,70 @@ function upload(attribute: InstancedBufferAttribute, count: number) {
   attribute.needsUpdate = true;
 }
 
+// A short nose and a long tail around a six-sided shoulder. Both tips are
+// centred on the trajectory. Same 12 triangles as a box, only eight vertices.
+function streakGeometry(glow: boolean) {
+  const positions = [0, 0, -.5, 0, 0, .5];
+  const indices: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    // Both layers put their broadest point ~30% of a core length forward.
+    positions.push(.5 * Math.cos(angle), .5 * Math.sin(angle), glow ? .24 : .30);
+    const current = 2 + i, next = 2 + (i + 1) % 6;
+    indices.push(0, next, current, 1, current, next);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+function shadeStreak(material: MeshBasicMaterial, glow: boolean) {
+  if (!glow) {
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `
+        #include <color_vertex>
+        // Interpolation keeps a warm fading tail behind a white-hot nose.
+        vColor.rgb *= position.z < 0. ? vec3(.26,.095,.035) : vec3(1.25,1.25,1.35);
+      `);
+    };
+    return;
+  }
+  material.onBeforeCompile = shader => {
+    // Signed distance across the projected streak. The interpolated value
+    // rolls the glow off on both sides without sampling a texture.
+    const varying = 'varying float vAcross;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      mat4 pose = modelViewMatrix * instanceMatrix;
+      vec2 view = vec2(dot(pose[0].xyz,pose[3].xyz), dot(pose[1].xyz,pose[3].xyz));
+      vec2 side = vec2(-view.y,view.x) / max(length(view),.0001);
+      vAcross = 2.2 * dot(position.xy,side);
+      vColor.a *= position.z < 0. ? 0. : (position.z > .4 ? .12 : .85);
+      // Preserve a visible glint at long range without moving either tip.
+      transformed.xy *= 1. + 2.5 * smoothstep(90.,900.,-pose[3].z);
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float falloff = max(0.,1. - vAcross * vAcross);
+      diffuseColor.a *= falloff * falloff;
+    `);
+  };
+}
+
 class Layer {
-  readonly mesh: InstancedMesh<BoxGeometry, MeshBasicMaterial>;
+  readonly mesh: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
   // A four-channel instanced vertex colour keeps each aura's original opacity.
   readonly tint = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
 
   constructor(scene: Scene, glow: boolean) {
-    const geometry = new BoxGeometry();
+    const geometry = streakGeometry(glow);
     geometry.setAttribute('color', this.tint.setUsage(DynamicDrawUsage));
     const material = new MeshBasicMaterial({
       vertexColors: true, transparent: glow, depthWrite: !glow,
       blending: glow ? AdditiveBlending : NormalBlending,
     });
+    shadeStreak(material, glow);
     this.mesh = new InstancedMesh(geometry, material, capacity);
     this.mesh.name = glow ? 'Tracer auras' : 'Tracer cores';
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);

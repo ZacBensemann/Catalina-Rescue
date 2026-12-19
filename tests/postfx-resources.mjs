@@ -5,11 +5,11 @@ import {PostFX} from '../src/graphics/PostFX.ts';
 
 // These are real Three.js render targets and shader materials. Only the
 // renderer's size queries are stubbed, so the tests need no graphics context.
-function setup(){
+function setup(ratio=1){
   const renderer={
-    ratio:1,
+    ratio,
     getPixelRatio(){return this.ratio;},
-    getDrawingBufferSize(size){return size.set(1280,720);},
+    getDrawingBufferSize(size){return size.set(1280,720).multiplyScalar(this.ratio).floor();},
   };
   const fx=new PostFX(renderer,new Scene(),new PerspectiveCamera());
   const targets=()=>[fx.composer.renderTarget1,fx.composer.renderTarget2,
@@ -17,6 +17,48 @@ function setup(){
     ...fx.bloomPass.renderTargetsVertical];
   return {fx,renderer,targets};
 }
+
+test('A budget or orientation change resizes each target once, in whole drawing-buffer pixels',()=>{
+  const {fx,renderer,targets}=setup(1.5);
+  try{
+    const dimensions=()=>[fx.composer.readBuffer.width,fx.composer.readBuffer.height];
+    assert.deepEqual(dimensions(),[1920,1080]);
+    assert.deepEqual(fx.gradePass.uniforms.uResolution.value.toArray(),dimensions());
+    const calls=targets().map(target=>{
+      const resize=target.setSize.bind(target), log=[];
+      target.setSize=(w,h,...rest)=>{log.push([w,h]);resize(w,h,...rest);};
+      return log;
+    });
+    fx.setSize(1280,720);
+    assert.ok(calls.every(log=>!log.length));
+    for(const [width,height,ratio] of [[1280,720,.8],[915,361,1.25],[361,915,2]]){
+      renderer.ratio=ratio;
+      fx.setSize(width,height);
+      fx.setSize(width,height);
+      assert.deepEqual(dimensions(),[Math.floor(width*ratio),Math.floor(height*ratio)]);
+      assert.deepEqual(fx.gradePass.uniforms.uResolution.value.toArray(),dimensions());
+      assert.deepEqual(fx.bloomPass.resolution.toArray(),dimensions());
+      targets().forEach((target,i)=>{
+        assert.deepEqual(calls[i],[[target.width,target.height]]);
+        calls[i].length=0;
+      });
+    }
+  }finally{fx.dispose();}
+});
+
+test('Spray and negative G recover in the existing grade pass without extra render targets',()=>{
+  const {fx,targets}=setup();
+  try{
+    const initial=targets(),passes=fx.composer.passes.slice();
+    const {uWetness,uGForce}=fx.gradePass.uniforms;
+    for(let frame=0;frame<120;frame++)fx.updateEffects(1/60,-5,1,frame/60);
+    assert.ok(uWetness.value>.95 && uGForce.value<-4.2);
+    for(let frame=120;frame<720;frame++)fx.updateEffects(1/60,1,0,frame/60);
+    assert.ok(uWetness.value<.01 && uGForce.value>.99);
+    assert.deepEqual(fx.composer.passes,passes);
+    assert.deepEqual(targets(),initial);
+  }finally{fx.dispose();}
+});
 
 test('Switching cameras and effects reuses the full image and bloom targets',()=>{
   const {fx,targets}=setup();

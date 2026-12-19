@@ -1,4 +1,5 @@
 import {GunHit} from './GunHit';
+import {CockpitSight} from './CockpitSight';
 import {localBoostXp} from '../../server/weapons.mjs';
 import type {CareerChange} from '../game/Career';
 import {arenaKitLabel} from './RespawnKit';
@@ -116,6 +117,7 @@ export class HudUI {
   private radarCanvas!: HTMLCanvasElement;
   private radarCtx!: CanvasRenderingContext2D;
   private markersLayer!: HTMLElement;
+  private readonly cockpitSight = new CockpitSight();
   private readonly markerPool:{root:HTMLElement,bar:HTMLElement,fill:HTMLElement,label:Text,coastal:boolean}[]=[];
   private leadSvg!: SVGSVGElement;
   private leadPip!: HTMLElement;
@@ -982,9 +984,11 @@ export class HudUI {
     let bestCost=Infinity;
     let aimError=Infinity;
     const {width,height}=viewport;
+    const panel=this.cockpitSight;
+    panel.update(snap.pilotModel,isFpv ? snap.pilotView : undefined,width,height);
 
     for (const en of snap.enemies) {
-      if (!en.inFront) continue;
+      if (!en.inFront || panel.hidesMarker(en.screenX*width,en.screenY*height)) continue;
       let marker:HTMLElement|undefined;
       if (en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
         marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
@@ -995,7 +999,8 @@ export class HudUI {
         en.leadScreenX >= 0.04 &&
         en.leadScreenX <= 0.96 &&
         en.leadScreenY >= 0.06 &&
-        en.leadScreenY <= 0.94
+        en.leadScreenY <= 0.94 &&
+        !panel.hidesPip(en.leadScreenX*width,en.leadScreenY*height)
       ) {
         const dist = Math.hypot((en.leadScreenX-snap.reticleX)*width,(en.leadScreenY-snap.reticleY)*height);
         // Avoid flickering between crossing aircraft.
@@ -1009,7 +1014,8 @@ export class HudUI {
       }
     }
     const radar=operation?.radar;
-    if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9){
+    if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9 &&
+      !panel.hidesMarker(radar.screenX*width,radar.screenY*height,66)){
       const hp=operation!.radarHp;
       this.showMarker(visibleMarkers++,radar.screenX,radar.screenY,hp,
         (hp?'RADAR '+hp+'%':'RADAR OFF')+' · '+Math.round(radar.distance)+'m',true);
@@ -1034,7 +1040,7 @@ export class HudUI {
       this.leadPip.style.top=y+'px';
       const dx=x-bestLead.screenX*width,dy=y-bestLead.screenY*height;
       const span=Math.hypot(dx,dy);
-      if(span>28){
+      if(span>28 && !panel.intersects(x-dx,y-dy,x,y)){
         this.leadLine.setAttribute('x1',String(x-dx*(1-9/span)));
         this.leadLine.setAttribute('y1',String(y-dy*(1-9/span)));
         this.leadLine.setAttribute('x2',String(x-dx*10/span));

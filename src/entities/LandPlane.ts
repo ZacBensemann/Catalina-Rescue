@@ -21,6 +21,27 @@ function canvasMap(w: number, h: number) {
   return {texture, ctx: canvas.getContext('2d')!};
 }
 
+// One rotationally smooth disk for all prop radii, including remote fighters.
+// The blade tips sweep a faint, feathered amber band instead of a hard rim.
+let propellerDisk: THREE.CanvasTexture | undefined;
+function propellerTexture() {
+  if (propellerDisk) return propellerDisk;
+  const {texture,ctx}=canvasMap(256,256);
+  const sweep=ctx.createRadialGradient(128,128,0,128,128,128);
+  sweep.addColorStop(0, 'rgba(28,34,36,0)');
+  sweep.addColorStop(.17, 'rgba(28,34,36,.19)');
+  sweep.addColorStop(.35, 'rgba(28,34,36,.14)');
+  sweep.addColorStop(.65, 'rgba(32,39,42,.078)');
+  sweep.addColorStop(.87, 'rgba(38,43,43,.045)');
+  sweep.addColorStop(.92, 'rgba(140,119,75,.036)');
+  sweep.addColorStop(.96, 'rgba(235,183,82,.115)');
+  sweep.addColorStop(1, 'rgba(235,183,82,0)');
+  ctx.fillStyle=sweep;
+  ctx.fillRect(0,0,256,256);
+  propellerDisk=texture;
+  return texture;
+}
+
 // Rings with a duplicated UV seam, joined in the same order for all lofts.
 function loft(count: number, segments: number, point: (i:number,a:number) => XYZ) {
   const xyz: number[] = [], uv: number[] = [], index: number[] = [];
@@ -924,11 +945,6 @@ export class LandPlane {
     const radius = this.zero?1.45:this.corsair?1.62:c?.946:1.52;
     const n = this.mustang?4:c ? 2 : 3;
     const tip = finish(0xe8af38);
-    const {texture,ctx} = canvasMap(256,256);
-    ctx.translate(128,128);
-    ctx.strokeStyle = 'rgba(238,185,78,.23)';
-    ctx.lineWidth=7;
-    ctx.beginPath();ctx.arc(0,0,122,0,tau);ctx.stroke();
     for(let i=0;i<n;i++) {
       const angle = i*tau/n;
       const blade = this.part(new THREE.SphereGeometry(1,12,12),this.rubber,
@@ -938,13 +954,8 @@ export class LandPlane {
       const edge = this.box([.085,.069,.022],[-Math.sin(angle)*(radius-.048),
         Math.cos(angle)*(radius-.048),0],tip,this.blades);
       edge.rotation.z=angle;
-      for(let j=-16;j<17;j++) {
-        const a = angle + Math.PI/2+j*.031;
-        ctx.fillStyle = 'rgba(23,28,30,' + (0.2*(1-Math.abs(j)/17)) + ')';
-        ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,124,a,a+.047);ctx.fill();
-      }
     }
-    this.blur.map=texture;
+    this.blur.map=propellerTexture();
     this.part(new THREE.CircleGeometry(radius,48),this.blur,[0,0,0],this.prop);
   }
 
@@ -1075,7 +1086,10 @@ export class LandPlane {
     }
     this.blades.visible=!running;
     this.blur.visible=running;
-    if(running) this.prop.rotation.z += dt*(13+power*27);
+    if(running) {
+      this.prop.rotation.z += dt*(13+power*27);
+      this.blur.opacity=(cockpit ? .62 : 1)*(1-.28*power);
+    }
     this.beam.intensity=night&&running?3200:0;
     this.glow.color.setHex(night && running ? 0xffefd0 : 0x937568);
     const travel = 1 - gearExtension;

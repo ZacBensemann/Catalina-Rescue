@@ -259,6 +259,9 @@ export interface HudSnapshot {
   invertPitch: boolean;
   weather: WeatherState;
   cameraMode: CameraMode;
+  pilotModel?: MissionConfig['model'];
+  /** Local aircraft coordinates to clip space, reused for this frame's HUD only. */
+  pilotView?: import('three').Matrix4;
   activeKeyboardRole: CrewRole;
   seats: Record<CrewRole, SeatConfig>;
   opsStatusText: string;
