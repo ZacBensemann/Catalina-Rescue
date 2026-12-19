@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Mark contested airspace in the world, on the minimap and on both pilots’ HUDs.~~ *(Implemented 2026-12-19 by Codex — `9049c4b`: one-draw perimeter with team colors, altitude cues, bearings and separate team clocks.)*
+
 - [x] ~~Leave a listing, smoking hull and slick in the waves after a gunboat sinks.~~ *(Implemented 2026-12-19 by Codex — `bee8329`: shared sinking motion, settling and pooled effects.)*
 
 - [x] ~~Fit the land planes and B-25 with live instruments and individual cockpit fittings.~~ *(Implemented 2026-12-19 by Codex — `b876375`: Five instruments, plus Mitchell gear, with remote aircraft skipping cockpit detail.)*

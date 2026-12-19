@@ -16,6 +16,12 @@
 
 ## 2026-12-19
 
+### Codex · Fly v29 · `9049c4b` · Hold the Sky
+
+- Server-scored team control, bot patrols, contested clocks and rematches. [Game Feel](GAME_DESIGN.md#game-feel) covers the ring, objective navigation and scoreboard. Files include `server/{arena,bots,control}.mjs`, `src/game/{Arena,ControlRing,FlightLabels,GameEngine}.ts`, `src/ui/{FlightMap,HudUI,LobbyUI}.ts`, Dockerfile, .dockerignore, package.json and tests (control, control-bots, control_smoke and hosted).
+- 269 tests passed, production build passed with the existing chunk warning. Local two-browser control and 16-pilot voice, voting and rematch checks passed. Unit tests verified a full 60-second win and reset.
+- Zero rooms before rollout. One healthy Singapore Machine. Two live Edge clients saw identical control progress with three bots. Radeon D3D11 host at 1280×720 alongside an emulated 915×360 guest measured 686 animation intervals at 56.59 FPS, median 17.6 ms and p95 18.2 ms. Below 60 FPS. Physical phone and sustained 16-pilot capture performance remain unverified. Health returned zero clients and rooms after testing.
+
 ### Codex · Fly v27 · `bee8329` · Operation Breakwater
 
 - [Game Feel](GAME_DESIGN.md#game-feel) covers the shared sinking sequence. Updated `src/entities/{MissionEntities,WreckHull,WreckSlick}.ts`, `src/game/{Formation,WreckMotion}.ts`, `package.json` and `tests/{breakwater.py,wreck-motion.mjs,wreck_preview.py}`.

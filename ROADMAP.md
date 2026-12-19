@@ -13,7 +13,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | Milestone | What you can play | What would complete the next step |
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
-| 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Add objective-based battles with capture zones |
+| 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Hold the Sky ships one sector. Add linked airfields and forward spawns |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Add independent engine failures, spreading fire and lasting wrecks |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
@@ -284,6 +284,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 19 December 2026 · `9049c4b` · Fly v29 · Hold the Sky adds a contested sector to persistent team battles. Shared scoring verified live on Coral.
 
 - 19 December 2026 · `bee8329` · Rank 7 · Shared gunboat wrecks, surface slicks and pooled impact effects shipped in Fly v27.
 

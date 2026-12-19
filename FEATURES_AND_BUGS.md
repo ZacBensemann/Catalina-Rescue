@@ -51,6 +51,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Add objective-based team battles with a capture zone, AI defenders and cumulative control clocks.~~ *(Completed 2026-12-19 by Codex — `9049c4b`)*
+- [ ] Measure time to victory with balanced bot squads and test long stalemates. Profile simultaneous desktop and mobile-sized clients under 16.67 ms per frame.
+
 - [x] ~~**Live LAN / Online Multiplayer Lobby UI:** Wire Host/Join room codes, player roster, seat claiming (`Pilot` / `Gunner` / `Ops` / `Wingman`), and latency readout in `LobbyUI.ts` to `MultiplayerClient.ts` + `server/relay.mjs`.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [x] ~~**Wingman Multi-Ship Rendering:** Render remote players' aircraft in 3D using `MultiplayerClient.getInterpolatedWingmen()` at 60 FPS.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [ ] **Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.

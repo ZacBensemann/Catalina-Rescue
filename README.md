@@ -78,6 +78,10 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 ### Team Deathmatch, free-for-all and voice
 
+**Hold the Sky** is a team objective battle. Host a multiplayer Dogfight, select **Team battle** and set **Team victory** to **Hold the Sky**. Invite a wingman or add an enemy bot.
+
+Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second spawn shield you cannot score or fire.
+
 **While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. The battle continues and the controls return automatically when your five-second countdown ends. A winning kill goes straight to the results.
 
 **Damage in battle** · A damaged wing pulls you into a roll. Counter it with opposite stick. A damaged tail weakens pitch and yaw, so start pulling out of dives early. The HUD names the damaged part. Look for smoke from heavily damaged wings or tails. Rejoining keeps the damage until you repair or respawn.

@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v29 · `9049c4b` · Hold the Sky shipped. Run `python -u tests/hosted.py --only control_smoke debrief` after building. Check frame pacing in two browsers and longest contested rounds before adding multiple sectors.
+
 > Fly v27 (`bee8329`) introduced shared naval wrecks. Fly v28 superseded it during verification. Check for other releases before deploying and rerun `python -u tests/breakwater.py --live --radar` after any restart.
 
 > Continue MAYDAY Pacific in `C:\Projects\Games\Multi-user-game-collab`. Read AGENTS.md, the backlog, changelog, design checklist, CLAUDE.md and ROADMAP.md. Use this checkout because local commits may be ahead of GitHub. Check status, coordinate with the existing recurring developer and sync safely via `git pull --ff-only catalina main`. Preserve concurrent edits and private attachments. Give parallel agents separate files and keep one release owner.
