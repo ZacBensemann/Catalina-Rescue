@@ -1,4 +1,4 @@
-// One clock and one damage authority per free-for-all. Clients integrate their
+// One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
 import {randomUUID} from 'node:crypto';
 const pilot=(room,p)=>p.id===room.hostId || (p.seat==='wingman' && p.ready);
@@ -19,9 +19,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     }else if(['lagoon','coral','reach','spires'].includes(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none')) &&
       [...room.players.values()].some(p=>p.seat==='wingman')){
-      room.arena={id:randomUUID(),map:data.map,rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
+      const teams=data.teams===true?{red:0,blue:0}:undefined;
+      room.arena={id:randomUUID(),map:data.map,teams,rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
       tickArena(room,now);
-    }else client.sendJson({t:'error',code:'NOT_READY',message:'Free-for-all requires a ready wingman.'});
+    }else client.sendJson({t:'error',code:'NOT_READY',message:'Arena requires a ready wingman.'});
     return true;
   }
   const a=room.arena,r=a?.rows.get(client.id);
@@ -42,7 +43,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
 
 function down(a,r,killer,now){
   r.hp=0;r.deaths++;r.back=now+5000;
-  if(killer)killer.kills++;
+  if(killer){
+    killer.kills++;
+    if(a.teams)a.teams[killer.team]++;
+  }
   a.feed=killer?killer.name+' downed '+r.name:r.name+' crashed';
   a.until=now+4500;
 }
@@ -55,8 +59,8 @@ export function tickArena(room,now=Date.now()){
     if(p && pilot(room,p) && (p.scoreId??id)===row.scoreId)continue;
     // Release the slot but don't let a seat change repair the hull, renew
     // protection, skip a respawn delay or erase the pilot's record.
-    const {kills,deaths,back,hp,shield,next}=row;
-    a.returns.set(row.scoreId,{kills,deaths,back,hp,shield,next});
+    const {kills,deaths,back,hp,shield,next,team}=row;
+    a.returns.set(row.scoreId,{kills,deaths,back,hp,shield,next,team});
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
   }
@@ -78,25 +82,36 @@ export function tickArena(room,now=Date.now()){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;
     }
   }
+  if(a.teams){
+    // Count returning pilots first, even if they joined after new arrivals.
+    let balance=0;
+    for(const r of a.rows.values())balance+=r.team==='red'?1:r.team==='blue'?-1:0;
+    for(const r of a.rows.values())if(!r.team){
+      r.team=balance<=0?'red':'blue';
+      balance+=r.team==='red'?1:-1;
+    }
+  }
   a.bullets=a.bullets.filter(b=>{
-    if(now-b.start>3600 || !a.rows.has(b.owner))return false;
+    const shooter=a.rows.get(b.owner);
+    if(now-b.start>3600 || !shooter)return false;
     const length=(now-b.at)*.25;
     b.at=now;
     for(const r of a.rows.values()){
       if(!r.hp || !r.pose || r.id===b.owner || r.shield>now || now-r.at>750)continue;
+      if(a.teams && r.team===shooter.team)continue;
       const x=r.pose[0]-b.x,y=r.pose[1]-b.y,z=r.pose[2]-b.z;
       const t=Math.min(length,Math.max(0,x*b.u+y*b.v+z*b.w));
       if((x-t*b.u)**2+(y-t*b.v)**2+(z-t*b.w)**2>110.25)continue;
       r.hp-=14;
-      if(r.hp<=0)down(a,r,a.rows.get(b.owner),now);
+      if(r.hp<=0)down(a,r,shooter,now);
       return false;
     }
     b.x+=b.u*length;b.y+=b.v*length;b.z+=b.w*length;
     return true;
   });
   const rows=Array.from(a.rows.values(),r=>({
-    id:r.id,slot:r.slot,life:r.life,hp:r.hp,kills:r.kills,deaths:r.deaths,
+    id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,deaths:r.deaths,
     pose:now-r.at<1000?r.pose:null,seconds:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
-  multicast(room,'arenaState',{id:a.id,map:a.map,rows,feed:now<a.until?a.feed:''});
+  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,rows,feed:now<a.until?a.feed:''});
 }

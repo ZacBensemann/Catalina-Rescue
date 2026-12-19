@@ -33,6 +33,7 @@ export class HudUI {
   private arenaPanel!: HTMLElement;
   private arenaRows!: HTMLTableSectionElement;
   private lastRanks?: NonNullable<HudSnapshot['arena']>['ranks'];
+  private lastTeams?: NonNullable<HudSnapshot['arena']>['teams'];
 
   private onToggleCam: () => void;
   private onOpenLobby: () => void;
@@ -79,10 +80,11 @@ export class HudUI {
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
       <section id="arena-panel" hidden>
+        <div id="arena-team-score" hidden aria-label="Team kills"><span data-team="red"></span> · <span data-team="blue"></span></div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
         <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
           <table id="arena-scores" aria-label="Free-for-all standings">
-            <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th></tr></thead>
+            <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th><th hidden>Team</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -279,17 +281,31 @@ export class HudUI {
         this.arenaPanel.hidden = true;
         this.arenaRows.replaceChildren();
         this.lastRanks = undefined;
+        this.lastTeams = undefined;
       }
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks } = arena;
+    const { ranks,teams } = arena;
     const last = this.lastRanks;
-    if (last && last.length === ranks.length && ranks.every((r,i) =>
-      r.name === last[i].name && r.mine === last[i].mine &&
+    if (this.lastTeams?.red === teams?.red && this.lastTeams?.blue === teams?.blue &&
+      last && last.length === ranks.length && ranks.every((r,i) =>
+      r.name === last[i].name && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths)) return;
     this.lastRanks = ranks;
+    this.lastTeams = teams;
     this.arenaPanel.hidden = false;
+    const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
+    strip.hidden = !teams;
+    if (teams) {
+      for (const team of ['red','blue'] as const) {
+        const label = strip.querySelector(`[data-team="${team}"]`)!;
+        label.textContent = team.toUpperCase()+' '+teams[team];
+        label.classList.toggle('mine',team===arena.team);
+      }
+    }
+    this.arenaPanel.querySelector('table')!.setAttribute('aria-label',teams?'Team standings':'Free-for-all standings');
+    this.arenaPanel.querySelector<HTMLTableCellElement>('th:last-child')!.hidden = !teams;
     const rank = ranks.findIndex(pilot=>pilot.mine);
     this.arenaPanel.querySelector('button')!.textContent = rank<0 ? 'Standings' : `Standings · #${rank+1} of ${ranks.length}`;
     this.arenaRows.replaceChildren();
@@ -298,6 +314,10 @@ export class HudUI {
       if (pilot.mine) row.setAttribute('aria-current','true');
       for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.points]) {
         row.insertCell().textContent = String(value);
+      }
+      if (teams) {
+        row.dataset.team = pilot.team;
+        row.insertCell().textContent = pilot.team?.toUpperCase() ?? '—';
       }
     });
   }
@@ -317,7 +337,11 @@ export class HudUI {
     if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
-    if(snap.arena)missionPill.textContent='FREE-FOR-ALL  /  '+snap.arena.count+' PILOTS  /  '+snap.arena.kills+' K · '+snap.arena.deaths+' D';
+    if(snap.arena){
+      const a=snap.arena;
+      const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
+      missionPill.textContent=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D';
+    }
     else if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
     else if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';

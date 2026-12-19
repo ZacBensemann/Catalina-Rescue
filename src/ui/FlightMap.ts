@@ -183,7 +183,7 @@ export class FlightMap {
         c.moveTo(6,0); c.lineTo(-4,-5); c.lineTo(-4,5); c.closePath();
       } else if(kind==='gate' || kind==='mine') {
         c.rotate(Math.PI/4); c.rect(-4,-4,8,8);
-      } else if(kind==='extract') {
+      } else if(kind==='extract' || kind==='friendly') {
         c.rect(-5,-5,10,10);
       } else c.arc(0,0,kind==='enemy'?3.6:6,0,tau);
       c.fill(); c.stroke();
@@ -230,9 +230,9 @@ export class FlightMap {
     if (snap.gate) marker(snap.gate.x,snap.gate.z,'#ffd05a','gate');
     if(snap.arena && this.expanded) {
       // Match only contacts supplied by the simulation. Rank order changes on kills.
-      const {ranks} = snap.arena;
+      const {ranks,teams} = snap.arena;
       const pilots = (snap.allies ?? []).map(p=>({
-        x:X(p.x), y:Y(p.z), name:ranks.find(r=>r.slot===p.slot)?.name
+        x:X(p.x), y:Y(p.z), friendly:p.friendly, callsign:ranks.find(r=>r.slot===p.slot)?.name
       }));
       const occupied = [
         {x:w/2,y:h/2,rx:14,ry:14}, {x:14,y:14,rx:12,ry:12},
@@ -242,8 +242,9 @@ export class FlightMap {
       c.font='600 11px "Segoe UI",sans-serif';
       c.textAlign='center';
       c.textBaseline='middle';
-      for(const {x,y,name} of pilots) {
-        if(!name || x<9 || x>w-9 || y<10 || y>h-10) continue;
+      for(const {x,y,friendly,callsign} of pilots) {
+        if(!callsign || x<9 || x>w-9 || y<10 || y>h-10) continue;
+        const name=teams ? (friendly?'ALLY · ':'FOE · ')+callsign : callsign;
         const rx=Math.ceil(c.measureText(name).width/2)+4, ry=8;
         // Keep the perimeter clear for off-chart arrows. Drop crowded labels first.
         for(const [u,v] of [[x+rx+8,y],[x-rx-8,y],[x,y-18],[x,y+18]]) {
@@ -252,14 +253,18 @@ export class FlightMap {
           occupied.push({x:u,y:v,rx,ry});
           c.fillStyle='#071e2beb';
           c.fillRect(u-rx,v-ry,2*rx,2*ry);
-          c.fillStyle='#ffd6d4';
+          c.fillStyle=friendly?'#90eeff':'#ffd6d4';
           c.fillText(name,u,v);
           break;
         }
       }
       c.restore();
     }
-    for(const ally of snap.allies ?? []) marker(ally.x,ally.z,snap.arena||snap.duel?'#ff4052':ally.integrity<=50?'#ffb03a':'#41deff',snap.arena||snap.duel?'enemy':'ally');
+    for(const contact of snap.allies ?? []) {
+      if(contact.friendly) marker(contact.x,contact.z,'#41deff','friendly');
+      else if(snap.arena || snap.duel) marker(contact.x,contact.z,'#ff4052','enemy');
+      else marker(contact.x,contact.z,contact.integrity<=50?'#ffb03a':'#41deff','ally');
+    }
     for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     c.save();
     c.translate(w/2,h/2);

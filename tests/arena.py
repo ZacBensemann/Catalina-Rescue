@@ -167,6 +167,20 @@ with sync_playwright() as p:
     for page in [wing,late]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('FREE FLIGHT')
         expect(page.locator('#arena-scores')).to_be_hidden()
+    host.click('#btn-hud-lobby')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#fight-rules','teams')
+    expect(host.locator('#fighter-count')).to_be_disabled()
+    host.click('#btn-run')
+    for page in [host,late]:
+        expect(page.locator('#arena-team-score')).to_contain_text('RED 0')
+        for side in ['red','blue']:
+            expect(page.locator('#arena-scores tbody tr[data-team='+side+']')).to_have_count(1)
+    third=join()
+    expect(third.locator('#arena-scores tbody tr')).to_have_count(3)
+    expect(host.locator('#arena-scores tbody tr[data-team=red]')).to_have_count(2)
+    print('Team battle started after free flight and balanced a late pilot')
+    third.close()
     late.close()
     wing.close()
     full_room(player)

@@ -15,6 +15,8 @@ test('Arena relay owns scores and independent respawns, rejects stale lives and 
   arenaEvent(room,host,'arenaOpen',{map:'reach'},1000);
   const {id,rows}=room.arena;
   const a=rows.get('a'),b=rows.get('b'),life=a.life;
+  assert.equal('teams' in wires[0].data,false);
+  assert.equal('team' in wires[0].data.rows[0],false);
   const send=(p,kind,data,now)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},now);
   send(wing,'arenaState',{rows:[]},1500);
   assert.equal(wires.length,1);
@@ -46,6 +48,47 @@ test('Arena relay owns scores and independent respawns, rejects stale lives and 
   assert.notEqual(rows.get(wing.id).life,b.life);
   arenaEvent(room,host,'arenaStop',{},8800);
   assert.equal(room.arena,null);
+});
+
+test('Team arena balances pilots, ignores friendly hits and retains scores through departures and respawns',()=>{
+  let state;
+  const host={id:'a',name:'Lead',sendRawText:s=>{
+    const msg=JSON.parse(s);
+    if(msg.kind==='arenaState')state=msg.data;
+  }};
+  const wing=id=>({id,name:id,seat:'wingman',ready:true,sendRawText(){}});
+  const enemy=wing('b'),ally={...wing('c'),scoreId:'returning'};
+  const room={hostId:'a',players:new Map([host,enemy,ally].map(p=>[p.id,p]))};
+  arenaEvent(room,host,'arenaOpen',{map:'reach',teams:true},1000);
+  assert.deepEqual(state.teams,{red:0,blue:0});
+  assert.deepEqual(state.rows.map(r=>r.team),['red','blue','red']);
+  const {id,rows}=room.arena;
+  const send=(p,kind,data,t)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},t);
+  for(let t=3000;t<=4400;t+=200){
+    for(const [p,z] of [[ally,0],[host,-14],[enemy,-30]])
+      send(p,'arenaPose',{pose:[0,550,z,0,0,0,1,0,0,0]},t);
+    send(ally,'arenaShot',{shot:[0,550,0,0,0,-1]},t);
+    tickArena(room,t+80);
+    tickArena(room,t+140);
+  }
+  assert.equal(rows.get('a').hp,100);
+  assert.equal(rows.get('b').hp,0);
+  assert.deepEqual(state.teams,{red:1,blue:0});
+  room.players.delete('c');
+  tickArena(room,4600);
+  assert.deepEqual(state.teams,{red:1,blue:0});
+  room.players.set('d',wing('d'));
+  room.players.set('e',{...ally,id:'e'});
+  tickArena(room,4700);
+  assert.equal(rows.get('d').team,'blue');
+  assert.equal(rows.get('e').team,'red');
+  assert.equal(rows.get('e').kills,1);
+  send(host,'arenaCrash',{},5000);
+  tickArena(room,9540);
+  assert.equal(rows.get('a').hp,0);
+  assert.equal(rows.get('b').hp,100);
+  assert.equal(rows.get('b').team,'blue');
+  assert.deepEqual(state.teams,{red:1,blue:0});
 });
 
 async function roomServer(t){

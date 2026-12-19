@@ -17,6 +17,16 @@ html[data-map-side=right] #arena-panel {
   right: auto;
   top: 105px;
 }
+#arena-team-score {
+  padding: 5px 9px;
+  text-align: center;
+  letter-spacing: .05em;
+  font-weight: 800;
+}
+#arena-team-score .mine::before { content: 'YOU · '; color: #ecf6fa; font-size: .85em }
+#arena-team-score [data-team=red], #arena-scores [data-team=red] td:last-child { color: #ffb4ad }
+#arena-team-score [data-team=blue], #arena-scores [data-team=blue] td:last-child { color: #99ddff }
+#arena-scores [data-team] td:last-child { font-size: .9em; font-weight: 700 }
 #arena-toggle {
   width: 100%;
   padding: 8px 11px;

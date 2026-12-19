@@ -5,8 +5,9 @@ import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {arenaPosition} from './JoinPosition';
 
-type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number};
-export type ArenaState={id:string,map:string,rows:Row[],feed:string};
+type Team='red'|'blue';
+type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number,team?:Team};
+export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>};
 
 export class Arena {
   private models=new Map<string,FormationPlane>();
@@ -15,17 +16,17 @@ export class Arena {
   private last=0;
   private life=0;
   private crashed=false;
-  readonly contacts:{x:number,z:number,integrity:number,slot:number}[]=[];
+  readonly contacts:{x:number,z:number,integrity:number,slot:number,friendly:boolean}[]=[];
   constructor(private scene:Scene,public state:ArenaState){}
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
   get hud(){
     const own=this.own;
-    const ranks=this.state.rows.map(({id,slot,kills,deaths})=>({
-      slot,kills,deaths,points:kills*1000,mine:id===net.playerId,
+    const ranks=this.state.rows.map(({id,slot,kills,deaths,team})=>({
+      slot,kills,deaths,team,points:kills*1000,mine:id===net.playerId,
       name:net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     return {kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
-      ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
+      teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){
     net.sendGameEvent(kind,{id:this.state.id,life:this.life,...data});
@@ -38,6 +39,7 @@ export class Arena {
     if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
   }
   update(dt:number,f:FlightDynamics,entities:MissionEntities){
+    const own=this.own;
     this.contacts.length=0;
     for(const [id,model] of this.models)if(!this.state.rows.some(r=>r.id===id)){
       this.scene.remove(model.root);
@@ -65,9 +67,9 @@ export class Arena {
       root.position.lerp(this.target,alpha);
       root.quaternion.slerp(this.rotation,alpha);
       model.update(dt,.86);
-      this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot});
+      this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot,
+        friendly:!!row.team && row.team===own?.team});
     }
-    const own=this.own;
     if(!own)return;
     const spawn=own.life!==this.life;
     if(spawn){

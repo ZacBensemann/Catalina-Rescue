@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
+parser.add_argument('--teams', action='store_true')
 args = parser.parse_args()
 url = 'https://mayday-pacific.fly.dev' if args.live else 'http://127.0.0.1:4198'
 expect.set_options(timeout=30000)
@@ -33,7 +34,7 @@ with sync_playwright() as driver:
             page.click('#voice-toggle')
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
-        host.select_option('#fight-rules','arena')
+        host.select_option('#fight-rules','teams' if args.teams else 'arena')
         host.select_option('#pacific-map','coral')
         host.click('#btn-run')
         for page in (host,guest):
@@ -41,6 +42,10 @@ with sync_playwright() as driver:
             expect(page.locator('.flight-map-bar span').first).to_have_text('CORAL')
             expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
             expect(page.locator('#voice-hold')).to_be_visible()
+            if args.teams:
+                expect(page.locator('#arena-team-score')).to_contain_text('RED 0')
+                for side in ['red','blue']:
+                    expect(page.locator('#arena-scores tbody tr[data-team='+side+']')).to_have_count(1)
         assert not errors, errors
         print('Code entry, readiness, voice, Coral map and two pilot standings passed', url)
     finally:
