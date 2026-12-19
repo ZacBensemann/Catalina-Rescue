@@ -4,6 +4,7 @@ import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {ControlRing} from './ControlRing';
+import {wingStrike} from './WingStrike';
 import {collisionWarning} from './Traffic';
 import {SettledWrecks} from './SettledWrecks';
 import {ArenaWrecks} from './ArenaWrecks';
@@ -15,7 +16,7 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
@@ -29,6 +30,19 @@ export class Arena {
   private crashed=false;
   damage=new SurfaceDamage();
   private smokeClock=0;
+  private readonly strikes=new Uint8Array(16);
+  private readonly strikeLives=new Float64Array(16);
+  // Hit feedback stays on the wire for two seconds. Emit only on transition.
+  private scrape(row:Row,pos:Vector3,q:Quaternion,entities:MissionEntities){
+    const slot=row.slot;
+    const side=row.graze;
+    const fresh=this.strikeLives[slot]!==row.life || this.strikes[slot]!==side;
+    this.strikeLives[slot]=row.life;
+    this.strikes[slot]=side??0;
+    if(!side || !fresh || !row.hp)return false;
+    wingStrike(pos,q,side,entities);
+    return true;
+  }
   private readonly source=new Vector3();
   private readonly flameVelocity=new Vector3();
   private readonly drift=new Vector3(1,3,0);
@@ -181,7 +195,7 @@ export class Arena {
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     const traffic=this.state.collisions && own && !this.state.winner?collisionWarning(own,this.state.rows):'';
-    return {clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -242,6 +256,7 @@ export class Arena {
       model.leftEngineDamage=row.engines?.[0]??0;
       model.rightEngineDamage=row.engines?.[1]??0;
       model.update(dt,.86);
+      if(this.state.collisions)this.scrape(row,root.position,root.quaternion,entities);
       if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)
         this.trail(row,root.position,root.quaternion,entities);
       this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot,
@@ -291,6 +306,7 @@ export class Arena {
       this.last=now;
       this.send('arenaPose',{throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
     }
-    return {spawn,repaired,bailed:own.bailed,hp:this.crashed?0:own.hp};
+    const scrape=this.scrape(own,f.position,f.quaternion,entities);
+    return {spawn,repaired,scrape,bailed:own.bailed,hp:this.crashed?0:own.hp};
   }
 }

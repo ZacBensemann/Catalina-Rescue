@@ -2,6 +2,7 @@
 // spacing than the keel so a grazing wing strike stays on the struck side.
 const spheres=[];
 for(let z=-8;z<=6;z+=2)spheres.push([0,0,z,1.9,3]);
+const keelEnd=(spheres.length-1)*3;
 for(let side of [-1,1]){
   for(let i=0;i<7;i++)spheres.push([side*(2.5+1.8*i),3.2,-1.3,1.2,side<0?0:1]);
   spheres.push([side*3.9,3.24,-3.15,1.15,side<0?0:1]);
@@ -51,6 +52,7 @@ function sample(row,now){
   const track=h.life===row.life && elapsed>=0 && elapsed<=250 && now-h.time<=250 &&
     Math.hypot(pose[0]-h.p[0],pose[1]-h.p[1],pose[2]-h.p[2])<=4+.24*elapsed;
   h.old.set(track?h.p:pose);
+  h.tracked=track;
   h.p.set(pose);
   h.life=row.life;h.at=row.at;h.time=now;
   h.taxi=pose[1]<=7 && Math.hypot(pose[7],pose[8],pose[9])<10;
@@ -65,11 +67,34 @@ function prepare(h){
   h.ready=true;
 }
 
+function tips(i,j){
+  return spheres[i][4]<2 && spheres[j][4]<2 &&
+    Math.abs(spheres[i][0])>10 && Math.abs(spheres[j][0])>10;
+}
+
+function glancing(a,b,hit){
+  // Ignore bank when comparing headings. The first and last keel spheres
+  // define the centreline even when the aircraft is inverted.
+  if(!tips(hit.left,hit.right))return false;
+  // Do not turn an existing brush into a crash as the pilots accelerate apart.
+  const existing=hit.first===0 && a.tracked && b.tracked;
+  const p=existing?a.old:a.p,q=existing?b.old:b.p;
+  const u=existing?a.start:a.points,v=existing?b.start:b.points;
+  let speedSq=0,heading=0,track=0;
+  for(let k=0;k<3;k++){
+    speedSq+=(p[k+7]-q[k+7])**2;
+    track+=p[k+7]*q[k+7];
+    heading+=(u[k]-u[keelEnd+k])*(v[k]-v[keelEnd+k]);
+  }
+  return speedSq<65**2 && heading>0 && track>=0;
+}
+
 function testPair(a,b){
   const x=a.old[0]-b.old[0],y=a.old[1]-b.old[1],z=a.old[2]-b.old[2];
   if(entry(x,y,z,a.p[0]-b.p[0]-x,a.p[1]-b.p[1]-y,a.p[2]-b.p[2]-z,30)>1)return;
   prepare(a);prepare(b);
   let first=Infinity,left,right;
+  let deep=Infinity,innerA,innerB;
   for(let i=0;i<spheres.length;i++){
     for(let j=0;j<spheres.length;j++){
       const m=i*3,n=j*3;
@@ -77,11 +102,17 @@ function testPair(a,b){
       const t=entry(dx,dy,dz,a.points[m]-b.points[n]-dx,a.points[m+1]-b.points[n+1]-dy,
         a.points[m+2]-b.points[n+2]-dz,spheres[i][3]+spheres[j][3]);
       if(t<=1 && t<first){
-        first=t;left=spheres[i][4];right=spheres[j][4];
-        if(t===0)return {first,left,right};
+        first=t;left=i;right=j;
+      }
+      if(t<=1 && t<deep && !tips(i,j)){
+        if(t===0)return {first:t,left:i,right:j};
+        deep=t;innerA=i;innerB=j;
       }
     }
   }
+  // A previous tip overlap starts at t=0 and must not obscure a new
+  // penetration farther along this tick, including during a rolling pass.
+  if(first===0 && deep<=1)return {first:deep,left:innerA,right:innerB};
   if(first<=1)return {first,left,right};
 }
 
@@ -95,7 +126,11 @@ export function contactPairs(rows,now){
       const a=history.get(other);
       if(a.taxi && b.taxi)continue;
       const hit=testPair(a,b);
-      if(hit)hits.push({time:hit.first,pair:[other,row,hit.left,hit.right]});
+      if(hit){
+        const pair=[other,row,spheres[hit.left][4],spheres[hit.right][4]];
+        Object.defineProperty(pair,'glance',{value:glancing(a,b,hit)});
+        hits.push({time:hit.first,pair});
+      }
     }
     pilots.push(row);
   }

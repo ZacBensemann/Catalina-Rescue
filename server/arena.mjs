@@ -263,6 +263,7 @@ export function tickArena(room,now=Date.now()){
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
+    graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
@@ -330,11 +331,21 @@ function collisionLoss(a,r,part,now){
   down(a,r,null,now);
 }
 
+function wingGraze(a,r,part,now){
+  if(r.hp<=25)return collisionLoss(a,r,part,now);
+  interruptRepair(r);
+  r.hp-=25;
+  r.surfaces??=[0,0,0];
+  r.surfaces[part]=Math.min(100,r.surfaces[part]+45);
+  r.graze=part+1;
+  r.grazeUntil=now+2000;
+}
+
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
-      r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=undefined;
+      r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.throttle=1;
     }
   }
@@ -344,7 +355,7 @@ function simulate(room,a,activeBots,now){
     const bot=a.bots[i];
     if(!bot.hp)continue;
     bot.throttle=bot.fire?.age>=5?0:1;
-    const shot=flyBot(bot,a.rows,dt,now,a.zone);
+    const shot=flyBot(bot,a.rows,dt,now,a.zone,a.settings.collisions);
     bot.at=now;
     if(bot.pose[1]<=2 && bot.engines?.[0]===100 && bot.engines[1]===100){
       down(a,bot,scorer(a,bot.lastHitBy),now);
@@ -394,12 +405,27 @@ function simulate(room,a,activeBots,now){
   });
   // Resolve the earliest pair first. Never award points for deliberate ramming.
   if(!a.winner && a.settings.collisions){
-    for(const [first,second,p,q] of contactPairs(a.rows.values(),now)){
+    let touching;
+    for(const pair of contactPairs(a.rows.values(),now)){
+      const [first,second,p,q]=pair;
       if(!first.hp || !second.hp)continue;
+      if(pair.glance){
+        // One penalty per brush, even if the wings overlap across several ticks.
+        // A deeper contact on a later tick still triggers full breakup.
+        const key=Math.min(first.life,second.life)+':'+Math.max(first.life,second.life);
+        (touching??=new Set()).add(key);
+        if(a.touching?.has(key))continue;
+        wingGraze(a,first,p,now);
+        wingGraze(a,second,q,now);
+        a.feed=first.name+' and '+second.name+' clipped wingtips';
+        a.until=now+2000;
+        continue;
+      }
       collisionLoss(a,first,p,now);
       collisionLoss(a,second,q,now);
       a.feed=first.name+' and '+second.name+' collided';
     }
+    a.touching=touching;
   }
   // Finish projectile damage first so a direct kill cannot score again from fire.
   for(const r of a.rows.values()){

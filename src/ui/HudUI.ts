@@ -546,6 +546,7 @@ export class HudUI {
     if(snap.arena){
       const a=snap.arena;
       const cue=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+        : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
         : a.traffic || (a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
         : a.fire?.mask ? fireGuide(a.fire)

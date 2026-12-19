@@ -67,22 +67,31 @@ function spawn(bot){
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
-export function flyBot(bot,rows,dt,now,zone){
+export function flyBot(bot,rows,dt,now,zone,collisions=false){
   if(!bot.hp)return;
   if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot);
   const s=bot.flight,p=bot.pose,k=skills[bot.skill]??skills.veteran;
   dt=clamp(dt,0,.15); // Never teleport across the arena after a delayed tick.
   let target,best=Infinity,threat,closest=Infinity;
+  let intercept,soonest=Infinity;
   for(const row of rows.values()){
     const q=row.pose;
     if(row.id===bot.id || !row.hp || !q || now-row.at>750)continue;
     const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2];
     const d2=x*x+y*y+z*z;
     // Look ahead to the closest pass. Dodge allies and protected spawns too.
-    if(d2<260*260){
+    const enemy=!bot.team || row.team!==bot.team;
+    if(d2<260*260 || (collisions && enemy && d2<420*420)){
       const u=q[7]-p[7],v=q[8]-p[8],w=q[9]-p[9];
-      const t=clamp(-(x*u+y*v+z*w)/(u*u+v*v+w*w+1),0,1.65);
-      if((x+u*t)**2+(y+v*t)**2+(z+w*t)**2<48*48 && d2<closest){
+      const eta=-(x*u+y*v+z*w)/(u*u+v*v+w*w+1);
+      // Allow time to bank before a lethal crossing. Prioritize the first
+      // closing track even when a closer aircraft is already moving away.
+      if(collisions && enemy && now-row.at<=500 && eta>0 && eta<=2.8 && eta<soonest &&
+          (x+u*eta)**2+(y+v*eta)**2+(z+w*eta)**2<35*35){
+        intercept=row;soonest=eta;
+      }
+      const t=clamp(eta,0,1.65);
+      if(d2<260*260 && (x+u*t)**2+(y+v*t)**2+(z+w*t)**2<48*48 && d2<closest){
         threat=row;closest=d2;
       }
     }
@@ -145,7 +154,16 @@ export function flyBot(bot,rows,dt,now,zone){
     else if(range>zone.radius || p[1]>zone.ceiling)s.returning=true;
   }else if(!target?.bot || radius<1050)s.returning=false;
   else if(radius>1900)s.returning=true;
-  if(s.returning && !(zone && threat)){
+  // Commit briefly so the first change of heading doesn't cancel the break.
+  if(intercept){
+    s.evadeUntil=now+850;
+    s.evadePitch=bot.slot<intercept.slot ? .28 : -.28;
+  }
+  const evading=collisions && now<s.evadeUntil;
+  if(evading){
+    turn=-1;
+    climb=s.evadePitch;
+  }else if(s.returning && !(zone && threat)){
     const home=atan2(p[0]-(zone?.x??0),p[2]-(zone?.z??0))-s.yaw;
     turn=atan2(sin(home),cos(home));
     climb=(550-p[1])*.005;
@@ -190,7 +208,7 @@ export function flyBot(bot,rows,dt,now,zone){
   const a=sin(s.pitch/2),b=cos(s.pitch/2),c=sin(s.yaw/2),d=cos(s.yaw/2),e=sin(s.roll/2),f=cos(s.roll/2);
   p[3]=a*d*f+b*c*e;p[4]=b*c*f-a*d*e;p[5]=b*d*e-a*c*f;p[6]=b*d*f+a*c*e;
 
-  if(!target || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
+  if(!target || evading || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
   const aim=hypot(x,y,z);
   if(!aim || (dx*x+dy*y+dz*z)<.996*aim)return;
   // Fine aim within the forward cone compensates for bank response lag.

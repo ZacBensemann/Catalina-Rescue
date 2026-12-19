@@ -612,7 +612,7 @@ export class LobbyUI {
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
-    const battleBrief=()=> (collisions.value==='on'?'Midair contact with an enemy destroys both aircraft. Neither pilot earns kill points. ':'')+
+    const battleBrief=()=> (collisions.value==='on'?'Slow wingtip grazes damage both aircraft. Hard impacts destroy both. No kill credit. ':'')+
       (rules.value==='teams'
       ? (teamLimit.value==='control'?'Hold the marked airspace for 60 seconds total to win. Enemies inside pause scoring. Bots count. '
         :teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+

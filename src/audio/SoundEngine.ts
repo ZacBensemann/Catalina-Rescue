@@ -514,6 +514,43 @@ export class SoundEngine {
     }
   }
 
+  public playWingStrike(): void {
+    const ctx = this.ctx;
+    if (!this.initialized || !ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const now = ctx.currentTime;
+    // A short, bent metal note under the initial crack of the spar.
+    const spar = ctx.createOscillator();
+    const body = ctx.createGain();
+    spar.type = 'triangle';
+    spar.frequency.setValueAtTime(465, now);
+    spar.frequency.exponentialRampToValueAtTime(131, now + .085);
+    body.gain.setValueAtTime(.46, now);
+    body.gain.exponentialRampToValueAtTime(.001, now + .16);
+    spar.connect(body).connect(this.masterGain);
+    spar.onended = () => { spar.disconnect(); body.disconnect(); };
+    spar.start(now);
+    spar.stop(now + .17);
+
+    // A second, brighter scrape as the trailing edge tears free.
+    const noise = ctx.createBufferSource();
+    const edge = ctx.createBiquadFilter();
+    const scrape = ctx.createGain();
+    noise.buffer = this.noiseBuffer;
+    edge.type = 'bandpass';
+    edge.Q.value = 1.4;
+    edge.frequency.setValueAtTime(940, now);
+    edge.frequency.exponentialRampToValueAtTime(3600, now + .07);
+    edge.frequency.exponentialRampToValueAtTime(740, now + .34);
+    scrape.gain.setValueAtTime(.92, now);
+    scrape.gain.exponentialRampToValueAtTime(.13, now + .045);
+    scrape.gain.linearRampToValueAtTime(.5, now + .07);
+    scrape.gain.exponentialRampToValueAtTime(.001, now + .34);
+    noise.connect(edge).connect(scrape).connect(this.masterGain);
+    noise.onended = () => { noise.disconnect(); edge.disconnect(); scrape.disconnect(); };
+    noise.start(now);
+    noise.stop(now + .35);
+  }
+
   public playExplosion(big = true): void {
     if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
