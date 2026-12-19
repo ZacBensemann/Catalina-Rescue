@@ -1192,6 +1192,7 @@ export class MissionEntities {
           }
         }
       } else {
+        if(shared)continue; // The lead already advances patrols and replicates their shots.
         enemy.yaw += dt * 0.14;
         const speed = 11;
         enemy.velocity.set(-Math.sin(enemy.yaw) * speed, 0, -Math.cos(enemy.yaw) * speed);

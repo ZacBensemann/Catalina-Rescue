@@ -25,6 +25,11 @@ export class Formation {
   fighter?:import('../types').Fighter;
   turret={...idle};
   boats=0;
+  breakwater?:import('./Breakwater').Breakwater;
+  private readonly patrolPilots:{x:number,y:number,z:number}[]=[];
+  advancePatrol(time:number,entities:MissionEntities){
+    return this.breakwater?.update(time,entities.enemies,this.patrolPilots)??0;
+  }
   series?:DuelSeries;
   wrecks?:number[][];
   private broken=[0,0];
@@ -59,11 +64,12 @@ export class Formation {
   readonly recovery=new WingRecovery();
 
   recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number){
-    if(!this.scores || this.joinedId===undefined || net.mySeat!=='wingman')return;
+    if((!this.scores && !this.breakwater) || this.joinedId===undefined || net.mySeat!=='wingman')return;
     const world=net.getLatestSnapshot();
-    if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!=='dogfight')return;
+    if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
     const result=this.recovery.update(world.mission.missionTime,world.mission.state);
-    this.scores.sync(world.extra.scores);
+    this.scores?.sync(world.extra.scores);
+    this.breakwater?.sync(world.extra.breakwater);
     if(result==='rejoin'){
       this.joinedId=undefined;
       this.join(f,world,terrain);
@@ -212,11 +218,16 @@ export class Formation {
     const world=guest?net.getInterpolatedSnapshot():null;
     // A rematch can begin before the interpolator retires the last wreck.
     // Never apply an earlier round's hull, hits or result to a fresh duel.
-    const shared=world?.extra?.sortie===this.mode && (!this.duel || world.extra.flightId===this.joinedId)?world:null;
+    const shared=world?.extra?.sortie===this.mode && (!(this.duel || this.breakwater) || world.extra.flightId===this.joinedId)?world:null;
     if(this.scores && net.isHost){
       for(const player of net.players){
         if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.scoreId??player.id,player.name);
       }
+    }
+    if(this.breakwater){
+      this.patrolPilots.length=0;
+      if(!guest && hull>0)this.patrolPilots.push(f.position);
+      if(shared)this.breakwater.sync(shared.extra?.breakwater);
     }
     if(guest && shared){
       if(shared.extra?.flightId===this.joinedId)this.scores?.sync(shared.extra?.scores);
@@ -250,6 +261,7 @@ export class Formation {
       for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
+        if(this.breakwater && !guest && net.players.some(p=>p.id===w.id && p.ready))this.patrolPilots.push(w.pose.pos);
         this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret);
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
@@ -307,7 +319,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

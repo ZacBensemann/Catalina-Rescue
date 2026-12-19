@@ -426,20 +426,21 @@ export class HudUI {
     q('#hud-fps').textContent = `${Math.round(snap.fps)} FPS`;
     q('#hud-fps').textContent += snap.approachAssist ? '  /  ASSIST [B]' : '  /  MANUAL [B]';
     const missionPill = q('#hud-mission-pill');
-    missionPill.textContent = snap.extractionReady
+    const operation=snap.breakwater;
+    let pill = snap.extractionReady
       ? 'EXTRACT TO TENDER'
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
-    if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
-    if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
+    if (snap.sortie === 'dogfight') pill = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
+    if (snap.sortie === 'free') pill = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
     if(snap.arena){
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
-      missionPill.textContent=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
+      pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
     }
-    else if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
-    else if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
-    else if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
+    else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
+    else if(snap.duel)pill='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
+    else if(snap.allies?.length) pill += '  /  ' + snap.allies.length + ' ALLIED';
     missionPill.classList.toggle('ready', snap.extractionReady);
 
     this.container.classList.toggle('rescue-run', !!snap.rescueRun);
@@ -447,7 +448,18 @@ export class HudUI {
     this.container.classList.toggle('free-flight', snap.sortie === 'free' || snap.sortie === 'circuit');
     const area=snap.pacificMap && snap.pacificMap!=='lagoon' ? pacificMaps[snap.pacificMap].name.toUpperCase() : undefined;
     const personal=snap.standings?.rows.find(row=>row.id===snap.standings?.pilot);
-    if (snap.sortie) {
+    if(operation){
+      const guide=q('#run-guide');
+      const target=operation.target;
+      let cue=operation.order;
+      if(snap.isStalling)cue='STALL  /  RELEASE BACK PRESSURE';
+      else if(target){
+        const course=String(Math.round(target.bearing)%360).padStart(3,'0');
+        const distance=target.distance<1000 ? Math.round(target.distance/5)*5+' m' : (target.distance/1000).toFixed(1)+' km';
+        cue+='  /  '+course+'° · '+distance;
+      }
+      if(guide.textContent!==cue)guide.textContent=cue;
+    }else if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
         : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
@@ -481,7 +493,7 @@ export class HudUI {
     if(b){
       bomb.disabled=b.reload>0;
       bomb.textContent=b.reload?'BOMB '+b.reload+'s':'BOMB';
-      if(b.boats)missionPill.textContent+=' / '+b.boats+' NAVAL';
+      if(b.boats)pill+=' / '+b.boats+' NAVAL';
       if(!marker.hidden){
         marker.style.left=b.x*100+'%';
         marker.style.top=b.y*100+'%';
@@ -499,12 +511,12 @@ export class HudUI {
       }
     }
     if (snap.airfield) {
-      missionPill.textContent = snap.airfield.model + ' / ' + snap.airfield.clock;
+      pill = snap.airfield.model + ' / ' + snap.airfield.clock;
       q('#run-guide').textContent = snap.isStalling ? 'STALL / RELEASE BACK PRESSURE' : snap.airfield.hint;
     }
     if (snap.sortie === 'circuit') {
       const gate = snap.gate;
-      missionPill.textContent = courses[snap.pacificMap??'lagoon'].name.toUpperCase()+'  /  ' + snap.missionTime.toFixed(1) + ' s';
+      pill = courses[snap.pacificMap??'lagoon'].name.toUpperCase()+'  /  ' + snap.missionTime.toFixed(1) + ' s';
       if (gate && !snap.isStalling) {
         const angle = (gate.bearing - snap.headingDeg + 540) % 360 - 180;
         const turn = Math.abs(angle)<6 ? 'AHEAD' : (angle<0?'LEFT ':'RIGHT ') + Math.round(Math.abs(angle)) + ' deg';
@@ -516,7 +528,7 @@ export class HudUI {
     if (snap.rescueRun) {
       const returning = snap.extractionReady;
       const target = snap.objectives.find(o => o.type === (returning ? 'extract' : 'rescue'));
-      missionPill.textContent = 'ORANGE SMOKE  /  ' + snap.missionTime.toFixed(1) + ' s';
+      pill = 'ORANGE SMOKE  /  ' + snap.missionTime.toFixed(1) + ' s';
       if (target) {
         const angle = (target.bearingDeg - snap.headingDeg + 540) % 360 - 180;
         const turn = Math.abs(angle) < 6 ? 'AHEAD' : (angle < 0 ? 'LEFT ' : 'RIGHT ') + Math.round(Math.abs(angle)) + '°';
@@ -530,6 +542,8 @@ export class HudUI {
         q('#run-guide').textContent = cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm';
       }
     }
+    if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS';
+    if(missionPill.textContent!==pill)missionPill.textContent=pill;
     if (snap.rescueRun || snap.sortie === 'circuit') {
       if (snap.missionState === 'playing') this.runResult = '';
       if (snap.missionState === 'victory' && !this.runResult) {
@@ -687,6 +701,14 @@ export class HudUI {
         renderStandings(table,snap.standings.rows,snap.standings.pilot);
       }
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      if(operation && snap.missionState==='victory'){
+        const route=operation.route==='strike'?'Strike':'Recon';
+        const title=q('#end-title'), summary=q('#end-summary');
+        const result=route+' · '+snap.enemiesDestroyed+' sunk · '+operation.scanned.length+' surveyed · '+snap.score+' points (includes '+operation.bonus+' mission bonus)';
+        if(title.textContent!=='Breakwater complete')title.textContent='Breakwater complete';
+        if(summary.textContent!==result)summary.textContent=result;
+        return;
+      }
       q('#end-title').textContent=dogfightTitle(snap);
       if(snap.standings?.rejoin){
         q('#end-summary').textContent='Aircraft lost · Returning behind the lead · '+snap.score+' team points';
@@ -1008,6 +1030,19 @@ export class HudUI {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    const target=snap.breakwater?.target;
+    if(target){
+      const p=toRadar(target.x,target.z);
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,8+2*pulse,0,Math.PI*2);
+      ctx.strokeStyle='#10202c';
+      ctx.lineWidth=4;
+      ctx.stroke();
+      ctx.strokeStyle='#ffd05a';
+      ctx.lineWidth=2;
+      ctx.stroke();
     }
 
     // Crisp white Catalina silhouette at radar center (matches gameplay concept art!)

@@ -895,19 +895,20 @@ export class CrewLink {
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
     const goal = series ? 'First to 3 · '+series.own+'–'+series.other+' · Round '+series.round+' · '+series.kills+' kills' : snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
+      : snap.breakwater ? snap.breakwater.order + (snap.breakwater.target?' · '+Math.round(snap.breakwater.target.bearing)+'° / '+Math.round(snap.breakwater.target.distance)+' m':'')
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
-    const mode = snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = snap.breakwater?'Breakwater':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const sortie=snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
-    const result=snap.sortie==='dogfight' && snap.missionState!=='playing'
-      ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
+    const result=(snap.sortie==='dogfight' || snap.breakwater) && snap.missionState!=='playing'
+      ? {title:snap.breakwater?(snap.missionState==='victory'?'Breakwater complete':'Breakwater lost'):dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
         net.sendGameEvent('instruments',{flight,armed:snap.armed,mitchell:snap.mitchell,reload:snap.mitchell?snap.bombs?.reload:undefined,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);

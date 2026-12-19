@@ -3,6 +3,7 @@ import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
+import { Breakwater, onBombRun } from './Breakwater';
 import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
@@ -509,6 +510,17 @@ export class GameEngine {
       this.formation.airframe=config.loadout.airframe;
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
+      if(config.breakwater && config.sortie==='free' && config.enemyGunboats===3){
+        this.formation.breakwater=new Breakwater();
+        // A straight 14-second run to the first patrol, independent of cruise speed.
+        this.flight.position.z=14*this.flight.velocity.length()-423;
+        const patrols=[[108,-350],[1200,400],[-1040,400]];
+        this.entities.enemies.forEach((boat,i)=>{
+          boat.position.set(patrols[i][0],0,patrols[i][1]);
+          boat.mesh.position.copy(boat.position);
+          boat.yaw=0;
+        });
+      }
     }
     this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity,this.flight.quaternion);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
@@ -1264,6 +1276,15 @@ export class GameEngine {
       shared ? undefined : this.formation?.escorts
     );
 
+    if(this.formation?.breakwater && multiplayer.mySeat!=='wingman' && this.aircraft.hull>0){
+      const op=this.formation.breakwater;
+      const previous=op.state.stage;
+      this.score+=this.formation.advancePatrol(this.simTime,this.entities);
+      if(previous!==op.state.stage){
+        this.sound.playSuccessChime();
+        if(op.state.stage==='complete')this.missionState='victory';
+      }
+    }
     const duel=this.formation?.duel;
     if(duel){
       const lead=multiplayer.isHost;
@@ -1451,6 +1472,9 @@ export class GameEngine {
     const series=this.formation?.series;
     const lead=multiplayer.isHost;
     const formation=this.formation;
+    const patrol=formation?.breakwater?.guide(this.entities.enemies,this.flight.position);
+    if(patrol && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
+       onBombRun(this.flight.position,this.flight.velocity,this.entities.enemies))patrol.order='DROP NOW · Bomb run';
     if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){
       if(lead)formation.recordLoss(this.flight);
       const latest=multiplayer.getLatestSnapshot()?.extra;
@@ -1487,8 +1511,8 @@ export class GameEngine {
     this.fate.textContent='';
     this.onHudUpdate(
       {
-        standings:this.formation?.scores ? {
-          rejoin:this.formation.recovery.seconds, rows:this.formation.scores.rows, pilot:multiplayer.playerId && multiplayer.scoreId(multiplayer.playerId), lead:multiplayer.isHost
+        standings:this.formation && (this.formation.scores || (patrol && multiplayer.inRoom)) ? {
+          rejoin:this.formation.recovery.seconds, rows:this.formation.scores?.rows??[], pilot:multiplayer.playerId && multiplayer.scoreId(multiplayer.playerId), lead:multiplayer.isHost
         }:undefined,
         duel:this.formation?.duel?{
           lead:multiplayer.isHost,
@@ -1503,6 +1527,7 @@ export class GameEngine {
           opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
           hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
         }:undefined,
+        breakwater:patrol,
         arena:this.arena?.hud,
         allies:this.arena?.contacts??this.formation?.allies,
         bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),

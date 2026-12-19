@@ -168,6 +168,7 @@ export function startGame(crew: CrewLink) {
       cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);
     }
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
+    cfg.breakwater=cfg.enemyGunboats===3 && !!world.extra?.breakwater;
     cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;
     lastConfig=cfg;

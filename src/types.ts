@@ -38,6 +38,7 @@ export function isFighter(model:unknown):model is Fighter {
 }
 
 export interface MissionConfig {
+  breakwater?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
   duel?:boolean;
@@ -214,6 +215,10 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
+  breakwater?:import('./game/Breakwater').Breakwater['state'] & {
+    order:string;
+    target?:{x:number,z:number,bearing:number,distance:number};
+  };
   mitchell?:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{damage?:string,series?:{kills:number,own:number,other:number,round:number,seconds:number,complete:boolean},hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};

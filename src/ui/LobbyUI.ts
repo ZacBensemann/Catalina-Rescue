@@ -114,6 +114,7 @@ export class LobbyUI {
       }
     }
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
+    if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
@@ -260,7 +261,7 @@ export class LobbyUI {
           <div id="aircraft-options" hidden>
             <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
             <div id="aircraft-brief" aria-live="polite"></div>
-            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option></select></label>
+            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
           </div>
           <div id="escort-options" hidden>
             <label class="battle-rule">Rules
@@ -633,11 +634,17 @@ export class LobbyUI {
         : mode === 'tasman'
         ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
+      if(mode==='free' && naval.value==='breakwater'){
+        title.textContent='03  /  Operation Breakwater';
+        briefing.textContent='Sink a gunboat within 45 seconds to unlock a strike on the rest. Miss the window and fly reconnaissance instead. Follow the gold ring and return to the tender.';
+        run.textContent='Launch Breakwater';
+      }
       preview();
       if(mode==='dogfight' && isArena())briefing.textContent=battleBrief();
       if(mode==='dogfight' && rules.value==='series')briefing.textContent=seriesBrief;
       if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     };
+    naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie="free"]')!);
     choices.forEach(button=>button.onclick=()=>choose(button));
     if(previousMode){
       for(const {id,value} of previousOptions){
@@ -690,7 +697,8 @@ export class LobbyUI {
         if(duel)cfg.loadout=wingKit();
         const model=sortie!=='circuit' && !duel && isFighter(plane.value)?plane.value:'catalina';
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
-          enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
+          breakwater:sortie==='free' && naval.value==='breakwater',
+          enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }

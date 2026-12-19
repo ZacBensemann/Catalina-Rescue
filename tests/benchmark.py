@@ -11,6 +11,7 @@ parser.add_argument('--warmup',type=float,default=5.5)
 parser.add_argument('--preset',choices=['high','balanced','mobile'],default='high')
 parser.add_argument('--aircraft',choices=['catalina','corsair','spitfire','zero','mustang','mitchell'],default='catalina')
 parser.add_argument('--mode',default='free')
+parser.add_argument('--breakwater',action='store_true')
 parser.add_argument('--storm',action='store_true')
 parser.add_argument('--crew',action='store_true')
 parser.add_argument('--listener',default='server/hosted.mjs')
@@ -78,6 +79,9 @@ try:
         page.click('[data-sortie='+('dogfight' if args.mode=='teams' else args.mode)+']')
         if args.mode in ('free','dogfight'):
             page.select_option('#pacific-plane',args.aircraft)
+        if args.breakwater:
+            assert args.mode=='free'
+            page.select_option('#naval-count','breakwater')
         if args.mode=='teams':
             page.select_option('#fight-rules','teams')
             page.select_option('#bot-allies','7')

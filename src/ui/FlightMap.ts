@@ -178,6 +178,14 @@ export class FlightMap {
       c.strokeStyle='#062032';
       c.lineWidth=1.5;
       c.beginPath();
+      if(kind==='breakwater'){
+        c.arc(0,0,8,0,tau);
+        c.strokeStyle=color;
+        c.lineWidth=2;
+        c.stroke();
+        c.restore();
+        return;
+      }
       if(edge>1) {
         c.rotate(Math.atan2(relativeY,relativeX));
         c.moveTo(6,0); c.lineTo(-4,-5); c.lineTo(-4,5); c.closePath();
@@ -266,6 +274,8 @@ export class FlightMap {
       else marker(contact.x,contact.z,contact.integrity<=50?'#ffb03a':'#41deff','ally');
     }
     for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
+    const next=snap.breakwater?.target;
+    if(next)marker(next.x,next.z,'#ffda68','breakwater');
     c.save();
     c.translate(w/2,h/2);
     c.rotate(snap.headingDeg*Math.PI/180);
