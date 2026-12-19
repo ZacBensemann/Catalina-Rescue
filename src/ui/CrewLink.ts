@@ -1,4 +1,5 @@
 import {kitLabel,wingKit} from '../game/WingKits';
+import {profileKey} from '../game/Profiles';
 import {pacificMaps} from '../world/PacificMaps';
 import {FlightScores} from '../game/FlightScores';
 import {dogfightTitle,renderStandings} from './FlightResults';
@@ -22,6 +23,8 @@ export class CrewLink {
   private wingMode='none';
   private mapSelectable=false;
   private code = '';
+  private callsignKey = '';
+  private callsignDrafts = new Map<string,string>();
   private savedSeat?: {role:Station,pilot?:string,view:string};
   private restoring=false;
   private busy = false;
@@ -172,14 +175,15 @@ export class CrewLink {
       </section>`;
     document.body.append(this.toggle, this.panel);
     const nickname=this.field<HTMLInputElement>('#link-name');
-    try{nickname.value=sessionStorage.getItem('mayday.callsign')??'';}catch{}
+    this.refreshCallsign();
+    window.addEventListener('mayday-profile-changed',()=>this.refreshCallsign());
     const callsign=this.field<HTMLInputElement>('#link-callsign');
     this.field('#link-rename').onsubmit=event=>{
       event.preventDefault();
-      const name=callsign.value.trim();
+      const name=callsign.value.trim().slice(0,20);
       if(!net.rename(name)){this.status('Enter a callsign to save.');return;}
       callsign.value=nickname.value=name;
-      try{sessionStorage.setItem('mayday.callsign',name);}catch{}
+      try{sessionStorage.setItem(this.callsignKey,name);}catch{}
       this.status('Callsign saved');
     };
     this.field('#link-settings').onclick=async()=>{
@@ -679,6 +683,28 @@ export class CrewLink {
     this.field('#link-status').textContent = message;
   }
 
+  private refreshCallsign() {
+    // Invitations can connect automatically. Only an explicit multiplayer
+    // callsign may travel to the relay, never the local pilot profile name.
+    if(this.busy || net.inRoom)return;
+    const key=profileKey('mayday.callsign');
+    if(key===this.callsignKey)return;
+    const field=this.field<HTMLInputElement>('#link-name');
+    if(this.callsignKey){
+      this.callsignDrafts.set(this.callsignKey,field.value);
+      this.savedSeat=undefined;
+      this.code='';
+      this.field<HTMLInputElement>('#link-code').value='';
+      this.field('#link-retry').hidden=true;
+    }
+    this.callsignKey=key;
+    let name=this.callsignDrafts.get(key);
+    if(name===undefined){
+      try{name=sessionStorage.getItem(key)?.trim();}catch{}
+    }
+    field.value=(name??'').slice(0,20);
+  }
+
   private async connect(host: boolean) {
     if (this.busy) return;
     this.busy = true;
@@ -690,8 +716,8 @@ export class CrewLink {
       }
       const seat = this.savedSeat;
       this.restoring=!!seat;
-      const name=this.field<HTMLInputElement>('#link-name').value.trim();
-      try{sessionStorage.setItem('mayday.callsign',name);}catch{}
+      const name=this.field<HTMLInputElement>('#link-name').value.trim().slice(0,20);
+      try{sessionStorage.setItem(this.callsignKey,name);}catch{}
       const room = host ? await net.hostRoom(name||'Pilot', 'multi_crew') : await net.joinRoom(this.code,name||'Crew');
       if (!room) {
         this.field('#link-retry').hidden = !this.code;
@@ -714,6 +740,7 @@ export class CrewLink {
     } finally {
       this.restoring=false;
       this.busy = false;
+      this.refreshCallsign();
     }
   }
 
@@ -725,6 +752,10 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
+      this.refreshCallsign();
+      const callsign=this.field<HTMLInputElement>('#link-callsign');
+      delete callsign.dataset.player;
+      callsign.value='';
       this.field<HTMLDetailsElement>('#link-ballot').open=false;
       this.preview({});
       this.invitation = '';

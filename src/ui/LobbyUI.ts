@@ -10,6 +10,7 @@ import './dispatch-tools.css';
 import './dispatch.css';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
+import {activeProfile} from '../game/Profiles';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses} from '../game/LagoonCircuit';
@@ -48,6 +49,7 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
+    window.addEventListener('mayday-profile-changed',()=>this.showProfile());
     window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
       const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
       if(current?.dataset.sortie==='free'||current?.dataset.sortie==='tasman')current.click();
@@ -67,6 +69,11 @@ export class LobbyUI {
     this.container.addEventListener('click',event=>{
       if(event.target instanceof Element && event.target.closest('[data-sortie],#btn-custom,#btn-back'))this.updatePlan();
     });
+  }
+
+  private showProfile(){
+    const label=this.container.querySelector<HTMLElement>('#dispatch-profile');
+    if(label)label.textContent=activeProfile().name;
   }
 
   public show(paused = false, finishFreeFlight = false): void {
@@ -342,7 +349,7 @@ export class LobbyUI {
           </div>
           <div class="dispatch-extras">
             <button id="btn-controls">Controls &amp; Keybinds</button>
-            <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook</button>
+            <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook <span id="dispatch-profile"></span></button>
           </div>
         </div>
         <div class="dispatch-footer">
@@ -574,7 +581,10 @@ export class LobbyUI {
       this.container.classList.add('custom');
       this.container.scrollTop = 0;
     });
-    this.container.querySelector('#btn-pilot-log')?.addEventListener('click', openPilotLog);
+    this.showProfile();
+    this.container.querySelector('#btn-pilot-log')?.addEventListener('click',()=>{
+      openPilotLog(()=>net.inRoom || net.joiningRoom || net.status==='connecting' || this.container.classList.contains('paused'));
+    });
     this.container.querySelector('#btn-controls')?.addEventListener('click', () => {
       this.remapper.open();
     });

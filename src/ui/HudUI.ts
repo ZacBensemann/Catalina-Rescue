@@ -1,4 +1,5 @@
 import {courses} from '../game/LagoonCircuit';
+import {recordBest} from '../game/PersonalBests';
 import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
@@ -629,15 +630,9 @@ export class HudUI {
       if (snap.missionState === 'victory' && !this.runResult) {
         const seconds = snap.missionTime;
         this.runResult = seconds.toFixed(1) + ' s';
-        try {
-          const region=snap.pacificMap && snap.pacificMap!=='lagoon' ? '.'+snap.pacificMap : '';
-          const key = snap.rescueRun ? 'mayday.orangeSmoke.best'+region : 'mayday.circuit.best'+region;
-          const best = Number(localStorage.getItem(key)) || Infinity;
-          if (seconds < best) {
-            localStorage.setItem(key, String(seconds));
-            this.runResult += '  /  New personal best';
-          } else this.runResult += '  /  Best ' + best.toFixed(1) + ' s';
-        } catch { /* Storage is optional in private browsing. */ }
+        const record=recordBest(snap.rescueRun?'orangeSmoke':'circuit',snap.pacificMap,seconds);
+        if(record)this.runResult+=record.improved
+          ? '  /  New personal best' : '  /  Best '+record.best.toFixed(1)+' s';
       }
     }
 

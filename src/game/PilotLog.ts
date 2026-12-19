@@ -1,3 +1,5 @@
+import {activeProfile, listProfiles, profileKey, profilesSessionOnly} from './Profiles.ts';
+
 export type FlightRecord = {
   aircraft: string;
   mode: string;
@@ -19,11 +21,11 @@ const key = 'mayday.pilotLog.v1';
 // a migration write, and a rejoin can still replace its recent partial result.
 const archiveKey = 'mayday.pilotArchive.v1';
 const limit = 100;
-let session: FlightRecord[] = [];
-let sessionOnly = false;
 const empty = { flights: 0, seconds: 0, score: 0, kills: 0, assists: 0, deaths: 0, rescued: 0, bestKills: 0 };
 export type Career = typeof empty;
-let archived = empty;
+type LogState = {rows: FlightRecord[], archived: Career, sessionOnly: boolean};
+const logs = new Map<string, LogState>();
+const staged = new Set<string>();
 
 function addFlight(totals: Career, row: FlightRecord): Career {
   return {
@@ -45,12 +47,12 @@ function readJSON(name: string): unknown {
   catch { return; }
 }
 
-function readArchive(): Career {
-  const data = readJSON(archiveKey);
-  if (!data || typeof data !== 'object') return empty;
+function parseArchive(data: unknown): Career | undefined {
+  if (!data || typeof data !== 'object') return;
   const { flights, seconds, score, kills, assists, deaths, rescued, bestKills } = data as Career;
   if (![flights, kills, assists, deaths, rescued, bestKills].every(n => Number.isSafeInteger(n) && n >= 0)
-    || !flights || bestKills > kills || !Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(score)) return empty;
+    || bestKills > kills || !Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(score)) return;
+  if (!flights && (seconds || score || kills || assists || deaths || rescued)) return;
   return { flights, seconds, score, kills, assists, deaths, rescued, bestKills };
 }
 
@@ -75,32 +77,139 @@ function normalize(value: unknown): FlightRecord | undefined {
 
 const newestFirst = (a: FlightRecord, b: FlightRecord) => b.at - a.at;
 
-export function readFlights(): FlightRecord[] {
-  if (!sessionOnly) {
+function load(id: string): LogState {
+  let log = logs.get(id);
+  if (!log) {
+    log = {rows: [], archived: empty, sessionOnly: false};
+    logs.set(id, log);
+  }
+  if (!log.sessionOnly) {
     try {
-      const data = readJSON(key);
-      const history = readArchive();
-      session = Array.isArray(data)
+      const data = readJSON(profileKey(key, id));
+      const history = parseArchive(readJSON(profileKey(archiveKey, id))) ?? empty;
+      log.rows = Array.isArray(data)
         ? data.map(normalize).filter(row => row !== undefined).sort(newestFirst).slice(0, limit)
         : [];
-      archived = history;
+      log.archived = history;
+      // A quota failure can block the pilot list while older logs remain
+      // readable. Load that history first, then keep edits in this tab.
+      log.sessionOnly = profilesSessionOnly();
     } catch {
       // Never overwrite data we couldn't access.
-      sessionOnly = true;
+      log.sessionOnly = true;
     }
   }
-  return session.map(row => ({ ...row }));
+  return log;
 }
 
-export function readCareer(): Career {
-  const rows = readFlights();
+export function readFlights(id = activeProfile().id): FlightRecord[] {
+  return load(id).rows.map(row => ({ ...row }));
+}
+
+export function readCareer(id = activeProfile().id): Career {
+  const {rows, archived} = load(id);
   return rows.reduce(addFlight, { ...archived });
 }
 
-export function recordFlight(row: FlightRecord): void {
+export function logSessionOnly(id = activeProfile().id): boolean {
+  return load(id).sessionOnly;
+}
+
+type BackupLog = {flights: FlightRecord[], archived: Career};
+
+export function exportLog(id = activeProfile().id): BackupLog {
+  const {rows, archived} = load(id);
+  // Arena references only support local reconnects. Keep them off portable copies.
+  return {flights: rows.map(({match, ...row}) => row), archived: {...archived}};
+}
+
+export function logCareer(log: BackupLog): Career {
+  return log.flights.reduce(addFlight, {...log.archived});
+}
+
+// Local recovery skips damaged rows. A backup, by contrast, must be complete
+// and self-consistent before a new profile is created or any data is written.
+function parseLog(data: unknown) {
+  const invalid = new Error('Choose a valid pilot logbook backup.');
+  if (!data || typeof data !== 'object' || Object.keys(data).length !== 2) throw invalid;
+  const {flights, archived} = data as BackupLog;
+  const history = parseArchive(archived);
+  if (!Array.isArray(flights) || flights.length > limit || !history ||
+      Object.keys(archived).length !== Object.keys(empty).length ||
+      history.bestKills * history.flights < history.kills) throw invalid;
+  const rows: FlightRecord[] = [];
+  const matches = new Set<string>();
+  for (const raw of flights) {
+    const row = normalize(raw);
+    if (!row || Object.keys(raw).length !== Object.keys(row).length ||
+        [row.aircraft,row.mode,row.result].some(text => /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(text))) throw invalid;
+    if (row.match) {
+      if (matches.has(row.match)) throw invalid;
+      matches.add(row.match);
+      delete row.match;
+    }
+    rows.push(row);
+  }
+  const total = rows.reduce(addFlight, history);
+  if (!parseArchive(total) || total.seconds > Number.MAX_SAFE_INTEGER ||
+      Math.abs(total.score) > Number.MAX_SAFE_INTEGER) throw invalid;
+  return {rows: rows.sort(newestFirst), archived: history};
+}
+
+export function validateLog(data: unknown): BackupLog {
+  const {rows, archived} = parseLog(data);
+  return {flights: rows, archived};
+}
+
+export function importLog(data: unknown, id: string): void {
+  const parsed = parseLog(data);
+  const existing = logs.get(id);
+  const occupied = new Error('Import into a new pilot profile to preserve existing flights.');
+  if (id === 'default' || !listProfiles().some(p => p.id === id) ||
+      existing?.rows.length || existing?.archived.flights) throw occupied;
+  const logKey = profileKey(key, id), totalsKey = profileKey(archiveKey, id);
+  let sessionOnly = profilesSessionOnly() || !!existing?.sessionOnly;
+  let saved = false;
+  try {
+    saved = localStorage.getItem(logKey) !== null || localStorage.getItem(totalsKey) !== null;
+  } catch { sessionOnly = true; }
+  if (saved) throw occupied;
+  if (!sessionOnly) {
+    try {
+      localStorage.setItem(logKey, JSON.stringify(parsed.rows));
+      if (parsed.archived.flights) {
+        try { localStorage.setItem(totalsKey, JSON.stringify(parsed.archived)); }
+        catch {
+          // Never leave a partial career on disk after a quota failure.
+          sessionOnly = true;
+          localStorage.removeItem(logKey);
+        }
+      }
+    } catch { sessionOnly = true; }
+  }
+  logs.set(id, {...parsed, sessionOnly});
+  // Only a synchronous backup restore can roll back these just-written keys.
+  if (!sessionOnly) {
+    staged.add(id);
+    queueMicrotask(() => staged.delete(id));
+  }
+}
+
+export function discardStagedLog(id: string): void {
+  if (!staged.delete(id)) return;
+  const log = logs.get(id)!;
+  log.sessionOnly = true;
+  try {
+    localStorage.removeItem(profileKey(key, id));
+    if (log.archived.flights) localStorage.removeItem(profileKey(archiveKey, id));
+  } catch { /* Storage became unavailable. Keep the imported career in this tab. */ }
+}
+
+export function recordFlight(row: FlightRecord, id = activeProfile().id): void {
   const flight = normalize(row);
   if (!flight) return;
-  const rows = readFlights();
+  const log = load(id);
+  const rows = log.rows.slice();
   if (flight.match) {
     const index = rows.findIndex(r => r.match === flight.match);
     if (index !== -1) {
@@ -110,24 +219,25 @@ export function recordFlight(row: FlightRecord): void {
       rows.splice(index, 1);
     }
   }
-  const previous = session;
-  session = [flight, ...rows].sort(newestFirst);
+  const previous = log.rows;
+  log.rows = [flight, ...rows].sort(newestFirst);
   // A delayed result can itself be the evicted row.
-  const evicted = session.length > limit ? session.pop() : undefined;
-  if (evicted) archived = addFlight(archived, evicted);
-  if (sessionOnly) return;
+  const evicted = log.rows.length > limit ? log.rows.pop() : undefined;
+  if (evicted) log.archived = addFlight(log.archived, evicted);
+  if (log.sessionOnly) return;
+  const storageKey = profileKey(key, id);
   try {
-    localStorage.setItem(key, JSON.stringify(session));
+    localStorage.setItem(storageKey, JSON.stringify(log.rows));
     if (evicted) {
-      try { localStorage.setItem(archiveKey, JSON.stringify(archived)); }
+      try { localStorage.setItem(profileKey(archiveKey, id), JSON.stringify(log.archived)); }
       catch {
         // Storage may fill between writes. Keep the original history on
         // disk and this flight in memory, as for a failed first write.
-        sessionOnly = true;
-        localStorage.setItem(key, JSON.stringify(previous));
+        log.sessionOnly = true;
+        localStorage.setItem(storageKey, JSON.stringify(previous));
       }
     }
   } catch {
-    sessionOnly = true;
+    log.sessionOnly = true;
   }
 }

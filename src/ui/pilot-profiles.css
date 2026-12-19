@@ -1,0 +1,120 @@
+/* The profile selector and inline editor share the logbook's scrollport. */
+#pilot-log-profiles {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid #e6b765;
+  border-radius: 3px 7px 7px 3px;
+  background: linear-gradient(105deg, #18394c, #102633 72%);
+}
+#pilot-log-profiles :is(.profile-picker,.profile-editor):not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+#pilot-log-profiles [hidden] { display: none; }
+#pilot-log-profiles label {
+  margin-inline-end: 4px;
+  color: #f4c971;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: .12em;
+  font-weight: 750;
+}
+#pilot-log-profiles :is(input,select,button) {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #698ca1;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font: 600 14px/1.25 'Segoe UI',system-ui,sans-serif;
+  color: #f3faff;
+  background: #132f42;
+}
+#pilot-log-profiles :is(input,select) {
+  width: 100%;
+  background: #081b28;
+  color: #fff5dc;
+  color-scheme: dark;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+#profile-name { user-select: text; caret-color: #f4c971; }
+#profile-name[aria-invalid=true] { border-color: #ff9d84; }
+#pilot-log-profiles :is(button,select):enabled { cursor: pointer; }
+#pilot-log-profiles button:enabled:hover { background: #215271; }
+#pilot-log-profiles #profile-save:enabled {
+  background: #f4c971;
+  border-color: #f9d693;
+  color: #071a27;
+}
+#pilot-log-profiles #profile-save:enabled:hover { background: #ffdf9a; }
+#pilot-log-profiles :disabled {
+  border-color: #405d70;
+  color: #a0baca;
+  background: #102633;
+  cursor: not-allowed;
+}
+#pilot-log-profiles :focus-visible {
+  outline: 2px solid #ffca78;
+  outline-offset: 2px;
+}
+#profile-message, #profile-storage, #profile-transfer p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #b5deef;
+}
+#profile-storage[data-session] { color: #ffda91; }
+#profile-message[data-error], #profile-transfer [data-error] { color: #ffb49e; }
+#pilot-log-profiles summary {
+  min-height: 44px;
+  padding-block: 12px;
+  color: #ffda91;
+  font-weight: 700;
+  cursor: pointer;
+}
+#pilot-log-profiles summary:hover { color: #fff5dc; }
+#pilot-log-profiles details[open] > summary { border-bottom: 1px solid #426075; }
+#profile-bests { grid-column: 1 / -1; border-top: 1px solid #375263; }
+#profile-bests table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+#profile-bests :is(th,td) { padding: 6px 4px; text-align: right; }
+#profile-bests th:first-child { text-align: left; }
+#profile-bests thead { color: #a6cfde; font-size: 12px; }
+#profile-bests tbody { color: #fff5dc; }
+#profile-bests tbody tr { border-top: 1px solid #375263; }
+#profile-bests td { white-space: nowrap; }
+#profile-bests td[aria-label] { color: #92afbd; }
+#profile-transfer .profile-transfer-actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+/* Keep the rank in view on short displays while the backup tools are closed. */
+@media (min-width: 551px) {
+  #pilot-log-profiles:has(> #profile-transfer:not([open])) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding-bottom: 4px;
+  }
+  #pilot-log-profiles > :is(.profile-picker,.profile-editor,#profile-message) {
+    grid-column: 1 / -1;
+  }
+  #profile-storage { margin-top: 0; }
+  #profile-storage:has(+ #profile-transfer[open]) { margin-top: 8px; }
+}
+@media (max-width: 550px) {
+  #pilot-log-profiles { padding: 8px; margin-bottom: 12px; }
+  #pilot-log-profiles :is(.profile-picker,.profile-editor):not([hidden]) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 6px;
+  }
+  #pilot-log-profiles :is(input,select,label) { grid-column: 1 / -1; }
+}

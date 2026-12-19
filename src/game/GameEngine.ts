@@ -51,6 +51,7 @@ import {Breakup} from './Breakup';
 import {CrashReplay} from './CrashReplay';
 import {prepareCockpit} from '../graphics/PrepareCockpit';
 import {readCareer,recordFlight} from './PilotLog';
+import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
 import {getLivery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
@@ -125,6 +126,7 @@ export class GameEngine {
   private logDeaths=0;
   private logPilot?:string;
   private logScoreId?:string;
+  private careerOwner=activeProfile().id;
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
@@ -161,7 +163,7 @@ export class GameEngine {
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,rescued,
       kills:own?.kills??duelKills??personal?.kills??(formation?.scores?0:this.enemiesDestroyed),
       assists:own?.assists??personal?.assists??0,
-      deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))});
+      deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))},this.careerOwner);
     this.logged=true;
   }
   syncArena(state:ArenaState){
@@ -500,6 +502,7 @@ export class GameEngine {
       this.logDeaths=0;
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
     this.logged=false;
+    this.careerOwner=activeProfile().id;
     this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
     this.sound.init();

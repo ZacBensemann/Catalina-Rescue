@@ -15,6 +15,7 @@
  * All `nowMs` parameters use the `performance.now()` clock.
  */
 import type { CrewRole, GunnerInput, OpsInput, PilotInput } from '../types';
+import {activeProfile} from '../game/Profiles.ts';
 import {
   CREW_ROLES, INPUT_SEND_HZ, PROTOCOL_VERSION, SNAPSHOT_SEND_HZ, WINGMAN_SEND_HZ,
   decodeMsg, defaultRelayUrl, encodeMsg, isCrewRole, normalizeRoomCode, relayHttpUrl,
@@ -239,7 +240,9 @@ export class MultiplayerClient {
   private serverUrl: string | null = null;
   private _status: ConnectionStatus = 'offline';
   // Kept only in this tab's memory. Never put private return tickets in URLs.
-  private scoreReturn?:{server:string|null,code:string,ticket:string};
+  private readonly scoreReturns = new Map<string,{server:string|null,code:string,ticket:string}>();
+  private roomProfile?:string;
+  private joining = false;
   private _playerId: string | null = null;
   private _room: RoomStateMsg | null = null;
   private _rttMs = 0;
@@ -275,6 +278,7 @@ export class MultiplayerClient {
   // ----- state getters -----
 
   get status(): ConnectionStatus { return this._status; }
+  get joiningRoom(): boolean { return this.joining; }
   get isConnected(): boolean { return this._status === 'connected' || this._status === 'in_room'; }
   get inRoom(): boolean { return this._status === 'in_room' && this._room !== null; }
   get playerId(): string | null { return this._playerId; }
@@ -457,21 +461,35 @@ export class MultiplayerClient {
 
   /** Create a room; you become host (seat defaults to `pilot`). Resolves null when offline/failed. */
   async hostRoom(playerName: string, mode: RoomMode): Promise<RoomStateMsg | null> {
-    if (!(await this.ensureConnected())) return null;
-    const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-    this.send({ t: 'host', v: PROTOCOL_VERSION, name: playerName, mode });
-    return (await reply) || null;
+    return this.enterRoom({ t: 'host', v: PROTOCOL_VERSION, name: playerName, mode });
   }
 
   /** Join a room by five-digit code. Resolves null on bad code / full room / offline. */
   async joinRoom(code: string, playerName: string): Promise<RoomStateMsg | null> {
-    if (!(await this.ensureConnected())) return null;
-    const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-    const roomCode=normalizeRoomCode(code);
-    const previous=this.scoreReturn;
-    const scoreTicket=previous && previous.server===this.serverUrl && previous.code===roomCode ? previous.ticket : undefined;
-    this.send({ t: 'join', v: PROTOCOL_VERSION, code:roomCode, name:playerName, scoreTicket });
-    return (await reply) || null;
+    return this.enterRoom({ t: 'join', v: PROTOCOL_VERSION, code:normalizeRoomCode(code), name:playerName });
+  }
+
+  private async enterRoom(request: Extract<ClientToRelayMsg,{t:'host'|'join'}>): Promise<RoomStateMsg | null> {
+    if(this.joining)return null;
+    this.joining=true;
+    // Capture the local owner before the asynchronous handshake. Profile IDs
+    // never enter the room protocol and callsign changes keep the same owner.
+    const owner=activeProfile().id;
+    try {
+      if (!(await this.ensureConnected()) || owner!==activeProfile().id) return null;
+      this.roomProfile=owner;
+      if(request.t==='join'){
+        const previous=this.scoreReturns.get(owner);
+        if(previous && previous.server===this.serverUrl && previous.code===request.code){
+          request.scoreTicket=previous.ticket;
+        }
+      }
+      const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
+      this.send(request);
+      return (await reply) || null;
+    } finally {
+      this.joining=false;
+    }
   }
 
   /** Claim a crew seat, `wingman`, or `none` (spectate). Resolves true once the relay confirms. */
@@ -693,7 +711,10 @@ export class MultiplayerClient {
     switch (msg.t) {
       case 'welcome':
         this._playerId = msg.id;
-        this.scoreReturn=msg.scoreTicket ? {server:this.serverUrl,code:msg.code,ticket:msg.scoreTicket} : undefined;
+        if(this.roomProfile){
+          if(msg.scoreTicket)this.scoreReturns.set(this.roomProfile,{server:this.serverUrl,code:msg.code,ticket:msg.scoreTicket});
+          else this.scoreReturns.delete(this.roomProfile);
+        }
         this.emit('welcome', msg);
         break;
       case 'room': {
@@ -713,7 +734,7 @@ export class MultiplayerClient {
         break;
       }
       case 'closed':
-        this.scoreReturn=undefined;
+        if(this.roomProfile)this.scoreReturns.delete(this.roomProfile);
         this.resetRoomState();
         if (this.isConnected) this.setStatus('connected');
         this.emit('roomClosed', msg.reason);
