@@ -1,5 +1,5 @@
 /* Independent of the crew strip and guide, both hidden in some camera layouts. */
-#stall-cue {
+#stall-cue, #climb-cue {
   position: absolute;
   z-index: 4;
   left: 50%;
@@ -17,6 +17,20 @@
   border-radius: 4px;
   box-shadow: 0 2px 8px #020a17a6;
 }
+#hud-vsi {
+  color: #c0f1ff;
+  font: 700 11px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.fp-cell small:has(#hud-vsi:not([hidden])) { white-space: nowrap }
+#climb-cue {
+  color: #b4efff;
+  border-inline-width: 1px;
+  font-size: 12px;
+  letter-spacing: .04em;
+}
 #stall-cue[data-level="critical"] {
   background: #a02414;
   color: #fff7df;
@@ -26,5 +40,5 @@
   border-inline-width: 1px;
 }
 @media (max-height: 480px) {
-  #stall-cue { top: max(74px, 26%); padding: 4px 8px; letter-spacing: .05em; }
+  #stall-cue, #climb-cue { top: max(74px, 26%); padding: 4px 8px; letter-spacing: .05em; }
 }

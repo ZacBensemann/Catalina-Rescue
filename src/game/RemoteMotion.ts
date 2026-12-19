@@ -4,7 +4,9 @@ import {Quaternion,Vector3} from 'three';
 // never beyond one and a half ticks or twelve metres from the last sample.
 const horizon=.075;
 const maxTravel=12;
-const maxSpeed=220;
+// FlightDynamics caps dives at 1.45 × rated speed. The Mustang reaches
+// 194 × 1.45 = 281.3 m/s. Round up for quantized network components.
+const maxSpeed=282;
 const stale=.25;
 const teleport=100;
 const streamTimeoutMs=800;

@@ -145,6 +145,9 @@ export class GameEngine {
   private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
   private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
+    // Give the solo pilot room for a diving pass. Online pilots and control
+    // zone starts keep the common 550 m entry for a level contest.
+    if(this.localArena && !this.arena?.state.zone)pos.y=800;
     if(this.landPlane)this.landPlane.root.visible=false;
     this.aircraft.root.visible=model==='catalina';
     this.config.model=model;
@@ -152,6 +155,7 @@ export class GameEngine {
     this.stats=computeAircraftStats(this.config.loadout);
     if(model!=='catalina'){
       this.flight.configureLand(model,'air',pos,heading);
+      this.flight.throttle=Math.max(.82,this.flight.throttle);
       this.stats=landStats(model,this.stats);
       let plane=this.fightersInUse.get(model);
       if(!plane){
@@ -653,6 +657,7 @@ export class GameEngine {
 
     this.entities = new MissionEntities(this.scene, this.world, this.enemyAI);
     this.entities.arenaRounds=!!config.arena;
+    this.entities.soloDogfight=config.sortie==='dogfight' && !config.arena && !config.duel && !multiplayer.inRoom;
     this.entities.spawnMission(
       this.config.rescueCount,
       this.config.mineCount,
@@ -688,12 +693,15 @@ export class GameEngine {
         this.circuit = new LagoonCircuit(config.pacificMap);
         this.scene.add(this.circuit.group);
       }
-      this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' || config.duel ? 320 : 155, 130));
+      const solo=this.entities.soloDogfight;
+      const entryAltitude=solo ? 800 : config.sortie === 'free' || config.duel ? 320 : 155;
+      this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, entryAltitude, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
       if(isFighter(config.model) && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
         this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
+        if(solo)this.flight.throttle=Math.max(.82,this.flight.throttle);
         this.aircraft.root.visible=false;
         this.landPlane=config.model==='mitchell'?new Mitchell(this.scene,true,livery):new LandPlane(this.scene,config.model,true,livery);
         this.cameraRig.eye=this.landPlane.eye;
@@ -701,7 +709,7 @@ export class GameEngine {
       }
       this.entities.enemies.forEach((enemy,index) => {
         if(enemy.kind==='gunboat')return;
-        enemy.position.set((index - 1) * 95, 145 + index * 23, -235 - index * 75);
+        enemy.position.set((index - 1) * 95, (solo?680:145) + index * 23, (solo?-490:-235) - index * 75);
         enemy.yaw = Math.PI;
         enemy.mesh.position.copy(enemy.position);
       });

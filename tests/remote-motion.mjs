@@ -6,6 +6,7 @@ import { RemoteMotion, remoteStreamExpired } from '../src/game/RemoteMotion.ts';
 const speed = 72;
 const straight = t => [0, 320, -speed*t, 0, 0, 0, 1, 0, 0, -speed];
 const fastFlyby = t => [0, 320, -220*t, 0, 0, 0, 1, 0, 0, -220];
+const dive = (t,v=281.3) => [0,1400-.8*v*t,-.6*v*t,0,0,0,1,0,-.8*v,-.6*v];
 function turn(t) {
   const radius = 90;
   const theta = speed*t/radius;
@@ -73,7 +74,8 @@ for (const [label, path, delays, outage] of [
   ['uneven', straight, uneven, false],
   ['close turn', turn, [0], false],
   ['500 ms outage', straight, [0], true],
-  ['500 ms outage at 220 m/s', fastFlyby, [0], true]
+  ['500 ms outage at 220 m/s', fastFlyby, [0], true],
+  ['500 ms outage in a Mustang dive', dive, [0], true]
 ]) {
   test('Remote tracking: '+label, t => {
     for (const hz of [30, 60, 120]) {
@@ -115,6 +117,10 @@ test('A same-life warp across the flight path still snaps after a gap', () => {
   const warp=fastFlyby(0);
   warp[0]=121;
   exact(motion.step(1/60,warp,1,false,.55),warp);
+  motion.step(1/60,dive(0),2);
+  const sideways=dive(.55);
+  sideways[0]=121;
+  exact(motion.step(1/60,sideways,2,false,.55),sideways);
 });
 
 test('Remote contacts expire on stream silence, independent of unchanged positions', () => {
@@ -186,7 +192,22 @@ test('Fast fighters retain velocity for gun lead without extending the 12 m pred
   pose[7]=0;
   pose[9]=-300;
   motion.step(dt,pose,1);
-  assert.equal(motion.velocity.length(),220);
+  assert.equal(motion.velocity.length(),282);
+});
+
+test('Dive velocities survive quantization without extending the 12 m coast', () => {
+  for(const speed of [156*1.45,176*1.45,194*1.45,282,340]){
+    const motion = new RemoteMotion();
+    motion.step(1/60,pack(dive(0,speed)),1);
+    const pose = pack(dive(.05,speed));
+    const target = new Vector3().fromArray(pose);
+    for(let i=0;i<12;i++){
+      motion.step(1/60,pose,1);
+      assert.ok(Math.abs(motion.velocity.length()-Math.min(speed,282))<.01);
+      assert.ok(motion.position.distanceTo(target)<=12+1e-6);
+    }
+    assert.ok(motion.position.distanceTo(target)>11);
+  }
 });
 
 test('Prediction stays within 12 m at extreme speed and recovers from invalid samples', () => {

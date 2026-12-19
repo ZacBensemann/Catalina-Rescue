@@ -30,6 +30,7 @@ export interface EnemyTacticalBrain {
   burstCooldown: number;
   evadeDir: number;
   evadeCooldown: number;
+  pursuit?: {tracked:THREE.Vector3, remaining:number, cooldown:number};
   /** Last known kinematic state for wingman cohesion */
   lastPos: THREE.Vector3;
   lastVel: THREE.Vector3;
@@ -75,6 +76,7 @@ export interface FighterAIOutput {
   projectileDamage: number;
   fireCooldown: number;
   isEvading: boolean;
+  overshooting: boolean;
   emitWingtipContrail: boolean;
 }
 
@@ -134,6 +136,7 @@ export interface GunboatAIOutput {
 }
 
 interface DifficultyProfile {
+  reactionSeconds: number;
   leadAccuracy: number;
   spreadRad: number;
   burstMin: number;
@@ -149,6 +152,7 @@ interface DifficultyProfile {
 
 const DIFFICULTY_PROFILES: Record<Difficulty, DifficultyProfile> = {
   cadet: {
+    reactionSeconds: 1.2,
     leadAccuracy: 0.52,
     spreadRad: 0.068,
     burstMin: 3,
@@ -162,6 +166,7 @@ const DIFFICULTY_PROFILES: Record<Difficulty, DifficultyProfile> = {
     aggressionRange: 440,
   },
   veteran: {
+    reactionSeconds: 0.7,
     leadAccuracy: 0.78,
     spreadRad: 0.042,
     burstMin: 3,
@@ -175,6 +180,7 @@ const DIFFICULTY_PROFILES: Record<Difficulty, DifficultyProfile> = {
     aggressionRange: 540,
   },
   ace: {
+    reactionSeconds: 0.25,
     leadAccuracy: 0.96,
     spreadRad: 0.022,
     burstMin: 4,
@@ -196,6 +202,36 @@ function wrapAngle(rad: number): number {
 function forwardFromYawPitch(yaw: number, pitch: number, out = new THREE.Vector3()): THREE.Vector3 {
   const cosP = Math.cos(pitch);
   return out.set(-Math.sin(yaw) * cosP, Math.sin(pitch), -Math.cos(yaw) * cosP);
+}
+
+// Compare the defender's flight path with the one the pursuer was tracking.
+// A time-based filter lets a hard pull work at different frame rates.
+function pursuitDelay(brain:EnemyTacticalBrain, enemy:FighterStateLike, toTarget:THREE.Vector3,
+  range:number, velocity:THREE.Vector3, dt:number, delay:number):boolean {
+  const track=brain.pursuit ??= {tracked:velocity.clone(),remaining:0,cooldown:0};
+  track.cooldown=Math.max(0,track.cooldown-dt);
+  if(track.remaining>1e-6){
+    track.remaining-=dt;
+    return true;
+  }
+  const oldSpeed=track.tracked.length();
+  const speed=velocity.length();
+  // Match the arena's 25° pursuit cone and 60° escape cone.
+  if(track.cooldown || range>240 || range<1 || oldSpeed<=25 ||
+     track.tracked.dot(toTarget)<=.5*range*oldSpeed || velocity.dot(toTarget)<=.5*range*speed ||
+     enemy.velocity.dot(toTarget)<=Math.cos(25*Math.PI/180)*range*enemy.velocity.length()){
+    track.tracked.copy(velocity);
+    return false;
+  }
+  const brokeAway=track.tracked.dot(velocity)<Math.cos(Math.PI/12)*oldSpeed*speed;
+  if(!brokeAway && oldSpeed-speed<=7){
+    track.tracked.lerp(velocity,1-Math.exp(-dt));
+    return false;
+  }
+  track.remaining=delay-dt;
+  track.cooldown=delay+1.8;
+  brain.burstRemaining=0;
+  return true;
 }
 
 /**
@@ -514,7 +550,8 @@ export class EnemyTacticsAI {
     playerPos: THREE.Vector3,
     playerVel: THREE.Vector3,
     difficulty: Difficulty,
-    islands: IslandInfo[]
+    islands: IslandInfo[],
+    soloPursuit = false
   ): FighterAIOutput {
     const safeDt = Math.min(Math.max(dt, 0.001), 0.1);
     const profile = DIFFICULTY_PROFILES[difficulty];
@@ -682,6 +719,16 @@ export class EnemyTacticsAI {
       desiredSpeed = 56;
     }
 
+    // Stay on the old heading during a forced overshoot. Defensive breaks,
+    // separation at close range and island avoidance always take priority.
+    const pursuing=soloPursuit && (brain.maneuver==='boom_dive' || brain.maneuver==='strafe_run');
+    if(!pursuing)brain.pursuit=undefined;
+    const overshooting=pursuing && pursuitDelay(brain,enemy,toPlayer,distToPlayer,playerVel,safeDt,profile.reactionSeconds);
+    if(overshooting){
+      forwardFromYawPitch(enemy.yaw,enemy.pitch,targetPoint).multiplyScalar(180).add(enemy.position);
+      targetPoint.y=Math.max(30,targetPoint.y);
+    }
+
     // --- Volcanic Island Terrain Avoidance ---
     const avoidance = this.computeFighterIslandAvoidance(enemy.position, enemy.yaw, islands);
     if (avoidance.active) {
@@ -734,7 +781,7 @@ export class EnemyTacticsAI {
     const forward = forwardFromYawPitch(nextYaw, nextPitch);
     const dirToPlayer = toPlayer.lengthSq() > 1e-4 ? toPlayer.clone().normalize() : forward;
     const alignment = forward.dot(dirToPlayer);
-    const inAttackWindow =
+    const inAttackWindow = !overshooting &&
       (brain.maneuver === 'boom_dive' || brain.maneuver === 'strafe_run') &&
       distToPlayer > 75 &&
       distToPlayer < 410 &&
@@ -800,6 +847,7 @@ export class EnemyTacticsAI {
       projectileDamage: profile.fighterDamage,
       fireCooldown: brain.burstCooldown,
       isEvading: brain.maneuver === 'break_turn',
+      overshooting,
       emitWingtipContrail,
     };
   }

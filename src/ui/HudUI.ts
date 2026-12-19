@@ -124,6 +124,7 @@ export class HudUI {
   private leadMarker?:HTMLElement;
   private reticleEl!: HTMLElement;
   private radarSweepRad = 0;
+  private climbSample?: {time:number, knots:number};
   private arenaPanel!: HTMLElement;
   private arenaRows!: HTMLTableSectionElement;
   private arenaResults!: HTMLElement;
@@ -210,6 +211,7 @@ export class HudUI {
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
       <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
+      <div id="climb-cue" role="status" hidden>ADD POWER · EASE CLIMB</div>
       <section id="arena-panel" hidden>
         <div id="arena-beta-clock" role="timer" hidden></div>
         <div id="arena-signal" role="status" aria-atomic="true"></div>
@@ -322,7 +324,7 @@ export class HudUI {
             <div class="fp-val"><strong id="hud-speed">118</strong><span class="fp-unit">KT</span></div>
           </div>
           <div class="fp-cell">
-            <small>ALT</small>
+            <small>ALT <span id="hud-vsi" hidden></span></small>
             <div class="fp-val"><strong id="hud-alt">45m</strong></div>
           </div>
           <div class="fp-cell">
@@ -840,6 +842,14 @@ export class HudUI {
     // Bottom-Left Flight Telemetry Card
     setReadout(q('#hud-speed'),String(Math.round(snap.speedKnots)));
     setReadout(q('#hud-alt'),Math.max(0, Math.round(snap.altitudeMeters))+'m');
+    const dogfight=snap.sortie==='dogfight' && snap.missionState==='playing' && snap.hullRatio>0 &&
+      !snap.arena?.seconds && !snap.arena?.winner && !snap.isOnWater && !snap.airfield?.grounded;
+    const vsi=q('#hud-vsi');
+    if(vsi.hidden===dogfight)vsi.hidden=!dogfight;
+    if(dogfight){
+      const rate=Math.round(snap.verticalSpeedMs);
+      setReadout(vsi,(rate>0?'+':'')+rate+' m/s');
+    }
     setReadout(q('#hud-thr'),Math.round(snap.throttlePct)+'%');
 
     const flaps = snap.flaps ?? 0;
@@ -899,6 +909,36 @@ export class HudUI {
       if(level)stall.dataset.level=level;
       else delete stall.dataset.level;
       stall.textContent=level==='critical'?'STALL · EASE STICK':level==='caution'?'EASE STICK':level?'PITCH LIMIT':'';
+    }
+    // A pull can trade speed for height deliberately. Coach only sustained
+    // speed loss at low power, and yield immediately to safety warnings.
+    const climb=q('#climb-cue');
+    const clearForAdvice=dogfight && !level && !snap.isInverted &&
+      !snap.arena?.traffic && !snap.arena?.graze && !snap.arena?.fire?.mask &&
+      !snap.arena?.engineWarning && !snap.arena?.damage && !leaking;
+    const canCoach=clearForAdvice && snap.engineHeat<.88 &&
+      snap.verticalSpeedMs>(climb.hidden ? 8 : 5) && snap.throttlePct<(climb.hidden ? 70 : 78);
+    if(clearForAdvice && snap.approachAssist){
+      this.climbSample=undefined;
+      setReadout(climb,'APPROACH HOLD · 22 M');
+      if(climb.hidden)climb.hidden=false;
+    }else if(!canCoach){
+      this.climbSample=undefined;
+      if(!climb.hidden)climb.hidden=true;
+    }else{
+      const sample=this.climbSample;
+      const dt=sample ? snap.missionTime-sample.time : 0;
+      if(!sample || dt<0 || dt>1){
+        this.climbSample={time:snap.missionTime,knots:snap.speedKnots};
+        if(!climb.hidden)climb.hidden=true;
+      }else if(dt>=.4){
+        const loss=(sample.knots-snap.speedKnots)/dt;
+        const show=loss>(climb.hidden ? 2 : .5);
+        if(show)setReadout(climb,'ADD POWER · EASE CLIMB');
+        if(climb.hidden===show)climb.hidden=!show;
+        sample.time=snap.missionTime;
+        sample.knots=snap.speedKnots;
+      }
     }
     q('#hud-inv-badge').classList.toggle('hidden', !snap.isInverted);
 

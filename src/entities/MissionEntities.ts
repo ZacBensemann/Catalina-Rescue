@@ -217,6 +217,7 @@ export class MissionEntities {
   public objectives: WorldObjective[] = [];
   public enemies: EnemyUnit[] = [];
   public arenaRounds = false;
+  public soloDogfight = false;
   public gunHits = 0;
   public personalKills = 0;
   public personalAssists = 0;
@@ -1211,7 +1212,8 @@ export class MissionEntities {
         if (enemy.prop) enemy.prop.rotation.z += dt * 46;
 
         if(shared) continue;
-        const next = this.tactics.stepFighter(enemy, dt, time, targetPos, targetVel, difficulty, this.world.islands);
+        const next = this.tactics.stepFighter(enemy, dt, time, targetPos, targetVel, difficulty, this.world.islands,
+          this.soloDogfight && !escort);
         enemy.yaw = next.yaw;
         enemy.pitch = next.pitch;
         enemy.bank = next.roll;
@@ -1247,7 +1249,7 @@ export class MissionEntities {
         }
 
         enemy.fireCooldown -= dt;
-        if (enemy.fireCooldown <= 0 && dist < 390) {
+        if (!next.overshooting && enemy.fireCooldown <= 0 && dist < 390) {
           const forward = enemy.velocity.clone().normalize();
           const dirToPlayer = toPlayer.clone().normalize();
           if (forward.dot(dirToPlayer) > 0.72) {

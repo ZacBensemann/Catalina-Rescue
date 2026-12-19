@@ -4,9 +4,9 @@ const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
 const skills={
   // Beginners lead by three quarters. Allow a shot before the long, shallow
   // turning pass closes, while retaining their slow reaction and short bursts.
-  cadet:  {reserve:62,turn:.29,lead:.75,error:.038,range:470,delay:800,interval:210,burst:4,pause:1100},
-  veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650},
-  ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440}
+  cadet:  {reserve:62,turn:.29,lead:.75,error:.038,range:470,delay:800,interval:210,burst:4,pause:1100,commit:1200},
+  veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650,commit:700},
+  ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440,commit:250}
 };
 const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
 const {sin,cos,atan2,hypot}=Math;
@@ -39,6 +39,40 @@ function onTail(q,p){
   return pursuit>0 && escape>0 &&
     pursuit*pursuit>.8214*d2*(q[7]**2+q[8]**2+q[9]**2) &&
     escape*escape>.25*d2*(p[7]**2+p[8]**2+p[9]**2);
+}
+
+// Track the last second of motion in close pursuit. A hard break or sudden
+// slowdown leaves the attacker committed to the old bank at speed. Do
+// not let small changes at the network pose rate repeatedly reset the delay.
+function committedPass(s,p,target,distance,now,delay){
+  if(s.targetLife!==target.life){
+    s.targetLife=target.life;
+    s.trackAt=s.commitUntil=undefined;
+  }
+  if(now<s.commitUntil)return true;
+  const q=target.pose;
+  if(distance>240 || !onTail(p,q) || (s.commitUntil!==undefined && now<s.commitUntil+1800)){
+    s.trackAt=undefined;
+    return false;
+  }
+  const u=q[7],v=q[8],w=q[9];
+  if(s.trackAt!==undefined && now-s.trackAt<=750){
+    const speed=hypot(u,v,w),old=hypot(s.trackU,s.trackV,s.trackW);
+    // Fifteen degrees from the recent track, or a 7 m/s loss of speed.
+    if(old>25 && (speed<old-7 || u*s.trackU+v*s.trackV+w*s.trackW<.965926*speed*old)){
+      s.commitUntil=now+delay;
+      s.trackAt=undefined;
+      return true;
+    }
+    const mix=(now-s.trackAt)/(1000+now-s.trackAt);
+    s.trackU+=(u-s.trackU)*mix;
+    s.trackV+=(v-s.trackV)*mix;
+    s.trackW+=(w-s.trackW)*mix;
+  }else{
+    s.trackU=u;s.trackV=v;s.trackW=w;
+  }
+  s.trackAt=now;
+  return false;
 }
 
 export function targetCost(bot,row,rows,baseCost,now){
@@ -108,6 +142,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   }
   if(target?.id!==s.focus){
     s.focus=target?.id;
+    s.trackAt=s.commitUntil=undefined;
     s.pursuit=now;
     s.breakUntil=0;
     s.fireAt=now+k.delay;
@@ -162,6 +197,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     s.evadePitch=bot.slot<intercept.slot ? .28 : -.28;
   }
   const evading=collisions && now<s.evadeUntil;
+  const committed=target && committedPass(s,p,target,distance,now,k.commit);
   if(evading){
     turn=-1;
     climb=s.evadePitch;
@@ -175,6 +211,10 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   }else if(s.recovering || extending){
     turn=0;
     climb=s.recovering ? -.12 : bot.slot%2 ? .18 : -.16;
+  }else if(committed){
+    // Keep the present bank instead of counter-rolling into a reversal.
+    turn=9.81*Math.tan(s.roll)/(2*s.speed);
+    climb=s.pitch;
   }
   // A damaged elevator limits pursuit pitch. Keep the terrain recovery
   // override below so bots abandon a dive before clipping a ridge.
@@ -186,7 +226,11 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   if(bot.map==='reach' && radius>600){
     climb=Math.max(climb,(680-p[1])*.014);
   }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
-  if(p[1]>1390)climb=Math.min(climb,(1390-p[1])*.014);
+  // Allow a climbing chase outside control modes. Ease down with the target
+  // rather than pitching into a dive whenever we catch up to its altitude.
+  const ceiling=!zone && target && !extending && !s.returning
+    ? clamp(target.pose[1],1390,2500) : 1390;
+  if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
   const turnLimit=k.turn*authority*(1-.65*loss);
   const rate=clamp(turn*2,-turnLimit,turnLimit);
@@ -200,7 +244,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*.34,dt*.34);
   // Gravity trades height for airspeed. Full power restores speed gradually,
   // while a close attack reduces throttle to avoid overshooting.
-  const cruise=!s.recovering && !extending && distance<165 ? 58 : 77;
+  const cruise=!committed && !s.recovering && !extending && distance<165 ? 58 : 77;
   const thrust=clamp((cruise-30*loss-s.speed)*.19,-6,4-5*loss);
   s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56-16*loss,79);
   const dx=-sin(s.yaw)*cos(s.pitch),dy=sin(s.pitch),dz=-cos(s.yaw)*cos(s.pitch);
@@ -210,7 +254,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   const a=sin(s.pitch/2),b=cos(s.pitch/2),c=sin(s.yaw/2),d=cos(s.yaw/2),e=sin(s.roll/2),f=cos(s.roll/2);
   p[3]=a*d*f+b*c*e;p[4]=b*c*f-a*d*e;p[5]=b*d*e-a*c*f;p[6]=b*d*f+a*c*e;
 
-  if(!target || evading || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
+  if(!target || committed || evading || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
   const aim=hypot(x,y,z);
   if(!aim || (dx*x+dy*y+dz*z)<.996*aim)return;
   // Fine aim within the forward cone compensates for bank response lag.
