@@ -10,6 +10,8 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Team Deathmatch, free-for-all and voice
 
+**While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. The battle continues and the controls return automatically when your five-second countdown ends. A winning kill goes straight to the results.
+
 **Damage in battle** · A damaged wing pulls you into a roll. Counter it with opposite stick. A damaged tail weakens pitch and yaw, so start pulling out of dives early. The HUD names the damaged part. Look for smoke from heavily damaged wings or tails. Rejoining keeps the damage until you respawn.
 
 **To practice with bots**, host a room, choose **Dogfight → Team Deathmatch**, set Red allies to 1 and Blue enemies to 2, then choose the skill of each side. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.

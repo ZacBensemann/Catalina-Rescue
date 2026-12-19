@@ -96,7 +96,9 @@
 - [ ] Stabilize the local duel browser fixture. The first left wing separation timed out once before a complete successful rerun.
 - [x] ~~Add localized wing and tail damage to arena pilots and AI with visible warnings and per-life reset.~~ *(Completed 2026-12-19 by Codex — `9b32eaa`)*
 - [x] ~~Keep the missing-opponent prompt visible when a newly promoted host immediately requests a rematch.~~ *(Completed 2026-12-19 by Codex — `9b32eaa`)*
-- [ ] Extend breakup beyond duels. Add survivor spectator play during arena respawns and offer bailout or ditching.
+- [x] ~~Extend breakup beyond duels and follow surviving pilots during arena respawns.~~ *(Completed 2026-12-19 by Codex — `a454bbc`)*
+- [ ] Add bailout and ditching options for pilots with damaged aircraft. Test rescue handoffs and prevent duplicate score credit.
+- [ ] Measure frame pacing during simultaneous breakups on a physical phone. Test low-frame-rate impact visibility before respawn.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*

@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `a454bbc` · Live arena breakup and Fly v14
+
+- The relay distinguishes gun kills from crashes. In ongoing battles the downed pilot follows the wreck, then watches an available survivor until respawn. Teams only watch allies. Up to three nearby remote wrecks simulate at once within 2 km. Only the fall runs faster. A winning kill still goes directly to standings. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed server/arena.mjs, src/entities/FormationPlane.ts, src/game/{Arena,ArenaWrecks,Breakup,GameEngine}.ts, src/ui/HudUI.ts, tests/arena.py and tests/{conditions,room}.mjs. Updated README, HANDOFF, ROADMAP and both checklists.
+- 164 tests passed. Production build passed with chunk warning. Local Edge verified wing separation, impact, respawn, teammate view after a crash, camera return, host transfer and full-room behavior. Radeon D3D11 High, 30 seconds with one pilot and 15 bots at adaptive 1680×945 to 1920×1080 averaged 59.91 FPS. Median 16.7 ms, p95 16.9 ms and max 17.5 ms. Simultaneous breakup performance on physical phones remains unmeasured.
+- Zero rooms before deploy. Single Singapore Machine passed health on image `deployment-01MA69H3F5P1HXEWE85Z60PJYR`. Live battle_smoke.py --live --debrief --mobile-guest passed code entry, readiness, synthetic voice, Coral, Red victory and same-room rematch with two Edge clients and 14 bots. Zero rooms after verification. Fly trial limits remain.
+
 ### Codex · `9b32eaa` · Arena surface damage and Fly v13
 
 - Free-for-all and team battles now register rotated wings and tail, retain damage on reconnect and restore control after respawn. Human pilots get warnings and asymmetric controls, bots lose maneuverability and nearby aircraft trail smoke from damaged parts. See [Game Feel](GAME_DESIGN.md#game-feel). Fixed a rematch race between host transfer and stale standings exposed by team_results.
