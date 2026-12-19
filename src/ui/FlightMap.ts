@@ -35,6 +35,7 @@ export class FlightMap {
     const bar = document.createElement('div');
     bar.className = 'flight-map-bar';
     this.expand.title = 'Toggle chart size (N)';
+    this.expand.setAttribute('aria-expanded','false');
     this.plus.title = 'Zoom in';
     this.minus.title = 'Zoom out';
     this.plus.textContent = '+';
@@ -85,7 +86,10 @@ export class FlightMap {
       this.chart = chart;
     }
     this.time = snap.missionTime;
-    this.panel.hidden = snap.missionState !== 'playing';
+    // A respawn starts a new trail. Do not show live contacts while down.
+    const down = (snap.arena?.seconds ?? 0) > 0;
+    if(down) this.track.length = 0;
+    this.panel.hidden = snap.missionState !== 'playing' || down;
     const now = performance.now();
     if(this.panel.hidden || document.documentElement.dataset.mapSide === 'off' || now-this.drawnAt < 67) return;
     this.drawnAt = now;
@@ -224,7 +228,38 @@ export class FlightMap {
       marker(obj.x,obj.z,obj.type==='extract'?'#6cedb8':obj.type==='rescue'?'#ffd460':'#ff9966',obj.type);
     }
     if (snap.gate) marker(snap.gate.x,snap.gate.z,'#ffd05a','gate');
-    for(const ally of snap.allies ?? []) marker(ally.x,ally.z,snap.duel?'#ff4052':ally.integrity<=50?'#ffb03a':'#41deff',snap.duel?'enemy':'ally');
+    if(snap.arena && this.expanded) {
+      // Match only contacts supplied by the simulation. Rank order changes on kills.
+      const {ranks} = snap.arena;
+      const pilots = (snap.allies ?? []).map(p=>({
+        x:X(p.x), y:Y(p.z), name:ranks.find(r=>r.slot===p.slot)?.name
+      }));
+      const occupied = [
+        {x:w/2,y:h/2,rx:14,ry:14}, {x:14,y:14,rx:12,ry:12},
+        ...pilots.map(({x,y})=>({x,y,rx:6,ry:6}))
+      ];
+      c.save();
+      c.font='600 11px "Segoe UI",sans-serif';
+      c.textAlign='center';
+      c.textBaseline='middle';
+      for(const {x,y,name} of pilots) {
+        if(!name || x<9 || x>w-9 || y<10 || y>h-10) continue;
+        const rx=Math.ceil(c.measureText(name).width/2)+4, ry=8;
+        // Keep the perimeter clear for off-chart arrows. Drop crowded labels first.
+        for(const [u,v] of [[x+rx+8,y],[x-rx-8,y],[x,y-18],[x,y+18]]) {
+          if(u-rx<16 || u+rx>w-16 || v-ry<16 || v+ry>h-16) continue;
+          if(occupied.some(b=>Math.abs(b.x-u)<b.rx+rx+1 && Math.abs(b.y-v)<b.ry+ry+1)) continue;
+          occupied.push({x:u,y:v,rx,ry});
+          c.fillStyle='#071e2beb';
+          c.fillRect(u-rx,v-ry,2*rx,2*ry);
+          c.fillStyle='#ffd6d4';
+          c.fillText(name,u,v);
+          break;
+        }
+      }
+      c.restore();
+    }
+    for(const ally of snap.allies ?? []) marker(ally.x,ally.z,snap.arena||snap.duel?'#ff4052':ally.integrity<=50?'#ffb03a':'#41deff',snap.arena||snap.duel?'enemy':'ally');
     for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     c.save();
     c.translate(w/2,h/2);

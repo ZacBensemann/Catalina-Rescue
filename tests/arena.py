@@ -1,0 +1,174 @@
+# Isolated room only. Supply controlled outgoing poses to test projectile travel.
+from playwright.sync_api import sync_playwright,expect
+import os,re
+url=os.getenv('GAME_URL','http://127.0.0.1:4173').rstrip('/')
+if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
+    raise ValueError('Arena tests require a local hosted listener')
+expect.set_options(timeout=30000)
+
+def standings(page,count,kills=0,deaths=0):
+    rows=page.locator('#arena-scores tbody tr')
+    expect(rows).to_have_count(count)
+    own=rows.and_(page.locator('[aria-current=true]'))
+    expect(own).to_be_visible()
+    for index,value in enumerate((kills,deaths,kills*1000),start=2):
+        expect(own.locator('td').nth(index)).to_have_text(str(value))
+    return rows
+
+def full_room(player):
+    # Exercise 16 live relay connections without 15 extra WebGL contexts.
+    host=player('host=1')
+    expect(host.locator('#link-room-code')).to_be_visible()
+    code=host.locator('#link-room-code').inner_text()
+    host.evaluate("""code => {
+        window.wings = Array.from({length:15}, (_,i) => {
+            const ws=new WebSocket('ws://'+location.host);
+            const send=m=>ws.send(JSON.stringify(m));
+            ws.onopen=()=>send({t:'join',code,name:'Ace '+(i+1)});
+            ws.onmessage=({data})=>{
+                const m=JSON.parse(data);
+                if(m.t==='error')throw new Error(m.message);
+                if(m.t==='welcome'){
+                    ws.player=m.id;
+                    send({t:'claim',role:'wingman'});
+                    send({t:'ready',ready:true});
+                }
+                if(m.kind!=='arenaState')return;
+                const {rows,id}=m.data;
+                const own=rows.find(r=>r.id===ws.player);
+                if(!own)return;
+                send({t:'evt',kind:'arenaPose',data:{id,life:own.life,
+                    pose:[100*i,550,-900,0,0,0,1,0,0,0]}});
+                ws.complete=rows.length===16 && rows.every(r=>r.pose && Number.isInteger(r.slot) && r.slot>=0 && r.slot<16)
+                    && new Set(rows.map(r=>r.slot)).size===16;
+            };
+            return ws;
+        });
+    }""",code)
+    expect(host.locator('#link-roster')).to_contain_text('15 wingmen')
+    expect(host.locator('#link-capacity')).to_contain_text('Room full')
+    expect(host.locator('#link-count')).to_contain_text('16 / 16 READY')
+    expect(host.locator('#link-aircraft option')).to_have_count(16)
+    expect(host.locator('#link-names > div')).to_have_count(16)
+    refusal=host.evaluate("""code=>new Promise(resolve=>{
+        const ws=new WebSocket('ws://'+location.host);
+        ws.onopen=()=>ws.send(JSON.stringify({t:'join',code,name:'Overflow'}));
+        ws.onmessage=({data})=>{
+            const m=JSON.parse(data);
+            if(m.t!=='error' && m.t!=='room')return;
+            resolve(m.code);
+            ws.close();
+        };
+        ws.onclose=()=>resolve('closed');
+        setTimeout(()=>{ws.close();resolve('timeout')},5000);
+    })""",code)
+    assert refusal=='ROOM_FULL',refusal
+    host.click('#link-back')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#fight-rules','arena')
+    host.click('#btn-run')
+    expect(host.locator('#hud-mission-pill')).to_contain_text('16 PILOTS')
+    host.wait_for_function('wings.every(ws=>ws.complete)')
+    rows=standings(host,16)
+    names=rows.locator('td:nth-child(2)').all_text_contents()
+    assert sorted(names)==sorted([f'Ace {i}' for i in range(1,16)]+['Pilot']),names
+    toggle=host.locator('#arena-toggle')
+    toggle.click()
+    expect(rows.first).to_be_hidden()
+    toggle.click()
+    board=host.locator('#arena-list')
+    board.press('End')
+    expect(rows.last).to_be_in_viewport()
+    board.press('Home')
+    expect(rows.first).to_be_in_viewport()
+    host.set_viewport_size(dict(width=740,height=305))
+    expect(toggle).to_have_attribute('aria-expanded','false')
+    expect(rows.first).to_be_hidden()
+    toggle.click()
+    expect(rows.first).to_be_in_viewport()
+    board.press('End')
+    expect(rows.last).to_be_in_viewport()
+    expect(host.locator('#arena-scores th').first).to_be_in_viewport()
+    host.close()
+    print('16 pilots exchanged poses in unique slots, a 17th was refused and standings scrolled on desktop and mobile')
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
+    errors=[]
+    def player(role):
+        page=browser.new_page(viewport=dict(width=1024,height=720))
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(url+'/?'+role)
+        return page
+    host=player('host=1')
+    expect(host.locator('#link-room-code')).to_be_visible()
+    code=host.locator('#link-room-code').inner_text()
+    def join():
+        page=player('crew=1&code='+code)
+        page.click('[data-station=wingman]')
+        return page
+    wing=join()
+    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+    host.click('#link-back')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#fight-rules','arena')
+    expect(wing.locator('#link-plan')).to_contain_text('Free-for-all')
+    host.click('#btn-run')
+    for page in [wing,host]:
+        expect(page.locator('#hud-mission-pill')).to_contain_text('2 PILOTS')
+    late=join()
+    for page in [host,wing,late]:
+        expect(page.locator('#hud-mission-pill')).to_contain_text('3 PILOTS')
+    print('Three pilots joined including a late arrival')
+    for i,page in enumerate([wing,host]):
+        page.evaluate('''z=>{
+          const send=WebSocket.prototype.send;
+          WebSocket.prototype.send=function(raw){
+            const m=JSON.parse(raw);
+            if(m.kind==='arenaPose'){
+                window.arenaSocket=this;
+                m.data.pose.splice(0,3,0,550,z);
+            }
+            if(m.kind==='arenaShot')m.data.shot=[0,550,z,0,0,-1];
+            return send.call(this,JSON.stringify(m))
+          }
+        }''',80*i*-1)
+    wing.bring_to_front()
+    wing.wait_for_timeout(900)
+    wing.keyboard.down('Space')
+    expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
+    wing.keyboard.up('Space')
+    expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
+    expect(late.locator('#hud-end-modal')).to_be_hidden()
+    expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
+    expect(host.locator('#hud-mission-pill')).to_contain_text('1 D')
+    expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
+    standings(host,3,deaths=1)
+    standings(wing,3,kills=1)
+    expect(standings(late,3).first.locator('td').last).to_have_text('1000')
+    print('Host downed and respawned without ending the match')
+    host.evaluate('window.arenaSocket.close()')
+    for page in [wing,late]:
+        expect(page.locator('#hud-mission-pill')).to_contain_text('2 PILOTS')
+    expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
+    standings(wing,2,kills=1)
+    print('Host migration kept both remaining pilots and score')
+    host.click('#link-retry')
+    expect(host.locator('#hud-mission-pill')).to_contain_text('3 PILOTS')
+    standings(host,3,deaths=1)
+    standings(wing,3,kills=1)
+    print('Former host rejoined as wingman with the original death count')
+    host.close()
+    expect(wing.locator('#hud-mission-pill')).to_contain_text('2 PILOTS')
+    host=wing
+    host.click('#btn-hud-lobby')
+    host.click('[data-sortie=free]')
+    host.click('#btn-run')
+    for page in [wing,late]:
+        expect(page.locator('#hud-mission-pill')).to_contain_text('FREE FLIGHT')
+        expect(page.locator('#arena-scores')).to_be_hidden()
+    late.close()
+    wing.close()
+    full_room(player)
+    assert not errors,errors
+    browser.close()

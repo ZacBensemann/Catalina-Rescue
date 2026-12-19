@@ -1,7 +1,7 @@
 import {WingRecovery} from './WingRecovery';
 import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed,WingCadence} from './SharedShots';
-import {Duel,DuelSeries,crossedHull} from './Duel';
+import {Duel,DuelSeries,hitSection} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
@@ -29,9 +29,9 @@ export class Formation {
   recordLoss(f:FlightDynamics){
     if(!this.duel || this.wrecks || !this.duel.over || this.duel.interruption)return;
     const poses:number[][]=[];
-    if(this.duel.lead<=0)poses.push([0,this.broken[0]||-1,...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]);
+    if(this.duel.lead<=0)poses.push([0,this.broken[0]||this.duel.surfaces.lead.fracture||-1,...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]);
     const rival=this.models[0]?.root;
-    if(this.duel.rival<=0 && rival)poses.push([1,this.broken[1]||1,...rival.position.toArray(),...rival.quaternion.toArray(),...this.rivalVelocity.toArray()]);
+    if(this.duel.rival<=0 && rival)poses.push([1,this.broken[1]||this.duel.surfaces.rival.fracture||1,...rival.position.toArray(),...rival.quaternion.toArray(),...this.rivalVelocity.toArray()]);
     this.wrecks=poses;
   }
 
@@ -70,19 +70,20 @@ export class Formation {
     return {result,mission:world.mission} as const;
   }
 
-  bindCombat(entities:MissionEntities,lead:Vector3,velocity:Vector3){
+  bindCombat(entities:MissionEntities,lead:Vector3,velocity:Vector3,orientation:Quaternion){
     if(this.scores && net.isHost){
       const scores=this.scores;
-      const lead=net.playerId!;
-      entities.onFighterHit=(enemy,shooter,destroyed)=>scores.hit(enemy,shooter??lead,destroyed);
+      const leadScoreId=net.scoreId(net.playerId!);
+      entities.onFighterHit=(enemy,shooter,destroyed)=>scores.hit(enemy,shooter??leadScoreId,destroyed);
     }
     const duel=this.duel;
     if(!duel || !net.isHost)return;
     entities.onDuelShot=(shot,dt)=>{
       if(!this.rivalPosition || duel.over)return false;
       const target=shot.rival?lead:this.rivalPosition;
-      return crossedHull(shot.position,shot.velocity,dt,target,shot.rival?velocity:this.rivalVelocity)
-        && duel.queueShot(shot.rival?'lead':'rival',14,true);
+      const part=hitSection(shot.position,shot.velocity,dt,target,shot.rival?velocity:this.rivalVelocity,
+        shot.rival?orientation:this.models[0].root.quaternion);
+      return !!part && duel.queueShot(shot.rival?'lead':'rival',14,true,part);
     };
   }
 
@@ -202,7 +203,9 @@ export class Formation {
     if(smoke)this.smokeDelay=.095;
     const guest=net.mySeat==='wingman';
     const world=guest?net.getInterpolatedSnapshot():null;
-    const shared=world?.extra?.sortie===this.mode?world:null;
+    // A rematch can begin before the interpolator retires the last wreck.
+    // Never apply an earlier round's hull, hits or result to a fresh duel.
+    const shared=world?.extra?.sortie===this.mode && (!this.duel || world.extra.flightId===this.joinedId)?world:null;
     if(this.scores && net.isHost){
       for(const player of net.players){
         if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.scoreId??player.id,player.name);
@@ -215,6 +218,8 @@ export class Formation {
         // referee's hull above zero on the first terminal snapshot.
         this.duel.lead=shared.mission.state==='defeat'?0:shared.ship.hull*100;
         this.duel.rival=shared.extra.rivalHull;
+        this.duel.surfaces.rival.sync(shared.extra.rivalSurfaces);
+        this.duel.surfaces.lead.sync(shared.extra.leadSurfaces);
         const hits=shared.extra.rivalHits;
         if(typeof hits==='number' && Number.isSafeInteger(hits) && hits>=0)this.duel.hits.rival=hits;
       }
@@ -238,7 +243,7 @@ export class Formation {
       for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,w.pose.hull*100);
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100);
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
           this.rivalPosition=this.models[this.used-1].root.position;
@@ -274,8 +279,11 @@ export class Formation {
     if(smoke)this.allies.forEach((ally,index)=>{
       if(ally.integrity<=50){
         const root=this.models[index].root;
-        const engine=new Vector3(-3.6,1.7,1).applyQuaternion(root.quaternion).add(root.position);
-        entities.spawnSoftSmoke(engine,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
+        const part=index===0 && this.duel ? this.duel.surfaces[guest?'lead':'rival'].fracture : 0;
+        const source=part===2 ? new Vector3(0,3.4,7.5)
+          : part ? new Vector3(part*3.9,3.24,-1) : new Vector3(-3.6,1.7,1);
+        source.applyQuaternion(root.quaternion).add(root.position);
+        entities.spawnSoftSmoke(source,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
       }
     });
     for(let i=this.used;i<this.models.length;i++)this.models[i].root.visible=false;
@@ -292,7 +300,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

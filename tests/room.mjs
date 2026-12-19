@@ -3,6 +3,51 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createRelayServer} from '../server/relay.mjs';
 
+import {arenaEvent,tickArena} from '../server/arena.mjs';
+
+test('Arena relay owns scores and independent respawns, rejects stale lives and spoofed hits',()=>{
+  const wires=[];
+  const host={id:'a',name:'Lead',sendRawText:s=>wires.push(JSON.parse(s))};
+  const wing={id:'b',name:'Wing',seat:'wingman',ready:true,sendRawText(){}};
+  const room={hostId:'a',players:new Map([['a',host],['b',wing]])};
+  arenaEvent(room,wing,'arenaOpen',{map:'reach'},1000);
+  assert.equal(room.arena,undefined);
+  arenaEvent(room,host,'arenaOpen',{map:'reach'},1000);
+  const {id,rows}=room.arena;
+  const a=rows.get('a'),b=rows.get('b'),life=a.life;
+  const send=(p,kind,data,now)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},now);
+  send(wing,'arenaState',{rows:[]},1500);
+  assert.equal(wires.length,1);
+  for(let t=3000;t<3800;t+=100){
+    send(host,'arenaPose',{pose:[0,550,-15,0,0,0,1,0,0,0]},t);
+    send(wing,'arenaPose',{pose:[0,550,0,0,0,0,1,0,0,0]},t);
+    send(wing,'arenaShot',{shot:[0,550,0,0,0,-1]},t);
+    tickArena(room,t+80);
+  }
+  assert.equal(a.hp,0);
+  assert.equal(a.deaths,1);
+  assert.equal(b.kills,1);
+  tickArena(room,8779);
+  assert.equal(a.hp,0);
+  tickArena(room,8780);
+  assert.notEqual(a.life,life);
+  send(host,'arenaCrash',{life},8790);
+  assert.equal(a.hp,100);
+  assert.equal(b.kills,1);
+  b.hp=58;
+  wing.ready=false;
+  tickArena(room,8791);
+  assert.equal(rows.has(wing.id),false);
+  wing.ready=true;
+  tickArena(room,8792);
+  assert.equal(rows.get(wing.id).kills,1);
+  assert.equal(rows.get(wing.id).hp,58);
+  assert.equal(rows.get(wing.id).shield,b.shield);
+  assert.notEqual(rows.get(wing.id).life,b.life);
+  arenaEvent(room,host,'arenaStop',{},8800);
+  assert.equal(room.arena,null);
+});
+
 async function roomServer(t){
   const server=createRelayServer({serveGame:(_,res)=>res.end()});
   server.listen(0,'127.0.0.1');
@@ -37,6 +82,101 @@ async function roomServer(t){
   }
   return open;
 }
+
+test('Active arena promotes the oldest ready pilot, keeps passengers and lives, then closes without eligible pilots',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),standby=await open(),wing=await open(),gun=await open(),ops=await open(),oldGun=await open();
+  const {code,hostId}=await host({t:'host'},'room');
+  async function seat(request,role,aircraftId){
+    const {id}=await request({t:'join',code},'welcome');
+    // Joining may already have assigned this seat. CrewLink explicitly
+    // confirms readiness even when claiming the same seat changes nothing.
+    const roster=await request({t:'claim',role,aircraftId},'room',r=>r.players.some(p=>
+      p.id===id && p.seat===role && p.aircraftId===aircraftId));
+    if(!roster.players.find(p=>p.id===id).ready)
+      await request({t:'ready',ready:true},'room',r=>r.players.some(p=>p.id===id && p.ready));
+    return id;
+  }
+  const standbyId=await seat(standby,'wingman');
+  const id=await seat(wing,'wingman');
+  const gunner=await seat(gun,'gunner',id);
+  const operator=await seat(ops,'ops',id);
+  const passenger=await seat(oldGun,'gunner',hostId);
+  await host({t:'lock',locked:true},'room');
+  const state=wing(null,'evt',m=>m.kind==='arenaState');
+  host.send({t:'evt',kind:'arenaOpen',data:{map:'reach'}});
+  const initial=(await state).data;
+  const life=initial.rows.find(r=>r.id===id).life;
+  await standby({t:'ready',ready:false},'room',r=>r.players.some(p=>p.id===standbyId && !p.ready));
+  const promotion=wing(null,'room',r=>r.hostId===id);
+  host.close();
+  const roster=await promotion;
+  assert.equal(roster.code,code);
+  assert.equal(roster.locked,true);
+  assert.equal(roster.players.filter(p=>p.host).length,1);
+  assert.equal(roster.players.find(p=>p.host).seat,'pilot');
+  assert.deepEqual(roster.seats,{pilot:id,gunner,ops:operator});
+  const released=roster.players.find(p=>p.id===passenger);
+  assert.equal(released.seat,'none');
+  assert.equal(released.ready,false);
+  const current=(await wing(null,'evt',m=>m.kind==='arenaState' && m.data.rows.length===1)).data;
+  assert.equal(current.id,initial.id);
+  assert.equal(current.rows[0].life,life);
+  const input=wing(null,'input');
+  gun.send({t:'input',g:[0,0,1]});
+  assert.equal((await input).from,gunner);
+  assert.equal((await standby({t:'lock',locked:false},'error')).code,'HOST_ONLY');
+  await wing({t:'lock',locked:false},'room');
+  const closed=gun(null,'closed');
+  wing.send({t:'leave'});
+  assert.equal((await closed).reason,'host_left');
+});
+
+test('Former lead returns with score and respawn delay, promoted lead can end and restart cleanly',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),wing=await open(),retry=await open();
+  const {code,id,scoreTicket}=await host({t:'host'},'welcome');
+  assert.ok(scoreTicket);
+  const {id:next}=await wing({t:'join',code},'welcome');
+  await wing({t:'claim',role:'wingman'},'room',r=>r.players.some(p=>p.id===next && p.ready));
+  const launch={t:'evt',kind:'arenaOpen',data:{map:'reach'}};
+  const initial=(await host(launch,'evt',m=>m.kind==='arenaState')).data;
+  const life=initial.rows.find(p=>p.id===id).life;
+  await host({t:'evt',kind:'arenaCrash',data:{id:initial.id,life}},'evt',
+    m=>m.kind==='arenaState' && m.data.rows.some(p=>p.id===id && p.deaths===1));
+  const promoted=wing(null,'room',r=>r.hostId===next);
+  host.close();
+  await promoted;
+  const {id:returned}=await retry({t:'join',code,scoreTicket},'welcome');
+  const resumed=(await retry({t:'claim',role:'wingman'},'evt',m=>m.kind==='arenaState')).data;
+  assert.equal(resumed.id,initial.id);
+  assert.equal(resumed.rows.length,2);
+  const row=resumed.rows.find(p=>p.id===returned);
+  assert.equal(row.deaths,1);
+  assert.equal(row.hp,0);
+  assert.ok(row.seconds>0);
+  const stop={t:'evt',kind:'arenaStop'};
+  const closed=retry(null,'evt',m=>m.kind==='arenaClosed');
+  wing.send(stop);
+  assert.equal((await closed).data.id,initial.id);
+  const fresh=(await wing(launch,'evt',m=>m.kind==='arenaState' && m.data.id!==initial.id)).data;
+  assert.ok(fresh.rows.every(p=>p.hp===100 && !p.kills && !p.deaths));
+  await wing(stop,'evt',m=>m.kind==='arenaClosed');
+  const ended=retry(null,'closed');
+  wing.close();
+  assert.equal((await ended).reason,'host_disconnected');
+});
+
+test('Outside an active arena the host still closes the room even with ready pilots',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),wing=await open();
+  const {code}=await host({t:'host'},'room');
+  await wing({t:'join',code},'room');
+  await wing({t:'claim',role:'wingman'},'room');
+  const closed=wing(null,'closed');
+  host.close();
+  assert.equal((await closed).reason,'host_disconnected');
+});
 
 test('Hosted room access, listing and join limits', {timeout:5000}, async t=>{
   const open=await roomServer(t);

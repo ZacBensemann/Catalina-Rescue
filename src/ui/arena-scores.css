@@ -1,0 +1,83 @@
+/* Leave the reticle clear and dock opposite the movable flight map. */
+#arena-panel {
+  position: absolute;
+  top: 84px;
+  right: max(20px, env(safe-area-inset-right));
+  color: #ecf6fa;
+  background: #061e2be6;
+  border: 1px solid #acd8dd59;
+  border-radius: 8px;
+  overflow: hidden;
+  font: 600 13px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+html[data-map-side=right] #arena-panel {
+  left: max(20px, env(safe-area-inset-left));
+  right: auto;
+  top: 105px;
+}
+#arena-toggle {
+  width: 100%;
+  padding: 8px 11px;
+  background: #91ddff13;
+  border: none;
+  color: #ffcf85;
+  font: 700 11px system-ui;
+  letter-spacing: .11em;
+  text-align: left;
+  text-transform: uppercase;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#arena-toggle:is(:hover,:focus-visible) { background: #91ddff36 }
+#arena-toggle::after { content: '+'; float: right; margin-left: 10px }
+#arena-toggle[aria-expanded=true]::after { content: '−' }
+#arena-list {
+  max-height: min(42dvh, 440px);
+  max-width: calc(100vw - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+  scrollbar-color: #7bb0c2 #061e2b;
+}
+#arena-list:focus-visible { outline: 2px solid #ffcf85; outline-offset: -2px }
+#arena-scores { border-collapse: collapse; width: 100% }
+#arena-scores :is(th,td) { padding: 4px 8px; text-align: right }
+#arena-scores th {
+  position: sticky;
+  top: 0;
+  background: #0b2b3b;
+  color: #adccd8;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+#arena-scores :is(th,td):nth-child(2) {
+  text-align: left;
+  width: 10em;
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#arena-scores td:first-child { color: #ffcf85 }
+#arena-scores tbody tr:nth-child(odd) { background: #9bcce00b }
+#arena-scores tbody tr[aria-current=true] {
+  color: #99ffdb;
+  background: #1d645cbd;
+  box-shadow: inset 3px 0 #83efc9;
+}
+#arena-scores tr[aria-current=true] td:nth-child(2)::before { content: 'You · ' }
+@media (max-width:899px), (max-height:599px) {
+  #arena-panel { font-size: 11px; top: 56px; right: max(10px, env(safe-area-inset-right)) }
+  #arena-toggle { min-height: 38px }
+  #arena-scores :is(th,td) { padding: 2px 5px }
+}
+@media (max-width:560px) {
+  html #hud-root #arena-panel { top: 140px; left: auto; right: 10px; z-index: 1 }
+}
+@media (max-height:440px) {
+  html #hud-root #arena-panel { top: 49px }
+  #arena-scores :is(th,td) { padding-block: 1px }
+}

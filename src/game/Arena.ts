@@ -1,0 +1,88 @@
+import {Scene,Vector3,Quaternion} from 'three';
+import {FormationPlane} from '../entities/FormationPlane';
+import type {MissionEntities} from '../entities/MissionEntities';
+import type {FlightDynamics} from '../physics/FlightDynamics';
+import {multiplayer as net} from '../net/MultiplayerClient';
+import {arenaPosition} from './JoinPosition';
+
+type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number};
+export type ArenaState={id:string,map:string,rows:Row[],feed:string};
+
+export class Arena {
+  private models=new Map<string,FormationPlane>();
+  private target=new Vector3();
+  private rotation=new Quaternion();
+  private last=0;
+  private life=0;
+  private crashed=false;
+  readonly contacts:{x:number,z:number,integrity:number,slot:number}[]=[];
+  constructor(private scene:Scene,public state:ArenaState){}
+  get own(){return this.state.rows.find(r=>r.id===net.playerId);}
+  get hud(){
+    const own=this.own;
+    const ranks=this.state.rows.map(({id,slot,kills,deaths})=>({
+      slot,kills,deaths,points:kills*1000,mine:id===net.playerId,
+      name:net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
+    })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
+    return {kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+      ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
+  }
+  private send(kind:string,data={}){
+    net.sendGameEvent(kind,{id:this.state.id,life:this.life,...data});
+  }
+  crash(){
+    this.crashed=true;
+    this.send('arenaCrash');
+  }
+  fire(origin:Vector3,direction:Vector3){
+    if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
+  }
+  update(dt:number,f:FlightDynamics,entities:MissionEntities){
+    this.contacts.length=0;
+    for(const [id,model] of this.models)if(!this.state.rows.some(r=>r.id===id)){
+      this.scene.remove(model.root);
+      this.models.delete(id);
+    }
+    for(const row of this.state.rows){
+      if(row.id===net.playerId)continue;
+      let model=this.models.get(row.id);
+      if(!row.hp || !row.pose){
+        if(model?.root.visible && !row.hp)entities.spawnExplosion(model.root.position,0xff7432,16,10);
+        if(model)model.root.visible=false;
+        continue;
+      }
+      if(!model){
+        model=new FormationPlane();
+        model.root.visible=false;
+        this.scene.add(model.root);
+        this.models.set(row.id,model);
+      }
+      const root=model.root;
+      this.target.fromArray(row.pose);
+      this.rotation.fromArray(row.pose,3).normalize();
+      const alpha=!root.visible||root.position.distanceToSquared(this.target)>10000?1:1-Math.exp(-23*dt);
+      root.visible=true;
+      root.position.lerp(this.target,alpha);
+      root.quaternion.slerp(this.rotation,alpha);
+      model.update(dt,.86);
+      this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot});
+    }
+    const own=this.own;
+    if(!own)return;
+    const spawn=own.life!==this.life;
+    if(spawn){
+      this.crashed=false;
+      this.life=own.life;
+      const {pos,heading}=arenaPosition(own.slot);
+      f.reset(pos,heading);
+      f.velocity.setLength(72);
+      f.throttle=.86;
+    }
+    const now=performance.now();
+    if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
+      this.last=now;
+      this.send('arenaPose',{pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+    }
+    return {spawn,hp:this.crashed?0:own.hp};
+  }
+}

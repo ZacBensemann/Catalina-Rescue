@@ -5,21 +5,34 @@ export class FrameBudget {
   private cool = 0;
   private stable = 0;
   private automatic = true;
+  // Defer expensive passes before taking the scene below its normal scale.
+  private pressure = 0;
+  private readonly initialRatio: number;
+  get allowBloom(){return this.pressure===0;}
+  get allowShadows(){return this.pressure<2;}
+  get allowEffects(){return this.pressure<3;}
   ratio: number;
 
   readonly ceiling: number;
-  constructor(ceiling: number) { this.ratio = this.ceiling = ceiling; }
+  constructor(ceiling: number, pixels = 0) {
+    this.ceiling=ceiling;
+    // Avoid allocating several 4K half-float render targets before the
+    // first useful timing sample. Fast devices can climb back to full scale.
+    this.initialRatio=pixels>0?Math.min(ceiling, Math.sqrt(2304000 / pixels)):ceiling;
+    this.ratio=this.initialRatio;
+  }
 
   configure(auto: boolean) {
     if (auto === this.automatic) return false;
     this.automatic = auto;
     this.count = this.elapsed = this.stable = 0;
     this.cool = 1;
-    return this.change(this.ceiling);
+    return this.change(auto ? this.initialRatio : this.ceiling,0);
   }
 
-  private change(value: number) {
-    if (value === this.ratio) return false;
+  private change(value: number, pressure=this.pressure) {
+    if (value === this.ratio && pressure===this.pressure) return false;
+    this.pressure=pressure;
     this.ratio = value;
     this.cool = 2;
     this.stable = 0;
@@ -27,7 +40,7 @@ export class FrameBudget {
   }
 
   sample(seconds: number) {
-    if (!this.automatic || seconds <= 0 || seconds > 0.4) return false;
+    if (!this.automatic || !Number.isFinite(seconds) || seconds <= 0 || seconds > 0.4) return false;
     if (this.cool > 0) {
       this.cool -= seconds;
       return false;
@@ -38,11 +51,18 @@ export class FrameBudget {
     const fps = this.count / this.elapsed;
     this.elapsed = this.count = 0;
     this.stable = fps >= 58 ? this.stable + 1 : 0;
-    if (fps < 51) {
-      const floor = this.ceiling < 1 ? Math.max(this.ceiling * .7, Math.min(this.ceiling,.55)) : .75;
-      return this.change(Math.max(floor, this.ratio - (fps < 36 ? 0.25 : 0.125)));
+    const floor=this.ceiling < 1 ? Math.max(this.ceiling * .7, Math.min(this.ceiling,.55)) : .75;
+    if (fps < 56) {
+      if(this.ratio>floor)return this.change(Math.max(floor, this.ratio - (fps < 40 ? .25 : .125)));
+      if(this.pressure<3)return this.change(this.ratio,this.pressure+1);
+      // Last resort for sustained slow frames. Never increase scale under load.
+      if(this.ratio>.5)return this.change(Math.max(.5,this.ratio-.125));
     }
-    if (this.stable >= 8) return this.change(Math.min(this.ceiling, this.ratio + 0.125));
+    if (this.stable >= 8) {
+      if(this.ratio<floor)return this.change(Math.min(floor,this.ratio+.125));
+      if(this.pressure)return this.change(Math.min(this.ceiling,this.ratio+.125),this.pressure-1);
+      return this.change(Math.min(this.ceiling, this.ratio + .125));
+    }
     return false;
   }
 }

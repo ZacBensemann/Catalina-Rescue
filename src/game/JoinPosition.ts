@@ -1,6 +1,14 @@
 import {Quaternion,Vector3} from 'three';
 import type {ShipPose,Vec3} from '../net/MultiplayerProtocol';
 
+// Fill opposite pairs, then bisect the gaps. Late joins leave existing
+// headings unchanged and all 16 slots have at least 179 m of separation.
+const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
+export function arenaPosition(slot:number){
+  const heading=sectors[slot]*Math.PI/8;
+  return {pos:new Vector3(460*Math.sin(heading),550,460*Math.cos(heading)),heading};
+}
+
 /** Spawn level in an outside echelon, away from the AI escort slots.
  *  Use ground track so a rolling/inverted lead cannot put a joiner underwater. */
 export function joinPosition(lead:ShipPose,slot:number,terrain:(x:number,z:number)=>number,nearby:Vec3[]){

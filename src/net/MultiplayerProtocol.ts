@@ -12,7 +12,7 @@ import type { CrewRole, GunnerInput, OpsInput, PilotInput, AirframeVariant } fro
 
 export const PROTOCOL_VERSION = 1;
 export const DEFAULT_RELAY_PORT = 5174;
-export const MAX_ROOM_PLAYERS = 8;
+export const MAX_ROOM_PLAYERS = 16;
 
 /** Target send rates (Hz). */
 export const INPUT_SEND_HZ = 30;

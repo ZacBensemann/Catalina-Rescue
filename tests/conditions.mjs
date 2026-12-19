@@ -58,6 +58,21 @@ test('Chase stays on the centreline through a roll and clears rising terrain', (
 });
 
 import {FrameBudget} from '../src/graphics/FrameBudget.ts';
+test('Adaptive rendering limits initial GPU allocations and sheds passes on sustained overload',()=>{
+  const b=new FrameBudget(1.5,3840*2160);
+  assert.ok(b.ratio*b.ratio*3840*2160<=2304001);
+  for(let i=0;i<400;i++)b.sample(1/20);
+  assert.equal(b.allowShadows,false);
+  assert.equal(b.allowBloom,false);
+  assert.equal(b.allowEffects,false);
+  assert.equal(b.ratio,.5);
+  for(let i=0;i<6000;i++)b.sample(1/60);
+  assert.ok(b.allowEffects && b.allowShadows && b.allowBloom);
+  assert.ok(b.ratio>.75);
+  b.configure(false);
+  assert.equal(b.ratio,1.5);
+});
+
 test('Adaptive detail ignores pauses, lowers under load and recovers slowly', () => {
   const budget = new FrameBudget(1.5);
   const frames = (n, fps) => { for(let i=0;i<n;i++) budget.sample(1/fps); };
@@ -338,7 +353,7 @@ test('Formation shot checks isolate flights and reject invalid tracer data',()=>
   assert.ok(!wingShotAllowed({...shot,speed:280},pilot));
 });
 
-import {DuelSeries,Duel,crossedHull} from '../src/game/Duel.ts';
+import {DuelSeries,Duel,crossedHull,hitSection,SurfaceDamage} from '../src/game/Duel.ts';
 test('First to three draws, ready gate, round deduplication, replication and match point',()=>{
   const m=new DuelSeries(), copy=new DuelSeries();
   m.finish(100,true,true);
@@ -371,6 +386,60 @@ test('Series counts lethal player shots separately from AI, crashes and round wi
   copy.sync(series.wire());
   assert.equal(copy.leadKills,1);
   assert.equal(copy.rivalKills,0);
+});
+
+test('Swept duel shots track the first physical surface in a moving, banked target frame',()=>{
+  const q=new Quaternion().setFromAxisAngle(new Vector3(0,0,1),Math.PI/2);
+  const centre=new Vector3(120,76,20),motion=new Vector3(15,0,40);
+  const section=(x,y,z=12,v=500)=>hitSection(
+    new Vector3(x,y,z).applyQuaternion(q).add(centre),new Vector3(0,0,v).add(motion),.05,centre,motion,q);
+  assert.equal(section(-12,3),'left');
+  assert.equal(section(12,3),'right');
+  assert.equal(section(0,2,-12,-500),'tail');
+  assert.equal(section(0,0),'hull');
+  assert.equal(section(14,3),undefined);
+  assert.equal(section(9,0),undefined);
+  assert.equal(section(12,3,-6),undefined);
+});
+
+test('Duel wing damage biases roll, tail hits reduce pitch and rudder, and controls reset each round',()=>{
+  const match=new Duel();
+  const stick={roll:0,pitch:1,yaw:-1};
+  const d=match.surfaces.rival;
+  assert.equal(d.controls(stick),stick);
+  match.queueShot('rival',14,true,'left');
+  match.resolveShots();
+  assert.equal(d.fracture,-1);
+  assert.ok(d.controls(stick).roll<0);
+  match.queueShot('rival',28,true,'tail');
+  match.resolveShots();
+  const guest=new SurfaceDamage();
+  guest.sync(d.wire());
+  guest.sync([0,0,0]);
+  guest.sync([100,0,NaN]);
+  assert.deepEqual(guest.wire(),[14,0,28]);
+  assert.equal(guest.fracture,2);
+  assert.equal(guest.warning,'L WING + TAIL DAMAGED');
+  assert.ok(guest.controls(stick).pitch<1 && guest.controls(stick).yaw>-1);
+  assert.equal(new Duel().surfaces.rival.warning,'');
+  assert.equal(match.surfaces.lead.warning,'');
+  assert.equal(stick.roll,0);
+});
+
+test('Mixed surface damage warns about both wings and replicates a consistent breakup section',()=>{
+  const pilot=new SurfaceDamage(),observer=new SurfaceDamage();
+  pilot.strike('right',28);
+  pilot.strike('left',14);
+  assert.equal(pilot.warning,'WINGS DAMAGED');
+  assert.equal(pilot.fracture,1);
+  pilot.strike('left',14);
+  assert.equal(pilot.fracture,-1);
+  assert.equal(pilot.controls({roll:0,pitch:0,yaw:0}).roll,0);
+  pilot.strike('tail',28);
+  observer.sync(pilot.wire());
+  assert.equal(observer.warning,'WINGS + TAIL DAMAGED');
+  assert.equal(observer.fracture,2);
+  assert.equal(observer.fracture,pilot.fracture);
 });
 
 test('Duel shots sweep the current step without extending the ray',()=>{

@@ -26,6 +26,7 @@ export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
 export interface MissionConfig {
   pacificMap?:import('./world/PacificMaps').PacificMap;
+  arena?:import('./game/Arena').ArenaState;
   duel?:boolean;
   series?:boolean;
   escorts?: number;
@@ -200,8 +201,9 @@ export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
-  duel?:{series?:{kills:number,own:number,other:number,round:number,seconds:number,complete:boolean},hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
-  allies?: {x:number,z:number,integrity:number}[];
+  duel?:{damage?:string,series?:{kills:number,own:number,other:number,round:number,seconds:number,complete:boolean},hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
+  arena?:import('./game/Arena').Arena['hud'];
+  allies?: {x:number,z:number,integrity:number,slot?:number}[];
   bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number};
   flightGear?:string;
   airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};

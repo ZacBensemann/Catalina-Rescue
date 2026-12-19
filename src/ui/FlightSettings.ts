@@ -304,7 +304,8 @@ export class FlightSettings {
     const values = new FormData(this.panel.querySelector('form')!);
     const ratio=Math.min(devicePixelRatio,Number(values.get('detail')));
     this.panel.querySelector('#fs-preview')!.textContent =
-      (values.get('resolution')==='auto'?'Up to ':'')+Math.floor(viewport.width*ratio)+' × '+Math.floor(viewport.height*ratio)+' px · HUD stays sharp';
+      (values.get('resolution')==='auto'?'Up to ':'')+Math.floor(viewport.width*ratio)+' × '+Math.floor(viewport.height*ratio)+' px · HUD stays sharp'+
+      (values.get('resolution')==='auto'?' · If frames slow down, bloom, shadows and post-processing may pause.':'');
     const minutes = Number(values.get('minutes'));
     const bearing = Number(values.get('windFrom'));
     const direction = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];

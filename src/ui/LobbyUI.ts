@@ -1,4 +1,5 @@
 import {multiplayer as net} from '../net/MultiplayerClient';
+import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {courses,start} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
@@ -64,9 +65,10 @@ export class LobbyUI {
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
+    const arena=duel && select('fight-rules').value==='arena';
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
-    const reason=duel && wings!==1 ? 'Duel needs exactly one wingman'
+    const reason=arena && !wings?'Free-for-all needs a wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
       : wings && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
@@ -75,12 +77,15 @@ export class LobbyUI {
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [choice.textContent!,label('pacific-map')];
     if(mode==='dogfight'){
-      parts.push(select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
+      parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
       if(!duel)parts.push(select('escort-count').value+' friendly AI');
     }
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
-    net.sendGameEvent('flightPlan',{brief:parts.join(' · ')});
+    const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
+    const plan={brief:parts.join(' · '),map};
+    net.sendGameEvent('flightPlan',plan);
+    this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }
 
   public isVisible(): boolean {
@@ -216,7 +221,7 @@ export class LobbyUI {
           </div>
           <div id="escort-options" hidden>
             <label>Rules
-              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option></select>
+              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
             </label>
             <label>Enemy fighters
               <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
@@ -512,15 +517,17 @@ export class LobbyUI {
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
+    const arenaBrief=`Open battle for 2–${MAX_ROOM_PLAYERS} pilots. Crew share the room limit. Join as Wingman to fly a Catalina. Respawn five seconds after each loss. The host can launch a new flight to end the battle.`;
     const seriesBrief='First pilot to win three rounds takes the match. Both aircraft return after five seconds. Draws score nothing. Crew stay in their seats.';
     const applyRules=()=>{
       const duel=rules.value!=='coop';
+      fighters.disabled=rules.value==='arena';
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
       plane.disabled=duel && sortie==='dogfight';
       if(plane.disabled)plane.value='catalina';
-      briefing.textContent=rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
+      briefing.textContent=rules.value==='arena'?arenaBrief:rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
@@ -545,6 +552,7 @@ export class LobbyUI {
         ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
         : original;
       preview();
+      if(mode==='dogfight' && rules.value==='arena')briefing.textContent=arenaBrief;
       if(mode==='dogfight' && rules.value==='series')briefing.textContent=seriesBrief;
       if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     };
@@ -582,6 +590,16 @@ export class LobbyUI {
       if (sortie) {
         if (sortie === 'circuit') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
+        if(sortie==='dogfight' && rules.value==='arena'){
+          if(!net.isHost || !net.players.some(p=>p.seat==='wingman') || net.players.some(p=>!p.ready||p.seat==='none')){
+            document.getElementById('crew-link-open')?.click();
+            const status=document.getElementById('link-status');
+            if(status)status.textContent='Free-for-all needs a host, at least one Wingman and everyone ready.';
+            return;
+          }
+          net.sendGameEvent('arenaOpen',{map:this.map});
+          return;
+        }
         const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
         const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';

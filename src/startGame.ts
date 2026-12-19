@@ -66,6 +66,7 @@ export function startGame(crew: CrewLink) {
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
       button.disabled=false;button.textContent='Fly NZMK';
     }
+    if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaStop');
     cfg.conditions=settings.conditions;
     if(cfg.conditions)cfg.weather=cfg.conditions.weather;
     lastConfig = cfg;
@@ -99,8 +100,44 @@ export function startGame(crew: CrewLink) {
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
-  net.on('room',()=>{if(net.mySeat!=='wingman')joined=undefined;});
+  function exitArena(){
+    if(!lastConfig.arena)return;
+    lastConfig=structuredClone(defaultConfig);
+    engine.leaveArena();
+    resumeAfterSettings=false;
+    hud.hide();
+    lobby.show(false);
+  }
+  const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
+  net.on('status',status=>{
+    if(!lastConfig.arena || net.inRoom)return;
+    exitArena();
+    if(status==='offline')crew.showReconnect();
+  });
+  net.on('room',()=>{
+    if(net.mySeat!=='wingman')joined=undefined;
+    if(!arenaPilot())exitArena();
+  });
+  net.on('gameEvent',msg=>{
+    if(msg.kind==='arenaClosed' && msg.data?.id===lastConfig.arena?.id){exitArena();return;}
+    if(msg.kind!=='arenaState' || !arenaPilot())return;
+    const state=msg.data as unknown as import('./game/Arena').ArenaState;
+    if(lastConfig.arena?.id===state.id){engine.syncArena(state);return;}
+    const cfg=structuredClone(defaultConfig);
+    cfg.arena=state;
+    cfg.sortie='dogfight';
+    cfg.pacificMap=readPacificMap(state.map);
+    cfg.enemyFighters=cfg.enemyGunboats=cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
+    cfg.model='catalina';
+    lastConfig=cfg;
+    joined=undefined;
+    crew.enterFlight();
+    lobby.hide();
+    hud.show();
+    engine.startMission(cfg);
+  });
   net.on('roomClosed',reason=>{
+    exitArena();
     if(joined!==undefined && !lastConfig.duel){
       // A disconnected wing should not silently become a solo simulation.
       engine.setPaused(true);
@@ -112,7 +149,7 @@ export function startGame(crew: CrewLink) {
   });
   net.on('snapshot',world=>{
     const mode=world.extra?.sortie,id=world.extra?.flightId;
-    if(net.mySeat!=='wingman'||typeof id!=='number'||joined===id||
+    if(lastConfig.arena||net.mySeat!=='wingman'||typeof id!=='number'||joined===id||
       !net.players.find(p=>p.id===net.playerId)?.ready || (mode!=='dogfight'&&mode!=='free'))return;
     joined=id;
     const cfg=structuredClone(defaultConfig);

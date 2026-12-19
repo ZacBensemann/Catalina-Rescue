@@ -13,3 +13,5 @@
 !server/
 !server/hosted.mjs
 !server/relay.mjs
+!server/arena.mjs
+!server/voice.mjs

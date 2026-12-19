@@ -2,6 +2,7 @@ import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
+import './arena-scores.css';
 
 function normalizeAngleDelta(deg: number): number {
   let d = ((deg + 180) % 360 + 360) % 360 - 180;
@@ -29,6 +30,9 @@ export class HudUI {
   private leadSvg!: SVGSVGElement;
   private reticleEl!: HTMLElement;
   private radarSweepRad = 0;
+  private arenaPanel!: HTMLElement;
+  private arenaRows!: HTMLTableSectionElement;
+  private lastRanks?: NonNullable<HudSnapshot['arena']>['ranks'];
 
   private onToggleCam: () => void;
   private onOpenLobby: () => void;
@@ -74,6 +78,15 @@ export class HudUI {
       <!-- Projected enemy brackets & lead pips -->
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
+      <section id="arena-panel" hidden>
+        <button id="arena-toggle" aria-controls="arena-list">Standings</button>
+        <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
+          <table id="arena-scores" aria-label="Free-for-all standings">
+            <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
       <div id="hud-markers" class="hud-markers"></div>
 
       <!-- Subtle golden dotted lead-line from reticle to targeted enemy lead pip -->
@@ -224,6 +237,23 @@ export class HudUI {
       </div>
     `;
 
+    this.arenaPanel = this.container.querySelector('#arena-panel')!;
+    const toggle = this.arenaPanel.querySelector('button')!;
+    const scores = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
+    this.arenaRows = scores.querySelector('table')!.tBodies[0];
+    // Keyboard scrolling must not also pitch the aircraft or fire the guns.
+    scores.addEventListener('keydown', event => {
+      if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End','Space'].includes(event.code)) event.stopPropagation();
+    });
+    const expand = (open:boolean) => {
+      scores.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    const roomy = matchMedia('(min-width:900px) and (min-height:600px)');
+    expand(roomy.matches);
+    roomy.addEventListener('change', () => expand(roomy.matches));
+    toggle.addEventListener('click', () => expand(scores.hidden));
+
     this.compassCanvas = this.container.querySelector('#hud-compass-canvas')!;
     this.compassCtx = this.compassCanvas.getContext('2d')!;
     this.compassBadgesEl = this.container.querySelector('#hud-compass-badges')!;
@@ -243,6 +273,35 @@ export class HudUI {
 
   private runResult = '';
 
+  private updateArena(arena: HudSnapshot['arena']) {
+    if (!arena) {
+      if (this.lastRanks) {
+        this.arenaPanel.hidden = true;
+        this.arenaRows.replaceChildren();
+        this.lastRanks = undefined;
+      }
+      return;
+    }
+    // Pose and respawn changes are frequent. Only redraw when standings change.
+    const { ranks } = arena;
+    const last = this.lastRanks;
+    if (last && last.length === ranks.length && ranks.every((r,i) =>
+      r.name === last[i].name && r.mine === last[i].mine &&
+      r.kills === last[i].kills && r.deaths === last[i].deaths)) return;
+    this.lastRanks = ranks;
+    this.arenaPanel.hidden = false;
+    const rank = ranks.findIndex(pilot=>pilot.mine);
+    this.arenaPanel.querySelector('button')!.textContent = rank<0 ? 'Standings' : `Standings · #${rank+1} of ${ranks.length}`;
+    this.arenaRows.replaceChildren();
+    ranks.forEach((pilot, i) => {
+      const row = this.arenaRows.insertRow();
+      if (pilot.mine) row.setAttribute('aria-current','true');
+      for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.points]) {
+        row.insertCell().textContent = String(value);
+      }
+    });
+  }
+
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
     const q = (id: string) => this.container.querySelector(id) as HTMLElement;
     const isFpv = snap.cameraMode === 'fpv';
@@ -258,7 +317,8 @@ export class HudUI {
     if (snap.sortie === 'dogfight') missionPill.textContent = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') missionPill.textContent = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
-    if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
+    if(snap.arena)missionPill.textContent='FREE-FOR-ALL  /  '+snap.arena.count+' PILOTS  /  '+snap.arena.kills+' K · '+snap.arena.deaths+' D';
+    else if(series)missionPill.textContent='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)missionPill.textContent='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
     else if(snap.allies?.length) missionPill.textContent += '  /  ' + snap.allies.length + ' ALLIED';
     missionPill.classList.toggle('ready', snap.extractionReady);
@@ -270,9 +330,14 @@ export class HudUI {
     const personal=snap.standings?.rows.find(row=>row.id===snap.standings?.pilot);
     if (snap.sortie) {
       q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
-        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+'  /  AI '+snap.enemies.length
+        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+    }
+    this.updateArena(snap.arena);
+    if(snap.arena){
+      const a=snap.arena;
+      q('#run-guide').textContent=a.seconds?'RESPAWN IN '+a.seconds+' S':a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;

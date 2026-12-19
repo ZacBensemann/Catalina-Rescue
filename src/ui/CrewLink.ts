@@ -43,17 +43,24 @@ export class CrewLink {
       <header><strong id="link-title">Multiplayer</strong><button id="link-close" aria-label="Close crew link">×</button></header>
       <p id="link-status" role="status"></p>
       <section id="link-start">
-        <p>${hostedRelay() ? "" : "Use the same Wi-Fi as the pilot. "}Scan the invitation on the pilot’s screen or enter the room code.</p>
-        <label>Session name<input id="link-name" maxlength="20" autocomplete="nickname" placeholder="Your callsign"></label>
+        <p>${hostedRelay() ? "" : "Use the same Wi-Fi as the pilot. "}Scan the QR code, paste an invite link or enter a five-digit code.</p>
+        <label>Callsign<input id="link-name" maxlength="20" autocomplete="nickname" placeholder="Your callsign"></label>
         <button id="link-host">Host a room</button>
         <form><label>Room code<input id="link-code" maxlength="5" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="one-time-code" placeholder="12345"></label>
           <button id="link-join">Join crew</button></form>
         <button id="link-retry" hidden>Reconnect</button>
-        <small>Share the invitation with your crew. The room ends when the host leaves.</small>
+        <small>Joining a pilot? Pick Gunner or Operations. Choose Wingman to fly your own plane.</small>
       </section>
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
-        <p><span id="link-roster"></span> <small id="link-latency"></small></p>
+        <section id="link-briefing">
+          <div id="link-plan" hidden role="status"></div>
+          <div id="link-count" role="status"></div>
+          <span id="link-capacity"></span>
+          <span id="link-roster"></span>
+        </section>
+        <small id="link-latency"></small>
+        <div id="link-names" role="region" aria-label="Crew and readiness" tabindex="0"></div>
         <section id="link-profile">
           <form id="link-rename">
             <label for="link-callsign">Callsign</label>
@@ -65,14 +72,12 @@ export class CrewLink {
             <button id="link-bindings">Key bindings</button>
           </div>
         </section>
-        <div id="link-plan" hidden role="status"></div>
-        <div id="link-names"></div>
         <p id="link-sortie"></p>
         <div id="link-host-help">
           <div class="link-grid"><button id="link-back">Choose flight</button><button id="link-lock">Lock room</button></div>
           <p id="link-locked" hidden>Room locked. Unlock to let new or disconnected players join.</p>
           <div id="link-invite">
-          <p>Share this link or QR code. Choose a crew seat or select Wingman to fly another aircraft.</p>
+          <p>Scan to join or share the invite link.</p>
           <img hidden id="link-qr" alt="Scan to join the crew">
           <select hidden id="link-address" aria-label="Wi-Fi address"></select>
           <p id="link-url"></p>
@@ -80,6 +85,7 @@ export class CrewLink {
           </div>
         </div>
         <div id="link-remote">
+          <div id="link-role-guide"></div>
           <button id="link-ready">Ready up</button>
           <div id="link-tools" hidden>
             <button id="link-focus">Expand view</button>
@@ -199,6 +205,20 @@ export class CrewLink {
       if(event.code==='KeyG' && net.mySeat==='ops' || event.code==='KeyO' && net.mySeat==='gunner')
         this.field('#link-swap').click();
     };
+    const codeField=this.field<HTMLInputElement>('#link-code');
+    codeField.onpaste=event=>{
+      const raw=event.clipboardData?.getData('text')?.trim()??'';
+      if(!raw)return;
+      event.preventDefault();
+      // Don't let maxlength truncate an invalid paste to a different, valid room.
+      const code=normalizeRoomCode(raw.match(/[?&]code=([0-9]{5})(?:[&#]|$)/)?.[1]??raw.replace(/[\s-]/g,''));
+      codeField.value=code;
+      this.status(code?'':'Paste an invite link or a five-digit room code.');
+    };
+    codeField.oninput=()=>this.status('');
+    document.addEventListener('flight-selection',event=>{
+      if(net.isHost)this.preview((event as CustomEvent).detail);
+    });
     const params = new URLSearchParams(location.search);
     const hostMode = params.get('host') === '1';
     this.field('#link-host').onclick = () => void this.connect(true);
@@ -247,9 +267,7 @@ export class CrewLink {
       if(!net.inRoom || !msg.data || !msg.from)return;
       if(msg.kind==='flightPlan'){
         if(msg.from!==net.room?.hostId || typeof msg.data.brief!=='string')return;
-        const plan=this.field('#link-plan');
-        plan.hidden=!msg.data.brief;
-        plan.textContent=plan.hidden?'':'Host selection · '+msg.data.brief.slice(0,160);
+        this.preview(msg.data);
         return;
       }
       if(msg.kind==='stationFrame'){
@@ -395,6 +413,9 @@ export class CrewLink {
       });
     }
     this.requestView(true);
+    // On compact screens the debrief replaces a collapsed camera below
+    // the roster. Reveal it once, without moving the page on countdown ticks.
+    if(show && changed)this.field('#link-result').scrollIntoView({block:'start'});
   }
 
   private requestView(reset=false){
@@ -425,11 +446,21 @@ export class CrewLink {
     if(active)net.sendGameEvent('stationView',{view:live?view.value:'off',feedback:true,saver},pilot);
   }
 
+  private preview(data:{brief?:unknown,map?:unknown}){
+    const plan=this.field('#link-plan');
+    plan.hidden=typeof data.brief!=='string'||!data.brief;
+    plan.textContent=plan.hidden?'':String(data.brief).slice(0,160);
+    const map=String(data.map);
+    this.field('#link-briefing').dataset.map=map==='tasman'||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
+  }
+
   private async invite(code: string) {
     this.invitation = code;
     const qr = this.field<HTMLImageElement>('#link-qr');
     const address = this.field<HTMLSelectElement>('#link-address');
     const label = this.field('#link-url');
+    const copy=this.field('#link-copy');
+    copy.hidden=true;
     qr.hidden = address.hidden = true;
     label.textContent = 'Preparing invitation…';
     const url = new URL(location.pathname, location.origin);
@@ -454,7 +485,6 @@ export class CrewLink {
       const draw = () => {
         if (!address.hidden) url.hostname = address.value;
         label.textContent = url.href;
-        const copy=this.field('#link-copy');
         copy.hidden=!navigator.clipboard;
         copy.textContent='Copy invite link';
         copy.onclick=async()=>{
@@ -494,6 +524,11 @@ export class CrewLink {
   }
 
   enterFlight(){
+    // A departing arena lead can return as a wingman under the new host.
+    if(net.isHost && net.roomCode){
+      this.code=net.roomCode;
+      this.savedSeat={role:'wingman',view:'nose'};
+    }
     if(net.mySeat==='wingman' && this.panel.open){
       document.querySelector<HTMLDialogElement>('#flight-settings[open]')?.close();
       document.querySelector<HTMLDialogElement>('#control-remapper[open]')?.close();
@@ -540,6 +575,7 @@ export class CrewLink {
       if(seat && !restored)await net.claimSeat('none');
       this.restoring=false;
       this.render();
+      this.panel.scrollTop=0;
       if(seat && !restored)this.status('Your previous seat is unavailable. Choose another aircraft or role.');
     } finally {
       this.restoring=false;
@@ -555,7 +591,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
-      this.field('#link-plan').hidden=true;
+      this.preview({});
       this.invitation = '';
       this.station='';
       this.setResult();
@@ -581,14 +617,29 @@ export class CrewLink {
     this.field('#link-locked').hidden = !room.locked;
     this.field('#link-host-help').hidden = !net.isHost;
     this.field('#link-remote').hidden = net.isHost;
+    const readyCount=room.players.filter(p=>p.ready && p.seat!=='none').length;
+    const available=room.maxPlayers-room.players.length;
+    this.field('#link-capacity').textContent=available>0
+      ? available+' of '+room.maxPlayers+' spots open'
+      : 'Room full · '+room.maxPlayers+' people';
+    const tally=this.field('#link-count');
+    const countText=readyCount+' / '+room.players.length+' READY';
+    if(tally.textContent!==countText)tally.textContent=countText;
+    this.field('#link-role-guide').textContent=!me || me.seat==='none'?'Choose a role to ready up':
+      me.ready?'Ready · The host starts the flight':'Choosing a role also marks you ready';
     this.field('#link-names').replaceChildren(...room.players.map(player=>{
       const row=document.createElement('div');
       const pilot=room.players.find(p=>p.id===player.aircraftId);
       const role=player.seat==='none'?'Choosing role':player.seat==='ops'?'Operations':player.seat;
       const title=document.createElement('strong');
       title.textContent=player.name+(player.id===net.playerId?' (you)':'');
-      row.append(title,role+(pilot?' / '+pilot.name:'')+(player.ready?' · Ready':' · Waiting'));
+      const job=document.createElement('span');
+      job.textContent=player.host?'Host pilot':role+(pilot?' / '+pilot.name:'');
+      const state=document.createElement('span');
+      state.textContent=player.ready?'Ready':'Waiting';
+      row.append(title,job,state);
       row.classList.toggle('is-ready',player.ready);
+      row.classList.toggle('is-me',player.id===net.playerId);
       return row;
     }));
     const wings=room.players.filter(p=>p.seat==='wingman');
@@ -628,7 +679,7 @@ export class CrewLink {
     readyButton.textContent=ready?'Ready · Cancel':'Ready up';
     readyButton.setAttribute('aria-pressed',String(!!ready));
     if(own>=0){
-      this.field('#link-wingman p').textContent='Wingman '+(own+1)+' · The host starts Free Flight or Dogfight for everyone.';
+      this.field('#link-wingman p').textContent='Wingman '+(own+1)+' · You fly your own aircraft when the host launches.';
       if(ready)window.dispatchEvent(new Event('crew-pilot'));
     }
 

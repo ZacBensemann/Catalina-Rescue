@@ -1,8 +1,10 @@
 """Local browser duel. Place the remote test aircraft in the pilot's sight line."""
-import os
+import os,re
 from playwright.sync_api import sync_playwright, expect
 
 url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
+if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
+    raise ValueError('Duel tests require a local hosted listener')
 expect.set_options(timeout=30000)
 with sync_playwright() as driver:
     browser=driver.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
@@ -36,7 +38,7 @@ with sync_playwright() as driver:
     # real projectile travel, authoritative damage, snapshot and victory paths.
     wing.evaluate("""()=>{
         const send=WebSocket.prototype.send;
-        let lead,held,step=0;
+        let lead,held,step=0,wingHit=false;
         WebSocket.prototype.send=function(frame){
             const msg=JSON.parse(frame);
             if(msg.t==='wing'){
@@ -44,13 +46,25 @@ with sync_playwright() as driver:
                     lead=[];
                     this.addEventListener('message',e=>{
                         const packet=JSON.parse(e.data);
-                        if(packet.t==='snap')lead=packet.s;
+                        if(packet.t==='snap'){
+                            lead=packet.s;
+                            wingHit=packet.x.rivalSurfaces?.[0]>0;
+                        }
                     });
                 }
                 if(lead.length){
                     msg.s[0]=lead[0];
                     msg.s[1]=lead[1]+3;
                     msg.s[2]=lead[2]+(window.reverse?80:-80);
+                    if(!window.reverse && !window.ram){
+                        // The chase camera looks down from above the fuselage.
+                        // First expose the outboard left wing, then slide the
+                        // fuselage into the firing lane to finish the duel.
+                        msg.s[0]=lead[0]+(wingHit?8:13);
+                        msg.s[1]=lead[1]-(wingHit?3:14);
+                        msg.s.splice(3,7,0,0,0,1,...lead.slice(7,10));
+                        window.aligned=true;
+                    }
                     if(window.ram){
                         // Sweep through the interpolated lead repeatedly with uneven
                         // network delivery. Use the real contact and scoring paths.
@@ -78,15 +92,31 @@ with sync_playwright() as driver:
             return send.call(this,frame);
         };
     }""")
+    wing.evaluate("""()=>{
+      window.warnings=new Set();
+      const guide=document.querySelector('#run-guide');
+      new MutationObserver(()=>window.warnings.add(guide.textContent))
+        .observe(guide,{childList:true});
+    }""")
     host.bring_to_front()
     host.mouse.move(512,360)
+    # Capture transient replay states even when WebGL stalls between polls.
+    host.evaluate("""()=>{
+      window.replayStates=[];
+      const fate=document.querySelector('#duel-fate');
+      new MutationObserver(()=>window.replayStates.push(fate.textContent))
+        .observe(fate,{childList:true});
+    }""")
+    wing.wait_for_function('window.aligned')
     host.keyboard.down('Space')
-    expect(host.locator('#duel-fate')).to_contain_text('WING LOST')
+    expect(host.locator('#duel-fate')).to_contain_text('LEFT WING LOST')
+    wing.wait_for_function("Array.from(window.warnings).some(line=>line.includes('L WING DAMAGED'))")
+    print('Wing received localized damage warning and host confirmed left wing separation')
     expect(host.locator('#hud-end-modal')).to_be_hidden()
     expect(wing.locator('#duel-fate')).to_contain_text('YOUR AIRCRAFT')
     expect(extra.locator('#link-video')).to_be_visible()
     host.screenshot(path='screenshots/duel-breakup.jpg')
-    expect(host.locator('#duel-fate')).to_contain_text('IMPACT')
+    host.wait_for_function("window.replayStates.some(text=>text.includes('IMPACT'))")
     expect(host.locator('#end-title')).to_have_text('DUEL WON')
     host.keyboard.up('Space')
     expect(host.locator('#run-guide')).to_contain_text('HITS 8')
@@ -102,6 +132,8 @@ with sync_playwright() as driver:
     for page in (host,wing):
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         expect(page.locator('#hud-mission-pill')).to_contain_text('100%')
+        expect(page.locator('#run-guide')).to_contain_text('YOUR HULL 100%')
+        expect(page.locator('#run-guide')).not_to_contain_text('DAMAGED')
     expect(extra.locator('#link-result')).to_be_hidden()
     wing.bring_to_front()
     wing.keyboard.down('Space')

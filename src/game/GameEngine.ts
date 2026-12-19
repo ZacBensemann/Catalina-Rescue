@@ -42,6 +42,7 @@ import { PostFX } from '../graphics/PostFX';
 import { multiplayer } from '../net/MultiplayerClient';
 
 import {CrewCamera} from '../graphics/CrewCamera';
+import {Arena,type ArenaState} from './Arena';
 import {Breakup} from './Breakup';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
@@ -101,6 +102,17 @@ export class GameEngine {
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
   private formation?: Formation;
+  private arena?:Arena;
+  syncArena(state:ArenaState){
+    if(this.arena?.state.id===state.id)this.arena.state=state;
+  }
+  leaveArena(){
+    if(!this.arena)return;
+    this.running=false;
+    this.setPaused(true);
+    this.arena=undefined;
+    this.input.resetControls();
+  }
   private leadHold = new FormationHold();
   private breakup?:Breakup;
   private fate=document.createElement('div');
@@ -158,6 +170,7 @@ export class GameEngine {
 
   private smoothedFps = 60;
   private budget: FrameBudget;
+  private graphics: Graphics;
   private touch?: TouchPilot;
   private view:StartView='chase';
   private showTouch=false;
@@ -189,13 +202,19 @@ export class GameEngine {
   private touchGroundHeld=false;
 
   setGraphics(g:Graphics) {
+    this.graphics=g;
     const ceiling=Math.min(window.devicePixelRatio,Number(g.detail));
-    if (this.budget.ceiling!==ceiling) this.budget=new FrameBudget(ceiling);
+    if (this.budget.ceiling!==ceiling) this.budget=new FrameBudget(ceiling,viewport.width*viewport.height);
     this.budget.configure(g.resolution==='auto');
+    this.applyBudget();
+  }
+
+  private applyBudget(){
+    const g=this.graphics;
     if(this.renderer.getPixelRatio()!==this.budget.ratio) this.resizeTargets();
-    this.renderer.shadowMap.enabled=g.shadows==='on';
-    this.postFX.setEnabled(g.effects!=='off');
-    this.postFX.bloomPass.enabled=g.effects==='bloom';
+    this.renderer.shadowMap.enabled=g.shadows==='on' && this.budget.allowShadows;
+    this.postFX.setEnabled(g.effects!=='off' && this.budget.allowEffects);
+    this.postFX.bloomPass.enabled=g.effects==='bloom' && this.budget.allowBloom;
   }
 
   private resizeTargets() {
@@ -218,7 +237,9 @@ export class GameEngine {
     this.onHudUpdate = callbacks.onHudUpdate;
     this.onGamepadPoll = callbacks.onGamepadPoll;
 
-    this.budget=new FrameBudget(Math.min(window.devicePixelRatio,Number(graphics.detail)));
+    this.graphics=graphics;
+    this.budget=new FrameBudget(Math.min(window.devicePixelRatio,Number(graphics.detail)),viewport.width*viewport.height);
+    this.budget.configure(graphics.resolution==='auto');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.budget.ratio);
     this.renderer.setSize(viewport.width, viewport.height);
@@ -283,6 +304,10 @@ export class GameEngine {
         const damage=msg.data.damage;
         if(msg.kind==='wingDamage' && this.config.sortie==='dogfight' && typeof damage==='number' &&
           Number.isFinite(damage) && damage>0 && damage<=10)this.enemyDamage(damage);
+      }
+      if(msg.kind==='arenaTracer' && this.arena && msg.data?.id===this.arena.state.id && !this.paused){
+        const shot=msg.data.shot as number[];
+        this.entities.spawnPlayerProjectile(new THREE.Vector3().fromArray(shot),new THREE.Vector3().fromArray(shot,3),250,0,0,true);
       }
       if(this.bombs && this.formation && msg.from && msg.data && this.canResume() && !this.paused){
         if(msg.kind==='wingBomb' && multiplayer.isHost && msg.data.flightId===this.formation.flightId &&
@@ -468,7 +493,9 @@ export class GameEngine {
         enemy.mesh.position.copy(enemy.position);
       });
     }
-    this.formation = !nz && (config.sortie==='free' || config.sortie==='dogfight')
+    this.arena=config.arena?new Arena(this.scene,config.arena):undefined;
+    if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
+    this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
       : undefined;
     if(this.formation){
@@ -476,7 +503,7 @@ export class GameEngine {
       this.formation.spitfire=!!this.landPlane;
       this.formation.boats=config.enemyGunboats;
     }
-    this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity);
+    this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity,this.flight.quaternion);
     if(this.formation)this.entities.onShot=(origin,direction,speed,kind)=>this.formation?.fire(origin,direction,speed,kind);
     this.enemyAI.clear();
     this.entities.enemies.forEach((e, idx) => this.enemyAI.registerEnemy(e.id, e.kind, idx));
@@ -646,7 +673,7 @@ export class GameEngine {
       }
     }
     if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
-      this.resizeTargets();
+      this.applyBudget();
     }
     this.stepSimulation(rawDt);
     if(this.breakup && !this.breakup.done){
@@ -717,6 +744,39 @@ export class GameEngine {
   }
 
   private stepSimulation(dt: number): void {
+    if(this.arena){
+      const state=this.arena.update(dt,this.flight,this.entities);
+      if(!state)return;
+      const hull=state.hp*this.aircraft.maxHull/100;
+      if(state.spawn){
+        this.cameraRig.reset();
+        this.contacts.begin(this.flight.position,this.flight.quaternion);
+        this.aircraft.root.visible=true;
+        this.fireCooldown=0;
+        this.touch?.reset();
+        this.impactReason='';
+        this.coopCrew=new CoopCrewSystem(this.config.difficulty);
+        this.director=new MissionDirector(this.coopCrew);
+      }
+      if(this.aircraft.hull>hull+.001)this.postFX.triggerDamageFlash(.6);
+      this.aircraft.hull=hull;
+      this.score=(this.arena.own?.kills??0)*1000;
+      if(hull<=0){
+        if(this.aircraft.root.visible){
+          this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);
+          this.sound.playExplosion(true);
+          this.aircraft.root.visible=false;
+        }
+        this.simTime+=dt;
+        const weather=this.weatherSystem.update(dt,this.simTime);
+        this.world.update(this.simTime,dt,false,this.flight.position,this.flight.getHeadingRad(),false,weather);
+        this.entities.updateEffects(dt);
+        this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
+        this.sound.stopContinuous();
+        this.emitHud(weather);
+        return;
+      }
+    }
     if(this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
       const wState = this.weatherSystem.update(dt, this.simTime);
@@ -773,7 +833,8 @@ export class GameEngine {
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
     const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
-    const physHit = this.flight.step(dt, controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    const damage=this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
+    const physHit = this.flight.step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
     if(this.tasman){
       const {x,y,z}=this.flight.position;
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
@@ -788,6 +849,7 @@ export class GameEngine {
       environmentTime, weather.seaState, this.entities.enemies,!!this.landPlane);
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
+      if(this.arena){this.arena.crash();return;}
       if(this.formation?.duel)this.score=0;
       if(this.formation?.duel && multiplayer.mySeat==='wingman')
         multiplayer.sendGameEvent('duelCrash',{flightId:this.formation.joinedId},multiplayer.room?.hostId);
@@ -833,7 +895,7 @@ export class GameEngine {
     if (this.input.isPilotInteractPressed()) opsInput.interact = true;
     if (this.input.isPilotRepairPressed()) opsInput.repair = true;
 
-    if (!this.config.duel && opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
+    if (!this.arena && !this.config.duel && opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
       this.aircraft.hull = Math.min(this.aircraft.maxHull, this.aircraft.hull + this.aircraft.maxHull * 0.28);
       this.repairCooldown = 12;
       this.sound.playSuccessChime();
@@ -1159,7 +1221,7 @@ export class GameEngine {
       this.score=shared.mission.score;
       this.enemiesDestroyed=shared.mission.enemiesDestroyed;
       if(this.aircraft.hull>0)this.missionState=shared.mission.state;
-    } else if (this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
+    } else if (!this.arena && this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
       this.missionState = 'victory';
       this.score += 1000;
       this.sound.playSuccessChime();
@@ -1372,12 +1434,14 @@ export class GameEngine {
             own:lead?series.lead:series.rival,other:lead?series.rival:series.lead,
             round:series.round,seconds:series.seconds,complete:series.complete
           }:undefined,
+          damage:this.formation.duel.surfaces[lead?'lead':'rival'].warning,
           hits:multiplayer.isHost?this.formation.duel.hits.lead:this.formation.duel.hits.rival,
           result:this.formation.duel.interruption ?? (this.formation.duel.draw?'draw':undefined),
           opponent:multiplayer.players.find(p=>p.id===(multiplayer.isHost?this.formation?.duelist:multiplayer.room?.hostId))?.name??'Rival',
           hull:Math.round(multiplayer.isHost?this.formation.duel.rival:this.formation.duel.lead)
         }:undefined,
-        allies:this.formation?.allies,
+        arena:this.arena?.hud,
+        allies:this.arena?.contacts??this.formation?.allies,
         bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
         flightGear:this.flight.gearState,

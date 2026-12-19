@@ -1,4 +1,72 @@
-import {Vector3} from 'three';
+import {Box3,Quaternion,Ray,Vector3} from 'three';
+import type {PilotInput} from '../types';
+
+type Section='left'|'right'|'tail'|'hull';
+const boxes:[Section,Box3][]=[
+  ['tail',new Box3(new Vector3(-5.2,1.1,6),new Vector3(5.2,6,9.6))],
+  ['left',new Box3(new Vector3(-13.9,1,-4),new Vector3(-3.2,5.5,1.6))],
+  ['right',new Box3(new Vector3(3.2,1,-4),new Vector3(13.9,5.5,1.6))],
+  ['hull',new Box3(new Vector3(-3.2,-5,-9.5),new Vector3(3.2,4.3,9.5))]
+];
+const trace=new Ray(),inv=new Quaternion(),point=new Vector3();
+
+// Transform a moving projectile segment into aircraft space. The generous
+// centre box absorbs small pose interpolation errors, but wingtips now count.
+export function hitSection(end:Vector3,velocity:Vector3,dt:number,centre:Vector3,motion:Vector3,q:Quaternion):Section|undefined{
+  if(!crossedHull(end,velocity,dt,centre,motion,16))return;
+  inv.copy(q).invert();
+  trace.direction.subVectors(velocity,motion).applyQuaternion(inv);
+  trace.origin.subVectors(end,centre).applyQuaternion(inv).addScaledVector(trace.direction,-dt);
+  const length=trace.direction.length()*dt;
+  trace.direction.normalize();
+  let nearest=length*length,part:Section|undefined;
+  for(const [section,box] of boxes){
+    if(box.containsPoint(trace.origin))return section;
+    if(trace.intersectBox(box,point)){
+      const distance=trace.origin.distanceToSquared(point);
+      if(distance<=nearest){nearest=distance;part=section;}
+    }
+  }
+  return part;
+}
+
+export class SurfaceDamage {
+  left=0;
+  right=0;
+  tail=0;
+
+  strike(part:Section,amount:number){
+    if(part!=='hull')this[part]=Math.min(100,this[part]+amount);
+  }
+
+  get fracture(){
+    // Equal hits must still detach a damaged part. Keep ties deterministic
+    // for the remote pilot, who receives totals rather than individual shots.
+    if(this.tail && this.tail>=Math.max(this.left,this.right))return 2;
+    return this.left>0 && this.left>=this.right ? -1 : this.right ? 1 : 0;
+  }
+
+  get warning(){
+    if(!this.left&&!this.right&&!this.tail)return '';
+    const wing=this.left && this.right?'WINGS':this.left?'L WING':'R WING';
+    return (this.left||this.right?wing+(this.tail?' + ':''):'')+(this.tail?'TAIL':'')+' DAMAGED';
+  }
+
+  controls(input:PilotInput):PilotInput{
+    if(!this.left&&!this.right&&!this.tail)return input;
+    const roll=input.roll*(1-.003*(this.left+this.right))+.0025*(this.right-this.left);
+    return {...input,roll:Math.max(-1,Math.min(1,roll)),pitch:input.pitch*(1-.005*this.tail),yaw:input.yaw*(1-.006*this.tail)};
+  }
+
+  wire(){return [this.left,this.right,this.tail];}
+  sync(data:unknown){
+    if(!Array.isArray(data)||data.length!==3||!data.every(v=>Number.isFinite(v)&&v>=0&&v<=100))return;
+    // Repairs are disabled in duels. A delayed packet must not restore controls.
+    this.left=Math.max(this.left,data[0]);
+    this.right=Math.max(this.right,data[1]);
+    this.tail=Math.max(this.tail,data[2]);
+  }
+}
 
 // One pass through the segment, including the previous frame's endpoint.
 const offset=new Vector3(),relative=new Vector3();
@@ -64,13 +132,15 @@ export class Duel {
   rival=100;
   private damage={lead:0,rival:0};
   private playerDamage={lead:0,rival:0};
+  readonly surfaces={lead:new SurfaceDamage(),rival:new SurfaceDamage()};
   readonly kills={lead:0,rival:0};
   readonly hits={lead:0,rival:0};
 
   // Adjudicate the entire simulation step together, regardless of tracer order.
-  queueShot(target:'lead'|'rival',amount:number,player=false){
+  queueShot(target:'lead'|'rival',amount:number,player=false,part:Section='hull'){
     if(this.over || !Number.isFinite(amount) || amount<=0)return false;
     this.damage[target]+=amount;
+    this.surfaces[target].strike(part,amount);
     if(player){
       this.hits[target==='lead'?'rival':'lead']++;
       this.playerDamage[target]+=amount;

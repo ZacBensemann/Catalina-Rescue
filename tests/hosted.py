@@ -1,8 +1,14 @@
-"""Run the four-player browser scenario against the production listener in isolation."""
+"""Run local browser checks, optionally selecting scenarios by filename stem."""
 from pathlib import Path
 import os, subprocess, sys, urllib.request, urllib.error, json
 from contextlib import closing
 import socket
+from argparse import ArgumentParser
+
+default=['pilotfire','stations','standings','duel','mixedcrew']
+parser=ArgumentParser()
+parser.add_argument('--only',nargs='+',choices=default+['arena','maps','voice'],default=default)
+scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
     sock.bind(('127.0.0.1',0))
@@ -26,11 +32,8 @@ try:
         connection.sendall(b'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://example.org\r\n\r\n')
         assert connection.recv(256).startswith(b'HTTP/1.1 403')
     print('Hosted routing, health and origin checks passed',flush=True)
-    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('pilotfire.py'))],env=env,check=True)
-    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('stations.py'))],env=env,check=True)
-    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('standings.py'))],env=env,check=True)
-    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('duel.py'))],env=env,check=True)
-    subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('mixedcrew.py'))],env=env,check=True)
+    for scenario in scenarios:
+        subprocess.run([sys.executable,'-u',str(Path(__file__).with_name(scenario+'.py'))],env=env,check=True)
 finally:
     server.terminate()
     server.wait(timeout=10)

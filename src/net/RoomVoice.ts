@@ -1,0 +1,276 @@
+import { multiplayer as net } from './MultiplayerClient';
+import type { GameEventMsg } from './MultiplayerProtocol';
+
+type Peer = {
+  pc: RTCPeerConnection;
+  audio: HTMLAudioElement;
+  state: 'connecting' | 'connected' | 'failed';
+  blocked: boolean;
+  speaking: boolean;
+  sampling: boolean;
+  candidates: RTCIceCandidateInit[];
+  chain: Promise<void>;
+};
+
+// Used only by opted-in players when no room ICE configuration is available.
+// Google public STUN discovers routes. Audio goes directly between peers unless
+// the room operator supplies a TURN relay.
+const fallback: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+export class RoomVoice {
+  readonly peers = new Map<string, Peer>();
+  onChange?: () => void;
+  enabled = false;
+  pending = false;
+  openMic = false;
+  talking = false;
+  error = '';
+  private room: string | null = null;
+  private stream?: MediaStream;
+  private generation = 0;
+  private disposed = false;
+  private muted = new Set<string>();
+  private iceServers = fallback;
+  private meter?: number;
+  private unsubscribe: (() => void)[];
+
+  constructor() {
+    this.unsubscribe = [
+      net.on('status', state => { if (state !== 'in_room') this.disable(); }),
+      net.on('room', room => {
+        if (this.room !== room.code) {
+          if (this.room) this.disable();
+          return;
+        }
+        for (const id of this.peers.keys()) {
+          if (!room.players.some(p => p.id === id)) this.remove(id);
+        }
+      }),
+      net.on('gameEvent', event => this.receive(event)),
+    ];
+    window.addEventListener('pagehide', this.disable);
+    window.addEventListener('blur', this.release);
+  }
+
+  get blocked() {
+    for (const p of this.peers.values()) if (p.blocked) return true;
+    return false;
+  }
+
+  async enable() {
+    if (this.disposed || this.pending || this.enabled || !net.inRoom) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+      this.error = 'Voice needs HTTPS or localhost and a browser with microphone support.';
+      this.onChange?.();
+      return;
+    }
+    const generation = ++this.generation;
+    this.room = net.roomCode;
+    this.pending = true;
+    this.error = '';
+    this.onChange?.();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+      const [mic] = stream.getAudioTracks();
+      if (generation !== this.generation || !net.inRoom || net.roomCode !== this.room || !mic) {
+        stream.getTracks().forEach(track => track.stop());
+        if (generation === this.generation) this.disable();
+        return;
+      }
+      mic.enabled = false;
+      this.stream = stream;
+      mic.onended = () => this.stop('Microphone disconnected. Reconnect and enable voice again.');
+      this.pending = false;
+      this.enabled = true;
+      if (!net.sendGameEvent('voicePresence', { enabled: true })) {
+        this.stop('Could not connect voice. Rejoin the room and try again.');
+        return;
+      }
+      this.meter = window.setInterval(() => this.sample(), 350);
+      this.onChange?.();
+    } catch (err) {
+      if (generation === this.generation) this.stop(err instanceof DOMException && err.name === 'NotAllowedError'
+        ? 'Allow microphone access in your browser and try again.'
+        : 'Microphone unavailable. Check your input device and try again.');
+    }
+  }
+
+  private release = () => { if (!this.openMic) this.setTalking(false); };
+
+  setTalking(pressed: boolean) {
+    const active = this.enabled && (this.openMic || pressed);
+    if (active === this.talking) return;
+    this.talking = active;
+    this.stream?.getAudioTracks().forEach(track => { track.enabled = active; });
+    this.onChange?.();
+  }
+
+  setOpenMic(value: boolean) {
+    if (!this.enabled || this.openMic === value) return;
+    this.openMic = value;
+    if (this.talking === value) this.onChange?.();
+    else this.setTalking(false);
+  }
+
+  isMuted(id: string) { return this.muted.has(id); }
+
+  setMuted(id: string, value: boolean) {
+    if (value) this.muted.add(id);
+    else this.muted.delete(id);
+    const peer = this.peers.get(id);
+    if (peer) peer.audio.muted = value;
+    this.onChange?.();
+  }
+
+  resumePlayback() {
+    for (const p of this.peers.values()) if (p.blocked) void this.play(p);
+  }
+
+  private async play(p: Peer) {
+    try { await p.audio.play(); p.blocked = false; }
+    catch { p.blocked = true; }
+    if (p.audio.isConnected) this.onChange?.();
+  }
+
+  private receive({ from: id, kind, data }: GameEventMsg) {
+    if (!this.enabled || !id || !data || this.room !== net.roomCode) return;
+    if (kind === 'voiceConfig' && id === 'relay') {
+      this.iceServers = Array.isArray(data.iceServers) && data.iceServers.length ? data.iceServers : fallback;
+      return;
+    }
+    if (kind !== 'voiceSignal' && kind !== 'voicePresence') return;
+    if (!net.playerId || id === net.playerId || !net.players.some(p => p.id === id)) return;
+    let peer = this.peers.get(id);
+    const initiator = net.playerId < id;
+    if (kind === 'voicePresence') {
+      if (data.enabled !== true) { this.remove(id); return; }
+      if (peer) return;
+      try { peer = this.create(id); }
+      catch { this.error = 'Unable to initialize a voice connection.'; this.onChange?.(); return; }
+      if (!initiator) return;
+    }
+    if (!peer) return;
+    const p = peer;
+    const { pc } = p;
+    // Serialize SDP and trickle ICE. Candidates can arrive while the remote
+    // description is still being applied or before the answer is sent.
+    p.chain = p.chain.then(async () => {
+      if (this.peers.get(id) !== p) return;
+      if (kind === 'voicePresence') {
+        await pc.setLocalDescription(await pc.createOffer());
+        if (this.peers.get(id) === p) net.sendGameEvent('voiceSignal', { description: pc.localDescription }, id);
+      } else if (data.description) {
+        const desc = data.description as RTCSessionDescriptionInit;
+        if (desc.type !== (initiator ? 'answer' : 'offer')) return;
+        await pc.setRemoteDescription(desc);
+        if (!initiator) {
+          await pc.setLocalDescription(await pc.createAnswer());
+          if (this.peers.get(id) === p) net.sendGameEvent('voiceSignal', { description: pc.localDescription }, id);
+        }
+        for (const ice of p.candidates.splice(0)) await pc.addIceCandidate(ice);
+      } else if (data.candidate) {
+        const ice = data.candidate as RTCIceCandidateInit;
+        if (pc.remoteDescription) await pc.addIceCandidate(ice);
+        else if (p.candidates.length < 64) p.candidates.push(ice);
+      }
+    }).catch(() => {
+      if (this.peers.get(id) !== p) return;
+      p.state = 'failed';
+      this.onChange?.();
+    });
+  }
+
+  private create(id: string): Peer {
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
+    const audio = new Audio();
+    audio.dataset.voicePeer = id;
+    audio.muted = this.isMuted(id);
+    audio.hidden = true;
+    document.body.append(audio);
+    const p: Peer = { pc, audio, state: 'connecting', speaking: false, sampling: false,
+      blocked: false, chain: Promise.resolve(), candidates: [] };
+    this.peers.set(id, p);
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate && this.peers.get(id) === p) net.sendGameEvent('voiceSignal', { candidate: candidate.toJSON() }, id);
+    };
+    pc.onconnectionstatechange = () => {
+      p.state = pc.connectionState === 'connected' ? 'connected'
+        : pc.connectionState === 'failed' ? 'failed' : 'connecting';
+      if (p.state !== 'connected') p.speaking = false;
+      this.onChange?.();
+    };
+    pc.ontrack = ({ track }) => {
+      if (track.kind !== 'audio') return;
+      audio.srcObject = new MediaStream([track]);
+      void this.play(p);
+    };
+    const sender = pc.addTrack(this.stream!.getAudioTracks()[0], this.stream!);
+    // Keep 15 outgoing mono streams within a modest upload budget. Older
+    // engines without encoding controls retain their negotiated default.
+    const params = sender.getParameters();
+    if (params.encodings?.length) {
+      params.encodings[0].maxBitrate = 24000;
+      void sender.setParameters(params).catch(() => {});
+    }
+    this.onChange?.();
+    return p;
+  }
+
+  private sample() {
+    for (const p of this.peers.values()) {
+      if (p.sampling || p.state !== 'connected') continue;
+      p.sampling = true;
+      void p.pc.getStats().then(stats => {
+        let speaking = false;
+        stats.forEach(r => {
+          if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.audioLevel > .025) speaking = true;
+        });
+        if (p.speaking !== speaking && p.audio.isConnected) {
+          p.speaking = speaking;
+          this.onChange?.();
+        }
+      }).catch(() => {}).finally(() => { p.sampling = false; });
+    }
+  }
+
+  private remove(id: string) {
+    const p = this.peers.get(id);
+    if (!p) return;
+    this.peers.delete(id);
+    p.pc.onicecandidate = p.pc.ontrack = p.pc.onconnectionstatechange = null;
+    p.pc.close();
+    p.audio.pause();
+    p.audio.srcObject = null;
+    p.audio.remove();
+    if (this.enabled) this.onChange?.();
+  }
+
+  disable = () => this.stop('');
+
+  private stop(message: string) {
+    this.generation++;
+    if (this.enabled && this.room === net.roomCode) net.sendGameEvent('voicePresence', { enabled: false });
+    this.stream?.getTracks().forEach(track => { track.onended = null; track.stop(); });
+    this.stream = undefined;
+    this.enabled = this.pending = this.talking = this.openMic = false;
+    this.error = message;
+    this.room = null;
+    this.iceServers = fallback;
+    clearInterval(this.meter);
+    for (const id of this.peers.keys()) this.remove(id);
+    this.muted.clear();
+    this.onChange?.();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.onChange = undefined;
+    this.disable();
+    this.unsubscribe.forEach(off => off());
+    window.removeEventListener('pagehide', this.disable);
+    window.removeEventListener('blur', this.release);
+  }
+}

@@ -17,13 +17,15 @@
  *   PORT=5174 node server/relay.mjs
  */
 
+import {arenaEvent,tickArena} from './arena.mjs';
+import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 
 const PORT = Number(process.env.PORT) || 5174;
 const HOST = process.env.HOST || '0.0.0.0';
 const PROTOCOL_VERSION = 1;
-const MAX_ROOM_PLAYERS = 8;
+const MAX_ROOM_PLAYERS = 16;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const CLIENT_TIMEOUT_MS = 35_000;
@@ -395,8 +397,27 @@ function leaveCurrentRoom(client, reason = 'host_left') {
     if(room.scoreReturns.size>64)room.scoreReturns.delete(room.scoreReturns.keys().next().value);
     client.scoreTicket=client.scoreId=undefined;
   }
+  leaveVoice(room,client);
   room.players.delete(client.id);
   clearClientSeats(room, client.id);
+
+  // Only the relay-owned arena can outlive the original lead. Promote the
+  // longest-connected ready wing pilot in place, preserving their life,
+  // scoreboard row and anyone already seated on their aircraft.
+  if (room.hostId === client.id && room.arena) {
+    const next = [...room.players.values()].find(p => p.seat === 'wingman' && p.ready);
+    if (next) {
+      room.hostId = next.id;
+      next.seat = 'pilot';
+      room.seats = { pilot: next.id, gunner: null, ops: null };
+      for (const p of room.players.values()) {
+        if (p.aircraftId === next.id && (p.seat === 'gunner' || p.seat === 'ops')) {
+          room.seats[p.seat] = p.id;
+        }
+      }
+      log(`Room ${code} transferred to ${next.id}`);
+    }
+  }
 
   if (room.hostId === client.id || room.players.size === 0) {
     const closedMsg = JSON.stringify({ t: 'closed', reason });
@@ -448,7 +469,9 @@ function handleMessage(client, rawText) {
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
       client.seat = 'pilot';
-      client.scoreTicket=client.scoreId=undefined;
+      // A lead can rejoin as a wingman after an arena host transfer.
+      client.scoreId=client.id;
+      client.scoreTicket=crypto.randomBytes(24).toString('hex');
 
       /** @type {Room} */
       const room = {
@@ -462,7 +485,7 @@ function handleMessage(client, rawText) {
         seats: { pilot: client.id, gunner: null, ops: null },
       };
       rooms.set(code, room);
-      client.sendJson({ t: 'welcome', id: client.id, code, host: true, v: PROTOCOL_VERSION });
+      client.sendJson({ t: 'welcome', id: client.id, code, scoreTicket:client.scoreTicket, host: true, v: PROTOCOL_VERSION });
       broadcastRoomState(room);
       log(`Room ${code} hosted by "${client.name}" (${mode})`);
       return;
@@ -668,6 +691,8 @@ function handleMessage(client, rawText) {
     case 'evt': {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
+      if(voiceEvent(room,client,msg))return;
+      if(arenaEvent(room,client,msg.kind,msg.data))return;
       if (msg.kind === 'stationFrame') {
         const target = room.players.get(msg.to);
         if (target?.aircraftId !== client.id) return;
@@ -797,6 +822,12 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
       client._handleData(head);
     }
   });
+
+  const arenaTimer=setInterval(()=>{
+    for(const room of rooms.values())if(room.arena)tickArena(room);
+  },50);
+  arenaTimer.unref();
+  server.on('close',()=>clearInterval(arenaTimer));
 
   const heartbeatTimer = setInterval(() => {
     const nowMs = Date.now();

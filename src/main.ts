@@ -1,7 +1,10 @@
 import './style.css';
 import { CrewLink } from './ui/CrewLink';
+import { RoomVoice } from './net/RoomVoice';
+import { VoiceChat } from './ui/VoiceChat';
 
 const crew = new CrewLink();
+new VoiceChat(new RoomVoice());
 let started=false;
 function openGame(){
   if(started)return;
