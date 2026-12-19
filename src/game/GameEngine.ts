@@ -123,6 +123,7 @@ export class GameEngine {
     return this.formation && multiplayer.mySeat==='wingman' && this.skyReady && this.skyMode===this.config.sortie
       ? this.leadSky : undefined;
   }
+  fighterPullLimiter=false;
   private flight!: FlightDynamics;
   private world!: PacificWorld;
   private aircraft!: CatalinaAircraft;
@@ -1049,6 +1050,7 @@ export class GameEngine {
     }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
+    this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
     const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
     const physHit = this.flight.step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
@@ -1219,7 +1221,7 @@ export class GameEngine {
       this.tasman.update(this.weatherSystem.night,weather.windX,weather.windZ,this.simTime);
       this.world.update(this.simTime,dt,false,f.position,f.getHeadingRad(),f.telemetry.isOnWater,weather);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
-      if(f.engineRunning) this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce);
+      if(f.engineRunning) this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall);
       else this.sound.stopContinuous();
       this.emitHud(weather);
       return;
@@ -1543,7 +1545,8 @@ export class GameEngine {
       weather.rainIntensity,
       this.flight.telemetry.gForce,
       this.flight.leftEngineDamage,
-      this.flight.rightEngineDamage
+      this.flight.rightEngineDamage,
+      this.flight.preStall
     );
 
     this.emitHud(weather);
@@ -1776,6 +1779,8 @@ export class GameEngine {
         isOnWater: this.flight.telemetry.isOnWater,
         isPlaning: this.flight.telemetry.isPlaning,
         isStalling: this.flight.telemetry.isStalling,
+        stallRatio:this.flight.stallRatio,
+        limitingPitch:this.flight.limitingPitch,
         isInverted: this.flight.telemetry.isInverted,
         invertPitch: this.input.invertPitch,
         weather,

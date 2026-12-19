@@ -352,7 +352,8 @@ export class SoundEngine {
     rainIntensity = 0,
     gForce = 1,
     leftDamage = 0,
-    rightDamage = 0
+    rightDamage = 0,
+    preStall = 0
   ): void {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -389,7 +390,8 @@ export class SoundEngine {
     if (this.buffetGain && this.buffetFilter && this.buffetLfo) {
       const gLoad = Math.abs(gForce);
       const highGBuffet = Math.max(0, (gLoad - 1.65) / 2.6);
-      const stallBuffet = isStalling ? 0.85 : 0;
+      // Follow the airframe's normalized pre-stall shudder on the existing noise channel.
+      const stallBuffet = isStalling ? 0.85 : 0.45 * Math.max(0, Math.min(1, preStall));
       const buffetIntensity = Math.min(1, Math.max(highGBuffet * 0.72, stallBuffet));
       this.buffetGain.gain.setTargetAtTime(buffetIntensity * 0.34, now, 0.06);
       this.buffetFilter.frequency.setTargetAtTime(isStalling ? 76 : 95 + highGBuffet * 45, now, 0.08);

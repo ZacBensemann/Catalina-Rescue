@@ -666,13 +666,23 @@ export class LandPlane {
     this.part(new THREE.PlaneGeometry(width,height),
       new THREE.MeshBasicMaterial({map:this.dash.texture,toneMapped:false}),[0,dashY,dashZ],pit);
     this.buildPanelTrim(width,height,dashY,dashZ);
+    // Cover the flattened fuselage skin up to the seat backs. Reuse the
+    // existing cockpit batches so a different exterior paint never shows here.
+    const floorY=c?.424:.484, floorDepth=c?1.24:1.04;
+    this.box([width,.022,floorDepth],[0,floorY-.011,dashZ-.021+floorDepth/2],this.rubber,pit);
+    for(const side of [-1,1]){
+      const x=side*(width/2-.031);
+      this.box([.036,.084,floorDepth],[x,floorY+.031,dashZ-.021+floorDepth/2],this.trim,pit);
+      this.box([.11,.005,.32],[this.eye.x+side*.118,floorY+.002,dashZ+.273],this.trim,pit);
+    }
     const yokeY=c?.472:.594;
     this.yoke.position.set(this.eye.x,yokeY,dashZ+.23);
     pit.add(this.yoke);
     if(c) {
       // Sliding column. Its forward end stays inside the instrument panel.
       this.rod([0,0,-.28],[0,0,0],.016,this.alloy,this.yoke);
-      this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.063],.022,this.trim,pit);
+      this.rod([this.eye.x,yokeY,dashZ-.022],[this.eye.x,yokeY,dashZ+.063],.022,this.trim,pit);
+      this.rod([this.eye.x,yokeY,dashZ+.055],[this.eye.x,yokeY,dashZ+.066],.025,this.rubber,pit);
       this.rod([-.125,0,0],[.125,0,0],.014,this.alloy,this.yoke);
       for(const side of [-1,1]) this.rod([side*.121,-.025,0],[side*.135,.092,0],.018,this.rubber,this.yoke);
     } else {
@@ -692,12 +702,16 @@ export class LandPlane {
       // Pivot at the floor bearing rather than twisting the grip in place.
       for(const part of this.yoke.children)part.position.y+=.104;
       this.yoke.position.y-=.104;
+      this.box([.126,.012,.124],[this.eye.x,floorY+.005,dashZ+.23],this.trim,pit);
       this.part(new THREE.CylinderGeometry(.032,.055,.032,12),this.rubber,
         [this.eye.x,this.yoke.position.y,dashZ+.23],pit);
     }
     for(const side of [-1,1]){
       const pedal=new THREE.Group();
-      pedal.position.set(this.eye.x+side*.118,c?.425:.485,dashZ+.125);
+      const x=this.eye.x+side*.118, axleY=floorY+.013, axleZ=dashZ+.125;
+      pedal.position.set(x,axleY,axleZ);
+      this.box([.096,.014,.042],[x,floorY+.006,axleZ],this.rubber,pit);
+      this.rod([x-.045,axleY,axleZ],[x+.045,axleY,axleZ],.009,this.alloy,pit);
       pit.add(pedal);
       this.pedals.push(pedal);
       this.box([.078,.057,.011],[0,.041,0],this.trim,pedal);

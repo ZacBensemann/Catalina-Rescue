@@ -216,6 +216,8 @@ export interface HudSnapshot {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   inspection?:boolean;
+  stallRatio?:number;
+  limitingPitch?:boolean;
   fixedGuns?:boolean;
   breakwater?:import('./game/Breakwater').Breakwater['state'] & {
     order:string;

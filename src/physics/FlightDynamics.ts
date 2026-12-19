@@ -91,6 +91,10 @@ export class FlightDynamics {
   public hullFlood = 0;
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
+  public pitchLimiter = false;
+  public limitingPitch = false;
+  public preStall = 0;
+  public stallRatio = 0;
   public engineHeat = 0;
   public telemetry: FlightTelemetry;
 
@@ -181,6 +185,8 @@ export class FlightDynamics {
     this.hullFlood = 0;
     this.flaps = 0;
     this.trimPitch = 0;
+    this.limitingPitch = false;
+    this.preStall = this.stallRatio = 0;
     this.engineHeat = 0;
     this.elevatorDeflection = 0;
     this.aileronDeflection = 0;
@@ -432,7 +438,6 @@ export class FlightDynamics {
     const cmdElevator = clamp(input.pitch, -1, 1) * lerp(1, 0.22, rotation);
     const cmdAileron = clamp(input.roll, -1, 1);
     const cmdRudder = clamp(input.yaw, -1, 1);
-    this.elevatorDeflection = lerp(this.elevatorDeflection, cmdElevator, Math.min(1, dt * 11.5));
     this.aileronDeflection = lerp(this.aileronDeflection, cmdAileron, Math.min(1, dt * 12.5));
     this.rudderDeflection = lerp(this.rudderDeflection, cmdRudder, Math.min(1, dt * 10.5));
 
@@ -527,6 +532,22 @@ export class FlightDynamics {
     this.wasInWater = hullInWater;
 
     // 7. Aerodynamic Rotational Dynamics (IL-2 Sturmovik WWII Control Feel)
+    const airborne = !hullInWater && !isOnWater && !this.grounded;
+    const previousRatio = this.stallRatio;
+    this.stallRatio = airborne ? liftEval.stallRatio : 0;
+    this.preStall = airspeed > 8 ? smoothstep(.82, 1, this.stallRatio) : 0;
+
+    // Allow for elevator travel and pitch inertia as the wing approaches
+    // buffet. Only cap back pressure, leaving recovery and roll fully manual.
+    let elevator = cmdElevator;
+    if (this.pitchLimiter && this.retractable && airborne && airspeed > 8 && alpha > 0 && cmdElevator > 0) {
+      const rise = previousRatio > 0 ? clamp((this.stallRatio - previousRatio) / dt, 0, 3) : 0;
+      const predicted = this.stallRatio + .16 * rise;
+      elevator = Math.min(cmdElevator, 1 - smoothstep(.60, .96, predicted));
+    }
+    this.limitingPitch = elevator < cmdElevator;
+    this.elevatorDeflection = lerp(this.elevatorDeflection, elevator, Math.min(1, dt * 11.5));
+
     const qNorm = clamp(qDyn / 1450, 0, 2.5);
     const airFactor = Math.sqrt(Math.max(0.02, qNorm));
 
@@ -628,7 +649,6 @@ export class FlightDynamics {
     }
 
     // 8. Pre-Stall Buffet, Asymmetric Wing-Drop & IL-2 Spin Recovery
-    const airborne = !hullInWater && !isOnWater && !this.grounded;
     const isStalling = airborne && liftEval.isStalled && airspeed > 6;
 
     // Stall margin: 1 = plenty of margin, 0 = stalled

@@ -6,7 +6,7 @@ COPY vite.config.ts tsconfig.json index.html ./
 COPY src ./src
 COPY public ./public
 COPY concepts/1_mayday_pacific_concept.jpg ./concepts/
-RUN npm run build
+RUN VITE_PUBLIC_BUILD=true npm run build
 
 FROM node:24-alpine
 WORKDIR /app

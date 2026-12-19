@@ -6,6 +6,7 @@ import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
 import './gunsight.css';
+import './stall-cue.css';
 import {viewport} from './Viewport';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
@@ -134,6 +135,7 @@ export class HudUI {
       <!-- Projected enemy brackets & lead pips -->
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
+      <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
       <section id="arena-panel" hidden>
         <div id="arena-team-score" hidden aria-label="Team kills">
           <span data-team="red"></span> · <span data-team="blue"></span>
@@ -268,7 +270,6 @@ export class HudUI {
 
         <div class="flight-pills">
           <span id="hud-water-badge" class="status-pill pill-water hidden">WATER PLANING</span>
-          <span id="hud-stall-badge" class="status-pill pill-stall hidden">STALL WARNING</span>
           <span id="hud-inv-badge" class="status-pill pill-inv hidden">INVERTED</span>
         </div>
       </div>
@@ -280,7 +281,6 @@ export class HudUI {
         <span class="fpv-crew-item"><i class="crew-dot"></i>GUNNER: <b id="fpv-gunner-val">MOUSE</b></span>
         <span class="fpv-crew-sep">|</span>
         <span class="fpv-crew-item"><i class="crew-dot"></i>OPS: <b id="fpv-ops-val">AI</b></span>
-        <span id="fpv-stall-tag" class="fpv-stall-tag hidden">STALL</span>
       </div>
 
       <!-- Bottom-Right: Crew Status Card Docked Beside High-Craft Circular Marine Radar -->
@@ -554,16 +554,14 @@ export class HudUI {
       const guide=q('#run-guide');
       const target=operation.target;
       let cue=operation.order;
-      if(snap.isStalling)cue='STALL  /  RELEASE BACK PRESSURE';
-      else if(target){
+      if(target){
         const course=String(Math.round(target.bearing)%360).padStart(3,'0');
         const distance=target.distance<1000 ? Math.round(target.distance/5)*5+' m' : (target.distance/1000).toFixed(1)+' km';
         cue+='  /  '+course+'° · '+distance;
       }
       if(guide.textContent!==cue)guide.textContent=cue;
     }else if (snap.sortie && !snap.arena) {
-      q('#run-guide').textContent = snap.isStalling ? 'STALL  /  RELEASE BACK PRESSURE'
-        : snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
+      q('#run-guide').textContent = snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
     }
@@ -584,7 +582,6 @@ export class HudUI {
       const cue=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
         : a.traffic || (a.repair?a.repair
-        : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
         : a.fire?.mask ? fireGuide(a.fire)
         : a.engineWarning ? a.engineWarning+(snap.altitudeMeters<80?'  /  WATER REPAIR':
           a.engineWarning==='BOTH ENGINES OUT'?'  /  GLIDE TO WATER':
@@ -626,12 +623,12 @@ export class HudUI {
     }
     if (snap.airfield) {
       pill = snap.airfield.model + ' / ' + snap.airfield.clock;
-      q('#run-guide').textContent = snap.isStalling ? 'STALL / RELEASE BACK PRESSURE' : snap.airfield.hint;
+      q('#run-guide').textContent = snap.airfield.hint;
     }
     if (snap.sortie === 'circuit') {
       const gate = snap.gate;
       pill = courses[snap.pacificMap??'lagoon'].name.toUpperCase()+'  /  ' + snap.missionTime.toFixed(1) + ' s';
-      if (gate && !snap.isStalling) {
+      if (gate) {
         const angle = (gate.bearing - snap.headingDeg + 540) % 360 - 180;
         const turn = Math.abs(angle)<6 ? 'AHEAD' : (angle<0?'LEFT ':'RIGHT ') + Math.round(Math.abs(angle)) + ' deg';
         const height = Math.abs(gate.height)<12 ? '' : (gate.height>0?'  /  CLIMB':'  /  DESCEND');
@@ -714,7 +711,7 @@ export class HudUI {
       snap.engineHeat > 0.8 ? 'red' : snap.engineHeat > 0.55 ? 'amber' : 'green'
     );
 
-    // The guide can be occupied by a stall, traffic or engine warning. Keep
+    // The guide can be occupied by traffic or engine warnings. Keep
     // the water level visible in the existing status slot until repaired.
     const waterBadge=q('#hud-water-badge');
     const flood=snap.arena?.flood??0;
@@ -725,7 +722,21 @@ export class HudUI {
     waterBadge.classList.toggle('pill-water', !leaking);
     waterBadge.classList.toggle('pill-inv', leaking && flood<75);
     waterBadge.classList.toggle('pill-stall', leaking && flood>=75);
-    q('#hud-stall-badge').classList.toggle('hidden', !snap.isStalling);
+    // One cue across all cameras. Match the buffet onset, with a small
+    // release margin so hovering near the threshold doesn't flash the cue.
+    const stall=q('#stall-cue');
+    const previous=stall.dataset.level;
+    const threshold=previous==='critical' || previous==='caution' ? .76 : .82;
+    const level=snap.missionState!=='playing' || snap.hullRatio<=0 || snap.arena?.seconds ||
+      snap.arena?.winner || snap.isOnWater || snap.airfield?.grounded ? undefined
+      : snap.isStalling ? 'critical' : (snap.stallRatio??0)>=threshold ? 'caution'
+      : snap.limitingPitch ? 'limit' : undefined;
+    if(level!==previous){
+      stall.hidden=!level;
+      if(level)stall.dataset.level=level;
+      else delete stall.dataset.level;
+      stall.textContent=level==='critical'?'STALL · EASE STICK':level==='caution'?'EASE STICK':level?'PITCH LIMIT':'';
+    }
     q('#hud-inv-badge').classList.toggle('hidden', !snap.isInverted);
 
     // Crew Status (both Chase card & FPV single-line strip)
@@ -741,7 +752,6 @@ export class HudUI {
     q('#fpv-pilot-val').textContent = pilotLbl;
     q('#fpv-gunner-val').textContent = gunnerLbl;
     q('#fpv-ops-val').textContent = opsLbl;
-    q('#fpv-stall-tag').classList.toggle('hidden', !snap.isStalling);
 
     // Ops Progress Banner
     const opsBanner = q('#hud-ops-banner');

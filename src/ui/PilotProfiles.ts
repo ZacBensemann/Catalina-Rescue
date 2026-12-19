@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import {activeProfile, createProfile, listProfiles, profilesSessionOnly, renameProfile, selectProfile} from '../game/Profiles';
 import {serializeProfile, restoreProfile} from '../game/ProfileBackup';
 import {logSessionOnly} from '../game/PilotLog';
@@ -106,7 +107,7 @@ export function mountProfiles(host:HTMLElement, refresh:()=>void, locked:boolean
     return;
   }
 
-  if(document.querySelector('meta[name="local-pilot-accounts"]')){
+  if(import.meta.env.VITE_PUBLIC_BUILD!=='true' && document.querySelector('meta[name="local-pilot-accounts"]')){
     void import('./PilotAccount').then(({mountAccount})=>{
       if(host.isConnected && !isLocked())mountAccount(host,refresh,isLocked);
     });

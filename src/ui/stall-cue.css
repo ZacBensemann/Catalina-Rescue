@@ -1,0 +1,30 @@
+/* Independent of the crew strip and guide, both hidden in some camera layouts. */
+#stall-cue {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 26%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 6px 13px;
+  font: 800 clamp(13px, 1.8vh, 17px)/1.2 system-ui, sans-serif;
+  letter-spacing: .08em;
+  color: #ffd181;
+  background: #161b20f2;
+  border: 1px solid currentColor;
+  border-inline-width: 4px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #020a17a6;
+}
+#stall-cue[data-level="critical"] {
+  background: #a02414;
+  color: #fff7df;
+}
+#stall-cue[data-level="limit"] {
+  color: #b4efff;
+  border-inline-width: 1px;
+}
+@media (max-height: 480px) {
+  #stall-cue { top: max(74px, 26%); padding: 4px 8px; letter-spacing: .05em; }
+}

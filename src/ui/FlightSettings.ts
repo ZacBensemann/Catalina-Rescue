@@ -43,6 +43,7 @@ export class FlightSettings {
   public conditions?: Conditions;
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
+  public fighterPullLimiter = false;
   public applied=false;
   public liveView?:CameraMode;
   public appliedView?:StartView;
@@ -65,6 +66,7 @@ export class FlightSettings {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
       if(modes.includes(saved.controls))this.controls=saved.controls;
+      this.fighterPullLimiter = saved.fighterPullLimiter === true;
       if(views.includes(saved.view))this.view=saved.view;
       assistance.gunner=readAssistance(saved.assistance?.gunner);
       assistance.ops=readAssistance(saved.assistance?.ops);
@@ -117,6 +119,11 @@ export class FlightSettings {
             </label>
           </div>
           <p id="fs-pad" role="status"></p>
+          <label class="fs-toggle">
+            <input type="checkbox" name="fighterPullLimiter" aria-describedby="fs-pull-hint">
+            Fighter pull limiter
+          </label>
+          <p id="fs-pull-hint">Softens hard pulls in fighters to reduce the risk of stalling in tight turns. You can still stall at low speed.</p>
         </fieldset>
         <fieldset id="fs-crew">
           <legend>My aircraft · crew assistance</legend>
@@ -225,6 +232,7 @@ export class FlightSettings {
       this.appliedView=this.view='chase';
       this.liveView=undefined;
       this.controls='auto';
+      this.fighterPullLimiter = false;
       assistance.gunner=assistance.ops='mission';
       this.graphics = defaultGraphics();
       this.scale = 100;
@@ -262,6 +270,7 @@ export class FlightSettings {
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
+      this.fighterPullLimiter = values.has('fighterPullLimiter');
       const camera=values.get('view');
       // Crew stations are temporary and cannot become another aircraft's launch view.
       this.appliedView=camera==='keep' ? undefined : camera as StartView;
@@ -271,8 +280,8 @@ export class FlightSettings {
       }
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
-      const { conditions, scale, side, graphics, controls, view } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance })); } catch { /* Session only. */ }
+      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -297,6 +306,7 @@ export class FlightSettings {
     if(!keep.hidden)keep.textContent=this.liveView==='blister_gunner'?'Keep blister view':'Keep winch view';
     const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
     const form = this.panel.querySelector('form')!;
+    form.querySelector<HTMLInputElement>('[name=fighterPullLimiter]')!.checked = this.fighterPullLimiter;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);
       if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = String(value);

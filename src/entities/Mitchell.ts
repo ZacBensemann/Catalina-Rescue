@@ -193,7 +193,8 @@ export class Mitchell {
 
   private buildCabin(texture:T.Texture){
     const fixed=new Parts(), handles=new Parts(), shafts=new Parts(), cabin=this.cockpitGroup;
-    this.columns.position.set(0,.543,-3.756);
+    const floorY=.5435, columnZ=-3.756, pedalZ=-4.025;
+    this.columns.position.set(0,floorY+.029,columnZ);
     // Keep the interior on existing world lights, with a little warm fill
     // inside the closed cabin. Static metalwork shares one vertex-colour draw.
     const trim=new T.MeshStandardMaterial({vertexColors:true,metalness:.26,roughness:.62,emissive:0x120f09});
@@ -213,7 +214,7 @@ export class Mitchell {
     fixed.box([0,1.574,-3.735],[1.37,.049,.054],zinc);
     // Recess the switch bank so its tips stay above the windscreen header.
     fixed.box([0,1.571,-3.515],[.201,.032,.226],black);
-    fixed.box([0,.516,-3.56],[1.79,.055,1.21],moss);
+    fixed.box([0,floorY-.0275,-3.59],[1.79,.055,1.27],moss);
     for(let i=-8;i<=8;i++){
       const x=i*.075;
       fixed.rod([x,1.564,-3.703],[x,1.564,-3.696],.006,alloy,6);
@@ -244,10 +245,12 @@ export class Mitchell {
       }
       // Both pilot stations share each rudder linkage, with opposed travel.
       const linkage=new T.Group(), tread=new Parts();
-      linkage.position.set(0,.547,-4.025);
+      linkage.position.set(0,floorY+.018,pedalZ);
       for(const seat of [-1,1]){
         const x=seat*.386+s*.105;
-        fixed.rod([x-.048,.553,-4.025],[x+.048,.553,-4.025],.014,steel);
+        fixed.box([x,floorY+.002,pedalZ+.137],[.116,.006,.342],black);
+        fixed.box([x,floorY+.009,pedalZ],[.111,.017,.053],zinc);
+        fixed.rod([x-.048,linkage.position.y,pedalZ],[x+.048,linkage.position.y,pedalZ],.014,steel);
         tread.rod([x,0,0],[x,.057,-.015],.013,alloy);
         tread.box([x,.058,-.012],[.093,.071,.014],steel);
         tread.box([x,.058,-.003],[.082,.062,.007],black);
@@ -259,12 +262,22 @@ export class Mitchell {
       // The linked columns pivot at the floor and the wheels turn on the hubs.
       const wheel=new T.Group(), rim=new Parts();
       const x=.386*s;
-      wheel.position.set(x,.216,.059);
+      // Bolt the pivot bearing to the deck, with space for both heel rails.
+      fixed.box([x,floorY+.007,columnZ],[.094,.016,.132],steel);
+      fixed.rod([x-.044,this.columns.position.y,columnZ],[x+.044,this.columns.position.y,columnZ],.026,black,12);
+      for(const t of [-1,1]){
+        fixed.rod([x+t*.044,this.columns.position.y,columnZ],[x+t*.048,this.columns.position.y,columnZ],.015,alloy,8);
+        for(const z of [columnZ-.048,columnZ+.048])
+          fixed.rod([x+t*.031,floorY+.014,z],[x+t*.031,floorY+.019,z],.007,alloy,6);
+      }
+      // Keep the wheel centre at its original height below the gauges.
+      const hubY=.759-this.columns.position.y;
+      wheel.position.set(x,hubY,.059);
       wheel.scale.setScalar(.82);
-      shafts.rod([x,0,0],[x,.216,.013],.031,black,12);
-      shafts.rod([x,.14,.008],[x,.168,.01],.034,steel,12);
-      shafts.rod([x,.216,0],[x,.216,.055],.039,steel,12);
-      shafts.box([x,.255,.017],[.008,.004,.02],cream);
+      shafts.rod([x,0,0],[x,hubY,.013],.031,black,12);
+      shafts.rod([x,hubY-.076,.008],[x,hubY-.048,.01],.034,steel,12);
+      shafts.rod([x,hubY,0],[x,hubY,.055],.039,steel,12);
+      shafts.box([x,hubY+.039,.017],[.008,.004,.02],cream);
       rim.rod([0,0,-.04],[0,0,.025],.056,black,16);
       rim.rod([0,0,.025],[0,0,.028],.034,alloy,16);
       rim.rod([0,0,.028],[0,0,.032],.018,steel,6);

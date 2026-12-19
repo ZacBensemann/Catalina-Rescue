@@ -47,6 +47,9 @@ body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
 #flight-settings output { float: right; font-variant-numeric: tabular-nums; color: #ffce80; }
 #flight-settings input, #flight-settings select { display: block; width: 100%; margin-top: 6px; accent-color: #ffb443; cursor: pointer; }
 #flight-settings input { min-height: 21px; }
+#flight-settings .fs-toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; margin-top: 6px; cursor: pointer; }
+#flight-settings .fs-toggle input { width: 21px; margin: 0; }
+#flight-settings #fs-pull-hint { margin: 0; }
 #flight-settings select { font: inherit; border-radius: 5px; background: #112f40; border: 1px solid #4e7183; color: white; padding: 7px; }
 #flight-settings p { margin-bottom: 18px; font-size: 12px; color: #acc5d3; font-weight: 400; }
 #flight-settings button[type=submit] { color: #081d2a; background: #ffb443; border-color: #ffb443; }
