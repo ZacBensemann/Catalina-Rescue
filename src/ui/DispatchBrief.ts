@@ -1,3 +1,4 @@
+import {briefingKeys} from './ControlHints.ts';
 import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
@@ -38,21 +39,26 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       if (naval === 'breakwater') return ['03  /  Operation Breakwater',
         'Sink a gunboat in 45 seconds to start the strike, or scout two patrols. Destroy radar for 350 points and shorter enemy gun range. Follow the gold ring home.',
         'Launch Breakwater'];
-      const practice = naval === '3' ? ' Three gunboats on patrol. Press Z or tap Bomb to attack.' : '';
+      const key=briefingKeys();
+      const practice = naval === '3'
+        ? (touch ? ' Three gunboats on patrol. Tap Bomb to attack.'
+          : ` Three gunboats on patrol. Press ${key('dropBomb')} or tap Bomb to attack.`) : '';
       return ['03  /  Open Pacific',
         (touch ? 'Start at 320 m. Drag the right stick to turn or climb. Hold Fire for a burst.'
-          : 'Start at 320 m. A / D to roll, S to loop, Q / E for rudder. Fire with the mouse, Space, Xbox X or touch Fire.') + practice,
+          : `Start at 320 m. ${key('rollLeft')} / ${key('rollRight')} to roll, ${key('pitchUp')} to loop, ${key('yawLeft')} / ${key('yawRight')} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
         'Start free flight'];
     }
     case 'circuit':
       return ['04  /  Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
-    case 'tasman':
+    case 'tasman': {
+      const key=briefingKeys();
       return ['05  /  Tasman Bay',
         touch ? 'Fly from Motueka to Abel Tasman or Māpua. Start airborne to practise the approach or choose the runway for takeoff.'
-          : 'Fly from Motueka to Abel Tasman or Māpua. K engine · P parking brake · X wheel brakes · Shift power · S rotate · T destination · O settings.',
+          : `Fly from Motueka to Abel Tasman or Māpua. ${key('engine')} engine · ${key('parking')} parking brake · ${key('groundBrake')} wheel brakes · ${key('throttleUp')} power · ${key('pitchUp')} rotate · ${key('destination')} destination.`,
         'Fly NZMK'];
+    }
     default:
       return ['01  /  Orange Smoke',
         'Follow the smoke to the downed pilot. Hold below 48 m at 75 kt or less for the winch, then return to the tender.',

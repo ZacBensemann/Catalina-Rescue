@@ -1,3 +1,4 @@
+import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
 import {dispatchBrief} from './DispatchBrief';
@@ -47,6 +48,10 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
+    window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
+      const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
+      if(current?.dataset.sortie==='free'||current?.dataset.sortie==='tasman')current.click();
+    });
     document.addEventListener('apply-map-vote',event=>{
       const id=(event as CustomEvent).detail;
       if(!net.isHost || !this.isVisible() || this.container.classList.contains('custom')

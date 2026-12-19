@@ -41,3 +41,44 @@ test('Unexpected stored key labels are displayed as text', () => {
   assert.match(keyboardHints(), /<kbd>&lt;img&gt;&amp;<\/kbd> Camera/);
   assert.doesNotMatch(keyboardHints(), /<img>/);
 });
+
+test('Displaced controls use only available secondary keys', () => {
+  const bindings = resetControlBindings();
+  Object.assign(bindings.keys, {camera: 'KeyW', assist: 'KeyA', fire: 'ShiftLeft', mute: 'ControlLeft'});
+  saveControlBindings(bindings);
+  assert.match(keyboardHints(), /<kbd>Up<\/kbd> <kbd>S<\/kbd> Pitch/);
+  assert.match(keyboardHints(), /<kbd>Left<\/kbd> <kbd>D<\/kbd> Bank/);
+  assert.match(keyboardHints(), /<kbd>=<\/kbd> <kbd>-<\/kbd> Power/);
+  Object.assign(bindings.keys, {gear: 'ArrowUp', repair: 'Equal', interact: 'Minus'});
+  saveControlBindings(bindings);
+  assert.match(keyboardHints(), /<kbd>Unbound<\/kbd> <kbd>S<\/kbd> Pitch/);
+  assert.match(keyboardHints(), /<kbd>R-Shift<\/kbd> <kbd>R-Ctrl<\/kbd> Power/);
+});
+
+test('Modifier labels distinguish left and right when custom actions split them', () => {
+  const bindings = resetControlBindings();
+  Object.assign(bindings.keys, {camera: 'ShiftLeft', assist: 'ControlRight'});
+  saveControlBindings(bindings);
+  assert.match(keyboardHints(), /<kbd>L-Shift<\/kbd> Camera/);
+  assert.match(keyboardHints(), /<kbd>R-Ctrl<\/kbd> Assist/);
+  assert.match(keyboardHints(), /<kbd>L-Ctrl<\/kbd> Power/);
+});
+
+test('Stored key names matching inherited properties remain literal labels', () => {
+  const bindings = resetControlBindings();
+  for (const code of ['constructor', '__proto__', 'toString']) {
+    bindings.keys.camera = code;
+    saveControlBindings(bindings);
+    assert.ok(keyboardHints().includes(`<kbd>${code}</kbd> Camera`));
+  }
+});
+test('Briefings match remapped inputs and avoid keyboard prompts on touch',async()=>{
+  const { dispatchBrief } = await import('../src/ui/DispatchBrief.ts');
+  const bindings=resetControlBindings();
+  bindings.keys.dropBomb='KeyJ';
+  bindings.keys.engine='KeyI';
+  saveControlBindings(bindings);
+  assert.match(dispatchBrief('free','coop','3')[1], /Press J or tap Bomb/);
+  assert.match(dispatchBrief('tasman')[1], /I engine/);
+  assert.doesNotMatch(dispatchBrief('free','coop','3','off','0','0',true)[1], /Press |Space/);
+});

@@ -268,7 +268,7 @@ export function formatKeyCode(code: string): string {
     PageUp: 'PgUp',
     PageDown: 'PgDn',
   };
-  return map[code] ?? code;
+  return Object.hasOwn(map, code) ? map[code] : code;
 }
 
 export function deviceKeyForGamepad(gp: Pick<Gamepad, 'id'>): string {
