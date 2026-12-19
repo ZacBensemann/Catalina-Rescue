@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `a99ab7b` · P-51 Mustang and formation gear · Fly v22
+
+- Added the P-51 Mustang in Pacific Free Flight, Co-op and Tasman. Strong roll response in fast dives, six guns, scoop collisions and a bubble canopy. Formation pilots exchange gear travel via an optional pose field. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Files in src include entities/LandPlane.ts, game/{Formation,GameEngine}.ts, net/{MultiplayerClient,MultiplayerProtocol}.ts, physics/{AirframeContacts,FlightDynamics}.ts, types.ts and world/SceneryContacts.ts. Tests changed in tests/{benchmark,corsair,hosted}.py and tests/{land,room}.mjs.
+- npm test passed 210 tests. npm run build passed with a large chunk warning. Local Edge mustang, zero, corsair and pilotfire passed. Reviewed cockpit, gear, runway and chase images. Darkened the canopy frame, animated tail wheels and repeated the three affected fighter scenarios.
+- Edge ANGLE Radeon D3D11, High storm dogfight with six enemies and three escorts, 30.01 s at 1080p. 1,798 frames averaged 59.91 FPS, median 16.7 ms, p95 16.8 ms and p99 17.1 ms. Adaptive resolution rendered 595 frames at 1680×945 and 1,203 at 1920×1080.
+- No rooms before rollout. Fly v22 image deployment-01MA6NKS8H7XF5XDBC5K3V2VH0 on one Singapore Machine 7845740ad01628 passed health checks. Two live browsers verified launch, six gun ports, cockpit, gear travel in both directions across the network and wingman bomb release. Trial uptime restriction remains.
+
 ### Codex · `59633e3` · A6M Zero · Fly v21
 
 - Added the Zero in Pacific Free Flight, Co-op and Tasman with low-speed agility, heavier controls in dives, four gun ports and retractable gear. Centralized fighter choices, firing positions and lobby handling tips. See [Game Feel](GAME_DESIGN.md#game-feel).

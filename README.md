@@ -8,6 +8,10 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Fly the P-51 Mustang
+
+Choose P-51 Mustang in Pacific Free Flight or Co-op Dogfight. The Mustang rolls well at speed. Make a fast pass, climb and turn back for another run. In a slow turning fight the Zero has the advantage. For a runway start, select Tasman and Motueka. Press G after takeoff to retract the gear. Formation pilots can now see each other lower the wheels.
+
 ### Fly the A6M Zero
 
 Select A6M Zero in Pacific Free Flight or Co-op Dogfight. Try a slow climbing turn, then dive and compare how quickly you can reverse your bank. The Zero rolls more slowly in a fast dive. Its two cowl guns and two wing guns converge at 250 metres. For ground practice, choose Tasman and a Motueka runway or cold start.

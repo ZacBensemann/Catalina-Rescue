@@ -106,7 +106,9 @@
 - [x] ~~Let pilots send microphone audio only to current teammates, with a visible audience and automatic shutoff on team loss.~~ *(Completed 2026-12-19 by Codex — `2e2b027`)*
 - [x] ~~Fly an F4U Corsair with a distinct airframe, handling, guns and retractable gear in Pacific Free Flight, Co-op and Tasman.~~ *(Completed 2026-12-19 by Codex — `817e81b`)*
 - [x] ~~Add the A6M Zero with lighter handling and verify replicated combat and ground starts.~~ *(Completed 2026-12-19 by Codex — `59633e3`)*
-- [ ] Add the P-51 Mustang as a high-speed escort and compare its handling against the Zero and Corsair.
+- [x] ~~Add the P-51 Mustang as a high-speed escort and compare its handling against the Zero and Corsair.~~ *(Completed 2026-12-19 by Codex — `a99ab7b`)*
+- [x] ~~Replicate retractable fighter gear between formation pilots, including mid-travel positions.~~ *(Completed 2026-12-19 by Codex — `a99ab7b`)*
+- [ ] Add the B-25 Mitchell with twin engines and crew stations. Verify each station from a second browser.
 - [x] ~~Show launch loadouts beside callsigns and roles and allow independent wingman presets in cooperative Catalina flights.~~ *(Completed 2026-12-19 by Codex — `94e85f1`)*
 - [ ] Verify 16-person loadout rosters on physical phones and distinguish each Catalina variant on remote exterior models.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*

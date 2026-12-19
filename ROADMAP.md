@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `a99ab7b` · Rank 4 adds the P-51 Mustang and replicated landing gear in formation flights. Five of the first six combat aircraft are playable. Next is the B-25 Mitchell.
+
 - 19 December 2026 · `59633e3` · Rank 4 adds the A6M Zero and fighter handling tips in the lobby. Four of the first six combat aircraft are playable. Next are the P-51 Mustang and B-25 Mitchell.
 
 - 19 December 2026 · `817e81b` · Rank 4 adds the F4U Corsair. High storm dogfight at 1080p averaged 59.91 FPS with adaptive resolution on Radeon hardware. Next aircraft is the A6M Zero.
