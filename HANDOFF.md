@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v37 · `b8a7eac` · New landing screen and Catalina paint preview. Run `python -u tests/hosted.py --only menu_landing menu_gamepad livery livery_touch maps`. Include subsequent binding fixes `0e6399e` in the next release. The weekly reserve is 50%. Use the active scheduler for recovery and continue immediately between batches.
+
 > Fly v36 · `26d80c8` · Survivable wingtip grazes and bot evasion. Test with `python -u tests/hosted.py --only wingtip_smoke contact_smoke`.
 
 > Fly v35 · `1438bcb` · Local pilot careers, unlockable solo paint, solo Free Flight completion and clearer instruments. Run `python -u tests/hosted.py --only finish_flight livery pilot_log team_results`. Check the smallest Mitchell gauges, aircraft preview and squadron markings next. Follow the active weekly budget in the development schedule.

@@ -52,6 +52,11 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Redesign the landing screen with squadron artwork and a clear launch action.~~ *(Completed 2026-12-20 by Codex — `b8a7eac`)*
+- [x] ~~Show an aircraft silhouette, map contours and plotted circuit routes in the menu.~~ *(Completed 2026-12-20 by Codex — `b8a7eac`)*
+- [x] ~~Preview locked and available solo paint without changing equipped colours.~~ *(Completed 2026-12-20 by Codex — `b8a7eac`)*
+- [x] ~~Keep landing hints and flight instructions in sync with remapped keys.~~ *(Completed 2026-12-20 by Codex — `0e6399e`)*
+- [ ] Preview paint on the selected aircraft in addition to the Catalina. Verify host voice controls with system text scaling on a physical phone.
 - [x] ~~Allow survivable low-speed wingtip brushes and earlier enemy avoidance.~~ *(Completed 2026-12-20 by Codex — `26d80c8`)*
 
 - [x] ~~Offer timed team battles with sudden-death overtime and synchronized rematch clocks.~~ *(Completed 2026-12-20 by Codex — `5c4d1c6`)*

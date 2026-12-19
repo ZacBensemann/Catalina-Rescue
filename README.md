@@ -8,6 +8,16 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Your first flight
+
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres. For a marked route, try **Circuit**. The gold line on the chart traces the course.
+
+On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
+
+Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or click the arrows to browse every paint scheme, including locked ones. Your saved paint stays marked **Selected** until you choose an unlocked swatch for your next solo flight.
+
+Open **Controls & Keybinds** to remap inputs. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
+
 ### Crash and recovery
 
 In Pacific or Tasman Free Flight, dive into the sea or ground to try the impact camera. The aircraft breaks into sections, with spray over water or dust over land. You get about three seconds to see the wreck before the result. Retry starts with a fresh aircraft. A controlled Catalina water landing still lets you float and repair in arena combat.

@@ -16,6 +16,17 @@
 
 ## 2026-12-20
 
+### Codex · Fly v37 · `b8a7eac` · Flight dispatch and paint preview
+
+- See [Game Feel](GAME_DESIGN.md#game-feel) and [roadmap](ROADMAP.md). Reused the Catalina illustration with new squadron insignia, mission navigation, charts, aircraft profiles, action layout and cockpit controls guide. Added a Catalina paint preview with separate browsing and selection.
+- Changed package.json, src/ui/{LobbyUI,DispatchBrief,DispatchMap,DispatchPlate,PaintPreview,PilotLogUI,ControlHints,SortieIcons,SortieKeys,SquadronMark}.ts, src/ui/{dispatch,dispatch-tools,pilot-log}.css, tests/{hosted,livery,menu_gamepad,menu_landing}.py and tests/{control-hints,dispatch-brief,dispatch-map,menu-art,sortie-keys}.mjs. Updated README, ROADMAP, HANDOFF and both checklists.
+- All 360 tests and production build passed with a large bundle warning. Edge verified five modes and four dialogs at 1920×1080, 1366×768, 1024×640, 412×846, 915×360 and 320×568. Both small phone layouts showed the Rescue launch action before scrolling. Secondary actions can require scrolling. Verified remotes, controller changes, map selection, all four circuit starts and locked paint browsing on desktop and emulated touch.
+- Fly image `deployment-01MA7Y89SNX81NDER68WWQHNQX` deployed with no active rooms. The Singapore Machine passed health checks. Live Edge confirmed the header, five mode icons, paint preview, Mustang launch and saved completion. Two browsers including a phone guest with synthetic voice and 14 bots passed voting, team results and rematch. Zero rooms afterwards.
+
+### Codex · `0e6399e` · Remapped flight hints
+
+- Updated src/input/ControlBindings.ts, src/ui/{ControlHints,DispatchBrief,LobbyUI}.ts, src/ui/dispatch-tools.css and tests/{control-hints.mjs,hosted.py,livery_touch.py}. The [menu](GAME_DESIGN.md#game-feel) follows remaps and keeps space for voice during dialog changes. The integrated workspace passed 378 tests and the production build with a chunk warning. Paint preview touch checks passed at 320×568 and 915×360. This follow-up comes after v37.
+
 ### Codex · Fly v36 · `26d80c8` · Wingtip grazes
 
 - [Game Feel](GAME_DESIGN.md#game-feel) covers glancing impacts. Changed server arena, bots and contacts, SoundEngine, Arena, GameEngine, WingStrike, HudUI, LobbyUI, package.json, hosted.py and the wingtip, bot avoidance, strike audio and contact exit tests.

@@ -17,11 +17,13 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire and recent crash sites shipped. Extend damage to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
-| 6 · Squadron | Match standings, eight career ranks, lifetime totals and four badges saved in this browser | Share earned paint in co-op with consistent teammate markings |
+| 6 · Squadron | Match standings, eight career ranks, lifetime totals, four badges and solo paint previews | Share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
 | 10 · World of Flight | Free flight and circuits | Civilian routes, skydiving and a mission editor |
+
+**Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
 
 The first end-to-end **Mayday** test should use two players over Tasman Bay. One bails out and signals from the water. The other flies a Catalina from Motueka, locates the beacon, lands safely and takes the survivor home. Both players should see the rescue credited in the same debrief.
 
@@ -219,9 +221,11 @@ Mobile goals include gyro aim, touch maps and cockpit switches, independent came
 
 **Earned badges.** First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. Arena respawns count toward the same flight.
 
-**Solo paint.** The logbook previews four swatches. Stock and Rescue are available immediately. Lagoon and Night unlock at 30 and 120 XP. A stored choice applies on the next solo launch. Solo Pacific and Tasman free flights also have a Finish flight & log action in the paused lobby.
+**Solo paint.** Open **Pilot logbook → Solo paint**. The preview arrows cycle through all four finishes on a sample aircraft, including locked colours, without changing the saved selection. Choose an unlocked swatch to apply it on the next solo launch. Stock and Rescue are available immediately. Lagoon and Night unlock at 30 and 120 XP. The preview uses a single illustration, so exact markings vary by aircraft. Multiplayer keeps standard markings.
 
-**Next milestone — shared markings.** Verify that another pilot sees it after joining mid-flight and that team markings remain legible. Paint choices must leave aircraft access, handling, damage and weapons unchanged. Cross-device saves and the human rescue award remain open.
+Solo Pacific and Tasman free flights also have a **Finish flight & log** action in the paused lobby.
+
+**Next milestone — shared markings.** Preview each airframe’s actual paint scheme and share equipped colours in co-op. Verify that another pilot sees the selected paint after joining mid-flight and that team markings remain legible. Paint choices must leave aircraft access, handling, damage and weapons unchanged. Cross-device saves and the human rescue award remain open.
 
 | Rank | Career XP |
 |---|---:|

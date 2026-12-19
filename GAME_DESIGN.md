@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Redesign the landing screen with squadron artwork and a clear launch action.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: Five illustrated mode buttons support arrows and Home/End. Six viewport sizes passed with no horizontal overflow.)*
+- [x] ~~Show an aircraft silhouette, map contours and plotted circuit routes in the menu.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: Seven airframes have individual profiles. Chart markers and gate paths use level coordinates.)*
+- [x] ~~Preview locked and available solo paint without changing equipped colours.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: A Catalina illustration updates on keyboard focus, hover and touch navigation.)*
+- [x] ~~Keep landing hints and flight instructions in sync with remapped keys.~~ *(Implemented 2026-12-20 by Codex — `0e6399e`: Show fallback keys and left or right modifiers, omit keyboard prompts on touch and retain the voice control margin.)*
 - [x] ~~Distinguish a glancing wingtip scrape from a destructive collision.~~ *(Implemented 2026-12-20 by Codex — `26d80c8`: sparks, metal scrape, partial roll loss and recovery.)*
 
 - [x] ~~Keep career totals and badges beyond 100 flights and add eight pilot ranks.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Existing records count immediately, and older records contribute to lifetime totals as they leave recent history.)*
