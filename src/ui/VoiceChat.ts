@@ -25,6 +25,10 @@ export class VoiceChat {
         <div id="voice-status" role="status"></div>
         <div id="voice-privacy">Everyone in room voice can hear you when you transmit. Direct calls may reveal your IP address to other participants.</div>
         <button id="voice-enable" aria-describedby="voice-privacy">Join voice · Allow microphone</button>
+        <div id="voice-routing" hidden>
+          <label><input type="checkbox" id="voice-team" aria-describedby="voice-audience"> Team transmit only</label>
+          <div id="voice-audience" role="status"></div>
+        </div>
         <button id="voice-open" hidden aria-pressed="false">Open mic</button>
         <button id="voice-resume" hidden>Play crew audio</button>
         <button id="voice-leave" hidden>Leave voice</button>
@@ -32,6 +36,12 @@ export class VoiceChat {
       </div>`;
     this.button('toggle').onclick = () => this.expand(this.panel.hidden);
     this.button('enable').onclick = () => void voice.enable();
+    const team = this.root.querySelector<HTMLInputElement>('#voice-team')!;
+    team.onchange = () => {
+      const selected = team.checked;
+      this.release();
+      voice.setTeamOnly(selected);
+    };
     this.button('leave').onclick = () => {
       this.release();
       voice.disable();
@@ -57,8 +67,8 @@ export class VoiceChat {
     };
     // Crew controls consume keyboard events, so listen before the dialog.
     window.addEventListener('keydown', e => {
-      if (!voice.enabled || voice.openMic || this.key || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
-          !(e.target instanceof Element) || e.target.closest('input,textarea,select,[contenteditable]') ||
+      if (!voice.enabled || !voice.canTransmit || voice.openMic || this.key || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
+          !(e.target instanceof Element) || (e.target !== team && e.target.closest('input,textarea,select,[contenteditable]')) ||
           document.querySelector('dialog[open]:not(#crew-link)')) return;
       if (e.code === 'KeyY') {
         if (Object.values(loadControlBindings().keys).includes('KeyY')) return;
@@ -124,7 +134,7 @@ export class VoiceChat {
       button.remove();
       this.peerButtons.delete(id);
     }
-    let connected = 0, speaking = '';
+    let connected = 0, allies = 0, speaking = '';
     if (v.enabled) for (const [id,peer] of v.peers) {
       let button = this.peerButtons.get(id);
       if (!button) {
@@ -135,29 +145,45 @@ export class VoiceChat {
       }
       const name = net.players.find(p=>p.id===id)?.name || 'Crew';
       const muted = v.isMuted(id);
-      if (peer.state === 'connected') connected++;
+      const ally = v.teammate(id);
+      if (peer.state === 'connected') {
+        connected++;
+        if (ally) allies++;
+      }
       if (peer.speaking && !muted) speaking ||= name;
       const state = muted ? 'Muted' : peer.speaking ? 'Speaking' : peer.state;
       button.setAttribute('aria-pressed',String(muted));
       button.setAttribute('aria-label','Mute '+name);
-      button.textContent = name+' · '+state+' · '+(muted?'Unmute':'Mute');
+      button.textContent = name+(ally?' · Ally':'')+' · '+state+' · '+(muted?'Unmute':'Mute');
     }
-    const live = v.enabled && (v.openMic || v.talking);
+    const live = v.enabled && v.canTransmit && (v.openMic || v.talking);
+    const team = v.enabled && v.teamOnly;
+    this.root.querySelector<HTMLElement>('#voice-routing')!.hidden = !v.enabled || (!v.teamAvailable && !team);
+    this.root.querySelector<HTMLInputElement>('#voice-team')!.checked = team;
+    const audience = this.root.querySelector<HTMLElement>('#voice-audience')!;
+    const route = !team ? 'Everyone in room voice can hear you.' :
+      !v.teamAvailable ? 'Team unavailable. Uncheck to talk to the room.' :
+      !allies ? 'No teammates connected. You still hear room voice.' :
+      'Only teammates hear you. You still hear room voice.';
+    if (audience.textContent !== route) audience.textContent = route;
     this.root.classList.toggle('live',live);
-    this.button('toggle').textContent = live ? (v.openMic?'Mic on':'Talking') :
+    this.button('toggle').textContent = team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
+      live ? (v.openMic?'Mic on':'Talking') :
       v.error || v.blocked ? 'Voice !' : v.enabled ? speaking || 'Voice · '+connected : 'Voice';
     this.button('hold').hidden = !v.enabled || v.openMic;
+    this.button('hold').disabled = !v.canTransmit;
     this.button('hold').setAttribute('aria-pressed',String(v.talking));
     this.button('enable').hidden = v.enabled || v.pending;
     this.root.querySelector<HTMLElement>('#voice-privacy')!.hidden = v.enabled || v.pending;
     this.button('leave').hidden = !v.enabled && !v.pending;
     this.button('open').hidden = !v.enabled;
+    this.button('open').disabled = !v.canTransmit && !v.openMic;
     this.button('open').setAttribute('aria-pressed',String(v.openMic));
     this.button('resume').hidden = !v.blocked;
     const status = this.root.querySelector<HTMLElement>('#voice-status')!;
     const message = v.error || (v.pending ? 'Waiting for microphone permission' : !v.enabled ?
       'Room voice is off. Join to listen and use push-to-talk.' :
-      connected+' connected · '+(v.openMic ? 'Open mic is live' : v.talking ? 'Transmitting' :
+      connected+' connected · '+(!v.canTransmit ? 'Mic paused' : v.openMic ? 'Open mic is live' : v.talking ? 'Transmitting' :
         'Hold Y or press and hold the talk button.'));
     if (status.textContent !== message) status.textContent = message;
   }

@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['arena','maps','voice','dogfight_bots','team_results','team_mobile','voting'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
@@ -33,8 +33,10 @@ try:
         assert connection.recv(256).startswith(b'HTTP/1.1 403')
     print('Hosted routing, health and origin checks passed',flush=True)
     for scenario in scenarios:
-        script='battle_smoke' if scenario=='voting' else scenario
-        flags=['--vote','--mobile-guest','--teams'] if scenario=='voting' else []
+        script='battle_smoke' if scenario in ('voting','debrief') else scenario
+        flags=['--vote','--mobile-guest','--teams'] if script=='battle_smoke' else []
+        if scenario=='debrief':
+            flags.append('--debrief')
         subprocess.run([sys.executable,'-u',str(Path(__file__).with_name(script+'.py')),*flags],env=env,check=True)
 finally:
     server.terminate()

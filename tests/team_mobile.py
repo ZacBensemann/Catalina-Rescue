@@ -70,9 +70,7 @@ def check_flight(page, session, poses, shots):
     print('Two-finger bank and fire sent over the relay, controls released')
 
 
-def check_voice(page, session):
-    reachable(page, '#voice-toggle').tap()
-    reachable(page, '#voice-enable').tap()
+def check_push_to_talk(page, session):
     hold = reachable(page, '#voice-hold')
     expect(hold).to_have_attribute('aria-pressed', 'false')
     box = hold.bounding_box()
@@ -82,8 +80,23 @@ def check_voice(page, session):
     finally:
         touch(session, 'touchEnd')
     expect(hold).to_have_attribute('aria-pressed', 'false')
+
+
+def check_voice(page, session):
+    reachable(page, '#voice-toggle').tap()
+    reachable(page, '#voice-enable').tap()
+    expect(page.locator('#voice-hold')).to_be_visible()
+    team = reachable(page, '#voice-team')
+    expect(team).not_to_be_checked()
+    team.tap()
+    expect(team).to_be_checked()
+    check_push_to_talk(page, session)
+    expect(team).to_be_checked()
+    reachable(page, '#voice-team').tap()
+    expect(team).not_to_be_checked()
+    check_push_to_talk(page, session)
     reachable(page, '#voice-leave').tap()
-    expect(hold).to_be_hidden()
+    expect(page.locator('#voice-hold')).to_be_hidden()
     reachable(page, '#voice-toggle').tap()
     expect(page.locator('#voice-panel')).to_be_hidden()
 
@@ -152,7 +165,7 @@ with sync_playwright() as driver:
     rotate(page, portrait)
     check_voice(page, session)
     assert not errors, errors
-    print('Synthetic microphone join, push-to-talk, release and leave passed in both orientations')
+    print('Synthetic microphone join, Team and Room push-to-talk, release and leave passed in both orientations')
     page.reload()
     expect(page.locator('#link-room-code')).to_be_visible()
     page.tap('#link-back')

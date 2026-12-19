@@ -1,8 +1,10 @@
 import { multiplayer as net } from './MultiplayerClient';
 import type { GameEventMsg } from './MultiplayerProtocol';
+import type { ArenaState } from '../game/Arena';
 
 type Peer = {
   pc: RTCPeerConnection;
+  outgoing: MediaStreamTrack;
   audio: HTMLAudioElement;
   state: 'connecting' | 'connected' | 'failed';
   blocked: boolean;
@@ -24,6 +26,12 @@ export class RoomVoice {
   pending = false;
   openMic = false;
   talking = false;
+  private teamScope = false;
+  private teamArena?: string;
+  private teamRoom?: string | null;
+  private teamExpiry = 0;
+  private teamTimer?: number;
+  private allies = new Set<string>();
   error = '';
   private room: string | null = null;
   private stream?: MediaStream;
@@ -36,8 +44,29 @@ export class RoomVoice {
 
   constructor() {
     this.unsubscribe = [
-      net.on('status', state => { if (state !== 'in_room') this.disable(); }),
+      net.on('status', state => {
+        if (state !== 'in_room') {
+          this.disable();
+          this.updateTeam();
+        }
+      }),
       net.on('room', room => {
+        // Only pilots receive arena snapshots. A seat change can remove us
+        // from the broadcast before we ever receive an arenaClosed event.
+        if (this.teamArena) {
+          const eligible = room.players.filter(p => p.id === room.hostId || (p.seat === 'wingman' && p.ready));
+          if (room.code !== this.teamRoom || !eligible.some(p => p.id === net.playerId)) this.updateTeam();
+          else {
+            const count = this.allies.size;
+            for (const id of this.allies) {
+              if (!eligible.some(p => p.id === id)) this.allies.delete(id);
+            }
+            if (count !== this.allies.size) {
+              this.routeTracks();
+              this.onChange?.();
+            }
+          }
+        }
         if (this.room !== room.code) {
           if (this.room) this.disable();
           return;
@@ -100,16 +129,80 @@ export class RoomVoice {
 
   private release = () => { if (!this.openMic) this.setTalking(false); };
 
+  get teamOnly() { return this.teamScope; }
+  get teamAvailable() { return this.teamArena !== undefined; }
+  get canTransmit() { return this.enabled && (!this.teamOnly || this.teamAvailable); }
+  teammate(id: string) { return this.allies.has(id); }
+
+  setTeamOnly(value: boolean) {
+    if (value === this.teamScope) return;
+    this.teamScope = value;
+    this.disarm();
+  }
+
+  private disarm() {
+    this.openMic = this.talking = false;
+    this.routeTracks();
+    this.onChange?.();
+  }
+
+  private routeTracks() {
+    const active = this.canTransmit && this.talking;
+    for (const [id, peer] of this.peers) {
+      peer.outgoing.enabled = active && (!this.teamOnly || this.teammate(id));
+    }
+    this.stream?.getAudioTracks().forEach(track => { track.enabled = active; });
+  }
+
+  // One watchdog for the whole roster. Refresh only the deadline at 20 Hz.
+  private checkTeam = () => {
+    const left = this.teamExpiry - performance.now();
+    if (left > 0) this.teamTimer = window.setTimeout(this.checkTeam, left);
+    else this.updateTeam();
+  };
+
+  private updateTeam(state?: ArenaState) {
+    const own = state?.teams && Array.isArray(state.rows) ? state.rows.find(row => row.id === net.playerId) : undefined;
+    const side = own?.team;
+    if (!state?.id || !net.inRoom || (side !== 'red' && side !== 'blue')) {
+      if (!this.teamAvailable) return;
+      clearTimeout(this.teamTimer);
+      this.teamTimer = undefined;
+      this.teamRoom = undefined;
+      this.teamArena = undefined;
+      this.allies.clear();
+      if (this.teamOnly) this.disarm();
+      else this.onChange?.();
+      return;
+    }
+    this.teamExpiry = performance.now() + 3000;
+    if (this.teamTimer === undefined) this.checkTeam();
+    const allies = new Set<string>();
+    for (const row of state.rows) {
+      if (row.team === side && !row.bot && row !== own) allies.add(row.id);
+    }
+    const newBattle = state.id !== this.teamArena;
+    if (!newBattle && allies.size === this.allies.size && [...allies].every(id => this.allies.has(id))) return;
+    this.teamArena = state.id;
+    this.teamRoom = net.roomCode;
+    this.allies = allies;
+    if (newBattle && this.teamOnly) this.disarm();
+    else {
+      this.routeTracks();
+      this.onChange?.();
+    }
+  }
+
   setTalking(pressed: boolean) {
-    const active = this.enabled && (this.openMic || pressed);
+    const active = this.canTransmit && (this.openMic || pressed);
     if (active === this.talking) return;
     this.talking = active;
-    this.stream?.getAudioTracks().forEach(track => { track.enabled = active; });
+    this.routeTracks();
     this.onChange?.();
   }
 
   setOpenMic(value: boolean) {
-    if (!this.enabled || this.openMic === value) return;
+    if (!this.canTransmit || this.openMic === value) return;
     this.openMic = value;
     if (this.talking === value) this.onChange?.();
     else this.setTalking(false);
@@ -136,6 +229,16 @@ export class RoomVoice {
   }
 
   private receive({ from: id, kind, data }: GameEventMsg) {
+    // Arena messages originate at the relay and have no player sender.
+    // Keep the current audience even when voice has not yet been enabled.
+    if (!id && kind === 'arenaState') {
+      this.updateTeam(data as unknown as ArenaState);
+      return;
+    }
+    if (!id && kind === 'arenaClosed' && data?.id === this.teamArena) {
+      this.updateTeam();
+      return;
+    }
     if (!this.enabled || !id || !data || this.room !== net.roomCode) return;
     if (kind === 'voiceConfig' && id === 'relay') {
       this.iceServers = Array.isArray(data.iceServers) && data.iceServers.length ? data.iceServers : fallback;
@@ -190,7 +293,11 @@ export class RoomVoice {
     audio.muted = this.isMuted(id);
     audio.hidden = true;
     document.body.append(audio);
-    const p: Peer = { pc, audio, state: 'connecting', speaking: false, sampling: false,
+    // Independent tracks gate outgoing audio without renegotiating WebRTC
+    // or muting incoming room traffic. Gate before attaching a new sender.
+    const outgoing = this.stream!.getAudioTracks()[0].clone();
+    outgoing.enabled = this.talking && this.canTransmit && (!this.teamOnly || this.teammate(id));
+    const p: Peer = { pc, audio, outgoing, state: 'connecting', speaking: false, sampling: false,
       blocked: false, chain: Promise.resolve(), candidates: [] };
     this.peers.set(id, p);
     pc.onicecandidate = ({ candidate }) => {
@@ -207,7 +314,7 @@ export class RoomVoice {
       audio.srcObject = new MediaStream([track]);
       void this.play(p);
     };
-    const sender = pc.addTrack(this.stream!.getAudioTracks()[0], this.stream!);
+    const sender = pc.addTrack(outgoing, this.stream!);
     // Keep 15 outgoing mono streams within a modest upload budget. Older
     // engines without encoding controls retain their negotiated default.
     const params = sender.getParameters();
@@ -240,6 +347,7 @@ export class RoomVoice {
     const p = this.peers.get(id);
     if (!p) return;
     this.peers.delete(id);
+    p.outgoing.stop();
     p.pc.onicecandidate = p.pc.ontrack = p.pc.onconnectionstatechange = null;
     p.pc.close();
     p.audio.pause();
@@ -269,6 +377,7 @@ export class RoomVoice {
     this.disposed = true;
     this.onChange = undefined;
     this.disable();
+    this.updateTeam();
     this.unsubscribe.forEach(off => off());
     window.removeEventListener('pagehide', this.disable);
     window.removeEventListener('blur', this.release);

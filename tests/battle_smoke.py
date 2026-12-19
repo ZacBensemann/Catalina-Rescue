@@ -128,6 +128,12 @@ with sync_playwright() as driver:
                 for side in ['red','blue']:
                     expect(page.locator('#arena-scores tbody tr[data-team='+side+']:not([data-bot])')).to_have_count(1)
         if args.debrief:
+            # Keep one pilot on Team through the results and the next sortie.
+            guest.click('#voice-toggle')
+            channel = guest.locator('#voice-team')
+            expect(channel).not_to_be_checked()
+            channel.check()
+            guest.click('#voice-toggle')
             expect(host.locator('#arena-results')).to_be_visible(timeout=90000)
             expect(guest.locator('#arena-results')).to_be_visible()
             for selector in ('#arena-winner','#arena-team-score'):
@@ -142,7 +148,11 @@ with sync_playwright() as driver:
                 expect(page.locator('#arena-results')).to_be_hidden()
                 expect(page.locator('#arena-goal')).to_contain_text('First to 1')
                 expect(page.locator('#arena-scores tbody tr')).to_have_count(count)
-            print('Same-room rematch passed')
+            guest.click('#voice-toggle')
+            expect(channel).to_be_checked()
+            channel.uncheck()
+            guest.click('#voice-toggle')
+            print('Same-room rematch preserved Team transmit and permitted return to Room')
         if args.soak:
             for history in samples:
                 history.clear()

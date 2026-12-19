@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs tests/frame-budget.mjs tests/spawns.mjs tests/voice.mjs tests/bots.mjs tests/bot-flight.mjs tests/ai-skill.mjs tests/team-results.mjs",
+    "test": "node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs tests/frame-budget.mjs tests/spawns.mjs tests/voice.mjs tests/team-radio.mjs tests/bots.mjs tests/bot-flight.mjs tests/ai-skill.mjs tests/team-results.mjs",
     "start": "node server/hosted.mjs",
     "lan": "node server/lan.mjs",
     "dev": "vite --host",

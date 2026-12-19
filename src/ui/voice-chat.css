@@ -52,6 +52,25 @@ body > #voice-chat {
 }
 #voice-status { color: #bedde9; margin-bottom: 7px; overflow-wrap: anywhere }
 #voice-privacy { margin-bottom: 8px; color: #ffda9d }
+#voice-routing { margin-bottom: 8px; border-top: 1px solid #36596d }
+#voice-routing label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#voice-routing #voice-team {
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  accent-color: #7bf2cd;
+}
+#voice-team:focus-visible { outline: 2px solid #ffca78; outline-offset: 2px }
+#voice-audience { color: #bedde9 }
+#voice-routing:has(:checked) { color: #7bf2cd }
+#voice-chat button:disabled { opacity: .6; cursor: default }
 #voice-peers button { display: block; width: 100%; margin-top: 5px; text-align: left; overflow-wrap: anywhere }
 body > #voice-chat #voice-panel {
   position: absolute;
