@@ -6,6 +6,10 @@
 
 ## Resume prompt for a new chat
 
+> Fly v41 · `d6da429` · Solo arena equipment follows the pilot locally. Online starts standard, change kit with 7/8, D-pad or picker during the five-second respawn. Online damage stays standard. Local-only accounts remain excluded.
+
+> Fly v40 · `1fbe15a` · `python -u tests/hosted.py --only solo_arena solo_dogfight menu_navigation menu_joystick menu_text`. Run `--only beta_cutoff` separately. Beta shutdown is based on machine uptime. Local accounts only. No Fly volume or billing changes.
+
 > Fly v39 · `b227645` · Cockpit glance, moving controls, camera input and optional fighter pull limiter. Accounts remain local only per user. Browser checks include `python -u tests/hosted.py --only panel_glance view_touch view_settings stall_cues accounts`. No paid hosting changes.
 
 > Fly v38 · `4adbc2c` · Persistent browser pilots, portable files and arena flooding. Run `python -u tests/hosted.py --only profiles profile_transfer profile_callsign flood_smoke flood_final`. No account sync. Check usage directly before further work. The user wants a 50% weekly reserve.

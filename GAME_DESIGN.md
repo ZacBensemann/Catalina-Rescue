@@ -364,6 +364,13 @@
 
 ## Game Feel
 
+- [x] ~~Choose aircraft and weapon between arena lives and retain preferred solo equipment.~~ *(Implemented 2026-12-20 by Codex — `d6da429`: Five aircraft and three guns, keyboard, pad and touch. The 30 XP upgrade applies only to local arenas.)*
+- [x] ~~Smooth nearby aircraft, align lead indicators and confirm effective gun range.~~ *(Implemented 2026-12-20 by Codex — `d6da429`: Coast at most 75 ms or 12 m. Weapon cadence follows simulation time.)*
+- [x] ~~Offer solo free-for-all, team and territory battles with respawns.~~ *(Implemented 2026-12-20 by Codex — `1fbe15a`: The browser runs the shared referee and up to 15 bots. Pause suspends the match clock. Hosted arenas use the trial server deadline.)*
+- [x] ~~Provide a visible intercept point against arena opponents.~~ *(Implemented 2026-12-20 by Codex — `1fbe15a`: An outlined gold diamond tracks moving enemy aircraft in gun range. Dead and allied aircraft are excluded.)*
+- [x] ~~Navigate menus, forms and callsigns with a gamepad or flight stick.~~ *(Implemented 2026-12-20 by Codex — `2cc8465`: Direction, confirmation, cancel, neutral arming and a gamepad keyboard work with host and solo settings.)*
+- [x] ~~Launch Solo vs bots from Dogfight.~~ *(Implemented 2026-12-20 by Codex — `2cc8465`: Aircraft, ally and enemy numbers and separate AI difficulty choices work without a room.)*
+- [x] ~~Add Island Hop and aircraft hit confirmation.~~ *(Implemented 2026-12-20 by Codex — `71caa64`: Three sectors rotate at 30-second intervals. Confirmed gun hits flash separately from firing, including the remote gunner.)*
 - [x] ~~Add a switchable pull limiter, pre-stall buffet sound and cockpit warnings.~~ *(Implemented 2026-12-20 by Codex — `b227645`: Desktop and touch Mustang pulls showed caution then stall, or limiting without a stall. Manual flight remains the default.)*
 - [x] ~~Animate flight controls, correct artificial horizons and add a panel glance.~~ *(Implemented 2026-12-20 by Codex — `6545a35`: Hold End or Panel in FPV. Instruments follow attitude, wheels and pedals follow deflections.)*
 - [x] ~~Try account saves on a local test server.~~ *(Implemented 2026-12-20 by Codex — `6545a35`: Explicit save, conflict detection and import as a new pilot. Public builds omit the test interface.)*

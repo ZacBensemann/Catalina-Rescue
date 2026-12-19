@@ -18,6 +18,55 @@ Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or
 
 Open **Controls & Keybinds** to remap inputs. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
 
+### Navigate menus with a controller
+
+Focus the game tab and press a button to wake the controller. Release the buttons, centre the stick or yoke and let the hat return to neutral. The game waits for neutral input after connecting or returning to the tab so a held trigger cannot launch a flight.
+
+| Action | Standard gamepad | Joystick or yoke |
+| --- | --- | --- |
+| Move the highlight | D-pad or left thumbstick | Stick, yoke or supported POV hat |
+| Select or confirm | A | Trigger or button 1 |
+| Cancel an edit or go back | B | Button 2 |
+| Launch or resume from the lobby | Start | Highlight the flight button and press the trigger |
+
+Highlight a flight mode and confirm it. For a list or slider, confirm once to edit, move left or right to change the value, then confirm again to keep it. Cancel restores the original value. Finish editing and close any open dialog before using **Start**. In solo flight, **Start** pauses by default. Press it again to resume.
+
+**Names and room codes** use an on-screen keyboard. Select the name field under **Pilot logbook → New pilot** or **Rename**, or select **Callsign** or **Room code** in **Multiplayer**. Move between keys and confirm each character. **Aa** changes case, **Del** removes the last character and **Clear** empties a name. After the fifth room digit, the highlight jumps to **Done**.
+
+Choose **Done** to put the draft in the field, or cancel to keep the previous text. Then choose **Create**, **Save** or **Join crew** separately. The controller keyboard supports English letters, digits, spaces and hyphens for names. Use your device keyboard for other characters and for account fields.
+
+### Solo vs bots
+
+1. Outside a multiplayer room, choose **Dogfight → Rules → Solo vs bots**. If you see **Co-op**, leave the room first.
+2. Pick a map and aircraft. Set **Enemy fighters** to 1–6 and **Friendly AI wingmen** to **None** or 1–3. Each side has its own **Cadet**, **Veteran** or **Ace** skill setting.
+3. Choose **Fly solo** and destroy every enemy fighter to win. **Fly Again** repeats your setup.
+
+For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
+
+### Offline battles with respawns
+
+Load the game and open **Dogfight** before disconnecting. Keep that tab open. Battles, bot pilots, scoring and rematches run on your device with zero network traffic for gameplay. Reloading the page may require a connection.
+
+1. Outside a room, open **Rules**. In **Free-for-all · bots**, every bot is an opponent and you can keep flying until you end the battle. In **Team battle · bots**, you fly for Red. Choose the number and skill of Blue enemies and Red allies. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
+2. For teams, set **Team victory** to a kill target, **Unlimited**, **Hold the Sky** or **Island Hop**. The last two require 60 seconds of uncontested control in total. Island Hop moves the zone every 30 seconds. **Time limit** adds a separate team clock. A tied round continues until one side takes the lead.
+3. Pick **Aircraft** and **Weapon**, check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
+
+Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight** to continue or **End battle & log** to save the unfinished match as **Departed**. A completed battle records one result across all lives. **Rematch** starts a fresh score and log entry.
+
+### Battle aircraft and weapons
+
+Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots in a Catalina with **Twin .50** guns. In both, the **Next loadout** panel opens during the five-second respawn countdown. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
+
+| Weapon | Base damage per hit | Rounds per minute | Best use |
+| --- | ---: | ---: | --- |
+| Twin .50 | 14 | 600 | Trace a moving target and correct your aim during a burst. |
+| 20 mm | 25 | 267 | Land four solid hits against a fresh 100-point hull. |
+| Heavy | 34 | 171 | Make short firing windows count. A miss costs the longest wait between shots. |
+
+Tap the arrows or press **7** to cycle aircraft and **8** to cycle weapons. Hold **Shift** with either key to go backwards. If a digit is bound to another action, use the arrows. Pick before the timer expires, allowing time for the server to receive your choice online. Changes take effect on your next life and preserve your points, kills, assists and deaths. Leave the selections alone to fly the same kit again.
+
+**Pilot upgrade** activates at 30 career XP for the selected pilot. It adds 15% to your weapon damage when you start an offline free-for-all or team battle. Look for **+15%** beside the active loadout. Bot damage and multiplayer weapons stay unchanged.
+
 ### Camera and cockpit controls
 
 Press **V**, use **Y** on an Xbox controller or tap the camera button. It shows your current view and the assigned keyboard shortcut. On a phone, keep steering with one thumb and tap the camera with another finger.
@@ -54,7 +103,7 @@ When you rejoin the same arena, the logbook replaces **Departed** with the updat
 
 **Career and badges.** Flights still count toward your totals, rank and badges after they leave the latest 100. Earn **First flight** by logging a flight, **Wingman** by earning an assist, **Ace** by scoring five kills in one flight and **Lifeline** by completing a rescue.
 
-**Pilot ranks.** Every 10 seconds of total flight time earns 1 XP. Each kill adds 3 XP, each assist adds 2 XP and each rescue adds 6 XP. Combined bonuses are capped at half your flight-time XP, rounded down. A five-minute flight earns 30 XP before bonuses, enough to reach Pilot. You can earn every rank through civilian flying alone. Ranks are cosmetic and give no advantage in combat.
+**Pilot ranks.** Every 10 seconds of total flight time earns 1 XP. Each kill adds 3 XP, each assist adds 2 XP and each rescue adds 6 XP. Combined bonuses are capped at half your flight-time XP, rounded down. A five-minute flight earns 30 XP before bonuses, enough to reach Pilot and unlock the [offline weapon upgrade](#battle-aircraft-and-weapons). You can earn every rank through civilian flying alone. Ranks give no multiplayer combat advantage.
 
 | Rank | Total XP |
 |---|---:|
@@ -126,7 +175,7 @@ Select A6M Zero in Pacific Free Flight or Co-op Dogfight. Try a slow climbing tu
 
 ### Fly the F4U Corsair
 
-Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly the same fighter. Cycle views with V and toggle the gear with G after takeoff. The six wing guns converge at 250 metres. For a runway departure, choose Tasman, Motueka and a ground start. Competitive matches still use the Catalina.
+Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly the same fighter. Cycle views with V and toggle the gear with G after takeoff. The six wing guns converge at 250 metres. For a runway departure, choose Tasman, Motueka and a ground start. You can also pick the Corsair in the [battle loadout](#battle-aircraft-and-weapons).
 
 ### Tight turns and stall recovery
 
@@ -144,7 +193,7 @@ Watch for these cues in any camera view.
 
 When the host selects the Catalina in Pacific Free Flight or a Co-op dogfight, join as **Wingman** and choose a preset below Ready. The room roster shows what each pilot and crew member will fly. PBY Rescue has 160 hull points and a fast winch. PBY Gunship carries extra armor for 245 hull points. XP-44 Scout trades protection for a lighter frame and supercharged engines, with 120 hull points.
 
-These are Catalina variants with the same twin .50 guns. Competitive modes use the standard setup for everyone. If the host switches back to Co-op before launch, your choice returns. Leaving the room clears it.
+These are Catalina variants with the same twin .50 guns. Duel and First to 3 use matching Catalinas. Free-for-all and team battles have their own respawn loadouts. If the host switches back to Co-op before launch, your choice returns. Leaving the room clears it.
 
 ### Vote for a map
 
@@ -156,7 +205,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 **Wingtip grazes** cost each aircraft 25 hull points and reduce roll authority on the struck side. Separate and steady the wings. Land on water and idle to repair. Bots now break away earlier in collision-enabled fights.
 
-**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky to win early. When the clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts it.
+**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts it.
 
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Hard impacts destroy both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
 
@@ -168,7 +217,9 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second spawn shield you cannot score or fire.
 
-**While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. The battle continues and the controls return automatically when your five-second countdown ends. A winning kill goes straight to the results.
+**Island Hop** uses the same scoring rules. Choose **Dogfight → Team battle → Team victory → Island Hop**. The active zone cycles through three sectors every 30 seconds. Your team keeps its banked time across moves. Watch the **Sector** countdown. In the last eight seconds, **NEXT** gives the bearing to the upcoming sector. Send a wingman ahead while you hold the current zone until the switch.
+
+**While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. Use **Next loadout** to [change aircraft or weapons](#battle-aircraft-and-weapons). The battle continues and the controls return automatically when your five-second countdown ends. A winning kill ends the round.
 
 **Damage in battle** · A damaged wing pulls you into a roll. Counter it with opposite stick. A damaged tail weakens pitch and yaw, so start pulling out of dives early. The HUD names the damaged part. Look for smoke from heavily damaged wings or tails. Rejoining keeps the damage until you repair or respawn.
 
@@ -176,7 +227,7 @@ Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to ban
 
 ### Hull leaks and water repairs
 
-In Team Deathmatch, Hold the Sky and Free-for-all, a round through the Catalina’s hull can trigger **HULL LEAK**. The hull takes on water after splashdown. The extra weight and drag make takeoff harder. Watch **FLOOD** on the HUD and find sheltered water before you land.
+In Team Deathmatch, Hold the Sky, Island Hop and Free-for-all, a round through the Catalina’s hull can trigger **HULL LEAK**. The hull takes on water after splashdown. The extra weight and drag make takeoff harder. Watch **FLOOD** on the HUD and find sheltered water before you land.
 
 1. Touch down gently, keep the wings level and reduce throttle to **10% or less**. Hold **Left Ctrl** on the default keyboard layout to reduce power.
 2. Aim for **under 15 knots** over the water. Automatic repair starts at a horizontal speed of 8 m/s or less (about 15.5 knots), with vertical speed no greater than 4 m/s in either direction and the aircraft within about 30° of upright. Watch for **PUMPING** or **REPAIRING**.
@@ -186,13 +237,17 @@ Flooding rises by 5 percentage points per second on the water, or 2 above 15 m/s
 
 At **100% flooding**, the aircraft sinks and you lose a life. The last attacker can earn the kill. If the battle continues, you respawn after five seconds. The wreck slips below the waves over eight seconds. Its chart marker lasts up to 90 seconds, with room for the six most recent wrecks.
 
-**To practice with bots**, host a room, choose **Dogfight → Team Deathmatch**, set Red allies to 1 and Blue enemies to 2, then choose the skill of each side. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
+### Host a battle with bots
+
+Choose **Multiplayer → Host a room → Choose flight**, then **Dogfight → Rules → Team battle**. Set **Red allies** to 1 and **Blue enemies** to 2, then choose each side’s skill. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
 
 The relay flies the bots, scores their kills and brings them back after five seconds. Standings show their skill. Up to 16 aircraft can fly in a battle. Human pilots take priority and bots refill open slots. New humans join the side with fewer human pilots. In **Free-for-all** all bots are opponents. In **Co-op**, choose separate skills for your escorts and enemy fighters to keep all humans on one side. **Duel** and **First to 3** allow optional enemy fighters that can engage either pilot.
 
-Choose **Dogfight → Team Deathmatch** to split pilots into Red and Blue. Join as **Wingman** to fly. Cyan squares mark allies and red dots mark enemies. Friendly fire is off.
+### Multiplayer scoring and crew
 
-Choose **Unlimited** or race to 1, 3, 5, 10, 20, 30 or 50 kills. Each kill earns one team point and 1,000 personal points. Damage an enemy in the ten seconds before a teammate finishes them to earn one assist worth 250 personal points. At the target, fighting stops and both sides see the final standings. The host can start a **Rematch** with the same map, bots and target, or return to the lobby to change the rules.
+For Team Deathmatch, select **Team battle** and set **Team victory** to **Unlimited** or a kill target. Join as **Wingman** to fly. Cyan squares mark allies and red dots mark enemies. Friendly fire is off.
+
+Kill targets are 1, 3, 5, 10, 20, 30 or 50 kills. Each kill earns one team point and 1,000 personal points. Damage an enemy in the ten seconds before a teammate finishes them to earn one assist worth 250 personal points. At the target, fighting stops and both sides see the final standings. The host can start a **Rematch** with the same map, bots and target, or return to the lobby to change the rules.
 
 Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Dogfight → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
 
@@ -204,13 +259,21 @@ Choose **Voice → Join voice** and allow microphone access. Hold **Y** or hold 
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
+**Fly beta countdown** · Check **Beta server · rounds end in** in the room and **Beta** during an arena battle. The Fly configuration allows 4 minutes 30 seconds from server startup. Everyone shares that deadline. Opening a room, joining late or starting a rematch uses the time left. Even an unlimited hosted arena ends at zero. Teams compare kills or banked control time, and free-for-all compares points. A tie at the beta deadline is a draw, with no overtime. Choose **Main menu** and start an [offline battle](#offline-battles-with-respawns) to keep flying on your device.
+
 Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Press **F** for fullscreen and **G** or **O** for an open Gunner or Operations seat on your current aircraft.
 
 **Fighter guns.** The Corsair, Mustang, Spitfire and Zero fire straight ahead. Use Nose or Controls only to fire. Tail and Downward are observation views. When live video stops, wait for a fresh frame before firing again.
 
-**Gunner station.** Select **Nose**, **Tail** or **Downward** for live video. Move the mouse over the image and hold the left button to fire. On a phone, drag to aim and press **Hold to fire**. **Controls only** turns off video to save bandwidth. The aiming pad stays aligned with the aircraft’s nose even when the pilot changes cameras.
+**Gunner station.** Select **Nose**, **Tail** or **Downward** for live video. **Controls only** turns off video to save bandwidth and gives you a forward-facing aiming pad independent of the pilot’s camera.
+
+- **Touch.** Drag on the image or aiming pad with one finger. Press and keep a second finger on **Hold to fire**. Lift the firing finger to stop while you keep tracking the target.
+- **Mouse.** Move over the image to aim and hold the left button to fire.
+- **Keyboard.** Tab to the aiming pad. Use the arrow keys to aim and **Home** to centre. Hold **Space** or **Enter** to fire while the pad or fire button has focus. For fixed guns, tab to the fire button and let the pilot aim.
 
 The sight shows **READY** when the gun can fire and **FIRING** while the trigger is held in a valid direction. **SAFE** means observation only. On the B-25, **BLOCKED · AIM HIGHER** means the dorsal gun cannot fire below the horizontal line. Drag the sight above it. The B-25 downward view is always safe.
+
+**HIT** flashes briefly when the game confirms a gun hit by your aircraft. Pilot and gunner share the same indicator. Several rounds can extend one flash, and a hit alone does not confirm a kill. In team battles and free-for-all the server confirms hits. In Duel and First to 3, only hits on the opposing pilot count. In solo and co-op, the marker covers hits on enemy fighters by the solo or lead aircraft. Gunboats and co-op wingmen’s hits are excluded.
 
 Each requested camera streams silent JPEG frames at up to about 15 fps from its pilot. Slow viewers automatically switch from 512×288 to 320×180 at up to 10 fps until their connection recovers. Open **Crew & seats** and select **Data saver** to keep your own feed at 320×180 while still requesting up to 15 fps when the link is healthy. This preference is saved in your browser. The roster shows resolution, approximate displayed fps and camera round trip. That time includes capture, encoding, delivery, browser decode and the acknowledgement back to the pilot. This uses pilot upload and server bandwidth.
 
@@ -274,7 +337,9 @@ Choose **Settings → Pilot** or the in-flight gear. Automatic uses a detected g
 
 In Pacific Free Flight and Dogfight, hold **Fire** beside Flaps with your left thumb and steer with your right. Touch Fire and Xbox X fire forward, with a sight set for 250 m. On desktop aim with the mouse and hold left click or Space. A separate gunner takes control of the weapon when assigned. Unopposed rescues, Tasman and Lagoon Circuit keep the crew cameras available for observation with guns disabled.
 
-**Pilot gunsight.** For a nearby moving target, aim at the gold diamond marking its predicted position. A dotted line connects the target to the diamond when they are far enough apart on screen. The sight turns mint green and the diamond clears when your aim lines up. Orange arcs light up as you fire.
+**Pilot gunsight.** Follow the dotted line from the target and aim at the gold diamond. It predicts where the target will be when your round arrives if it holds its current velocity. The sight turns mint green and the diamond clears when your aim lines up. Orange arcs show firing. **HIT** confirms an impact.
+
+In free-for-all and team battles, the sight tracks one visible enemy near your aim within 900 m. All three weapons fire at 250 m/s and their rounds last 3.6 seconds. The diamond only appears for an intercept within that time and on screen. A fast opponent flying away may already be out of reach. Close the distance or turn to intercept.
 
 Pair a compatible Xbox controller to the device running the browser. Focus the game and press a button. Check for the connected indicator in Settings. Browser access may require HTTPS or localhost. Left stick controls pitch and roll, right stick horizontal controls rudder, RT increases power and LT reduces it. Y cycles cameras, A handles engine start and brakes, B toggles assistance, D-pad left/right changes flaps and up/down changes trim.
 

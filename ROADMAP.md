@@ -8,12 +8,12 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 
 **Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
 
-## Playable roadmap · 19 December 2026
+## Playable roadmap · 20 December 2026
 
 | Milestone | What you can play | What would complete the next step |
 |---|---|---|
-| 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
-| 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Hold the Sky ships one sector. Add linked airfields and forward spawns |
+| 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room | Verify full rooms on home and mobile networks and secure enough server time for long rounds |
+| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue and rotating Island Hop sectors | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
@@ -26,6 +26,23 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
 
 The first end-to-end **Mayday** test should use two players over Tasman Bay. One bails out and signals from the water. The other flies a Catalina from Motueka, locates the beacon, lands safely and takes the survivor home. Both players should see the rescue credited in the same debrief.
+
+## Combat priorities for the next playtest
+
+**What to fly.** Open **Dogfight** outside a room. **Solo vs bots** gives you one life against up to six fighters, with up to three friendly wingmen. **Free-for-all** and **Team battle** give you five-second respawns and up to 15 bots. Once the game loads, these battles run on the device. Pausing freezes the round. **End battle & log** records one departure across all lives.
+
+**Where to fight.** In **Hold the Sky**, defend one zone. In **Island Hop**, chase the active zone across three sectors. It moves every 30 seconds and shows the next bearing eight seconds before the switch. Both modes bank 60 seconds of uncontested control for victory. The next step is to make each captured site change where a team can spawn or resupply.
+
+**What to change between lives.** The current build lets offline pilots choose an aircraft and weapon before takeoff. Hosted pilots start with the Catalina and Twin .50. During a respawn, use the arrows or **7** and **8** to choose an aircraft and weapon for the next life. Twin .50 fires fastest, the 20 mm balances rate and damage, and Heavy rewards accurate bursts. Scores carry over. The game remembers each pilot’s last offline launch kit. At 30 XP the pilot earns a 15% damage bonus for offline arenas only. See the [loadout guide](README.md#battle-aircraft-and-weapons).
+
+**What the Fly beta can sustain.** The shared server clock starts when the relay starts. Arena results settle after 270 seconds at the latest, ahead of the trial machine’s five-minute stop. A late join or a rematch inherits the remaining time. At the deadline, teams compare kills or control time and free-for-all compares points. Ties end in a draw. The planned 20–40 minute Air Superiority match needs longer-lived hosting.
+
+| Risk | Next check |
+|---|---|
+| Lost results at shutdown | Join near the real Fly deadline, then compare the last score, winner and one log entry per pilot after disconnect. Repeat with a tied sector battle. The shortened local cutoff test covers only part of this path. |
+| Late loadout changes | Change aircraft and weapon during the final second of respawn over a mobile link. Compare the next model, firing rate, score and damage on both screens. Reconnect during the countdown and check that the offline bonus stays out of hosted play. |
+| Target jumps or misleading aim | Record a crossing pass on two devices under jitter and packet loss. Compare the displayed lead diamond, impact, confirmed **HIT** and actual damage. Repeat after a long pause and an escort loss. |
+| Phone frame drops | Run 15 bots locally on a physical phone, then compare a full hosted room with crew video. Measure first and repeat camera changes, frame times and touch response after the device warms up. |
 
 ## Ranked backlog
 
@@ -284,6 +301,8 @@ The Last One Home|Return as sole squadron survivor|
 
 **Device targets** — high-end PC 120, standard desktop 60, integrated laptop 45–60 with this ThinkBook targeting 60, S24 Ultra 45–60, midrange phone 30–45, low-end phone 30, crew controls 30–60 FPS. Use automatic presets with optional manual overrides. Measure responsiveness alongside rendered frame rate.
 
+**Remote motion and aiming.** Arena aircraft move between updates using at most 75 ms or 12 m of predicted travel. The referee still decides hits. The lead cue accounts for the distance between the chase camera and the muzzle. In co-op, AI escorts interpolate with the lead aircraft between 20 Hz snapshots. A change in survivor count takes the new positions immediately. Formation updates resume from the fresh pose after a sender gap over 500 ms. This removes an extra delay after pauses while keeping the normal buffer unchanged. Round-trip delay and server hit timing still need separate measurements.
+
 **Engineering scores** — server simulation, lag compensation/interpolation and hit registration 100 each. Persistent server rooms and adaptive graphics 99. Independent crew rendering 98. Pooling, streamed terrain/LOD and multiplayer regression tests 97. Compression, progressive loading and floating origin 96. Instancing 95. Worker physics 94. WebGPU with WebGL2 fallback 93. Persistent player storage 92. Regional servers 90.
 
 Profile before replacing a renderer. Reduce pixel cost, shadows, overdraw, shader complexity and draw calls as measured. Build lightweight custom simulation, culling, batching or rendering paths where profiles support the work. Compare the same camera route on hardware before adopting a new engine. Preserve controls, physics, hit timing and shared gameplay across presets.
@@ -328,6 +347,12 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 20 December 2026 · `1fbe15a` · Fly v40 · Edge covered 15 bots offline, control battles, rematch and career logging. A 40-second local beta test retained the draw and standings after socket closure.
+
+- 20 December 2026 · `2cc8465` · Edge covered Solo vs bots with four opponents, two allies and retry, plus menu navigation with emulated Xbox and Logitech controllers.
+
+- 20 December 2026 · `71caa64` · Two pilots tracked all three Island Hop sectors. Edge also covered gunner input and confirmed aircraft hits.
 
 - 20 December 2026 · `26d80c8` · Fly v36 · Ranks 2 and 9 · Recoverable wingtip strikes, directional damage and bot evasive breaks.
 
