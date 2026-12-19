@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-type Model = 'cessna' | 'spitfire';
+type Model = 'cessna' | 'spitfire' | 'corsair';
 type XYZ = [number, number, number];
 type Station = [z: number, width: number, height: number, centre: number];
 const tau = Math.PI * 2;
@@ -39,10 +39,12 @@ function loft(count: number, segments: number, point: (i:number,a:number) => XYZ
   return geo;
 }
 
-function body(stations: Station[]) {
+function body(stations: Station[], fighter=false) {
   return loft(stations.length, 32, (i,a) => {
     const [z,w,h,y] = stations[i];
-    return [w*Math.cos(a),y+h*Math.sin(a),z];
+    // Recess the cockpit floor so the fuselage skin stays below the panel.
+    const top=fighter && z>=.14 && z<=2.1 ? .48 : Infinity;
+    return [w*Math.cos(a),Math.min(top,y+h*Math.sin(a)),z];
   });
 }
 
@@ -58,11 +60,66 @@ function wing(span:number, chord:number, elliptical:boolean, rise:number) {
   });
 }
 
-function paint(cessna:boolean, isWing:boolean) {
+// Split at the undercarriage station so the inner anhedral and outer
+// dihedral meet at the same ring, without a seam in the skin.
+function gull(){
+  return loft(51,22,(i,a)=>{
+    const x=i*.125;
+    const outer=Math.max(0,(x-2)/4.25);
+    const chord=(2.61-1.38*outer)*Math.sqrt(1-.998*Math.max(0,(x-5.7)/.55)**2);
+    const y=-.08-.275*Math.min(x,2)+.89*outer;
+    const u=(1+Math.sin(a))/2;
+    return [x,y+chord*(.014+.069*Math.cos(a)*(1.38-.82*u)), -.55+.35*outer+chord*(u-.47)];
+  });
+}
+
+function navy(c:CanvasRenderingContext2D,isWing:boolean){
+  c.fillStyle='#183956';
+  c.fillRect(0,0,1024,512);
+  c.fillStyle='#476987';
+  c.fillRect(0,isWing?128:0,1024,isWing?256:266);
+  c.fillStyle='#a1b5be';
+  c.fillRect(0,isWing?149:40,1024,isWing?214:186);
+  c.fillStyle='#faf1d7';
+  if(isWing){
+    c.fillRect(320,0,6,512);
+    c.fillStyle='#132438';
+    c.fillRect(330,0,4,512);
+    for(const y of [0,512]){
+      c.save();
+      c.translate(718,y);
+      c.scale(1,.63);
+      c.fillStyle='#102542'; c.fillRect(-167,-39,334,78);
+      c.beginPath();c.arc(0,0,86,0,tau);c.fill();
+      c.fillStyle='#f8f4e2';
+      for(const x of [-157,84])c.fillRect(x,-31,73,62);
+      c.beginPath();
+      for(let i=0;i<10;i++){
+        const r=i%2?30:80,a=i*Math.PI/5-Math.PI/2;
+        c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+      }
+      c.closePath(); c.fill();
+      c.restore();
+    }
+    c.fillStyle='#ffcf64';c.fillRect(990,0,10,512);
+  }else{
+    c.fillRect(765,0,26,512);
+    c.fillRect(810,0,8,512);
+    c.font='bold 78px Arial';c.textAlign='center';
+    for(const x of [0,256]){
+      c.save(); c.translate(673,x); c.scale(x?1:-1,x?1:-1);
+      c.fillText('27',0,27);
+      c.restore();
+    }
+  }
+}
+
+function paint(cessna:boolean, isWing:boolean,corsair=false) {
   const {texture,ctx:c} = canvasMap(1024,512);
   c.fillStyle = cessna ? '#ede9dd' : '#68716a';
   c.fillRect(0,0,1024,512);
-  if (!cessna) {
+  if(corsair) navy(c,isWing);
+  else if (!cessna) {
     c.fillStyle = '#394b3e';
     for (let i=0; i<6; i++) {
       c.beginPath();
@@ -131,23 +188,30 @@ export class LandPlane {
   private readonly blur = new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
   private readonly blades = new THREE.Group();
   private readonly cessna:boolean;
+  private readonly corsair:boolean;
   private panelTime = 1;
   private readonly legs: {pivot: THREE.Group, side: number}[] = [];
   private previousValid = false;
 
   constructor(scene: THREE.Scene, model:Model) {
+    const f=this.corsair=model==='corsair';
     this.cessna = model === 'cessna';
     const c = this.cessna;
     this.eye = c ? vec(-0.17,0.94,-0.11) : vec(0,1.02,1.14);
     this.root.name = model;
     this.root.add(this.cabin,this.prop,this.pilot,this.gear,this.rudder);
     this.prop.add(this.blades);
-    const skin = paint(c,false), foil = paint(c,true);
-    const color = finish(c ? 0xf3eddf : 0x53634d);
-    const accent = finish(c ? 0x163b5e : 0x9c3528);
+    const skin = paint(c,false,f), foil = paint(c,true,f);
+    const color = finish(f?0x183956:c ? 0xf3eddf : 0x53634d);
+    const accent = finish(f?0xe9e8d6:c ? 0x163b5e : 0x9c3528);
     const glass = new THREE.MeshPhysicalMaterial({color:0x86adbd,transparent:true,opacity:0.38,
       depthWrite:false,metalness:0.24,roughness:0.11,clearcoat:1,side:THREE.DoubleSide});
-    const stations: Station[] = c ? [
+    const stations: Station[] = f ? [
+      [-3.59,.65,.65,.16],[-3.53,.73,.73,.16],[-3.37,.77,.77,.16],[-2.34,.77,.77,.16],
+      [-2.25,.69,.7,.15],[-1.8,.67,.68,.14],[-.52,.62,.68,.13],[.36,.57,.62,.09],
+      [1.1,.54,.56,.07],[1.95,.48,.54,.10],[2.66,.42,.53,.16],[3.54,.31,.41,.21],
+      [4.32,.235,.31,.25],[5.21,.15,.23,.28],[5.64,.045,.083,.29],[5.8,.01,.01,.3]
+    ] : c ? [
       [-2.54,.28,.3,.15],[-2.38,.42,.43,.14],[-1.87,.48,.48,.13],
       [-1.07,.56,.51,.11],[-.54,.61,.49,.05],[.31,.62,.5,.03],[1.02,.59,.46,.06],
       [1.65,.46,.43,.12],[2.33,.32,.32,.16],[3.65,.19,.22,.2],[4.9,.11,.13,.21],[5.25,.01,.02,.23]
@@ -156,15 +220,43 @@ export class LandPlane {
       [-.67,.54,.65,.12],[.15,.54,.64,.07],[.78,.53,.6,.05],[1.55,.48,.58,.08],
       [2.08,.44,.58,.15],[2.88,.35,.47,.18],[4.3,.2,.29,.19],[5.04,.075,.16,.19],[5.26,.01,.01,.24]
     ];
-    this.part(body(stations),skin);
-    const span = c ? 5.5 : 5.62;
-    const wingY = c ? 1.27 : -0.23, wingZ = c ? 0.14 : -0.45;
-    const main = wing(span,c?1.68:2.45,!c,c?0.11:0.47);
-    const tail = wing(c?1.7:1.78,1.08,!c,0.03);
+    this.part(body(stations,!c),skin);
+    if(f){
+      this.part(new THREE.CircleGeometry(.658,32),this.rubber,[0,.16,-3.59]).rotation.y=Math.PI;
+      this.part(new THREE.TorusGeometry(.66,.035,8,36),color,[0,.16,-3.59]);
+      for(let j=0;j<18;j++){
+        const a=j*tau/18,x=Math.cos(a),y=Math.sin(a);
+        this.rod([.22*x,.16+.22*y,-3.62],[.57*x,.16+.57*y,-3.62],.065,this.trim);
+        this.rod([.22*x,.16+.22*y,-3.69],[.53*x,.16+.53*y,-3.69],.014,this.alloy);
+        const flap=this.box([.23,.042,.25],[.746*x,.16+.746*y,-2.3],color);
+        flap.rotation.z=a-Math.PI/2;
+      }
+      this.rod([0,.63,2.49],[0,1.71,2.83],.026,color);
+      this.rod([0,1.71,2.83],[0,1.9,5.18],.006,this.trim);
+      this.rod([0,-.28,3.28],[0,.015,5.21],.034,this.alloy);
+    }
+    const span = f?6.25:c ? 5.5 : 5.62;
+    const wingY = f?0:c ? 1.27 : -0.23, wingZ = f?0:c ? 0.14 : -0.45;
+    const main = f?gull():wing(span,c?1.68:2.45,!c,c?0.11:0.47);
+    const tail = wing(f?2.13:c?1.7:1.78,f?1.44:1.08,!c&&!f,0.03);
     for(const side of [-1,1]) {
       this.part(main,foil,[0,wingY,wingZ]).scale.x = side;
-      this.part(tail,color,[0,0.39,4.17]).scale.x = side;
-      if (c) {
+      this.part(tail,color,[0,0.39,f?4.75:4.17]).scale.x = side;
+      if(f){
+        // Leading-edge intakes, three gun ports per panel, and flap lines.
+        for(let j=0;j<3;j++){
+          const x=2.72+j*.25,y=-.45+j*.052;
+          this.rod([side*x,y,-1.43],[side*x,y,-1.65+j*.046],.047,this.rubber);
+        }
+        const inlet=this.box([.91,.146,.105],[side*1.27,-.40,-1.756],this.rubber);
+        inlet.rotation.z=-side*.264;
+        for(let i=0;i<6;i++){
+          const x=.89+i*.15;
+          this.box([.027,.144,.13],[side*x,-.055-.27*x,-1.759],color).rotation.z=-side*.264;
+        }
+        this.rod([side*.51,.086,-2.01],[side*.658,.096,-1.58],.086,this.trim);
+        this.box([.14,.038,.67],[side*1.55,-.34,-.48],this.rubber).rotation.z=-side*.26;
+      } else if (c) {
         this.rod([side*.5,-.25,.2],[side*3.57,1.27,-.06],.046,color);
         this.rod([side*.5,-.25,.2],[side*3.57,1.30,.48],.027,color);
       } else {
@@ -182,20 +274,24 @@ export class LandPlane {
         }
       }
       const tip = this.part(new THREE.SphereGeometry(.059,10,8),
-        new THREE.MeshBasicMaterial({color:side<0?0xff3624:0x4aff90}),[side*(span-.045),wingY+(c?.11:.47),wingZ+.13]);
+        new THREE.MeshBasicMaterial({color:side<0?0xff3624:0x4aff90}),[side*(span-.045),f?.265:wingY+(c?.11:.47),f?-.2:wingZ+.13]);
       tip.scale.z=1.48;
       const control = new THREE.Group();
-      control.position.set(side*(c?3.9:3.79),wingY+(c?.08:.33),wingZ+(c?.72:.915));
+      if(f) control.position.set(side*4.52,-.078,.49);
+      else control.position.set(side*(c?3.9:3.79),wingY+(c?.08:.33),wingZ+(c?.72:.915));
       this.controls.push(control);
       this.root.add(control);
-      const flap = this.box([c?2.4:1.86,.045,.24],[0,0,.12],color,control);
-      if(!c) control.rotation.y = side*.22;
+      const flap = this.box([f?2.54:c?2.4:1.86,.045,.24],[0,0,.12],color,control);
+      if(f)control.rotation.set(0,side*.092,side*.205,'YZX');
+      else if(!c) control.rotation.y = side*.22;
       flap.scale.y=.85;
       this.landingGear(side);
     }
     const fin = new THREE.Shape();
     fin.moveTo(0,0);
-    if(c) {
+    if(f){
+      fin.lineTo(1.63,0);fin.lineTo(.88,.65);fin.bezierCurveTo(.54,1.48,.63,1.75,0,1.75);
+    }else if(c) {
       fin.lineTo(1.7,0); fin.lineTo(.62,1.61); fin.lineTo(-.04,1.61);
     } else {
       fin.lineTo(1.08,0); fin.bezierCurveTo(.66,.71,.81,1.45,0,1.48);
@@ -203,17 +299,22 @@ export class LandPlane {
     fin.closePath();
     const finGeo = new THREE.ExtrudeGeometry(fin,{depth:.095,bevelSize:.027,bevelThickness:.03});
     finGeo.rotateY(Math.PI/2);
-    this.part(finGeo,color,[-.047,.235,4.84]);
-    this.rudder.position.set(0,.24,4.84);
+    this.part(finGeo,color,[-.047,.235,f?5.33:4.84]);
+    this.rudder.position.set(0,.24,f?5.33:4.84);
     const profile = new THREE.Shape();
     profile.moveTo(0,-.11);
-    profile.bezierCurveTo(-.63,-.08,-.65,c?1.62:1.45,0,c?1.62:1.45);
+    if(f){
+      profile.lineTo(-.56,.01);profile.lineTo(-.43,1.55);profile.lineTo(0,1.75);
+    }else profile.bezierCurveTo(-.63,-.08,-.65,c?1.62:1.45,0,c?1.62:1.45);
     profile.closePath();
     const rudderGeo = new THREE.ExtrudeGeometry(profile,{depth:.064,bevelSize:.02,bevelThickness:.02});
     rudderGeo.rotateY(Math.PI/2);
     this.part(rudderGeo,accent,[-.032,0,0],this.rudder);
-    this.rod([0,1.73,4.37],[0,1.73,4.83],.046,accent);
-    this.part(new THREE.SphereGeometry(.052,8,6),this.glow,[0,1.86,4.69]);
+    if(f){
+      this.box([.168,.135,.59],[0,1.75,5.13],accent);
+      this.box([.166,.069,.72],[0,1.53,5.06],accent);
+    }else this.rod([0,1.73,4.37],[0,1.73,4.83],.046,accent);
+    this.part(new THREE.SphereGeometry(.052,8,6),this.glow,[0,f?2:1.86,f?5.3:4.69]);
     this.buildCabin(color,glass);
     this.buildProp(accent);
     this.beam.position.set(0,.2,-3.7);
@@ -273,7 +374,8 @@ export class LandPlane {
     let assembly = this.gear;
     if (!c) {
       const pivot = new THREE.Group();
-      pivot.position.set(side*1.41,-.21,-.51);
+      if(this.corsair)pivot.position.set(side*2.04,-.63,-1.11);
+      else pivot.position.set(side*1.41,-.21,-.51);
       this.gear.add(pivot);
       assembly = new THREE.Group();
       assembly.position.copy(pivot.position).negate();
@@ -287,6 +389,20 @@ export class LandPlane {
       this.rod([x-r*.3,y,z],[x+r*.3,y,z],r*.46,this.alloy,assembly);
       this.rod([x-r*.33,y,z],[x+r*.33,y,z],r*.23,this.trim,assembly);
     };
+    if(this.corsair){
+      const x=side*2.04;
+      wheel(x,-1.16,.325);
+      this.rod([x,-1.2,-1.16],[x,-.56,-1.11],.069,this.alloy,assembly);
+      this.rod([x,-1.08,-1.15],[x,-.64,-.65],.032,this.trim,assembly);
+      this.box([.045,.46,.49],[x+side*.18,-.86,-1.12],this.trim,assembly);
+      this.batch(assembly);
+      if(side<0){
+        assembly=this.gear;
+        wheel(0,4.96,.16);
+        this.rod([0,.1,4.87],[0,-1.34,4.96],.052,this.trim,assembly);
+      }
+      return;
+    }
     const x = (c?1.22:.95)*side, z = c?.62:-.92;
     wheel(x,z,c?.29:.33);
     this.rod([x,-1.2,z],[side*(c?.39:1.41),-.21,c?.3:-.51],.058,this.alloy,assembly);
@@ -352,9 +468,10 @@ export class LandPlane {
     this.box([width+.047,.052,.248],[0,dashY+.177,dashZ-.04],this.rubber,cabin);
     this.part(new THREE.PlaneGeometry(width,.324),
       new THREE.MeshBasicMaterial({map:this.dash.texture,toneMapped:false}),[0,dashY,dashZ],cabin);
-    this.yoke.position.set(this.eye.x,dashY-.084,dashZ+.23);
+    const yokeY=dashY-(c?.084:.15);
+    this.yoke.position.set(this.eye.x,yokeY,dashZ+.23);
     cabin.add(this.yoke);
-    this.rod([this.eye.x,dashY-.084,dashZ],[this.eye.x,dashY-.084,dashZ+.23],.019,this.trim,cabin);
+    this.rod([this.eye.x,yokeY,dashZ],[this.eye.x,yokeY,dashZ+.23],.019,this.trim,cabin);
     if(c) {
       this.rod([-.125,0,0],[.125,0,0],.014,this.alloy,this.yoke);
       for(const side of [-1,1]) this.rod([side*.121,-.025,0],[side*.135,.092,0],.018,this.rubber,this.yoke);
@@ -367,11 +484,11 @@ export class LandPlane {
 
   private buildProp(paint:THREE.Material) {
     const c = this.cessna;
-    this.prop.position.set(0,c?.15:.22,c?-2.58:-3.48);
+    this.prop.position.set(0,this.corsair?.16:c?.15:.22,this.corsair?-3.88:c?-2.58:-3.48);
     const spinner = this.part(body([[-.47,.007, .007,0],[-.36,.153,.153,0],[-.15,.242,.242,0],
       [.075,.286,.286,0]]),paint,[0,0,0],this.prop);
-    if(c) spinner.scale.setScalar(.77);
-    const radius = c?.946:1.52;
+    if(c || this.corsair) spinner.scale.setScalar(.77);
+    const radius = this.corsair?1.62:c?.946:1.52;
     const n = c ? 2 : 3;
     const tip = finish(0xe8af38);
     const {texture,ctx} = canvasMap(256,256);
@@ -429,7 +546,7 @@ export class LandPlane {
     }
     c.font='bold 21px monospace';
     c.fillStyle = night?'#ffc686':'#e2e2ce';
-    c.fillText(this.cessna ? 'SKYHAWK    /    ZK-PAC' : 'SPITFIRE    /    PACIFIC FLIGHT',384,229);
+    c.fillText(this.cessna ? 'SKYHAWK    /    ZK-PAC' : this.corsair?'F4U CORSAIR    /    VF-27':'SPITFIRE    /    PACIFIC FLIGHT',384,229);
     this.dash.texture.needsUpdate=true;
   }
 
@@ -445,9 +562,13 @@ export class LandPlane {
     this.glow.color.setHex(night && running ? 0xffefd0 : 0x937568);
     const travel = 1 - gearExtension;
     for (const {pivot, side} of this.legs) {
-      pivot.rotation.z = side * 2.03 * travel * travel * (3 - 2 * travel);
+      if(this.corsair){
+        const fold=travel*travel*(3-2*travel);
+        pivot.rotation.set(-1.57*fold,side*1.57*fold,0);
+      }else pivot.rotation.z = side * 2.03 * travel * travel * (3 - 2 * travel);
       pivot.visible = gearExtension > .04;
     }
+    if(this.corsair)this.gear.visible=gearExtension>.04;
     if(this.previousValid && dt>0) {
       const delta = this.rate.copy(this.previous).invert().multiply(quaternion);
       const scale=(delta.w<0?-2:2)/dt;

@@ -34,6 +34,21 @@ const spitfireProbes=[
   new Vector3(0,1.25,4),new Vector3(-1.7,0,4),new Vector3(1.7,0,4),
 ];
 
+// Sample the bent spar from the fuselage down to the wheel wells, then
+// back up to each outer tip. Also used by the Tasman scenery sweep.
+export function gullHeight(x:number){
+  const d=Math.abs(x);
+  return d<=2.04 ? -.18-.45*d/2.04 : -.63+.89*(d-2.04)/4.21;
+}
+const corsairProbes=[
+  ...Array.from({length:25},(_,i)=>{
+    const x=(i-12)*6.25/12;
+    return new Vector3(x,gullHeight(x),-.55+.35*Math.abs(x)/6.25);
+  }),
+  ...Array.from({length:12},(_,i)=>new Vector3(0,-.52,-4.25+i*.92)),
+  new Vector3(0,1.65,5),new Vector3(-2.1,.15,5),new Vector3(2.1,.15,5),
+];
+
 export function tenderHeight(x: number, z: number) {
   if (Math.abs(x) < 1 && Math.abs(z + 16) < 1) return 46.8;
   if (Math.abs(x) < 5.5 && Math.abs(z + 16) < 7) return 25.5;
@@ -77,7 +92,7 @@ export class AirframeContacts {
   }
 
   check(position: Vector3, orientation: Quaternion, world: Surface, time: number, sea: number,
-        traffic: readonly Traffic[],spitfire=false) {
+        traffic: readonly Traffic[],fighter:boolean|'corsair'=false) {
     const travel = this.previous.distanceTo(position) + 14*this.orientation.angleTo(orientation);
     // The engine advances traffic after checking contacts. Predict its movement
     // during this same frame, accounting for closing speed in the sample spacing.
@@ -101,7 +116,7 @@ export class AirframeContacts {
       const fraction = i / steps;
       const sampleTime = time - dt * (1 - fraction);
       this.rotation.slerpQuaternions(this.orientation, orientation, fraction);
-      for (const probe of spitfire?spitfireProbes:probes) {
+      for (const probe of fighter==='corsair'?corsairProbes:fighter?spitfireProbes:probes) {
         const p = this.point.copy(probe).applyQuaternion(this.rotation)
           .addScaledVector(this.previous, 1-fraction).addScaledVector(position, fraction);
         const land = world.getIslandCollisionHeight(p.x, p.z);
@@ -110,7 +125,7 @@ export class AirframeContacts {
         if (Math.abs(x) < 12 && (p.y < tenderHeight(x, z)
           || (Math.abs(x) < 1 && Math.abs(z-38) < 10.5 && Math.abs(p.y-16-(z-38)*0.4) < 1)
           || (Math.abs(p.y-46) < 1 && x*x + (z+16)**2 < 18.1))) return 'Tender collision';
-        if (probe.y >= 2 && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
+        if ((probe.y >= 2 || fighter==='corsair') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
           return 'Wing or tail submerged';
         }
         for (const { unit, inverse } of this.nearby) {

@@ -34,7 +34,7 @@ export interface MissionConfig {
   conditions?: Conditions;
   airSpawn?: 'abel'|'mapua';
   region?: 'tasman'|'pacific';
-  model?: 'cessna'|'spitfire'|'catalina';
+  model?: 'cessna'|'spitfire'|'corsair'|'catalina';
   start?: 'cold'|'runway'|'air';
   rescueRun?: boolean;
   sortie?: 'dogfight' | 'free' | 'circuit';

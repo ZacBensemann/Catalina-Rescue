@@ -162,7 +162,8 @@ export function startGame(crew: CrewLink) {
     const skill=world.extra?.difficulty;
     if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
-    cfg.model=!cfg.duel && world.extra?.spitfire===true?'spitfire':'catalina';
+    cfg.model=cfg.duel?'catalina':world.extra?.fighter==='corsair'?'corsair'
+      :world.extra?.spitfire===true?'spitfire':'catalina';
     if(!cfg.duel && cfg.model==='catalina'){
       cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);
     }

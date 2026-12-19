@@ -21,7 +21,7 @@ type Mode = 'dogfight'|'free';
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
   airframe:import('../types').AirframeVariant='rescue';
-  spitfire=false;
+  fighter?:'spitfire'|'corsair';
   boats=0;
   series?:DuelSeries;
   wrecks?:number[][];
@@ -120,7 +120,7 @@ export class Formation {
       if(Array.isArray(row)&&row.length===7&&row.every(Number.isFinite))traffic.push(new Vector3().fromArray(row));
     }
     const spawn=joinPosition(world.ship,slot,terrain,traffic);
-    if(this.spitfire)f.configureLand('spitfire','air',spawn.pos,spawn.heading);
+    if(this.fighter)f.configureLand(this.fighter,'air',spawn.pos,spawn.heading);
     else f.reset(spawn.pos,spawn.heading);
     f.velocity.copy(spawn.velocity);
     f.throttle=Math.max(.65,world.ship.throttle);
@@ -148,7 +148,7 @@ export class Formation {
 
   private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100){
     if(this.models.length===this.used){
-      const model=this.spitfire?new LandPlane(this.scene,'spitfire'):new FormationPlane();
+      const model=this.fighter?new LandPlane(this.scene,this.fighter):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
@@ -302,7 +302,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

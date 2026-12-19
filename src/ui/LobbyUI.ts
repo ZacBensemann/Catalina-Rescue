@@ -116,10 +116,10 @@ export class LobbyUI {
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
-    const fighter=formation && !duel && select('pacific-plane').value==='spitfire';
-    const wingMode=!formation?'none':duel?'locked':fighter?'spitfire':'choice';
+    const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
+    const wingMode=!formation?'none':duel?'locked':fighter?'fighter':'choice';
     const leadKit=duel?'PBY Catalina · Twin .50 · Match rules'
-      : fighter?'Spitfire · Guns'+(mode==='free'?' · Bombs':'')
+      : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
     const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode};
@@ -257,7 +257,7 @@ export class LobbyUI {
             </div>
           </div>
           <div id="aircraft-options" hidden>
-            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option><option value="spitfire">Spitfire</option></select></label>
+            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option><option value="spitfire">Spitfire</option><option value="corsair">F4U Corsair</option></select></label>
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option></select></label>
           </div>
           <div id="escort-options" hidden>
@@ -282,9 +282,9 @@ export class LobbyUI {
             <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
           </div>
           <div id="nz-options" hidden>
-            <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="catalina">PBY Catalina</option></select></label>
+            <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="corsair">F4U Corsair</option><option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option></select></label>
-            <span>Spitfire gear · G / right stick click / tap GEAR</span>
+            <span>Fighter gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
           <div id="dispatch-ready" hidden role="status"></div>
@@ -678,7 +678,7 @@ export class LobbyUI {
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout=wingKit();
-        const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';
+        const model=sortie!=='circuit' && !duel && (plane.value==='spitfire' || plane.value==='corsair')?plane.value:'catalina';
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});

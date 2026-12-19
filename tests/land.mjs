@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { Vector3, Quaternion } from 'three';
+import { SceneryContacts } from '../src/world/SceneryContacts.ts';
+import { AirframeContacts } from '../src/physics/AirframeContacts.ts';
 import { FlightDynamics, landStats } from '../src/physics/FlightDynamics.ts';
 import { computeAircraftStats, gunsEnabled } from '../src/types.ts';
 
@@ -30,7 +32,7 @@ function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   return { f, run };
 }
 
-for (const model of ['cessna', 'spitfire', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
   test(model + ' cold start, taxi steering and wheel braking', () => {
     const { f, run } = prepare(model, 'cold');
     assert.equal(f.engineRunning, false);
@@ -81,7 +83,7 @@ for (const model of ['cessna', 'spitfire', 'catalina']) {
   });
 }
 
-for (const model of ['cessna', 'spitfire', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
   test(model + ' has equal pitch and roll authority over runway and open water', () => {
     const inland = prepare(model, 'air', wheelY + 4);
     const coast = prepare(model, 'air', wheelY + 4);
@@ -109,44 +111,46 @@ for (const model of ['cessna', 'spitfire', 'catalina']) {
   }
 }
 
-test('Spitfire gear stays up through a stall and reverses mid-travel on command', () => {
-  for (const hz of [20, 60]) {
-    const { f, run } = prepare('spitfire', 'air', 1200, hz);
-    f.velocity.set(0, -12, -15);
-    run(0.2);
-    assert.ok(f.telemetry.isStalling);
-    run(2);
-    assert.equal(f.gearState, 'UP');
-    f.toggleGear();
-    run(1);
-    assert.equal(f.gearState, 'LOWERING');
-    assert.ok(Math.abs(f.gearExtension - 0.5) < 1e-6);
-    f.toggleGear();
-    assert.equal(f.gearState, 'RAISING');
-    run(1);
-    assert.equal(f.gearState, 'UP');
-    f.toggleGear();
-    run(2);
-    assert.equal(f.gearState, 'DOWN');
-  }
-});
+for(const fighter of ['spitfire','corsair']){
+  test(fighter+' gear stays up through a stall and reverses mid-travel on command', () => {
+    for (const hz of [20, 60]) {
+      const { f, run } = prepare(fighter, 'air', 1200, hz);
+      f.velocity.set(0, -12, -15);
+      run(0.2);
+      assert.ok(f.telemetry.isStalling);
+      run(2);
+      assert.equal(f.gearState, 'UP');
+      f.toggleGear();
+      run(1);
+      assert.equal(f.gearState, 'LOWERING');
+      assert.ok(Math.abs(f.gearExtension - 0.5) < 1e-6);
+      f.toggleGear();
+      assert.equal(f.gearState, 'RAISING');
+      run(1);
+      assert.equal(f.gearState, 'UP');
+      f.toggleGear();
+      run(2);
+      assert.equal(f.gearState, 'DOWN');
+    }
+  });
 
-test('Spitfire needs locked wheels at touchdown and cannot retract on the runway', () => {
-  for (const lower of [true, false]) {
-    const { f, run } = prepare('spitfire', 'air', wheelY + 0.1);
-    if (lower) f.toggleGear();
-    f.velocity.set(0,-2,-29);
-    assert.ok(run(0.15) >= 100);
-  }
-  for (const start of ['cold', 'runway']) {
-    const { f, run } = prepare('spitfire', start);
-    f.toggleGear();
-    run(3);
-    assert.equal(f.gearState, 'DOWN');
-  }
-});
+  test(fighter+' needs locked wheels at touchdown and cannot retract on the runway', () => {
+    for (const lower of [true, false]) {
+      const { f, run } = prepare(fighter, 'air', wheelY + 0.1);
+      if (lower) f.toggleGear();
+      f.velocity.set(0,-2,-29);
+      assert.ok(run(0.15) >= 100);
+    }
+    for (const start of ['cold', 'runway']) {
+      const { f, run } = prepare(fighter, start);
+      f.toggleGear();
+      run(3);
+      assert.equal(f.gearState, 'DOWN');
+    }
+  });
+}
 
-test('Spitfire gear commands leave other aircraft alone', () => {
+test('Fighter gear commands leave other aircraft alone', () => {
   for (const model of ['cessna', 'catalina']) {
     const { f, run } = prepare(model, 'air', 600);
     f.toggleGear();
@@ -154,6 +158,21 @@ test('Spitfire gear commands leave other aircraft alone', () => {
     assert.equal(f.gearState, undefined);
     assert.equal(f.gearExtension, 1);
   }
+});
+
+test('Corsair sweeps its low gull knees and wider tips against Pacific terrain and Tasman scenery',()=>{
+  const p=new Vector3(0,10,0),q=new Quaternion();
+  const world={tenderPosition:new Vector3(200,0,0),getWaveHeight:()=>0,
+    getIslandCollisionHeight:(x)=>Math.abs(2.08-x)<.1?9.5:0};
+  const terrain=new AirframeContacts();
+  terrain.begin(p,q);
+  assert.equal(terrain.check(p,q,world,0,0,[],true),'');
+  assert.equal(terrain.check(p,q,world,0,0,[],'corsair'),'Terrain strike');
+  const trees=new SceneryContacts();
+  trees.add('Tree',new Vector3(6.35,10.25,-.4),.2,.2,.2);
+  trees.begin(p,q);
+  assert.equal(trees.check(p,q,'spitfire'),'');
+  assert.equal(trees.check(p,q,'corsair'),'Tree');
 });
 
 test('Pilot, crew and AI share one armament rule across missions',()=>{

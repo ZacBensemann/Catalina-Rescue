@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
 
-type LandModel = 'cessna' | 'spitfire' | 'catalina';
+type LandModel = 'cessna' | 'spitfire' | 'corsair' | 'catalina';
 // SI game profiles. Engine and handling coefficients are tuned for keyboard flight.
 const landProfiles = {
   cessna: { massKg: 1080, wingArea: 16.2, maxThrust: 3050, maxSpeed: 67, cruiseSpeed: 48, turnRate: 0.98, pitchRate: 0.93 },
+  // Heavier naval fighter: higher wing loading and cruise speed, slower turn-in.
+  corsair: { massKg: 4850, wingArea: 29.2, maxThrust: 21200, maxSpeed: 176, cruiseSpeed: 110, turnRate: 1.62, pitchRate: 1.34 },
   spitfire: { massKg: 3000, wingArea: 22.5, maxThrust: 14100, maxSpeed: 156, cruiseSpeed: 96, turnRate: 1.85, pitchRate: 1.48 },
   catalina: { massKg: 11800, wingArea: 130, maxThrust: 34000, maxSpeed: 76, cruiseSpeed: 52, turnRate: 0.76, pitchRate: 0.82 },
 };
@@ -53,14 +55,16 @@ export class FlightDynamics {
   private gearDown = true;
   public gearExtension = 1;
 
+  private get retractable(){return this.landModel==='spitfire' || this.landModel==='corsair';}
+
   public get gearState() {
-    if (this.landModel !== 'spitfire') return undefined;
+    if (!this.retractable) return undefined;
     if (this.gearDown) return this.gearExtension === 1 ? 'DOWN' : 'LOWERING';
     return this.gearExtension === 0 ? 'UP' : 'RAISING';
   }
 
   public toggleGear(down = !this.gearDown) {
-    if (this.landModel !== 'spitfire' || this.grounded) return;
+    if (!this.retractable || this.grounded) return;
     this.gearDown = down;
   }
 
@@ -184,7 +188,7 @@ export class FlightDynamics {
     this.wasInWater = false;
     this.engineRunning = start !== 'cold';
     this.grounded = start !== 'air';
-    this.gearDown = this.grounded || model !== 'spitfire' || approach;
+    this.gearDown = this.grounded || !this.retractable || approach;
     this.gearExtension = Number(this.gearDown);
     this.onRunway = start === 'runway';
     this.groundHeight = this.grounded ? position.y - 1.5 : null;
@@ -443,7 +447,7 @@ export class FlightDynamics {
     const kInduced = 0.048; // AR ~8.5 parasol wing
     const postStallDrag = liftEval.isStalled ? 1.15 * Math.sin(alpha) * Math.sin(alpha) : 0;
     const sideslipDrag = 0.28 * Math.sin(beta) * Math.sin(beta);
-    const gearDrag = this.landModel === 'spitfire' ? 0.012 * this.gearExtension : 0;
+    const gearDrag = this.retractable ? 0.012 * this.gearExtension : 0;
     const cd = cd0 + gearDrag + flapDrag + kInduced * liftEval.cl * liftEval.cl + postStallDrag + sideslipDrag;
 
     if (airspeed > 0.5) {
@@ -696,10 +700,10 @@ export class FlightDynamics {
       const nose = this.getForwardVector(this.bodyFwd);
       const pitch = Math.asin(clamp(nose.y, -1, 1));
       const bank = Math.atan2(-this.getRightVector(this.bodyRight).y, this.getUpVector(this.bodyUp).y);
-      const rotationSpeed = this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
+      const rotationSpeed = this.landModel === 'corsair' ? 42 : this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
       const authority = smoothstep(rotationSpeed * 0.6, rotationSpeed, airspeed);
       const targetPitch = Math.max(0, input.pitch) * authority * 0.175;
-      const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'spitfire' ? 0.54 : 0.38;
+      const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'corsair' ? 0.48 : this.landModel === 'spitfire' ? 0.54 : 0.38;
       const turn = -input.yaw * steer * clamp(horizSpeed / 4, 0, 1) / (1 + horizSpeed ** 2 / 260);
       this.angAccelBody.set(
         (targetPitch - pitch) * 25 - this.angularVelocity.x * 9,

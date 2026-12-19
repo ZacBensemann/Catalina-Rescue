@@ -1,3 +1,4 @@
+import {gullHeight} from '../physics/AirframeContacts.ts';
 import { Quaternion, Vector3 } from 'three';
 
 type Obstacle = {
@@ -34,10 +35,11 @@ export class SceneryContacts {
     this.orientation.copy(rotation);
   }
 
-  check(position:Vector3, rotation:Quaternion, model:'cessna'|'spitfire'|'catalina') {
+  check(position:Vector3, rotation:Quaternion, model:'cessna'|'spitfire'|'corsair'|'catalina') {
     const cx=bucket(position.x), cz=bucket(position.z);
     const pby=model==='catalina';
-    const span=pby?15.8:model==='cessna'?5.5:5.62;
+    const corsair=model==='corsair';
+    const span=pby?15.8:corsair?6.25:model==='cessna'?5.5:5.62;
     const wingY=pby?2.9:model==='cessna'?.8:-.35;
     for(let x=cx-1;x<=cx+1;x++) for(let z=cz-1;z<=cz+1;z++){
       const items=this.cells.get(key(x,z));
@@ -46,9 +48,10 @@ export class SceneryContacts {
         if(obj.centre.distanceToSquared(position)>55*55) continue;
         const n=Math.ceil(span/.95);
         for(let i=-n;i<=n;i++){
-          if(this.hit(obj,position,rotation,span*i/n,wingY,0,.48))return obj.label;
+          const dx=span*i/n;
+          if(this.hit(obj,position,rotation,dx,corsair?gullHeight(dx):wingY,corsair?-.4:0,.48))return obj.label;
         }
-        for(let i=pby?-8:-3;i<=(pby?10:4);i++){
+        for(let i=pby?-8:corsair?-4:-3;i<=(pby?10:corsair?6:4);i++){
           if(this.hit(obj,position,rotation,0,0,i,pby?1.15:.64))return obj.label;
         }
       }

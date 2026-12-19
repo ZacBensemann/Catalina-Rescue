@@ -91,6 +91,10 @@ body:has(#hud-root:not(.hidden)) > #voice-chat {
   left: max(18px,env(safe-area-inset-left));
   right: auto;
 }
+body:has(> #voice-chat:not([hidden])) .fpv-mode #run-guide { top: 62px }
+@media (max-width:560px) {
+  body:has(> #voice-chat:not([hidden])) .fpv-mode #run-guide { top: 104px }
+}
 body:has(#hud-root:not(.hidden)) > #voice-chat #voice-panel { left: 0; right: auto }
 body:has(> #voice-chat:not([hidden])) #hud-root .brand-wordmark { visibility: hidden }
 @media (max-width:560px) {

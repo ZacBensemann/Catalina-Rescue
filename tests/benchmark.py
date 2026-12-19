@@ -9,6 +9,7 @@ parser.add_argument('--height',type=int,default=1080)
 parser.add_argument('--seconds',type=int,default=12)
 parser.add_argument('--warmup',type=float,default=5.5)
 parser.add_argument('--preset',choices=['high','balanced','mobile'],default='high')
+parser.add_argument('--aircraft',choices=['catalina','corsair','spitfire'],default='catalina')
 parser.add_argument('--mode',default='free')
 parser.add_argument('--storm',action='store_true')
 parser.add_argument('--crew',action='store_true')
@@ -75,6 +76,8 @@ try:
             page.bring_to_front()
             page.click('#link-back')
         page.click('[data-sortie='+('dogfight' if args.mode=='teams' else args.mode)+']')
+        if args.mode in ('free','dogfight'):
+            page.select_option('#pacific-plane',args.aircraft)
         if args.mode=='teams':
             page.select_option('#fight-rules','teams')
             page.select_option('#bot-allies','7')
