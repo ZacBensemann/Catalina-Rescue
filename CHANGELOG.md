@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v45 · `1b66b1c` · Aircraft, water and landscapes
+
+- [Game Feel](GAME_DESIGN.md#game-feel) covers cockpit hardware, fighter, trainer, Mitchell and Catalina finishes, reefs, vegetation and rural Tasman. Changes span `src/entities`, `src/world`, `src/graphics`, `package.json` and `tests` including two new galleries.
+- 669 tests, production build and 14 fixed-resolution Edge views passed. Lagoon cockpit averaged 319→219 draws and 1.025M→860k triangles over 30 frames at 1280×720. Radeon D3D11, Edge 159, 15 Cadets over 12 s averaged 59.91 FPS for both desktop planes at 1120×630 and emulated Galaxy at 777×306, p95 16.8–17.1 ms. Actual phone unverified.
+- Singapore v45 passed health and offline-after-load checks with 15 bots, Corsair, 20 mm, pause and resume. No account traffic or sockets.
+
 ### Codex · Fly v43 and v44 · `b99e9f8` and `ca822b7` · Dogfight and relay timing
 
 - Fly v44 passed health and public Edge checks. A 15-bot Corsair launch showed 799 m and 82% throttle at the first reading. Updated tests/solo_dogfight.py verified the new 800 m entry, controlled dive and retry. Fighter power starts at a minimum of 82% in solo dogfights and arena lives including hosted respawns. A physical throttle can override it.

@@ -6,13 +6,18 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v44](https://mayday-pacific.fly.dev/) at `ca822b7`. Online accounts remain local-only on port 8098. No paid services requested.
+**Current build** · [Fly v45](https://mayday-pacific.fly.dev/) at `1b66b1c`. Public accounts off. Local-only testing on port 8098.
+
+- Aircraft paint, cockpit and islands verified in 14 views. 669 tests passed. 15 bots held 59.91 FPS on desktop and emulated mobile. Physical S24 and remote internet pair remain unverified.
+- Next check · Low passes, night lighting, map visibility and crash visuals.
+
+## Earlier handoffs
+
+> [Fly v44](https://mayday-pacific.fly.dev/) at `ca822b7`. Online accounts remain local-only on port 8098. No paid services requested.
 
 - 659 automated tests and build passed. Public 15-bot Corsair launch showed 799 m, 82% throttle and the climb display. Local dive and retry passed from 800 m.
 - Next playtest · Compare Cadet and Ace on a hard reversal inside 240 m. Check for an opening to turn behind them. Distant bots can still cover the attacker. Check Approach Hold if climbing feels restricted.
 - Graphics idea · Bake panel variation and exhaust stains into fighter textures. Compare with the same 15-bot flight. Physical S24 Ultra and two real internet connections remain unverified.
-
-## Earlier handoffs
 
 > Fly v42 · `bfc9a05` · Live in Singapore, public accounts excluded. Local accounts refreshed on 127.0.0.1 port 8098. The public build includes portable loadouts, a network-aware lead cue, adaptive formation smoothing, connection warnings and compact solo standings. Real remote hardware jitter still needs field testing.
 

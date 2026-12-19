@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Compare fighter skin weathering baked into existing texture canvases against the same 15-bot benchmark.~~ *(Implemented 2026-12-20 by Codex — `1b66b1c`: Detailed wing seams, hinges, chips and exhaust, with matching remote aircraft, instrument and bomber detail. Corsair and Catalina each averaged 59.91 FPS in Edge.)*
+- [x] ~~Filter Pacific reefs and ocean highlights, scale waves with altitude and improve Tasman fields.~~ *(Implemented 2026-12-20 by Codex — `1b66b1c`: Full resolution near the surface. Batched Catalina hardware, adaptive resolution and smaller bloom buffers kept the new artwork within the desktop frame budget.)*
 - [x] ~~Correct active arena clock drift and show the remaining beta window before launch.~~ *(Implemented 2026-12-20 by Codex — `b99e9f8`: Monotonic scheduling targets 20 Hz without catch-up bursts. Block expired arena starts and preserve co-op access.)*
 - [x] ~~Keep touch controls clear and prevent held triggers and departed wingmen from resuming unexpectedly.~~ *(Implemented 2026-12-20 by Codex — `b99e9f8`: Bail and Fire remain separate on short phones. Release held fire after menu transitions or respawn.)*
 - [x] ~~Give solo dogfights more altitude and create openings against close tail pursuit.~~ *(Implemented 2026-12-20 by Codex — `ca822b7`: 800 m solo and local kill battle entries, 82% minimum air-start fighter throttle in these dogfights, skill-dependent reaction windows and open-mode bot pursuit up to 2500 m.)*
