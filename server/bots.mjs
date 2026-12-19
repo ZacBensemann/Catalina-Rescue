@@ -2,12 +2,62 @@
 // Match all sixteen client starts (JoinPosition.ts).
 const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
 const skills={
-  cadet:  {turn:.29,lead:.67,error:.038,range:420,delay:800,interval:210,burst:4,pause:1100},
-  veteran:{turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650},
-  ace:    {turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440}
+  cadet:  {reserve:62,turn:.29,lead:.67,error:.038,range:420,delay:800,interval:210,burst:4,pause:1100},
+  veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650},
+  ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440}
 };
 const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
 const {sin,cos,atan2,hypot}=Math;
+
+// Friendly fire is disabled, but a pilot should still wait when a wingman
+// crosses the burst. Check closest approach during the shot's flight.
+function wingmanCrossing(bot,rows,now,range,dx,dy,dz){
+  if(!bot.team)return false;
+  const p=bot.pose;
+  for(const ally of rows.values()){
+    const q=ally.pose;
+    if(ally===bot || ally.team!==bot.team || !ally.hp || !q || now-ally.at>750)continue;
+    const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2];
+    const u=250*dx-q[7],v=250*dy-q[8],w=250*dz-q[9];
+    const t=clamp((x*u+y*v+z*w)/(u*u+v*v+w*w+1),0,range/250);
+    if((x-t*u)**2+(y-t*v)**2+(z-t*w)**2<17*17)return true;
+  }
+  return false;
+}
+
+
+// Lower cost wins. Use only visible motion and damage to infer a tail chase.
+function onTail(q,p){
+  const x=p[0]-q[0],y=p[1]-q[1],z=p[2]-q[2];
+  const d2=x*x+y*y+z*z;
+  if(d2>570**2 || d2<1)return false;
+  const pursuit=q[7]*x+q[8]*y+q[9]*z;
+  const escape=p[7]*x+p[8]*y+p[9]*z;
+  // Attacker inside a 25 degree cone, ally flying away within 60 degrees.
+  return pursuit>0 && escape>0 &&
+    pursuit*pursuit>.8214*d2*(q[7]**2+q[8]**2+q[9]**2) &&
+    escape*escape>.25*d2*(p[7]**2+p[8]**2+p[9]**2);
+}
+
+export function targetCost(bot,row,rows,baseCost,now){
+  if(!bot.team || (bot.skill!=='veteran' && bot.skill!=='ace') ||
+     row.team===bot.team || row.shield>now)return baseCost;
+  const ace=bot.skill==='ace',p=bot.pose,q=row.pose;
+  const nearby=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2 <= (ace?950:750)**2;
+  let committed=0,cover=1;
+  for(const ally of rows.values()){
+    if(ally.team!==bot.team || ally.id===bot.id || !ally.hp ||
+       !ally.pose || now-ally.at>750)continue;
+    if(ally.bot && ally.flight?.focus===row.id && !(ally.flight.breakUntil>now))committed++;
+    if(nearby && !(ally.shield>now) && ally.hp<=70 && onTail(q,ally.pose)){
+      // Choose the most urgent rescue. Multiple allies do not stack bonuses.
+      cover=Math.min(cover,ally.hp<=42 ? (ace ? .34 : .52) : (ace ? .58 : .74));
+    }
+  }
+  // Allow pairs to attack together, but steer a third pilot toward open targets.
+  const crowd=Math.min(3,Math.max(0,committed-1));
+  return baseCost*cover*(1+crowd*(ace ? .65 : .45));
+}
 
 function spawn(bot){
   const yaw=sectors[bot.slot]*Math.PI/8;
@@ -38,7 +88,8 @@ export function flyBot(bot,rows,dt,now){
     // Prefer a slightly more distant target in front, and finish a pass
     // rather than oscillating between nearby pilots.
     const forward=(x*p[7]+y*p[8]+z*p[9])/(s.speed*Math.sqrt(d2+1));
-    const cost=d2*(2-forward)*(row.id===s.focus ? .52:1)+(row.shield>now?1e12:0);
+    const base=d2*(2-forward)*(row.id===s.focus ? .52:1)+(row.shield>now?1e12:0);
+    const cost=targetCost(bot,row,rows,base,now);
     if(cost<best){best=cost;target=row;}
   }
   if(target?.id!==s.focus){
@@ -65,6 +116,10 @@ export function flyBot(bot,rows,dt,now){
   const bearing=atan2(-x,-z);
   let turn=atan2(sin(bearing-s.yaw),cos(bearing-s.yaw));
   let climb=atan2(y,hypot(x,z));
+  // Experienced pilots unload sooner in steep pursuits. Wait for a useful
+  // speed margin before pitching up again, even if the target changes.
+  if(s.speed>=72)s.recovering=false;
+  else if(s.speed<=57 || (target && climb>.23 && s.speed<=k.reserve))s.recovering=true;
   // Equal-speed opponents can get stuck circling together. Extend on a
   // tangent, staggering the break so both pilots do not mirror each other.
   if(target && now-s.pursuit>11000+(bot.slot%5)*1100){
@@ -81,12 +136,12 @@ export function flyBot(bot,rows,dt,now){
     const home=atan2(p[0],p[2])-s.yaw;
     turn=atan2(sin(home),cos(home));
     climb=(550-p[1])*.005;
-  }else if(extending){
-    turn=0;
-    climb=bot.slot%2 ? .18 : -.16;
   }else if(threat){
     turn=-1; // Both pilots break right on a head-on pass.
     climb=bot.slot<threat.slot ? .28 : -.28;
+  }else if(s.recovering || extending){
+    turn=0;
+    climb=s.recovering ? -.12 : bot.slot%2 ? .18 : -.16;
   }
   // A damaged elevator limits pursuit pitch. Keep the terrain recovery
   // override below so bots abandon a dive before clipping a ridge.
@@ -106,7 +161,11 @@ export function flyBot(bot,rows,dt,now){
   s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-rollStep,rollStep);
   s.yaw+=9.81*Math.tan(s.roll)/s.speed*dt;
   s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*.34,dt*.34);
-  s.speed+=clamp((!extending && distance<165?58:77)-s.speed,-dt*6,dt*4);
+  // Gravity trades height for airspeed. Full power restores speed gradually,
+  // while a close attack reduces throttle to avoid overshooting.
+  const cruise=!s.recovering && !extending && distance<165 ? 58 : 77;
+  const thrust=clamp((cruise-s.speed)*.19,-6,4);
+  s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56,79);
   const dx=-sin(s.yaw)*cos(s.pitch),dy=sin(s.pitch),dz=-cos(s.yaw)*cos(s.pitch);
   p[7]=s.speed*dx;p[8]=s.speed*dy;p[9]=s.speed*dz;
   p[0]+=p[7]*dt;p[1]+=p[8]*dt;p[2]+=p[9]*dt;
@@ -114,15 +173,16 @@ export function flyBot(bot,rows,dt,now){
   const a=sin(s.pitch/2),b=cos(s.pitch/2),c=sin(s.yaw/2),d=cos(s.yaw/2),e=sin(s.roll/2),f=cos(s.roll/2);
   p[3]=a*d*f+b*c*e;p[4]=b*c*f-a*d*e;p[5]=b*d*e-a*c*f;p[6]=b*d*f+a*c*e;
 
-  if(!target || extending || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
+  if(!target || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
   const aim=hypot(x,y,z);
   if(!aim || (dx*x+dy*y+dz*z)<.996*aim)return;
-  s.fireAt=now+k.interval;
-  if(++s.shots>=k.burst){s.shots=0;s.fireAt+=k.pause;}
   // Fine aim within the forward cone compensates for bank response lag.
   const u=.4*dx+.6*x/aim+k.error*sin(phase*4);
   const v=.4*dy+.6*y/aim+k.error*cos(phase*3);
   const w=.4*dz+.6*z/aim+k.error*sin(phase*5);
   const norm=hypot(u,v,w);
+  if(wingmanCrossing(bot,rows,now,aim,u/norm,v/norm,w/norm))return;
+  s.fireAt=now+k.interval;
+  if(++s.shots>=k.burst){s.shots=0;s.fireAt+=k.pause;}
   return [p[0],p[1],p[2],u/norm,v/norm,w/norm];
 }

@@ -9,6 +9,26 @@ const pilot=(slot,skill='veteran')=>({id:'p'+slot,slot,skill,life:1,hp:100,at:0,
 const roster=(...rows)=>new Map(rows.map(r=>[r.id,r]));
 const target=()=>({...pilot(1),pose:[0,550,60,0,0,0,1,0,0,0]});
 
+test('AI waits for crossing wingmen without spending its burst or blocking on stale traffic',()=>{
+  function encounter(override={}){
+    const bot={...pilot(0,'ace'),team:'red'},foe={...target(),team:'blue'};
+    const ally={...pilot(2),team:'red',pose:[-60,550,210,0,0,0,1,60,0,0],...override};
+    const rows=roster(bot,foe,ally);
+    flyBot(bot,rows,0,0);
+    const shot=flyBot(bot,rows,0,300);
+    return {bot,rows,shot,ally};
+  }
+  const {bot,rows,shot,ally}=encounter();
+  assert.equal(shot,undefined);
+  assert.equal(bot.flight.shots,0);
+  ally.pose[7]=-60;
+  assert.ok(flyBot(bot,rows,0,350));
+  assert.equal(bot.flight.shots,1);
+  assert.ok(encounter({at:-500}).shot);
+  assert.ok(encounter({hp:0}).shot);
+  assert.ok(encounter({pose:[0,550,-120,0,0,0,1,0,0,0]}).shot);
+});
+
 test('Arena wing hits slow bot roll and elevator damage limits pursuit pitch',()=>{
   function pursue(surfaces){
     const bot={...pilot(0),surfaces},foe=target(),rows=roster(bot,foe);
