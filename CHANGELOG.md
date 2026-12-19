@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `4710a66` · Water recovery and Fly v15
+
+- Damaged arena pilots can land on water, idle for eight seconds and fly again with full control. The client reports idle water contact and the relay checks height, speed and continuity. Gunfire, hits or loss of contact interrupt the timer. No respawn, score change or shield. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed flight-test.mjs, server/arena.mjs, src/game/{Arena,GameEngine}.ts, src/physics/FlightDynamics.ts, src/ui/HudUI.ts, tests/arena.py and tests/room.mjs. Updated both checklists, README, ROADMAP and HANDOFF.
+- 166 tests passed. Build passed with chunk warning. Real flight physics test covered a calm touchdown and idle. Local Edge used a controlled water pose to verify the repair countdown, warning clearance, unchanged scores, subsequent shootdown and host transfer. A 30-second 16-aircraft High team benchmark on Radeon D3D11 averaged 59.91 FPS at adaptive 1680×945 to 1920×1080. Median 16.7 ms, p95 16.9 ms and maximum 17.7 ms.
+- Zero rooms before deploying image `deployment-01MA6B78KGAXD0RRE981F37QF0`. One healthy Singapore Machine. Live battle_smoke.py --live --debrief --mobile-guest verified code entry, readiness, synthetic voice, Coral, Red victory and same-room rematch with two Edge clients and 14 bots. Zero rooms afterward. Fly trial limits remain.
+
 ### Codex · `a454bbc` · Live arena breakup and Fly v14
 
 - The relay distinguishes gun kills from crashes. In ongoing battles the downed pilot follows the wreck, then watches an available survivor until respawn. Teams only watch allies. Up to three nearby remote wrecks simulate at once within 2 km. Only the fall runs faster. A winning kill still goes directly to standings. See [Game Feel](GAME_DESIGN.md#game-feel).

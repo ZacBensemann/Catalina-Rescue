@@ -97,7 +97,9 @@
 - [x] ~~Add localized wing and tail damage to arena pilots and AI with visible warnings and per-life reset.~~ *(Completed 2026-12-19 by Codex — `9b32eaa`)*
 - [x] ~~Keep the missing-opponent prompt visible when a newly promoted host immediately requests a rematch.~~ *(Completed 2026-12-19 by Codex — `9b32eaa`)*
 - [x] ~~Extend breakup beyond duels and follow surviving pilots during arena respawns.~~ *(Completed 2026-12-19 by Codex — `a454bbc`)*
-- [ ] Add bailout and ditching options for pilots with damaged aircraft. Test rescue handoffs and prevent duplicate score credit.
+- [x] ~~Let a damaged Catalina ditch safely, repair on water and rejoin the fight without a death or lost score.~~ *(Completed 2026-12-19 by Codex — `4710a66`)*
+- [ ] Add bailout for damaged aircraft. Test rescue handoffs and prevent duplicate score credit.
+- [ ] Evaluate rough-weather repair accessibility under swell and wind with human pilots.
 - [ ] Measure frame pacing during simultaneous breakups on a physical phone. Test low-frame-rate impact visibility before respawn.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*

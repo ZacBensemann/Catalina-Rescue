@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Offer a water landing as a way to survive battle damage.~~ *(Implemented 2026-12-19 by Codex — `4710a66`: idle in sheltered water for eight seconds to restore hull and control surfaces. HUD countdown and completion chime. Firing or being hit resets the timer.)*
+
 - [x] ~~Keep arena battles moving as a downed aircraft separates, spirals and hits the surface.~~ *(Implemented 2026-12-19 by Codex — `a454bbc`: time-compressed wreck motion, independent debris, a live respawn countdown and automatic survivor chase view.)*
 
 - [x] ~~Show battle damage on arena aircraft and make wounded aircraft harder to control.~~ *(Implemented 2026-12-19 by Codex — `9b32eaa`: wing roll bias, reduced tail response, staggered smoke trails from damaged parts, bot maneuver penalties and cockpit warnings.)*
