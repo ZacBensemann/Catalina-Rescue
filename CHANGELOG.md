@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · Fly v48 · `36b1d80`, `62c0242` · Clear gauges and mobile map
+
+- [Game Feel](GAME_DESIGN.md#game-feel) covers gun markers, tracer shape, propeller discs, rain, marine reflections, instrument art and map readability. Files in `src/entities`, `src/game/GameEngine.ts`, `src/graphics`, `src/input/touch-pilot.css`, `src/types.ts`, `src/ui`, `package.json` and `tests`.
+- 708 then 711 tests plus production builds passed. Edge verified ten map layouts, twelve cockpit scenarios, four aircraft inspection views, arena lead, touch, hit and gunner feedback, panel glance and offline-after-load public play. Six seconds of 15-bot fire at 1280×720 held 59.91 FPS. 60-second seeded 15-bot Catalina squall on High in a 1920×1080 window averaged 59.13 FPS automatic vs 59.09 FPS fixed on Radeon D3D11, with occasional long frames in both.
+
 ### Codex · Fly v47 · `3ad7dc0` and `5156c95` · Night flying and sustained fire
 
 - [Game Feel](GAME_DESIGN.md#game-feel) records twilight and lighting, off-camera shader preparation, tracer and smoke batching. Files in `src/graphics`, `src/world`, `src/entities/MissionEntities.ts`, `src/game/GameEngine.ts`, `package.json` and `tests`.

@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v47](https://mayday-pacific.fly.dev/) at `5156c95`. Accounts remain local on 8098. Portable saves are available publicly.
+**Current build** · [Fly v48](https://mayday-pacific.fly.dev/) at `62c0242`. Public accounts off, local-only account testing on 8098.
+
+- 711 checks and build passed. Mobile map rotation, 15 bots and cockpit framing checked. Hardware S24 and two real internet connections still unverified.
+- Next · Test visible wing and tail damage in arena and duel, retest automatic resolution in a sustained squall.
+
+## Earlier handoffs
+
+> [Fly v47](https://mayday-pacific.fly.dev/) at `5156c95`. Accounts remain local on 8098. Portable saves are available publicly.
 
 - 699 tests and build passed. Two cycles in each of two aircraft, weather, night runway, shooting and wrecks checked. Radeon Edge on desktop, no physical phone or remote network pair verification.
 - Next · Remove range tags from cockpit gauges and check camera response on a touch viewport.
-
-## Earlier handoffs
 
 > [Fly v46](https://mayday-pacific.fly.dev/) at `dc75524`. Public accounts excluded. Local testing on 8098.
 

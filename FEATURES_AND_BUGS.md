@@ -52,12 +52,14 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Keep enemy ranges and the lead guide clear of cockpit instruments.~~ *(Completed 2026-12-20 by Codex — `36b1d80`: An aircraft-specific projection accounts for camera turns. Six desktop and six emulated Galaxy cockpit captures had no estimated dial overlaps.)*
+- [x] ~~Measure camera tap response on emulated Galaxy landscape.~~ *(Completed 2026-12-20 by Codex — `36b1d80`: Under 39 ms worst frame gap over two cycles each. First tap to GPU-fence observations 85–86 ms include scheduling.)*
+- [x] ~~Refresh reflected sky and ocean highlights, improve Catalina gauges and make the touch map usable with 15 bots.~~ *(Completed 2026-12-20 by Codex — `62c0242`: One prefiltered marine reflection capture. Fixed duplicate contacts and the expanded map covering Fire and Flaps.)*
+- [x] ~~Check whether dynamic resolution reallocations still interrupt view changes on integrated graphics.~~ *(Completed 2026-12-20 by Codex — `62c0242`: An automatic 1080p storm run showed four resizes and up to 66.7 ms near them. Fixed resolution still had isolated 116.7 ms gaps.)*
+- [ ] Reduce unnecessary quality changes after stable flight and recheck storm frame times.
 - [x] ~~Resolve first winch camera stall due to late shader compilation.~~ *(Completed 2026-12-20 by Codex — `3ad7dc0`: All viewing directions now prepare materials during loading. In the last instrumented Catalina run, no slow shader query occurred on either winch transition. Adaptive resize hitches remain possible.)*
 - [x] ~~Light Motueka runway ends, windows and local aircraft at night.~~ *(Completed 2026-12-20 by Codex — `3ad7dc0`: Warm distant buildings, direction-sensitive green and red threshold rows, local navigation lights and separate sun and moon directions share the current renderer.)*
 - [x] ~~Reduce sustained fire rendering work in a 16-plane dogfight.~~ *(Completed 2026-12-20 by Codex — `5156c95`: Two instanced tracer layers and three bounded effects batches bring the mean from 335 draws to 98 without changing shot simulation.)*
-- [ ] Keep enemy ranges and the lead guide clear of cockpit instruments.
-- [ ] Measure camera tap response on emulated Galaxy landscape.
-- [ ] Check whether dynamic resolution reallocations still interrupt view changes on integrated graphics.
 - [x] ~~Improve surface flight, directional aircraft shadows and rescue guidance.~~ *(Completed 2026-12-20 by Codex — `dc75524`: Shadows follow seven silhouettes through banks. Spray batches replace per-puff draws. Rescue rings follow the waves and the tender and raft use fewer meshes.)*
 - [x] ~~Refine island and Tasman surfaces, cockpit visibility, navigation and impact effects.~~ *(Completed 2026-12-20 by Codex — `dc75524`: Lower-cost palm geometry, layered reefs, dawn skies, darker mist, runway and field detail, 4 km Storm Reach navigation, bearing cues, torn metal, spray and land scars.)*
 - [x] ~~Measure first cockpit frame on integrated graphics after cold startup.~~ *(Completed 2026-12-20 by Codex — `dc75524`: First input to GPU completion estimate in fresh 1080p Edge sessions measured 45.2 ms Catalina and 34.5 ms Corsair. A separate winch stall needs investigation.)*

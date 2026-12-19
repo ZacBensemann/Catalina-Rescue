@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Keep enemy ranges and the lead guide clear of cockpit instruments.~~ *(Implemented 2026-12-20 by Codex — `36b1d80`: An aircraft-specific projection accounts for camera turns. Six desktop and six emulated Galaxy cockpit captures had no estimated dial overlaps.)*
+- [x] ~~Measure camera tap response on emulated Galaxy landscape.~~ *(Implemented 2026-12-20 by Codex — `36b1d80`: Under 39 ms worst frame gap over two cycles each. First tap to GPU-fence observations 85–86 ms include scheduling.)*
+- [x] ~~Refresh reflected sky and ocean highlights, improve Catalina gauges and make the touch map usable with 15 bots.~~ *(Implemented 2026-12-20 by Codex — `62c0242`: One prefiltered marine reflection capture. Fixed duplicate contacts and the expanded map covering Fire and Flaps.)*
+- [x] ~~Check whether dynamic resolution reallocations still interrupt view changes on integrated graphics.~~ *(Implemented 2026-12-20 by Codex — `62c0242`: An automatic 1080p storm run showed four resizes and up to 66.7 ms near them. Fixed resolution still had isolated 116.7 ms gaps.)*
 - [x] ~~Resolve first winch camera stall due to late shader compilation.~~ *(Implemented 2026-12-20 by Codex — `3ad7dc0`: All viewing directions now prepare materials during loading. In the last instrumented Catalina run, no slow shader query occurred on either winch transition. Adaptive resize hitches remain possible.)*
 - [x] ~~Light Motueka runway ends, windows and local aircraft at night.~~ *(Implemented 2026-12-20 by Codex — `3ad7dc0`: Warm distant buildings, direction-sensitive green and red threshold rows, local navigation lights and separate sun and moon directions share the current renderer.)*
 - [x] ~~Reduce sustained fire rendering work in a 16-plane dogfight.~~ *(Implemented 2026-12-20 by Codex — `5156c95`: Two instanced tracer layers and three bounded effects batches bring the mean from 335 draws to 98 without changing shot simulation.)*
