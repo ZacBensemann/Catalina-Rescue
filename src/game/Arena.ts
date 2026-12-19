@@ -106,6 +106,22 @@ export class Arena {
     this.view='WATCHING '+(target.name ?? net.players.find(p=>p.id===target.id)?.name ?? 'PILOT');
   }
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
+  // Only transition into a replay on the winning update. Late arrivals go
+  // directly to results, and a pilot who bailed out is never shown dying.
+  finalLoss(next:ArenaState){
+    if(this.state.winner || !next.winner)return;
+    const lost=next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
+      this.state.rows.some(old=>old.id===r.id && old.hp>0 && old.life===r.life));
+    if(!lost?.pose)return;
+    const parts=lost.surfaces;
+    const section=parts && parts[2]>Math.max(parts[0],parts[1]) ? 2 :
+      parts && parts[1]>parts[0] ? 1 : -1;
+    const replay=new Breakup([[lost.slot,section,...lost.pose]],this.scene,true);
+    if(!replay.focus)return;
+    this.disposeReplay();
+    for(const model of this.models.values())model.root.visible=false;
+    return replay;
+  }
   get score(){const own=this.own;return own?points(own.kills,own.assists):0;}
   get hud(){
     const own=this.own;
@@ -123,6 +139,10 @@ export class Arena {
   crash(){
     this.crashed=true;
     this.send('arenaCrash');
+  }
+  disposeReplay(){
+    this.replay?.dispose();
+    this.replay=undefined;
   }
   fire(origin:Vector3,direction:Vector3){
     if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
@@ -175,8 +195,7 @@ export class Arena {
     if(!own)return;
     const spawn=own.life!==this.life;
     if(spawn){
-      this.replay?.dispose();
-      this.replay=undefined;
+      this.disposeReplay();
       this.watching=undefined;
       this.view='';
       this.crashed=false;

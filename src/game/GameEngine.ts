@@ -48,6 +48,7 @@ import { multiplayer } from '../net/MultiplayerClient';
 import {CrewCamera} from '../graphics/CrewCamera';
 import {Arena,type ArenaState} from './Arena';
 import {Breakup} from './Breakup';
+import {CrashReplay} from './CrashReplay';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
@@ -114,10 +115,22 @@ export class GameEngine {
   private formation?: Formation;
   private arena?:Arena;
   syncArena(state:ArenaState){
-    if(this.arena?.state.id===state.id)this.arena.state=state;
+    if(!this.arena || this.arena.state.id!==state.id)return;
+    if(state.winner && !this.arena.state.winner && !this.crashReplay){
+      this.breakup=this.arena.finalLoss(state);
+      if(this.breakup){
+        this.aircraft.root.visible=false;
+        this.touch?.reset();
+        this.sound.stopContinuous();
+        this.entities.spawnExplosion(this.breakup.focus.plane.root.position,0xff7622,10,6);
+      }
+    }
+    this.arena.state=state;
   }
   leaveArena(){
     if(!this.arena)return;
+    this.arena.disposeReplay();
+    this.clearCrash();
     this.running=false;
     this.setPaused(true);
     this.arena=undefined;
@@ -125,6 +138,28 @@ export class GameEngine {
   }
   private leadHold = new FormationHold();
   private breakup?:Breakup;
+  private crashReplay?:CrashReplay;
+
+  private clearCrash(){
+    this.crashReplay?.dispose();
+    this.crashReplay=undefined;
+    this.fate.textContent='';
+  }
+
+  private showCrash(){
+    if(this.crashReplay || this.formation?.duel || this.impactReason==='Outside the Tasman chart')return;
+    const {position,quaternion,velocity}=this.flight;
+    const sea=this.weatherSystem.getState().seaState;
+    const ground=(x:number,z:number)=>this.tasman ? this.tasman.height(x,z)??-10 : this.world.getIslandCollisionHeight(x,z);
+    const wave=(x:number,z:number)=>this.world.getWaveHeight(x,z,this.simTime,sea);
+    const {x,z}=position;
+    this.crashReplay=new CrashReplay(this.scene,this.landPlane?.root??this.aircraft.exteriorGroup,
+      position,quaternion,velocity,(x,z)=>Math.max(ground(x,z),wave(x,z)),wave(x,z)>=ground(x,z));
+    (this.landPlane?.root??this.aircraft.root).visible=false;
+    this.touch?.reset();
+    this.sound.stopContinuous();
+    this.fate.textContent='YOUR AIRCRAFT  /  '+this.crashReplay.label;
+  }
   private fate=document.createElement('div');
   private holdBanner = document.createElement('div');
 
@@ -400,6 +435,9 @@ export class GameEngine {
 
   public startMission(config: MissionConfig, continuing?:DuelSeries): void {
     this.sound.init();
+    this.clearCrash();
+    this.arena?.disposeReplay();
+    this.breakup?.dispose();
     this.breakup=undefined;
     this.fate.textContent='';
     this.config = structuredClone(config);
@@ -714,6 +752,13 @@ export class GameEngine {
       this.applyBudget();
     }
     this.stepSimulation(rawDt);
+    if(this.crashReplay && !this.crashReplay.done){
+      this.crashReplay.update(frameTime,this.camera);
+      if(!this.arena){
+        this.entities.updateEffects(rawDt);
+        this.postFX.updateEffects(rawDt,1,this.weatherSystem.getState().rainIntensity,this.simTime);
+      }
+    }
     if(this.breakup && !this.breakup.done){
       const weather=this.weatherSystem.getState();
       this.breakup.update(Math.min(.15,frameTime),this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
@@ -721,12 +766,12 @@ export class GameEngine {
         this.postFX.triggerDamageFlash(.7);
       });
       this.postFX.updateEffects(rawDt,1,weather.rainIntensity,this.simTime);
-      const who=this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
+      const who=this.arena?'FINAL KILL':this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
     this.crewCamera.bombTarget=this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
-      this.landPlane?.root??this.aircraft.root,(this.breakup || (this.arena && !this.aircraft.hull))?this.camera:undefined);
+      this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || (this.arena && !this.aircraft.hull))?this.camera:undefined);
     this.postFX.render();
   };
 
@@ -771,6 +816,8 @@ export class GameEngine {
       return;
     }
     this.aircraft.hull=this.aircraft.maxHull;
+    this.clearCrash();
+    (this.landPlane?.root??this.aircraft.root).visible=true;
     this.coopCrew=new CoopCrewSystem(this.config.difficulty);
     this.director=new MissionDirector(this.coopCrew);
     this.input.resetControls();
@@ -799,6 +846,7 @@ export class GameEngine {
       this.arena.holdBail(dt,this.input.bailHeld(),this.input.bailKeyLabel());
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
+        this.clearCrash();
         this.cameraRig.reset();
         this.contacts.begin(this.flight.position,this.flight.quaternion);
         this.aircraft.root.visible=true;
@@ -822,7 +870,7 @@ export class GameEngine {
         this.simTime+=dt;
         const weather=this.weatherSystem.update(dt,this.simTime);
         this.world.update(this.simTime,dt,false,this.flight.position,this.flight.getHeadingRad(),false,weather);
-        this.arena.lossCamera(dt,this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
+        if(!this.crashReplay || this.crashReplay.done)this.arena.lossCamera(dt,this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
           this.sound.playExplosion(true);
           this.postFX.triggerDamageFlash(.5);
         });
@@ -905,7 +953,13 @@ export class GameEngine {
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
-      if(this.arena){this.arena.crash();return;}
+      if(this.arena){
+        this.arena.crash();
+        this.showCrash();
+        this.sound.playExplosion(true);
+        this.postFX.triggerDamageFlash(.75);
+        return;
+      }
       if(this.formation?.duel)this.score=0;
       if(this.formation?.duel && multiplayer.mySeat==='wingman')
         multiplayer.sendGameEvent('duelCrash',{flightId:this.formation.joinedId},multiplayer.room?.hostId);
@@ -1535,7 +1589,8 @@ export class GameEngine {
         }
       }
     }
-    const falling=this.breakup && !this.breakup.done;
+    if(!this.arena && this.missionState==='defeat' && this.aircraft.hull<=0)this.showCrash();
+    const falling=(this.breakup && !this.breakup.done) || (this.crashReplay && !this.crashReplay.done);
     if(series && !this.formation?.duel?.interruption){
       if(lead && this.missionState!=='playing' && !falling){
         series.finish(performance.now(),this.missionState==='victory',!!this.formation?.duel?.draw,this.formation?.duel?.kills);

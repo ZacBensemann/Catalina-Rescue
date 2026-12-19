@@ -2,6 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene, Vector3, Quaternion, PerspectiveCamera} from 'three';
 import {Bailout} from '../src/game/Bailout.ts';
+import {BoxGeometry,Group,Mesh,MeshStandardMaterial} from 'three';
+import {CrashReplay} from '../src/game/CrashReplay.ts';
+
+test('Crash camera shows separated airframe parts before debrief and releases them on retry',()=>{
+  for(const [fps,aspect,water] of [[15,.48,true],[60,1.8,false]]){
+    const scene=new Scene(),camera=new PerspectiveCamera(60,aspect,.1,2000);
+    const source=new Group(),geometry=new BoxGeometry(4,2,5),material=new MeshStandardMaterial();
+    for(const x of [-10,0,10]){
+      const wing=new Mesh(geometry,material);
+      wing.position.x=x;
+      source.add(wing);
+    }
+    source.visible=false; // Cockpit view still needs a complete wreck.
+    const origin=new Vector3(20,4,20);
+    let released=0;
+    geometry.addEventListener('dispose',()=>released++);
+    const replay=new CrashReplay(scene,source,origin,new Quaternion(),new Vector3(10,-50,-40),
+      (x,z)=>water?0:3+Math.max(0,x-20),water);
+    assert.equal(replay.label,water?'WATER IMPACT':'GROUND IMPACT');
+    const parts=scene.children.filter(o=>o.name.startsWith('Crash fragment'));
+    assert.ok(parts.length>=3);
+    const start=parts[0].position.clone();
+    for(let t=0;t<fps*3;t++)replay.update(1/fps,camera);
+    assert.equal(replay.done,false);
+    assert.ok(parts[0].position.distanceTo(start)>1);
+    assert.ok(camera.position.y>0);
+    assert.ok(Math.abs(origin.clone().project(camera).y)<1);
+    for(let t=0;t<fps;t++)replay.update(1/fps,camera);
+    assert.ok(replay.done);
+    replay.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(released,0);
+    assert.equal(source.children.length,3);
+    geometry.dispose();
+    material.dispose();
+  }
+});
 
 test('Bailout opens, decelerates and tracks a pilot at 20 and 60 FPS, then releases its assets',()=>{
   const world={getIslandCollisionHeight:()=>-10,getWaveHeight:()=>1};

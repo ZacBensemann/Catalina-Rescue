@@ -1,5 +1,7 @@
 import {PerspectiveCamera,Quaternion,Scene,Vector3} from 'three';
 import {FormationPlane,type Fracture} from '../entities/FormationPlane.ts';
+import {CrashBlast} from './CrashBlast.ts';
+import {CrashFragments} from './CrashFragments.ts';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
 
@@ -106,7 +108,9 @@ export class Breakup {
   private rate=1;
   private aftermath=0;
   private offset=new Vector3();
-  get done(){return this.aftermath>=.95;}
+  private impacts:{blast:CrashBlast,fragments:CrashFragments}[]=[];
+  private scene:Scene;
+  get done(){return this.aftermath>=2.25;}
   get focus(){return this.aircraft[0];}
   get label(){
     const f=this.focus;
@@ -115,6 +119,7 @@ export class Breakup {
   }
 
   constructor(rows:unknown,scene:Scene,lead:boolean){
+    this.scene=scene;
     if(!Array.isArray(rows))return;
     for(const row of rows.slice(0,2)){
       if(!Array.isArray(row)||row.length!==12||!row.every(Number.isFinite)||![-1,1,2].includes(row[1]))continue;
@@ -129,7 +134,11 @@ export class Breakup {
       .addScaledVector(this.focus.axis.clone().cross(up),18).setY(10);
   }
 
-  dispose(){for(const f of this.aircraft)f.dispose();}
+  dispose(){
+    for(const f of this.aircraft)f.dispose();
+    for(const {blast,fragments} of this.impacts){blast.dispose();fragments.dispose();}
+    this.impacts.length=0;
+  }
 
   update(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void,live=false){
     if(this.done || !this.focus)return;
@@ -143,10 +152,21 @@ export class Breakup {
       for(const f of this.aircraft){
         const hit=f.impacted;
         f.step(step,world,fx,live?time:time+this.elapsed,sea,live?rate*.065:.06);
-        if(!hit && f.impacted)impact();
+        if(!hit && f.impacted){
+          const root=f.plane.root;
+          this.impacts.push({
+            blast:new CrashBlast(this.scene,root.position,f.water),
+            fragments:new CrashFragments(this.scene,root,root.position,root.quaternion,f.velocity)
+          });
+          impact();
+        }
       }
     }
     if(this.aircraft.every(f=>f.impacted))this.aftermath+=dt;
+    for(const {blast,fragments} of this.impacts){
+      blast.update(dt);
+      fragments.update(dt,(x,z)=>Math.max(world.getIslandCollisionHeight(x,z),world.getWaveHeight(x,z,time,sea)));
+    }
     if(!live)fx.updateEffects(dt*(this.aftermath?1:Math.min(3,this.rate)));
     const p=this.focus.plane.root.position;
     camera.position.copy(p).add(this.offset);

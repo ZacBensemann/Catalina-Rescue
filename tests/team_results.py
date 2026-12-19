@@ -43,6 +43,9 @@ def win(shooter, team):
     shooter.bring_to_front()
     shooter.keyboard.down('Space')
     try:
+        expect(shooter.locator('#duel-fate')).to_contain_text('FINAL KILL')
+        expect(shooter.locator('#arena-results')).to_be_hidden()
+        expect(shooter.locator('#duel-fate')).to_contain_text('IMPACT')
         expect(shooter.locator('#arena-results')).to_be_visible()
     finally:
         shooter.keyboard.up('Space')
