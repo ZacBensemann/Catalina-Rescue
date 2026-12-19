@@ -5,6 +5,43 @@ import {createRelayServer} from '../server/relay.mjs';
 
 import {arenaEvent,tickArena} from '../server/arena.mjs';
 
+test('Arena tracks banked wingtip and tail damage across reconnect until respawn',()=>{
+  let snapshot;
+  const host={id:'a',name:'Lead',sendRawText:s=>snapshot=JSON.parse(s).data};
+  const wing={id:'b',scoreId:'pilot',name:'Wing',seat:'wingman',ready:true,sendRawText(){}};
+  const room={hostId:'a',players:new Map([['a',host],['b',wing]])};
+  arenaEvent(room,host,'arenaOpen',{map:'reach'},1000);
+  const {id,rows}=room.arena;
+  const send=(p,kind,data,t)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},t);
+  const fire=(x,y,t)=>{
+    send(host,'arenaPose',{pose:[0,550,20,0,0,0,1,0,0,0]},t);
+    // 90 degree bank. Local (x,y) becomes (-y,x).
+    send(wing,'arenaPose',{pose:[0,550,0,0,0,Math.SQRT1_2,Math.SQRT1_2,0,0,0]},t);
+    send(host,'arenaShot',{shot:[-y,550+x,20,0,0,-1]},t);
+    tickArena(room,t+50);
+    tickArena(room,t+100);
+  };
+  fire(14,3,3000);
+  assert.equal(rows.get('b').hp,100);
+  fire(-12,3,3100);
+  fire(12,3,3200);
+  fire(0,3,3300);
+  fire(-6,3,3400);
+  fire(0,0,3500);
+  assert.deepEqual(snapshot.rows[1].surfaces,[28,14,14]);
+  assert.equal(snapshot.rows[1].hp,30);
+  room.players.delete('b');
+  tickArena(room,3601);
+  wing.id='c';
+  room.players.set('c',wing);
+  tickArena(room,3602);
+  assert.deepEqual(snapshot.rows[1].surfaces,[28,14,14]);
+  send(wing,'arenaCrash',{},3700);
+  tickArena(room,8700);
+  assert.equal(snapshot.rows[1].hp,100);
+  assert.equal('surfaces' in snapshot.rows[1],false);
+});
+
 test('Arena relay owns scores and independent respawns, rejects stale lives and spoofed hits',()=>{
   const wires=[];
   const host={id:'a',name:'Lead',sendRawText:s=>wires.push(JSON.parse(s))};

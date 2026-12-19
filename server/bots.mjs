@@ -88,6 +88,10 @@ export function flyBot(bot,rows,dt,now){
     turn=-1; // Both pilots break right on a head-on pass.
     climb=bot.slot<threat.slot ? .28 : -.28;
   }
+  // A damaged elevator limits pursuit pitch. Keep the terrain recovery
+  // override below so bots abandon a dive before clipping a ridge.
+  const damage=bot.surfaces;
+  if(damage)climb=clamp(climb,-.42,.33)*(1-.005*damage[2]);
   // Storm Reach's generated peaks reach 608 m (540 m nominal). Start
   // climbing outside the central bay and ease out of dives before the
   // ridge, leaving a banked wing clear even at maximum descent speed.
@@ -95,8 +99,11 @@ export function flyBot(bot,rows,dt,now){
     climb=Math.max(climb,(680-p[1])*.014);
   }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
   if(p[1]>1390)climb=Math.min(climb,(1390-p[1])*.014);
-  const rate=clamp(turn*2,-k.turn,k.turn);
-  s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-dt*1.8,dt*1.8);
+  const authority=damage?1-.003*(damage[0]+damage[1]):1;
+  const turnLimit=k.turn*authority;
+  const rate=clamp(turn*2,-turnLimit,turnLimit);
+  const rollStep=dt*1.8*authority;
+  s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-rollStep,rollStep);
   s.yaw+=9.81*Math.tan(s.roll)/s.speed*dt;
   s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*.34,dt*.34);
   s.speed+=clamp((!extending && distance<165?58:77)-s.speed,-dt*6,dt*4);

@@ -3,11 +3,12 @@ import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
+import {SurfaceDamage} from './Duel';
 import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={id:string,slot:number,life:number,hp:number,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
@@ -18,6 +19,20 @@ export class Arena {
   private last=0;
   private life=0;
   private crashed=false;
+  damage=new SurfaceDamage();
+  private smokeClock=0;
+  private readonly source=new Vector3();
+  private readonly drift=new Vector3(1,3,0);
+
+  private trail(row:Row,pos:Vector3,q:Quaternion,entities:MissionEntities){
+    if(!row.hp || row.hp>58 || !row.surfaces)return;
+    const [left,right,tail]=row.surfaces;
+    if(tail && tail>=Math.max(left,right))this.source.set(0,3,7);
+    else if(left || right)this.source.set(left>=right?-7:7,3,-1);
+    else return;
+    this.source.applyQuaternion(q).add(pos);
+    entities.spawnSoftSmoke(this.source,0x322e30,1.6,7,1.35,.6,this.drift);
+  }
   readonly contacts:{x:number,z:number,integrity:number,slot:number,friendly:boolean}[]=[];
   constructor(private scene:Scene,public state:ArenaState){}
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
@@ -28,7 +43,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -45,6 +60,11 @@ export class Arena {
   update(dt:number,f:FlightDynamics,entities:MissionEntities){
     const own=this.own;
     this.contacts.length=0;
+    // Spread emitters across four frames of the smoke clock, including in full rooms.
+    const previous=Math.floor(this.smokeClock);
+    this.smokeClock+=dt*24;
+    const phase=Math.floor(this.smokeClock);
+    const slot=phase===previous ? -1 : phase%4;
     for(const [id,model] of this.models)if(!this.state.rows.some(r=>r.id===id)){
       this.scene.remove(model.root);
       this.models.delete(id);
@@ -71,6 +91,8 @@ export class Arena {
       root.position.lerp(this.target,alpha);
       root.quaternion.slerp(this.rotation,alpha);
       model.update(dt,.86);
+      if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)
+        this.trail(row,root.position,root.quaternion,entities);
       this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot,
         friendly:!!row.team && row.team===own?.team});
     }
@@ -78,12 +100,15 @@ export class Arena {
     const spawn=own.life!==this.life;
     if(spawn){
       this.crashed=false;
+      this.damage=new SurfaceDamage();
       this.life=own.life;
       const {pos,heading}=arenaPosition(own.slot);
       f.reset(pos,heading);
       f.velocity.setLength(72);
       f.throttle=.86;
     }
+    this.damage.sync(own.surfaces);
+    if(!this.crashed && own.slot%4===slot)this.trail(own,f.position,f.quaternion,entities);
     const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
       this.last=now;

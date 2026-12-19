@@ -62,11 +62,10 @@ export class HudUI {
     this.buildDom();
     this.container.querySelector('#arena-rematch')?.addEventListener('click', () => {
       if (!net.isHost || !this.lastArena?.winner) return;
-      const opponent = this.lastArena.ranks.some(p => !p.mine && (!p.skill || p.team==='blue'));
-      if (!opponent) {
-        const note = this.arenaResults.querySelector<HTMLElement>('#arena-waiting')!;
-        note.hidden = false;
-        note.textContent = 'Invite a wingman or add an enemy bot in the lobby.';
+      // The roster may promote a host before the next arena snapshot removes the old one.
+      if (!this.hasRematchOpponent()) {
+        this.needsOpponent = true;
+        this.showArenaResults(this.lastArena.winner);
         return;
       }
       callbacks.onArenaRematch();
@@ -303,16 +302,23 @@ export class HudUI {
     this.container.querySelector('#btn-end-lobby')?.addEventListener('click', () => this.onOpenLobby());
   }
 
+  private needsOpponent = false;
   private runResult = '';
 
   // Use the same score table in flight and at debrief. A narrow screen can
   // collapse it in flight, but the final standings always remain available.
+  private hasRematchOpponent(){
+    return net.players.some(p=>p.seat==='wingman' && p.ready && p.id!==net.playerId) ||
+      this.lastArena?.ranks.some(p=>p.skill && p.team==='blue');
+  }
+
   private showArenaResults(winner?: 'red'|'blue') {
     const result = this.arenaResults;
     const list = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
     const entering = result.hidden;
     result.hidden = !winner;
     if (!winner) {
+      this.needsOpponent=false;
       if (!entering) {
         result.before(this.arenaPanel);
         list.hidden = this.arenaPanel.querySelector('button')!.getAttribute('aria-expanded') !== 'true';
@@ -324,8 +330,10 @@ export class HudUI {
     result.querySelector('#arena-winner')!.textContent = winner.toUpperCase()+' WINS';
     result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !net.isHost;
     const note = result.querySelector<HTMLElement>('#arena-waiting')!;
-    note.hidden = net.isHost;
-    note.textContent = 'Waiting for the host to start a rematch.';
+    if(!net.isHost || this.hasRematchOpponent())this.needsOpponent=false;
+    note.hidden = net.isHost && !this.needsOpponent;
+    note.textContent = this.needsOpponent ? 'Invite a wingman or add an enemy bot in the lobby.'
+      : 'Waiting for the host to start a rematch.';
     if (entering) {
       result.querySelector('footer')!.before(this.arenaPanel);
       list.hidden = false;
@@ -435,7 +443,10 @@ export class HudUI {
     this.updateArena(snap.arena);
     if(snap.arena){
       const a=snap.arena;
-      q('#run-guide').textContent=a.seconds?'RESPAWN IN '+a.seconds+' S':a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';
+      q('#run-guide').textContent=a.seconds?'RESPAWN IN '+a.seconds+' S'
+        : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
+        : a.damage?a.damage+'  /  HULL '+Math.round(snap.hullRatio*100)+'%'
+        : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;

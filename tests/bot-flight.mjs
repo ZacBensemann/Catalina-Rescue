@@ -9,6 +9,24 @@ const pilot=(slot,skill='veteran')=>({id:'p'+slot,slot,skill,life:1,hp:100,at:0,
 const roster=(...rows)=>new Map(rows.map(r=>[r.id,r]));
 const target=()=>({...pilot(1),pose:[0,550,60,0,0,0,1,0,0,0]});
 
+test('Arena wing hits slow bot roll and elevator damage limits pursuit pitch',()=>{
+  function pursue(surfaces){
+    const bot={...pilot(0),surfaces},foe=target(),rows=roster(bot,foe);
+    flyBot(bot,rows,0,0);
+    foe.pose.splice(0,3,bot.pose[0]+300,950,bot.pose[2]-300);
+    for(let i=1;i<=16;i++){
+      foe.at=i*50;
+      flyBot(bot,rows,.05,foe.at);
+      if(i===1)bot.initialRoll=Math.abs(bot.flight.roll);
+    }
+    return [bot.initialRoll,bot.flight.pitch];
+  }
+  const [roll,pitch]=pursue(undefined);
+  assert.ok(roll>0 && pitch>0);
+  assert.ok(pursue([70,0,0])[0]<roll);
+  assert.ok(pursue([0,0,70])[1]<pitch);
+});
+
 test('A low chase clears the Pacific summits even when starting in a steep dive',()=>{
   // Highest vertices from PacificWorld.buildVolcanicIslands (89×89 per
   // island, rounded up in metres), plus the first high ridge out of the bay.

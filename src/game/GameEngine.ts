@@ -840,7 +840,7 @@ export class GameEngine {
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
     const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
-    const damage=this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
+    const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
     const physHit = this.flight.step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
     if(this.tasman){
       const {x,y,z}=this.flight.position;

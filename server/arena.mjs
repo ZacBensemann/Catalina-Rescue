@@ -138,7 +138,7 @@ export function tickArena(room,now=Date.now()){
     // Release the slot but don't let a seat change repair the hull, renew
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
-    const record={kills,assists,deaths,back,hp,shield,next,team};
+    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces};
     if(a.winner)Object.assign(record,{life:row.life,pose:row.pose,at:row.at});
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
@@ -180,7 +180,7 @@ export function tickArena(room,now=Date.now()){
   if(!a.winner)simulate(room,a,activeBots,now);
   const rows=Array.from(a.rows.values(),r=>({
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
-    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,
+    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,
     pose:a.time-r.at<1000 && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
@@ -188,10 +188,55 @@ export function tickArena(room,now=Date.now()){
     winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 
+// Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
+// the wire order for SurfaceDamage. Index 3 absorbs fuselage shots.
+const sections=[
+  [-13.9,1,-4,-3.2,5.5,1.6],
+  [3.2,1,-4,13.9,5.5,1.6],
+  [-5.2,1.1,6,5.2,6,9.6],
+  [-3.2,-5,-9.5,3.2,4.3,9.5]
+];
+const origin=new Float64Array(3),direction=new Float64Array(3);
+// Apply the inverse orientation without allocating a matrix per contact.
+function local(out,x,y,z,i,j,k,w,scale){
+  const a=(j*z-k*y)*scale,b=(k*x-i*z)*scale,c=(i*y-j*x)*scale;
+  out[0]=x-w*a+j*c-k*b;
+  out[1]=y-w*b+k*a-i*c;
+  out[2]=z-w*c+i*b-j*a;
+}
+function sectionHit(p,b,length,x,y,z,distanceSq){
+  const i=p[3],j=p[4],k=p[5],w=p[6],norm=i*i+j*j+k*k+w*w;
+  const scale=norm>1e-10?2/norm:0;
+  local(origin,-x,-y,-z,i,j,k,w,scale);
+  local(direction,b.u,b.v,b.w,i,j,k,w,scale);
+  let first=Infinity,part=-1;
+  for(let n=0;n<sections.length;n++){
+    const box=sections[n];
+    let near=0,far=first;
+    for(let axis=0;axis<3;axis++){
+      const d=direction[axis],o=origin[axis];
+      if(Math.abs(d)<1e-9){
+        if(o<box[axis] || o>box[axis+3]){far=-1;break;}
+        continue;
+      }
+      const lo=(box[axis]-o)/d,hi=(box[axis+3]-o)/d;
+      near=Math.max(near,Math.min(lo,hi));
+      far=Math.min(far,Math.max(lo,hi));
+      if(near>far)break;
+    }
+    if(near<=far && near<first){first=near;part=n;}
+  }
+  // Keep the original forgiving hull radius, but don't let its leading
+  // edge consume a wing or tail hit one tick before the bullet arrives.
+  if(part>=0 && part<3)return first<=length?part:-1;
+  return first<=length || distanceSq<=110.25?3:-1;
+}
+
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;
+      r.surfaces=undefined;
     }
   }
   const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
@@ -214,7 +259,14 @@ function simulate(room,a,activeBots,now){
       if(a.teams && r.team===shooter.team)continue;
       const x=r.pose[0]-b.x,y=r.pose[1]-b.y,z=r.pose[2]-b.z;
       const t=Math.min(length,Math.max(0,x*b.u+y*b.v+z*b.w));
-      if((x-t*b.u)**2+(y-t*b.v)**2+(z-t*b.w)**2>110.25)continue;
+      const distanceSq=(x-t*b.u)**2+(y-t*b.v)**2+(z-t*b.w)**2;
+      if(distanceSq>256)continue;
+      const part=sectionHit(r.pose,b,length,x,y,z,distanceSq);
+      if(part<0)continue;
+      if(part<3){
+        r.surfaces??=[0,0,0];
+        r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
+      }
       r.hp-=14;
       if(r.hp<=0)down(a,r,shooter,now);
       else if(a.teams){

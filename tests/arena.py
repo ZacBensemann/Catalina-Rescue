@@ -127,21 +127,28 @@ with sync_playwright() as p:
             const m=JSON.parse(raw);
             if(m.kind==='arenaPose'){
                 window.arenaSocket=this;
-                m.data.pose.splice(0,3,0,550,z);
+                m.data.pose.splice(0,7,0,550,z,0,0,0,1);
             }
-            if(m.kind==='arenaShot')m.data.shot=[0,550,z,0,0,-1];
+            if(m.kind==='arenaShot')m.data.shot=[-12,553,z,0,0,-1];
             return send.call(this,JSON.stringify(m))
           }
         }''',80*i*-1)
+    host.evaluate('''()=>{
+        const guide=document.querySelector('#run-guide');
+        window.damageWarnings=new Set();
+        new MutationObserver(()=>window.damageWarnings.add(guide.textContent)).observe(guide,{childList:true});
+    }''')
     wing.bring_to_front()
     wing.wait_for_timeout(900)
     wing.keyboard.down('Space')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
     wing.keyboard.up('Space')
+    host.wait_for_function("Array.from(window.damageWarnings).some(line=>line.includes('L WING DAMAGED'))")
     expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
     expect(late.locator('#hud-end-modal')).to_be_hidden()
     expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
     expect(host.locator('#hud-mission-pill')).to_contain_text('1 D')
+    expect(host.locator('#run-guide')).not_to_contain_text('DAMAGED')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
     standings(host,3,deaths=1)
     standings(wing,3,kills=1)
