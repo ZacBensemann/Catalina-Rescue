@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Branch naval orders into strike or reconnaissance and guide pilots back to the tender.~~ *(Implemented 2026-12-19 by Codex — `899e518`: moving target release cue, gold radar and chart rings, course, range, shared scans and route-specific debrief.)*
+
 - [x] ~~Fly the B-25 with independent pilot guns, a remote dorsal gunner and an Operations bombsight.~~ *(Implemented 2026-12-19 by Codex — `f0a2e31`: twin radial engines on one throttle, paired fins, tricycle gear, cockpit gauges, projected sea-level impact and a marked dorsal firing limit.)*
 
 - [x] ~~Give the Mustang a distinct high-speed escort role and animate remote landing gear.~~ *(Implemented 2026-12-19 by Codex — `a99ab7b`: P-51D with bubble canopy, four blades, six wing guns and radiator scoop contacts. Formation pilots see interpolated wheel travel. The Mustang, Zero and Corsair retract their tail wheels progressively.)*

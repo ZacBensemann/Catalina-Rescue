@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `899e518` · Operation Breakwater · Fly v24
+
+- Added optional branching naval orders in Free Flight with shared scan and score progress. Wing clients now follow replicated boat motion and shots. See [Game Feel](GAME_DESIGN.md#game-feel) for the release cue and navigation changes.
+- Files include package.json and src/{entities/MissionEntities,game/Breakwater,game/Formation,game/GameEngine,startGame,types,ui/CrewLink,ui/FlightMap,ui/HudUI,ui/LobbyUI}.ts plus tests/{benchmark,breakwater,hosted}.py and tests/breakwater.mjs.
+- npm test passed 226 tests. npm run build passed with a large chunk warning. Two local Edge pilots triggered both routes. Reviewed lobby, desktop and short touch viewport captures. Pilot fire and map regressions passed. Unit tests covered both returns and bonus deduplication. The browser checks stopped after branch selection.
+- Local 1080p High storm B-25 patrol with a gunner browser, Edge ANGLE Radeon D3D11. Over 30.01 s pilot average 59.88 FPS, median 16.7 ms, p95 16.9 ms, p99 17.2 ms, maximum 33.4 ms. Rendered 596 frames at 1680×945 and 1,201 at 1920×1080. Crew averaged 14.63 FPS with a maximum 94 ms gap.
+- Zero rooms before rollout. Fly v24 image deployment-01MA6S6HF2BS06MQTFK0NV6Z0N passed health checks on one Singapore Machine 7845740ad01628. Live host bombed on cue and both browsers received strike orders with 500 team points at 14 s. Healthy after exit with zero clients and rooms. Fly trial uptime limit remains.
+
 ### Codex · `f0a2e31` · B-25 Mitchell · Fly v23
 
 - Added the sixth priority combat aircraft, a twin-engine bomber with shared throttle, independent nose and dorsal guns, tricycle gear and a sea-level bombsight for Operations in Free Flight. See [Game Feel](GAME_DESIGN.md#game-feel).

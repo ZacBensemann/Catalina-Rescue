@@ -8,6 +8,16 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Operation Breakwater
+
+Choose **Free Flight → Naval targets → Operation Breakwater**. Try the B-25 and hold your initial course. At the **DROP NOW** cue, tap Bomb or press Z. The cue predicts where a moving patrol will be when the bomb reaches sea level. Check for land in the flight path.
+
+- Sink any gunboat in the first 45 seconds to earn 250 bonus points and unlock the strike. Sink the remaining boats.
+- Otherwise, fly reconnaissance. Pass within 230 metres of two different patrols at 60–450 metres altitude. Sunk patrols also count. Wingmen can split up and share progress.
+- Completing either objective awards 500 points. Follow the gold ring back to the tender and pass within 300 metres at 60–450 metres altitude for another 500 points. Any surviving pilot can finish the return.
+
+For untimed target practice, select **3 gunboats** instead.
+
 ### Fly the B-25 Mitchell with friends
 
 Host Pacific Free Flight and choose B-25 Mitchell. Select three gunboats for a bombing run. Share the room code and have friends join as Gunner or Operations. One person can swap seats during flight.
