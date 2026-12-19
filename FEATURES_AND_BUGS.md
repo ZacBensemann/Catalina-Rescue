@@ -52,6 +52,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Offer timed team battles with sudden-death overtime and synchronized rematch clocks.~~ *(Completed 2026-12-20 by Codex — `5c4d1c6`)*
+- [ ] Check a full 16-pilot timed round through host transfer and overtime with mobile and desktop clients.
+
 - [x] ~~Detect midair contact between opposing arena aircraft and show paired breakup, traffic alerts and respawns.~~ *(Completed 2026-12-20 by Codex — `76e4866`)*
 - [ ] Test close formation and high-latency crossing passes between separate home and mobile networks. Assess whether glancing hits should be survivable.
 

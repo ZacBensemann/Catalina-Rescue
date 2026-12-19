@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Make the final minute and overtime rules visible without opening the scoreboard.~~ *(Implemented 2026-12-20 by Codex — `5c4d1c6`: shared countdown, amber overtime badge, next-kill guidance and precise control totals.)*
+
 - [x] ~~Warn pilots of converging flight paths and show the damaged section breaking away on enemy contact.~~ *(Implemented 2026-12-20 by Codex — `76e4866`: server checks swept body sections, both pilots lose the aircraft and neither earns a kill.)*
 
 - [x] ~~Keep damaged Catalina hulls in the battle after an impact.~~ *(Implemented 2026-12-20 by Codex — `d9dcfe9`: three fracture variants with exposed spars, scorched paint, hillside alignment, floating debris, fading smoke and chart crosses.)*

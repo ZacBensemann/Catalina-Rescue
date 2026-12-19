@@ -285,6 +285,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 20 December 2026 · `5c4d1c6` · Fly v34 · Rank 1 · Configurable team match duration, synchronized clocks for late joins, overtime and rematch reset.
+
 - 20 December 2026 · `76e4866` · Fly v33 · Rank 2 · Optional enemy collisions and traffic warnings in arena battles. Friendly aircraft remain protected.
 
 - 20 December 2026 · `d9dcfe9` · Fly v32 · Ranks 2 and 7 · Six shared aircraft wrecks persist across respawns for up to 90 seconds.

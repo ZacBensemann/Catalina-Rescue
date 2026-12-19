@@ -78,6 +78,8 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 ### Team Deathmatch, free-for-all and voice
 
+**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky to win early. When the clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts it.
+
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Wing, tail or body contact destroys both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
 
 **Crash sites** appear as grey crosses on the expanded flight map. The last six wrecks stay in the battle for up to 90 seconds, including when you join late. Follow the smoke to find a wreck. Floating wrecks settle into the waves and sink during their final eight seconds. The debris is scenery and cannot damage you.

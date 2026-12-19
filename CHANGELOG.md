@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v34 · `5c4d1c6` · Timed team battles
+
+- Team deathmatch and Hold the Sky now support a time limit and overtime. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,round-clock}.mjs`, src/game/Arena.ts, `src/ui/{HudUI,LobbyUI}.ts`, src/ui/arena-scores.css, tests/hosted.py, tests/timed_battle.py and `tests/{round-clock,round-match}.mjs`.
+- 316 tests passed. Production build passed with existing chunk warning. Local Edge reached overtime with both clients. Reviewed landscape phone screenshots and fixed the tied-score leader message. Two independent Edge instances with a 1280×720 desktop and 915×360 emulated guest measured 59.91 FPS on the host over 30 seconds on Radeon D3D11, median 16.7 ms and p95 16.9 ms. No bots or physical phone in this test.
+- No rooms before rollout. One healthy Singapore Machine. Live clocks agreed at 55 and 53 seconds and both clients reached overtime. Host averaged 59.91 FPS with p95 16.8 ms. Zero clients and rooms after testing.
+
 ### Codex · Fly v33 · `76e4866` · Midair collisions
 
 - Opt-in enemy contact in free-for-all, team deathmatch and Hold the Sky. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,contacts}.mjs`, `src/game/{Arena,Traffic}.ts`, `src/ui/{HudUI,LobbyUI}.ts`, src/style.css, tests/hosted.py, tests/contact_smoke.py and `tests/{contacts,contact-match,traffic}.mjs`.
