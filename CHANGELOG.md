@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `0d8dd81` · Team Deathmatch on Fly v10
+
+- New pilots fill the smaller side. Allied shots cause no damage. Team kill totals survive departures and respawns. See [Game Feel](GAME_DESIGN.md#game-feel) for chart markers and standings. Battles continue until the host starts another flight. Voice is room-wide.
+- Changed server/arena.mjs, src/game/Arena.ts, src/types.ts, src/ui/{LobbyUI,HudUI,FlightMap}.ts, src/ui/arena-scores.css and tests/{room.mjs,arena.py,battle_smoke.py}. Updated README, HANDOFF, ROADMAP and both checklists.
+- 136 tests passed. Production build passed with the chunk size warning. Local Edge arena checks passed including FFA recovery, team mode after migration, a third pilot joining, and a separate 16-slot FFA with synthetic peers.
+- Radeon D3D11 hardware, 30 seconds of High storm dogfight with crew, 1080p viewport and adaptive 1680×945 to 1440×810 rendering. 59.01 FPS, median 16.7 ms, p95 16.8 ms, worst 83.5 ms. Crew averaged 13.03 FPS with a 547 ms maximum gap. Sustained 60 and smooth crew video remain open.
+- Zero rooms before publishing the scoped archive. Single Singapore Machine passed health on image `deployment-01MA64D2TGJ7BJHT56JP3TJTDH`. Live `tests/battle_smoke.py --live --teams` passed code entry, readiness, synthetic voice connection, Coral and two opposing pilot rows. Zero rooms after verification.
+
 ### Codex · `3eb988c` · 16-person rooms and voice
 
 - Published Fly v9 from a scoped Git archive after confirming zero rooms. Image `deployment-01MA63G98JQNHG5RJZ41PRQWH7` on Singapore Machine `7845740ad01628` passed DNS and health checks. Two Edge sessions on the public site verified five-digit joining, readiness, synthetic microphone connection, free-for-all launch on Coral Crown and both standings rows. The test ended with zero rooms and clients. No TURN service was provisioned in this release.

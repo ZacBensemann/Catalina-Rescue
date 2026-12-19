@@ -108,7 +108,8 @@
 - [x] ~~Show damage to duel wings and tail through warnings, flight controls, smoke and breakup.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
 - [x] ~~Add map previews, invite paste, compact roster, ready tally and visible mobile debrief.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
 - [x] ~~Adapt effects under load and measure frame pacing and crew video delivery.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
-- [ ] Add team battles and assists. Measure hit registration under sustained real-world latency and packet loss.
+- [x] ~~Add team battles with automatic sides, protected allies, shared totals and team chart markers.~~ *(Completed 2026-12-19 by Codex — `0d8dd81`)*
+- [ ] Add assists, an optional victory target and a team debrief. Measure hit registration under sustained real-world latency and packet loss.
 - [x] ~~Publish 16-player rooms and voice to Fly and verify a two-browser public match.~~ *(Completed 2026-12-19 by Codex — `3eb988c`, Fly v9)*
 - [ ] Check USB OTG flight joystick detection on the Galaxy S24 Ultra, including axis travel, throttle, trigger and touch overlay behavior.
 - [ ] Test 16 separate devices on different networks with crew video and voice. Evaluate TURN, crew and team channels and selective forwarding before considering 32 players. One Edge process struggled to connect 16 synthetic clients, four processes passed.

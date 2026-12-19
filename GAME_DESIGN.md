@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep team totals visible in flight and distinguish allies from enemies by shape and label on the chart.~~ *(Implemented 2026-12-19 by Codex — `0d8dd81`: cyan ally squares, red enemy dots and expanded callsign labels.)*
+
 - [x] ~~Make a multi-pilot battle readable~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Personal standings, 1,000 points per kill, chart callsigns and five-second individual respawns.)*
 - [x] ~~Connect duel damage to control response~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Wing hits bias roll and tail hits reduce pitch and yaw authority. Smoke, warnings and breakup reflect the damaged section.)*
 - [x] ~~Provide room voice during flight and dispatch~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Opt-in WebRTC with push-to-talk, open mic and individual mute.)*

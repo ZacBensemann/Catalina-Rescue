@@ -8,7 +8,9 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
-### Free-for-all and voice
+### Team Deathmatch, free-for-all and voice
+
+Choose **Dogfight → Team Deathmatch** to split pilots into Red and Blue. Join as **Wingman** to fly. New pilots fill the smaller side. Cyan squares mark allies and red dots mark enemies. Friendly fire is off. Each enemy kill adds one to your team total and 1,000 personal points. The score stays visible when you collapse Standings. The battle continues until the host starts another flight. Voice is shared across both teams.
 
 Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Dogfight → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
 

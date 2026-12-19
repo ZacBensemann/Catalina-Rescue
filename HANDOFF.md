@@ -4,7 +4,15 @@
 
 **Last Updated:** 2026-12-19 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
-Current build `3eb988c` supports 16 people, free-for-all, same-tab arena reconnects, host migration and [room voice](VOICE.md). After building, run `python -u tests/hosted.py` and `python -u tests/hosted.py --only arena maps voice`. Only tests/battle_smoke.py --live is intended to check a public battle. Check the [release log](CHANGELOG.md) for live status. Keep a single relay Machine while rooms are in memory.
+## Resume prompt for a new chat
+
+> Continue MAYDAY Pacific in `C:\Projects\Games\Multi-user-game-collab`. Read AGENTS.md, the backlog, changelog, design checklist, CLAUDE.md and ROADMAP.md. Use this checkout because local commits may be ahead of GitHub. Check status, coordinate with the existing recurring developer and sync safely via `git pull --ff-only catalina main`. Preserve concurrent edits and private attachments. Give parallel agents separate files and keep one release owner.
+>
+> Start with the highest incomplete playable outcome. For team combat, add assists and a configurable victory condition, then verify late joins, reconnects and host changes. Keep the first flight simple, advanced controls remappable and mobile controls inside the visible viewport. Target sustained 60 FPS on the Ryzen 7 6800H ThinkBook with integrated Radeon graphics and 16 GB RAM. Measure hardware frame times and crew video separately.
+>
+> Run npm test, npm run build and browser checks. Update all ledgers with scoped local commit hashes. Publish tested milestones from a clean snapshot to https://mayday-pacific.fly.dev/ only when health is good and rooms are empty. Verify one Machine and live multiplayer. Record the release. Continue after interruptions. There is no 35% usage cutoff.
+
+Current build `0d8dd81` supports 16 people, Team Deathmatch, free-for-all, same-tab arena reconnects, host migration and [room voice](VOICE.md). After building, run `python -u tests/hosted.py` and `python -u tests/hosted.py --only arena maps voice`. Only `tests/battle_smoke.py --live` (optionally with `--teams`) is intended to check a public battle. Check the [release log](CHANGELOG.md) for live status. Keep a single relay Machine while rooms are in memory.
 
 > **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), tick off any shipped visual/audio/feel/physics/performance prompts in [`GAME_DESIGN.md`](./GAME_DESIGN.md), and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md).
 
