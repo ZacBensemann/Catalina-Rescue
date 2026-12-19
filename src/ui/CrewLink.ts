@@ -18,6 +18,7 @@ export class CrewLink {
   private toggle = document.createElement('button');
   private field = <T extends HTMLElement = HTMLElement>(selector: string) => this.panel.querySelector<T>(selector)!;
   private nextUpdate = 0;
+  private betaDeadline?: number;
   private received = 0;
   private voteLeader='';
   private leadKit='';
@@ -69,6 +70,11 @@ export class CrewLink {
       </section>
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
+        <div id="link-beta" hidden>
+          <strong><span id="link-beta-label">Beta server · rounds end in</span>
+            <span id="link-beta-clock" role="timer" aria-labelledby="link-beta-label"></span></strong>
+          Solo play runs on this device.
+        </div>
         <section id="link-briefing">
           <div id="link-plan" hidden role="status"></div>
           <div id="link-count" role="status"></div>
@@ -303,7 +309,14 @@ export class CrewLink {
         else net.setReady(true);
       };
     }
-    net.on('room', () => { if(!this.restoring)this.render(); });
+    net.on('room', room => {
+      // Only a fresh relay packet can set the deadline. Reopening the dialog
+      // or changing a local selection must not restart the countdown.
+      const seconds=room.betaSeconds;
+      this.betaDeadline=typeof seconds==='number' && Number.isFinite(seconds)
+        ? performance.now()+Math.max(0,seconds)*1000 : undefined;
+      if(!this.restoring)this.render();
+    });
     let rejectedFlight:unknown;
     net.on('snapshot',world=>{
       const duel=world.extra?.duelist;
@@ -394,6 +407,7 @@ export class CrewLink {
         this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?(this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair'):net.mySeat==='gunner'?(!this.armed?'LB/RB view · Guns safe':this.fixedGuns?'LB/RB view · RT fire forward':'LB/RB view · LS aim/click to centre · RT fire'):'';
         const video=this.field<HTMLImageElement>('#link-video');
         const now=performance.now();
+        if(this.betaDeadline!==undefined)this.updateBetaClock(now);
         const stats=[];
         if(net.rttMs>0)stats.push('Relay '+Math.round(net.rttMs)+' ms');
         if(!video.hidden && this.displayedFrames){
@@ -754,8 +768,26 @@ export class CrewLink {
     }
   }
 
+  private updateBetaClock(now:number){
+    if(this.betaDeadline===undefined)return;
+    const left=Math.max(0,Math.ceil((this.betaDeadline-now)/1000));
+    const hours=Math.floor(left/3600);
+    const minutes=String(Math.floor(left/60)%60).padStart(2,'0');
+    const seconds=String(left%60).padStart(2,'0');
+    const clock=this.field('#link-beta-clock');
+    const value=(hours?hours+':':'')+minutes+':'+seconds;
+    if(clock.textContent===value)return;
+    clock.textContent=value;
+    const label=this.field('#link-beta-label');
+    const title=left?'Beta server · rounds end in':'Beta server · rounds ended';
+    if(label.textContent!==title)label.textContent=title;
+  }
+
   private render() {
     const room = net.room;
+    if(!room)this.betaDeadline=undefined;
+    this.field('#link-beta').hidden=this.betaDeadline===undefined;
+    if(this.betaDeadline!==undefined)this.updateBetaClock(performance.now());
     this.toggle.textContent = room ? 'Crew · ' + room.code : 'Multiplayer';
     this.field('#link-start').hidden = !!room;
     this.field('#link-room').hidden = !room;

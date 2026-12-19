@@ -56,6 +56,16 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-url { overflow-wrap: anywhere; font-size: 13px; }
 #link-room-code { font: bold 24px monospace; color: #ffbe65; letter-spacing: .16em; }
 .link-band { margin-top: 12px; }
+#link-beta {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-inline-start: 3px solid #f3bf72;
+  background: #132d3b;
+  color: #cbe1ed;
+  font: 13px/1.45 system-ui, sans-serif;
+}
+#link-beta strong { display: block; color: #ffda98; }
+#link-beta-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #link-host, #link-back, #link-retry, #link-gunner button { width: 100%; }
 .link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #link-objective { margin: 10px 0; color: #ffcf8e; }

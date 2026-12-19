@@ -41,6 +41,7 @@ export interface MissionConfig {
   breakwater?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
+  localArena?:import('./game/LocalArena').LocalArenaOptions;
   duel?:boolean;
   series?:boolean;
   escorts?: number;

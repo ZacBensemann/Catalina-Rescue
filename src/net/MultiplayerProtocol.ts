@@ -195,6 +195,7 @@ export interface GameEventMsg {
 
 export interface WelcomeMsg { scoreTicket?:string; t: 'welcome'; id: string; code: string; host: boolean; v: number; }
 export interface RoomStateMsg {
+  betaSeconds?:number;
   t: 'room';
   code: string;
   mode: RoomMode;

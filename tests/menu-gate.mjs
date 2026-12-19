@@ -99,6 +99,44 @@ test('both joystick and yoke triggers stay safe while independent switches remai
   }
 });
 
+test('menu POV waits for centre before trimming or looking, independently of the trigger', () => {
+  for (const [id,axis,neutral] of [
+    ['Logitech Extreme 3D Pro (Vendor: 046d Product: c215)',9,3.2857],
+    ['Logitech Extreme 3D Pro',9,0],
+    ['Alpha Flight Controls (STANDARD GAMEPAD Vendor: 294b Product: 1900)',2,3.2857],
+  ]) {
+    const pad=device(id,'');
+    pads=[pad];
+    pad.axes=Array(axis+1).fill(0);
+    const input=new InputManager();
+    const poll=()=>input.getPilotInput(seat,true);
+    input.setTrimPitch(.1);
+    pad.axes[axis]=-1;
+    input.suppressMenuButtons();
+    assert.equal(poll().trimPitch,.1);
+    pad.axes[axis]=-.43;
+    poll();
+    assert.equal(input.getFreeLook().x,0);
+    pad.axes[axis]=neutral;
+    assert.equal(poll().trimPitch,.1);
+    pad.axes[axis]=-1;
+    assert.ok(poll().trimPitch>.1);
+    hold(pad,0);
+    input.suppressMenuButtons();
+    const trim=input.getTrimPitch();
+    hold(pad);
+    assert.equal(poll().trimPitch,trim);
+    hold(pad,0);
+    assert.equal(poll().trimPitch,trim);
+    assert.ok(input.isPilotTriggerPressed());
+    pad.axes[axis]=neutral;
+    poll();
+    pad.axes[axis]=-.43;
+    poll();
+    assert.ok(input.getFreeLook().x>0);
+  }
+});
+
 test('custom bindings and modifiers observe release before arming', () => {
   const pad = device();
   pads = [pad];

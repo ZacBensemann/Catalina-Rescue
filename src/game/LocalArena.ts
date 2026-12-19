@@ -1,0 +1,78 @@
+import {arenaEvent,tickArena,type ArenaClient,type ArenaRoom} from '../../server/arena.mjs';
+import type {ArenaState} from './Arena';
+import type {Difficulty} from '../types';
+import type {PacificMap} from '../world/PacificMaps';
+
+export type LocalArenaOptions={
+  map:PacificMap;
+  teams:boolean;
+  enemies:number;
+  allies?:number;
+  enemySkill?:Difficulty;
+  allySkill?:Difficulty;
+  control?:boolean;
+  rotating?:boolean;
+  killLimit?:number;
+  minutes?:number;
+  collisions?:boolean;
+};
+
+const tickMs=50;
+
+/** A single local pilot using the same referee, snapshots and AI as the relay.
+ * The engine supplies elapsed simulation time, so pausing stops the round. */
+export class LocalArena {
+  readonly playerId='local-pilot';
+  readonly initial:ArenaState;
+  private readonly pilot:ArenaClient;
+  private readonly room:ArenaRoom;
+  // Leave room for the referee's first pose and shot rate checks at spawn.
+  private time=1000;
+  private remainder=0;
+  private stopped=false;
+
+  constructor(options:LocalArenaOptions,onState:(state:ArenaState)=>void,
+              onTracer:(data:{id:string,shot:number[]})=>void){
+    let first:ArenaState|undefined;
+    this.pilot={
+      id:this.playerId,name:'Pilot',seat:'pilot',ready:true,
+      sendJson:error=>{throw new Error(error.message);},
+      sendRawText:wire=>{
+        if(this.stopped)return;
+        // Parse the referee's wire copy so the HUD never sees live mutable rows.
+        const {kind,data}=JSON.parse(wire);
+        if(kind==='arenaState'){
+          if(!first){first=data;return;}
+          if(data.winner)this.stopped=true;
+          onState(data);
+        }else if(kind==='arenaTracer' && first)onTracer(data);
+      },
+    };
+    this.room={hostId:this.playerId,players:new Map([[this.playerId,this.pilot]])};
+    arenaEvent(this.room,this.pilot,'arenaOpen',options,this.time);
+    if(!first)throw new Error('Could not start the local battle.');
+    this.initial=first;
+  }
+
+  send(kind:string,data:object):void{
+    if(this.stopped || (kind!=='arenaPose' && kind!=='arenaShot' && kind!=='arenaCrash' && kind!=='arenaBail'))return;
+    // Keep sub-tick input times so fast guns are not rounded to 50 ms slots.
+    arenaEvent(this.room,this.pilot,kind,structuredClone(data),this.time+Math.floor(this.remainder));
+  }
+
+  update(dt:number):void{
+    if(this.stopped || !Number.isFinite(dt) || dt<=0)return;
+    this.remainder+=Math.min(dt,.25)*1000;
+    while(!this.stopped && this.remainder+1e-8>=tickMs){
+      this.remainder=Math.max(0,this.remainder-tickMs);
+      this.time+=tickMs;
+      tickArena(this.room,this.time);
+    }
+  }
+
+  dispose():void{
+    this.stopped=true;
+    this.room.players.clear();
+    this.room.arena=undefined;
+  }
+}

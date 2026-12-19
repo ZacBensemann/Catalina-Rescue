@@ -42,12 +42,21 @@ export function startGame(crew: CrewLink) {
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onOpenLobby: () => {
+      if(engine.localBattleFinished || engine.betaBattleFinished){
+        if(engine.betaBattleFinished)net.leaveRoom();
+        exitArena();
+        return;
+      }
       engine.setPaused(true);
       hud.hide();
-      lobby.show(engine.canReturnToMatch(),engine.canFinishFreeFlight());
+      lobby.show(engine.canReturnToMatch(),engine.canFinishFreeFlight(),!!lastConfig.localArena);
     },
     onToggleMute: () => engine.toggleMute(),
     onArenaRematch: () => {
+      if(lastConfig.localArena && engine.localBattleFinished){
+        engine.startMission(lastConfig);
+        return;
+      }
       if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaRematch',{id:lastConfig.arena.id});
     },
     onRestart: () => {
@@ -93,7 +102,7 @@ export function startGame(crew: CrewLink) {
       } else {
         engine.setPaused(true);
         hud.hide();
-        lobby.show(true,engine.canFinishFreeFlight());
+        lobby.show(true,engine.canFinishFreeFlight(),!!lastConfig.localArena);
       }
     },
   },settings.graphics);
@@ -103,7 +112,7 @@ export function startGame(crew: CrewLink) {
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
   function exitArena(){
-    if(!lastConfig.arena)return;
+    if(!lastConfig.arena && !lastConfig.localArena)return;
     lastConfig=structuredClone(defaultConfig);
     engine.leaveArena();
     settings.liveView=undefined;
@@ -113,13 +122,13 @@ export function startGame(crew: CrewLink) {
   }
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
   net.on('status',status=>{
-    if(!lastConfig.arena || net.inRoom)return;
+    if(!lastConfig.arena || net.inRoom || engine.betaBattleFinished)return;
     exitArena();
     if(status==='offline')crew.showReconnect();
   });
   net.on('room',()=>{
     if(net.mySeat!=='wingman')joined=undefined;
-    if(!arenaPilot())exitArena();
+    if(!arenaPilot() || (net.inRoom && lastConfig.localArena))exitArena();
   });
   net.on('gameEvent',msg=>{
     if(msg.kind==='arenaClosed' && msg.data?.id===lastConfig.arena?.id){exitArena();return;}
@@ -140,6 +149,7 @@ export function startGame(crew: CrewLink) {
     engine.startMission(cfg);
   });
   net.on('roomClosed',reason=>{
+    if(engine.betaBattleFinished)return;
     exitArena();
     if(joined!==undefined && !lastConfig.duel){
       // A disconnected wing should not silently become a solo simulation.
@@ -186,6 +196,11 @@ export function startGame(crew: CrewLink) {
   document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
   lobbyRoot.addEventListener('click',event=>{
     if(!(event.target instanceof Element) || !event.target.closest('#btn-finish-flight'))return;
+    if(lastConfig.localArena){
+      exitArena();
+      lobbyRoot.querySelector<HTMLButtonElement>('#btn-pilot-log')?.focus();
+      return;
+    }
     if(!engine.finishFreeFlight())return;
     settings.liveView=undefined;
     lobby.show(false);

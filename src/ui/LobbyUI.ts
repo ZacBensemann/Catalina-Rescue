@@ -39,7 +39,8 @@ export class LobbyUI {
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
-  private syncDogfight=()=>{};
+  private syncDogfight: (status:HTMLElement)=>void = ()=>{};
+  private finishBattle=false;
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -77,8 +78,9 @@ export class LobbyUI {
     if(label)label.textContent=activeProfile().name;
   }
 
-  public show(paused = false, finishFreeFlight = false): void {
-    this.container.classList.toggle('solo-pause',finishFreeFlight);
+  public show(paused = false, finishFreeFlight = false, finishLocalBattle = false): void {
+    this.finishBattle=finishLocalBattle;
+    this.container.classList.toggle('solo-pause',finishFreeFlight || finishLocalBattle);
     this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
     this.updatePlan();
@@ -93,11 +95,12 @@ export class LobbyUI {
   // Only the host advertises a draft. Actual launch still requires a ready
   // roster and an authoritative flight snapshot.
   private updatePlan(){
-    this.syncDogfight();
-    this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!.hidden=
-      net.inRoom || !this.container.classList.contains('solo-pause');
+    const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
+    finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
+    finish.textContent=this.finishBattle?'End battle & log':'Finish flight & log';
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
     status.hidden=!net.isHost;
+    this.syncDogfight(status);
     // Keep the host informed after closing the room dialog. The option text
     // stays unchanged so guest briefings still use the canonical map name.
     this.container.querySelectorAll<HTMLOptionElement>('#pacific-map option').forEach(option=>{
@@ -650,7 +653,7 @@ export class LobbyUI {
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
-      document.documentElement.classList.contains('touch-flight'));
+      document.documentElement.classList.contains('touch-flight'),!net.inRoom);
     const showFightBrief=()=>{
       fightOptions.toggleAttribute('data-solo-bots',soloBots());
       if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
@@ -680,18 +683,44 @@ export class LobbyUI {
     };
     rules.onchange=applyRules;
     collisions.onchange=teamMinutes.onchange=teamLimit.onchange=showFightBrief;
-    // The local and room-based AI sorties share one setup. On leaving a room,
-    // retire its network-only rules so the next launch is playable offline.
+    // Offline, the pilot takes one aircraft and at least one opponent must fly.
+    // In a room human pilots can fill both sides, and the relay assigns bot slots.
+    const syncRoster=()=>{
+      const local=!net.inRoom && isArena();
+      botEnemies.options[0].disabled=local;
+      if(local && !Number(botEnemies.value))botEnemies.value='3';
+      const enemies=Number(botEnemies.value);
+      const available=MAX_ROOM_PLAYERS-1-enemies;
+      for(const option of botAllies.options)option.disabled=local && Number(option.value)>available;
+      if(local && Number(botAllies.value)>available)botAllies.value=String(available);
+      return {enemies,allies:rules.value==='teams'?Number(botAllies.value):0};
+    };
+    const ruleLabels=()=>{
+      rules.options[0].text=net.inRoom?'Co-op':'Solo vs bots';
+      const suffix=net.inRoom?`2–${MAX_ROOM_PLAYERS} pilots`:'bots';
+      rules.querySelector<HTMLOptionElement>('[value=arena]')!.text='Free-for-all · '+suffix;
+      rules.querySelector<HTMLOptionElement>('[value=teams]')!.text='Team battle · '+suffix;
+    };
     let inRoom=net.inRoom;
+    ruleLabels();
     showFightBrief();
-    this.syncDogfight=()=>{
-      if(inRoom===net.inRoom)return;
-      inRoom=net.inRoom;
-      rules.options[0].text=inRoom?'Co-op':'Solo vs bots';
-      if(!inRoom && rules.value!=='coop'){
-        rules.value='coop';
-        applyRules();
-      }else showFightBrief();
+    this.syncDogfight=status=>{
+      if(inRoom!==net.inRoom){
+        inRoom=net.inRoom;
+        ruleLabels();
+        if(!inRoom && rules.value!=='coop'){
+          rules.value='coop';
+          applyRules();
+        }else showFightBrief();
+      }
+      const {enemies,allies}=syncRoster();
+      if(inRoom || sortie!=='dogfight' || !isArena())return;
+      const count=`${1+enemies+allies}/${MAX_ROOM_PLAYERS} aircraft`;
+      status.classList.remove('waiting');
+      status.hidden=false;
+      status.textContent=rules.value==='teams'
+        ? `Red · You${allies?' + '+allies+(allies===1?' ally':' allies'):''} | Blue · ${enemies} ${enemies===1?'enemy':'enemies'} | ${count}`
+        : `You vs ${enemies} ${enemies===1?'bot':'bots'} · ${count}`;
     };
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     const choose=(button:HTMLButtonElement)=>{
@@ -749,18 +778,24 @@ export class LobbyUI {
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         if(sortie==='dogfight' && isArena()){
           const teams=rules.value==='teams';
-          const enemies=Number(botEnemies.value);
+          const {enemies,allies}=syncRoster();
+          const rotating=teams && teamLimit.value==='rotating';
+          const control=rotating || (teams && teamLimit.value==='control');
+          const battle={map:this.map,teams,control,rotating,killLimit:teams && !control?Number(teamLimit.value):0,
+            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,
+            enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
+          if(!net.inRoom){
+            this.onLaunch({...cfg,localArena:battle,sortie:'dogfight',model:'catalina',loadout:wingKit(),
+              enemyFighters:0,enemyGunboats:0,mineCount:0,rescueCount:0,escorts:0,weather:'golden_clear'});
+            return;
+          }
           if(!net.isHost || (!enemies && !net.players.some(p=>p.seat==='wingman')) || net.players.some(p=>!p.ready||p.seat==='none')){
             document.getElementById('crew-link-open')?.click();
             const status=document.getElementById('link-status');
             if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          const rotating=teams && teamLimit.value==='rotating';
-          const control=rotating || (teams && teamLimit.value==='control');
-          net.sendGameEvent('arenaOpen',{map:this.map,teams,control,rotating,killLimit:teams && !control?Number(teamLimit.value):0,
-            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies:teams?Number(botAllies.value):0,
-            enemySkill:enemySkill.value,allySkill:allySkill.value});
+          net.sendGameEvent('arenaOpen',battle);
           return;
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';

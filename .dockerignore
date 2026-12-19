@@ -14,6 +14,7 @@
 !server/hosted.mjs
 !server/relay.mjs
 !server/arena.mjs
+!server/arena.d.mts
 !server/control.mjs
 !server/fire.mjs
 !server/contacts.mjs

@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 COPY vite.config.ts tsconfig.json index.html ./
 COPY src ./src
+COPY server ./server
 COPY public ./public
 COPY concepts/1_mayday_pacific_concept.jpg ./concepts/
 RUN VITE_PUBLIC_BUILD=true npm run build

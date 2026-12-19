@@ -42,6 +42,13 @@ import type {
 
 export { isFlightControllerId, isLogitechExtreme3D, sampleFlightStick, type FlightStickSample };
 
+function povHeld(raw: number | undefined): boolean {
+  // Match MenuPad: zero-filled axes and out-of-range neutral are both centred.
+  if (!raw) return false;
+  const hat = decodePovHat(raw);
+  return !!(hat.x || hat.y);
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -106,7 +113,7 @@ export class InputManager {
   private prevStickInvert = false;
   private prevStickPause = false;
   private prevStickTrimReset = false;
-  private menuButtons = new Map<number, {id:string; mapping:string; held:Set<number>}>();
+  private menuButtons = new Map<number, {id:string; mapping:string; held:Set<number>; povAxis?:number}>();
 
   // Honeycomb Bravo multi-lever & switch state
   private bravoDeviceKey = '';
@@ -228,7 +235,9 @@ export class InputManager {
       if (!role) continue;
       const buttons = role === 'pad' ? [0,1,9,12,13,14,15] : [0,1];
       const held = new Set(buttons.filter(i => menuButtonDown(pad,i)));
-      if (held.size) this.menuButtons.set(pad.index, {id:pad.id, mapping:pad.mapping, held});
+      const axis = role === 'yoke' && pad.axes.length === 3 ? 2 : 9;
+      const povAxis = role !== 'pad' && povHeld(pad.axes[axis]) ? axis : undefined;
+      if (held.size || povAxis !== undefined) this.menuButtons.set(pad.index, {id:pad.id, mapping:pad.mapping, held, povAxis});
     }
   }
 
@@ -242,7 +251,8 @@ export class InputManager {
         continue;
       }
       for (const i of entry.held) if (!menuButtonDown(pad,i)) entry.held.delete(i);
-      if (!entry.held.size) this.menuButtons.delete(index);
+      if (entry.povAxis !== undefined && !povHeld(pad.axes[entry.povAxis])) entry.povAxis = undefined;
+      if (!entry.held.size && entry.povAxis === undefined) this.menuButtons.delete(index);
     }
   }
 
@@ -837,8 +847,9 @@ export class InputManager {
       stickThrottle = s.throttle;
 
       // POV Hat Switch: Up/Down = Elevator Trim, Left/Right = Cockpit Free-Look
-      if (s.hatY !== 0) gpTrimDir += s.hatY;
-      this.pilotFreeLookX = moveToward(this.pilotFreeLookX, s.hatX * 0.85, dt * 5.5);
+      const hatActive = !!gp.axes[9] && this.menuButtons.get(gp.index)?.povAxis === undefined;
+      if (hatActive) gpTrimDir += s.hatY;
+      this.pilotFreeLookX = moveToward(this.pilotFreeLookX, hatActive ? s.hatX * 0.85 : 0, dt * 5.5);
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Logitech Extreme 3D Pro / Standard 12-button Flight Stick layout:
@@ -876,7 +887,7 @@ export class InputManager {
       if (this.keys.has(this.keyCode('yawLeft'))) yaw -= 1;
 
       const hatRaw = gp.axes.length > 9 ? gp.axes[9] : gp.axes.length === 3 ? gp.axes[2] : undefined;
-      const hat = decodePovHat(hatRaw);
+      const hat = decodePovHat(hatRaw && this.menuButtons.get(gp.index)?.povAxis === undefined ? hatRaw : undefined);
       if (hat.y !== 0) gpTrimDir += hat.y;
       this.pilotFreeLookX = moveToward(this.pilotFreeLookX, hat.x * 0.85, dt * 5.5);
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);

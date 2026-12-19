@@ -23,6 +23,18 @@ html[data-map-side=right] #arena-panel {
   letter-spacing: .05em;
   font-weight: 800;
 }
+#arena-beta-clock:not([hidden]) {
+  flex: none;
+  padding: 3px 8px;
+  background: #0c3545;
+  color: #bcf4e8;
+  text-align: center;
+  font-weight: 750;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#arena-beta-clock.urgent:not([hidden]) { color: #ffda91; background: #432a1e }
 #arena-team-score .mine::before { content: 'YOU · '; color: #ecf6fa; font-size: .85em }
 #arena-goal { margin-left: 6px; color: #ffcf85; font-size: .88em; text-transform: uppercase }
 #arena-clock {
@@ -108,6 +120,12 @@ html[data-map-side=right] #arena-panel {
   scrollbar-color: #7bb0c2 #061e2b;
 }
 #arena-list:focus-visible { outline: 2px solid #ffcf85; outline-offset: -2px }
+#arena-local-help {
+  max-width: 32ch;
+  padding: 6px 9px;
+  color: #c1e3f4;
+  font-size: 12px;
+}
 #arena-scores { border-collapse: collapse; width: 100% }
 #arena-scores :is(th,td) { padding: 4px 8px; text-align: right }
 #arena-scores th {
@@ -133,7 +151,8 @@ html[data-map-side=right] #arena-panel {
   background: #1d645cbd;
   box-shadow: inset 3px 0 #83efc9;
 }
-#arena-scores tr[aria-current=true] td:nth-child(2)::before { content: 'You · ' }
+#arena-scores tr[aria-current=true]:not([data-self-label]) td:nth-child(2)::before { content: 'You · ' }
+#arena-scores tr[data-winner] td:first-child { background: #ffc46a; color: #11202d; font-weight: 900 }
 #arena-scores [data-bot] small {
   color: #bcdbe8;
   text-transform: capitalize;
@@ -170,6 +189,12 @@ html[data-map-side=right] #arena-panel {
   --victor: #99ddff;
 }
 #arena-results[data-winner=red] { --victor: #ffb4ad }
+#arena-results:is([data-winner=ffa],[data-winner=draw]) { --victor: #ffda91 }
+#arena-results[data-winner=ffa] #arena-winner {
+  overflow-wrap: anywhere;
+  font-size: clamp(20px, min(5.5vw, 6vh), 38px);
+  line-height: 1.12;
+}
 .arena-debrief {
   width: min(640px, calc(100vw - 22px));
   max-height: calc(100dvh - 28px);
@@ -235,7 +260,8 @@ html[data-map-side=right] #arena-panel {
 #arena-results footer button:is(:hover,:focus-visible) { outline: 2px solid white; outline-offset: 2px }
 @media (max-height:480px) {
   .arena-debrief { gap: 6px; padding: 8px 12px }
-  #arena-results:not([data-rotating]) .arena-kicker { display: none }
+  #arena-results:not([data-rotating],[data-local]) .arena-kicker { display: none }
+  #arena-results[data-local] .arena-kicker { letter-spacing: .06em; font-size: 10px }
   #arena-winner { font-size: 24px }
   #arena-results #arena-team-score { padding: 4px }
   #arena-results footer button { min-height: 36px; padding-block: 6px }

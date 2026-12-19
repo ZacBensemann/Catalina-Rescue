@@ -1,6 +1,5 @@
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
-import {randomUUID} from 'node:crypto';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
 import {ignite,advanceFire} from './fire.mjs';
@@ -8,6 +7,17 @@ import {advanceFlood} from './flood.mjs';
 import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
 const capacity=16;
+
+// Node and secure browser origins provide randomUUID. Plain HTTP on a LAN
+// still provides getRandomValues, so a local match can use the same ID format.
+function matchId(){
+  if(globalThis.crypto.randomUUID)return globalThis.crypto.randomUUID();
+  const bytes=globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
 const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
 const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
 // Quantize only the wire copy. Aiming and collision checks use the full pose.
@@ -45,7 +55,7 @@ function openArena(room,client,settings,now){
     return;
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
-  room.arena={id:randomUUID(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
+  room.arena={id:matchId(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
     zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
@@ -53,6 +63,13 @@ function openArena(room,client,settings,now){
 
 export function arenaEvent(room,client,kind,data,now=Date.now()){
   if(typeof kind!=='string'||!kind.startsWith('arena'))return false;
+  // The room owns this deadline. A new round cannot extend the hosted trial.
+  if(kind!=='arenaStop' && Number.isFinite(room.betaEndsAt) && now>=room.betaEndsAt){
+    if(room.hostId===client.id && (kind==='arenaOpen' || kind==='arenaRematch')){
+      client.sendJson({t:'error',code:'NOT_READY',message:'Hosted play has ended. Start an offline battle to keep flying.'});
+    }
+    return true;
+  }
   if(kind==='arenaOpen' || kind==='arenaStop' || kind==='arenaRematch'){
     if(room.hostId!==client.id)return true;
     if(kind==='arenaStop'){
@@ -196,9 +213,36 @@ function down(a,r,killer,now){
   a.until=now+4500;
 }
 
+function finishTrial(a){
+  a.betaEnded=true;
+  a.bullets.length=0;
+  if(a.clock)a.clock={seconds:0,overtime:false};
+  if(a.teams){
+    const score=a.zone??a.teams;
+    a.winner=score.red===score.blue?'draw':score.red>score.blue?'red':'blue';
+    return;
+  }
+  // Use displayed points alone. Standings sort ties by deaths for display,
+  // but a tied score at the hard stop is still a draw.
+  let best=-1,winner;
+  for(const r of a.rows.values()){
+    const points=r.kills*1000+r.assists*250;
+    if(points>best){
+      best=points;
+      winner=r;
+    }else if(points===best)winner=undefined;
+  }
+  a.winner=winner?'ffa':'draw';
+  a.winnerId=winner?.id;
+  a.winnerName=winner?.name;
+}
+
 export function tickArena(room,now=Date.now()){
   const a=room.arena;
   if(!a)return;
+  const betaSeconds=Number.isFinite(room.betaEndsAt)?Math.max(0,Math.ceil((room.betaEndsAt-now)/1000)):undefined;
+  // The relay might wake up late. Integrate only through the last legal instant.
+  if(betaSeconds===0)now=room.betaEndsAt;
   let activeBots=a.bots.length;
   if(activeBots){
     let seats=capacity;
@@ -264,6 +308,7 @@ export function tickArena(room,now=Date.now()){
   if(!a.winner){
     simulate(room,a,activeBots,now);
     a.clock=roundClock(a,now);
+    if(!a.winner && betaSeconds===0)finishTrial(a);
   }
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
@@ -275,6 +320,7 @@ export function tickArena(room,now=Date.now()){
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,clock:a.clock,
+    betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
     collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 

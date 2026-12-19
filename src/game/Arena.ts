@@ -13,12 +13,17 @@ import {Breakup} from './Breakup';
 import type {PacificWorld} from '../world/PacificWorld';
 import {SurfaceDamage} from './Duel';
 import {arenaPosition} from './JoinPosition';
+import type {LocalArena} from './LocalArena';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
 type Row={gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
-export type ArenaState={clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
+export type ArenaState={
+  clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
+  id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,
+  betaSeconds?:number,betaEnded?:boolean,winner?:Team|'draw'|'ffa',winnerId?:string,winnerName?:string
+};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
 export class Arena {
@@ -63,7 +68,7 @@ export class Arena {
           else this.flameVelocity.set(0,0,0);
           this.flameVelocity.y+=3;
           entities.spawnEngineFlame(this.source,this.flameVelocity,spread);
-          const local=row.id===net.playerId;
+          const local=row.id===this.playerId;
           entities.spawnSoftSmoke(this.source,0x211b19,local?3.2:1.8,spread?10:7,1.65,local?.55:.8,this.drift);
           continue;
         }
@@ -114,17 +119,19 @@ export class Arena {
       if(!this.state.rows.some(r=>r.id===id && r.bailed)){
         chute.dispose();
         this.chutes.delete(id);
-      }else chute.update(dt,world,time,sea,id===net.playerId?camera:undefined);
+      }else chute.update(dt,world,time,sea,id===this.playerId?camera:undefined);
     }
   }
   private ring?:ControlRing;
-  constructor(private scene:Scene,public state:ArenaState){
+  private get playerId(){return this.local?.playerId ?? net.playerId;}
+  constructor(private scene:Scene,public state:ArenaState,private readonly local?:LocalArena){
     this.wrecks=new ArenaWrecks(scene);
     this.sites=new SettledWrecks(scene);
     if(state.wrecks)this.sites.sync(state.wrecks);
     if(state.zone)this.ring=new ControlRing(scene);
   }
   dispose(){
+    this.local?.dispose();
     this.disposeReplay();
     this.ring?.dispose();
     this.sites.dispose();
@@ -158,7 +165,7 @@ export class Arena {
       this.view='HULL SUNK';
       return;
     }
-    if(net.playerId && this.chutes.has(net.playerId)){
+    if(this.playerId && this.chutes.has(this.playerId)){
       this.view='PARACHUTE';
       return;
     }
@@ -168,7 +175,7 @@ export class Arena {
       return;
     }
     const own=this.own;
-    const eligible=(r:Row)=>r.id!==net.playerId && r.hp && (!own?.team || r.team===own.team)
+    const eligible=(r:Row)=>r.id!==this.playerId && r.hp && (!own?.team || r.team===own.team)
       && this.models.get(r.id)?.root.visible;
     const rows=this.state.rows;
     const target=rows.find(r=>r.id===this.watching && eligible(r)) ?? rows.find(eligible);
@@ -185,9 +192,9 @@ export class Arena {
     camera.up.set(0,1,0);
     camera.lookAt(root.position);
     camera.updateMatrixWorld();
-    this.view='WATCHING '+(target.name ?? net.players.find(p=>p.id===target.id)?.name ?? 'PILOT');
+    this.view='WATCHING '+(target.name ?? (this.local?undefined:net.players.find(p=>p.id===target.id)?.name) ?? 'PILOT');
   }
-  get own(){return this.state.rows.find(r=>r.id===net.playerId);}
+  get own(){return this.state.rows.find(r=>r.id===this.playerId);}
   // Only transition into a replay on the winning update. Late arrivals go
   // directly to results, and a pilot who bailed out is never shown dying.
   finalLoss(next:ArenaState){
@@ -215,16 +222,21 @@ export class Arena {
   get hud(){
     const own=this.own;
     const ranks=this.state.rows.map(({id,slot,kills,assists=0,deaths,team,bot,name,skill})=>({
-      slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
-      name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
+      id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===this.playerId,
+      name:bot ? name || 'AI '+(slot+1) : this.local ? name || 'You' : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     const traffic=this.state.collisions && own && !this.state.winner?collisionWarning(own,this.state.rows):'';
+    const {id,betaSeconds,betaEnded,winner,winnerId}=this.state;
+    const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
-      assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
+      id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
+      betaSeconds,betaEnded,winner,winnerId,winnerName,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){
-    net.sendGameEvent(kind,{id:this.state.id,life:this.life,...data});
+    const payload={id:this.state.id,life:this.life,...data};
+    if(this.local)this.local.send(kind,payload);
+    else net.sendGameEvent(kind,payload);
   }
   crash(){
     this.crashed=true;
@@ -251,7 +263,7 @@ export class Arena {
       this.models.delete(id);
     }
     for(const row of this.state.rows){
-      if(row.id===net.playerId)continue;
+      if(row.id===this.playerId)continue;
       let model=this.models.get(row.id);
       if(!row.hp || !row.pose){
         if(model?.root.visible && !row.hp){

@@ -1,3 +1,4 @@
+import {LocalArena} from './LocalArena';
 import {PanelGlance} from '../ui/PanelGlance';
 import {FormationHold} from './FormationHold';
 import {viewport,watchViewport} from '../ui/Viewport';
@@ -130,6 +131,7 @@ export class GameEngine {
   private entities!: MissionEntities;
   private formation?: Formation;
   private arena?:Arena;
+  private localArena?:LocalArena;
   private logged=false;
   private logSeconds=0;
   private logDeaths=0;
@@ -164,7 +166,8 @@ export class GameEngine {
     const personal=formation?.scores?.rows.find(r=>r.id===this.logScoreId);
     const duelKills=series ? (multiplayer.isHost?series.leadKills:series.rivalKills)
       : duel?.kills[multiplayer.isHost?'lead':'rival'];
-    const result=arena ? (!arena.state.winner?'Departed':arena.state.winner===own?.team?'Victory':'Defeat')
+    const result=arena ? (!arena.state.winner?'Departed':arena.state.winner==='draw'?'Draw'
+      : arena.state.winner===own?.team || (arena.state.winner==='ffa' && arena.state.winnerId===this.logPilot)?'Victory':'Defeat')
       : leaving?'Completed':duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
     recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
@@ -195,6 +198,11 @@ export class GameEngine {
     if(state.wrecks)this.arena.sites.sync(state.wrecks);
     this.arena.state=state;
   }
+  private showArenaTracer(shot:number[]){
+    this.entities.spawnPlayerProjectile(new THREE.Vector3().fromArray(shot),new THREE.Vector3().fromArray(shot,3),250,0,0,true);
+  }
+  get betaBattleFinished(){return !!this.arena?.state.winner && this.arena.state.betaSeconds===0;}
+  get localBattleFinished(){return !!this.localArena && !!this.arena?.state.winner;}
   leaveArena(){
     if(!this.arena)return;
     this.saveFlight(0,true);
@@ -203,6 +211,7 @@ export class GameEngine {
     this.running=false;
     this.setPaused(true);
     this.arena=undefined;
+    this.localArena=undefined;
     this.input.resetControls();
   }
   private leadHold = new FormationHold();
@@ -422,8 +431,7 @@ export class GameEngine {
           Number.isFinite(damage) && damage>0 && damage<=10)this.enemyDamage(damage);
       }
       if(msg.kind==='arenaTracer' && this.arena && msg.data?.id===this.arena.state.id && !this.paused){
-        const shot=msg.data.shot as number[];
-        this.entities.spawnPlayerProjectile(new THREE.Vector3().fromArray(shot),new THREE.Vector3().fromArray(shot,3),250,0,0,true);
+        this.showArenaTracer(msg.data.shot as number[]);
       }
       if(this.bombs && this.formation && msg.from && msg.data && this.canResume() && !this.paused){
         if(msg.kind==='wingBomb' && multiplayer.isHost && msg.data.flightId===this.formation.flightId &&
@@ -518,6 +526,15 @@ export class GameEngine {
     this.sound.init();
     this.clearCrash();
     this.arena?.dispose();
+    // Local rounds use the same rules and snapshots as a hosted match. The
+    // adapter stays out of the serializable mission description and crew relay.
+    this.localArena=config.localArena ? new LocalArena(config.localArena,
+      state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined;
+    if(this.localArena){
+      config={...config,arena:this.localArena.initial};
+      this.logPilot=this.localArena.playerId;
+      this.logScoreId=undefined;
+    }
     this.breakup?.dispose();
     this.breakup=undefined;
     this.fate.textContent='';
@@ -632,7 +649,7 @@ export class GameEngine {
         enemy.mesh.position.copy(enemy.position);
       });
     }
-    this.arena=config.arena?new Arena(this.scene,config.arena):undefined;
+    this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena):undefined;
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
     this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
@@ -925,6 +942,7 @@ export class GameEngine {
   private stepSimulation(dt: number): void {
     if(this.missionState==='playing' && !this.arena?.state.winner)this.logSeconds+=dt;
     if(this.arena){
+      if(!this.arena.state.winner)this.localArena?.update(dt);
       this.score=this.arena.score;
       if(this.arena.state.winner){
         if(this.sinkingTime>0){
@@ -1675,6 +1693,25 @@ export class GameEngine {
     const statusBanner = latestRadio && this.simTime - latestRadio.time < 5.5 ? latestRadio.formatted : this.opsStatusText;
     const camMode: CameraMode = this.cameraRig.getMode();
 
+    // The chart uses contacts for both teams. The gun sight needs a 3D
+    // intercept for enemy aircraft only, using the referee's shot speed.
+    if(this.arena && !this.arena.state.winner && this.arena.own?.hp){
+      const own=this.arena.own;
+      const target=new THREE.Vector3(),velocity=new THREE.Vector3();
+      for(const row of this.arena.state.rows){
+        if(!row.pose || !row.hp || row.bailed || row.id===own.id || (own.team && row.team===own.team))continue;
+        target.fromArray(row.pose);
+        const distance=gunOrigin.distanceTo(target);
+        if(distance>900)continue;
+        const proj=this.projectToScreen(target);
+        if(!proj.inFront)continue;
+        velocity.fromArray(row.pose,7);
+        const time=interceptSeconds(gunOrigin,target,velocity,250,3.6);
+        const lead=time===undefined ? undefined : this.projectToScreen(velocity.multiplyScalar(time).add(target));
+        enemies.push({id:row.id,kind:'fighter',x:target.x,y:target.y,z:target.z,hpRatio:row.hp/100,
+          distance,screenX:proj.x,screenY:proj.y,inFront:true,leadScreenX:lead?.inFront?lead.x:-1,leadScreenY:lead?.inFront?lead.y:-1});
+      }
+    }
     const stickLabel = this.input.getActiveStickLabel();
     const crewSeats = multiplayer.playerId ? multiplayer.crewSeats(multiplayer.playerId) : undefined;
     const hudSeats = stickLabel

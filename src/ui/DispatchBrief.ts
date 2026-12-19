@@ -3,7 +3,7 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
-function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string) {
+function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string, offline: boolean) {
   const orders: string[] = [];
   if (teams) {
     const control = limit === 'control' || limit === 'rotating';
@@ -13,26 +13,32 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
       : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
     orders.push(minutes === '0' ? 'No time limit.'
       : `At ${minutes} ${minutes === '1' ? 'minute' : 'minutes'}, the team with more ${control ? 'control time' : 'kills'} wins. Tied? Next lead wins overtime.`);
-    orders.push('Host starts Red. New pilots balance human teams, joining Red on ties. Friendly fire is off.');
+    orders.push(offline ? 'You fly for Red. Friendly fire is off.'
+      : 'Host starts Red. New pilots balance human teams, joining Red on ties. Friendly fire is off.');
   } else {
-    orders.push('Every other pilot is a target. Join as Wingman.');
+    orders.push(offline ? 'Every bot is an opponent. Score as many kills as you can.'
+      : 'Every other pilot is a target. Join as Wingman.');
   }
   if (contact) orders.push('Enemy collisions damage both aircraft. Slow wingtip grazes can be survived. No kill credit.');
-  orders.push(`Respawn in 5 seconds. For solo play, host a room with an enemy bot. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
+  orders.push(offline ? 'Respawn in 5 seconds. Pause to end the battle and log your flight.'
+    : `Respawn in 5 seconds. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
   return orders.join(' ');
 }
 
 // A tab change and a rule change must give the pilot the same orders.
 export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisions = 'off',
-                              limit = '0', minutes = '0', touch = false): Brief {
+                              limit = '0', minutes = '0', touch = false, offline = false): Brief {
   switch (mode) {
     case 'dogfight': {
       if(rule==='solo')return ['02  /  Solo vs bots',
         'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
         'Fly solo'];
-      const orders = rule === 'arena' || rule === 'teams'
-        ? battleOrders(rule === 'teams', collisions === 'on', limit, minutes)
-        : rule === 'series'
+      if (rule === 'arena' || rule === 'teams') {
+        const orders = battleOrders(rule === 'teams', collisions === 'on', limit, minutes, offline);
+        if (offline) return [rule === 'teams' ? '02  /  Team battle' : '02  /  Free-for-all', orders, 'Start battle'];
+        return ['02  /  Island Fury', orders, 'Fly dogfight'];
+      }
+      const orders = rule === 'series'
         ? 'Win three rounds to take the match. Draws score nothing. Both aircraft return in 5 seconds with crews aboard.'
         : rule === 'duel'
         ? 'Host against one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters hunt both pilots.'

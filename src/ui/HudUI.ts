@@ -11,6 +11,15 @@ import './stall-cue.css';
 import {viewport} from './Viewport';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
+function clockText(seconds:number):string {
+  const left=Math.max(0,Math.ceil(seconds));
+  return String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+}
+
+function betaClosed(arena:HudSnapshot['arena']):boolean {
+  return !!arena && !arena.local && (!!arena.betaEnded || arena.betaSeconds===0);
+}
+
 function normalizeAngleDelta(deg: number): number {
   let d = ((deg + 180) % 360 + 360) % 360 - 180;
   if (d < -180) d += 360;
@@ -114,7 +123,12 @@ export class HudUI {
     bail.oncontextmenu=e=>e.preventDefault();
     window.addEventListener('blur',()=>callbacks.onBailHeld(false));
     this.container.querySelector('#arena-rematch')?.addEventListener('click', () => {
-      if (!net.isHost || !this.lastArena?.winner) return;
+      if (!this.lastArena?.winner || betaClosed(this.lastArena)) return;
+      if (this.lastArena.local) {
+        callbacks.onArenaRematch();
+        return;
+      }
+      if (!net.isHost) return;
       // The roster may promote a host before the next arena snapshot removes the old one.
       if (!this.hasRematchOpponent()) {
         this.needsOpponent = true;
@@ -149,6 +163,7 @@ export class HudUI {
       <div id="run-guide"></div>
       <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
       <section id="arena-panel" hidden>
+        <div id="arena-beta-clock" role="timer" hidden></div>
         <div id="arena-team-score" hidden aria-label="Team kills">
           <span data-team="red"></span> · <span data-team="blue"></span>
           <span id="arena-goal" hidden></span>
@@ -158,6 +173,7 @@ export class HudUI {
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
         <button id="arena-bail" hidden title="Hold for one second to abandon the aircraft. This counts as a loss.">Hold to bail out</button>
         <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
+          <div id="arena-local-help" hidden>Unlimited · Pause to end the battle and log your flight.</div>
           <table id="arena-scores" aria-label="Free-for-all standings">
             <thead><tr><th aria-label="Rank">#</th><th>Pilot</th><th aria-label="Kills">K</th><th aria-label="Deaths">D</th><th aria-label="Points">Pts</th><th hidden aria-label="Assists" title="Assists">A</th><th hidden>Team</th></tr></thead>
             <tbody></tbody>
@@ -372,7 +388,7 @@ export class HudUI {
       this.lastArena?.ranks.some(p=>p.skill && p.team==='blue');
   }
 
-  private showArenaResults(winner?: 'red'|'blue') {
+  private showArenaResults(winner?: NonNullable<HudSnapshot['arena']>['winner']) {
     const result = this.arenaResults;
     const list = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
     const entering = result.hidden;
@@ -387,12 +403,22 @@ export class HudUI {
       return;
     }
     result.dataset.winner = winner;
-    result.querySelector('#arena-winner')!.textContent = winner.toUpperCase()+' WINS';
-    result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !net.isHost;
+    const final=this.lastArena;
+    const ended=betaClosed(final);
+    const title=result.querySelector('#arena-winner')!;
+    if(winner==='ffa'){
+      const leader=final?.ranks.find(row=>row.id===final.winnerId);
+      const name=final?.winnerName || leader?.name;
+      title.textContent=name ? name+' WINS' : 'FINAL STANDINGS';
+    }else title.textContent=winner==='draw'?'DRAW':winner.toUpperCase()+' WINS';
+    const local=!!this.lastArena?.local;
+    const canRematch=!ended && (local || net.isHost);
+    result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !canRematch;
+    result.querySelector('#arena-lobby')!.textContent=local || ended?'Main menu':'Crew lobby';
     const note = result.querySelector<HTMLElement>('#arena-waiting')!;
-    if(!net.isHost || this.hasRematchOpponent())this.needsOpponent=false;
-    note.hidden = net.isHost && !this.needsOpponent;
-    note.textContent = this.needsOpponent ? 'Invite a wingman or add an enemy bot in the lobby.'
+    if(local || !canRematch || this.hasRematchOpponent())this.needsOpponent=false;
+    note.hidden = ended || (canRematch && !this.needsOpponent);
+    note.textContent = local || ended ? '' : this.needsOpponent ? 'Invite a wingman or add an enemy bot in the lobby.'
       : 'Waiting for the host to start a rematch.';
     if (entering) {
       result.querySelector('footer')!.before(this.arenaPanel);
@@ -413,16 +439,25 @@ export class HudUI {
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks,teams,winner,killLimit,zone,clock } = arena;
+    const { ranks,teams,winner,killLimit,zone,clock,betaSeconds,betaEnded } = arena;
     const previous = this.lastArena;
+    // Departures after the cutoff must not remove pilots from the final table.
+    const ended=betaClosed(arena);
+    if(previous?.winner && previous.id===arena.id && betaClosed(previous) && ended)return;
     const last = previous?.ranks;
-    if (!previous || clock?.seconds !== previous.clock?.seconds || clock?.overtime !== previous.clock?.overtime) {
+    if(!previous || betaSeconds!==previous.betaSeconds || betaEnded!==previous.betaEnded || winner!==previous.winner){
+      const timer=this.arenaPanel.querySelector<HTMLElement>('#arena-beta-clock')!;
+      timer.hidden=arena.local || (!ended && betaSeconds==null);
+      timer.textContent=timer.hidden?'':ended?'Beta ended':'Beta · '+clockText(betaSeconds??0);
+      timer.classList.toggle('urgent',ended || (betaSeconds??Infinity)<=60);
+    }
+    if (!previous || clock?.seconds !== previous.clock?.seconds || clock?.overtime !== previous.clock?.overtime ||
+        betaSeconds!==previous.betaSeconds || betaEnded!==previous.betaEnded) {
       const timer = this.arenaPanel.querySelector<HTMLElement>('#arena-clock')!;
-      timer.hidden = !clock;
+      timer.hidden = !clock || ended || (betaSeconds!=null && (clock.overtime || betaSeconds<=clock.seconds));
       timer.classList.toggle('urgent', !!clock && !clock.overtime && clock.seconds <= 60);
       timer.classList.toggle('overtime', !!clock?.overtime);
-      timer.textContent = !clock ? '' : clock.overtime ? 'OVERTIME' :
-        String(Math.floor(clock.seconds / 60)).padStart(2,'0')+':'+String(clock.seconds % 60).padStart(2,'0');
+      timer.textContent = !clock ? '' : clock.overtime ? 'OVERTIME' : clockText(clock.seconds);
     }
     // Keep ticking capture clocks independent of the standings table.
     if(!previous || zone?.rotating || previous.zone?.rotating){
@@ -440,15 +475,16 @@ export class HudUI {
         const seconds = Math.floor(zone[team]);
         if (previous?.zone && previous.winner === winner && Math.floor(previous.zone[team]) === seconds) continue;
         // A time limit can settle a capture match by a fraction of a second.
-        const score = winner && clock?.seconds===0 ? zone[team].toFixed(3) : seconds;
+        const score = winner && (betaEnded || clock?.seconds===0) ? zone[team].toFixed(3) : seconds;
         this.arenaPanel.querySelector(`#arena-team-score [data-team="${team}"]`)!.textContent =
           team.toUpperCase()+' '+score+'s';
       }
     }
     if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
       previous?.zone?.goal === zone?.goal && previous?.zone?.rotating === zone?.rotating &&
-      previous?.team === arena.team &&
-      previous?.winner === winner && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
+      previous?.team === arena.team && previous?.local === arena.local && !!previous?.clock === !!clock &&
+      previous?.winner === winner && betaClosed(previous)===ended && previous?.winnerId===arena.winnerId &&
+      previous?.winnerName===arena.winnerName && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
       last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
@@ -463,12 +499,14 @@ export class HudUI {
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams;
     strip.setAttribute('aria-label',zone?'Team control time':'Team kills');
-    const reachedGoal = winner && (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
-    const outcome = clock?.overtime ? 'Overtime win' :
+    const reachedGoal = (winner==='red' || winner==='blue') &&
+      (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
+    const outcome = betaEnded ? 'Final standings' : clock?.overtime ? 'Overtime win' :
       clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
     this.arenaResults.toggleAttribute('data-rotating',!!zone?.rotating);
+    this.arenaResults.toggleAttribute('data-local',!!arena.local);
     this.arenaResults.querySelector('.arena-kicker')!.textContent =
-      (zone?.rotating?'Island Hop':zone?'Hold the Sky':'Team deathmatch')+' · '+outcome;
+      (arena.local?'Solo vs bots · ':'')+(zone?.rotating?'Island Hop':zone?'Hold the Sky':teams?'Team deathmatch':'Free-for-all')+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
     goal.hidden = !teams || (!killLimit && !zone);
     goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : 'First to '+killLimit;
@@ -480,6 +518,8 @@ export class HudUI {
       }
     }
     this.arenaPanel.querySelector('table')!.setAttribute('aria-label',teams?'Team standings':'Free-for-all standings');
+    this.arenaPanel.querySelector<HTMLElement>('#arena-local-help')!.hidden =
+      !arena.local || !!winner || !!killLimit || !!zone || !!clock;
     this.arenaPanel.querySelector<HTMLTableCellElement>('th:last-child')!.hidden = !teams;
     this.arenaPanel.querySelector<HTMLTableCellElement>('th[aria-label=Assists]')!.hidden = !teams;
     const rank = ranks.findIndex(pilot=>pilot.mine);
@@ -488,9 +528,12 @@ export class HudUI {
     ranks.forEach((pilot, i) => {
       const row = this.arenaRows.insertRow();
       if (pilot.mine) row.setAttribute('aria-current','true');
+      if (winner==='ffa' && pilot.id===arena.winnerId) row.dataset.winner='';
+      if (pilot.mine && pilot.name==='You') row.dataset.selfLabel='';
       for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.points]) {
         row.insertCell().textContent = String(value);
       }
+      row.cells[1].title=pilot.name;
       if (pilot.skill) {
         row.dataset.bot = pilot.skill;
         const badge = document.createElement('small');
@@ -563,6 +606,7 @@ export class HudUI {
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
       else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.seconds)pill+='  /  CONTACT ON';
+      if(a.local && !a.collision)pill='SOLO · '+pill;
       if(leaking && !a.collision)pill='HULL LEAK  /  '+pill;
     }
     else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
@@ -812,7 +856,7 @@ export class HudUI {
         this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
       }
       if (
-        sight && en.hpRatio>0 && en.distance < 520 &&
+        sight && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
         en.screenX>=0 && en.screenX<=1 && en.screenY>=0 && en.screenY<=1 &&
         en.leadScreenX >= 0.04 &&
         en.leadScreenX <= 0.96 &&

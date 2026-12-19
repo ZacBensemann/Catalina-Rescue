@@ -21,6 +21,7 @@ import {arenaEvent,tickArena} from './arena.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import {performance} from 'node:perf_hooks';
 
 const PORT = Number(process.env.PORT) || 5174;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -288,6 +289,7 @@ const clients = new Map();
  *   hostId: string,
  *   locked: boolean,
  *   createdAt: number,
+ *   betaEndsAt?: number,
  *   players: Map<string, WsClient>,
  *   scoreReturns: Map<string, string>,
  *   seats: { pilot: string | null, gunner: string | null, ops: string | null }
@@ -296,6 +298,11 @@ const clients = new Map();
 
 /** @type {Map<string, Room>} */
 const rooms = new Map();
+
+function betaSeconds(endsAt) {
+  if (endsAt === undefined) return undefined;
+  return Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+}
 
 function sanitizeName(name) {
   const s = typeof name === 'string' ? name.trim().replace(/[\r\n\t]/g, ' ') : '';
@@ -336,6 +343,7 @@ function serializeRoomState(room) {
     mode: room.mode,
     hostId: room.hostId,
     locked: room.locked,
+    betaSeconds: betaSeconds(room.betaEndsAt),
     maxPlayers: MAX_ROOM_PLAYERS,
     players,
     seats: { ...room.seats },
@@ -356,6 +364,7 @@ function getRoomSummaries() {
       maxPlayers: MAX_ROOM_PLAYERS,
       openSeats,
       createdAt: room.createdAt,
+      betaSeconds: betaSeconds(room.betaEndsAt),
     });
   }
   list.sort((a, b) => b.createdAt - a.createdAt);
@@ -457,6 +466,13 @@ function handleMessage(client, rawText) {
   }
   if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
 
+  // Check before leaving the current room. Existing pilots can still read
+  // the final standings and talk to their crew during the shutdown grace period.
+  if ((msg.t === 'host' || msg.t === 'join') && betaSeconds(client.betaEndsAt) === 0) {
+    sendError(client, 'BETA_ENDED', 'This beta session has ended. Try again in a minute or fly solo.');
+    return;
+  }
+
   switch (msg.t) {
     case 'ping': {
       client.sendJson({ t: 'pong', ts: typeof msg.ts === 'number' ? msg.ts : 0, st: Date.now() });
@@ -486,6 +502,7 @@ function handleMessage(client, rawText) {
         hostId: client.id,
         locked: false,
         createdAt: Date.now(),
+        betaEndsAt: client.betaEndsAt,
         players: new Map([[client.id, client]]),
         scoreReturns: new Map(),
         seats: { pilot: client.id, gunner: null, ops: null },
@@ -770,6 +787,11 @@ function log(msg) {
 const startedAt = Date.now();
 
 export function createRelayServer({serveGame, allowedOrigin} = {}) {
+  // The trial runtime belongs to the process, including startup and asset loading.
+  const duration = Number(process.env.MAYDAY_BETA_SECONDS);
+  const deadline = Math.floor(performance.timeOrigin) + duration * 1000;
+  const betaEndsAt = Number.isSafeInteger(duration) && duration > 0 && Number.isSafeInteger(deadline)
+    ? deadline : undefined;
   const server = http.createServer((req, res) => {
     if (serveGame && req.url?.split('?')[0] !== '/health') {
       serveGame(req,res);
@@ -797,6 +819,7 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
         rooms: rooms.size,
         clients: clients.size,
         uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+        betaSeconds: betaSeconds(betaEndsAt),
       }));
       return;
     }
@@ -843,6 +866,7 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
     );
 
     const client = new WsClient(socket, handleMessage, handleDisconnect);
+    client.betaEndsAt = betaEndsAt;
     client.hosted = !!serveGame;
     client.joinAttempts = [];
     clients.set(client.id, client);

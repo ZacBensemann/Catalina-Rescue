@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['flood_smoke','flood_final','wingtip_smoke','timed_battle','contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','profiles','profile_transfer','view_switch','view_touch','panel_glance','gun_feedback','island_hop','menu_navigation','menu_joystick','menu_text','solo_dogfight','stall_cues','accounts','view_settings','profile_callsign','finish_flight','livery','menu_landing','menu_gamepad','livery_touch','cockpits','crash_replay','breakwater','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['flood_smoke','flood_final','wingtip_smoke','timed_battle','contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','profiles','profile_transfer','view_switch','view_touch','panel_glance','gun_feedback','island_hop','menu_navigation','menu_joystick','menu_text','solo_dogfight','solo_arena','beta_cutoff','stall_cues','accounts','view_settings','profile_callsign','finish_flight','livery','menu_landing','menu_gamepad','livery_touch','cockpits','crash_replay','breakwater','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
@@ -16,6 +16,7 @@ with closing(socket.socket()) as sock:
 url='http://127.0.0.1:'+port
 env=dict(os.environ, PORT=port, PUBLIC_ORIGIN=url, GAME_URL=url)
 command=['node','server/hosted.mjs']
+if 'beta_cutoff' in scenarios: env['MAYDAY_BETA_SECONDS']='40'
 if 'accounts' in scenarios:
     from tempfile import TemporaryDirectory
     account_dir=TemporaryDirectory()
