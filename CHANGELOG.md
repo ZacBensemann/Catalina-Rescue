@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v32 · `d9dcfe9` · Shared crash sites
+
+- Six recent arena impacts persist for up to 90 seconds. See [Game Feel](GAME_DESIGN.md#game-feel). Updated package.json, server/arena.mjs, src/entities/CatalinaWreck.ts, `src/game/{Arena,GameEngine,SettledWrecks,WreckSite}.ts`, src/ui/FlightMap.ts and tests (hosted, air_wreck_preview, arena-sites, arena_wrecks, settled-wrecks and wreck-site).
+- 296 tests passed, build passed with existing chunk warning. Edge preview showed all three fracture variants at 3,308 triangles and one draw each. Local two-pilot crash and respawn passed. Radeon D3D11 Hold the Sky with an emulated mobile guest averaged 56.78 FPS, median 17.6 ms and p95 18.2 ms before the final hillside alignment. This does not measure a six-wreck flyover.
+- No rooms before rollout. One healthy Singapore Machine. Live pilots received identical crash records at 5.026 and 6.031 seconds after impact, beyond respawn. Zero clients and rooms after testing.
+
 ### Codex · Fly v31 · `99f8754` · Broken Wings
 
 - Arena pilots and bots can glide to suppress fires. Server tracks wing spread, lost control authority and kill credit. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,bots,fire}.mjs`, `src/audio/SoundEngine.ts`, `src/entities/MissionEntities.ts`, `src/game/{Arena,GameEngine}.ts`, `src/ui/HudUI.ts`, `tests/{engine-bots,fire,fire-match}.mjs` and tests/engine_smoke.py.

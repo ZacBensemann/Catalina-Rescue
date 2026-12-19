@@ -52,6 +52,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Share recent aircraft wrecks with respawning and late-joining arena pilots.~~ *(Completed 2026-12-20 by Codex — `d9dcfe9`)*
+- [ ] Profile a low-altitude flyover of six new wrecks on integrated graphics. Check smoke occlusion from the cockpit.
+
 - [x] ~~Synchronize arena engine fires, wing spread, pilot suppression and bot recovery.~~ *(Completed 2026-12-20 by Codex — `99f8754`)*
 - [ ] Check smoke visibility, audio balance and frame pacing with multiple burning aircraft in a full room.
 

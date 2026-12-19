@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep damaged Catalina hulls in the battle after an impact.~~ *(Implemented 2026-12-20 by Codex — `d9dcfe9`: three fracture variants with exposed spars, scorched paint, hillside alignment, floating debris, fading smoke and chart crosses.)*
+
 - [x] ~~Give a pilot time to put out an engine fire before it damages the wing.~~ *(Implemented 2026-12-20 by Codex — `99f8754`: exhaust flames, trailing smoke, crackling audio and a three-second idle countdown.)*
 
 - [x] ~~Let pilots recover from independent engine failures in multiplayer arena battles.~~ *(Implemented 2026-12-20 by Codex — `81e4896`: asymmetric thrust, separate radial voices, exhaust smoke, windmilling blades and rudder guidance.)*

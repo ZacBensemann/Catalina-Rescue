@@ -14,7 +14,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, see crew and equipment, talk by radio | Verify long sessions across real home and mobile networks |
 | 2 · Air Superiority | Up to 16 pilots, AI teammates and enemies, respawns, assists, rematches, host transfer and a moving-target lead cue | Hold the Sky ships one sector. Add linked airfields and forward spawns |
-| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Engine failures and spreading fire shipped in arenas. Add lasting aircraft wrecks |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire and recent crash sites shipped. Extend damage to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
 | 6 · Squadron | Per-match standings, a local 100-flight logbook and four rolling achievements | Preserve lifetime records and earned badges, then add career ranks and cosmetic rewards with equal competitive performance |
@@ -284,6 +284,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 20 December 2026 · `d9dcfe9` · Fly v32 · Ranks 2 and 7 · Six shared aircraft wrecks persist across respawns for up to 90 seconds.
 
 - 20 December 2026 · `99f8754` · Fly v31 · Rank 2 · Arena fires spread from engines to wings. Pilots and bots can trade speed for recovery.
 

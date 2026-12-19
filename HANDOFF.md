@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v32 · `d9dcfe9` · Recent arena crash sites survive respawns. Run `python -u tests/hosted.py --only arena_wrecks control_smoke` after building. Check a six-wreck flyover before increasing the cap.
+
 > Fly v31 · `99f8754` · Arena engine fires spread to the wing after 12 seconds. Glide at ≤10% throttle for three seconds. Verify audio balance on real speakers and test multiple fires in a full room.
 
 > Fly v30 · `81e4896` · Arena Catalina engines can fail independently. Run `python -u tests/hosted.py --only engine_smoke control_smoke` after building. Engine HUD simulation is loopback-only. Verify physical audio balance and mobile handling in a real damaged flight.
