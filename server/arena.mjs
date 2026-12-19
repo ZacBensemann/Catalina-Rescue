@@ -2,6 +2,7 @@
 // own aircraft. The relay owns lives, projectile travel and scoring.
 import {randomUUID} from 'node:crypto';
 import {flyBot} from './bots.mjs';
+import {advanceControl,createControl} from './control.mjs';
 const capacity=16;
 const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
 const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
@@ -41,6 +42,7 @@ function openArena(room,client,settings,now){
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:randomUUID(),settings,map:settings.map,teams,killLimit:settings.killLimit,
+    zone:settings.control?createControl(settings.map):undefined,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
 }
@@ -59,8 +61,9 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     }else if(['lagoon','coral','reach','spires'].includes(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
       const teams=data.teams===true;
-      const killLimit=teams && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      openArena(room,client,{map:data.map,teams,killLimit,
+      const control=teams && data.control===true;
+      const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
+      openArena(room,client,{map:data.map,teams,killLimit,control,
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
@@ -113,7 +116,7 @@ function repairStatus(r,now){
 }
 
 function shoot(room,r,shot,now){
-  if(!r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
+  if((room.arena.zone && now<r.shield) || !r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
   const [x,y,z,u,v,w]=shot;
   if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return;
   r.next=now+65;
@@ -233,7 +236,7 @@ export function tickArena(room,now=Date.now()){
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,
-    winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
+    zone:a.zone,winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
@@ -292,7 +295,7 @@ function simulate(room,a,activeBots,now){
   for(let i=0;i<activeBots;i++){
     const bot=a.bots[i];
     if(!bot.hp)continue;
-    const shot=flyBot(bot,a.rows,dt,now);
+    const shot=flyBot(bot,a.rows,dt,now,a.zone);
     bot.at=now;
     if(shot)shoot(room,bot,shot,now);
   }
@@ -328,6 +331,12 @@ function simulate(room,a,activeBots,now){
     b.x+=b.u*length;b.y+=b.v*length;b.z+=b.w*length;
     return true;
   });
+  if(a.zone){
+    // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.
+    const live=[];
+    for(const r of a.rows.values())if(r.hp && r.pose && now>=r.shield && now-r.at<=750)live.push(r);
+    a.winner=advanceControl(a.zone,live,dt);
+  }
   if(a.winner)a.bullets.length=0;
   else for(const r of a.rows.values())updateRepair(r,now);
 }

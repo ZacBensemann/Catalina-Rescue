@@ -3,6 +3,7 @@ import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
+import {ControlRing} from './ControlRing';
 import {ArenaWrecks} from './ArenaWrecks';
 import {Bailout} from './Bailout';
 import {Breakup} from './Breakup';
@@ -13,7 +14,8 @@ import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
 type Row={id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
-export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
+type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
+export type ArenaState={zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
 export class Arena {
@@ -72,7 +74,17 @@ export class Arena {
       }else chute.update(dt,world,time,sea,id===net.playerId?camera:undefined);
     }
   }
-  constructor(private scene:Scene,public state:ArenaState){this.wrecks=new ArenaWrecks(scene);}
+  private ring?:ControlRing;
+  constructor(private scene:Scene,public state:ArenaState){
+    this.wrecks=new ArenaWrecks(scene);
+    if(state.zone)this.ring=new ControlRing(scene);
+  }
+  dispose(){
+    this.disposeReplay();
+    this.ring?.dispose();
+    for(const chute of this.chutes.values())chute.dispose();
+    this.chutes.clear();
+  }
 
   // Only the wreck runs on compressed time. The room and other aircraft stay live.
   lossCamera(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
@@ -129,7 +141,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -148,6 +160,7 @@ export class Arena {
     if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
   }
   update(dt:number,f:FlightDynamics,entities:MissionEntities){
+    this.ring?.update(this.state.zone);
     const own=this.own;
     this.contacts.length=0;
     // Spread emitters across four frames of the smoke clock, including in full rooms.

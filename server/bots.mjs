@@ -67,7 +67,7 @@ function spawn(bot){
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
-export function flyBot(bot,rows,dt,now){
+export function flyBot(bot,rows,dt,now,zone){
   if(!bot.hp)return;
   if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot);
   const s=bot.flight,p=bot.pose,k=skills[bot.skill]??skills.veteran;
@@ -87,6 +87,9 @@ export function flyBot(bot,rows,dt,now){
       }
     }
     if(bot.team && row.team===bot.team)continue;
+    // Defend against close passes, but don't chase distant bait off station.
+    if(zone && d2>k.range**2 && ((q[0]-zone.x)**2+(q[2]-zone.z)**2>zone.radius**2 ||
+      q[1]>zone.ceiling))continue;
     // Prefer a slightly more distant target in front, and finish a pass
     // rather than oscillating between nearby pilots.
     const forward=(x*p[7]+y*p[8]+z*p[9])/(s.speed*Math.sqrt(d2+1));
@@ -132,10 +135,14 @@ export function flyBot(bot,rows,dt,now){
   // Keep prolonged bot-only chases near the fight. A human can still
   // draw a pursuer away from the centre.
   const radius=hypot(p[0],p[2]);
-  if(!target?.bot || radius<1050)s.returning=false;
+  if(zone){
+    const range=hypot(p[0]-zone.x,p[2]-zone.z);
+    if(range<zone.radius*.6 && p[1]<zone.ceiling)s.returning=false;
+    else if(range>zone.radius || p[1]>zone.ceiling)s.returning=true;
+  }else if(!target?.bot || radius<1050)s.returning=false;
   else if(radius>1900)s.returning=true;
-  if(s.returning){
-    const home=atan2(p[0],p[2])-s.yaw;
+  if(s.returning && !(zone && threat)){
+    const home=atan2(p[0]-(zone?.x??0),p[2]-(zone?.z??0))-s.yaw;
     turn=atan2(sin(home),cos(home));
     climb=(550-p[1])*.005;
   }else if(threat){

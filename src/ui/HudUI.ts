@@ -21,6 +21,20 @@ function bearingToPointDeg(fromX: number, fromZ: number, toX: number, toZ: numbe
   return ((rad * 180) / Math.PI + 360) % 360;
 }
 
+function controlGuide(snap: HudSnapshot) {
+  const zone = snap.arena?.zone;
+  if (!zone) return '';
+  const distance = Math.hypot(zone.x - snap.shipX, zone.z - snap.shipZ);
+  const status = zone.status.toUpperCase();
+  const course = String(Math.round(bearingToPointDeg(snap.shipX, snap.shipZ, zone.x, zone.z)) % 360).padStart(3, '0');
+  if (distance > zone.radius) {
+    return `${status} / ${course}° · ${(distance / 1000).toFixed(1)} KM · BELOW ${zone.ceiling} M`;
+  }
+  if (snap.altitudeMeters < 10) return status+' / CLIMB ABOVE 10 M';
+  if (snap.altitudeMeters > zone.ceiling) return `${status} / DESCEND BELOW ${zone.ceiling} M`;
+  return `${status} / IN ZONE · ${Math.floor(zone.radius - distance)} M TO EDGE`;
+}
+
 export class HudUI {
   private container: HTMLElement;
   private compassCanvas!: HTMLCanvasElement;
@@ -376,28 +390,44 @@ export class HudUI {
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks,teams,winner,killLimit } = arena;
+    const { ranks,teams,winner,killLimit,zone } = arena;
     const previous = this.lastArena;
     const last = previous?.ranks;
+    // Keep ticking capture clocks independent of the standings table.
+    if (zone) {
+      for (const team of ['red','blue'] as const) {
+        const seconds = Math.floor(zone[team]);
+        if (previous?.zone && Math.floor(previous.zone[team]) === seconds) continue;
+        this.arenaPanel.querySelector(`#arena-team-score [data-team="${team}"]`)!.textContent =
+          team.toUpperCase()+' '+seconds+'s';
+      }
+    }
     if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
+      previous?.zone?.goal === zone?.goal && previous?.team === arena.team &&
       previous?.winner === winner && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
       last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
-      r.points === last[i].points)) return;
+      r.points === last[i].points)) {
+      this.lastArena = arena;
+      return;
+    }
     this.lastArena = arena;
     this.lastHost = net.isHost;
     this.arenaPanel.hidden = false;
     if (winner || previous?.winner) this.showArenaResults(winner);
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams;
+    strip.setAttribute('aria-label',zone?'Team control time':'Team kills');
+    this.arenaResults.querySelector('.arena-kicker')!.textContent =
+      (zone?'Hold the Sky':'Team deathmatch')+' · Final standings';
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
-    goal.hidden = !teams || !killLimit;
-    goal.textContent = goal.hidden ? '' : 'First to '+killLimit;
+    goal.hidden = !teams || (!killLimit && !zone);
+    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s' : 'First to '+killLimit;
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
-        label.textContent = team.toUpperCase()+' '+teams[team];
+        if (!zone) label.textContent = team.toUpperCase()+' '+teams[team];
         label.classList.toggle('mine',team===arena.team);
       }
     }
@@ -447,6 +477,7 @@ export class HudUI {
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
+      if(a.zone) pill='HOLD THE SKY  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
     }
     else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)pill='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
@@ -490,6 +521,7 @@ export class HudUI {
       q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
+        : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
         : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';

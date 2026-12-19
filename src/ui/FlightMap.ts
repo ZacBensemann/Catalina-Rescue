@@ -139,6 +139,18 @@ export class FlightMap {
         dot(x,y,r*.57,'#42634c');
       }
     }
+    const zone=snap.arena?.zone;
+    const tint=zone?.status==='red'?'#ff7469':zone?.status==='blue'?'#6acfff':
+      zone?.status==='contested'?'#ffce65':'#c8ffed';
+    if(zone){
+      c.save();
+      dot(X(zone.x),Y(zone.z),zone.radius*px,tint+'25');
+      c.strokeStyle=tint;
+      c.lineWidth=2;
+      if(zone.status==='contested')c.setLineDash([5,4]);
+      c.stroke();
+      c.restore();
+    }
     // Grid follows the terrain, with four divisions across the frame.
     const spacing = w/4;
     c.lineWidth=1;
@@ -210,6 +222,7 @@ export class FlightMap {
       }
       c.restore();
     };
+    if(zone)marker(zone.x,zone.z,tint,'gate');
     if(chart) {
       const labels: {x:number;y:number;right:number}[] = [];
       c.font = '600 10px "Segoe UI",sans-serif';

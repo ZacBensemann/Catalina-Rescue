@@ -99,8 +99,9 @@ export class LobbyUI {
     if(mode==='dogfight'){
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
-      parts.push(teams?'Team Deathmatch':arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
-      if(teams)parts.push(label('team-limit'));
+      if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
+      else if(teams)parts.push('Team Deathmatch',label('team-limit'));
+      else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
       const seats=MAX_ROOM_PLAYERS-1-wings;
       if(arena && enemies+allies>seats){
         // The relay alternates Blue then Red, filling any spare slots from either side.
@@ -267,11 +268,12 @@ export class LobbyUI {
           </div>
           <div id="escort-options" hidden>
             <label class="battle-rule">Rules
-              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team Deathmatch · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+              <select id="fight-rules"><option value="coop">Co-op</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
             </label>
             <label class="battle-rule" hidden>Team victory
               <select id="team-limit">
                 <option value="0">Unlimited</option>
+                <option value="control">Hold the Sky</option>
                 ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">First to ${limit} ${limit===1?'kill':'kills'}</option>`).join('')}
               </select>
             </label>
@@ -588,7 +590,8 @@ export class LobbyUI {
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
     const battleBrief=()=> (rules.value==='teams'
-      ? (teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+
+      ? (teamLimit.value==='control'?'Hold the marked airspace for 60 seconds total to win. Enemies inside pause the clock. Bots count. '
+        :teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+
         'Host flies Red. Wingmen join the side with fewer human pilots, regardless of bots. Friendly fire is off. '
       : 'Every pilot fights for themselves. Join as Wingman. ')+
       `Host a room and add an enemy bot to fly solo. Human pilots replace bots at the ${MAX_ROOM_PLAYERS}-pilot limit. Respawn in five seconds.`;
@@ -692,7 +695,8 @@ export class LobbyUI {
             if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          net.sendGameEvent('arenaOpen',{map:this.map,teams,killLimit:teams?Number(teamLimit.value):0,
+          const control=teams && teamLimit.value==='control';
+          net.sendGameEvent('arenaOpen',{map:this.map,teams,control,killLimit:teams && !control?Number(teamLimit.value):0,
             enemies,allies:teams?Number(botAllies.value):0,
             enemySkill:enemySkill.value,allySkill:allySkill.value});
           return;

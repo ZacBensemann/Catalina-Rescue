@@ -163,7 +163,7 @@ export class GameEngine {
   leaveArena(){
     if(!this.arena)return;
     this.saveFlight(0,true);
-    this.arena.disposeReplay();
+    this.arena.dispose();
     this.clearCrash();
     this.running=false;
     this.setPaused(true);
@@ -478,7 +478,7 @@ export class GameEngine {
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
     this.sound.init();
     this.clearCrash();
-    this.arena?.disposeReplay();
+    this.arena?.dispose();
     this.breakup?.dispose();
     this.breakup=undefined;
     this.fate.textContent='';
