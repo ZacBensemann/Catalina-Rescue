@@ -52,6 +52,13 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Add a switchable pull limiter, pre-stall buffet sound and cockpit warnings.~~ *(Completed 2026-12-20 by Codex — `b227645`: Desktop and touch Mustang pulls showed caution then stall, or limiting without a stall. Manual flight remains the default.)*
+- [x] ~~Animate flight controls, correct artificial horizons and add a panel glance.~~ *(Completed 2026-12-20 by Codex — `6545a35`: Hold End or Panel in FPV. Instruments follow attitude, wheels and pedals follow deflections.)*
+- [x] ~~Try account saves on a local test server.~~ *(Completed 2026-12-20 by Codex — `6545a35`: Explicit save, conflict detection and import as a new pilot. Public builds omit the test interface.)*
+- [x] ~~Fix stale cockpit aim, touch view changes and camera resets.~~ *(Completed 2026-12-20 by Codex — `97241f2`: Cockpit and gunner entry read current input. Settings preserve special views, targets reuse markers and the hidden radar no longer draws.)*
+- [ ] Compare assisted pulls in turbulence and asymmetric damage with a physical joystick.
+- [ ] Measure first cockpit frame on integrated graphics after cold startup.
+- [ ] Defer hosted account storage until the user requests it.
 - [x] ~~Save independent pilot careers and transfer backups between devices.~~ *(Completed 2026-12-20 by Codex — `4adbc2c`: Each pilot retains XP, paint, flight history and map records. Multiplayer callsigns and reconnect scores stay separate.)*
 - [x] ~~Simulate Catalina hull leaks and sinking in the arena.~~ *(Completed 2026-12-20 by Codex — `6f96322`: Floodwater adds weight. Pumps and idle repairs can save the hull. The final loss camera plays before standings.)*
 - [ ] Check profile transfers using a physical phone file picker and another computer.

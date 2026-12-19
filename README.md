@@ -18,6 +18,16 @@ Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or
 
 Open **Controls & Keybinds** to remap inputs. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
 
+### Camera and cockpit controls
+
+Press **V**, use **Y** on an Xbox controller or tap the camera button. It shows your current view and the assigned keyboard shortcut. On a phone, keep steering with one thumb and tap the camera with another finger.
+
+- The Catalina cycles through **Chase → FPV → Blister → Winch → Locked**. The other aircraft cycle through **Chase → FPV → Locked**. Each view follows the aircraft immediately. Tapping the camera button preserves your gun aim.
+- In **FPV**, hold **End** or press and hold **Panel** with a mouse or finger to look down at the instruments. Release to look forward. Pausing or switching views cancels the glance. If you assigned **End** to another control, use **Panel**.
+- Try a gentle bank, then change pitch and watch the wheel or stick move. On the Catalina, the yoke pivots from the deck and the amber paddle beside the throttles follows flap extension. The Cessna, fighters and Mitchell also show rudder pedal movement. The Mitchell's two wheels move together.
+
+Choose a starting camera in **Settings → Pilot**. If you open settings from a Catalina crew view, leave **Keep blister view** or **Keep winch view** selected to adjust other settings without moving the camera.
+
 ### Crash and recovery
 
 In Pacific or Tasman Free Flight, dive into the sea or ground to try the impact camera. The aircraft breaks into sections, with spray over water or dust over land. You get about three seconds to see the wreck before the result. Retry starts with a fresh aircraft. A controlled Catalina water landing still lets you float and repair in arena combat.
@@ -65,7 +75,22 @@ When you rejoin the same arena, the logbook replaces **Departed** with the updat
 
 The file contains the local pilot name, recent flight records, totals for older flights, saved personal bests and the selected paint. Older backups without best times still work. The game recalculates rank and badges from the flight records and totals. It leaves out multiplayer callsigns, room codes, match and scoreboard IDs, rejoin tickets and device settings. Anyone with the file can read the pilot name and flight history.
 
-**Local saves.** Progress stays in this browser on this site. There is no online sync. Anyone sharing this browser can select its pilots. Clearing site data erases all local pilots, and backups cannot recover flights discarded by older versions. If storage is unavailable, download a backup before closing or reloading the tab.
+**Local saves.** Progress stays in this browser on this site. There is no automatic sync. Anyone sharing this browser can select its pilots. Clearing site data erases all local pilots, and backups cannot recover flights discarded by older versions. If storage is unavailable, download a backup before closing or reloading the tab.
+
+#### Test pilot accounts locally
+
+Use Node 24 from the project folder. Run these commands in order and leave the server running.
+
+```sh
+npm run build
+npm run start:accounts
+```
+
+1. Open [the local game](http://127.0.0.1:8080), select a pilot and choose **Pilot logbook → Online account → Create account**. Use a **test password only**. There is no email recovery.
+2. Choose **Save online**. Each account has one manual save in the local server’s `.mayday-test.sqlite` file. Saving again asks you to confirm before replacing it.
+3. Open the same address in a second browser on this computer. Sign in and choose **Load as new pilot**. Check that the pilot’s history and paint match. Each load creates a separate local copy.
+
+This test server accepts connections only from this computer. For transfers to a phone or another computer, use **Download backup** and **Import backup** as described above.
 
 ### Operation Breakwater
 
@@ -105,7 +130,15 @@ Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly
 
 ### Tight turns and stall recovery
 
-At cruise, the fighters and B-25 now soften hard pulls as the wings approach a stall. You have more time to react, but holding full back stick can still stall the plane, especially at low speed. In a tight turn, ease off just enough to clear the stall warning. On a keyboard, use short taps. If the wings stall, release the pull, let the nose drop and rebuild speed before pulling up gently.
+**Manual control is the default.** Pulling too hard in a turn can stall the wings even at cruise speed. On a keyboard, try short taps to tighten the turn gradually.
+
+For help, open **Settings → Pilot → Fighter pull limiter**, tick the box and choose **Apply settings**. The limiter works on the Mustang, Spitfire, Corsair, Zero and B-25 Mitchell. It leaves the Cessna and Catalina unchanged. When you fly by hand, it softens nose-up input near a stall while leaving roll and nose-down control fully available. Approach assist uses its own controls. You can still stall, especially at low speed.
+
+Watch for these cues in any camera view.
+
+- **PITCH LIMIT** means the limiter is reducing your pull.
+- **EASE STICK** and a growing rumble warn that the wings are close to stalling. Ease off until the warning clears.
+- **STALL · EASE STICK** and the warning horn mean the wings have stalled. Release the pull, let the nose drop and rebuild speed before pulling up gently.
 
 ### Choose your wingman loadout
 

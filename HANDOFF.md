@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v39 · `b227645` · Cockpit glance, moving controls, camera input and optional fighter pull limiter. Accounts remain local only per user. Browser checks include `python -u tests/hosted.py --only panel_glance view_touch view_settings stall_cues accounts`. No paid hosting changes.
+
 > Fly v38 · `4adbc2c` · Persistent browser pilots, portable files and arena flooding. Run `python -u tests/hosted.py --only profiles profile_transfer profile_callsign flood_smoke flood_final`. No account sync. Check usage directly before further work. The user wants a 50% weekly reserve.
 
 > Fly v37 · `b8a7eac` · New landing screen and Catalina paint preview. Run `python -u tests/hosted.py --only menu_landing menu_gamepad livery livery_touch maps`. Include subsequent binding fixes `0e6399e` in the next release. The weekly reserve is 50%. Use the active scheduler for recovery and continue immediately between batches.

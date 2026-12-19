@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Add a switchable pull limiter, pre-stall buffet sound and cockpit warnings.~~ *(Implemented 2026-12-20 by Codex — `b227645`: Desktop and touch Mustang pulls showed caution then stall, or limiting without a stall. Manual flight remains the default.)*
+- [x] ~~Animate flight controls, correct artificial horizons and add a panel glance.~~ *(Implemented 2026-12-20 by Codex — `6545a35`: Hold End or Panel in FPV. Instruments follow attitude, wheels and pedals follow deflections.)*
+- [x] ~~Try account saves on a local test server.~~ *(Implemented 2026-12-20 by Codex — `6545a35`: Explicit save, conflict detection and import as a new pilot. Public builds omit the test interface.)*
+- [x] ~~Fix stale cockpit aim, touch view changes and camera resets.~~ *(Implemented 2026-12-20 by Codex — `97241f2`: Cockpit and gunner entry read current input. Settings preserve special views, targets reuse markers and the hidden radar no longer draws.)*
 - [x] ~~Save independent pilot careers and transfer backups between devices.~~ *(Implemented 2026-12-20 by Codex — `4adbc2c`: Each pilot retains XP, paint, flight history and map records. Multiplayer callsigns and reconnect scores stay separate.)*
 - [x] ~~Simulate Catalina hull leaks and sinking in the arena.~~ *(Implemented 2026-12-20 by Codex — `6f96322`: Floodwater adds weight. Pumps and idle repairs can save the hull. The final loss camera plays before standings.)*
 - [x] ~~Redesign the landing screen with squadron artwork and a clear launch action.~~ *(Implemented 2026-12-20 by Codex — `b8a7eac`: Five illustrated mode buttons support arrows and Home/End. Six viewport sizes passed with no horizontal overflow.)*

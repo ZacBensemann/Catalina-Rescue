@@ -199,6 +199,10 @@ Animate propeller blur, stall vibration, turbulent gauges, runway dust, prop was
 
 **Instrument readability.** The six shared instrument panels now use larger numbers, brighter major ticks, arrow tips and separate unit labels that stay visible as the needles move. The night palette uses warm highlights. Set `COCKPIT_NIGHT=1` for midnight captures with `python -u tests/hosted.py --only cockpits`.
 
+**Pilot controls and panel glance.** In cockpit view, hold **End** or press and hold **Panel** to look down at the instruments. Release to face forward. Reassigning End to another action leaves the Panel button available. The Mitchell's linked columns, yokes and rudder pedals follow the flight controls. The Catalina has a hinged column and moving flap lever. The Cessna and fighters also use control deflections to animate their controls.
+
+**View switching.** Use **V** by default or press the camera button to cycle through stations. The Catalina includes Blister and Winch views. Opening settings there and applying unrelated changes keeps the current station. Explicitly choosing a different camera or resetting settings changes the view. Test the return to forward aim after releasing Panel, losing focus and cancelling a touch.
+
 **Next checks.** Measure first and repeat view changes separately on physical phones, including a flight with a remote gunner. Check portrait readability in daylight and at night. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
 
 A desktop pilot with a yoke, phone gunner with Xbox controller, tablet navigator, laptop rear gunner, phone bombardier and tablet engineer can share one aircraft. Other players escort or fly the rescue aircraft. Independently render each station from shared state where supported. Retain a low-data video option and controls-only mode.
@@ -221,9 +225,18 @@ Mobile goals include gyro aim, touch maps and cockpit switches, independent came
 
 **Pilot logbook.** Open the logbook in the lobby to see your rank, progress toward promotion and the latest 100 flights by aircraft and mode. Lifetime totals start with the records still in this browser. Earlier discarded records cannot be recovered. As flights leave the list, their statistics and earned badges stay in your career. Clearing site data removes the career. With browser storage blocked, new results last for the current page session.
 
-**Pilot profiles and portable saves.** The original pilot keeps the existing career. Create or rename pilots in the logbook to give each person separate flight records, progress and solo paint on a shared device. Under **Transfer pilot**, use **Download backup** to save a JSON file and **Import backup** to restore it as a new pilot. The file carries the pilot name, recent flights, older totals and equipped paint. It omits multiplayer match references and room credentials.
+**Pilot profiles and portable saves.** The original pilot keeps the existing career. Create or rename pilots in the logbook to give each person separate flight records, progress and solo paint on a shared device. Under **Transfer pilot**, use **Download backup** to save a JSON file and **Import backup** to restore it as a new pilot. The file carries the pilot name, recent flights, older totals, equipped paint and recorded rescue and circuit bests by map. It omits multiplayer match references and room credentials.
 
-**Next transfer check.** Move a career with over 100 flights from desktop to a physical phone. Import it alongside a pilot with the same name, reload and compare rank, badges, lifetime totals and paint. Log one more flight and transfer it back, checking that the original career remains unchanged. A future opt-in cloud save would need a way to resolve conflicting offline flights without counting them twice.
+**Next transfer check.** Move a career with over 100 flights from desktop to a physical phone. Import it alongside a pilot with the same name, reload and compare rank, badges, lifetime totals, paint and personal bests. Log one more flight and transfer it back, checking that the original career remains unchanged.
+
+**Account prototype · local testing only.** Public account hosting is deferred by request. Run `npm run build` and then `npm run start:accounts` on localhost. In **Pilot logbook → Online account · local test**, create an account with test credentials, sign in and save one pilot. The local SQLite database keeps the save across restarts. Loading creates a new browser pilot. Replacing a save requires confirmation, and a stale copy cannot overwrite a newer revision. The public game continues to use local profiles and file transfers.
+
+**Account priorities before public hosting**
+
+1. Add password changes, recovery and a way to sign out other devices.
+2. Let pilots export their account data, remove a saved pilot and delete an account with clear confirmation.
+3. Show both save dates and pilot details when edits conflict. Offer to import the remote copy separately while preserving offline flights.
+4. Verify database backup and recovery, retention rules and device handoff. Review hosting costs and obtain approval before enabling public accounts.
 
 **Promotion.** Every ten seconds of logged flight time earns 1 XP. Kills add 3 XP each, assists 2 and rescues 6. The combined bonus cannot exceed half the XP earned from flight time. Pilots can reach every rank through flying alone.
 
