@@ -8,6 +8,16 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Fly the B-25 Mitchell with friends
+
+Host Pacific Free Flight and choose B-25 Mitchell. Select three gunboats for a bombing run. Share the room code and have friends join as Gunner or Operations. One person can swap seats during flight.
+
+- The pilot flies both engines on one throttle and fires the nose guns.
+- The gunner selects nose or tail view and aims above the dashed line. The dorsal turret fires independently of the pilot. Downward view is for observation.
+- Operations selects Bombsight. The cross predicts impact at sea level. Line it up with a ship and tap **Drop bomb** or press A on a connected Xbox controller. The pilot and bombardier share the five-second reload. Hills can intercept a bomb before it reaches the cross.
+
+The Mitchell also flies in Co-op Dogfight and on the Tasman map. Bombs are available in Pacific Free Flight.
+
 ### Fly the P-51 Mustang
 
 Choose P-51 Mustang in Pacific Free Flight or Co-op Dogfight. The Mustang rolls well at speed. Make a fast pass, climb and turn back for another run. In a slow turning fight the Zero has the advantage. For a runway start, select Tasman and Motueka. Press G after takeoff to retract the gear. Formation pilots can now see each other lower the wheels.

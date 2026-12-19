@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Fly the B-25 with independent pilot guns, a remote dorsal gunner and an Operations bombsight.~~ *(Implemented 2026-12-19 by Codex — `f0a2e31`: twin radial engines on one throttle, paired fins, tricycle gear, cockpit gauges, projected sea-level impact and a marked dorsal firing limit.)*
+
 - [x] ~~Give the Mustang a distinct high-speed escort role and animate remote landing gear.~~ *(Implemented 2026-12-19 by Codex — `a99ab7b`: P-51D with bubble canopy, four blades, six wing guns and radiator scoop contacts. Formation pilots see interpolated wheel travel. The Mustang, Zero and Corsair retract their tail wheels progressively.)*
 
 - [x] ~~Give the A6M Zero responsive low-speed roll, heavier controls in dives and an identifiable silhouette.~~ *(Implemented 2026-12-19 by Codex — `59633e3`: tapered wings, radial cowl, framed canopy, four firing ports and inward folding wheels.)*

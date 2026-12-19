@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `f0a2e31` · Rank 4 reaches six playable combat aircraft with the B-25 Mitchell. Crew can defend the bomber and release bombs in Pacific Free Flight. Competitive modes still use the Catalina. Next is rank 5, dynamic missions.
+
 - 19 December 2026 · `a99ab7b` · Rank 4 adds the P-51 Mustang and replicated landing gear in formation flights. Five of the first six combat aircraft are playable. Next is the B-25 Mitchell.
 
 - 19 December 2026 · `59633e3` · Rank 4 adds the A6M Zero and fighter handling tips in the lobby. Four of the first six combat aircraft are playable. Next are the P-51 Mustang and B-25 Mitchell.

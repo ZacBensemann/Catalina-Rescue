@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `f0a2e31` · B-25 Mitchell · Fly v23
+
+- Added the sixth priority combat aircraft, a twin-engine bomber with shared throttle, independent nose and dorsal guns, tricycle gear and a sea-level bombsight for Operations in Free Flight. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Files in src include entities/Mitchell.ts, game/{Formation,GameEngine}.ts, graphics/CrewCamera.ts, physics/{AirframeContacts,FlightDynamics}.ts, types.ts, ui/CrewLink.ts and world/SceneryContacts.ts. Tests changed in tests/{benchmark,corsair,hosted,mitchell}.py and tests/land.mjs.
+- npm test passed 221 tests. npm run build passed with a large chunk warning. Local Edge mitchell, bomberwing and stations passed. Reviewed cockpit, chase, turret and bombsight captures. Adjusted the cockpit shell to clear the instruments and repeated both bomber scenarios.
+- Edge ANGLE Radeon D3D11, High storm dogfight, six enemies and three escorts with a local gunner browser at 1080p pilot output. Over 30.01 s the pilot averaged 59.91 FPS, median 16.7 ms, p95 16.8 ms and p99 17.1 ms. Adaptive resolution rendered 595 frames at 1680×945 and 1,203 at 1920×1080. Crew video averaged 14.73 FPS with a 141 ms maximum gap. Physical phone latency remains unverified.
+- No rooms before rollout. Fly v23 image deployment-01MA6QCKHVX37KD7TDASQP15KS on one Singapore Machine 7845740ad01628. Live two-browser check passed rear gunner fire and safety limit, fullscreen Ops transfer, bombsight and remote release. Health OK with no rooms or clients after exit. Trial uptime restriction remains.
+
 ### Codex · `a99ab7b` · P-51 Mustang and formation gear · Fly v22
 
 - Added the P-51 Mustang in Pacific Free Flight, Co-op and Tasman. Strong roll response in fast dives, six guns, scoop collisions and a bubble canopy. Formation pilots exchange gear travel via an optional pose field. See [Game Feel](GAME_DESIGN.md#game-feel).
