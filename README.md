@@ -10,6 +10,8 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Team Deathmatch, free-for-all and voice
 
+**Damage in battle** · A damaged wing pulls you into a roll. Counter it with opposite stick. A damaged tail weakens pitch and yaw, so start pulling out of dives early. The HUD names the damaged part. Look for smoke from heavily damaged wings or tails. Rejoining keeps the damage until you respawn.
+
 **To practice with bots**, host a room, choose **Dogfight → Team Deathmatch**, set Red allies to 1 and Blue enemies to 2, then choose the skill of each side. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
 
 The relay flies the bots, scores their kills and brings them back after five seconds. Standings show their skill. Up to 16 aircraft can fly in a battle. Human pilots take priority and bots refill open slots. New humans join the side with fewer human pilots. In **Free-for-all** all bots are opponents. In **Co-op**, choose separate skills for your escorts and enemy fighters to keep all humans on one side. **Duel** and **First to 3** allow optional enemy fighters that can engage either pilot.

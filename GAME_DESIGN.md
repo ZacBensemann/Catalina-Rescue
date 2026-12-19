@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Show battle damage on arena aircraft and make wounded aircraft harder to control.~~ *(Implemented 2026-12-19 by Codex — `9b32eaa`: wing roll bias, reduced tail response, staggered smoke trails from damaged parts, bot maneuver penalties and cockpit warnings.)*
+
 - [x] ~~Reward teamwork and provide a clear end to team battles~~ *(Implemented 2026-12-19 by Codex — `76f228a`: Ten-second assist window, optional kill limit, frozen victory screen and a same-room rematch.)*
 - [x] ~~Give bots room to recover from steep dives on Storm Reach~~ *(Implemented 2026-12-19 by Codex — `76f228a`: Begin pulling up earlier and leave a larger clearance margin above measured terrain.)*
 

@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `9b32eaa` · Arena surface damage and Fly v13
+
+- Free-for-all and team battles now register rotated wings and tail, retain damage on reconnect and restore control after respawn. Human pilots get warnings and asymmetric controls, bots lose maneuverability and nearby aircraft trail smoke from damaged parts. See [Game Feel](GAME_DESIGN.md#game-feel). Fixed a rematch race between host transfer and stale standings exposed by team_results.
+- Changed server/{arena,bots}.mjs, src/game/{Arena,GameEngine}.ts, src/ui/HudUI.ts, tests/arena.py and tests/{bot-flight,room}.mjs. Updated both checklists, README, roadmap and handoff.
+- 162 tests passed. Build passed with chunk warning. Local Edge arena verified wingtip damage, warning, respawn and migration. Team results passed after the fix. Touch emulation passed in both orientations. High 16-aircraft teams ran at 59.91 FPS for 30 seconds on Radeon D3D11 before the debrief fix. Frame time median 16.7 ms, p95 16.9 ms, max 17.5 ms. Adaptive 1680×945 to 1920×1080. One human pilot and 15 bots.
+- Zero rooms before deploy. Single Singapore Machine on image `deployment-01MA67VFCWRFEH5GM1BQMBKQAZ` passed health. Live battle_smoke.py --live --debrief --mobile-guest verified two Edge clients, 14 bots, synthetic voice, Coral, Red victory and same-room rematch. Zero rooms after verification. Fly trial session limits still apply.
+
 ### Codex · `f2d8288` · Mobile and internet validation
 
 - tests/team_mobile.py passed on local Edge with touch and a synthetic microphone at 412×846 and 915×360 CSS pixels, DPR 3.5. Verified simultaneous banking and firing, release, scroll, rotation, push-to-talk, results and a 16-aircraft rematch. The test waits for viewport layout and scroll completion after initial timing failures.
