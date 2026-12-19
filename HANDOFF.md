@@ -1,6 +1,10 @@
 # Quick Agent Handoff — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
-**Last Updated:** 2026-12-18 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+[Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
+
+**Last Updated:** 2026-12-19 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+
+Current build `3eb988c` supports 16 people, free-for-all, same-tab arena reconnects, host migration and [room voice](VOICE.md). After building, run `python -u tests/hosted.py` and `python -u tests/hosted.py --only arena maps voice`. Only tests/battle_smoke.py --live is intended to check a public battle. Check the [release log](CHANGELOG.md) for live status. Keep a single relay Machine while rooms are in memory.
 
 > **Mandatory Handoff Rule:** Every time you implement a feature or fix a bug, you **MUST** tick it off with strikethrough (`- [x] ~~...~~`) in [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md), tick off any shipped visual/audio/feel/physics/performance prompts in [`GAME_DESIGN.md`](./GAME_DESIGN.md), and log the completed entry (date, agent name, commit hash, verification) in [`CHANGELOG.md`](./CHANGELOG.md). See [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md).
 
@@ -8,7 +12,7 @@
 
 ## 1. Current State (Verified Green)
 
-Lobby preview `aab169b` sends flightPlan from the host while choosing a sortie. Selection changes preserve ready flags. Test with tests/mixedcrew.py. First published on Fly v5. Fly v6 adds callsign editing, settings, controller chords, Storm Reach and armed Spitfires. Run tests/maps.py and tests/hosted.py. First to 3 `bc58db1` supports two-pilot competitive respawns, round wins and aircraft gun kills. Next priorities include aircraft breakup, spirals and larger matches.
+Lobby preview `aab169b` sends flightPlan from the host while choosing a sortie. Selection changes preserve ready flags. Test with tests/mixedcrew.py. First published on Fly v5. Fly v6 adds callsign editing, settings, controller chords, Storm Reach and armed Spitfires. Run tests/maps.py and tests/hosted.py. First to 3 `bc58db1` supports two-pilot competitive respawns, round wins and aircraft gun kills. Competitive breakup `d6a81f4` uses the host pose and local fixed-step replay. tests/duel.py checks a gun loss, wing contact, impact and respawn. Next priorities include larger matches and extending breakup to other modes.
 
 Crew camera `a4c85f2` adds per-viewer Data saver and roster video statistics. Compare camera round trip and frame rate on physical phones with Data saver on and off.
 
@@ -32,7 +36,7 @@ Adaptive camera delivery `f3c4a9d` uses per-viewer decode feedback. Run `python 
 
 Local station controls `dbe7172` add F for fullscreen and G/O for available seat changes. Run tests/stations.py against the LAN launcher or tests/hosted.py in isolation. Physical phone latency is unverified.
 
-Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. No Fly deployment this pass. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Local duel mode `7ec3969` supports two pilots plus crew. Run tests/hosted.py after the build. Larger team and free-for-all modes remain open.
+Local lobby `f9f7f9b` uses five-digit codes. Restart the relay alongside the client. Xbox camera controls shipped locally in `2683147`. Formation tracers and host resolution of wingman shots against AI shipped locally in `fb492de`. Duel mode `7ec3969` supports two pilots plus crew. Larger team battles remain open.
 
 Manual reconnect restores the same aircraft, role and camera in the current tab (`6edfc76`, local only).
 
@@ -43,7 +47,7 @@ Viewport checkpoint `fac4409`. Run `python tests/viewport.py` against the built 
 Mobile controls checkpoint `95dd916`. Run `python tests/controls.py` against the built LAN server for simulated Xbox and touch coverage. Real gamepad and phone verification remains open.
 
 - **Build:** `npm run build` (`tsc && vite build`) — **0 errors**
-- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **117 / 117 passing**
+- **Tests:** `npm test` (`node --test flight-test.mjs tests/pilot.mjs tests/circuit.mjs tests/land.mjs tests/conditions.mjs tests/room.mjs tests/controllers.mjs`) — **119 / 119 passing**
 - **Dev Server:** `npm run dev` → `http://localhost:5173/` (LAN `--host` enabled)
 - **Multiplayer Relay (optional):** `node server/relay.mjs` → `ws://0.0.0.0:5174` (zero-dependency Node WebSocket room server) or `npm run lan` (`server/lan.mjs`)
 

@@ -1,0 +1,265 @@
+# MAYDAY Pacific • Development roadmap
+
+## What should it feel like?
+
+A newcomer joins a friend by code, picks a seat and flies. An experienced pilot can set up pedals, a throttle quadrant, a cold start and instrument navigation without leaving the room. In the air, the canopy, instruments, engine sound, radio and other players should tell the story. Make the HUD optional where feasible. The signature mission is to bail out over Tasman Bay, signal from a raft and be picked up by a human Catalina crew while friends fly cover.
+
+**Delivery order** follows the ranked list. Start with the first unmet playable outcome. Dependencies can ship earlier. Themed phases group related work. Scores are design judgments, not telemetry. Player counts, aircraft, settings and places below are targets. Existing partial implementations count toward an outcome but do not close it. Track verified slices in [Features and bugs](FEATURES_AND_BUGS.md), [Game design](GAME_DESIGN.md) and [Changelog](CHANGELOG.md). Preserve history and record the release and test evidence for each milestone.
+
+**Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
+
+## Ranked backlog
+
+| Rank | Feature | Priority /100 | Engagement /10 | Effort | Playable outcome |
+|---:|---|---:|---:|---|---|
+1|Persistent multiplayer battles|99|10|High|Independent respawns and scoring. Join mid-flight. Continue through host death, then host departure.|
+2|Physical destruction and component damage|98|10|High|Hits affect controls before breakup. Players can recover, bail out or ditch.|
+3|Lobby and matchmaking|98|10|Medium|Join or host in one screen, see seats and loadouts, ready up, vote and rematch.|
+4|Playable combat aircraft|97|10|High|Six distinct polished aircraft before broadening the roster.|
+5|Dynamic missions|97|10|High|New objectives follow the outcomes of previous encounters.|
+6|Combined air, land and naval warfare|96|10|Very high|Damage to infrastructure changes the tactical options of both sides.|
+7|Explosions, fire, smoke and debris|96|10|Medium|Readable hit types, persistent wrecks and pooled effects.|
+8|Progression and unlocks|95|10|Medium|Career, cosmetics and equal competitive access.|
+9|Tactical AI|95|10|High|Distinct skill and tactics, terrain avoidance, energy management and disengagement.|
+10|Team and free-for-all dogfights|95|10|High|Human and AI opponents, assists, score cap and team balance.|
+11|Large open worlds|94|9|High|Stream detail around aircraft without seams or distant jitter.|
+12|Interactive interiors and crew|94|10|High|Working instruments and distinct jobs aboard one aircraft.|
+13|Flight physics|94|10|High|Aircraft-specific lift, drag, stalls and engine failures.|
+14|Independent crew rendering|93|10|High|Local camera from synchronized state with low-bandwidth video fallback.|
+15|Spatial audio and radio|93|10|Medium|Hear bearing, range, cockpit attenuation and distance delay.|
+16|Bombing, torpedoes and ground attack|93|9|Medium|Pilot or bombardier can select weapons, sight and attack defended targets.|
+17|Weather and volumetric clouds|92|9|High|Moving fronts, turbulence and visibility affect navigation and tactics.|
+18|Bailout, parachutes and rescue|92|10|High|Human recovery links combat, survival and rescue.|
+19|Carriers and moving decks|91|9|High|Launch, catch a wire, rearm and depart on moving platforms.|
+20|Replays and spectator mode|91|9|Medium|Review the decisive hit or follow survivors while waiting.|
+21|Liveries and squadron markings|90|9|Medium|Preview, save and replicate markings.|
+22|Controller remapping and chords|90|9|Medium|Bind keyboard, axes, buttons and modifiers per device and role.|
+23|Ocean, waves, wakes and reflections|89|9|High|Wave contact, wakes and spray respond to weather and speed.|
+24|Ground vehicles and population|89|9|High|Airfields and towns have credible traffic and activity.|
+25|Voice and proximity radio|89|9|High|Opt-in crew, squad and proximity channels with mute and push to talk.|
+26|Dynamic territorial campaign|88|10|Very high|Supply, territory and losses persist between sorties.|
+27|Maintenance, repair and refuelling|88|8|Medium|Bring a damaged aircraft home to return it to service.|
+28|Formation and aerobatics|87|9|Medium|Score timing, separation and precision in team challenges.|
+29|Skydiving|87|9|High|Motueka exit, freefall, controllable canopy and drop-zone scoring.|
+30|Racing and leaderboards|86|9|Medium|Gate splits, personal ghost and fair course-specific results.|
+31|Civilian flight and cargo|85|8|Medium|Navigate routes, manage payload, meet delivery windows.|
+32|Photographic terrain and landmarks|85|9|Very high|Licensed scenery, coastlines and recognizable approaches.|
+33|Mission editor|84|10|Very high|Place spawns, objectives, triggers and weather, validate and share.|
+34|Wildlife and ambient life|83|8|Medium|Birds scatter, wind bends foliage and ground crews react.|
+35|VR and head tracking|78|9|Very high|Optional tracked view with comfort and fallback controls.|
+
+## Battle and lobby specification
+
+- Target 2–16 initially, subject to capacity tests. Allow individual aircraft and shared crews. Red, blue and free-for-all. Configurable AI teams, lives (none, limited, unlimited), friendly fire, aircraft restrictions, damage, time, score, weather and daylight. Late joins and reconnects must preserve fair scores.
+- Scoreboard per pilot and aircraft with kills, assists, deaths, points and clear personal/team attribution. Prevent duplicate damage or scoring after reconnect, death or delayed packets. Keep room lifetime independent of any pilot's aircraft. Add server ownership or migration for host departure.
+- Hangar with rotating selected aircraft, scenery matching the map, animated ground crew and weather. Persistent party across aircraft, loadout, controls, settings, career and customization. Show callsign, colour, emblem, equipment, team, seat occupancy, invitations, QR, code, ready state and launch countdown. Offer public/private rooms, saved reconnect, map voting and rematches.
+- Quick play has sensible automatic graphics, input and crew defaults. Advanced pilots can save curves, sensitivity, dead zones, camera, HUD, assistance, weather and equipment independently. Never silently change a user's bindings.
+
+## Damage and simulation
+
+| Component | Consequence |
+|---|---|
+|Left / right wing, tips|Asymmetric lift, roll toward missing surface, flutter and reduced authority|
+|Rudder, elevator, ailerons|Reduced yaw, pitch and roll respectively|
+|Engine and propeller|Asymmetric thrust, vibration, loss of power, smoke and fire|
+|Fuel tanks and ammunition|Leaks, ignition and secondary blasts|
+|Undercarriage and hydraulics|Gear collapse, uneven landing and sluggish controls|
+|Canopy and fuselage|Cracks, wind noise and weakening structure|
+|Catalina hull|Flooding after a water landing|
+
+Show penetration sparks, fragments, flutter under load, separation, rolling descent, recovery or bailout, impact spray, floating debris, spectating and respawn. Preserve momentum and energy. Simulate local atmosphere, engine performance, indicated versus true airspeed, propeller efficiency, climb limits, optional oxygen, condensation and contrails. Use service ceilings where practical.
+
+**Flight feature scores** — complete input mapping 100, sensitivity/dead zones 99, aircraft individuality 99, energy retention 98, stall/spin recovery 98, damage aerodynamics 98, asymmetric thrust 97, selectable difficulty 97, independent axis curves 96, G effects 95, weight and fuel 95, ground effect 94, wake turbulence 94, torque 93, crosswind landings 93, trim 92, overspeed breakup 92, compressibility 88, carburettor icing 84, detailed engines 83.
+
+| Setting | Arcade | Realistic | Simulator |
+|---|---|---|---|
+|Assist / stall recovery|High / assisted|Limited / manual|Off / manual|
+|Ammunition / fuel|Regenerates / unlimited|Limited / optional|Finite / full consumption|
+|Engine / damage|Automatic / forgiving|Simplified / components|Manual / full|
+|Indicators / navigation|Full / GPS|Limited / instruments|Minimal / instruments|
+|Startup / camera|Instant / all|Optional / configurable|Cold / restricted|
+
+## Aircraft acquisition order
+
+| Order | Aircraft | Role | Score |
+|---:|---|---|---:|
+1|Supermarine Spitfire|Agile interceptor|100|
+2|PBY Catalina|Rescue and multiplayer crew|99|
+3|F4U Corsair|Fast naval fighter|98|
+4|Mitsubishi A6M Zero|Light manoeuvrable fighter|97|
+5|P-51 Mustang|High-speed escort|96|
+6|B-25 Mitchell|Multiplayer medium bomber|95|
+7|de Havilland Mosquito|Fast strike|94|
+8|P-38 Lightning|Twin-engine fighter|93|
+9|B-17 Flying Fortress|Large bomber crew|93|
+10|Cessna 172|Training and civilian flight|92|
+11|Cessna Caravan|Cargo and skydiving|91|
+12|Douglas DC-3|Logistics|90|
+13|Grumman Avenger|Torpedoes|89|
+14|DHC-6 Twin Otter|Bush flying and skydiving|88|
+15|UH-1-style helicopter|Rescue and transport|85|
+
+Each aircraft needs working gauges, animated pedals, column and surfaces, correct gear, startup sequence, distinctive engine and exhaust, navigation lights, variant ammunition, mass, inertia, stall and damage response, period-inspired liveries and interior/exterior inspection.
+
+## Game modes
+
+| Rank | Mode | Target players | Score |
+|---:|---|---:|---:|
+1|Team Deathmatch|2–16|99|
+2|Air Superiority / Conquest|4–16|99|
+3|Free-for-All Dogfight|2–16|98|
+4|Cooperative Dynamic Campaign|1–12|98|
+5|Naval Strike|1–12|97|
+6|Bomber Escort|2–16|96|
+7|Open-World Free Flight|1–16|96|
+8|Search and Rescue|1–12|95|
+9|Capture the Flag|2–16|95|
+10|Last Aircraft Standing|2–16|94|
+11|Carrier Assault|2–16|94|
+12|Cooperative Bomber Crew|2–10|94|
+13|Aerial Tag|2–12|93|
+14|Canyon Racing|1–12|92|
+15|Base Defence|1–12|92|
+16|Survival Waves|1–8|91|
+17|Emergency Landing Challenge|1–8|90|
+18|Multiplayer Skydiving|1–12|90|
+19|Bush Flying|1–8|89|
+20|Aerobatic Competition|1–8|88|
+21|Cargo Delivery|1–8|87|
+22|Storm Chasing|1–8|86|
+23|Historical Missions|1–12|86|
+24|Precision Landing|1–8|85|
+25|Flight School|1–4|84|
+
+**Flagship Air Superiority.** In 20–40 minute matches each side defends an airfield, fuel, ammunition, radar, naval support and limited replacement aircraft. AI defenders guard capture zones. Capture forward bases to spawn closer, damage radar to limit detection and target depots to restrict reinforcements. Support mid-match entry and departure.
+
+**Operation Black Tide.** Depart Motueka escorting two bombers over Tasman Bay. Interceptors, a moving storm, an engine failure, incoming warships and a friendly bailout force choices. A damaged runway diverts surviving crews. Also trigger convoy strikes, ace bounties, fuel emergencies, night navigation, carrier support and communications outages from the changing battlefield.
+
+**Combined operations.** Carriers, destroyers, patrol boats, cargo ships, battleships, submarines, landing craft, rescue boats and tankers. Airfields, hangars, radar, AA, fuel, bridges, convoys, coastal batteries, ammunition sites and industry. Track collapsing structures, persistent fires, secondary explosions, damaged runways, sinking ships, oil, debris, craters and smoke over distance.
+
+## Scenery priorities
+
+| Rank | Location | Purpose | Score |
+|---:|---|---|---:|
+1|Queenstown and Wānaka|Mountain duels and lake landings|100|
+2|Abel Tasman and Tasman Bay|Motueka Airport, coastal patrol and rescue|99|
+3|Milford Sound|Fjord pursuits|99|
+4|Lake Taupō and Tongariro|Volcanic and open-water combat|98|
+5|Marlborough Sounds|Channel ambushes|97|
+6|Pacific carrier archipelago|Naval operations|97|
+7|Aoraki / Mount Cook|High-altitude flight|96|
+8|Auckland and Hauraki Gulf|City and maritime approaches|95|
+9|Kaikōura|Mountain coastline|95|
+10|Wellington Harbour|Crosswinds and urban terrain|94|
+11|Tropical volcanic islands|Jungle, rivers and crater lakes|93|
+12|Antarctic research station|Snow and poor visibility|93|
+13|Norwegian-style fjords|Narrow strike corridors|92|
+14|Desert canyon|Racing and pursuit|91|
+15|Alpine winter valley|Snow operations|91|
+
+Proposed square side lengths are 10 km training, 20 km arena, 50 km standard multiplayer, 100 km combined warfare and 250 km exploration. Long-term, stream regional NZ terrain. Use level of detail, procedural infill, a floating origin and incremental loading.
+
+## Immersion and visual budget
+
+| Impact /10 | Low cost | Medium cost | High cost |
+|---|---|---|---|
+10|Atmospheric perspective|Damage and debris, explosion lighting, engine fires, detailed materials|Volumetric clouds and ocean reflections|
+9|Wingtip condensation, tracers and ricochets|Cloud shadows, smoke columns, canopy reflections, heat distortion, whitecaps, wakes, spray, sun shafts, procedural vegetation, camera response, canopy rain, lightning|Measure sustained weather cost|
+8|Filmic grading|Dynamic aircraft shadows| |
+7|Subtle glare and lens dirt| | |
+
+Animate propeller blur, stall vibration, turbulent gauges, runway dust, prop wash on grass, brake smoke, exhaust staining, contrails, high-G vapour, metal reflections, delayed sound, scattering seabirds, droplets and wind-blown smoke. Pool transient lights and particles. On lightweight hardware retain hit cues, silhouettes and readable instruments first.
+
+## Many screens, one crew
+
+A desktop pilot with a yoke, phone gunner with Xbox controller, tablet navigator, laptop rear gunner, phone bombardier and tablet engineer can share one aircraft. Other players escort or fly the rescue aircraft. Independently render each station from shared state where supported. Retain a low-data video option and controls-only mode.
+
+| Role | Task | Engagement /100 |
+|---|---|---:|
+Pilot|Flight and navigation|100|
+Gunner|Defensive weapons|98|
+Bombardier|Bombsight and targets|97|
+Navigator|Map and waypoints|94|
+Flight engineer|Engines and damage control|93|
+Rescue operator|Winch and casualty recovery|92|
+Radio operator|Communications and detection|88|
+Air traffic controller|Friendly coordination|87|
+Squadron commander|Assignments and team direction|95|
+
+Mobile goals include gyro aim, touch maps and cockpit switches, independent cameras, gauges, optional haptics, movable controls, wired or wireless controllers, second displays, simpler rendering and both orientations. Release held inputs on focus loss.
+
+## Career, records and recognition
+
+Progress from Cadet through Pilot Officer, Flying Officer, Flight Lieutenant, Squadron Leader, Wing Commander, Group Captain and Air Commodore. Tie milestones to training, missions, combat qualifications, aircraft proficiency, squadron identity, campaign leadership, prestige and recognition. Keep competitive access equal. Reward variants, historic liveries, colours, nose art, insignia, uniforms, cockpit items, victory markings, aerobatic smoke, titles, medals and ribbons.
+
+Track flight hours, aircraft, kills, assists, K/D, rescues, successful landings, bombing accuracy, survival streaks, flight duration, altitude, fastest circuit, most damaged safe return and emergency landings.
+
+| Achievement | Award condition |
+|---|---|
+Ace|Five aerial victories in a sortie|
+On a Prayer|Land with both engines disabled|
+One Wing Wonder|Survive major structural damage|
+Ditching Expert|Complete an emergency water landing|
+Guardian Angel|Rescue a downed human|
+The Sound of Silence|Glide to a landing|
+Storm Rider|Cross a severe thunderstorm|
+Deckhand|Land aboard a carrier|
+Under the Radar|Fly 10 km below 30 m|
+Band of Brothers|Finish a mission with a full human crew|
+Kiwi As|Land at five NZ airfields|
+The Last One Home|Return as sole squadron survivor|
+
+## Performance and engineering
+
+**Reference laptop** — Ryzen 7 6800H, integrated Radeon graphics reporting 2 GB, 16 GB system RAM. Aim for sustained 60 FPS with a 16.67 ms frame budget. Measure the browser's actual renderer, display refresh, viewport, internal resolution, average FPS, p95 and p99 frame times and dropped frames. Record warmup, test duration, preset, aircraft, AI count, weather, multiplayer load and power conditions when known. Run cold start, steady free flight, a busy storm dogfight with active crew video, low-altitude Motueka, multiple rounds and thermal soak. Separate software renderers from hardware benchmarks. A short run is provisional. Keep GPU tests isolated from parallel browser suites.
+
+**Device targets** — high-end PC 120, standard desktop 60, integrated laptop 45–60 with this ThinkBook targeting 60, S24 Ultra 45–60, midrange phone 30–45, low-end phone 30, crew controls 30–60 FPS. Use automatic presets with optional manual overrides. Measure responsiveness alongside rendered frame rate.
+
+**Engineering scores** — server simulation, lag compensation/interpolation and hit registration 100 each. Persistent server rooms and adaptive graphics 99. Independent crew rendering 98. Pooling, streamed terrain/LOD and multiplayer regression tests 97. Compression, progressive loading and floating origin 96. Instancing 95. Worker physics 94. WebGPU with WebGL2 fallback 93. Persistent player storage 92. Regional servers 90.
+
+Profile before replacing a renderer. Reduce pixel cost, shadows, overdraw, shader complexity and draw calls as measured. Build lightweight custom simulation, culling, batching or rendering paths where profiles support the work. Compare the same camera route on hardware before adopting a new engine. Preserve controls, physics, hit timing and shared gameplay across presets.
+
+## Baseline estimates
+
+These are the original subjective design ratings out of ten. Reassess after playtests. Target 9.5 except where listed.
+
+| Category | Starting estimate | Target |
+|---|---:|---:|
+Core concept|9|10|
+Flight mechanics|7|9.5|
+Aircraft exteriors|6.5|9.5|
+Interiors|5|9.5|
+Ocean|7|9.5|
+Terrain|5.5|9.5|
+Vegetation|5|9|
+Environment|6.5|9.5|
+Destruction|5|9.5|
+Multiplayer connectivity|7.5|9.5|
+Multiplayer gameplay|5.5|9.5|
+Lobby|6|9.5|
+AI|5|9|
+Sound|6|9.5|
+Modes|5.5|9.5|
+Progression|2|9|
+Replayability|5.5|10|
+Polish|6|9.5|
+Overall estimate|6.2|9.5|
+
+## Themed milestones
+
+1. **Battle Ready** — networking, lobby, controllers and damage.
+2. **Air Superiority** — team deathmatch, free-for-all, scoring and independent lives.
+3. **Broken Wings** — structure, engines, fire, bailout and wreckage.
+4. **Pacific Strike** — bombers, torpedoes, ships and ground targets.
+5. **Living Skies** — clouds, lighting, weather and contrails.
+6. **Squadron** — achievements, liveries, career and records.
+7. **New Zealand** — expand Tasman, Queenstown, Milford and Taupō.
+8. **Open War** — persistent battles, territory, airfields and objectives.
+9. **Mayday** — parachute survival, player rescue and cooperative recovery.
+10. **World of Flight** — civilian routes, skydiving, editing and exploration.
+
+## Verified milestones
+
+- 19 December 2026 · `3eb988c` · 16 room members, free-for-all, individual respawns, migration and room-wide voice. Team play, channel selection and real-world 16-device performance remain open.
+
+See [the deployment log](CHANGELOG.md) for earlier releases. A shipped slice leaves other outcomes at that rank open.

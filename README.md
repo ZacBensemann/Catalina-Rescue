@@ -1,10 +1,20 @@
 # MAYDAY: PACIFIC — Multi-User Flying-Boat Co-Op
 
+[Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
+
 > **Multi-Agent Handoff & Backlog:** See [`FEATURES_AND_BUGS.md`](./FEATURES_AND_BUGS.md) for planned features & known bugs, [`CHANGELOG.md`](./CHANGELOG.md) for the central completed change log, [`GAME_DESIGN.md`](./GAME_DESIGN.md) for the 17-category (345-item) game-design prompt checklist, and [`AGENTS.md`](./AGENTS.md) / [`CLAUDE.md`](./CLAUDE.md) for the mandatory cross-agent handoff protocol (Astra / Neon / Claude). Every implemented feature, bug fix, or design upgrade **must** be crossed off in `FEATURES_AND_BUGS.md` / `GAME_DESIGN.md` and recorded in `CHANGELOG.md`.
 
 A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring an **Age of Empires II-style Crew & AI Lobby**, live multi-controller support (**Honeycomb Alpha Yoke & Bravo Throttle, Joysticks, Xbox One controllers, and Keyboard/Mouse**), toggleable **Chase Cam & FPV Cockpit Cam**, rescue winching, sea-mine defusal, and AI patrol fighters & gunboats.
 
 ## Play online
+
+### Free-for-all and voice
+
+Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Dogfight → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
+
+If the host leaves a free-for-all, the longest-connected ready wingman takes over. Use **Reconnect** in the same tab to reclaim your score in a running match. Reloading the page loses that option. A locked room must be unlocked before rejoining.
+
+Choose **Voice → Join voice** and allow microphone access. Hold **Y** or hold the talk button to transmit. If Y is bound to another control, use the button. **Open mic** transmits continuously. Everyone in room voice can hear transmissions. Tap a player to mute them locally or use **Leave voice** to stop capture. See [voice hosting and privacy](VOICE.md).
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
@@ -49,6 +59,8 @@ If your wing aircraft goes down, you and your crew rejoin behind the lead with f
 The flight guide shows your aircraft's kills and assists. Your pilot and gunner share credit under the pilot's name. The finishing hit earns a kill, and every other aircraft that damaged that fighter earns one assist. AI escorts share one row. Pilots, gunners and operations crew see the standings when the round ends. Crew cameras pause during results and return to the selected view for the next flight. Controls only stays off video. The host starts the next round with fresh totals.
 
 ### Duel another pilot locally
+
+In **Duel** and **First to 3**, an outer-wing or tail strike between pilots can bring down both aircraft. Both screens follow the breakup through impact before showing the result. A falling aircraft cannot be steered. High-altitude descents play at accelerated speed. A collision draw awards no kills.
 
 Choose **Dogfight → Rules → First to 3** for a multi-round match. Each round win earns 1,000 points. Both pilots respawn at full hull after five seconds if the room is ready. The map, AI count and crew seats carry over. A draw awards no round points. The **K** counter tracks lethal gunfire from your aircraft separately, so an opponent crashing can give you the round without a gun kill. The first pilot with three round wins takes the match. **Fly again** starts a fresh series.
 

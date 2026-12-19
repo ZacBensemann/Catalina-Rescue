@@ -1,5 +1,7 @@
 # Features & Bugs Backlog — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
+[Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
+
 > ## MANDATORY AGENT ORCHESTRATION RULE (READ FIRST — ASTRA / NEON / ALL AGENTS)
 >
 > This file, [`CHANGELOG.md`](./CHANGELOG.md), and [`GAME_DESIGN.md`](./GAME_DESIGN.md) are the **central handoff & design ledger** enabling seamless multi-agent orchestration across platforms (so **Astra** can pick up where **Neon** left off, and **Neon** can pick up where **Astra** left off).
@@ -87,7 +89,8 @@
 - [x] ~~Add armed Spitfires to Pacific free flight and co-op dogfights, plus Free Flight bombs and naval targets.~~ *(Completed 2026-12-18 by Codex — `1fce673`)*
 - [ ] Extend remapping to remote phone crew shortcuts. Test physical controller chords on an Android phone.
 - [x] ~~Add multi-life competitive scoring, gun kills and automatic respawns to two-pilot dogfights.~~ *(Completed 2026-12-18 by Codex — `bc58db1`)*
-- [ ] Model wing and tail separation on aircraft contact and keep the damaged aircraft spiraling until impact. Preserve live spectator play and support independent respawns in larger matches.
+- [x] ~~Model wing and tail separation on competitive aircraft contact and show the spiral through impact before the result.~~ *(Completed 2026-12-18 by Codex — `d6a81f4`)*
+- [ ] Extend breakup beyond competitive Catalinas. Add localized gun damage and survivor spectator play with independent respawns in larger matches.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*
@@ -100,7 +103,15 @@
 - [ ] Test recovery under long Wi-Fi interruptions and tune the six-second delay after playtesting.
 - [x] ~~Track confirmed duel hits, resolve simultaneous lethal shots fairly and tolerate delayed pairs of wingman shots.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
 - [x] ~~Verify collision draws in two live browsers with simulated network jitter.~~ *(Completed 2026-12-18 by Codex — `9b53e99`)*
-- [ ] Extend duels to larger teams and free-for-all matches with kill attribution, standings and respawns. Measure hit registration under sustained real-world latency and packet loss.
+- [x] ~~Free-for-all for 2–16 pilots with late entry, kill credit, standings, respawns, host transfer and same-tab score recovery.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
+- [x] ~~Opt-in room voice with push-to-talk, open mic, per-player mute and disconnect cleanup.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
+- [x] ~~Show damage to duel wings and tail through warnings, flight controls, smoke and breakup.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
+- [x] ~~Add map previews, invite paste, compact roster, ready tally and visible mobile debrief.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
+- [x] ~~Adapt effects under load and measure frame pacing and crew video delivery.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
+- [ ] Add team battles and assists. Measure hit registration under sustained real-world latency and packet loss.
+- [x] ~~Publish 16-player rooms and voice to Fly and verify a two-browser public match.~~ *(Completed 2026-12-19 by Codex — `3eb988c`, Fly v9)*
+- [ ] Check USB OTG flight joystick detection on the Galaxy S24 Ultra, including axis travel, throttle, trigger and touch overlay behavior.
+- [ ] Test 16 separate devices on different networks with crew video and voice. Evaluate TURN, crew and team channels and selective forwarding before considering 32 players. One Edge process struggled to connect 16 synthetic clients, four processes passed.
 - [x] ~~Fullscreen crew controls, mouse aiming and fire, direct role changes, unobstructed nose camera and faster frame scheduling~~ *(Completed 2026-12-18 by Codex — `dbe7172`)*
 - [x] ~~Bound crew camera queues and adapt frame size and rate independently per viewer.~~ *(Completed 2026-12-18 by Codex — `f3c4a9d`)*
 - [x] ~~Add a per-viewer camera data saver with displayed frame rate, resolution and camera round trip.~~ *(Completed 2026-12-18 by Codex — `a4c85f2`)*

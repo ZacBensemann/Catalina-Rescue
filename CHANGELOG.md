@@ -14,7 +14,26 @@
 
 ---
 
+## 2026-12-19
+
+### Codex · `3eb988c` · 16-person rooms and voice
+
+- Published Fly v9 from a scoped Git archive after confirming zero rooms. Image `deployment-01MA63G98JQNHG5RJZ41PRQWH7` on Singapore Machine `7845740ad01628` passed DNS and health checks. Two Edge sessions on the public site verified five-digit joining, readiness, synthetic microphone connection, free-for-all launch on Coral Crown and both standings rows. The test ended with zero rooms and clients. No TURN service was provisioned in this release.
+
+- Added free-for-all scoring, late joins, independent lives, same-tab score recovery and host transfer. The expanded map shows pilot callsigns. Duels now track wing and tail damage. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Added room-wide WebRTC voice with opt-in microphone access, Y or touch push-to-talk, open mic and individual mute. See [hosting notes](VOICE.md). Improved mobile roster, invite paste, map preview and crew results visibility.
+- Changed Dockerfile, .dockerignore, package.json, server/{arena,relay,voice}.mjs, src/{main,startGame,types}.ts, game/{Arena,Duel,Formation,GameEngine,JoinPosition}.ts, graphics/FrameBudget.ts, net/{MultiplayerProtocol,RoomVoice}.ts, ui/{CrewLink,FlightMap,FlightSettings,HudUI,LobbyUI,VoiceChat}.ts and ui/{arena-scores,crew-link,voice-chat}.css under src. Tests cover arena, battle_smoke, benchmark, conditions, duel, frame-budget, hosted, room, spawns and voice.
+- Passed 135/135 Node tests, production build (large chunk warning), diff checks and local Edge scenarios for pilot fire, stations, standings, duel, mixed crew, arena, maps and voice. One rendered pilot with 15 simulated pilots filled the room, the 17th was refused. Three rendered pilots tested migration, former host return and mode switching. Four browser instances connected 16 synthetic voice users across 120 pairs. One browser process alone did not sustain all pairs.
+- Provisional Edge ANGLE Radeon 0x1681, D3D11, 1920×1080 High, 5.5 s warmup and 30 s per run before the voice integration. Free Flight averaged 59.81 fps, p95/p99 16.9/17.2 ms, 3 estimated missed intervals at 1680×945 to 1920×1080. Storm with six fighters, three escorts and one crew feed averaged 59.61 fps, p95/p99 16.8/17.1 ms, 9 estimated misses and a 116.9 ms worst frame at 1440×810 to 1680×945. Crew displayed 435 frames at 14.5 fps. Thermal soak, physical phones and geographically distributed load remain open.
+
 ## 2026-12-18
+
+### Codex · `d6a81f4` · Competitive aircraft breakup
+
+- Duel and First to 3 now follow a lethal hit through impact before debrief and respawn. Outer wing and tail contacts can cause mutual loss. The host supplies the last poses, both pilots simulate detached sections and the crew feed follows the camera. See [Game Feel](GAME_DESIGN.md#game-feel).
+- This is a post-loss sequence using the formation model. High descents are compressed. Guns use a preset damaged side. Ordinary co-op contact remains nonlethal.
+- Changed src/entities/{FormationPlane,MissionEntities}.ts, src/game/{Breakup,Formation,FriendlyContacts,GameEngine}.ts, src/graphics/CrewCamera.ts, src/style.css, tests/conditions.mjs and tests/duel.py.
+- Passed 119 npm tests, npm run build (large chunk warning) and python tests/hosted.py. Inspected the breakup screenshot. Tested water and terrain at 320 and 10,000 m, 20 and 60 fps. Edge verified both pilots see wing separation before the draw and First to 3 still respawns.
 
 ### Codex · `bc58db1` · First to 3
 

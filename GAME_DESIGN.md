@@ -364,6 +364,14 @@
 
 ## Game Feel
 
+- [x] ~~Make a multi-pilot battle readable~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Personal standings, 1,000 points per kill, chart callsigns and five-second individual respawns.)*
+- [x] ~~Connect duel damage to control response~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Wing hits bias roll and tail hits reduce pitch and yaw authority. Smoke, warnings and breakup reflect the damaged section.)*
+- [x] ~~Provide room voice during flight and dispatch~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Opt-in WebRTC with push-to-talk, open mic and individual mute.)*
+- [x] ~~Keep mobile crew information accessible~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Roster scrolling, ready state and automatic reveal of results.)*
+- [x] ~~Adapt graphics passes under sustained frame pressure~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Adjust resolution and defer bloom, shadows and effects independently of flight simulation.)*
+
+- [x] ~~Follow a stricken duel aircraft from structural failure through impact~~ *(Implemented 2026-12-18 by Codex — `d6a81f4`: Separate wing panels and tail surfaces tumble independently. Both pilots see a rolling descent, fire, smoke and a water or terrain impact before the result.)*
+
 - [x] ~~Keep competitive pilots in the same match across multiple lives~~ *(Implemented 2026-12-18 by Codex — `bc58db1`: First to 3 uses five-second round breaks, mirrored scores, separate gun kills and automatic fresh aircraft for both crews.)*
 
 - [x] ~~Change callsign and edit settings while waiting for launch~~ *(Implemented 2026-12-18 by Codex — `1fce673`: Keep crew seats and readiness intact. Allow custom throttle buttons and two-button combinations.)*
