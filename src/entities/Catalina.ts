@@ -57,6 +57,8 @@ export class CatalinaAircraft {
   // Animated exterior surfaces & engines
   private propLeft!: THREE.Group;
   private propRight!: THREE.Group;
+  leftEngineDamage = 0;
+  rightEngineDamage = 0;
   private exhaustMats: THREE.MeshStandardMaterial[] = [];
   private leftAileron!: THREE.Group;
   private rightAileron!: THREE.Group;
@@ -719,14 +721,22 @@ export class CatalinaAircraft {
     // The running prop is integrated over the shutter interval in the disc
     // texture. A solid full-span box here produced six strobing blades.
     const bladeRoots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.044,0.078,0.43,8),metal,3);
+    // The shutter disc gives way to full blades only at windmilling speed.
+    const blades = new THREE.InstancedMesh(new THREE.CylinderGeometry(.074,.13,1.41,8),darkMat,3);
+    blades.visible = false;
     for (let i=0;i<3;i++) {
       const a = i * Math.PI*2/3;
       local.position.set(Math.cos(a)*0.29,Math.sin(a)*0.29,0);
       local.rotation.set(0,0,a-Math.PI/2);
       local.updateMatrix();
       bladeRoots.setMatrixAt(i,local.matrix);
+      local.position.set(Math.cos(a)*1.15,Math.sin(a)*1.15,0);
+      local.scale.set(1,1,.28);
+      local.updateMatrix();
+      blades.setMatrixAt(i,local.matrix);
+      local.scale.setScalar(1);
     }
-    spinnerGroup.add(bladeRoots);
+    spinnerGroup.add(bladeRoots, blades);
 
     // Layered radial motion-blur disc with yellow tip ring!
     const blurMat = new THREE.MeshBasicMaterial({
@@ -742,6 +752,8 @@ export class CatalinaAircraft {
 
     engineGroup.add(spinnerGroup);
     engineGroup.userData.spinner = spinnerGroup;
+    engineGroup.userData.blades = blades;
+    engineGroup.userData.disc = blurDisc;
     return engineGroup;
   }
 
@@ -1114,13 +1126,17 @@ export class CatalinaAircraft {
     this.isStalling = telemetry.isStalling;
 
     // 1. Spin twin propellers & modulate exhaust collector glow
-    const propSpin = (22 + throttle * 44) * dt;
-    (this.propLeft.userData.spinner as THREE.Group).rotation.z += propSpin;
-    (this.propRight.userData.spinner as THREE.Group).rotation.z -= propSpin;
-
+    const rpmScale = 22 + throttle * 44;
+    const windmill = Math.min(7, this.speed * .08);
     const glow = 0.22 + throttle * 0.42 + engineHeat * 0.65;
-    for (const em of this.exhaustMats) {
-      em.emissiveIntensity = glow;
+    for (let i=0;i<2;i++) {
+      const power = 1 - THREE.MathUtils.clamp(i ? this.rightEngineDamage : this.leftEngineDamage,0,100) * .01;
+      const prop = (i ? this.propRight : this.propLeft).userData;
+      prop.spinner.rotation.z += (i ? -dt : dt) * (windmill + (rpmScale - windmill) * power);
+      prop.blades.visible = power === 0;
+      prop.disc.visible = power > 0;
+      prop.disc.material.opacity = .88 * Math.sqrt(power);
+      this.exhaustMats[i].emissiveIntensity = glow * power;
     }
 
     // 2. Deflect exterior aerodynamic control surfaces live from FlightTelemetry!

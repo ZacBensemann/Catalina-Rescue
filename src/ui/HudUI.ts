@@ -521,6 +521,9 @@ export class HudUI {
       q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
+        : a.engineWarning ? a.engineWarning+(snap.altitudeMeters<80?'  /  WATER REPAIR':
+          a.engineWarning==='BOTH ENGINES OUT'?'  /  GLIDE TO WATER':
+          a.engineWarning.endsWith('OUT')?'  /  '+(a.engineWarning.startsWith('LEFT')?'RIGHT':'LEFT')+' RUDDER':'')
         : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
         : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')

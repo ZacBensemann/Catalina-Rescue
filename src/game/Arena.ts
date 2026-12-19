@@ -13,7 +13,7 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
@@ -31,7 +31,19 @@ export class Arena {
   private readonly drift=new Vector3(1,3,0);
 
   private trail(row:Row,pos:Vector3,q:Quaternion,entities:MissionEntities){
-    if(!row.hp || row.hp>58 || !row.surfaces)return;
+    if(!row.hp)return;
+    if(row.engines){
+      for(let i=0;i<2;i++){
+        const damage=row.engines[i];
+        if(!damage)continue;
+        this.source.set(i?4.66:-4.66,3.02,-2.095).applyQuaternion(q).add(pos);
+        const failed=damage>=100;
+        entities.spawnSoftSmoke(this.source,failed?0x282422:0x716b62,1.1,failed?6:4,
+          failed?1.5:.9,failed?.68:.4,this.drift);
+      }
+      return;
+    }
+    if(row.hp>58 || !row.surfaces)return;
     const [left,right,tail]=row.surfaces;
     if(tail && tail>=Math.max(left,right))this.source.set(0,3,7);
     else if(left || right)this.source.set(left>=right?-7:7,3,-1);
@@ -135,13 +147,20 @@ export class Arena {
     return replay;
   }
   get score(){const own=this.own;return own?points(own.kills,own.assists):0;}
+  private engineWarning(engines?:[number,number]){
+    if(!engines)return '';
+    const [left,right]=engines;
+    if(left>=100 && right>=100)return 'BOTH ENGINES OUT';
+    if(left===right)return left?'BOTH ENGINES DAMAGED':'';
+    return (left>right?'LEFT':'RIGHT')+' ENGINE '+(Math.max(left,right)>=100?'OUT':'DAMAGED');
+  }
   get hud(){
     const own=this.own;
     const ranks=this.state.rows.map(({id,slot,kills,assists=0,deaths,team,bot,name,skill})=>({
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -199,6 +218,8 @@ export class Arena {
       root.visible=true;
       root.position.lerp(this.target,alpha);
       root.quaternion.slerp(this.rotation,alpha);
+      model.leftEngineDamage=row.engines?.[0]??0;
+      model.rightEngineDamage=row.engines?.[1]??0;
       model.update(dt,.86);
       if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)
         this.trail(row,root.position,root.quaternion,entities);
@@ -223,6 +244,8 @@ export class Arena {
     // shot arrives before the next frame. Use ordered relay surface totals.
     const repaired=!spawn && own.hp===100 && this.previousHP>0 && this.previousHP<100;
     this.previousHP=own.hp;
+    f.leftEngineDamage=own.engines?.[0]??0;
+    f.rightEngineDamage=own.engines?.[1]??0;
     const parts=own.surfaces;
     if(!parts || parts[0]<this.damage.left || parts[1]<this.damage.right || parts[2]<this.damage.tail){
       if(this.damage.left || this.damage.right || this.damage.tail)this.damage=new SurfaceDamage();

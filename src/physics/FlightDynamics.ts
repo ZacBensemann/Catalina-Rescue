@@ -84,6 +84,9 @@ export class FlightDynamics {
   public angularVelocity = new THREE.Vector3();
 
   public throttle = 0.68;
+  /** Catalina radial damage in percent. A stopped engine produces no thrust. */
+  public leftEngineDamage = 0;
+  public rightEngineDamage = 0;
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
   public engineHeat = 0;
@@ -172,6 +175,7 @@ export class FlightDynamics {
     if (pos.y > 6) this.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), 0.04));
 
     this.throttle = pos.y > 6 ? 0.50 : 0.25;
+    this.leftEngineDamage = this.rightEngineDamage = 0;
     this.flaps = 0;
     this.trimPitch = 0;
     this.engineHeat = 0;
@@ -490,7 +494,11 @@ export class FlightDynamics {
     // Slight overheat power derate if pilot pushes engine heat to 100%
     const heatFactor = this.engineHeat > 0.92 ? 1.0 - (this.engineHeat - 0.92) * 2.5 : 1.0;
     const thrustMag = stats.maxThrust * this.throttle * densityRatio * propEfficiency * heatFactor;
-    this.forceBody.z -= thrustMag;
+    const twin = !this.landModel || this.landModel === 'catalina';
+    const leftLoss = twin ? clamp(this.leftEngineDamage, 0, 100) * 0.01 : 0;
+    const rightLoss = twin ? clamp(this.rightEngineDamage, 0, 100) * 0.01 : 0;
+    const available = 1 - (leftLoss + rightLoss) * 0.5;
+    this.forceBody.z -= thrustMag * available;
 
     // 6. Water Contact & Flying-Boat Hydrodynamics
     const waterLineY = waveHeight + 2.15;
@@ -522,7 +530,7 @@ export class FlightDynamics {
     const highSpeedStiffen = Math.max(0.52, 1 / (1 + Math.pow(diveExcess, 1.65)));
 
     // Propwash airflow over horizontal stabilizer & rudder enables low-speed control & water taxiing
-    const propWash = 0.24 * this.throttle * (1 - clamp(airspeed / 36, 0, 1));
+    const propWash = 0.24 * this.throttle * available * (1 - clamp(airspeed / 36, 0, 1));
 
     const effPitch = clamp(airFactor * highSpeedStiffen + propWash, 0.16, 1.48);
     const effYaw = clamp(airFactor * (0.95 + 0.05 * highSpeedStiffen) + propWash * 1.18, 0.18, 1.45);
@@ -604,6 +612,13 @@ export class FlightDynamics {
       accel.z = lerp(accel.z, clamp(bank - targetBank, -0.55, 0.55) * 10 + rollDamp, linkage);
       accel.x = lerp(accel.x, pitchRate * 5.4 + pitchDamp + pitchStab, linkage);
       accel.y = lerp(accel.y, -rate * 4.2 + yawDamp + yawStab, linkage);
+    }
+
+    // The live radial pushes the nose toward the failed engine. Use the
+    // model's 3.9 m offset and an estimated 5 m yaw radius of gyration.
+    if (leftLoss !== rightLoss) {
+      const differential = 0.5 * thrustMag * (leftLoss - rightLoss);
+      this.angAccelBody.y += 3.9 * differential / (stats.massKg * 25);
     }
 
     // 8. Pre-Stall Buffet, Asymmetric Wing-Drop & IL-2 Spin Recovery

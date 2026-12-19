@@ -3,6 +3,10 @@ export class SoundEngine {
   private masterGain: GainNode | null = null;
 
   // Twin-radial engine voices (port + starboard detuned for authentic twin-prop acoustic beat)
+  private portVoice?:GainNode;
+  private starboardVoice?:GainNode;
+  private lastLeft=0;
+  private lastRight=0;
   private propOscPort: OscillatorNode | null = null;
   private propOscStbd: OscillatorNode | null = null;
   private propSubOsc: OscillatorNode | null = null;
@@ -116,8 +120,10 @@ export class SoundEngine {
     this.propSubOsc.frequency.value = 27;
 
     const portGain = this.ctx.createGain();
+    this.portVoice=portGain;
     portGain.gain.value = 0.34;
     const stbdGain = this.ctx.createGain();
+    this.starboardVoice=stbdGain;
     stbdGain.gain.value = 0.32;
     const subGain = this.ctx.createGain();
     subGain.gain.value = 0.62;
@@ -340,7 +346,9 @@ export class SoundEngine {
     opsActive: boolean,
     isStalling = false,
     rainIntensity = 0,
-    gForce = 1
+    gForce = 1,
+    leftDamage = 0,
+    rightDamage = 0
   ): void {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -349,12 +357,18 @@ export class SoundEngine {
 
     // 1. Twin-radial Pratt & Whitney engine harmonics
     if (this.propOscPort && this.propOscStbd && this.propSubOsc && this.propGain && this.propFilter) {
+      if(leftDamage!==this.lastLeft || rightDamage!==this.lastRight){
+        this.portVoice?.gain.setTargetAtTime(.34*(1-leftDamage/100),now,.12);
+        this.starboardVoice?.gain.setTargetAtTime(.32*(1-rightDamage/100),now,.12);
+        this.lastLeft=leftDamage;
+        this.lastRight=rightDamage;
+      }
       const baseFreq = 38 + clampedThr * 52 + clampedSpd * 18;
       this.propOscPort.frequency.setTargetAtTime(baseFreq, now, 0.07);
       this.propOscStbd.frequency.setTargetAtTime(baseFreq * 1.016, now, 0.07);
       this.propSubOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.07);
       this.propFilter.frequency.setTargetAtTime(160 + clampedThr * 280 + clampedSpd * 110, now, 0.08);
-      this.propGain.gain.setTargetAtTime(0.11 + clampedThr * 0.14, now, 0.08);
+      this.propGain.gain.setTargetAtTime((0.11 + clampedThr * 0.14)*(1-(leftDamage+rightDamage)/200), now, 0.08);
       if (this.propChopLfo) {
         this.propChopLfo.frequency.setTargetAtTime(13 + clampedThr * 17 + clampedSpd * 5, now, 0.08);
       }

@@ -106,7 +106,7 @@ function updateRepair(r,now){
   }
   if(r.at-r.repairStart<8000)return;
   r.hp=100;
-  r.hits=r.lastHitBy=r.surfaces=r.repairStart=undefined;
+  r.hits=r.lastHitBy=r.surfaces=r.engines=r.repairStart=undefined;
   r.repairedUntil=now+2000;
 }
 
@@ -186,7 +186,7 @@ export function tickArena(room,now=Date.now()){
     // Release the slot but don't let a seat change repair the hull, renew
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
-    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,
+    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits};
     if(a.winner || row.bailed)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
       bailed:row.bailed,shotDown:row.shotDown});
@@ -231,7 +231,7 @@ export function tickArena(room,now=Date.now()){
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
-    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,shotDown:r.shotDown,
+    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,shotDown:r.shotDown,
     bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
@@ -245,7 +245,10 @@ const sections=[
   [-13.9,1,-4,-3.2,5.5,1.6],
   [3.2,1,-4,13.9,5.5,1.6],
   [-5.2,1.1,6,5.2,6,9.6],
-  [-3.2,-5,-9.5,3.2,4.3,9.5]
+  [-3.2,-5,-9.5,3.2,4.3,9.5],
+  // Catalina radial cowls at ±3.9, 3.24, -3.15, inside the broad wing boxes.
+  [-4.81,2.33,-3.83,-2.99,4.15,-2.03],
+  [2.99,2.33,-3.83,4.81,4.15,-2.03]
 ];
 const origin=new Float64Array(3),direction=new Float64Array(3);
 // Apply the inverse orientation without allocating a matrix per contact.
@@ -261,7 +264,10 @@ function sectionHit(p,b,length,x,y,z,distanceSq){
   local(origin,-x,-y,-z,i,j,k,w,scale);
   local(direction,b.u,b.v,b.w,i,j,k,w,scale);
   let first=Infinity,part=-1;
-  for(let n=0;n<sections.length;n++){
+  // Resolve the engines before their own overlapping wing volumes.
+  for(let s=0;s<sections.length;s++){
+    const n=(s+4)%sections.length;
+    if(part>=4 && n===part-4)continue;
     const box=sections[n];
     let near=0,far=first;
     for(let axis=0;axis<3;axis++){
@@ -279,7 +285,7 @@ function sectionHit(p,b,length,x,y,z,distanceSq){
   }
   // Keep the original forgiving hull radius, but don't let its leading
   // edge consume a wing or tail hit one tick before the bullet arrives.
-  if(part>=0 && part<3)return first<=length?part:-1;
+  if(part>=0 && part!==3)return first<=length?part:-1;
   return first<=length || distanceSq<=110.25?3:-1;
 }
 
@@ -287,7 +293,7 @@ function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
-      r.surfaces=r.lastHitBy=r.bailed=undefined;
+      r.surfaces=r.engines=r.lastHitBy=r.bailed=undefined;
     }
   }
   const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
@@ -297,6 +303,11 @@ function simulate(room,a,activeBots,now){
     if(!bot.hp)continue;
     const shot=flyBot(bot,a.rows,dt,now,a.zone);
     bot.at=now;
+    if(bot.pose[1]<=2 && bot.engines?.[0]===100 && bot.engines[1]===100){
+      down(a,bot,scorer(a,bot.lastHitBy),now);
+      if(a.winner)break;
+      continue;
+    }
     if(shot)shoot(room,bot,shot,now);
   }
   a.bullets=a.bullets.filter(b=>{
@@ -317,6 +328,9 @@ function simulate(room,a,activeBots,now){
       if(part<3){
         r.surfaces??=[0,0,0];
         r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
+      }else if(part>=4){
+        r.engines??=[0,0];
+        r.engines[part-4]=Math.min(100,r.engines[part-4]+50);
       }
       interruptRepair(r);
       r.lastHitBy=shooter.scoreId??shooter.id;

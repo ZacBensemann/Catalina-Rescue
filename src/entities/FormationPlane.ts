@@ -107,6 +107,8 @@ let body:T.BufferGeometry, blades:T.BufferGeometry;
 const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.61,metalness:.24});
 
 export class FormationPlane {
+  leftEngineDamage=0;
+  rightEngineDamage=0;
   readonly root=new T.Group();
   private readonly props:T.Mesh[]=[];
   readonly debris?:T.Mesh;
@@ -140,6 +142,10 @@ export class FormationPlane {
   }
   update(dt:number,throttle:number){
     const step=dt*(7+T.MathUtils.clamp(throttle,0,1)*37);
-    for(const prop of this.props)prop.rotation.z=(prop.rotation.z+step)%(2*Math.PI);
+    for(let i=0;i<2;i++){
+      const damage=T.MathUtils.clamp(i?this.rightEngineDamage:this.leftEngineDamage,0,100)*.01;
+      const prop=this.props[i];
+      prop.rotation.z=(prop.rotation.z+step*(1-damage)+dt*4*damage)%(2*Math.PI);
+    }
   }
 }

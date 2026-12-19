@@ -123,8 +123,10 @@ export function flyBot(bot,rows,dt,now,zone){
   let climb=atan2(y,hypot(x,z));
   // Experienced pilots unload sooner in steep pursuits. Wait for a useful
   // speed margin before pitching up again, even if the target changes.
-  if(s.speed>=72)s.recovering=false;
-  else if(s.speed<=57 || (target && climb>.23 && s.speed<=k.reserve))s.recovering=true;
+  const left=bot.engines?.[0]??0,right=bot.engines?.[1]??0;
+  const loss=(left+right)/200;
+  if(s.speed>=72-20*loss)s.recovering=false;
+  else if(s.speed<=57-14*loss || (target && climb>.23 && s.speed<=k.reserve-20*loss))s.recovering=true;
   // Equal-speed opponents can get stuck circling together. Extend on a
   // tangent, staggering the break so both pilots do not mirror each other.
   if(target && now-s.pursuit>11000+(bot.slot%5)*1100){
@@ -164,17 +166,21 @@ export function flyBot(bot,rows,dt,now,zone){
   }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
   if(p[1]>1390)climb=Math.min(climb,(1390-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
-  const turnLimit=k.turn*authority;
+  const turnLimit=k.turn*authority*(1-.65*loss);
   const rate=clamp(turn*2,-turnLimit,turnLimit);
   const rollStep=dt*1.8*authority;
   s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-rollStep,rollStep);
-  s.yaw+=9.81*Math.tan(s.roll)/s.speed*dt;
+  // Residual yaw towards the weak side after rudder compensation.
+  s.yaw+=(9.81*Math.tan(s.roll)/s.speed+(left-right)*.00045)*dt;
+  // A single engine can still sustain a shallow climb. With neither
+  // running, trade altitude for a steady glide even below the safety floor.
+  if(loss)climb=Math.min(climb,.33-.44*loss);
   s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*.34,dt*.34);
   // Gravity trades height for airspeed. Full power restores speed gradually,
   // while a close attack reduces throttle to avoid overshooting.
   const cruise=!s.recovering && !extending && distance<165 ? 58 : 77;
-  const thrust=clamp((cruise-s.speed)*.19,-6,4);
-  s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56,79);
+  const thrust=clamp((cruise-30*loss-s.speed)*.19,-6,4-5*loss);
+  s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56-16*loss,79);
   const dx=-sin(s.yaw)*cos(s.pitch),dy=sin(s.pitch),dz=-cos(s.yaw)*cos(s.pitch);
   p[7]=s.speed*dx;p[8]=s.speed*dy;p[9]=s.speed*dz;
   p[0]+=p[7]*dt;p[1]+=p[8]*dt;p[2]+=p[9]*dt;

@@ -886,6 +886,8 @@ export class GameEngine {
       }
       const state=this.arena.update(dt,this.flight,this.entities);
       if(!state)return;
+      this.aircraft.leftEngineDamage=this.flight.leftEngineDamage;
+      this.aircraft.rightEngineDamage=this.flight.rightEngineDamage;
       const sea=this.weatherSystem.getState().seaState;
       this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,sea);
       this.arena.updateChutes(dt,this.world,this.simTime,sea,this.camera);
@@ -1466,7 +1468,9 @@ export class GameEngine {
       this.opsActionProgress > 0.01,
       this.flight.telemetry.isStalling,
       weather.rainIntensity,
-      this.flight.telemetry.gForce
+      this.flight.telemetry.gForce,
+      this.flight.leftEngineDamage,
+      this.flight.rightEngineDamage
     );
 
     this.emitHud(weather);
