@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `94e85f1` · Wingman loadouts and Fly v18
+
+- Room rosters show equipment for each pilot and assigned crew. Wingmen in Pacific Catalina Free Flight and Co-op can select Rescue, Gunship or Scout presets. Competitive modes retain equal defaults. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed server/relay.mjs, src/game/{WingKits,Formation,GameEngine}.ts, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, src/startGame.ts, src/ui/{CrewLink.ts,LobbyUI.ts,crew-link.css}, tests/{battle_smoke.py,mixedcrew.py,room.mjs} and the handoff documents.
+- 172 tests passed. Production build passed with chunk warning. Mixed crew browser check verified equipment sharing, locked duels and Scout launch. Increased short-screen roster height after screenshot review and retested the two-player mobile view. Radeon D3D11 High 16-aircraft team benchmark before the roster height change averaged 59.91 FPS over 30 seconds at adaptive 1680×945 to 1920×1080. Median 16.7 ms, p95 16.9 ms, max 17.7 ms.
+- Zero rooms before deploying `deployment-01MA6GEHWFDWJZEV801ADCG31J`. One healthy Singapore Machine. Live battle_smoke.py --live --vote --debrief --mobile-guest verified voting, Gunship sync, competitive reset, synthetic voice, Coral, Red victory and same-room rematch with two Edge clients and 14 bots. Zero rooms afterward. Fly trial limits remain.
+
 ### Codex · `9019f15` · Map voting and Fly v17
 
 - Room members vote on four Pacific previews. The host can adopt a clear leader or pick another map. Tallies follow seat changes and clear on departure, without changing readiness. See [Game Feel](GAME_DESIGN.md#game-feel).

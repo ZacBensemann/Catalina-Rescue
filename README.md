@@ -8,6 +8,12 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Choose your wingman loadout
+
+When the host selects the Catalina in Pacific Free Flight or a Co-op dogfight, join as **Wingman** and choose a preset below Ready. The room roster shows what each pilot and crew member will fly. PBY Rescue has 160 hull points and a fast winch. PBY Gunship carries extra armor for 245 hull points. XP-44 Scout trades protection for a lighter frame and supercharged engines, with 120 hull points.
+
+These are Catalina variants with the same twin .50 guns. Competitive modes use the standard setup for everyone. If the host switches back to Co-op before launch, your choice returns. Leaving the room clears it.
+
 ### Vote for a map
 
 Open **Vote for a Pacific map** below the room roster. Choose an island preview to vote, choose another to switch or tap the same one to clear. Each connected person has one vote. Changing seats keeps your vote. Leaving the room clears it.
