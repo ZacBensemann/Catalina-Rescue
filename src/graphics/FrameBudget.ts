@@ -2,6 +2,9 @@
 export class FrameBudget {
   private elapsed = 0;
   private count = 0;
+  private longFrames = 0;
+  private lastLongFrame = 0;
+  private previousStutter = false;
   private cool = 0;
   private stable = 0;
   private automatic = true;
@@ -26,6 +29,8 @@ export class FrameBudget {
     if (auto === this.automatic) return false;
     this.automatic = auto;
     this.count = this.elapsed = this.stable = 0;
+    this.longFrames = this.lastLongFrame = 0;
+    this.previousStutter = false;
     this.cool = 1;
     return this.change(auto ? this.initialRatio : this.ceiling,0);
   }
@@ -47,12 +52,21 @@ export class FrameBudget {
     }
     this.count++;
     this.elapsed += seconds;
+    if (seconds > .05) {
+      this.longFrames++;
+      this.lastLongFrame = seconds;
+    }
     if (this.elapsed < 1.5 || this.count < 10) return false;
     const fps = this.count / this.elapsed;
-    this.elapsed = this.count = 0;
+    // One shader compilation can spoil an otherwise fluid window. Never
+    // excuse adjacent stutters or count a filtered average toward recovery.
+    const isolated = this.longFrames === 1 && !this.previousStutter &&
+      (this.count - 1) / (this.elapsed - this.lastLongFrame) >= 58;
+    this.previousStutter = this.longFrames > 0;
+    this.elapsed = this.count = this.longFrames = this.lastLongFrame = 0;
     this.stable = fps >= 58 ? this.stable + 1 : 0;
     const floor=this.ceiling < 1 ? Math.max(this.ceiling * .7, Math.min(this.ceiling,.55)) : .75;
-    if (fps < 56) {
+    if (fps < 56 && !isolated) {
       if(this.ratio>floor)return this.change(Math.max(floor, this.ratio - (fps < 40 ? .25 : .125)));
       if(this.pressure<3)return this.change(this.ratio,this.pressure+1);
       // Last resort for sustained slow frames. Never increase scale under load.

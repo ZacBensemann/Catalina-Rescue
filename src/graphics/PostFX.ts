@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 /**
  * MAYDAY: PACIFIC — Cinematic post-processing.
  *
- * Pipeline (HDR half-float, 4x MSAA):
+ * Pipeline (single-sample HDR, display-space edge smoothing):
  *   RenderPass → UnrealBloomPass (selective, threshold 1.05) → OutputPass (tone map + sRGB)
  *   → CinematicGradePass (display-space grade, G-force, damage, wetness, vignette, dither)
  */
@@ -61,6 +61,29 @@ export const CinematicGradeShader = {
 
     float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
+    // Smooth staircase edges in the existing grade, before adding the
+    // photographic effects. Leave flat regions and narrow lines sharp.
+    vec3 sceneColor(vec2 uv){
+      vec3 center=texture2D(tDiffuse,uv).rgb;
+      vec2 px=1.0/uResolution;
+      float l=luma(center);
+      float w=luma(texture2D(tDiffuse,uv-vec2(px.x,0.)).rgb);
+      float e=luma(texture2D(tDiffuse,uv+vec2(px.x,0.)).rgb);
+      float n=luma(texture2D(tDiffuse,uv+vec2(0.,px.y)).rgb);
+      float s=luma(texture2D(tDiffuse,uv-vec2(0.,px.y)).rgb);
+      vec2 tangent=vec2(n-s,w-e);
+      float contrast=max(abs(tangent.x),abs(tangent.y));
+      if(contrast<max(.065,.14*l))return center;
+      // A staircase corner has neighbours on both sides of the diagonal.
+      // Avoid flattening fine type, gun wires and narrow struts.
+      float corner=min(abs(tangent.x),abs(tangent.y))/contrast;
+      float bias=abs(w+e+n+s-4.0*l)/contrast;
+      float weight=.82*smoothstep(.04,.6,corner)*smoothstep(.45,1.75,bias);
+      vec2 d=px*tangent*(.58/contrast);
+      vec3 pair=texture2D(tDiffuse,uv+d).rgb+texture2D(tDiffuse,uv-d).rgb;
+      return mix(center,pair*.5,weight);
+    }
+
     void main() {
       vec2 uv = vUv;
       float aspect = uResolution.x / max(uResolution.y, 1.0);
@@ -105,7 +128,7 @@ export const CinematicGradeShader = {
         sheen += streak * 0.045;
       }
 
-      vec3 col = texture2D(tDiffuse, uv + duv).rgb;
+      vec3 col = sceneColor(uv + duv);
 
       // ---------- Filmic colour grade (display space) ----------
       vec3 graded = col;
@@ -172,6 +195,14 @@ export const CinematicGradeShader = {
   `,
 };
 
+// Keep the scene and gauges at their selected resolution. A softer highlight
+// needs fewer pixels, and the smaller blur chain offsets the edge filter.
+class HighlightBloom extends UnrealBloomPass {
+  override setSize(width:number,height:number){
+    super.setSize(Math.max(64,Math.round(width*.75)),Math.max(64,Math.round(height*.75)));
+  }
+}
+
 export class PostFX {
   public readonly composer: EffectComposer;
   public readonly renderPass: RenderPass;
@@ -200,7 +231,7 @@ export class PostFX {
     this.composer.addPass(this.renderPass);
 
     // Tight selective bloom: only HDR-hot pixels (>1.05) — tracers, sun glints, flares, muzzle flash, explosions
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.24, 0.48, 1.05);
+    this.bloomPass = new HighlightBloom(new THREE.Vector2(size.x, size.y), 0.24, 0.48, 1.05);
     this.composer.addPass(this.bloomPass);
 
     // Tone mapping (renderer.toneMapping) + sRGB conversion, then grade in display space
@@ -281,6 +312,8 @@ export class PostFX {
   public dispose(): void {
     this.composer.dispose();
     this.bloomPass.dispose();
+    this.bloomPass.materialHighPassFilter.dispose();
     this.outputPass.dispose();
+    this.gradePass.dispose();
   }
 }

@@ -8,18 +8,55 @@ class Batch {
   private colors:number[]=[];
   private indices:number[]=[];
 
-  add(geo:T.BufferGeometry,paint:number,x:number,y:number,z:number){
+  add(geo:T.BufferGeometry,paint:number,x:number,y:number,z:number,
+      shade?:(color:T.Color,x:number,y:number,z:number)=>void){
     const offset=this.xyz.length/3;
     const {position:p,normal:n}=geo.attributes;
-    const c=new T.Color(paint);
+    const base=new T.Color(paint),c=new T.Color();
     for(let i=0;i<p.count;i++){
-      this.xyz.push(x+p.getX(i),y+p.getY(i),z+p.getZ(i));
+      const px=x+p.getX(i),py=y+p.getY(i),pz=z+p.getZ(i);
+      this.xyz.push(px,py,pz);
       this.normals.push(n.getX(i),n.getY(i),n.getZ(i));
+      c.copy(base);
+      if(paint===glass)c.lerp(sky,Math.max(0,n.getY(i))*.75);
+      shade?.(c,px,py,pz);
       this.colors.push(c.r,c.g,c.b);
     }
     const index=geo.getIndex();
     for(let i=0;i<(index?.count??p.count);i++)this.indices.push(offset+(index?index.getX(i):i));
     geo.dispose();
+  }
+
+  // A single tessellated marking avoids layering coplanar decals. The ten
+  // sides of the navy disc leave a vertical edge for each white bar.
+  roundel(x:number){
+    const white=new T.Color(0xedf2f7),navy=new T.Color(0x152c4e);
+    const vertex=(u:number,v:number,c:T.Color)=>{
+      const px=x+.77*u;
+      // Match the two facets flanking the wing crown, just above the skin.
+      this.xyz.push(px,3.365+.32*taper(Math.abs(px))-.03*Math.abs(v),-1.1-.77*v);
+      this.normals.push(0,1,0);
+      this.colors.push(c.r,c.g,c.b);
+      return this.xyz.length/3-1;
+    };
+    const center=vertex(0,0,white);
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,u=-Math.sin(a),v=Math.cos(a),r=i%2?.33:.85;
+      vertex(u*r,v*r,white);
+      vertex(u*r,v*r,navy);
+      vertex(u,v,navy);
+    }
+    for(let i=0;i<10;i++){
+      const a=center+1+i*3,b=center+1+((i+1)%10)*3;
+      this.indices.push(center,a,b, a+1,a+2,b+2, a+1,b+2,b+1);
+    }
+    const rim=Math.sin(2*Math.PI/5);
+    for(const side of [-1,1]){
+      const lo=side<0?-1.88:rim,hi=side<0?-rim:1.88;
+      const a=vertex(lo,-.26,white),b=vertex(hi,-.26,white);
+      const c=vertex(hi,.26,white),d=vertex(lo,.26,white);
+      this.indices.push(a,b,c,a,c,d);
+    }
   }
 
   finish(){
@@ -33,7 +70,9 @@ class Batch {
   }
 }
 
-const slate=0x476579, silver=0xd4e3e6, blue=0x287dc3, dark=0x192938, glass=0x23465b;
+const slate=0x476579, silver=0xd4e3e6, amber=0xe8a838, dark=0x192938, glass=0x142d40;
+const sky=new T.Color(0x80b9cd),edge=new T.Color(0xc7dce5);
+const taper=(span:number)=>1-.36*(span-6.75)/(13.14-6.75);
 const oval=(x:number,y:number,z:number)=>new T.SphereGeometry(1,10,6).scale(x,y,z);
 const profile=(points:[number,number][],segments=12)=>
   new T.LatheGeometry(points.map(([along,r])=>new T.Vector2(r,along)),segments);
@@ -51,24 +90,32 @@ function airframe(breakAt?:Fracture,fragment?:Batch){
     verts.setY(i,(y>0?y*.85:y*step)+Math.max(0,z-2)*.14);
   }
   hull.computeVertexNormals();
-  b.add(hull,slate,0,.26,0);
+  // Static occlusion under the parasol wing and at the base of its pylon.
+  b.add(hull,slate,0,.26,0,(c,x,y,z)=>{
+    if(z>=-3 && z<=1.7)c.multiplyScalar(.86-.32*Math.max(0,y-.25));
+    if(y<-.35)c.lerp(edge,.55);
+  });
   b.add(oval(1.36,.84,6.5),silver,0,-.49,-2.43);
   b.add(oval(1.25,.91,1.84),glass,0,1.22,-4.65);
   b.add(oval(1.03,.14,1.2),slate,0,2,-4.54);
   b.add(new T.BoxGeometry(.09,.83,.12).rotateX(.48),silver,0,1.63,-6.15);
   b.add(oval(.82,.82,.82),glass,0,.54,-8.82);
-  b.add(oval(.71,1.69,1.69),slate,0,2.05,-.9);
+  b.add(oval(.71,1.69,1.69),slate,0,2.05,-.9,(c,x,y)=>{
+    c.multiplyScalar(.57+.38*Math.max(0,1-Math.abs(y-2.15)));
+  });
 
   // Parasol wing with an elliptical section and tapered outer panels.
-  const wing=(part:Batch,points:[number,number][])=>part.add(profile(points)
-    .rotateZ(-Math.PI/2).scale(1,.32,2.18),slate,0,3.34,-1.1);
+  const wing=(part:Batch,points:[number,number][],color=slate)=>part.add(profile(points)
+    .rotateZ(-Math.PI/2).scale(1,.32,2.18),color,0,3.34,-1.1,(c,x,y,z)=>{
+      if(z<-2.4)c.lerp(edge,.24);
+      if(y<3.3)c.multiplyScalar(.8);
+      if(Math.abs(Math.abs(x)-3.9)<.1 || (Math.abs(x)<.1 && y<3.3))c.multiplyScalar(.42);
+    });
   const left=breakAt===-1?fragment!:b,right=breakAt===1?fragment!:b;
-  wing(left,[[-13.48,0],[-13.14,.64],[-6.75,1],[-6.75,0]]);
-  wing(b,[[-6.75,0],[-6.75,1],[6.75,1],[6.75,0]]);
-  wing(right,[[6.75,0],[6.75,1],[13.14,.64],[13.48,0]]);
+  wing(b,[[-6.75,0],[-6.75,1],[-3.9,1],[0,1],[3.9,1],[6.75,1],[6.75,0]]);
   const tail=breakAt===2?fragment!:b;
   tail.add(profile([[0,.47],[1,1.5],[3,1.3],[4.65,.85],[5,0]]).scale(.18,1,1),slate,0,.79,7.74);
-  tail.add(oval(.16,.35,.91),blue,0,5.27,7.74);
+  tail.add(oval(.16,.35,.91),amber,0,5.27,7.74);
   tail.add(oval(4.67,.16,1.26),silver,0,3.38,7.55);
 
   for(const side of [-1,1]){
@@ -80,14 +127,25 @@ function airframe(breakAt?:Fracture,fragment?:Batch){
     }
     const x=side*3.9;
     b.add(forward([[-1,.82],[-.78,.97],[.65,.97],[2.9,.48],[3.8,0]]),slate,x,3.24,-3.15);
-    b.add(new T.CylinderGeometry(.94,.94,.19,14).rotateX(Math.PI/2),blue,x,3.24,-4.1);
+    b.add(new T.CylinderGeometry(.94,.94,.31,14).rotateX(Math.PI/2),amber,x,3.24,-4.05);
     b.add(oval(.82,.82,.11),dark,x,3.24,-4.19);
     b.add(oval(.3,.3,.52),silver,x,3.24,-4.33);
     const tip=side<0?left:right;
+    // Follow the taper exactly so the recognition band wraps both surfaces
+    // and stays attached to the correct panel during a breakup.
+    const panel=(points:[number,number][],color=slate)=>{
+      if(side<0){
+        points.reverse();
+        for(const p of points)p[0]*=-1;
+      }
+      wing(tip,points,color);
+    };
+    panel([[6.75,0],[6.75,1],[11.9,taper(11.9)]]);
+    panel([[11.9,taper(11.9)],[12.55,taper(12.55)]],amber);
+    panel([[12.55,taper(12.55)],[13.14,.64],[13.48,0]]);
+    tip.roundel(side*9.25);
     tip.add(oval(.55,.48,1.98),silver,side*13.15,3.16,-1.1);
     tip.add(oval(.18,.15,.19),side<0?0xff4231:0x46f299,side*13.48,3.38,-2.25);
-    tip.add(oval(.44,.27,1.75),blue,side*11.14,3.34,-1.1);
-    tip.add(oval(.13,.28,1.81),silver,side*10.49,3.34,-1.1);
   }
   return b.finish();
 }

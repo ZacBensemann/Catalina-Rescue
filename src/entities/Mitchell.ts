@@ -8,12 +8,13 @@ type Point=[number,number,number];
 type Ring=[number,number,number,number];
 const olive=0x646744, moss=0x50583c, belly=0xa8afa7, black=0x222826, alloy=0x9ca4a7, gold=0xffb52d, navy=0x183154;
 const tau=Math.PI*2;
+const ringSteps=24;
 const vec=(p:Point)=>new T.Vector3(...p);
 
 // Elliptical sections along the local Z axis. Split paint at the belly line.
 function loft(rows:Ring[],top:number,bottom=top){
   const pos:number[]=[], indices:number[]=[], colors:number[]=[];
-  const n=24;
+  const n=ringSteps;
   for(const [z,w,h,y] of rows){
     for(let i=0;i<n;i++){
       const a=i*tau/n, s=Math.sin(a);
@@ -32,6 +33,44 @@ function loft(rows:Ring[],top:number,bottom=top){
   g.setIndex(indices);
   g.computeVertexNormals();
   return g;
+}
+
+// Colour the existing triangles after smooth normals have been computed.
+// Adjacent sheets can have different finishes without adding seams to the
+// silhouette, a texture lookup, or another draw in either cockpit view.
+function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1){
+  const mesh=g.toNonIndexed(), colors=mesh.attributes.color;
+  const c=new T.Color();
+  for(let i=0;i<colors.count;i+=6){
+    // Each pair of triangles is one strip between the two loft stations.
+    const strip=i/6, bay=Math.floor(strip/ringSteps), arc=strip%ringSteps;
+    const panel=part==='wing' ? Math.floor(arc/4) : Math.floor(arc/3);
+    const finish=.94+((bay*17+panel*7+bay*panel*3)%13)*.01;
+    for(let j=i;j<i+6;j++){
+      const id=g.index!.getX(j), station=Math.floor(id/ringSteps);
+      const angle=(id%ringSteps)*tau/ringSteps;
+      const up=Math.sin(angle), across=Math.cos(angle);
+      // Sun-bleached tops, duller under the belly and at the wing roots.
+      let tint=finish*(1+.075*up);
+      let wear=0, soot=0;
+      if(part==='engine'){
+        // The fourteen cowl outlets end at Z -2.12, just ahead of station 2.
+        // Exhaust trails are strongest behind the lip and fade along the pod.
+        const trail=station===2?.47:station===3?.28:station===4?.09:0;
+        soot=trail*(.65+.35*Math.cos(14*angle))*(1-.4*Math.max(0,up));
+        if(station===1)wear=.025;
+      }else if(part==='wing'){
+        // Each half is rotated in the opposite direction after lofting.
+        const forward=across*side;
+        if(forward>.92)wear=.028*(forward-.92)/.08;
+        if(station===0)tint*=.83;
+        if(station===1 && up>0)soot=.19*(1-forward)*.5;
+      }else if(up>.7)wear=.009*(up-.7)/.3;
+      c.fromBufferAttribute(colors,j).multiplyScalar(tint*(1-soot));
+      colors.setXYZ(j,Math.min(1,c.r+wear),Math.min(1,c.g+wear),Math.min(1,c.b+wear*.9));
+    }
+  }
+  return mesh;
 }
 
 // Batch painted parts by pivot, including the cylinder banks and gear struts.
@@ -86,8 +125,8 @@ export class Mitchell {
     this.cockpitGroup.userData.interior=true;
     const skin=new Parts(), windows=new Parts(), pilots=new Parts();
     const glass=0x77b4d3;
-    skin.add(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
-      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly));
+    skin.add(weatherSkin(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
+      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body'));
     windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
     skin.add(loft([[-6.55,.79,.69,-.13],[-6.4,.8,.7,-.13]],moss));
     skin.add(loft([[-7.45,.68,.6,-.15],[-7.39,.69,.61,-.15]],moss));
@@ -127,7 +166,7 @@ export class Mitchell {
       const points=wing.attributes.position;
       for(let i=0;i<points.count;i++)points.setX(i,points.getX(i)+s*(.5-.086*points.getZ(i)));
       wing.computeVertexNormals();
-      skin.add(wing.rotateY(s*Math.PI/2));
+      skin.add(weatherSkin(wing,'wing',s).rotateY(s*Math.PI/2));
       for(const x of [4.6,6,7.4,8.8,9.6]){
         const y=.61-(x-3.45)*.015, z=-.5+.086*x, chord=1.73-(x-3.45)*.125;
         skin.rod([s*x,y,z-chord],[s*x,y+.26-(x-3.45)*.024,z],.014,moss);
@@ -137,7 +176,7 @@ export class Mitchell {
       skin.box([s*9.83,.525,.32],[.25,.21,1.45],accent);
       skin.add(new T.SphereGeometry(.09,8,6),s<0?0xed3639:0x33ec97,[s*10.26,.5,.36]);
       const x=s*3.45;
-      skin.add(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],primary,belly),undefined,[x,0,0]);
+      skin.add(weatherSkin(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],primary,belly),'engine'),undefined,[x,0,0]);
       skin.rod([x,.14,-3.72],[x,.14,-3.57],.846,accent,24);
       skin.rod([x,.14,-3.73],[x,.14,-3.72],.742,black,24);
       for(let i=0;i<14;i++){

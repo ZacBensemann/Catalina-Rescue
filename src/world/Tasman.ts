@@ -61,6 +61,10 @@ export class Tasman {
     const pixels=ctx.createImageData(601,801);
     const colors=new Float32Array(this.grid.length*3);
     const color=new T.Color();
+    const shingle=new T.Color(0x998f73),sand=new T.Color(0xe0ce9f);
+    const pasture=new T.Color(0xa7a87d),beech=new T.Color(0x315540);
+    const tussock=new T.Color(0x93905d),rock=new T.Color(0x787972);
+    const fade=T.MathUtils.smoothstep;
     let seed=1408;
     const rand=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
     for(let j=0;j<=800;j++)for(let i=0;i<=600;i++){
@@ -68,12 +72,29 @@ export class Tasman {
       const {cross,along}=strip(x,z);
       const feather=Math.max(Math.abs(cross)-210,Math.abs(along)-540);
       const h=this.grid[k]=T.MathUtils.lerp(11,data[k]<=0?-4:data[k],T.MathUtils.smoothstep(feather,0,210));
-      const field=Math.sin(Math.floor(i/3)*49+Math.floor(j/4)*93);
-      color.setHex(h<0?0xc9b888:h<3?0xd2bf93:h<45?(field>0.4?0x89934b:field>-.35?0x677b39:0x959452):h<125?0x496839:h<1000?0x2a533a:0x737659);
-      color.multiplyScalar(0.78+rand()*0.37);
+      // Adjacent 80 m samples distinguish shaded gullies from exposed spurs.
+      // Use the same neighbours across tile seams and leave the height grid intact.
+      const variation=rand()-.5;
+      if(h<3)color.copy(shingle).lerp(sand,fade(h,-3,2));
+      else {
+        // The source also includes deep bathymetry. Stop shore slopes at sea level.
+        const west=i?Math.max(0,data[k-1]):h,east=i<600?Math.max(0,data[k+1]):h;
+        const north=j?Math.max(0,data[k-601]):h,south=j<800?Math.max(0,data[k+601]):h;
+        const relief=Math.max(Math.abs(east-west),Math.abs(north-south));
+        const ridge=T.MathUtils.clamp((4*h-west-east-north-south)/95,-1,1);
+        color.copy(pasture).lerp(beech,Math.max(fade(h,35,140),fade(relief,12,52)));
+        if(h<9)color.lerp(sand,1-fade(h,2,9));
+        if(h>800)color.lerp(tussock,fade(h+ridge*95+variation*100,900,1210));
+        if(relief>70)color.lerp(rock,fade(relief,70,155)*.78);
+        color.multiplyScalar(1+ridge*.18);
+      }
+      color.multiplyScalar(.97+variation*.25);
       color.toArray(colors,k*3);
-      const rgb=h<0?[24,77,96]:h<6?[202,190,138]:[65+h*.045,104+h*.04,77+h*.03];
-      pixels.data.set([...rgb,255],4*k);
+      const p=k*4;
+      pixels.data[p]=h<0?24:h<6?202:65+h*.045;
+      pixels.data[p+1]=h<0?77:h<6?190:104+h*.04;
+      pixels.data[p+2]=h<0?96:h<6?138:77+h*.03;
+      pixels.data[p+3]=255;
     }
     ctx.putImageData(pixels,0,0);
     // Orchard blocks and shelterbelts are illustrative. The actual ridgelines
@@ -81,29 +102,65 @@ export class Tasman {
     const plots=document.createElement('canvas');
     plots.width=plots.height=1024;
     const pen=plots.getContext('2d')!;
-    pen.fillStyle='#c9c4a9';pen.fillRect(0,0,1024,1024);
-    for(let x=0;x<1024;x+=128){
-      for(let y=0;y<1024;){
-        const height=48+Math.floor(rand()*118);
-        const value=165+Math.floor(rand()*90);
-        pen.fillStyle='rgb('+value+','+value+','+(value-10)+')';
-        pen.fillRect(x+1,y+1,126,height-2);
-        if(rand()<0.65){
-          pen.fillStyle='#14281542';
-          for(let line=x+4;line<x+127;line+=5)pen.fillRect(line,y+2,1.7,height-4);
+    // One 8 km sheet, centred on Motueka. Vary block widths and let some
+    // paddocks span two plots instead of repeating a kilometre-wide grid.
+    const orchard=['#46633b','#638144','#576548','#365637'];
+    const paddock=['#91994c','#b1a365','#6c914f','#bc854f','#b8bd75','#7a9e62','#c5a967','#845839'];
+    pen.fillStyle='#a89d6b';pen.fillRect(0,0,1024,1024);
+    for(let x=0;x<1024;){
+      const w=19+Math.floor(rand()*33);
+      // Neighbouring blocks follow the same drainage line for a few hundred metres.
+      const skew=.35*Math.sin(x*.016)+.12*Math.cos(x*.037);
+      pen.setTransform(1,skew,0,1,0,-x*skew);
+      for(let y=-28;y<1052;){
+        const rows=rand()<.36;
+        const h=14+Math.floor(rand()*(rows?26:58));
+        const palette=rows?orchard:paddock;
+        pen.fillStyle=palette[Math.floor(rand()*palette.length)];
+        pen.fillRect(x,y,w-.5,h-.5);
+        const across=rand()<.5;
+        pen.fillStyle=rows?'#c8d58745':'#fff0a518';
+        for(let d=2;d<(across?h:w)-2;d+=rows?2.2:6){
+          if(across)pen.fillRect(x+2,y+d,w-4,rows ? .95 : 3);
+          else pen.fillRect(x+d,y+2,rows ? .95 : 3,h-4);
         }
-        pen.fillStyle='#13221799';pen.fillRect(x+2,y+2,3,height-4);
-        y+=height;
+        // A broken hedgerow, with a gate and a shadow on its shaded side.
+        if(rand()<.65){
+          pen.fillStyle='#18261765';pen.fillRect(x,y,2.8,h-3);
+          for(let d=0;d<h-3;d+=1.3){
+            pen.fillStyle=d%3<1?'#36472b':'#1c381f';
+            pen.fillRect(x-.4,y+d,.8+rand(),1.7);
+          }
+        }
+        if(rand()<.28){pen.fillStyle='#283d24bc';pen.fillRect(x+2,y,w-5,1.1);}
+        y+=h;
       }
+      x+=w;
     }
+    pen.resetTransform();
+    // Willow-lined gravel beds cut across the orchard rows. Keep these
+    // shallow drainage features clear of the airstrip and both approaches.
+    for(const [width,tint] of [[13,'#23452ab3'],[8,'#aba67a'],[4,'#647d68'],[2,'#356564']] as const){
+      pen.lineWidth=width;pen.strokeStyle=tint;pen.beginPath();
+      pen.moveTo(0,609);pen.bezierCurveTo(134,605,93,504,211,497);
+      pen.bezierCurveTo(314,490,240,372,393,315);
+      pen.bezierCurveTo(457,289,410,246,532,198);
+      pen.bezierCurveTo(584,166,626,213,699,161);
+      pen.bezierCurveTo(731,128,786,165,855,118);
+      pen.stroke();
+    }
+    // Keep the obstacle stream independent of the number of painted fields.
+    // This is the original LCG state at the start of the airport build.
+    seed=1161528252;
     const map=new T.CanvasTexture(plots);
     map.wrapS=map.wrapT=T.RepeatWrapping;
-    map.repeat.set(8,8);map.anisotropy=4;
+    map.offset.set(.5,.5);map.anisotropy=4;
     const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,map});
     mat.onBeforeCompile=shader=>{
-      shader.vertexShader='varying float elevation;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nelevation=position.y;');
-      shader.fragmentShader='varying float elevation;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-        'diffuseColor.rgb *= mix(texture2D(map,vMapUv).rgb,vec3(1.),smoothstep(35.,110.,elevation));');
+      shader.vertexShader='varying float farmland;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nfarmland=smoothstep(3.,9.,position.y)*(1.-smoothstep(35.,110.,position.y));');
+      shader.fragmentShader='varying float farmland;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor.rgb *= mix(vec3(1.),texture2D(map,vMapUv).rgb,farmland);');
     };
     for(let row=0;row<800;row+=100)for(let col=0;col<600;col+=100){
       const geo=new T.PlaneGeometry(8000,8000,100,100);
@@ -150,7 +207,8 @@ export class Tasman {
     }
     const turfMap=new T.CanvasTexture(turf);turfMap.wrapT=T.RepeatWrapping;turfMap.repeat.set(1,9);
     verge.material.map=turfMap;
-    box(30,.03,733,-32,.027,0,0x9fa45c);
+    const grassStrip=box(30,.03,733,-32,.027,0,0x9fa45c);
+    grassStrip.material.map=turfMap;
     box(55,.05,280,43,.023,45,0x787870);
     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=8192;
     const paint=canvas.getContext('2d')!;
@@ -207,11 +265,12 @@ export class Tasman {
     houses.count=n;scene.add(houses);
     // Single indexed silhouette with layered, uneven branch skirts and dark undersides.
     const pine=new T.BufferGeometry(), branches:number[]=[], shades:number[]=[], faces:number[]=[];
-    for(const [layer,[y,r,light]] of [[0,.48,.21],[2,3.4,.5],[5,2,.82],[4,2.8,.57],[8,1.4,.91],[7,2,.65],[13,0,1.24]].entries()){
+    for(const [layer,[y,r,light]] of [[-.5,.55,.23],[1,.55,.32],[2.5,3.8,.51],[5,3.3,.8],[6.6,3.5,.76],[10,2.2,1.04],[12,0,1.35]].entries()){
       for(let j=0;j<5;j++){
         const angle=j*Math.PI*.4+layer*.14;
         const k=layer*5+j,next=layer*5+(j+1)%5;
-        branches.push(r*Math.sin(angle),y+rand()*r*.3,r*Math.cos(angle));
+        const spread=r*(1+.15*Math.cos(j*3+layer));
+        branches.push(spread*Math.sin(angle),y+rand()*r*.55,spread*Math.cos(angle));
         shades.push(light,light,light*.94);
         if(layer>0)faces.push(k-5,next-5,k,k,next-5,next);
       }
@@ -222,6 +281,14 @@ export class Tasman {
     const needles=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
     this.wind.bind(pine,needles,y=>1.65*(y/13)**2);
     const trees=new T.InstancedMesh(pine,needles,8000);
+    // Paint the shadow and low scrub into the same texture as the crops.
+    // Canvas Y grows southwards. The half-tile UV offset puts NZMK at its centre.
+    const patch=document.createElement('canvas');
+    patch.width=patch.height=24;
+    const ink=patch.getContext('2d')!;
+    const shade=ink.createRadialGradient(12,12,0,12,12,12);
+    shade.addColorStop(0,'#101d12ec');shade.addColorStop(.5,'#152b17a6');shade.addColorStop(1,'#263c1e00');
+    ink.fillStyle=shade;ink.fillRect(0,0,24,24);
     n=0;
     for(let i=0;i<8000;i++){
       // Dense farm shelterbelts frame the field without blocking either approach.
@@ -236,6 +303,12 @@ export class Tasman {
       dummy.scale.setScalar(.65+rand()*.8);dummy.updateMatrix();
       trees.setColorAt(n,color.setHex([0x476c39,0x365d39,0x335446,0x5b7033][i%4]));
       const size=dummy.scale.x;
+      const u=(x*.128+1536)%1024,v=(z*.128+1536)%1024;
+      pen.drawImage(patch,u-1.7*size,v-1.4*size,3.8*size,3.6*size);
+      if(!belt && i%3===0){
+        pen.drawImage(patch,u-3,v-1,4,3);
+        pen.drawImage(patch,u-.8,v-2.5,3,4);
+      }
       this.contacts.add('Tree strike',new T.Vector3(x,h+5*size,z),4.2*size,11*size,4.2*size);
       trees.setMatrixAt(n++,dummy.matrix);
     }

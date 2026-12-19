@@ -27,6 +27,29 @@ function text(c:Ctx,s:string,y:number,size:number,color:string){
   c.fillText(s,0,y);
 }
 
+// Stamped instrument mount. The dial hides its middle, leaving four
+// chamfered ears under the slotted screws.
+function mount(c:Ctx,night:boolean){
+  c.beginPath();
+  c.moveTo(-56,-70);
+  c.lineTo(56,-70);c.lineTo(70,-56);
+  c.lineTo(70,56);c.lineTo(56,70);
+  c.lineTo(-56,70);c.lineTo(-70,56);
+  c.lineTo(-70,-56);c.lineTo(-56,-70);
+  c.lineWidth=5;
+  c.strokeStyle='#020608ae';
+  c.stroke();
+  const rim=c.createLinearGradient(-30,-70,30,70);
+  rim.addColorStop(0,night?'#976345':'#839189');
+  rim.addColorStop(.48,night?'#4b382e':'#414f50');
+  rim.addColorStop(1,'#0b0e0e');
+  c.lineWidth=2;
+  c.strokeStyle=rim;
+  c.stroke();
+  c.fillStyle=night?'#221812':'#202a2c';
+  c.fill();
+}
+
 export class FlightPanel {
   readonly texture:CanvasTexture;
   private readonly face:typeof faces[keyof typeof faces];
@@ -76,27 +99,73 @@ export class FlightPanel {
     c.fillStyle=paint;
     c.fillRect(0,0,w,256);
     c.textAlign='center';
+    // Recessed flange below the glare shield, interrupted by the nameplate.
+    const span=w/2-126;
+    for(const start of [0,w-span]){
+      c.fillStyle='#030709c0';
+      c.fillRect(start,20,span,3);
+      c.fillStyle=night?'#99664466':'#a3b6ad66';
+      c.fillRect(start,23,span,1.5);
+      for(let j=0;j<3;j++){
+        c.save();
+        c.translate(start+16+(span-32)*j/2,21);
+        disc(c,5,'#090c0d');
+        disc(c,3.5,night?'#694632':'#606d6c');
+        c.translate(-.5,-1.5);
+        disc(c,1.8,night?'#ca8b55':'#bdc3b8');
+        c.restore();
+      }
+    }
     c.save();
     c.translate(w/2,0);
+    // Recess the manufacturer's plate under the instrument coaming.
+    c.fillStyle=night?'#65442d':'#8a9182';
+    c.fillRect(-119,6,238,27);
     c.fillStyle='#131816';
     c.fillRect(-118,5,236,26);
+    c.fillStyle=night?'#9d7248':'#c3c1ab';
+    c.fillRect(-111,16,4,4);
+    c.fillRect(107,16,4,4);
     text(c,this.face.name,24,17,this.ink);
     c.restore();
     for(let i=0;i<this.count;i++){
       this.center(c,i);
+      mount(c,night);
+      // Directional contact shadow, then a rolled metal edge and dark gasket.
+      c.save();
+      c.translate(1,5);
+      const shadow=c.createRadialGradient(0,0,65,0,0,78);
+      shadow.addColorStop(0,'#020405dc');
+      shadow.addColorStop(1,'#02040500');
+      disc(c,78,shadow);
+      c.restore();
       const metal=c.createLinearGradient(-36,-70,28,70);
-      metal.addColorStop(0,night?'#684c37':'#aba99b');
+      metal.addColorStop(0,night?'#73513b':'#acaea1');
+      metal.addColorStop(.09,night?'#aa7950':'#dedbcc');
+      metal.addColorStop(.19,night?'#432b21':'#505b5a');
       metal.addColorStop(.42,'#202526');
       metal.addColorStop(.8,'#080b0c');
       metal.addColorStop(1,night?'#4f3525':'#747873');
       disc(c,72,'#0b0d0e');
       disc(c,70,metal);
-      disc(c,65,'#030506');
+      disc(c,66,'#030506');
+      const inner=c.createLinearGradient(0,-64,0,64);
+      inner.addColorStop(0,'#050709');
+      inner.addColorStop(.68,night?'#492819':'#273436');
+      inner.addColorStop(1,night?'#915735':'#97a59f');
+      disc(c,64,inner);
       const glass=c.createRadialGradient(-18,-26,0,0,0,62);
       glass.addColorStop(0,night?'#382219':'#203239');
       glass.addColorStop(.75,night?'#150f0c':'#0a1015');
       glass.addColorStop(1,night?'#4e2613':'#24323a');
       disc(c,62,glass);
+      // The glass catches a soft, oblique reflection above the readout.
+      // Paint under the scale so no highlight can wash out a graduation.
+      const reflection=c.createLinearGradient(-25,-58,9,26);
+      reflection.addColorStop(0,night?'#ffb05d24':'#c7eaff47');
+      reflection.addColorStop(.37,night?'#ffb05d0d':'#c7eaff17');
+      reflection.addColorStop(.39,'#c7eaff00');
+      disc(c,61,reflection);
       // Reflected lip of the bezel, baked once along with the graduations.
       c.beginPath();
       c.arc(0,0,63,1.12*Math.PI,1.68*Math.PI);
@@ -113,14 +182,18 @@ export class FlightPanel {
         c.fillRect(-3,-.8,6,1.6);
         c.restore();
       }
-      const compass=i===3;
-      const circular=compass||i===2;
-      const ticks=compass?36:40;
+      const compass=i===3,bank=i===1;
+      const circular=compass||i===2||bank;
+      // Ten-degree bank and heading marks. Altitude wraps every 1000 m;
+      // power reads in tens of percent. Gear uses distinct UP and DOWN stops.
+      const ticks=compass||bank?36:i===2||i===4?50:i===5?10:40;
       for(let j=0;j<(circular?ticks:ticks+1);j++){
+        if(bank && j>9 && j<27)continue;
         c.save();
         c.rotate(rad*(circular?360*j/ticks:-135+270*j/ticks));
-        const major=j%(compass?3:5)===0;
-        c.fillStyle=major?this.ink:night?'#be915e':'#b8bdb2';
+        const major=j%(compass||bank?3:5)===0;
+        c.fillStyle=i===5 && j===ticks?'#86ec9b':bank && j===0?this.needle:
+          major?this.ink:night?'#be915e':'#b8bdb2';
         c.fillRect(major?-2:-1,-60,major?4:2,major?10:5);
         if(compass && j%9===0){
           c.translate(0,-42);
@@ -128,6 +201,14 @@ export class FlightPanel {
           text(c,'NESW'[j/9],4,13,j===0?this.needle:this.ink);
         }
         c.restore();
+      }
+      if(i===4){
+        // The engine heat model enters combat power above 88% throttle.
+        c.beginPath();
+        c.arc(0,0,47,rad*(-225+270*.88),rad*45);
+        c.strokeStyle=night?'#fa6540':'#ff6848';
+        c.lineWidth=3;
+        c.stroke();
       }
       c.restore();
     }

@@ -22,41 +22,49 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function hash2Periodic(ix: number, iy: number, period: number, seed: number): number {
-  const wx = ((ix % period) + period) % period;
-  const wy = ((iy % period) + period) % period;
-  const n = Math.sin(wx * 127.1 + wy * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
+// Precompute the lattice once per octave. Duplicate the outside row and
+// column so every bilinear sample, including the seam, needs four reads.
+function periodicField(base: number, octaves: number, seed: number) {
+  const layers = Array.from({length: octaves}, (_, i) => {
+    const period = base << i, stride = period + 1;
+    const data = new Float32Array(stride * stride);
+    const random = mulberry32(seed + i * 19);
+    for (let y = 0; y < period; y++) {
+      const row = y * stride;
+      for (let x = 0; x < period; x++) data[row + x] = random();
+      data[row + period] = data[row];
+    }
+    data.copyWithin(period * stride, 0, stride);
+    return {period, stride, data};
+  });
+  const norm = 1 / (1 - .5 ** octaves);
+  return (u: number, v: number) => {
+    let value = 0, weight = .5;
+    for (const {period, stride, data} of layers) {
+      const x = u * period, y = v * period;
+      const ix = Math.floor(x), iy = Math.floor(y), idx = iy * stride + ix;
+      const fx = x - ix, fy = y - iy;
+      const tx = fx * fx * (3 - 2 * fx), ty = fy * fy * (3 - 2 * fy);
+      const a = data[idx], b = data[idx + stride];
+      const top = a + (data[idx + 1] - a) * tx;
+      const bottom = b + (data[idx + stride + 1] - b) * tx;
+      value += (top + (bottom - top) * ty) * weight;
+      weight *= .5;
+    }
+    return value * norm;
+  };
 }
 
-function valueNoisePeriodic(x: number, y: number, period: number, seed: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-
-  const a = hash2Periodic(ix, iy, period, seed);
-  const b = hash2Periodic(ix + 1, iy, period, seed);
-  const c = hash2Periodic(ix, iy + 1, period, seed);
-  const d = hash2Periodic(ix + 1, iy + 1, period, seed);
-
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-}
-
-function fbmPeriodic(u: number, v: number, basePeriod: number, octaves: number, seed: number): number {
-  let sum = 0;
-  let amp = 0.52;
-  let period = basePeriod;
-  let norm = 0;
-  for (let i = 0; i < octaves; i++) {
-    sum += amp * valueNoisePeriodic(u * period, v * period, period, seed + i * 19);
-    norm += amp;
-    period *= 2;
-    amp *= 0.5;
-  }
-  return sum / norm;
+// Duplicate only strokes crossing a seam. The same generated geometry is
+// reused on the opposite edge, including the corners.
+function wrapStroke(size: number, x: number, y: number, pad: number,
+                    draw: (ox: number, oy: number) => void) {
+  const dx = x < pad ? size : x > size - pad ? -size : 0;
+  const dy = y < pad ? size : y > size - pad ? -size : 0;
+  draw(0, 0);
+  if (dx) draw(dx, 0);
+  if (dy) draw(0, dy);
+  if (dx && dy) draw(dx, dy);
 }
 
 /**
@@ -65,7 +73,9 @@ function fbmPeriodic(u: number, v: number, basePeriod: number, octaves: number, 
  */
 export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
   const size = 1024;
-  const grid = 256; // Fast high-frequency periodic field upscaled & sharpened with crisp 1024px strokes
+  // Give the canvas filter a wrapped texel on each side instead of
+  // stretching its last sample into a visible line at tile boundaries.
+  const period = 256, grid = period + 2, border = size / period;
 
   // 1. Tileable Bump & Roughness base pixel fields
   const bumpCanvas = document.createElement('canvas');
@@ -90,24 +100,25 @@ export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
   const frCtx = fieldCanvasR.getContext('2d')!;
   const imgR = frCtx.createImageData(grid, grid);
 
+  const relief = periodicField(8, 4, 11);
+  const fractures = periodicField(16, 3, 47);
+  const grit = periodicField(32, 3, 93);
   for (let y = 0; y < grid; y++) {
-    const v = y / grid;
+    const v = ((y + period - 1) % period) / period;
     for (let x = 0; x < grid; x++) {
-      const u = x / grid;
-      // Layered volcanic basalt crags + ridged cliff striations + tropical moss grain
-      const macro = fbmPeriodic(u, v, 8, 4, 11);
-      const ridgeRaw = fbmPeriodic(u, v, 16, 3, 47);
-      const ridge = 1 - Math.abs(ridgeRaw * 2 - 1);
-      const micro = fbmPeriodic(u, v, 32, 2, 93);
-      const strata = Math.sin((v * 10 + macro * 2.1) * Math.PI * 2) * 0.5 + 0.5;
-
-      const bumpVal = Math.max(
-        0,
-        Math.min(255, Math.round((macro * 0.42 + ridge * 0.34 + micro * 0.16 + strata * 0.08) * 255))
-      );
-
-      // Matte volcanic rock & dense foliage (0.72..0.97), slightly smoother in damp rock veins
-      const roughNorm = 0.72 + (1 - ridge) * 0.14 + (1 - micro) * 0.11;
+      const u = ((x + period - 1) % period) / period;
+      const macro = relief(u, v), micro = grit(u, v);
+      const ridge = 1 - Math.abs(fractures(u, v) * 2 - 1);
+      // The same material covers sand and cliffs. Broken basalt ridges
+      // alternate with fine, wind-combed patches and damp, smoother grooves.
+      const broken = THREE.MathUtils.smoothstep(macro, .25, .68);
+      const strata = Math.sin((v * 12 + u * 3 + macro * 1.6) * Math.PI * 2);
+      const ripple = Math.sin((v * 45 - u * 7 + macro * 3 + micro * .7) * Math.PI * 2);
+      const seam = THREE.MathUtils.smoothstep(ridge, .85, 1) * broken;
+      const height = .15 + macro * .38 + micro * .24 + ridge * .16
+        + broken * (.06 * strata - .14 * seam) + (1 - broken) * .045 * ripple;
+      const bumpVal = Math.round(height * 255);
+      const roughNorm = .94 - .09 * micro - .06 * broken - .16 * seam;
       const roughVal = Math.max(150, Math.min(250, Math.round(roughNorm * 255)));
 
       const idx = (y * grid + x) * 4;
@@ -126,22 +137,12 @@ export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
   frCtx.putImageData(imgR, 0, 0);
 
   bCtx.imageSmoothingEnabled = true;
-  bCtx.drawImage(fieldCanvasB, 0, 0, size, size);
+  bCtx.drawImage(fieldCanvasB, -border, -border, grid * border, grid * border);
   rCtx.imageSmoothingEnabled = true;
-  rCtx.drawImage(fieldCanvasR, 0, 0, size, size);
+  rCtx.drawImage(fieldCanvasR, -border, -border, grid * border, grid * border);
 
   // Add crisp 1024px wrapped volcanic rock cracks, basalt pebbles, and fine tropical turf grain
   const rng = mulberry32(84217);
-  const drawWrapped = (
-    ctx: CanvasRenderingContext2D,
-    drawFn: (ox: number, oy: number) => void
-  ) => {
-    for (let ox = -size; ox <= size; ox += size) {
-      for (let oy = -size; oy <= size; oy += size) {
-        drawFn(ox, oy);
-      }
-    }
-  };
 
   // Eroded volcanic fissures
   bCtx.lineCap = 'round';
@@ -155,46 +156,42 @@ export function createTerrainPBRMaps(): TerrainPBRDetailMaps {
     const ex = sx + Math.cos(angle) * len;
     const ey = sy + Math.sin(angle) * len;
     const w = 1.2 + rng() * 2.8;
-    const dark = rng() > 0.35;
-
-    bCtx.strokeStyle = dark ? 'rgba(20, 20, 20, 0.28)' : 'rgba(240, 240, 240, 0.22)';
-    bCtx.lineWidth = w;
-    drawWrapped(bCtx, (ox, oy) => {
-      bCtx.beginPath();
-      bCtx.moveTo(sx + ox, sy + oy);
-      bCtx.quadraticCurveTo(midX + ox, midY + oy, ex + ox, ey + oy);
-      bCtx.stroke();
-    });
-
-    if (dark) {
-      rCtx.strokeStyle = 'rgba(248, 248, 248, 0.25)';
+    // Fracture faces share a broken edge with a narrow raised lip.
+    const fracture = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
+      ctx.beginPath();
+      ctx.moveTo(sx + x, sy + y);
+      ctx.lineTo(midX + x, midY + y);
+      ctx.lineTo(ex + x, ey + y);
+      ctx.stroke();
+    };
+    wrapStroke(size, sx, sy, len + 16, (ox, oy) => {
+      bCtx.strokeStyle = 'rgba(240,240,240,.17)';
+      bCtx.lineWidth = w * 1.2;
+      fracture(bCtx, ox + Math.sin(angle) * w, oy - Math.cos(angle) * w);
+      bCtx.strokeStyle = 'rgba(20,20,20,.31)';
+      bCtx.lineWidth = w;
+      fracture(bCtx, ox, oy);
+      rCtx.strokeStyle = 'rgba(116,116,116,.25)';
       rCtx.lineWidth = w * 1.4;
-      drawWrapped(rCtx, (ox, oy) => {
-        rCtx.beginPath();
-        rCtx.moveTo(sx + ox, sy + oy);
-        rCtx.quadraticCurveTo(midX + ox, midY + oy, ex + ox, ey + oy);
-        rCtx.stroke();
-      });
-    }
+      fracture(rCtx, ox, oy);
+    });
   }
 
-  // Fine granular rock & foliage leaf-cluster micro-relief (wrapped)
-  for (let i = 0; i < 3600; i++) {
-    const cx = rng() * size;
-    const cy = rng() * size;
-    const rad = 1.5 + rng() * 6.5;
-    const bright = rng() > 0.48;
-    bCtx.fillStyle = bright ? 'rgba(245,245,245,0.14)' : 'rgba(18,18,18,0.14)';
-    if (cx < rad || cx > size - rad || cy < rad || cy > size - rad) {
-      drawWrapped(bCtx, (ox, oy) => {
+  // Scatter elongated gravel in small deposits instead of uniform dots.
+  for (let i = 0; i < 480; i++) {
+    const x = rng() * size, y = rng() * size, angle = rng() * Math.PI;
+    for (let j = 0; j < 7; j++) {
+      const cx = (size + x + (rng() - .5) * 74) % size;
+      const cy = (size + y + (rng() - .5) * 45) % size;
+      const radius = 1.4 + rng() ** 2 * 7;
+      const heading = angle + rng() - .5;
+      const width = radius * (.32 + .5 * rng());
+      bCtx.fillStyle = rng() > .48 ? 'rgba(245,245,245,.17)' : 'rgba(18,18,18,.15)';
+      wrapStroke(size, cx, cy, radius + 1, (ox, oy) => {
         bCtx.beginPath();
-        bCtx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
+        bCtx.ellipse(cx + ox, cy + oy, radius, width, heading, 0, Math.PI * 2);
         bCtx.fill();
       });
-    } else {
-      bCtx.beginPath();
-      bCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-      bCtx.fill();
     }
   }
 
@@ -231,92 +228,52 @@ export function createCanopyDetailTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, size, size);
 
   const rng = mulberry32(99317);
-  const drawWrapped = (fn: (ox: number, oy: number) => void) => {
-    for (let ox = -size; ox <= size; ox += size) {
-      for (let oy = -size; oy <= size; oy += size) {
-        fn(ox, oy);
-      }
-    }
-  };
+  // Each cluster shares a family of greens and a shaded core. Large
+  // variations survive mipmapping while leaf folds show during low passes.
+  const shade = ['#113832','#143c2a','#143624','#204728'];
+  const foliage = ['#285735','#337239','#477b39','#507f3d','#648f42','#7d9c46'];
+  for (let i = 0; i < 310; i++) {
+    const x = rng() * size, y = rng() * size;
+    const reach = 25 + rng() * 43;
+    const tone = Math.floor(rng() * 4);
+    ctx.fillStyle = shade[tone];
+    ctx.globalAlpha = .56;
+    wrapStroke(size, x, y, reach + 1, (ox, oy) => {
+      ctx.beginPath();
+      ctx.ellipse(x + ox, y + oy, reach * .86, reach * .61, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
-  // Layer 1: Dark mossy shadow pockets
-  for (let i = 0; i < 420; i++) {
-    const x = rng() * size;
-    const y = rng() * size;
-    const r = 18 + rng() * 52;
-    ctx.fillStyle = `rgba(${14 + Math.floor(rng() * 14)}, ${46 + Math.floor(rng() * 22)}, ${18 + Math.floor(rng() * 12)}, 0.42)`;
-    const nearEdge = x < r || x > size - r || y < r || y > size - r;
-    if (nearEdge) {
-      drawWrapped((ox, oy) => {
+    const start = rng() * Math.PI * 2;
+    for (let j = 0; j < 9; j++) {
+      const angle = start + j * 2.4 + (rng() - .5) * .56;
+      const length = reach * (.58 + rng() * .55) * (1 - j * .045);
+      const width = length * (.18 + rng() * .22);
+      const along = Math.cos(angle), down = Math.sin(angle);
+      const dx = length * along, dy = length * down;
+      const sideX = -width * down, sideY = width * along;
+      const level = tone + (j > 5 ? 1 : 0) + (rng() > .6 ? 1 : 0);
+      ctx.globalAlpha = .86;
+      wrapStroke(size, x, y, length + 1, (ox, oy) => {
+        const ax = x + ox, ay = y + oy;
+        ctx.fillStyle = foliage[level];
         ctx.beginPath();
-        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(ax + dx * .55 + sideX, ay + dy * .55 + sideY, ax + dx, ay + dy);
+        ctx.quadraticCurveTo(ax + dx * .37 - sideX, ay + dy * .37 - sideY, ax, ay);
+        ctx.fill();
+        // Highlight the folded half facing the light, with brighter new growth.
+        const face = along - down > 0 ? -1 : 1;
+        ctx.fillStyle = j > 5 ? 'rgba(218,231,129,.26)' : 'rgba(164,202,109,.14)';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(ax + dx * .46 + sideX * face * .84,
+          ay + dy * .46 + sideY * face * .84, ax + dx, ay + dy);
         ctx.fill();
       });
-    } else {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
-
-  // Layer 2: Mid-tone overlapping tropical broadleaves & fern fronds
-  const leafPalette = [
-    [34, 96, 39],
-    [46, 118, 44],
-    [58, 134, 48],
-    [78, 148, 52],
-    [104, 164, 58],
-    [28, 78, 34],
-  ];
-
-  for (let i = 0; i < 2400; i++) {
-    const x = rng() * size;
-    const y = rng() * size;
-    const rx = 6 + rng() * 18;
-    const ry = 3 + rng() * 7;
-    const rot = rng() * Math.PI * 2;
-    const col = leafPalette[Math.floor(rng() * leafPalette.length)];
-    const alpha = 0.55 + rng() * 0.4;
-    ctx.fillStyle = `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${alpha.toFixed(2)})`;
-
-    const pad = Math.max(rx, ry) + 2;
-    const nearEdge = x < pad || x > size - pad || y < pad || y > size - pad;
-    const drawLeaf = (ox: number, oy: number) => {
-      ctx.save();
-      ctx.translate(x + ox, y + oy);
-      ctx.rotate(rot);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Subtle sunlit leaf midrib highlight
-      if (rx > 12) {
-        ctx.strokeStyle = 'rgba(182, 224, 112, 0.24)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-rx * 0.75, 0);
-        ctx.lineTo(rx * 0.75, 0);
-        ctx.stroke();
-      }
-      ctx.restore();
-    };
-
-    if (nearEdge) {
-      drawWrapped(drawLeaf);
-    } else {
-      drawLeaf(0, 0);
-    }
-  }
-
-  // Layer 3: Sun-kissed golden-lime canopy tips
-  for (let i = 0; i < 650; i++) {
-    const x = rng() * size;
-    const y = rng() * size;
-    const r = 3 + rng() * 10;
-    ctx.fillStyle = `rgba(${132 + Math.floor(rng() * 44)}, ${186 + Math.floor(rng() * 34)}, ${68 + Math.floor(rng() * 24)}, 0.34)`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.globalAlpha = 1;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

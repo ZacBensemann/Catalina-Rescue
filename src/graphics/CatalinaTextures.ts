@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AirframeVariant, CockpitRadarBlip, FlightTelemetry } from '../types';
+import type { AirframeVariant, CockpitRadarBlip, FlightTelemetry } from '../types';
 
 export interface CatalinaPBRMaps {
   map: THREE.CanvasTexture;
@@ -94,7 +94,7 @@ export function createCatalinaPBRMaps(variant: AirframeVariant, primary?: number
     for (let c = -1; c <= cols; c++) {
       const px = c * cellW + stagger;
       const py = r * cellH;
-      const delta = (rand() - 0.5) * 23;
+      const delta = (rand() - 0.5) * 15;
       const cr = Math.max(0, Math.min(255, Math.round(palette.base[0] + delta)));
       const cg = Math.max(0, Math.min(255, Math.round(palette.base[1] + delta)));
       const cb = Math.max(0, Math.min(255, Math.round(palette.base[2] + delta * 1.05)));
@@ -169,12 +169,11 @@ export function createCatalinaPBRMaps(variant: AirframeVariant, primary?: number
     aCtx.fillRect(x, y, 2 + rand() * 5, len);
   }
 
-  // 3. Realistic dark carbon exhaust soot stains fanning backward behind twin radials
+  // Keep the lower strip clean. It tiles six times across the wing and
+  // once on the fin, so soot there would repeat well beyond the engines.
   const sootOrigins = [
     { x: size * 0.28, y: size * 0.18, spread: 155, len: 680 },
     { x: size * 0.72, y: size * 0.18, spread: 155, len: 680 },
-    { x: size * 0.28, y: size * 0.68, spread: 120, len: 420 },
-    { x: size * 0.72, y: size * 0.68, spread: 120, len: 420 },
   ];
   for (const s of sootOrigins) {
     aCtx.save();
@@ -278,7 +277,7 @@ export function createCatalinaPBRMaps(variant: AirframeVariant, primary?: number
     }
 
     const stagger = (r % 2) * (cellW * 0.5);
-    for (let c = 0; c <= cols; c++) {
+    for (let c = 0; c < cols; c++) {
       const x = (c * cellW + stagger) % size;
       for (let ry = y + 14; ry < y + cellH - 8; ry += 22) {
         aCtx.fillStyle = 'rgba(225, 238, 248, 0.20)';
@@ -487,7 +486,23 @@ export function createCockpitFramePBRMaps(): CatalinaPBRMaps {
 
   // Structural metal ribs & chipped steel/brass edges
   const step = 128;
+  const dome=bCtx.createRadialGradient(0,0,0,0,0,5);
+  dome.addColorStop(0,'#ececec');
+  dome.addColorStop(.64,'#cfcfcf');
+  dome.addColorStop(.92,'#ababab');
+  dome.addColorStop(1,'#808080');
+  bCtx.fillStyle=dome;
   for (let y = 0; y < size; y += step) {
+    // Contact shade falls off on both sides of the folded seam, including
+    // at the repeat boundary. The narrow worn lip catches light separately.
+    const recess=aCtx.createLinearGradient(0,y,0,y+step);
+    recess.addColorStop(0,'rgba(14,17,12,.45)');
+    recess.addColorStop(.11,'rgba(14,17,12,.10)');
+    recess.addColorStop(.26,'rgba(14,17,12,0)');
+    recess.addColorStop(.88,'rgba(14,17,12,0)');
+    recess.addColorStop(1,'rgba(14,17,12,.25)');
+    aCtx.fillStyle=recess;
+    aCtx.fillRect(0,y,size,step);
     aCtx.strokeStyle = 'rgba(20, 24, 18, 0.65)';
     aCtx.lineWidth = 4;
     aCtx.beginPath();
@@ -517,7 +532,7 @@ export function createCockpitFramePBRMaps(): CatalinaPBRMaps {
     rCtx.lineTo(size, y + 4);
     rCtx.stroke();
 
-    // Prominent raised cockpit dome rivets (like Reference Image 3!)
+    // Round the bump profile without adding another material or texture.
     for (let x = 16; x < size; x += 32) {
       // Dark underside shadow
       aCtx.fillStyle = 'rgba(18, 22, 16, 0.62)';
@@ -537,10 +552,9 @@ export function createCockpitFramePBRMaps(): CatalinaPBRMaps {
       aCtx.arc(x - 1.3, y + 17.5, 1.8, 0, Math.PI * 2);
       aCtx.fill();
 
-      bCtx.fillStyle = '#ececec';
-      bCtx.beginPath();
-      bCtx.arc(x, y + 19, 5.0, 0, Math.PI * 2);
-      bCtx.fill();
+      bCtx.translate(x,y+19);
+      bCtx.fillRect(-5,-5,10,10);
+      bCtx.translate(-x,-y-19);
 
       rCtx.fillStyle = '#444444';
       rCtx.beginPath();
@@ -554,9 +568,10 @@ export function createCockpitFramePBRMaps(): CatalinaPBRMaps {
     const x = rand() * size;
     const y = rand() * size;
     aCtx.fillStyle = rand() > 0.4 ? 'rgba(185, 178, 152, 0.42)' : 'rgba(162, 136, 78, 0.35)';
-    aCtx.fillRect(x, y, 4 + rand() * 14, 2 + rand() * 5);
+    const w=4 + rand()*14, h=2 + rand()*5;
+    aCtx.fillRect(x, y, w, h);
     rCtx.fillStyle = '#323232';
-    rCtx.fillRect(x, y, 6 + rand() * 12, 3 + rand() * 5);
+    rCtx.fillRect(x, y, w, h);
   }
 
   const wrap = (c: HTMLCanvasElement, isColor: boolean): THREE.CanvasTexture => {
@@ -1400,12 +1415,31 @@ export function createWingSkin(base: THREE.CanvasTexture, roundel: THREE.CanvasT
     ctx.drawImage(roundel.image, side * 9.25 - 1.48, -2.86, 2.96, 2.96);
     ctx.save();
     ctx.scale(side, 1);
+    // Match the radial fairing from the leading edge back to its tapered
+    // tail. The roundel and service lettering both sit outside this area.
+    ctx.save();
+    ctx.translate(3.9,-3.15);
+    ctx.scale(1.24,3.76);
+    const contact=ctx.createRadialGradient(0,0,.53,0,0,1);
+    contact.addColorStop(0,'rgba(10,16,19,.62)');
+    contact.addColorStop(.48,'rgba(10,16,19,.36)');
+    contact.addColorStop(1,'rgba(10,16,19,0)');
+    ctx.fillStyle=contact;
+    ctx.fillRect(-1,-1,2,2);
+    ctx.restore();
     ctx.fillStyle = paint;
     ctx.fillRect(12.05, -3.3, 0.52, 4.6);
     ctx.fillRect(11.88, -3.3, 0.055, 4.6);
     ctx.fillStyle = '#253036';
     ctx.fillRect(2.12, -2.9, 0.55, 3.3);
-    ctx.fillRect(0, 0.39, 12.7, 0.045);
+    // Recess the hinge only over the movable flaps and ailerons.
+    const hinge=ctx.createLinearGradient(0,.33,0,.62);
+    hinge.addColorStop(0,'rgba(10,18,22,0)');
+    hinge.addColorStop(.44,'rgba(10,18,22,.82)');
+    hinge.addColorStop(.62,'rgba(10,18,22,.36)');
+    hinge.addColorStop(1,'rgba(10,18,22,0)');
+    ctx.fillStyle=hinge;
+    ctx.fillRect(2.4,.33,9.86,.29);
     ctx.strokeStyle = '#cca95a';
     ctx.lineWidth = 0.027;
     ctx.strokeRect(2.17, -2.85, 0.45, 3.2);

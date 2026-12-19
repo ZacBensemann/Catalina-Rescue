@@ -2,6 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FrameBudget } from '../src/graphics/FrameBudget.ts';
 
+function sampleWindow(budget, fps, ...spikes) {
+  let elapsed = 0, count = 0;
+  while (elapsed < 1.5 || count < 10) {
+    const dt = spikes[count++] ?? 1 / fps;
+    elapsed += dt;
+    budget.sample(dt);
+  }
+}
+
+test('One slow frame spares a fluid scene without granting recovery credit', () => {
+  for (const spike of [.125, .35, .4]) {
+    const budget = new FrameBudget(1);
+    sampleWindow(budget, 59.94, spike);
+    assert.equal(budget.ratio, 1);
+  }
+  const capped = new FrameBudget(1.75, 3840 * 2160);
+  const initial = capped.ratio;
+  for (let i = 0; i < 7; i++) sampleWindow(capped, 60);
+  sampleWindow(capped, 60, .2);
+  assert.equal(capped.ratio, initial);
+  for (let i = 0; i < 7; i++) sampleWindow(capped, 60);
+  assert.equal(capped.ratio, initial);
+  sampleWindow(capped, 60);
+  assert.ok(capped.ratio > initial);
+});
+
+test('Recurring stutter and sustained slow rendering still reduce resolution', () => {
+  const repeated = new FrameBudget(1);
+  sampleWindow(repeated, 60, .2);
+  sampleWindow(repeated, 60, .2);
+  assert.equal(repeated.ratio, .875);
+  for (const timings of [[60,.1,.1], [55], [55,.2], [57,.2]]) {
+    const budget = new FrameBudget(1);
+    sampleWindow(budget, ...timings);
+    assert.equal(budget.ratio, .875);
+  }
+});
+
 test('Returning to auto on 4K reapplies the initial allocation cap', () => {
   const budget = new FrameBudget(1.75, 3840 * 2160);
   const initial = budget.ratio;
