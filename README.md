@@ -10,6 +10,8 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Operation Breakwater
 
+A gunboat destroyed by bombs or gunfire leaves a broken hull, foam and an oil slick. Smoke fades as the wreck settles. Wingmen joining later can still see where the boat went down.
+
 Choose **Free Flight → Naval targets → Operation Breakwater**. Try the B-25 and hold your initial course. At the **DROP NOW** cue, tap Bomb or press Z. The cue predicts where a moving patrol will be when the bomb reaches sea level. Check for land in the flight path.
 
 - Sink any gunboat in the first 45 seconds to earn 250 bonus points and unlock the strike. Sink the remaining boats.

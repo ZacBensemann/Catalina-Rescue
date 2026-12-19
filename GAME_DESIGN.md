@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Leave a listing, smoking hull and slick in the waves after a gunboat sinks.~~ *(Implemented 2026-12-19 by Codex — `bee8329`: shared sinking motion, settling and pooled effects.)*
+
 - [x] ~~Link an offshore radar installation to gunboat defence.~~ *(Implemented 2026-12-19 by Codex — `78fd21c`: rotating antenna, beacon, fort, collapsed mast and smoke. Bombs and gunfire can disable the radar for all pilots.)*
 
 - [x] ~~Branch naval orders into strike or reconnaissance and guide pilots back to the tender.~~ *(Implemented 2026-12-19 by Codex — `899e518`: moving target release cue, gold radar and chart rings, course, range, shared scans and route-specific debrief.)*

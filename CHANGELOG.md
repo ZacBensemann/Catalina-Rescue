@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · Fly v27 · `bee8329` · Operation Breakwater
+
+- [Game Feel](GAME_DESIGN.md#game-feel) covers the shared sinking sequence. Updated `src/entities/{MissionEntities,WreckHull,WreckSlick}.ts`, `src/game/{Formation,WreckMotion}.ts`, `package.json` and `tests/{breakwater.py,wreck-motion.mjs,wreck_preview.py}`.
+- 239 tests passed, production build passed with the existing chunk warning. Local two-pilot radar run reached 850 points. Edge preview verified late join, deduplication and 400 effects capped at 360 slots. Sea and wreck preview used 3 draws and 850 triangles.
+- Radeon D3D11 High adaptive 1080p storm patrol with Mitchell and crew over 30.01 s averaged 59.74 FPS. Median 16.7 ms, p95 16.8 ms, p99 17.2 ms. Crew video averaged 13.16 FPS. Multiple wrecks under sustained fire remain unmeasured.
+- Zero rooms before deployment. One healthy Singapore Machine on v27. Live wingman received stable wreck records before v28 replaced v27 mid-test. The v28 retry passed with two pilots, radar destroyed and 850 shared points.
+
 ### Codex · `78fd21c` · Breakwater radar · Fly v25
 
 - Optional coastal fort takes gunfire and bomb damage. Loss of its radar cuts gunboat range from 550 to 260 m, slows fire and awards 350 points once. See [Game Feel](GAME_DESIGN.md#game-feel).

@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `bee8329` · Rank 7 · Shared gunboat wrecks, surface slicks and pooled impact effects shipped in Fly v27.
+
 - 19 December 2026 · `78fd21c` · Rank 6 connects air attacks, a coastal fort and naval patrols. Destroying the radar halves gunboat range and slows fire. Check concurrent crash effects work before starting rank 7.
 
 - 19 December 2026 · `899e518` · Rank 5 adds Operation Breakwater. The first 45 seconds determine whether the flight receives strike or reconnaissance orders. Rank 6 can build on this patrol with destructible coastal infrastructure.

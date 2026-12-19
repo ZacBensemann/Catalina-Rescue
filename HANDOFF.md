@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v27 (`bee8329`) introduced shared naval wrecks. Fly v28 superseded it during verification. Check for other releases before deploying and rerun `python -u tests/breakwater.py --live --radar` after any restart.
+
 > Continue MAYDAY Pacific in `C:\Projects\Games\Multi-user-game-collab`. Read AGENTS.md, the backlog, changelog, design checklist, CLAUDE.md and ROADMAP.md. Use this checkout because local commits may be ahead of GitHub. Check status, coordinate with the existing recurring developer and sync safely via `git pull --ff-only catalina main`. Preserve concurrent edits and private attachments. Give parallel agents separate files and keep one release owner.
 >
 > Start with the highest incomplete playable outcome. Team combat supports assists, optional kill targets, final standings and rematches. Keep the first flight simple, advanced controls remappable and mobile controls inside the visible viewport. Target sustained 60 FPS on the Ryzen 7 6800H ThinkBook with integrated Radeon graphics and 16 GB RAM. Measure hardware frame times and crew video separately.

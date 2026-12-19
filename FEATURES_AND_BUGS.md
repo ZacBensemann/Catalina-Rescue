@@ -32,6 +32,9 @@
 
 ## Graphics & Rendering Roadmap
 
+- [x] ~~Keep destroyed gunboats visible across formation flights and late joins.~~ *(Completed 2026-12-19 by Codex — `bee8329`)*
+- [ ] Measure sustained frame times with several smoking wrecks and a connected gunner.
+
 - [ ] **WebGPU Renderer Upgrade:** Migrate Three.js renderer to `THREE.WebGPURenderer` (with automatic WebGL2 fallback) + TSL volumetric 3D clouds and GPU compute FFT ocean waves.
 - [ ] **4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.
 - [ ] **Sculpted `.glb` 3D Asset Pipeline:** Add `GLTFLoader` support to swap procedural meshes for sculpted PBR `.glb` models (PBY-5A Catalina, Zero fighter, Seaplane Tender, tropical palms, coastal boulders) while preserving moving props, control surfaces, and hitboxes.
