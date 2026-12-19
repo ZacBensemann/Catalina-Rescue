@@ -21,7 +21,7 @@ type Mode = 'dogfight'|'free';
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
   airframe:import('../types').AirframeVariant='rescue';
-  fighter?:'spitfire'|'corsair';
+  fighter?:import('../types').Fighter;
   boats=0;
   series?:DuelSeries;
   wrecks?:number[][];

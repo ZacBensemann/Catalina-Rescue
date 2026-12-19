@@ -49,6 +49,17 @@ const corsairProbes=[
   new Vector3(0,1.65,5),new Vector3(-2.1,.15,5),new Vector3(2.1,.15,5),
 ];
 
+// Share the Zero's rising spar and swept tips with the airport obstacle sweep.
+export const zeroProbes = [
+  ...Array.from({ length: 25 }, (_, i) => {
+    const x = (i - 12) / 2;
+    const span = Math.abs(x) / 6;
+    return new Vector3(x, -.23 + .47 * span, -.45 + .27 * span);
+  }),
+  ...Array.from({ length: 11 }, (_, i) => new Vector3(0, -.5, -3.9 + i * .92)),
+  new Vector3(0, 1.45, 4.8), new Vector3(-2, .15, 4.5), new Vector3(2, .15, 4.5),
+];
+
 export function tenderHeight(x: number, z: number) {
   if (Math.abs(x) < 1 && Math.abs(z + 16) < 1) return 46.8;
   if (Math.abs(x) < 5.5 && Math.abs(z + 16) < 7) return 25.5;
@@ -92,7 +103,7 @@ export class AirframeContacts {
   }
 
   check(position: Vector3, orientation: Quaternion, world: Surface, time: number, sea: number,
-        traffic: readonly Traffic[],fighter:boolean|'corsair'=false) {
+        traffic: readonly Traffic[],fighter:boolean|'corsair'|'zero'=false) {
     const travel = this.previous.distanceTo(position) + 14*this.orientation.angleTo(orientation);
     // The engine advances traffic after checking contacts. Predict its movement
     // during this same frame, accounting for closing speed in the sample spacing.
@@ -112,11 +123,12 @@ export class AirframeContacts {
     }
     this.nearby.length = count;
     const steps = Math.max(1, Math.ceil((travel + maxTravel) / 0.9));
+    const points = fighter === 'zero' ? zeroProbes : fighter === 'corsair' ? corsairProbes : fighter ? spitfireProbes : probes;
     for (let i = 0; i <= steps; i++) {
       const fraction = i / steps;
       const sampleTime = time - dt * (1 - fraction);
       this.rotation.slerpQuaternions(this.orientation, orientation, fraction);
-      for (const probe of fighter==='corsair'?corsairProbes:fighter?spitfireProbes:probes) {
+      for (const probe of points) {
         const p = this.point.copy(probe).applyQuaternion(this.rotation)
           .addScaledVector(this.previous, 1-fraction).addScaledVector(position, fraction);
         const land = world.getIslandCollisionHeight(p.x, p.z);
@@ -125,7 +137,7 @@ export class AirframeContacts {
         if (Math.abs(x) < 12 && (p.y < tenderHeight(x, z)
           || (Math.abs(x) < 1 && Math.abs(z-38) < 10.5 && Math.abs(p.y-16-(z-38)*0.4) < 1)
           || (Math.abs(p.y-46) < 1 && x*x + (z+16)**2 < 18.1))) return 'Tender collision';
-        if ((probe.y >= 2 || fighter==='corsair') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
+        if ((probe.y >= 2 || fighter==='corsair' || fighter==='zero') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
           return 'Wing or tail submerged';
         }
         for (const { unit, inverse } of this.nearby) {

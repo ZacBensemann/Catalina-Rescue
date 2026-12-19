@@ -6,7 +6,7 @@ import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import { sharedControlRemapper } from './ControlRemapper';
 import {
-  AirframeVariant,
+  fighters as fighterCatalog, isFighter, AirframeVariant,
   ConnectedGamepadInfo,
   CrewRole,
   Difficulty,
@@ -17,6 +17,7 @@ import {
   WeatherPreset,
   computeAircraftStats,
 } from '../types';
+const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value="${id}">${f.label}</option>`).join('');
 
 export class LobbyUI {
   private container: HTMLElement;
@@ -257,7 +258,8 @@ export class LobbyUI {
             </div>
           </div>
           <div id="aircraft-options" hidden>
-            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option><option value="spitfire">Spitfire</option><option value="corsair">F4U Corsair</option></select></label>
+            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
+            <div id="aircraft-brief" aria-live="polite"></div>
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option></select></label>
           </div>
           <div id="escort-options" hidden>
@@ -282,7 +284,7 @@ export class LobbyUI {
             <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
           </div>
           <div id="nz-options" hidden>
-            <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="corsair">F4U Corsair</option><option value="catalina">PBY Catalina</option></select></label>
+            <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option>${fighterOptions}<option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option></select></label>
             <span>Fighter gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
@@ -568,6 +570,12 @@ export class LobbyUI {
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
+    const tip=this.container.querySelector<HTMLElement>('#aircraft-brief')!;
+    const showHandling=()=>{
+      tip.hidden=!isFighter(plane.value);
+      tip.textContent=isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
+    };
+    plane.addEventListener('change',showHandling);
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
     const botEnemies=this.container.querySelector<HTMLSelectElement>('#bot-enemies')!;
     const botAllies=this.container.querySelector<HTMLSelectElement>('#bot-allies')!;
@@ -598,6 +606,7 @@ export class LobbyUI {
       escort.disabled=duel;
       plane.disabled=duel && sortie==='dogfight';
       if(plane.disabled)plane.value='catalina';
+      showHandling();
       briefing.textContent=isArena()?battleBrief():rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
     };
     rules.onchange=applyRules;
@@ -609,6 +618,7 @@ export class LobbyUI {
       maps.hidden=mode==='tasman';
       plane.disabled=mode==='dogfight' && rules.value!=='coop';
       if(plane.disabled)plane.value='catalina';
+      showHandling();
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
       this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
@@ -678,7 +688,7 @@ export class LobbyUI {
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout=wingKit();
-        const model=sortie!=='circuit' && !duel && (plane.value==='spitfire' || plane.value==='corsair')?plane.value:'catalina';
+        const model=sortie!=='circuit' && !duel && isFighter(plane.value)?plane.value:'catalina';
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});

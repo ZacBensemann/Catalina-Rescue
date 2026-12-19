@@ -24,6 +24,17 @@ export interface LoadoutConfig {
 export type Difficulty = 'cadet' | 'veteran' | 'ace';
 export type WeatherPreset = 'golden_clear' | 'tropical_squall' | 'dynamic';
 
+// One entry per mirrored pair, in firing order. Coordinates are local metres.
+export const fighters = {
+  spitfire: { label:'Spitfire', tip:'Balanced handling. Keep the target between your wing guns.', ports:[[2.34,-.04,-2.04]] },
+  corsair: { label:'F4U Corsair', tip:'Fast and heavy. Make a diving pass, then climb away.', ports:[[2.72,-.42,-1.6],[2.97,-.42,-1.6],[3.22,-.42,-1.6]] },
+  zero: { label:'A6M Zero', tip:'Tight turns at low speed. Roll response drops in a fast dive.', ports:[[.19,.75,-3.26],[2.48,-.035,-1.68]] },
+} as const;
+export type Fighter = keyof typeof fighters;
+export function isFighter(model:unknown):model is Fighter {
+  return typeof model==='string' && Object.prototype.hasOwnProperty.call(fighters,model);
+}
+
 export interface MissionConfig {
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
@@ -34,7 +45,7 @@ export interface MissionConfig {
   conditions?: Conditions;
   airSpawn?: 'abel'|'mapua';
   region?: 'tasman'|'pacific';
-  model?: 'cessna'|'spitfire'|'corsair'|'catalina';
+  model?: 'cessna'|Fighter|'catalina';
   start?: 'cold'|'runway'|'air';
   rescueRun?: boolean;
   sortie?: 'dogfight' | 'free' | 'circuit';

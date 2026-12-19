@@ -32,7 +32,7 @@ function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   return { f, run };
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
   test(model + ' cold start, taxi steering and wheel braking', () => {
     const { f, run } = prepare(model, 'cold');
     assert.equal(f.engineRunning, false);
@@ -83,7 +83,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
   });
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'catalina']) {
   test(model + ' has equal pitch and roll authority over runway and open water', () => {
     const inland = prepare(model, 'air', wheelY + 4);
     const coast = prepare(model, 'air', wheelY + 4);
@@ -111,7 +111,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'catalina']) {
   }
 }
 
-for(const fighter of ['spitfire','corsair']){
+for(const fighter of ['spitfire','corsair','zero']){
   test(fighter+' gear stays up through a stall and reverses mid-travel on command', () => {
     for (const hz of [20, 60]) {
       const { f, run } = prepare(fighter, 'air', 1200, hz);
@@ -149,6 +149,33 @@ for(const fighter of ['spitfire','corsair']){
     }
   });
 }
+
+test('Zero rolls faster in a slow turn but stiffens before the Corsair in a dive', () => {
+  function rollRate(model, speed) {
+    const { f, run } = prepare(model, 'air', 800);
+    f.velocity.set(0, 0, -speed);
+    run(.25, { roll: .6 });
+    return -f.angularVelocity.z;
+  }
+  assert.ok(rollRate('zero', 70) > rollRate('corsair', 70));
+  assert.ok(rollRate('zero', 145) < rollRate('corsair', 145));
+});
+
+test('Zero wingtips sweep Pacific terrain and airport obstacles on both sides', () => {
+  const p = new Vector3(0, 10, 0), q = new Quaternion();
+  for (const x of [-6, 6]) {
+    const world = { tenderPosition: new Vector3(200, 0, 0), getWaveHeight: () => 0,
+      getIslandCollisionHeight: (dx) => Math.abs(dx - x) < .1 ? 10.25 : 0 };
+    const terrain = new AirframeContacts();
+    terrain.begin(p, q);
+    assert.equal(terrain.check(p, q, world, 0, 0, [], 'zero'), 'Terrain strike');
+    const airport = new SceneryContacts();
+    airport.add('Light', new Vector3(x, 10.24, -.18), .1, .1, .1);
+    airport.begin(new Vector3(0, 10, 2), q);
+    assert.equal(airport.check(new Vector3(0, 10, -2), q, 'zero'), 'Light');
+    assert.equal(airport.check(new Vector3(0, 10, -2), q, 'spitfire'), '');
+  }
+});
 
 test('Fighter gear commands leave other aircraft alone', () => {
   for (const model of ['cessna', 'catalina']) {

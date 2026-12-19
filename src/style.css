@@ -1105,6 +1105,7 @@ select {
   display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#ffcf85;font-size:13px
 }
 #aircraft-options select {background:#0c2431;color:white;padding:7px;border:1px solid #829aa6;border-radius:5px;margin-left:10px}
+#aircraft-brief {order:1;flex-basis:100%;color:#d0e5ed;font:13px/1.35 system-ui}
 #pacific-plane:disabled {opacity:.72}
 #lobby-root:not(.custom) .lobby-shell, .custom .dispatch {display:none}
 .lobby-shell {margin:auto; background:#071923f5}

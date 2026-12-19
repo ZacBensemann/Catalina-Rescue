@@ -1,5 +1,5 @@
 import {multiplayer as net} from './net/MultiplayerClient';
-import { MissionConfig } from './types';
+import { MissionConfig, isFighter } from './types';
 import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
@@ -162,7 +162,7 @@ export function startGame(crew: CrewLink) {
     const skill=world.extra?.difficulty;
     if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
-    cfg.model=cfg.duel?'catalina':world.extra?.fighter==='corsair'?'corsair'
+    cfg.model=cfg.duel?'catalina':isFighter(world.extra?.fighter)?world.extra.fighter
       :world.extra?.spitfire===true?'spitfire':'catalina';
     if(!cfg.duel && cfg.model==='catalina'){
       cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);

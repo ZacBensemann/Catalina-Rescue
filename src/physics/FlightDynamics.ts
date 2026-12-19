@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
 
-type LandModel = 'cessna' | 'spitfire' | 'corsair' | 'catalina';
+type LandModel = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'catalina';
 // SI game profiles. Engine and handling coefficients are tuned for keyboard flight.
 const landProfiles = {
   cessna: { massKg: 1080, wingArea: 16.2, maxThrust: 3050, maxSpeed: 67, cruiseSpeed: 48, turnRate: 0.98, pitchRate: 0.93 },
   // Heavier naval fighter: higher wing loading and cruise speed, slower turn-in.
   corsair: { massKg: 4850, wingArea: 29.2, maxThrust: 21200, maxSpeed: 176, cruiseSpeed: 110, turnRate: 1.62, pitchRate: 1.34 },
+  // Low wing loading favours slow turns. Aileron forces rise early in dives.
+  zero: { massKg: 2410, wingArea: 22.4, maxThrust: 10700, maxSpeed: 148, cruiseSpeed: 88, turnRate: 2.08, pitchRate: 1.65 },
   spitfire: { massKg: 3000, wingArea: 22.5, maxThrust: 14100, maxSpeed: 156, cruiseSpeed: 96, turnRate: 1.85, pitchRate: 1.48 },
   catalina: { massKg: 11800, wingArea: 130, maxThrust: 34000, maxSpeed: 76, cruiseSpeed: 52, turnRate: 0.76, pitchRate: 0.82 },
 };
@@ -55,7 +57,7 @@ export class FlightDynamics {
   private gearDown = true;
   public gearExtension = 1;
 
-  private get retractable(){return this.landModel==='spitfire' || this.landModel==='corsair';}
+  private get retractable(){return this.landModel==='spitfire' || this.landModel==='corsair' || this.landModel==='zero';}
 
   public get gearState() {
     if (!this.retractable) return undefined;
@@ -519,7 +521,8 @@ export class FlightDynamics {
     const effYaw = clamp(airFactor * (0.95 + 0.05 * highSpeedStiffen) + propWash * 1.18, 0.18, 1.45);
     // Ailerons lose authority during deep stall so rudder becomes key for IL-2 spin recovery
     const stallAileronFade = liftEval.isStalled ? clamp(1 - (liftEval.stallRatio - 1) * 0.55, 0.32, 1) : 1;
-    const effRoll = clamp(airFactor * highSpeedStiffen * stallAileronFade, 0.08, 1.48);
+    const rollAuthority = this.landModel === 'zero' ? 1 - .36 * clamp((airspeed - 95) / 48, 0, 1) : 1;
+    const effRoll = clamp(airFactor * highSpeedStiffen * stallAileronFade * rollAuthority, 0.08, 1.48);
 
     // Primary control angular accelerations (body frame: +X nose up, -Y nose right, -Z bank right)
     const pitchCtrl = this.elevatorDeflection * stats.pitchRate * 3.85 * effPitch * massScale;
@@ -700,10 +703,10 @@ export class FlightDynamics {
       const nose = this.getForwardVector(this.bodyFwd);
       const pitch = Math.asin(clamp(nose.y, -1, 1));
       const bank = Math.atan2(-this.getRightVector(this.bodyRight).y, this.getUpVector(this.bodyUp).y);
-      const rotationSpeed = this.landModel === 'corsair' ? 42 : this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
+      const rotationSpeed = this.landModel === 'corsair' ? 42 : this.landModel === 'zero' ? 34 : this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
       const authority = smoothstep(rotationSpeed * 0.6, rotationSpeed, airspeed);
       const targetPitch = Math.max(0, input.pitch) * authority * 0.175;
-      const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'corsair' ? 0.48 : this.landModel === 'spitfire' ? 0.54 : 0.38;
+      const steer = this.landModel === 'cessna' ? 0.68 : this.landModel === 'corsair' ? 0.48 : this.landModel === 'zero' ? 0.59 : this.landModel === 'spitfire' ? 0.54 : 0.38;
       const turn = -input.yaw * steer * clamp(horizSpeed / 4, 0, 1) / (1 + horizSpeed ** 2 / 260);
       this.angAccelBody.set(
         (targetPitch - pitch) * 25 - this.angularVelocity.x * 9,

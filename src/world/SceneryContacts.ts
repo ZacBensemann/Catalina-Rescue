@@ -1,4 +1,4 @@
-import {gullHeight} from '../physics/AirframeContacts.ts';
+import {gullHeight, zeroProbes} from '../physics/AirframeContacts.ts';
 import { Quaternion, Vector3 } from 'three';
 
 type Obstacle = {
@@ -35,7 +35,7 @@ export class SceneryContacts {
     this.orientation.copy(rotation);
   }
 
-  check(position:Vector3, rotation:Quaternion, model:'cessna'|'spitfire'|'corsair'|'catalina') {
+  check(position:Vector3, rotation:Quaternion, model:'cessna'|'spitfire'|'corsair'|'zero'|'catalina') {
     const cx=bucket(position.x), cz=bucket(position.z);
     const pby=model==='catalina';
     const corsair=model==='corsair';
@@ -46,6 +46,12 @@ export class SceneryContacts {
       if(!items) continue;
       for(const obj of items) {
         if(obj.centre.distanceToSquared(position)>55*55) continue;
+        if(model==='zero'){
+          for(const v of zeroProbes){
+            if(this.hit(obj,position,rotation,v.x,v.y,v.z,v.x === 0 ? .65 : .43))return obj.label;
+          }
+          continue;
+        }
         const n=Math.ceil(span/.95);
         for(let i=-n;i<=n;i++){
           const dx=span*i/n;

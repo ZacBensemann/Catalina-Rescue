@@ -19,6 +19,7 @@ import {
   MissionConfig,
   ObjectiveMarker,
   computeAircraftStats,
+  fighters, isFighter,
 } from '../types';
 import { SoundEngine } from '../audio/SoundEngine';
 import { InputManager } from '../input/InputManager';
@@ -52,8 +53,7 @@ export class GameEngine {
   private bombReady=0;
   private bombHeld=false;
   private wingBombs=new Map<string,number>();
-  private gunSide=1;
-  private corsairPort=0;
+  private gunPort=0;
 
   public dropBomb(){
     if(!this.bombs || !this.canResume() || this.paused || this.simTime<this.bombReady || this.flight.telemetry.isOnWater)return;
@@ -479,7 +479,7 @@ export class GameEngine {
       this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, config.sortie === 'free' || config.duel ? 320 : 155, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
-      if((config.model==='spitfire' || config.model==='corsair') && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
+      if(isFighter(config.model) && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
         this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         this.aircraft.root.visible=false;
@@ -503,7 +503,7 @@ export class GameEngine {
     if(this.formation){
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.airframe=config.loadout.airframe;
-      this.formation.fighter=this.landPlane && (config.model==='corsair'||config.model==='spitfire')?config.model:undefined;
+      this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
     }
     this.formation?.bindCombat(this.entities,this.flight.position,this.flight.velocity,this.flight.quaternion);
@@ -874,7 +874,7 @@ export class GameEngine {
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
-      environmentTime, weather.seaState, this.entities.enemies,this.config.model==='corsair'?'corsair':!!this.landPlane);
+      environmentTime, weather.seaState, this.entities.enemies,this.config.model==='corsair'||this.config.model==='zero'?this.config.model:!!this.landPlane);
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
       if(this.arena){this.arena.crash();return;}
@@ -1085,16 +1085,13 @@ export class GameEngine {
 
       let muzzlePos:THREE.Vector3;
       if(this.landPlane){
-        this.gunSide*=-1;
-        const corsair=this.config.model==='corsair';
-        const port=Math.floor(this.corsairPort/2);
-        muzzlePos=(corsair?new THREE.Vector3((2.72+port*.25)*this.gunSide,-.42,-1.6)
-          :new THREE.Vector3(2.34*this.gunSide,-.04,-2.04)).applyQuaternion(this.flight.quaternion);
-        if(corsair){
-          this.corsairPort=(this.corsairPort+1)%6;
-          // Converge both banks at the HUD's 250 m sight distance.
-          fireDir.multiplyScalar(250).sub(muzzlePos).normalize();
-        }
+        const model=this.config.model;
+        const ports=fighters[isFighter(model)?model:'spitfire'].ports;
+        const [x,y,z]=ports[Math.floor(this.gunPort/2)];
+        muzzlePos=new THREE.Vector3(this.gunPort%2?x:-x,y,z).applyQuaternion(this.flight.quaternion);
+        this.gunPort=(this.gunPort+1)%(2*ports.length);
+        // Multiple gun banks converge on the HUD sight.
+        if(ports.length>1)fireDir.multiplyScalar(250).sub(muzzlePos).normalize();
         muzzlePos.add(this.flight.position);
       }else muzzlePos=remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
       this.entities.spawnPlayerProjectile(
@@ -1336,7 +1333,7 @@ export class GameEngine {
 
   private fieldStatus(){
     const f=this.flight, mins=Math.floor(this.weatherSystem.hour*60);
-    const model=this.config.model==='cessna'?'C172':this.config.model==='spitfire'?'SPITFIRE':this.config.model==='corsair'?'F4U CORSAIR':'PBY';
+    const model=this.config.model==='cessna'?'C172':isFighter(this.config.model)?fighters[this.config.model].label.toUpperCase():'PBY';
     const clock=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
     const [destination,x,z]=landmarks[this.destination];
     const hint=!f.engineRunning?'ENGINE OFF / K TO START':this.parkingBrake?'PARKING BRAKE / P TO RELEASE':

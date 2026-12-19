@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['corsair','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['corsair','zero','arena','maps','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
@@ -35,6 +35,9 @@ try:
     for scenario in scenarios:
         script='battle_smoke' if scenario in ('voting','debrief') else scenario
         flags=['--vote','--mobile-guest','--teams'] if script=='battle_smoke' else []
+        if scenario=='zero':
+            script='corsair'
+            flags=['--aircraft','zero']
         if scenario=='debrief':
             flags.append('--debrief')
         subprocess.run([sys.executable,'-u',str(Path(__file__).with_name(script+'.py')),*flags],env=env,check=True)
