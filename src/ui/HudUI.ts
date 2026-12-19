@@ -290,7 +290,7 @@ export class HudUI {
     const last = this.lastRanks;
     if (this.lastTeams?.red === teams?.red && this.lastTeams?.blue === teams?.blue &&
       last && last.length === ranks.length && ranks.every((r,i) =>
-      r.name === last[i].name && r.mine === last[i].mine && r.team === last[i].team &&
+      r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths)) return;
     this.lastRanks = ranks;
     this.lastTeams = teams;
@@ -314,6 +314,12 @@ export class HudUI {
       if (pilot.mine) row.setAttribute('aria-current','true');
       for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.points]) {
         row.insertCell().textContent = String(value);
+      }
+      if (pilot.skill) {
+        row.dataset.bot = pilot.skill;
+        const badge = document.createElement('small');
+        badge.textContent = pilot.skill;
+        row.cells[1].append(' ', badge);
       }
       if (teams) {
         row.dataset.team = pilot.team;

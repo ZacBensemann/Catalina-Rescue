@@ -69,7 +69,7 @@ export class LobbyUI {
     const arena=teams || (duel && select('fight-rules').value==='arena');
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
-    const reason=arena && !wings?'Battle needs a wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
+    const reason=arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
       : wings && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
@@ -78,8 +78,22 @@ export class LobbyUI {
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [choice.textContent!,label('pacific-map')];
     if(mode==='dogfight'){
-      parts.push(teams?'Team Deathmatch':arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op',select('fighter-count').value+' enemy AI');
-      if(!duel)parts.push(select('escort-count').value+' friendly AI');
+      const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
+      const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
+      parts.push(teams?'Team Deathmatch':arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
+      const seats=MAX_ROOM_PLAYERS-1-wings;
+      if(arena && enemies+allies>seats){
+        // The relay alternates Blue then Red, filling any spare slots from either side.
+        const blue=Math.min(enemies,Math.max(Math.ceil(seats/2),seats-allies));
+        const red=seats-blue;
+        const launch=teams?`${blue} Blue AI + ${red} Red AI`:`${blue} enemy AI`;
+        status.textContent+=` · At launch ${launch} (${seats} of ${enemies+allies} requested)`;
+        parts.push(`At launch ${blue}${enemies?' of '+enemies:''} ${teams?'Blue':'enemy'} AI`+(enemies?' ('+label('enemy-skill')+')':''));
+        if(teams)parts.push(red+(allies?' of '+allies:'')+' Red AI'+(allies?' ('+label('ally-skill')+')':''));
+      }else{
+        parts.push(enemies+(teams?' Blue AI':' enemy AI')+(enemies?' ('+label('enemy-skill')+')':''));
+        if(teams || !duel)parts.push(allies+(teams?' Red AI':' friendly AI')+(allies?' ('+label('ally-skill')+')':''));
+      }
     }
     if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
@@ -172,6 +186,8 @@ export class LobbyUI {
     const previousOptions=Array.from(this.container.querySelectorAll<HTMLSelectElement>('.dispatch select'),
       field=>({id:field.id,value:field.value}));
     const stats = computeAircraftStats(this.config.loadout);
+    const botCounts=Array.from({length:MAX_ROOM_PLAYERS},(_,i)=>`<option value="${i}">${i||'None'}</option>`).join('');
+    const skillOptions='<option value="cadet">Cadet</option><option value="veteran" selected>Veteran</option><option value="ace">Ace</option>';
 
     const buildSeatSelect = (role: CrewRole): string => {
       const seat = this.config.seats[role];
@@ -227,9 +243,13 @@ export class LobbyUI {
             <label>Enemy fighters
               <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
             </label>
+            <label hidden><span>Enemy bots</span><select id="bot-enemies">${botCounts}</select></label>
+            <label><span>Enemy skill</span><select id="enemy-skill">${skillOptions}</select></label>
             <label>Friendly AI wingmen
               <select id="escort-count"><option value="0">Solo</option><option value="1" selected>1 wingman</option><option value="2">2 wingmen</option><option value="3">3 wingmen</option></select>
             </label>
+            <label hidden>Red allies<select id="bot-allies">${botCounts}</select></label>
+            <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
           </div>
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option><option value="spitfire">Spitfire</option><option value="catalina">PBY Catalina</option></select></label>
@@ -518,13 +538,28 @@ export class LobbyUI {
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
-    const arenaBrief=`Open battle for 2–${MAX_ROOM_PLAYERS} pilots. Crew share the room limit. Join as Wingman to fly a Catalina. Respawn five seconds after each loss. The host can launch a new flight to end the battle.`;
+    const botEnemies=this.container.querySelector<HTMLSelectElement>('#bot-enemies')!;
+    const botAllies=this.container.querySelector<HTMLSelectElement>('#bot-allies')!;
+    const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
+    const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
-    const battleBrief=()=>rules.value==='teams'?'Red vs Blue · Join as Wingman. New pilots join the smaller team. Each kill scores one point. Friendly fire is off. Respawn in five seconds. Play until the host starts another flight.':arenaBrief;
+    const battleBrief=()=> (rules.value==='teams'
+      ? 'Host flies Red. Wingmen join the side with fewer human pilots. Bots don’t affect team assignment. Friendly fire is off. '
+      : 'Every pilot fights for themselves. Join as Wingman. ')+
+      `Host a room and add an enemy bot to fly solo. Human pilots replace bots at the ${MAX_ROOM_PLAYERS}-pilot limit. Respawn in five seconds.`;
     const seriesBrief='First pilot to win three rounds takes the match. Both aircraft return after five seconds. Draws score nothing. Crew stay in their seats.';
     const applyRules=()=>{
       const duel=rules.value!=='coop';
+      const teams=rules.value==='teams';
       fighters.disabled=isArena();
+      fighters.parentElement!.hidden=isArena();
+      escort.parentElement!.hidden=duel;
+      botEnemies.parentElement!.hidden=!isArena();
+      botAllies.parentElement!.hidden=!teams;
+      allySkill.parentElement!.hidden=duel && !teams;
+      botEnemies.parentElement!.querySelector('span')!.textContent=teams?'Blue enemies':'Enemy bots';
+      enemySkill.parentElement!.querySelector('span')!.textContent=teams?'Blue skill':'Enemy skill';
+      allySkill.parentElement!.querySelector('span')!.textContent=teams?'Red skill':'Ally skill';
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
@@ -594,20 +629,24 @@ export class LobbyUI {
         if (sortie === 'circuit') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         if(sortie==='dogfight' && isArena()){
-          if(!net.isHost || !net.players.some(p=>p.seat==='wingman') || net.players.some(p=>!p.ready||p.seat==='none')){
+          const teams=rules.value==='teams';
+          const enemies=Number(botEnemies.value);
+          if(!net.isHost || (!enemies && !net.players.some(p=>p.seat==='wingman')) || net.players.some(p=>!p.ready||p.seat==='none')){
             document.getElementById('crew-link-open')?.click();
             const status=document.getElementById('link-status');
-            if(status)status.textContent='Battle needs a host, at least one Wingman and everyone ready.';
+            if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          net.sendGameEvent('arenaOpen',{map:this.map,teams:rules.value==='teams'});
+          net.sendGameEvent('arenaOpen',{map:this.map,teams,enemies,allies:teams?Number(botAllies.value):0,
+            enemySkill:enemySkill.value,allySkill:allySkill.value});
           return;
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout={airframe:'rescue',turret:'fifty_cal',engines:'standard',opsGear:'fast_winch'};
         const model=sortie!=='circuit' && !duel && plane.value==='spitfire'?'spitfire':'catalina';
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
-          enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
+          enemyGunboats:sortie==='free'?Number(naval.value):0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
+          allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;
       }
       this.onLaunch({...cfg, rescueRun:true, rescueCount:1, mineCount:0, enemyFighters:0, enemyGunboats:0,

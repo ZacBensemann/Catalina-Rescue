@@ -496,7 +496,8 @@ export class GameEngine {
     this.arena=config.arena?new Arena(this.scene,config.arena):undefined;
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
     this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
-      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,(x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap)
+      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
+          (x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap,config.allySkill,config.difficulty)
       : undefined;
     if(this.formation){
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();

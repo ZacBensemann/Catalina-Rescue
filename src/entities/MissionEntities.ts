@@ -1,6 +1,6 @@
 import {crossedHull} from '../game/Duel';
 import type {Escorts} from '../game/Escorts';
-import type { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
+import { fighterAim, type EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
 import { Difficulty, ObjectiveType, WeatherState } from '../types';
 import { PacificWorld } from '../world/PacificWorld';
@@ -1106,7 +1106,7 @@ export class MissionEntities {
       onEnemyKilled(lost);
     }
     for (const enemy of this.enemies) {
-      const escort=enemy.kind==='fighter'&&!shared ? escorts?.opponent(Number(enemy.id.split('-')[1])-1,enemy.position) : undefined;
+      const escort=enemy.kind==='fighter'&&!shared ? escorts?.opponent(Number(enemy.id.split('-')[1])-1,enemy.position,playerPos) : undefined;
       const targetPos=escort?.position??playerPos;
       const targetVel=escort?.velocity??playerVel;
       const toPlayer = targetPos.clone().sub(enemy.position);
@@ -1185,12 +1185,8 @@ export class MissionEntities {
           const forward = enemy.velocity.clone().normalize();
           const dirToPlayer = toPlayer.clone().normalize();
           if (forward.dot(dirToPlayer) > 0.72) {
-            const leadPos = targetPos.clone().addScaledVector(targetVel, (dist / 185) * 0.55);
-            const aimDir = leadPos.sub(enemy.position).normalize();
-            aimDir.x += (Math.random() - 0.5) * 0.06;
-            aimDir.y += (Math.random() - 0.5) * 0.06;
-            aimDir.z += (Math.random() - 0.5) * 0.06;
             const nosePos = enemy.position.clone().addScaledVector(forward, 5.2);
+            const aimDir = fighterAim(nosePos,targetPos,targetVel,185,difficulty);
             this.spawnEnemyProjectile(nosePos, aimDir, 185, enemyDmg);
             enemy.fireCooldown = 0.85 * fireRateMult;
           }

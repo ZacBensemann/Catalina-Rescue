@@ -1,6 +1,32 @@
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
 import {randomUUID} from 'node:crypto';
+import {flyBot} from './bots.mjs';
+const capacity=16;
+const botCount=n=>Number.isInteger(n)?Math.max(0,Math.min(capacity-1,n)):0;
+const skillOf=value=>['cadet','veteran','ace'].includes(value)?value:'veteran';
+// Quantize only the wire copy. Aiming and collision checks use the full pose.
+function packPose(value,index){
+  const scale=index>=3 && index<=6 ? 100000 : 100;
+  return Math.round(value*scale)/scale;
+}
+
+function botRoster(data,teams){
+  const bots=[];
+  // Interleave the two flights so a full room still gets opponents first.
+  function add(team,skill){
+    const number=bots.length+1;
+    bots.push({id:'bot-'+number,bot:true,name:'AI '+String(number).padStart(2,'0'),
+      skill:skillOf(skill),team,map:data.map,kills:0,deaths:0,next:0,hp:0,life:0,at:0,pose:null});
+  }
+  const enemies=botCount(data.enemies),allies=teams?botCount(data.allies):0;
+  for(let i=0;i<Math.max(enemies,allies) && bots.length<capacity-1;i++){
+    if(i<enemies)add(teams?'blue':undefined,data.enemySkill);
+    if(i<allies && bots.length<capacity-1)add('red',data.allySkill);
+  }
+  return bots;
+}
+
 const pilot=(room,p)=>p.id===room.hostId || (p.seat==='wingman' && p.ready);
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e5);
 function multicast(room,kind,data,except){
@@ -18,11 +44,12 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       room.arena=null;
     }else if(['lagoon','coral','reach','spires'].includes(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none')) &&
-      [...room.players.values()].some(p=>p.seat==='wingman')){
+      (botCount(data.enemies)>0 || [...room.players.values()].some(p=>p.seat==='wingman'))){
       const teams=data.teams===true?{red:0,blue:0}:undefined;
-      room.arena={id:randomUUID(),map:data.map,teams,rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
+      room.arena={id:randomUUID(),map:data.map,teams,bots:botRoster(data,teams),
+        rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
       tickArena(room,now);
-    }else client.sendJson({t:'error',code:'NOT_READY',message:'Arena requires a ready wingman.'});
+    }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
     return true;
   }
   const a=room.arena,r=a?.rows.get(client.id);
@@ -31,14 +58,26 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     r.pose=data.pose;r.at=now;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
-  if(kind==='arenaShot' && r.pose && now-r.at<600 && now>=r.next && finite(data.shot,6)){
-    const [x,y,z,u,v,w]=data.shot;
-    if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return true;
-    r.next=now+65;
-    a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now});
-    multicast(room,'arenaTracer',{id:a.id,shot:data.shot},r.id);
-  }
+  if(kind==='arenaShot')shoot(room,r,data.shot,now);
   return true;
+}
+
+function shoot(room,r,shot,now){
+  if(!r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
+  const [x,y,z,u,v,w]=shot;
+  if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return;
+  r.next=now+65;
+  const a=room.arena;
+  a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now});
+  multicast(room,'arenaTracer',{id:a.id,shot},r.id);
+}
+
+function freeSlot(rows){
+  let mask=0;
+  for(const r of rows.values())mask|=1<<r.slot;
+  let slot=0;
+  while(mask & (1<<slot))slot++;
+  return slot;
 }
 
 function down(a,r,killer,now){
@@ -54,7 +93,20 @@ function down(a,r,killer,now){
 export function tickArena(room,now=Date.now()){
   const a=room.arena;
   if(!a)return;
+  let activeBots=a.bots.length;
+  if(activeBots){
+    let seats=capacity;
+    for(const p of room.players.values())if(pilot(room,p))seats--;
+    activeBots=Math.min(activeBots,seats);
+    // Vacate slots before assigning new pilots. Keep each bot's score in its
+    // roster entry and start a fresh aircraft when its slot becomes available.
+    for(let i=activeBots;i<a.bots.length;i++){
+      const bot=a.bots[i];
+      if(a.rows.delete(bot.id))bot.hp=0;
+    }
+  }
   for(const [id,row] of a.rows){
+    if(row.bot)continue;
     const p=room.players.get(id);
     if(p && pilot(room,p) && (p.scoreId??id)===row.scoreId)continue;
     // Release the slot but don't let a seat change repair the hull, renew
@@ -68,8 +120,7 @@ export function tickArena(room,now=Date.now()){
     if(!pilot(room,p))continue;
     let r=a.rows.get(p.id);
     if(!r){
-      let slot=0;
-      while([...a.rows.values()].some(other=>other.slot===slot))slot++;
+      const slot=freeSlot(a.rows);
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
       a.returns.delete(scoreId);
@@ -78,18 +129,38 @@ export function tickArena(room,now=Date.now()){
       a.rows.set(p.id,r);
     }
     r.name=p.name;
-    if(!r.hp && !(r.back>now)){
-      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;
-    }
   }
   if(a.teams){
+    // Joining order can predate a host transfer. Seed only the first tick
+    // so a Blue pilot promoted during battle keeps their original team.
+    if(a.serial===0)a.rows.get(room.hostId).team='red';
     // Count returning pilots first, even if they joined after new arrivals.
     let balance=0;
-    for(const r of a.rows.values())balance+=r.team==='red'?1:r.team==='blue'?-1:0;
+    for(const r of a.rows.values())if(!r.bot)balance+=r.team==='red'?1:r.team==='blue'?-1:0;
     for(const r of a.rows.values())if(!r.team){
       r.team=balance<=0?'red':'blue';
       balance+=r.team==='red'?1:-1;
     }
+  }
+  for(let i=0;i<activeBots;i++){
+    const bot=a.bots[i];
+    if(a.rows.has(bot.id))continue;
+    bot.slot=freeSlot(a.rows);
+    a.rows.set(bot.id,bot);
+  }
+  for(const r of a.rows.values()){
+    if(!r.hp && !(r.back>now)){
+      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;
+    }
+  }
+  const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
+  a.time=now;
+  for(let i=0;i<activeBots;i++){
+    const bot=a.bots[i];
+    if(!bot.hp)continue;
+    const shot=flyBot(bot,a.rows,dt,now);
+    bot.at=now;
+    if(shot)shoot(room,bot,shot,now);
   }
   a.bullets=a.bullets.filter(b=>{
     const shooter=a.rows.get(b.owner);
@@ -111,7 +182,8 @@ export function tickArena(room,now=Date.now()){
   });
   const rows=Array.from(a.rows.values(),r=>({
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,deaths:r.deaths,
-    pose:now-r.at<1000?r.pose:null,seconds:Math.max(0,Math.ceil((r.back-now)/1000))
+    bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,
+    pose:now-r.at<1000 && r.pose?r.pose.map(packPose):null,seconds:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,rows,feed:now<a.until?a.feed:''});
 }

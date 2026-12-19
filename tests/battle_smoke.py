@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
 parser.add_argument('--teams', action='store_true')
+parser.add_argument('--bots', action='store_true')
 args = parser.parse_args()
 url = 'https://mayday-pacific.fly.dev' if args.live else 'http://127.0.0.1:4198'
 expect.set_options(timeout=30000)
@@ -35,18 +36,30 @@ with sync_playwright() as driver:
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
         host.select_option('#fight-rules','teams' if args.teams else 'arena')
+        if args.bots:
+            host.select_option('#bot-enemies','2')
+            host.select_option('#enemy-skill','cadet')
+            if args.teams:
+                host.select_option('#bot-allies','1')
+                host.select_option('#ally-skill','ace')
+            expect(guest.locator('#link-plan')).to_contain_text('Cadet')
         host.select_option('#pacific-map','coral')
         host.click('#btn-run')
+        count = 2 + (3 if args.teams else 2) * int(args.bots)
         for page in (host,guest):
-            expect(page.locator('#hud-mission-pill')).to_contain_text('2 PILOTS')
+            expect(page.locator('#hud-mission-pill')).to_contain_text(f'{count} PILOTS')
             expect(page.locator('.flight-map-bar span').first).to_have_text('CORAL')
-            expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
+            expect(page.locator('#arena-scores tbody tr')).to_have_count(count)
+            if args.bots:
+                expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(2)
             expect(page.locator('#voice-hold')).to_be_visible()
             if args.teams:
-                expect(page.locator('#arena-team-score')).to_contain_text('RED 0')
+                expect(page.locator('#arena-team-score')).to_contain_text('RED ')
+                if args.bots:
+                    expect(page.locator('#arena-scores tr[data-team=red][data-bot=ace]')).to_have_count(1)
                 for side in ['red','blue']:
-                    expect(page.locator('#arena-scores tbody tr[data-team='+side+']')).to_have_count(1)
+                    expect(page.locator('#arena-scores tbody tr[data-team='+side+']:not([data-bot])')).to_have_count(1)
         assert not errors, errors
-        print('Code entry, readiness, voice, Coral map and two pilot standings passed', url)
+        print('Code entry, readiness, voice, Coral map and standings passed', url, count, 'pilots')
     finally:
         browser.close()

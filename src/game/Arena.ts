@@ -4,9 +4,10 @@ import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {arenaPosition} from './JoinPosition';
+import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number,team?:Team};
+type Row={id:string,slot:number,life:number,hp:number,kills:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>};
 
 export class Arena {
@@ -21,9 +22,9 @@ export class Arena {
   get own(){return this.state.rows.find(r=>r.id===net.playerId);}
   get hud(){
     const own=this.own;
-    const ranks=this.state.rows.map(({id,slot,kills,deaths,team})=>({
-      slot,kills,deaths,team,points:kills*1000,mine:id===net.playerId,
-      name:net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
+    const ranks=this.state.rows.map(({id,slot,kills,deaths,team,bot,name,skill})=>({
+      slot,kills,deaths,team,skill:bot?skill:undefined,points:kills*1000,mine:id===net.playerId,
+      name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     return {kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};

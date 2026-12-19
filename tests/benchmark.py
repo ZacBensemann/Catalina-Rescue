@@ -53,6 +53,11 @@ try:
         })""")
         assert interval>0, 'No idle browser cadence'
         frames=[]
+        if args.mode=='teams' and not args.crew:
+            page.click('#crew-link-open')
+            page.click('#link-host')
+            page.wait_for_selector('#link-room-code')
+            page.click('#link-back')
         if args.crew:
             page.click('#crew-link-open')
             page.click('#link-host')
@@ -69,18 +74,28 @@ try:
             page.wait_for_function("!document.querySelector('#link-names').textContent.includes('Waiting')")
             page.bring_to_front()
             page.click('#link-back')
-        page.click('[data-sortie='+args.mode+']')
+        page.click('[data-sortie='+('dogfight' if args.mode=='teams' else args.mode)+']')
+        if args.mode=='teams':
+            page.select_option('#fight-rules','teams')
+            page.select_option('#bot-allies','7')
+            page.select_option('#bot-enemies','8')
         if args.mode=='dogfight':
             page.select_option('#fighter-count','6')
             page.select_option('#escort-count','3')
-        print('Launch:',page.evaluate("""()=>({
+        print('Launch:',page.evaluate("""()=>{
+          const teams=document.querySelector('#fight-rules').value==='teams';
+          const count=field=>document.querySelector('#escort-options').hidden ? 0 : +document.querySelector(field).value;
+          return {
             aircraft:document.querySelector('#nz-options').hidden ?
                 document.querySelector('#pacific-plane').value : document.querySelector('#nz-plane').value,
-            fighters:document.querySelector('#escort-options').hidden ? 0 : +document.querySelector('#fighter-count').value,
-            escorts:document.querySelector('#escort-options').hidden ? 0 : +document.querySelector('#escort-count').value,
+            fighters:count(teams?'#bot-enemies':'#fighter-count'),
+            escorts:count(teams?'#bot-allies':'#escort-count'),
             viewport:[innerWidth,innerHeight], dpr:devicePixelRatio
-        })"""))
+          };
+        }"""))
         page.click('#btn-run')
+        if args.mode=='teams':
+            page.wait_for_function("document.querySelectorAll('#arena-scores tbody tr[data-bot]').length===15")
         page.wait_for_selector('#hud-fps')
         print(vars(args))
         page.wait_for_timeout(args.warmup*1000)

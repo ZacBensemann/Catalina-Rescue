@@ -1,6 +1,16 @@
 import {escortsId} from './FlightScores.ts';
+import {crossedHull} from './Duel.ts';
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import type { EnemyUnit, MissionEntities } from '../entities/MissionEntities';
+import type {Difficulty} from '../types';
+
+// Skill only affects combat. Formation keeping, terrain clearance, damage
+// per shot and the decision to disengage when hurt are shared by all crews.
+const skills = {
+  cadet:   {turn: .91, pursuit: .42, range: 190, lead: .66, interval: .96},
+  veteran: {turn: 1.08, pursuit: .7, range: 245, lead: .9, interval: .7},
+  ace:     {turn: 1.25, pursuit: .93, range: 285, lead: 1, interval: .55},
+} satisfies Record<Difficulty, object>;
 
 type Ally = {position:Vector3,velocity:Vector3,integrity:number,pilotId?:string};
 
@@ -24,8 +34,12 @@ export class Escorts {
   private readonly claimed = new Set<EnemyUnit>();
 
   private readonly terrain: (x:number,z:number)=>number;
+  private readonly skill: typeof skills[Difficulty];
 
-  constructor(count: number, lead: Vector3, terrain: (x:number,z:number)=>number = () => 0) {
+  private readonly duel:boolean;
+  constructor(count: number, lead: Vector3, terrain: (x:number,z:number)=>number = () => 0, difficulty: Difficulty = 'veteran', duel=false) {
+    this.duel=duel;
+    this.skill = skills[difficulty] ?? skills.veteran;
     this.terrain = terrain;
     this.lastLead = lead.clone();
     this.ships = Array.from({length: count}, (_, i) => {
@@ -41,10 +55,11 @@ export class Escorts {
     this.targets.push(...this.ships);
   }
 
-  // One bandit in each pair can break off to engage a nearby escort.
-  opponent(index:number,position:Vector3){
-    if(index%2===0 || !this.targets.length)return;
-    let nearest=500**2;
+  // In co-op one bandit per pair may pursue escorts. In duels every
+  // fighter compares both pilots, falling back to the lead when closer.
+  opponent(index:number,position:Vector3,lead:Vector3=this.lastLead){
+    if((!this.duel && index%2===0) || !this.targets.length)return;
+    let nearest=this.duel?position.distanceToSquared(lead):500**2;
     let selected:Ally|undefined;
     for(const ship of this.targets){
       const distance=position.distanceToSquared(ship.position);
@@ -63,6 +78,11 @@ export class Escorts {
     let struck:Ally|undefined;
     for(const ship of this.targets){
       if(ship.integrity<=0)continue;
+      if(this.duel){
+        // Both duel pilots use the same moving-target sweep and hull radius.
+        if(crossedHull(end,velocity,dt,ship.position,ship.velocity,10.5))struck=ship;
+        continue;
+      }
       const relative=this.aim.subVectors(ship.position,end);
       const t=length2 ? MathUtils.clamp(relative.dot(velocity)/length2,-dt,0) : 0;
       if(t<closest && relative.addScaledVector(velocity,-t).lengthSq()<8**2){
@@ -109,7 +129,7 @@ export class Escorts {
       }
       if (target) {
         this.claimed.add(target);
-        goal.copy(target.position).addScaledVector(target.velocity, 0.7);
+        goal.copy(target.position).addScaledVector(target.velocity, this.skill.pursuit);
         goal.y = Math.max(goal.y, 39);
       } else {
         goal.copy(lead).addScaledVector(heading, -ship.trail).addScaledVector(velocity, 1.25);
@@ -130,7 +150,8 @@ export class Escorts {
       const error = desiredYaw - ship.yaw;
       const turn = Math.atan2(Math.sin(error), Math.cos(error));
       const pitch = Math.atan2(goal.y, Math.max(10, Math.hypot(goal.x,goal.z)));
-      ship.yaw += MathUtils.clamp(turn,-dt*1.08,dt*1.08);
+      const turnLimit=dt*(target ? this.skill.turn : 1.08);
+      ship.yaw += MathUtils.clamp(turn,-turnLimit,turnLimit);
       ship.pitch = MathUtils.damp(ship.pitch, MathUtils.clamp(pitch,-0.6,0.75), 3,dt);
       ship.bank = MathUtils.damp(ship.bank, MathUtils.clamp(turn*1.65,-1.04,1.04), 4,dt);
       ship.quaternion.setFromEuler(this.attitude.set(ship.pitch,ship.yaw,ship.bank));
@@ -143,11 +164,11 @@ export class Escorts {
       ship.cooldown -= dt;
       if (target && ship.cooldown <= 0) {
         const distance = p.distanceTo(target.position);
-        if (distance > 245) continue;
-        aim.subVectors(target.position,p).addScaledVector(target.velocity,distance/270).normalize();
+        if (distance > this.skill.range) continue;
+        aim.subVectors(target.position,p).addScaledVector(target.velocity,distance/270*this.skill.lead).normalize();
         if (nose.dot(aim) > 0.84) {
           entities.spawnPlayerProjectile(goal.copy(p).addScaledVector(nose,5),aim,270,6,0,false,false,escortsId);
-          ship.cooldown = 0.7;
+          ship.cooldown = this.skill.interval;
         }
       }
     }

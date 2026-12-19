@@ -13,6 +13,7 @@ import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import type {MissionSnapshot, WorldSnapshot} from '../net/MultiplayerProtocol';
 import {Escorts} from './Escorts';
+import type {Difficulty} from '../types';
 
 const idle = {yaw:0,pitch:0,firing:false};
 type Mode = 'dogfight'|'free';
@@ -126,7 +127,7 @@ export class Formation {
   }
 
   readonly allies: {x:number,z:number,integrity:number}[] = [];
-  constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false,private readonly map:import('../world/PacificMaps').PacificMap='lagoon') {
+  constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false,private readonly map:import('../world/PacificMaps').PacificMap='lagoon',allySkill?:Difficulty,private readonly difficulty:Difficulty='veteran') {
     this.scene=scene;
     this.mode=mode;
     if(!duel && mode==='dogfight' && net.inRoom){
@@ -137,7 +138,7 @@ export class Formation {
       this.duel=new Duel();
       this.duelist=net.isHost?net.players.find(p=>p.seat==='wingman')?.id:net.playerId??undefined;
     }
-    this.escorts=new Escorts(net.mySeat!=='wingman' && mode==='dogfight'?count:0,position,height);
+    this.escorts=new Escorts(net.mySeat!=='wingman' && mode==='dogfight'?count:0,position,height,allySkill,duel);
     this.escorts.onWingHit=(id,damage)=>{
       if(this.duel){this.duel.queueShot('rival',damage);return;}
       if(net.isHost)net.sendGameEvent('wingDamage',{flightId:this.flightId,damage},id);
@@ -300,7 +301,7 @@ export class Formation {
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:idle,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
-      extra:{sortie:this.mode,map:this.map,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
+      extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.spitfire,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }
 }

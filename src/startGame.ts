@@ -158,6 +158,8 @@ export function startGame(crew: CrewLink) {
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
     cfg.series=cfg.duel && Array.isArray(world.extra?.series);
+    const skill=world.extra?.difficulty;
+    if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
     cfg.model=!cfg.duel && world.extra?.spitfire===true?'spitfire':'catalina';
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;

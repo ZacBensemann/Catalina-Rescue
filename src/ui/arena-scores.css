@@ -79,6 +79,11 @@ html[data-map-side=right] #arena-panel {
   box-shadow: inset 3px 0 #83efc9;
 }
 #arena-scores tr[aria-current=true] td:nth-child(2)::before { content: 'You · ' }
+#arena-scores [data-bot] small {
+  color: #bcdbe8;
+  text-transform: capitalize;
+  font-weight: 500;
+}
 @media (max-width:899px), (max-height:599px) {
   #arena-panel { font-size: 11px; top: 56px; right: max(10px, env(safe-area-inset-right)) }
   #arena-toggle { min-height: 38px }

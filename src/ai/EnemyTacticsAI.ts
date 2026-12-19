@@ -256,6 +256,12 @@ export function computeLeadDirection(
   return dir;
 }
 
+// Use the same aim profile for individual fighter rounds as for burst fire.
+export function fighterAim(origin:THREE.Vector3, target:THREE.Vector3, velocity:THREE.Vector3, speed:number, difficulty:Difficulty){
+  const profile=DIFFICULTY_PROFILES[difficulty];
+  return computeLeadDirection(origin,target,velocity,speed,profile.leadAccuracy,profile.spreadRad);
+}
+
 /**
  * Steps a fatally damaged WWII fighter in a dramatic flaming death spiral toward the ocean.
  * Returns updated kinematics plus fire/smoke trail emission flags and water impact detection.
@@ -659,7 +665,7 @@ export class EnemyTacticsAI {
       const passOffset = distToPlayer < 175 ? 24 * slashSide : 10 * slashSide;
       targetPoint
         .copy(playerPos)
-        .addScaledVector(playerVel, leadTime * 0.75)
+        .addScaledVector(playerVel, leadTime * profile.leadAccuracy)
         .addScaledVector(playerRight, passOffset);
       targetPoint.y = Math.max(30, playerPos.y + (brain.maneuver === 'boom_dive' ? 8 : 2));
       desiredSpeed = brain.maneuver === 'boom_dive' ? 76 : 64;

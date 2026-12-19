@@ -30,6 +30,7 @@ export interface MissionConfig {
   duel?:boolean;
   series?:boolean;
   escorts?: number;
+  allySkill?: Difficulty;
   conditions?: Conditions;
   airSpawn?: 'abel'|'mapua';
   region?: 'tasman'|'pacific';
