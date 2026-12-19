@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Give the A6M Zero responsive low-speed roll, heavier controls in dives and an identifiable silhouette.~~ *(Implemented 2026-12-19 by Codex — `59633e3`: tapered wings, radial cowl, framed canopy, four firing ports and inward folding wheels.)*
+
 - [x] ~~Give the Corsair a recognisable inverted gull wing, radial nose, cockpit and six wing gun ports.~~ *(Implemented 2026-12-19 by Codex — `817e81b`: heavier handling, manual folding gear, swept contacts and shared fire cadence.)*
 
 - [x] ~~Give pilots a choice of team or room radio during Team Deathmatch.~~ *(Implemented 2026-12-19 by Codex — `2e2b027`: independent outgoing audio tracks, teammate counts and silent fallback when team information expires.)*

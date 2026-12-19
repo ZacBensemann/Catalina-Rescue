@@ -16,6 +16,14 @@
 
 ## 2026-12-19
 
+### Codex · `59633e3` · A6M Zero · Fly v21
+
+- Added the Zero in Pacific Free Flight, Co-op and Tasman with low-speed agility, heavier controls in dives, four gun ports and retractable gear. Centralized fighter choices, firing positions and lobby handling tips. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Files in src include entities/LandPlane.ts, game/{Formation,GameEngine}.ts, input/ControlBindings.ts, physics/{AirframeContacts,FlightDynamics}.ts, startGame.ts, style.css, types.ts, ui/LobbyUI.ts and world/SceneryContacts.ts. Tests in tests/{benchmark,corsair,hosted}.py and tests/land.mjs.
+- npm test passed 198 tests. npm run build passed with a large chunk warning. Local Edge zero, corsair and pilotfire checks passed. Reviewed cockpit, chase, gear and runway captures, joined canopy rails to the frame and repeated the Zero checks. Shot spacing checks account for crosswind drift.
+- Edge ANGLE Radeon D3D11, High storm dogfight with six enemies and three escorts, 30.01 s at 1080p. 1,798 frames averaged 59.91 FPS, median 16.7 ms, p95 16.9 ms and p99 17.1 ms. Adaptive resolution rendered 594 frames at 1680×945 and 1,204 at 1920×1080.
+- Zero active rooms before rollout. Fly v21 image deployment-01MA6KWSTMPNDH1HGBHGQVWN5D on one Singapore Machine 7845740ad01628. Two live pilots verified launch, four firing positions, cockpit, gear and wingman bomb. Healthy with no clients or rooms after exit. Trial uptime restriction remains.
+
 ### Codex · `817e81b` · F4U Corsair · Fly v20
 
 - Added the Corsair for Pacific Free Flight, Co-op and Motueka departures. Shared flights replicate the fighter type and gun ports. Adjusted instrument clearance and voice button placement. See [Game Feel](GAME_DESIGN.md#game-feel).

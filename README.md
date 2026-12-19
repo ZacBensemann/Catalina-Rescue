@@ -8,6 +8,10 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Fly the A6M Zero
+
+Select A6M Zero in Pacific Free Flight or Co-op Dogfight. Try a slow climbing turn, then dive and compare how quickly you can reverse your bank. The Zero rolls more slowly in a fast dive. Its two cowl guns and two wing guns converge at 250 metres. For ground practice, choose Tasman and a Motueka runway or cold start.
+
 ### Fly the F4U Corsair
 
 Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly the same fighter. Cycle views with V and toggle the gear with G after takeoff. The six wing guns converge at 250 metres. For a runway departure, choose Tasman, Motueka and a ground start. Competitive matches still use the Catalina.
