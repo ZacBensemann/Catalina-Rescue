@@ -673,6 +673,8 @@ select {
   gap: 2px;
 }
 
+.coastal-target .em-dist {color:#ffd292;background:#091923cb;border-radius:3px;padding:2px 4px;white-space:nowrap}
+.coastal-target .em-hp i {background:#ffb356}
 .em-hp {
   width: 32px;
   height: 3.5px;

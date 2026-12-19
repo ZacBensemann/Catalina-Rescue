@@ -1202,14 +1202,14 @@ export class MissionEntities {
         enemy.mesh.rotation.set(0, enemy.yaw, Math.sin(time * 1.8 + enemy.orbitOffset) * 0.05);
 
         enemy.fireCooldown -= dt;
-        if (enemy.fireCooldown <= 0 && dist < 430) {
+        if (enemy.fireCooldown <= 0 && dist < (this.world.coastalDefence?.gunRange??430)) {
           const leadPos = playerPos.clone().addScaledVector(playerVel, (dist / 165) * 0.5);
           const origin = enemy.position.clone().add(new THREE.Vector3(0, 4.8, 0));
           const aimDir = leadPos.sub(origin).normalize();
           aimDir.x += (Math.random() - 0.5) * 0.08;
           aimDir.y += (Math.random() - 0.5) * 0.08;
           this.spawnEnemyProjectile(origin, aimDir, 165, enemyDmg + 2);
-          enemy.fireCooldown = 1.65 * fireRateMult;
+          enemy.fireCooldown = (this.world.coastalDefence?.gunInterval??1.65) * fireRateMult;
         }
       }
     }
@@ -1250,6 +1250,12 @@ export class MissionEntities {
         remove = true;
       }
 
+      const radar=this.world.coastalDefence;
+      if(!remove && p.fromPlayer && radar?.hitsRadar(p.position,p.velocity,dt)){
+        if(!shared && radar.state.radarHp)radar.damageRadar(p.damage);
+        this.spawnFireFlash(p.position,0xffad4c,4,.12);
+        remove=true;
+      }
       if(!remove && p.fromPlayer && !shared && this.onDuelShot?.(p,dt)){
         this.spawnExplosion(p.position,0xffc548,5,3.4);
         remove=true;

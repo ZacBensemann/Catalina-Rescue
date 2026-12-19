@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 parser=argparse.ArgumentParser()
 parser.add_argument('--live',action='store_true')
 parser.add_argument('--recon',action='store_true')
+parser.add_argument('--radar',action='store_true')
 args=parser.parse_args()
 url='https://mayday-pacific.fly.dev' if args.live else os.environ['GAME_URL']
 expect.set_options(timeout=30000)
@@ -56,6 +57,19 @@ with sync_playwright() as p:
         expect(page.locator('#hud-mission-pill')).to_contain_text(route,timeout=5000)
         expect(page.locator('#run-guide')).to_contain_text(route.title())
     lead.screenshot(path='screenshots/breakwater-'+route.lower()+'.jpg')
+    if args.radar:
+        lead.wait_for_function("document.querySelector('#run-guide').textContent.includes('DROP NOW · Coastal radar')",timeout=22000)
+        lead.click('#btn-hud-bomb')
+        print('Radar release',frames[-1]['m'],frames[-1]['s'][:3],frames[-1]['s'][7:10])
+        lead.screenshot(path='screenshots/radar-run.jpg')
+        for _ in range(300):
+            if frames[-1]['x']['breakwater']['radarHp']==0:break
+            lead.wait_for_timeout(100)
+        print('Radar result',frames[-1]['m'],frames[-1]['x']['breakwater'])
+        for page in (lead,wing):
+            expect(page.locator('#hud-mission-pill')).to_contain_text('RADAR OFF',timeout=5000)
+        assert frames[-1]['x']['breakwater']['bonus']==600
+        lead.screenshot(path='screenshots/radar-impact.jpg')
     assert not errors,errors
     print('Shared Breakwater orders passed',route)
     browser.close()

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Breakwater,onBombRun} from '../src/game/Breakwater.ts';
+import {Breakwater,onBombRun,radarSite} from '../src/game/Breakwater.ts';
 
 const boats=[1000,2000,3000].map(x=>({id:String(x),position:{x,z:0}}));
 const home={x:0,y:100,z:260};
@@ -17,7 +17,7 @@ test('Breakwater credits an exact-deadline kill and awards each strike step once
   assert.equal(mission.state.stage,'return');
   assert.equal(mission.update(53,[],[home,home]),500);
   assert.equal(mission.update(54,[],[home]),0);
-  assert.deepEqual(mission.state,{stage:'complete',route:'strike',seconds:0,scanned:[],bonus:1250});
+  assert.deepEqual(mission.state,{stage:'complete',route:'strike',seconds:0,scanned:[],bonus:1250,radarHp:100});
 });
 
 test('Breakwater locks recon at timeout and credits distinct passes across pilots',()=>{
@@ -63,4 +63,38 @@ test('Breakwater lead calculates the moving patrol release window',()=>{
   const v={x:0,y:0,z:-91},target=[{id:'gunboat-1',position:{x:82,z:-409},yaw:.84}];
   assert.ok(onBombRun({x:0,y:320,z:305},v,target));
   assert.ok(!onBombRun({x:0,y:320,z:480},v,target));
+});
+
+test('Radar damage is replicated, reduces naval range and grants one team bonus',()=>{
+  const lead=new Breakwater(), wing=new Breakwater();
+  assert.equal(lead.gunRange,550);
+  const initial=lead.gunInterval;
+  lead.damageRadar(14);
+  lead.damageRadar(NaN);
+  wing.sync(JSON.parse(JSON.stringify(lead.state)));
+  assert.equal(wing.state.radarHp,86);
+  assert.equal(lead.update(10,boats,[]),0);
+  lead.damageRadar(100);
+  assert.equal(lead.update(11,boats,[]),350);
+  assert.equal(lead.update(12,boats,[]),0);
+  wing.sync(lead.state);
+  assert.equal(wing.gunRange,260);
+  assert.ok(wing.gunInterval>initial);
+  assert.equal(wing.state.bonus,350);
+  assert.equal(lead.update(42,boats.slice(1),[]),250);
+  assert.equal(lead.state.bonus,600);
+});
+
+test('Swept fire crosses the tower, clears the wreck and preserves the pier',()=>{
+  const op=new Breakwater();
+  const {x,z}=radarSite;
+  const v={x:0,y:0,z:-250}, p={x,y:24,z:z-9};
+  assert.ok(op.hitsRadar(p,v,.08));
+  assert.ok(!op.hitsRadar({...p,x:x+10},v,.08));
+  assert.ok(op.radarRun({x,y:319,z:z+720},{x:0,y:0,z:-90}));
+  op.damageRadar(100);
+  assert.ok(!op.hitsRadar(p,v,.08));
+  assert.equal(op.radarHeight(x,z+26),2.6);
+  assert.equal(op.radarHeight(x+50,z),-10);
+  assert.ok(!op.radarRun({x,y:319,z:z+720},{x:0,y:0,z:-90}));
 });

@@ -8,8 +8,10 @@ export interface BreakwaterState {
   seconds:number;
   scanned:string[];
   bonus:number;
+  radarHp:number;
 }
 
+export const radarSite={x:-32,y:5,z:-1490};
 const deadline=45;
 const tender={x:0,z:260};
 
@@ -37,8 +39,47 @@ function overflight(pilots:readonly Pilot[], target:Point, radius:number){
 /** The lead supplies launch-relative simulation time and the surviving gunboats. */
 export class Breakwater {
   readonly state:BreakwaterState={
-    stage:'opening',route:null,seconds:deadline,scanned:[],bonus:0
+    stage:'opening',route:null,seconds:deadline,scanned:[],bonus:0,radarHp:100
   };
+
+  private radarPaid=false;
+
+  get gunRange(){return this.state.radarHp>0?550:260;}
+  get gunInterval(){return this.state.radarHp>0?1.55:3.3;}
+
+  // Ships retain their own short-range guns after the radar goes down.
+  damageRadar(amount:number){
+    if(Number.isFinite(amount) && amount>0)this.state.radarHp=Math.max(0,this.state.radarHp-Math.ceil(amount));
+  }
+
+  radarHeight(x:number,z:number){
+    const dx=x-radarSite.x,dz=z-radarSite.z;
+    if(Math.abs(dx)<2.6 && dz>22 && dz<31)return 2.6;
+    const d=dx*dx+dz*dz;
+    if(d>23**2)return -10;
+    if(d<=6**2 && this.state.radarHp)return 37;
+    if(Math.abs(dx)<5.4 && dz>4 && dz<10.5)return 10.6;
+    return d<=12**2?7:5;
+  }
+
+  // Test along the full frame segment, including low frame-rate strafing passes.
+  hitsRadar(p:Pilot,v:Pilot,dt:number){
+    if(Math.abs(p.x-radarSite.x)>23+Math.abs(v.x*dt) ||
+       Math.abs(p.z-radarSite.z)>31+Math.abs(v.z*dt))return false;
+    const steps=Math.max(1,Math.ceil(dt*Math.hypot(v.x,v.y,v.z)));
+    for(let i=0;i<=steps;i++){
+      const t=i*dt/steps;
+      const y=p.y-t*v.y;
+      if(y>=0 && y<=this.radarHeight(p.x-t*v.x,p.z-t*v.z))return true;
+    }
+    return false;
+  }
+
+  radarRun(p:Pilot,v:Pilot){
+    if(!this.state.radarHp)return false;
+    const t=(v.y+Math.sqrt(v.y*v.y+19.62*Math.max(0,p.y-radarSite.y)))/9.81;
+    return (p.x+t*v.x-radarSite.x)**2+(p.z+t*v.z-radarSite.z)**2<21**2;
+  }
 
   // Guests only display the lead's orders. Never advance a second clock locally.
   sync(raw:unknown){
@@ -49,6 +90,7 @@ export class Breakwater {
        typeof s.bonus!=='number' || !Number.isFinite(s.bonus) ||
        !Array.isArray(s.scanned) || s.scanned.length>3 || !s.scanned.every(id=>typeof id==='string'))return;
     const state=this.state;
+    if(typeof s.radarHp==='number' && Number.isFinite(s.radarHp))state.radarHp=Math.max(0,Math.min(100,s.radarHp));
     state.stage=s.stage;
     state.route=s.route;
     state.seconds=s.seconds;
@@ -80,6 +122,10 @@ export class Breakwater {
   update(time:number,boats:readonly Boat[],pilots:readonly Pilot[]):number{
     const s=this.state;
     const previous=s.bonus;
+    if(s.radarHp===0 && !this.radarPaid && s.stage!=='complete'){
+      this.radarPaid=true;
+      s.bonus+=350;
+    }
     if(s.stage==='opening'){
       s.seconds=Math.max(0,Math.ceil(deadline-time));
       if(boats.length<3 && time<=deadline){

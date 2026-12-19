@@ -542,7 +542,7 @@ export class HudUI {
         q('#run-guide').textContent = cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm';
       }
     }
-    if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS';
+    if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
     if (snap.rescueRun || snap.sortie === 'circuit') {
       if (snap.missionState === 'playing') this.runResult = '';
@@ -668,6 +668,13 @@ export class HudUI {
         }
       }
     }
+    const radar=operation?.radar;
+    if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9){
+      const hp=operation!.radarHp;
+      markersHtml+=`<div class="enemy-marker coastal-target" style="left:${radar.screenX*100}%;top:${radar.screenY*100}%">
+        <div class="em-dist">${hp?'RADAR '+hp+'%':'RADAR OFF'} · ${Math.round(radar.distance)}m</div>
+        <div class="em-hp"><i style="width:${hp}%"></i></div></div>`;
+    }
     this.markersLayer.innerHTML = markersHtml;
 
     // Draw subtle dotted golden lead-line from reticle to nearest targeted enemy lead pip
@@ -704,7 +711,7 @@ export class HudUI {
       if(operation && snap.missionState==='victory'){
         const route=operation.route==='strike'?'Strike':'Recon';
         const title=q('#end-title'), summary=q('#end-summary');
-        const result=route+' · '+snap.enemiesDestroyed+' sunk · '+operation.scanned.length+' surveyed · '+snap.score+' points (includes '+operation.bonus+' mission bonus)';
+        const result=route+' · '+snap.enemiesDestroyed+' sunk · '+operation.scanned.length+' surveyed · '+(operation.radarHp?'':'Radar disabled · ')+snap.score+' points (includes '+operation.bonus+' mission bonus)';
         if(title.textContent!=='Breakwater complete')title.textContent='Breakwater complete';
         if(summary.textContent!==result)summary.textContent=result;
         return;

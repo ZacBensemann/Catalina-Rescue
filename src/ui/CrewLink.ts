@@ -895,7 +895,7 @@ export class CrewLink {
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
     const goal = series ? 'First to 3 · '+series.own+'–'+series.other+' · Round '+series.round+' · '+series.kills+' kills' : snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
-      : snap.breakwater ? snap.breakwater.order + (snap.breakwater.target?' · '+Math.round(snap.breakwater.target.bearing)+'° / '+Math.round(snap.breakwater.target.distance)+' m':'')
+      : snap.breakwater ? snap.breakwater.order + (snap.breakwater.radarHp?'':' · Radar offline') + (snap.breakwater.target?' · '+Math.round(snap.breakwater.target.bearing)+'° / '+Math.round(snap.breakwater.target.distance)+' m':'')
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'

@@ -3,7 +3,8 @@ import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
-import { Breakwater, onBombRun } from './Breakwater';
+import { CoastalRadar } from '../entities/CoastalRadar';
+import { Breakwater, onBombRun, radarSite } from './Breakwater';
 import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
@@ -51,6 +52,11 @@ import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
 export class GameEngine {
+  private station?:CoastalRadar;
+  private readonly mast=new THREE.Vector3(radarSite.x,radarSite.y+20,radarSite.z);
+  private radarNoticeUntil=0;
+  private stationHealth=100;
+  private stationSmoke=0;
   private bombs?:BombRack;
   private bombReady=0;
   private bombHeld=false;
@@ -427,6 +433,10 @@ export class GameEngine {
     this.camera.near = nz ? 0.12 : 0.22;
     this.camera.updateProjectionMatrix();
     this.scene.environmentIntensity=0.88;
+    this.radarNoticeUntil=0;
+    this.station=undefined;
+    this.stationHealth=100;
+    this.stationSmoke=0;
     this.world = new PacificWorld(this.scene,nz,config.pacificMap);
     this.tasman = nz ? new Tasman(this.scene) : undefined;
     this.bombs=!nz && config.sortie==='free'?new BombRack(this.scene):undefined;
@@ -511,7 +521,8 @@ export class GameEngine {
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
       if(config.breakwater && config.sortie==='free' && config.enemyGunboats===3){
-        this.formation.breakwater=new Breakwater();
+        this.formation.breakwater=this.world.coastalDefence=new Breakwater();
+        this.station=new CoastalRadar(this.scene,new THREE.Vector3().copy(radarSite));
         // A straight 14-second run to the first patrol, independent of cruise speed.
         this.flight.position.z=14*this.flight.velocity.length()-423;
         const patrols=[[108,-350],[1200,400],[-1040,400]];
@@ -1276,6 +1287,23 @@ export class GameEngine {
       shared ? undefined : this.formation?.escorts
     );
 
+    if(this.station && this.world.coastalDefence){
+      const hp=this.world.coastalDefence.state.radarHp;
+      this.station.sync(dt,hp);
+      if(!hp && this.stationHealth>0){
+        this.radarNoticeUntil=this.simTime+4;
+        const base=new THREE.Vector3(radarSite.x,radarSite.y+4,radarSite.z);
+        this.entities.spawnExplosion(base,0xff8329,30,16);
+        this.sound.playExplosion(true);
+        this.coopCrew.say('OPS','Radar offline! Gunboats on visual range only.', 'info','radar_down',5);
+      }
+      this.stationHealth=hp;
+      if(hp<60 && (this.stationSmoke-=dt)<=0){
+        const base=new THREE.Vector3(radarSite.x,radarSite.y+4,radarSite.z);
+        this.stationSmoke=hp ? .44 : .22;
+        this.entities.spawnSoftSmoke(base,0x28272a,6,25,4,.68);
+      }
+    }
     if(this.formation?.breakwater && multiplayer.mySeat!=='wingman' && this.aircraft.hull>0){
       const op=this.formation.breakwater;
       const previous=op.state.stage;
@@ -1472,7 +1500,20 @@ export class GameEngine {
     const series=this.formation?.series;
     const lead=multiplayer.isHost;
     const formation=this.formation;
-    const patrol=formation?.breakwater?.guide(this.entities.enemies,this.flight.position);
+    const radarScreen=this.station?this.projectToScreen(this.mast):undefined;
+    const patrol=formation?.breakwater && radarScreen ? {
+      ...formation.breakwater.guide(this.entities.enemies,this.flight.position),
+      radar:{x:radarSite.x,z:radarSite.z,distance:this.flight.position.distanceTo(this.mast),
+        screenX:radarScreen.x,screenY:radarScreen.y,visible:radarScreen.inFront}
+    }:undefined;
+    if(patrol && this.simTime<this.radarNoticeUntil && patrol.stage!=='complete'){
+      patrol.order='Radar down +350 · Gunboat range 260 m';
+      patrol.target=undefined;
+    }
+    if(patrol && this.simTime>=this.bombReady && formation?.breakwater?.radarRun(this.flight.position,this.flight.velocity)){
+      patrol.order='DROP NOW · Coastal radar';
+      patrol.target=undefined;
+    }
     if(patrol && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
        onBombRun(this.flight.position,this.flight.velocity,this.entities.enemies))patrol.order='DROP NOW · Bomb run';
     if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){

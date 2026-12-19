@@ -636,7 +636,7 @@ export class LobbyUI {
         : original;
       if(mode==='free' && naval.value==='breakwater'){
         title.textContent='03  /  Operation Breakwater';
-        briefing.textContent='Sink a gunboat within 45 seconds to unlock a strike on the rest. Miss the window and fly reconnaissance instead. Follow the gold ring and return to the tender.';
+        briefing.textContent='Sink a gunboat in 45 seconds for a strike, or fly recon. Destroy the optional radar tower to cut gunboat range and earn 350 points. Follow the gold ring home.';
         run.textContent='Launch Breakwater';
       }
       preview();

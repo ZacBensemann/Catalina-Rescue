@@ -38,6 +38,7 @@ function fbm2(x: number, y: number): number {
 export class PacificWorld {
   public readonly group = new THREE.Group();
   public readonly islands: IslandInfo[] = [];
+  coastalDefence?:import('../game/Breakwater').Breakwater;
   public readonly tenderPosition = new THREE.Vector3(0, 0, 260);
   public readonly tenderRadius = 115;
   public readonly sunDirection = new THREE.Vector3(0.54, 0.32, -0.78).normalize();
@@ -1019,7 +1020,7 @@ export class PacificWorld {
   }
 
   public getIslandCollisionHeight(x: number, z: number): number {
-    let maxH = -10;
+    let maxH = this.coastalDefence?.radarHeight(x,z) ?? -10;
     // Sample the same two triangles per cell as PlaneGeometry, including coastal inlets.
     for (const grid of this.terrainGrids) {
       const {segs, pos} = grid;

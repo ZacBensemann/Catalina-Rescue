@@ -2,6 +2,8 @@ import {Group,Mesh,MeshStandardMaterial,SphereGeometry,BoxGeometry,Vector3,type 
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
 
+import {radarSite} from './Breakwater.ts';
+
 const gravity=9.81;
 export function seaImpact(p:Vector3,v:Vector3){
   const seconds=(v.y+Math.sqrt(v.y*v.y+2*gravity*Math.max(0,p.y)))/gravity;
@@ -58,6 +60,11 @@ export class BombRack {
       if(wave>=land)entities.spawnWaterSplash(p,3);
       entities.spawnExplosion(p,0xff8732,24,15);
       explode();
+      if(authority && world.coastalDefence){
+        // The mast can intercept a bomb above the platform itself.
+        const range=Math.hypot(p.x-radarSite.x,p.z-radarSite.z);
+        world.coastalDefence.damageRadar(blastDamage(range));
+      }
       if(authority)for(const target of entities.enemies){
         if(target.kind!=='gunboat'||target.hp<=0)continue;
         target.hp-=blastDamage(p.distanceTo(target.position));
