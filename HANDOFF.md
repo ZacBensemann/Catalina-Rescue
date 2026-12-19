@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+> Fly v35 · `1438bcb` · Local pilot careers, unlockable solo paint, solo Free Flight completion and clearer instruments. Run `python -u tests/hosted.py --only finish_flight livery pilot_log team_results`. Check the smallest Mitchell gauges, aircraft preview and squadron markings next. Follow the active weekly budget in the development schedule.
+
 > Fly v34 · `5c4d1c6` · Timed team battles support overtime. Run `python -u tests/hosted.py --only timed_battle` after building. Verify full-room frame pacing separately from the two-pilot benchmark.
 
 > Fly v33 · `76e4866` · Midair collisions are optional in team and free-for-all battles. Run `python -u tests/hosted.py --only contact_smoke control_smoke` after building. Check network jitter and high-latency near misses across physical devices.
@@ -24,7 +26,7 @@
 >
 > Start with the highest incomplete playable outcome. Team combat supports assists, optional kill targets, final standings and rematches. Keep the first flight simple, advanced controls remappable and mobile controls inside the visible viewport. Target sustained 60 FPS on the Ryzen 7 6800H ThinkBook with integrated Radeon graphics and 16 GB RAM. Measure hardware frame times and crew video separately.
 
-Fly v28 · `b876375` · [Playable roadmap](ROADMAP.md#playable-roadmap--19-december-2026). Six upgraded cockpits, faster view switches, eased cruise pulls, gunner safety and local logbook. Includes the v27 naval wrecks. All 264 tests and production build passed. Live Mitchell and 16-aircraft rematch passed. Next checks include night instruments, more working switches, sustained phone frame times and lifetime logbook milestones. Keep the 75% weekly reserve.
+Fly v28 · `b876375` · [Playable roadmap](ROADMAP.md#playable-roadmap--19-december-2026). Six upgraded cockpits, faster view switches, eased cruise pulls, gunner safety and local logbook. Includes the v27 naval wrecks. All 264 tests and production build passed. Live Mitchell and 16-aircraft rematch passed. Next checks include night instruments, more working switches, sustained phone frame times and lifetime logbook milestones. The current weekly reserve is 50%. Check the account meter for the extra reset at the stopping point and pause before using a replenished allowance.
 
 Fly v26 · `d9b4c55` · [Crash and recovery](README.md#crash-and-recovery). Live checks passed for Pacific and Tasman crashes, retries, free-for-all respawn and a 16-aircraft team rematch. Run `python -u tests/crash_replay.py --live` and `python -u tests/battle_smoke.py --live --vote --debrief --mobile-guest`. See the [release log](CHANGELOG.md) for the deployment and frame timings.
 

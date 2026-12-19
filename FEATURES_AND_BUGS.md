@@ -116,6 +116,12 @@
 - [x] ~~Reduce first cockpit switch lag and remove the pause on external camera changes.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
 - [x] ~~Give fast aircraft more room to turn at cruise before stalling.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
 - [x] ~~Align gunsights with the guns, show lead, firing and blocked cues and stop stale camera shots.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
+- [x] ~~Keep career totals and badges beyond 100 flights and add eight pilot ranks.~~ *(Completed 2026-12-20 by Codex — `1438bcb`)*
+- [x] ~~Allow pilots to finish a solo free flight without crashing.~~ *(Completed 2026-12-20 by Codex — `1438bcb`)*
+- [x] ~~Offer cosmetic paint rewards across the seven solo aircraft.~~ *(Completed 2026-12-20 by Codex — `1438bcb`)*
+- [x] ~~Improve instrument contrast in daylight and at night.~~ *(Completed 2026-12-20 by Codex — `1438bcb`)*
+- [ ] Improve Mitchell instrument text at 915×360 and test on a physical phone.
+- [ ] Show selected paint in a full aircraft preview and synchronize squadron markings in co-op without obscuring team colours.
 - [x] ~~Add a browser pilot logbook and four rolling badges.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
 - [x] ~~Tune Cadet combat pacing on Storm Reach.~~ *(Completed 2026-12-19 by Codex — `b876375`)*
 - [x] ~~Reduce wreck fragment preparation work.~~ *(Completed 2026-12-19 by Codex — `b876375`)*

@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Keep career totals and badges beyond 100 flights and add eight pilot ranks.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Existing records count immediately, and older records contribute to lifetime totals as they leave recent history.)*
+- [x] ~~Allow pilots to finish a solo free flight without crashing.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Finish flight & log records one completed flight, while pausing and resuming leave history intact.)*
+- [x] ~~Offer cosmetic paint rewards across the seven solo aircraft.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Stock and Rescue start unlocked. Lagoon and Night require 30 and 120 XP. Multiplayer retains standard markings.)*
+- [x] ~~Improve instrument contrast in daylight and at night.~~ *(Implemented 2026-12-20 by Codex — `1438bcb`: Larger readings and fixed labels stay clear of moving needles.)*
 - [x] ~~Make the final minute and overtime rules visible without opening the scoreboard.~~ *(Implemented 2026-12-20 by Codex — `5c4d1c6`: shared countdown, amber overtime badge, next-kill guidance and precise control totals.)*
 
 - [x] ~~Warn pilots of converging flight paths and show the damaged section breaking away on enemy contact.~~ *(Implemented 2026-12-20 by Codex — `76e4866`: server checks swept body sections, both pilots lose the aircraft and neither earns a kill.)*

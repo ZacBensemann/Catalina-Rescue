@@ -20,9 +20,28 @@ Veteran and Ace AI pilots can break away to cover a damaged teammate or avoid cr
 
 Open **Pilot logbook** in the lobby to review your latest 100 flight records in this browser. Each entry shows the aircraft, mode, date, flight time, result, points, kills, assists, deaths and rescues. A completed arena match gets one entry across all respawns. Leaving an unfinished arena through the game records **Departed**.
 
+In solo Free Flight, open **Lobby** to pause, then choose **Finish flight & log**. This logs the flight as **Completed** without having to crash.
+
 When you rejoin the same arena, the logbook replaces **Departed** with the updated result. It uses the match ID and your public scoreboard ID to match records. Room codes and rejoin tickets stay out of the logbook.
 
-Totals and achievements use the same rolling history. Earn **First flight** by logging a flight, **Wingman** by earning an assist, **Ace** by scoring five kills in one flight and **Lifeline** by completing a rescue. A badge can disappear when its last qualifying flight drops out of the latest 100. Records stay on this browser and do not sync between devices. If storage is unavailable, new records last only for the current page session.
+**Solo paint.** Open **Pilot logbook → Solo paint** and choose Stock or Rescue. Lagoon unlocks at 30 XP and Night at 120 XP. Your choice appears when you next launch a solo flight. Multiplayer retains standard markings.
+
+**Career and badges.** Flights still count toward your totals, rank and badges after they leave the latest 100. Earn **First flight** by logging a flight, **Wingman** by earning an assist, **Ace** by scoring five kills in one flight and **Lifeline** by completing a rescue.
+
+**Pilot ranks.** Every 10 seconds of total flight time earns 1 XP. Each kill adds 3 XP, each assist adds 2 XP and each rescue adds 6 XP. Combined bonuses are capped at half your flight-time XP, rounded down. A five-minute flight earns 30 XP before bonuses, enough to reach Pilot. You can earn every rank through civilian flying alone. Ranks are cosmetic and give no advantage in combat.
+
+| Rank | Total XP |
+|---|---:|
+| Cadet | 0 |
+| Pilot | 30 |
+| Senior Pilot | 120 |
+| Flight Lead | 360 |
+| Squadron Lead | 900 |
+| Wing Commander | 1,800 |
+| Group Captain | 3,600 |
+| Air Marshal | 7,200 |
+
+**Local saves.** Your career starts with the records this browser still has. Flights discarded by older versions cannot be recovered. Progress stays in this browser profile on this site and does not sync between devices. Clearing site data erases it. If storage is unavailable, new records last only for the current page session.
 
 ### Operation Breakwater
 

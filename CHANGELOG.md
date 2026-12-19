@@ -16,6 +16,13 @@
 
 ## 2026-12-20
 
+### Codex · Fly v35 · `1438bcb` · Pilot ranks, solo paint and Free Flight completion
+
+- [Game Feel](GAME_DESIGN.md#game-feel) and [roadmap](ROADMAP.md). Logged flight time earns eight cosmetic ranks. Recent history remains bounded at 100 records, with lifetime badges and totals from retained history onward. Solo flights support four paint choices and a pause-menu finish action. Reworked dial contrast, label placement and night readings.
+- Changed package.json, src/{startGame.ts,style.css}, src/entities/{Catalina,FlightPanel,LandPlane,Mitchell}.ts, src/game/{Career,GameEngine,Livery,PilotLog}.ts, src/graphics/CatalinaTextures.ts, src/ui/{LobbyUI.ts,PilotLogUI.ts,pilot-log.css}, tests/{career,livery,pilot-log}.mjs and tests/{cockpits,finish_flight,hosted,livery,pilot_log}.py. Updated README, ROADMAP, HANDOFF and the design and feature checklists.
+- All 325 tests and production build passed with a large bundle warning. Local Edge verified the 101st entry, badge retention, promotion at 30 XP, three stock versus Rescue exterior comparisons, paused finish, reload, rematch and host transfer. Night Mustang and Mitchell cockpit checks passed on desktop and emulated phones. The Mitchell's small labels need further work. A 30.01-second 16-aircraft Radeon D3D11 High test averaged 59.91 FPS with p95 17.1 ms and maximum 18 ms at adaptive 1680×945 to 1920×1080.
+- Fly v35 image `deployment-01MA7XJ20VMJHPKJQ3NQRX39CT` deployed with zero rooms to one healthy Singapore machine. Public Edge verified a completed Mustang flight and paint after reload. Two browser pilots with synthetic microphones, including an emulated phone guest, and 14 bots passed map voting, voice, results and rematch. Zero rooms and clients after testing.
+
 ### Codex · Fly v34 · `5c4d1c6` · Timed team battles
 
 - Team deathmatch and Hold the Sky now support a time limit and overtime. See [Game Feel](GAME_DESIGN.md#game-feel). Updated Dockerfile, .dockerignore, package.json, `server/{arena,round-clock}.mjs`, src/game/Arena.ts, `src/ui/{HudUI,LobbyUI}.ts`, src/ui/arena-scores.css, tests/hosted.py, tests/timed_battle.py and `tests/{round-clock,round-match}.mjs`.

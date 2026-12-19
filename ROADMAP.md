@@ -17,7 +17,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire and recent crash sites shipped. Extend damage to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
-| 6 · Squadron | Per-match standings, a local 100-flight logbook and four rolling achievements | Preserve lifetime records and earned badges, then add career ranks and cosmetic rewards with equal competitive performance |
+| 6 · Squadron | Match standings, eight career ranks, lifetime totals and four badges saved in this browser | Share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
@@ -191,7 +191,9 @@ Animate propeller blur, stall vibration, turbulent gauges, runway dust, prop was
 
 **Cockpit and gunnery in Fly v28.** The Cessna, Spitfire, Zero, Corsair, Mustang and Mitchell show airspeed, bank, altitude, heading and power on aircraft-specific panels. The Catalina retains its own cockpit. Preparing cockpit materials before flight reduces first-view work, and switching between locked and chase views follows the moving aircraft immediately. The pilot sight shows lead and burst cues. The gunner can check trigger state and turret limits, and controls-only aim stays aligned with the nose when the pilot changes views.
 
-**Next checks.** Measure first and repeat view changes separately on physical phones, including a flight with a remote gunner. Check instrument readability at night and in portrait. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
+**Instrument readability.** The six shared instrument panels now use larger numbers, brighter major ticks, arrow tips and separate unit labels that stay visible as the needles move. The night palette uses warm highlights. Set `COCKPIT_NIGHT=1` for midnight captures with `python -u tests/hosted.py --only cockpits`.
+
+**Next checks.** Measure first and repeat view changes separately on physical phones, including a flight with a remote gunner. Check portrait readability in daylight and at night. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
 
 A desktop pilot with a yoke, phone gunner with Xbox controller, tablet navigator, laptop rear gunner, phone bombardier and tablet engineer can share one aircraft. Other players escort or fly the rescue aircraft. Independently render each station from shared state where supported. Retain a low-data video option and controls-only mode.
 
@@ -211,11 +213,28 @@ Mobile goals include gyro aim, touch maps and cockpit switches, independent came
 
 ## Career, records and recognition
 
-**Rank 8 in Fly v28.** Open **Pilot logbook** in the lobby to see flight time, results, points, kills, assists, deaths and rescues by aircraft and mode. The latest 100 entries in this browser determine the totals and four badges. First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. An individual arena respawn does not start a new record.
+**Pilot logbook.** Open the logbook in the lobby to see your rank, progress toward promotion and the latest 100 flights by aircraft and mode. Lifetime totals start with the records still in this browser. Earlier discarded records cannot be recovered. As flights leave the list, their statistics and earned badges stay in your career. Clearing site data removes the career. With browser storage blocked, new results last for the current page session.
 
-**Next step.** Keep lifetime totals and earned awards when older flights leave the log. Verify with a 101st entry that the history remains bounded and the first flight's qualifying badge survives. Permanent ranks, cross-device saves, unlockable liveries and the human rescue award remain future work.
+**Promotion.** Every ten seconds of logged flight time earns 1 XP. Kills add 3 XP each, assists 2 and rescues 6. The combined bonus cannot exceed half the XP earned from flight time. Pilots can reach every rank through flying alone.
 
-Progress from Cadet through Pilot Officer, Flying Officer, Flight Lieutenant, Squadron Leader, Wing Commander, Group Captain and Air Commodore. Tie milestones to training, missions, combat qualifications, aircraft proficiency, squadron identity, campaign leadership, prestige and recognition. Keep competitive access equal. Reward variants, historic liveries, colours, nose art, insignia, uniforms, cockpit items, victory markings, aerobatic smoke, titles, medals and ribbons.
+**Earned badges.** First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. Arena respawns count toward the same flight.
+
+**Solo paint.** The logbook previews four swatches. Stock and Rescue are available immediately. Lagoon and Night unlock at 30 and 120 XP. A stored choice applies on the next solo launch. Solo Pacific and Tasman free flights also have a Finish flight & log action in the paused lobby.
+
+**Next milestone — shared markings.** Verify that another pilot sees it after joining mid-flight and that team markings remain legible. Paint choices must leave aircraft access, handling, damage and weapons unchanged. Cross-device saves and the human rescue award remain open.
+
+| Rank | Career XP |
+|---|---:|
+| Cadet | 0 |
+| Pilot | 30 |
+| Senior Pilot | 120 |
+| Flight Lead | 360 |
+| Squadron Lead | 900 |
+| Wing Commander | 1,800 |
+| Group Captain | 3,600 |
+| Air Marshal | 7,200 |
+
+Tie future milestones to training, missions, combat qualifications, aircraft proficiency, squadron identity, campaign leadership, prestige and recognition. Keep competitive access equal. Reward variants, historic liveries, colours, nose art, insignia, uniforms, cockpit items, victory markings, aerobatic smoke, titles, medals and ribbons.
 
 Track flight hours, aircraft, kills, assists, K/D, rescues, successful landings, bombing accuracy, survival streaks, flight duration, altitude, fastest circuit, most damaged safe return and emergency landings.
 
