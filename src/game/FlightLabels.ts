@@ -5,7 +5,7 @@ export function aircraftLabel(config: MissionConfig): string {
   const { model, region, sortie } = config;
   if (region === 'tasman' && (!model || model === 'cessna')) return 'Cessna 172';
   // Competitive arenas, duels, circuits and rescue flights use the Catalina.
-  if (!config.arena && !config.duel && isFighter(model) &&
+  if (!config.duel && isFighter(model) &&
       (region === 'tasman' || sortie === 'free' || sortie === 'dogfight')) {
     return fighters[model].label;
   }

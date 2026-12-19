@@ -1,3 +1,6 @@
+import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
+import {arenaWeapon,localBoostXp,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
+import {RespawnKit} from '../ui/RespawnKit';
 import {LocalArena} from './LocalArena';
 import {PanelGlance} from '../ui/PanelGlance';
 import {FormationHold} from './FormationHold';
@@ -57,7 +60,7 @@ import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
 import {getLivery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
-import {interceptSeconds,sightDirection} from './GunSight';
+import {interceptCue,interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
@@ -132,12 +135,48 @@ export class GameEngine {
   private formation?: Formation;
   private arena?:Arena;
   private localArena?:LocalArena;
+  private kitChoice?:{model:ArenaModelId,weapon:ArenaWeaponId};
+  private readonly kitPanel=new RespawnKit(document.getElementById('hud-root')!, (model,weapon)=>{
+    const row=this.arena?.own;
+    if(!row || row.hp || this.paused || this.arena?.state.winner)return;
+    this.kitChoice={model,weapon};
+    this.arena?.selectKit(model,weapon);
+  });
+  private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
+  private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
+    const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
+    if(this.landPlane)this.landPlane.root.visible=false;
+    this.aircraft.root.visible=model==='catalina';
+    this.config.model=model;
+    this.landPlane=undefined;
+    this.stats=computeAircraftStats(this.config.loadout);
+    if(model!=='catalina'){
+      this.flight.configureLand(model,'air',pos,heading);
+      this.stats=landStats(model,this.stats);
+      let plane=this.fightersInUse.get(model);
+      if(!plane){
+        plane=new LandPlane(this.scene,model,true);
+        this.fightersInUse.set(model,plane);
+      }
+      this.landPlane=plane;
+      plane.root.visible=true;
+      if(['blister_gunner','winch_cam'].includes(this.cameraRig.getMode()))this.cameraRig.setMode('chase');
+    }
+    this.stats={...this.stats,fireRate:1000/weapon.intervalMs,bulletDamage:weapon.damage,bulletSpeed:weapon.speed,splashRadius:0};
+    this.gunPort=0;
+    this.cameraRig.eye=this.landPlane?.eye;
+    this.cameraRig.compact=!!this.landPlane;
+    this.syncAircraftCameraVisibility();
+    this.kitChoice=undefined;
+    return model!=='catalina';
+  };
   private logged=false;
   private logSeconds=0;
   private logDeaths=0;
   private logPilot?:string;
   private logScoreId?:string;
   private careerOwner=activeProfile().id;
+  private careerChange?:ReturnType<typeof recordFlight>;
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
@@ -164,32 +203,35 @@ export class GameEngine {
     const own=arena?.state.rows.find(row=>row.id===this.logPilot);
     if(arena && !own)return;
     const personal=formation?.scores?.rows.find(r=>r.id===this.logScoreId);
+    const soloFighters=this.config.sortie==='dogfight' && !arena && !formation?.scores && !duel && !multiplayer.inRoom;
     const duelKills=series ? (multiplayer.isHost?series.leadKills:series.rivalKills)
       : duel?.kills[multiplayer.isHost?'lead':'rival'];
     const result=arena ? (!arena.state.winner?'Departed':arena.state.winner==='draw'?'Draw'
       : arena.state.winner===own?.team || (arena.state.winner==='ffa' && arena.state.winnerId===this.logPilot)?'Victory':'Defeat')
       : leaving?'Completed':duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
-    recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
+    this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,rescued,
-      kills:own?.kills??duelKills??personal?.kills??(formation?.scores?0:this.enemiesDestroyed),
-      assists:own?.assists??personal?.assists??0,
+      kills:own?.kills??duelKills??personal?.kills??(soloFighters?this.entities.personalKills:formation?.scores?0:this.enemiesDestroyed),
+      assists:own?.assists??personal?.assists??(soloFighters?this.entities.personalAssists:0),
       deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))},this.careerOwner);
     this.logged=true;
   }
   syncArena(state:ArenaState){
     if(!this.arena || this.arena.state.id!==state.id)return;
     if(state.winner && !this.arena.state.winner && !this.crashReplay){
-      this.breakup=this.arena.finalLoss(state);
+      const ownLost=this.landPlane && this.arena.own?.hp && state.rows.some(r=>r.id===this.logPilot && !r.hp && !r.bailed);
+      if(ownLost)this.showCrash();
+      else this.breakup=this.arena.finalLoss(state);
       if(this.breakup){
-        this.aircraft.root.visible=false;
+        (this.landPlane?.root??this.aircraft.root).visible=false;
         this.touch?.reset();
         this.sound.stopContinuous();
         this.entities.spawnExplosion(this.breakup.focus.plane.root.position,0xff7622,10,6);
       }else if(this.arena.finalSinking(state,this.camera,this.world,this.entities)){
         this.sinkingTime=3.2;
-        this.aircraft.root.visible=false;
+        (this.landPlane?.root??this.aircraft.root).visible=false;
         this.touch?.reset();
         this.sound.stopContinuous();
         if(!this.paused)this.sound.playSinking();
@@ -520,15 +562,18 @@ export class GameEngine {
       this.logDeaths=0;
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
     this.logged=false;
+    this.careerChange=undefined;
     this.careerOwner=activeProfile().id;
     this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
     this.sound.init();
     this.clearCrash();
     this.arena?.dispose();
+    this.fightersInUse.clear();
+    this.kitChoice=undefined;
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
-    this.localArena=config.localArena ? new LocalArena(config.localArena,
+    this.localArena=config.localArena ? new LocalArena({...config.localArena,localBoost:careerRank(readCareer(this.careerOwner)).xp>=localBoostXp},
       state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined;
     if(this.localArena){
       config={...config,arena:this.localArena.initial};
@@ -596,6 +641,7 @@ export class GameEngine {
     this.syncAircraftCameraVisibility();
 
     this.entities = new MissionEntities(this.scene, this.world, this.enemyAI);
+    this.entities.arenaRounds=!!config.arena;
     this.entities.spawnMission(
       this.config.rescueCount,
       this.config.mineCount,
@@ -763,6 +809,7 @@ export class GameEngine {
       this.arena.holdBail(0,false,'');
     }
     if(!p && this.paused)this.input.suppressMenuButtons();
+    if(p)this.kitPanel.update(false,'catalina','fifty_cal',0);
     this.paused = p;
     if(p)this.endInspection();
     this.announceFlight();
@@ -861,6 +908,10 @@ export class GameEngine {
       this.applyBudget();
     }
     this.stepSimulation(rawDt);
+    const own=this.arena?.own;
+    this.kitPanel.update(!!own && !own.hp && !this.arena?.state.winner,
+      this.kitChoice?.model??own?.nextModel??own?.model??'catalina',
+      this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0);
     if(this.crashReplay && !this.crashReplay.done){
       this.crashReplay.update(frameTime,this.camera);
       if(!this.arena){
@@ -963,7 +1014,7 @@ export class GameEngine {
         this.emitHud(this.weatherSystem.getState());
         return;
       }
-      const state=this.arena.update(dt,this.flight,this.entities);
+      const state=this.arena.update(dt,this.flight,this.entities,this.spawnInArena);
       if(!state)return;
       this.aircraft.leftEngineDamage=this.flight.leftEngineDamage;
       this.aircraft.rightEngineDamage=this.flight.rightEngineDamage;
@@ -975,10 +1026,11 @@ export class GameEngine {
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
         this.sound.stopSinking();
+        this.input.suppressMenuButtons();
         this.clearCrash();
         this.cameraRig.reset();
         this.contacts.begin(this.flight.position,this.flight.quaternion);
-        this.aircraft.root.visible=true;
+        (this.landPlane?.root??this.aircraft.root).visible=true;
         this.fireCooldown=0;
         this.touch?.reset();
         this.impactReason='';
@@ -991,7 +1043,9 @@ export class GameEngine {
       this.aircraft.hull=hull;
       if(hull<=0){
         this.endInspection();
-        if(this.aircraft.root.visible){
+        const root=this.landPlane?.root??this.aircraft.root;
+        if(root.visible){
+          if(this.landPlane && !state.bailed)this.showCrash();
           if(state.sunk){
             this.entities.spawnWaterSplash(this.flight.position,1.2);
             this.sound.playSinking();
@@ -999,7 +1053,7 @@ export class GameEngine {
             this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);
             this.sound.playExplosion(true);
           }
-          this.aircraft.root.visible=false;
+          root.visible=false;
         }
         this.simTime+=dt;
         const weather=this.weatherSystem.update(dt,this.simTime);
@@ -1025,7 +1079,7 @@ export class GameEngine {
     }
 
     this.simTime += dt;
-    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    this.fireCooldown = advanceGunCooldown(this.fireCooldown,dt);
     this.repairCooldown = Math.max(0, this.repairCooldown - dt);
 
     const sharedSky=this.sharedSky;
@@ -1354,9 +1408,10 @@ export class GameEngine {
         this.stats.bulletDamage,
         this.stats.splashRadius
       );
-      this.cameraRig.addRecoil(this.config.loadout.turret === 'fifty_cal' ? 0.05 : 0.11);
-      this.sound.playGunshot(this.config.loadout.turret !== 'fifty_cal');
-      this.fireCooldown = 1 / this.stats.fireRate;
+      const gun=this.arena?.own?.weapon??this.config.loadout.turret;
+      this.cameraRig.addRecoil(gun==='fifty_cal' ? .05 : .11);
+      this.sound.playGunshot(gun!=='fifty_cal',gun==='heavy');
+      this.fireCooldown = nextGunCooldown(this.fireCooldown,this.stats.fireRate);
     }
 
     // 5. Co-Op Crew Synergy, Radio Chatter & 3-Act Mission Director
@@ -1700,14 +1755,19 @@ export class GameEngine {
       const target=new THREE.Vector3(),velocity=new THREE.Vector3();
       for(const row of this.arena.state.rows){
         if(!row.pose || !row.hp || row.bailed || row.id===own.id || (own.team && row.team===own.team))continue;
-        target.fromArray(row.pose);
+        const motion=this.arena.motionFor(row.id);
+        if(motion)target.copy(motion.position);
+        else target.fromArray(row.pose);
         const distance=gunOrigin.distanceTo(target);
         if(distance>900)continue;
         const proj=this.projectToScreen(target);
         if(!proj.inFront)continue;
-        velocity.fromArray(row.pose,7);
+        if(motion)velocity.copy(motion.velocity);
+        else velocity.fromArray(row.pose,7);
         const time=interceptSeconds(gunOrigin,target,velocity,250,3.6);
-        const lead=time===undefined ? undefined : this.projectToScreen(velocity.multiplyScalar(time).add(target));
+        const intercept=time===undefined ? undefined : velocity.multiplyScalar(time).add(target);
+        const lead=intercept && this.projectToScreen(this.landPlane ? intercept :
+          interceptCue(this.camera.position,gunOrigin,intercept));
         enemies.push({id:row.id,kind:'fighter',x:target.x,y:target.y,z:target.z,hpRatio:row.hp/100,
           distance,screenX:proj.x,screenY:proj.y,inFront:true,leadScreenX:lead?.inFront?lead.x:-1,leadScreenY:lead?.inFront?lead.y:-1});
       }
@@ -1799,6 +1859,7 @@ export class GameEngine {
         }:undefined,
         breakwater:patrol,
         arena:this.arena?.hud,
+        careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
         bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,

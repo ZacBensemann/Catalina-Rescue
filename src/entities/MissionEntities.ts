@@ -2,6 +2,8 @@ import {wreckHull} from './WreckHull';
 import {wreckSlick} from './WreckSlick';
 import {wreckMotion} from '../game/WreckMotion';
 import {crossedHull} from '../game/Duel';
+import {escortsId} from '../game/FlightScores.ts';
+import {arenaWeapons} from '../../server/weapons.mjs';
 import type {Escorts} from '../game/Escorts';
 import { fighterAim, type EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import * as THREE from 'three';
@@ -214,7 +216,11 @@ export class MissionEntities {
   onShot?:(origin:THREE.Vector3,direction:THREE.Vector3,speed:number,kind:number)=>void;
   public objectives: WorldObjective[] = [];
   public enemies: EnemyUnit[] = [];
+  public arenaRounds = false;
   public gunHits = 0;
+  public personalKills = 0;
+  public personalAssists = 0;
+  private damagedFighters = new WeakSet<EnemyUnit>();
   public projectiles: Projectile[] = [];
   public effects: SoftEffect[] = [];
 
@@ -326,6 +332,8 @@ export class MissionEntities {
     difficulty: Difficulty
   ): void {
     this.gunHits = 0;
+    this.personalKills = this.personalAssists = 0;
+    this.damagedFighters = new WeakSet();
     const usedPositions: Array<{ x: number; z: number }> = [
       { x: this.world.tenderPosition.x, z: this.world.tenderPosition.z },
       { x: 0, z: 130 },
@@ -848,7 +856,8 @@ export class MissionEntities {
       fromPlayer: true, rival, shooter,
       damage,
       splashRadius,
-      life: isFlak ? 1.75 : 2.3,
+      // Both local fire and remote tracers use the shared arena trajectory.
+      life: isFlak ? 1.75 : this.arenaRounds ? arenaWeapons.fifty_cal.lifeSeconds : 2.3,
       contrailTimer: 0,
       mesh,
     });
@@ -1321,7 +1330,18 @@ export class MissionEntities {
             if(!shared && p.damage>0){
               // Local aircraft guns (including its crew) have no remote
               // shooter ID. Escorts and wingmen keep their own credit.
-              if(enemy.kind==='fighter' && enemy.hp>0 && p.shooter===undefined && !p.rival)this.gunHits++;
+              if(enemy.kind==='fighter' && enemy.hp>0 && !p.rival){
+                const lethal=p.damage>=enemy.hp;
+                if(p.shooter===undefined){
+                  this.gunHits++;
+                  if(lethal)this.personalKills++;
+                  else this.damagedFighters.add(enemy);
+                }else if(lethal && p.shooter===escortsId && this.damagedFighters.has(enemy)){
+                  // Like co-op, the pilot contributes once per target. Tender
+                  // fire and environmental losses never enter this branch.
+                  this.personalAssists++;
+                }
+              }
               enemy.hp -= p.damage;
               this.onFighterHit?.(enemy.id,p.shooter,enemy.hp<=0);
             }

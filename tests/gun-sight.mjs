@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from 'three';
-import {interceptSeconds,sightDirection} from '../src/game/GunSight.ts';
+import {interceptCue,interceptSeconds,sightDirection} from '../src/game/GunSight.ts';
 
 const origin=new Vector3(13,5,-90);
 const target=origin.clone().add(new Vector3(300,0,0));
@@ -51,6 +51,41 @@ test('Offset gun barrels converge at the displayed sight in landscape and portra
         const ndc=hit.project(camera);
         assert.ok(Math.abs((ndc.x+1)*.5-x)<1e-9);
         assert.ok(Math.abs((1-ndc.y)*.5-y)<1e-9);
+      }
+    }
+  }
+});
+
+test('Aiming at the projected lead cue intercepts a crossing aircraft beyond and inside convergence',()=>{
+  const speed=250;
+  for(const aspect of [16/9,9/16,915/360]){
+    const camera=new PerspectiveCamera(62,aspect,.2,5000);
+    camera.position.set(-386,540,791);
+    camera.rotation.set(-.18,1.32,-.73);
+    camera.updateMatrixWorld();
+    const eye=camera.getWorldPosition(new Vector3());
+    const velocity=new Vector3(45,12,-20).applyQuaternion(camera.quaternion);
+    for(const depth of [45,250,680]){
+      const aircraft=new Vector3(.05*depth,-.04*depth,-depth).applyMatrix4(camera.matrixWorld);
+      for(const barrel of [-2.34,2.34]){
+        const muzzle=new Vector3(barrel,-1.1,-7).applyMatrix4(camera.matrixWorld);
+        const time=interceptSeconds(muzzle,aircraft,velocity,speed,3.6);
+        assert.ok(time>0 && time<3.6);
+        const hit=aircraft.clone().addScaledVector(velocity,time);
+        const cue=interceptCue(eye,muzzle,hit);
+        assert.ok(Math.abs(cue.distanceTo(eye)-250)<1e-8);
+
+        // Use the HUD's top-left screen coordinates, then fire through that
+        // pixel using the gameplay sight. A direct projection of the target
+        // misses at these ranges because the barrel is offset from the eye.
+        const ndc=cue.clone().project(camera);
+        const x=(ndc.x+1)/2, y=(1-ndc.y)/2;
+        assert.ok(x>0 && x<1 && y>0 && y<1);
+        const shot=sightDirection(camera,muzzle,x,y);
+        const impact=muzzle.clone().addScaledVector(shot,speed*time);
+        const expected=aircraft.clone().addScaledVector(velocity,time);
+        assert.ok(impact.distanceTo(expected)<1e-7,
+          'Lead mismatch at depth '+depth+', barrel '+barrel+', aspect '+aspect);
       }
     }
   }

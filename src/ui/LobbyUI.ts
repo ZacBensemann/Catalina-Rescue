@@ -11,6 +11,11 @@ import './dispatch.css';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
+import {readCareer} from '../game/PilotLog';
+import {readPilotKit,savePilotKit} from '../game/PilotKit';
+import {careerRank} from '../game/Career';
+import {liveries} from '../game/Livery';
+import {arenaWeapon,arenaWeapons,localBoostXp} from '../../server/weapons.mjs';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses} from '../game/LagoonCircuit';
@@ -40,6 +45,7 @@ export class LobbyUI {
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
+  private syncPilotKit=()=>{};
   private finishBattle=false;
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
@@ -51,7 +57,10 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
-    window.addEventListener('mayday-profile-changed',()=>this.showProfile());
+    window.addEventListener('mayday-profile-changed',()=>{
+      this.syncPilotKit();
+      this.showProfile();
+    });
     window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
       const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
       if(current?.dataset.sortie==='free'||current?.dataset.sortie==='tasman')current.click();
@@ -74,8 +83,30 @@ export class LobbyUI {
   }
 
   private showProfile(){
-    const label=this.container.querySelector<HTMLElement>('#dispatch-profile');
-    if(label)label.textContent=activeProfile().name;
+    const profile=activeProfile();
+    const rank=careerRank(readCareer(profile.id));
+    // Paint and rank unlocks can coincide. Show one goal on the compact button.
+    const paint=liveries.find(item=>item.xp===rank.nextXp);
+    const goal=paint?paint.name+' paint':rank.nextTitle;
+    const next=rank.nextXp!==null && goal ? (rank.nextXp-rank.xp).toLocaleString()+' XP to '+goal : '';
+    const current=rank.title+' · '+rank.xp.toLocaleString()+' XP';
+    const log=this.container.querySelector<HTMLButtonElement>('#btn-pilot-log')!;
+    log.querySelector('#dispatch-profile')!.textContent=net.inRoom?'':profile.name;
+    log.querySelector('#dispatch-rank')!.textContent=current;
+    log.querySelector('#dispatch-next')!.textContent=next?' · '+next:'';
+    log.title=next?current+' · '+next:current;
+    this.showWeapon(rank.xp);
+  }
+
+  private showWeapon(currentXp?:number){
+    const boost=this.container.querySelector<HTMLElement>('#arena-boost');
+    if(!boost || boost.hidden)return;
+    const xp=currentXp??careerRank(readCareer()).xp;
+    const upgraded=xp>=localBoostXp;
+    const gun=arenaWeapon(this.container.querySelector<HTMLSelectElement>('#arena-weapon')!.value,upgraded);
+    boost.toggleAttribute('data-active',upgraded);
+    const bonus=upgraded?'Offline boost +15% active':`Offline +15% at ${localBoostXp} XP`;
+    boost.textContent=`${gun.damage} damage · ${Math.round(60000/gun.intervalMs)} rpm · ${bonus}`;
   }
 
   public show(paused = false, finishFreeFlight = false, finishLocalBattle = false): void {
@@ -84,6 +115,7 @@ export class LobbyUI {
     this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
     this.updatePlan();
+    this.showProfile();
   }
 
   public hide(): void {
@@ -305,6 +337,10 @@ export class LobbyUI {
           </div>
           <div id="aircraft-options" hidden>
             <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
+            <label hidden>Weapon<select id="arena-weapon" aria-describedby="arena-boost">
+              ${Object.values(arenaWeapons).map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}
+            </select></label>
+            <div id="arena-boost" aria-live="polite" hidden></div>
             <div id="aircraft-brief" aria-live="polite"></div>
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
           </div>
@@ -356,7 +392,10 @@ export class LobbyUI {
           </div>
           <div class="dispatch-extras">
             <button id="btn-controls">Controls &amp; Keybinds</button>
-            <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook <span id="dispatch-profile"></span></button>
+            <button type="button" id="btn-pilot-log" aria-haspopup="dialog" aria-label="Pilot logbook" aria-describedby="dispatch-rank dispatch-next">
+              <span class="dispatch-log-title">Pilot logbook <span id="dispatch-profile"></span></span>
+              <span id="dispatch-career"><span id="dispatch-rank"></span><span id="dispatch-next"></span></span>
+            </button>
           </div>
         </div>
         <div class="dispatch-footer">
@@ -650,6 +689,37 @@ export class LobbyUI {
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
+    const weapon=this.container.querySelector<HTMLSelectElement>('#arena-weapon')!;
+    const mitchell=plane.querySelector<HTMLOptionElement>('[value=mitchell]')!;
+    const boost=this.container.querySelector<HTMLElement>('#arena-boost')!;
+    weapon.onchange=()=>this.showWeapon();
+    const syncAircraft=(mode?:string)=>{
+      const local=mode==='dogfight' && isArena() && !net.inRoom;
+      plane.disabled=mode==='dogfight' && rules.value!=='coop' && !local;
+      if(plane.disabled || (local && plane.value==='mitchell'))plane.value='catalina';
+      mitchell.hidden=mitchell.disabled=local;
+      weapon.disabled=weapon.parentElement!.hidden=boost.hidden=!local;
+      this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',local);
+      this.showWeapon();
+      showHandling();
+    };
+    // Restore only on entry or a pilot change. Opening the pause menu,
+    // renaming a pilot and rebuilding controls must preserve unsaved edits.
+    let kitOwner=activeProfile().id;
+    const loadKit=(leavingRoom=false)=>{
+      // Room exit can arrive before the engine clears the paused lobby.
+      // Restore the pilot's offline equipment while retiring the room rules.
+      if(net.inRoom || (!leavingRoom && this.container.classList.contains('paused')))return;
+      kitOwner=activeProfile().id;
+      const kit=readPilotKit(kitOwner);
+      plane.value=kit.model;
+      weapon.value=kit.weapon;
+    };
+    this.syncPilotKit=()=>{
+      if(sortie!=='dogfight' || kitOwner===activeProfile().id)return;
+      loadKit();
+      syncAircraft(sortie);
+    };
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
@@ -676,9 +746,7 @@ export class LobbyUI {
       fighters.options[0].disabled=!duel;
       fighters.value=duel?'0':'3';
       escort.disabled=duel;
-      plane.disabled=duel && sortie==='dogfight';
-      if(plane.disabled)plane.value='catalina';
-      showHandling();
+      syncAircraft(sortie);
       showFightBrief();
     };
     rules.onchange=applyRules;
@@ -707,11 +775,16 @@ export class LobbyUI {
     this.syncDogfight=status=>{
       if(inRoom!==net.inRoom){
         inRoom=net.inRoom;
+        if(!inRoom && sortie==='dogfight')loadKit(true);
+        this.showProfile();
         ruleLabels();
         if(!inRoom && rules.value!=='coop'){
           rules.value='coop';
           applyRules();
-        }else showFightBrief();
+        }else{
+          syncAircraft(sortie);
+          showFightBrief();
+        }
       }
       const {enemies,allies}=syncRoster();
       if(inRoom || sortie!=='dogfight' || !isArena())return;
@@ -723,13 +796,12 @@ export class LobbyUI {
         : `You vs ${enemies} ${enemies===1?'bot':'bots'} · ${count}`;
     };
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
-    const choose=(button:HTMLButtonElement)=>{
+    const choose=(button:HTMLButtonElement,restoring=false)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
-      plane.disabled=mode==='dogfight' && rules.value!=='coop';
-      if(plane.disabled)plane.value='catalina';
-      showHandling();
+      if(mode==='dogfight' && sortie!==mode && !restoring)loadKit();
+      syncAircraft(mode);
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
       fightOptions.hidden=mode!=='dogfight';
@@ -747,7 +819,7 @@ export class LobbyUI {
         if(field===rules)applyRules();
       }
       const selected=Array.from(choices).find(button=>button.dataset.sortie===previousMode);
-      if(selected)choose(selected);
+      if(selected)choose(selected,true);
       const target=restore?.id ? this.container.querySelector<HTMLElement>('#'+CSS.escape(restore.id))
         : restore?.dataset.sortie ? selected : null;
       target?.focus({preventScroll:true});
@@ -785,7 +857,10 @@ export class LobbyUI {
             minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,
             enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
           if(!net.inRoom){
-            this.onLaunch({...cfg,localArena:battle,sortie:'dogfight',model:'catalina',loadout:wingKit(),
+            const model=isFighter(plane.value) && plane.value!=='mitchell'?plane.value:'catalina';
+            const localArena={...battle,model,weapon:arenaWeapon(weapon.value).id} as const;
+            savePilotKit(model,localArena.weapon);
+            this.onLaunch({...cfg,localArena,sortie:'dogfight',model:'catalina',loadout:wingKit(),
               enemyFighters:0,enemyGunboats:0,mineCount:0,rescueCount:0,escorts:0,weather:'golden_clear'});
             return;
           }
@@ -801,6 +876,7 @@ export class LobbyUI {
         const duel=sortie==='dogfight' && rules.value!=='coop';
         if(duel)cfg.loadout=wingKit();
         const model=sortie!=='circuit' && !duel && isFighter(plane.value)?plane.value:'catalina';
+        if(sortie==='dogfight' && soloBots())savePilotKit(model);
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           breakwater:sortie==='free' && naval.value==='breakwater',
           enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',

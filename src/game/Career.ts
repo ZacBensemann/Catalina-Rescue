@@ -1,4 +1,4 @@
-import type { readCareer } from './PilotLog';
+import type { Career } from './PilotLog';
 
 const ranks = [
   [0, 'Cadet'],
@@ -19,11 +19,18 @@ export type CareerRank = {
   progress: number;
 };
 
-/** Cosmetic only. Even a pilot who never fires a shot can reach every rank. */
-export function careerRank(totals: ReturnType<typeof readCareer>): CareerRank {
-  // Aggregate time before rounding so short flights count without rewarding restarts.
+export type CareerChange = {
+  before: CareerRank;
+  after: CareerRank;
+  sessionOnly: boolean;
+};
+
+/** Even a pilot who never fires a shot can reach every rank. */
+export function careerRank(totals: Career): CareerRank {
+  // Round only the cumulative clock to milliseconds. Fractional frame times
+  // can otherwise leave a completed 300-second flight just short of Pilot.
   // Match score already includes kills and assists, so don't count it twice.
-  const base = Math.floor(totals.seconds / 10);
+  const base = Math.floor(Math.round(totals.seconds * 1000) / 10000);
   const bonus = totals.kills * 3 + totals.assists * 2 + totals.rescued * 6;
   const xp = base + Math.min(bonus, Math.floor(base / 2));
   let index = 0;

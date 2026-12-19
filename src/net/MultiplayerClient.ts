@@ -131,10 +131,33 @@ function lerpTurret(a: TurretState, b: TurretState, t: number): TurretState {
   return { yaw: lerpAngle(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t), firing: t < 0.5 ? a.firing : b.firing };
 }
 
+function escortPose(row: unknown): row is number[] {
+  return Array.isArray(row) && row.length === 7 && row.every(Number.isFinite);
+}
+
+function lerpEscorts(a: WorldSnapshot['extra'], b: WorldSnapshot['extra'], t: number) {
+  const before = a?.escorts, after = b?.escorts;
+  // Formation packs only survivors in slot order. A loss shifts later rows,
+  // so take the new roster intact instead of flying one ship into another.
+  if (!Array.isArray(after) || !after.length || after.length > 3 ||
+      !Array.isArray(before) || before.length !== after.length ||
+      !Number.isFinite(b?.flightId) || a?.flightId !== b?.flightId) return b;
+  const escorts = after.map((end, i) => {
+    const start = before[i];
+    if (!escortPose(start) || !escortPose(end)) return end;
+    const q = slerpQuat(
+      { x:start[3], y:start[4], z:start[5], w:start[6] },
+      { x:end[3], y:end[4], z:end[5], w:end[6] }, t);
+    return [lerp(start[0],end[0],t), lerp(start[1],end[1],t), lerp(start[2],end[2],t), q.x,q.y,q.z,q.w];
+  });
+  return { ...b, escorts };
+}
+
 function lerpWorld(a: WorldSnapshot, b: WorldSnapshot, t: number): WorldSnapshot {
   const prev = new Map(a.enemies.map((e) => [e.id, e]));
   return {
     ...b,
+    extra: lerpEscorts(a.extra, b.extra, t),
     ship: lerpPose(a.ship, b.ship, t),
     turret: lerpTurret(a.turret, b.turret, t),
     enemies: b.enemies.map((e) => {
@@ -175,9 +198,12 @@ export class SnapshotBuffer<T> {
 
   push(senderTs: number, recvTs: number, v: T): void {
     const last = this.samples[this.samples.length - 1];
-    if (last && senderTs <= last.st) {
-      if (senderTs < last.st - 5000) this.reset(); // sender restarted its clock
-      else return; // duplicate / out-of-order
+    if (last) {
+      // A paused sender skips many ticks. Start from the resumed pose without
+      // inflating the cadence estimate or blending across the missing interval.
+      const gap = senderTs - last.st;
+      if (gap > 500 || gap < -5000) this.reset();
+      else if (gap <= 0) return; // duplicate / out-of-order
     }
     const o = recvTs - senderTs;
     if (Number.isNaN(this.offset) || o < this.offset) this.offset = o;
@@ -201,6 +227,8 @@ export class SnapshotBuffer<T> {
     this.samples = [];
     this.offset = NaN;
     this.jitter = 0;
+    this.interval = 50;
+    this.lastRecvMs = -Infinity;
   }
 
   sample(nowMs: number): T | null {

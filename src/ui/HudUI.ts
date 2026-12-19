@@ -1,4 +1,7 @@
 import {GunHit} from './GunHit';
+import {localBoostXp} from '../../server/weapons.mjs';
+import type {CareerChange} from '../game/Career';
+import {arenaKitLabel} from './RespawnKit';
 import {CameraButton} from './CameraButton';
 import {courses} from '../game/LagoonCircuit';
 import {recordBest} from '../game/PersonalBests';
@@ -6,6 +9,7 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import './career-debrief.css';
 import './gunsight.css';
 import './stall-cue.css';
 import {viewport} from './Viewport';
@@ -18,6 +22,36 @@ function clockText(seconds:number):string {
 
 function betaClosed(arena:HudSnapshot['arena']):boolean {
   return !!arena && !arena.local && (!!arena.betaEnded || arena.betaSeconds===0);
+}
+
+function careerStrip(id:string){
+  return `<section class="career-strip" id="${id}" aria-label="Pilot progress" role="status" hidden>
+    <strong></strong> <b></b> <span></span>
+    <progress max="1"></progress>
+    <small hidden></small>
+  </section>`;
+}
+
+function showCareer(strip:HTMLElement,change?:CareerChange){
+  strip.hidden=!change;
+  if(!change)return;
+  const {before,after,sessionOnly}=change;
+  const gained=after.xp-before.xp;
+  const promoted=after.xp>before.xp && after.title!==before.title;
+  strip.toggleAttribute('data-promoted',promoted);
+  strip.querySelector('strong')!.textContent=(gained>=0?'+':'')+gained.toLocaleString()+' XP';
+  strip.querySelector('b')!.textContent=(promoted?'Promoted · ':'')+after.title;
+  strip.querySelector('span')!.textContent=after.xp.toLocaleString()+
+    (after.nextXp===null?' XP · Max rank':' / '+after.nextXp.toLocaleString()+' XP');
+  const bar=strip.querySelector('progress')!;
+  bar.value=after.progress;
+  bar.setAttribute('aria-label',after.nextTitle?'Progress to '+after.nextTitle:'Highest rank');
+  const notes=[];
+  if(before.xp<localBoostXp && after.xp>=localBoostXp)notes.push('Offline weapons +15% unlocked');
+  if(sessionOnly)notes.push('This tab only');
+  const note=strip.querySelector('small')!;
+  note.hidden=!notes.length;
+  note.textContent=notes.join(' · ');
 }
 
 function normalizeAngleDelta(deg: number): number {
@@ -83,6 +117,7 @@ export class HudUI {
   private arenaRows!: HTMLTableSectionElement;
   private arenaResults!: HTMLElement;
   private lastArena?: HudSnapshot['arena'];
+  private lastCareer?: CareerChange;
   private lastHost = false;
 
   private gunHit:GunHit;
@@ -171,6 +206,7 @@ export class HudUI {
           <span id="arena-clock" role="timer" hidden></span>
         </div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
+        <div id="arena-kit-current" hidden aria-label="Current loadout"></div>
         <button id="arena-bail" hidden title="Hold for one second to abandon the aircraft. This counts as a loss.">Hold to bail out</button>
         <div id="arena-list" role="region" aria-label="Scroll pilot rankings" tabindex="0">
           <div id="arena-local-help" hidden>Unlimited · Pause to end the battle and log your flight.</div>
@@ -184,6 +220,7 @@ export class HudUI {
         <div class="arena-debrief">
           <div class="arena-kicker">Team deathmatch · Final standings</div>
           <h2 id="arena-winner"></h2>
+          ${careerStrip('arena-career')}
           <footer>
             <span id="arena-waiting">Waiting for the host to start a rematch.</span>
             <button id="arena-rematch" hidden>Rematch</button>
@@ -330,10 +367,13 @@ export class HudUI {
         <div class="end-card">
           <h2 id="end-title">MISSION COMPLETE</h2>
           <p id="end-summary"></p>
-          <table id="flight-scores" class="flight-scores" hidden>
-            <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
-            <tbody></tbody>
-          </table>
+          ${careerStrip('end-career')}
+          <div id="end-score-scroll" tabindex="0" role="region" aria-label="Flight standings">
+            <table id="flight-scores" class="flight-scores" hidden>
+              <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
           <div class="end-buttons">
             <button id="btn-end-restart" class="btn-launch">FLY AGAIN</button>
             <button id="btn-end-lobby" class="hud-btn big">CREW LOBBY</button>
@@ -348,7 +388,7 @@ export class HudUI {
     const scores = this.arenaPanel.querySelector<HTMLElement>('#arena-list')!;
     this.arenaRows = scores.querySelector('table')!.tBodies[0];
     // Keyboard scrolling must not also pitch the aircraft or fire the guns.
-    scores.addEventListener('keydown', event => {
+    for(const list of [scores,this.container.querySelector<HTMLElement>('#end-score-scroll')!])list.addEventListener('keydown', event => {
       if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End','Space'].includes(event.code)) event.stopPropagation();
     });
     const expand = (open:boolean) => {
@@ -445,6 +485,14 @@ export class HudUI {
     const ended=betaClosed(arena);
     if(previous?.winner && previous.id===arena.id && betaClosed(previous) && ended)return;
     const last = previous?.ranks;
+    // A new aircraft can spawn without changing the standings.
+    if(!previous || arena.model!==previous.model || arena.weapon!==previous.weapon ||
+       arena.boost!==previous.boost || !!arena.seconds!==!!previous.seconds || winner!==previous.winner){
+      const kit=this.arenaPanel.querySelector<HTMLElement>('#arena-kit-current')!;
+      kit.hidden=!!winner || !!arena.seconds;
+      kit.textContent=arenaKitLabel(arena.model,arena.weapon)+(arena.boost?' · +15%':'');
+      kit.title=arena.boost?'Pilot upgrade · 15% more weapon damage in solo battles':'Current aircraft and weapon';
+    }
     if(!previous || betaSeconds!==previous.betaSeconds || betaEnded!==previous.betaEnded || winner!==previous.winner){
       const timer=this.arenaPanel.querySelector<HTMLElement>('#arena-beta-clock')!;
       timer.hidden=arena.local || (!ended && betaSeconds==null);
@@ -644,6 +692,13 @@ export class HudUI {
       bail.style.setProperty('--hold',Math.round(bailProgress*100)+'%');
     }
     this.updateArena(snap.arena);
+    // Only the actual log write yields a change. Unfinished rounds and
+    // formation rejoins have no award, even if they show interim standings.
+    if(this.lastCareer!==snap.careerChange){
+      this.lastCareer=snap.careerChange;
+      showCareer(q('#arena-career'),snap.arena?snap.careerChange:undefined);
+      showCareer(q('#end-career'),snap.arena?undefined:snap.careerChange);
+    }
     const guide=q('#run-guide');
     guide.classList.toggle('collision-warning',!!snap.arena?.traffic);
     if(snap.arena){

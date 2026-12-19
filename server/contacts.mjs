@@ -10,12 +10,32 @@ for(let side of [-1,1]){
 for(let x=-4;x<=4;x+=2)spheres.push([x,2.5,8,1.2,2]);
 spheres.push([0,4.7,8,1.3,2]);
 
-function project(out,p){
+// Keep eight centreline samples so the heading test uses the same indices
+// for mixed pairs. Fighter wings sit near the pilot, below the Catalina wing.
+function fighter(span){
+  const points=[];
+  for(let z=-3.5;z<=3.5;z++)points.push([0,0,z,.85,3]);
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+      const x=1.2+i*(span-1.75)/5;
+      points.push([side*x,0,-.55,.65,side<0?0:1]);
+    }
+    points.push([side*1.4,.25,3.9,.65,2]);
+  }
+  points.push([0,.85,4.25,.85,2]);
+  return points;
+}
+const fighters=new Map([
+  ['spitfire',fighter(5.62)],['mustang',fighter(5.65)],
+  ['zero',fighter(6)],['corsair',fighter(6.25)],
+]);
+
+function project(out,p,shape){
   const x=p[3],y=p[4],z=p[5],w=p[6];
   const norm=x*x+y*y+z*z+w*w;
   const s=norm>1e-10?2/norm:0;
-  for(let i=0;i<spheres.length;i++){
-    const b=spheres[i],u=b[0],v=b[1],t=b[2];
+  for(let i=0;i<shape.length;i++){
+    const b=shape[i],u=b[0],v=b[1],t=b[2];
     const a=(y*t-z*v)*s,c=(z*u-x*t)*s,d=(x*v-y*u)*s;
     out[3*i]=p[0]+u+w*a+y*d-z*c;
     out[3*i+1]=p[1]+v+w*c+z*a-x*d;
@@ -43,9 +63,10 @@ function sample(row,now){
     return;
   }
   let h=history.get(row);
-  if(!h){
-    h={p:new Float64Array(10),old:new Float64Array(10),
-      points:new Float64Array(3*spheres.length),start:new Float64Array(3*spheres.length)};
+  const shape=fighters.get(row.model)??spheres;
+  if(!h || h.shape!==shape){
+    h={p:new Float64Array(10),old:new Float64Array(10),shape,tip:shape===spheres?10:4,
+      points:new Float64Array(3*shape.length),start:new Float64Array(3*shape.length)};
     history.set(row,h);
   }
   const elapsed=row.at-h.at;
@@ -62,20 +83,20 @@ function sample(row,now){
 
 function prepare(h){
   if(h.ready)return;
-  project(h.start,h.old);
-  project(h.points,h.p);
+  project(h.start,h.old,h.shape);
+  project(h.points,h.p,h.shape);
   h.ready=true;
 }
 
-function tips(i,j){
-  return spheres[i][4]<2 && spheres[j][4]<2 &&
-    Math.abs(spheres[i][0])>10 && Math.abs(spheres[j][0])>10;
+function tips(a,b,i,j){
+  return a.shape[i][4]<2 && b.shape[j][4]<2 &&
+    Math.abs(a.shape[i][0])>a.tip && Math.abs(b.shape[j][0])>b.tip;
 }
 
 function glancing(a,b,hit){
   // Ignore bank when comparing headings. The first and last keel spheres
   // define the centreline even when the aircraft is inverted.
-  if(!tips(hit.left,hit.right))return false;
+  if(!tips(a,b,hit.left,hit.right))return false;
   // Do not turn an existing brush into a crash as the pilots accelerate apart.
   const existing=hit.first===0 && a.tracked && b.tracked;
   const p=existing?a.old:a.p,q=existing?b.old:b.p;
@@ -95,16 +116,16 @@ function testPair(a,b){
   prepare(a);prepare(b);
   let first=Infinity,left,right;
   let deep=Infinity,innerA,innerB;
-  for(let i=0;i<spheres.length;i++){
-    for(let j=0;j<spheres.length;j++){
+  for(let i=0;i<a.shape.length;i++){
+    for(let j=0;j<b.shape.length;j++){
       const m=i*3,n=j*3;
       const dx=a.start[m]-b.start[n],dy=a.start[m+1]-b.start[n+1],dz=a.start[m+2]-b.start[n+2];
       const t=entry(dx,dy,dz,a.points[m]-b.points[n]-dx,a.points[m+1]-b.points[n+1]-dy,
-        a.points[m+2]-b.points[n+2]-dz,spheres[i][3]+spheres[j][3]);
+        a.points[m+2]-b.points[n+2]-dz,a.shape[i][3]+b.shape[j][3]);
       if(t<=1 && t<first){
         first=t;left=i;right=j;
       }
-      if(t<=1 && t<deep && !tips(i,j)){
+      if(t<=1 && t<deep && !tips(a,b,i,j)){
         if(t===0)return {first:t,left:i,right:j};
         deep=t;innerA=i;innerB=j;
       }
@@ -127,7 +148,7 @@ export function contactPairs(rows,now){
       if(a.taxi && b.taxi)continue;
       const hit=testPair(a,b);
       if(hit){
-        const pair=[other,row,spheres[hit.left][4],spheres[hit.right][4]];
+        const pair=[other,row,a.shape[hit.left][4],b.shape[hit.right][4]];
         Object.defineProperty(pair,'glance',{value:glancing(a,b,hit)});
         hits.push({time:hit.first,pair});
       }

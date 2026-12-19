@@ -214,6 +214,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  careerChange?:import('./game/Career').CareerChange;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;
   inspection?:boolean;

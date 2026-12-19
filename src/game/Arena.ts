@@ -1,5 +1,9 @@
-import {Scene,Vector3,Quaternion,type PerspectiveCamera} from 'three';
+import {Scene,Vector3,Quaternion,Group,Mesh,BufferAttribute,MeshStandardMaterial,type BufferGeometry,type PerspectiveCamera} from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FormationPlane} from '../entities/FormationPlane';
+import {LandPlane} from '../entities/LandPlane';
+import {RemoteMotion} from './RemoteMotion';
+import type {ArenaModelId,ArenaWeaponId} from '../../server/weapons.mjs';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
@@ -17,7 +21,11 @@ import type {LocalArena} from './LocalArena';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={
+  model?:ArenaModelId,weapon?:ArenaWeaponId,nextModel?:ArenaModelId,nextWeapon?:ArenaWeaponId,
+  gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty
+};
+type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,catalina?:FormationPlane};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
   clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
@@ -26,10 +34,43 @@ export type ArenaState={
 };
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
+// Bake the gear-up exterior once per fighter type. Keep painted surfaces,
+// canopy and prop blur, but combine all solid trim into a single draw.
+function fighterTemplate(scene:Scene,kind:Exclude<ArenaModelId,'catalina'>):Group {
+  const plane=new LandPlane(scene,kind,false);
+  plane.root.removeFromParent();
+  plane.sync(plane.root.position,plane.root.quaternion,0,.86,true,false,false,96,320,0);
+  plane.root.updateMatrixWorld(true);
+  const group=new Group();
+  group.name=kind;
+  const parts:BufferGeometry[]=[];
+  plane.root.traverseVisible(mesh=>{
+    if(!(mesh instanceof Mesh))return;
+    const {material,geometry}=mesh;
+    if(material.map || material.transparent){
+      const painted=mesh.clone(false);
+      mesh.matrixWorld.decompose(painted.position,painted.quaternion,painted.scale);
+      group.add(painted);
+      return;
+    }
+    const part=geometry.index?geometry.toNonIndexed():geometry.clone();
+    part.applyMatrix4(mesh.matrixWorld);
+    part.deleteAttribute('uv');
+    const colors=new Float32Array(part.attributes.position.count*3);
+    for(let i=0;i<colors.length;i+=3)material.color.toArray(colors,i);
+    part.setAttribute('color',new BufferAttribute(colors,3));
+    parts.push(part);
+  });
+  group.add(new Mesh(mergeGeometries(parts),new MeshStandardMaterial({vertexColors:true,roughness:.55})));
+  group.visible=false;
+  scene.add(group);
+  return group;
+}
+
 export class Arena {
-  private models=new Map<string,FormationPlane>();
+  private models=new Map<string,RemotePlane>();
+  private templates=new Map<ArenaModelId,Group>();
   private target=new Vector3();
-  private rotation=new Quaternion();
   private last=0;
   private life=0;
   private crashed=false;
@@ -129,6 +170,11 @@ export class Arena {
     this.sites=new SettledWrecks(scene);
     if(state.wrecks)this.sites.sync(state.wrecks);
     if(state.zone)this.ring=new ControlRing(scene);
+    // Human pilots can change airframes at respawn. Bake their shared exteriors
+    // during loading so a new silhouette doesn't stall the live render loop.
+    if(!local && !state.winner && state.rows.filter(row=>!row.bot).length>1){
+      for(const kind of ['spitfire','zero','corsair','mustang'] as const)this.fighterExterior(kind);
+    }
   }
   dispose(){
     this.local?.dispose();
@@ -195,6 +241,28 @@ export class Arena {
     this.view='WATCHING '+(target.name ?? (this.local?undefined:net.players.find(p=>p.id===target.id)?.name) ?? 'PILOT');
   }
   get own(){return this.state.rows.find(r=>r.id===this.playerId);}
+  motionFor(id:string):RemoteMotion|undefined {
+    const model=this.models.get(id);
+    return model?.root.visible ? model.motion : undefined;
+  }
+  private remotePlane(kind:ArenaModelId):RemotePlane {
+    const motion=new RemoteMotion();
+    if(kind==='catalina'){
+      const catalina=new FormationPlane();
+      return {kind,catalina,root:catalina.root,motion};
+    }
+    return {kind,root:this.fighterExterior(kind).clone(),motion};
+  }
+  private fighterExterior(kind:Exclude<ArenaModelId,'catalina'>):Group {
+    // Late joins can introduce fighters to an initially bot-only match.
+    // Hidden templates stay in the scene for normal mission disposal.
+    let template=this.templates.get(kind);
+    if(!template){
+      template=fighterTemplate(this.scene,kind);
+      this.templates.set(kind,template);
+    }
+    return template;
+  }
   // Only transition into a replay on the winning update. Late arrivals go
   // directly to results, and a pilot who bailed out is never shown dying.
   finalLoss(next:ArenaState){
@@ -202,6 +270,13 @@ export class Arena {
     const lost=next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
       this.state.rows.some(old=>old.id===r.id && old.hp>0 && old.life===r.life));
     if(!lost?.pose)return;
+    // Breakup and ArenaWrecks use the Catalina's hull and detachable wings.
+    // The pilot's own fighter uses GameEngine's model-specific crash replay.
+    if(lost.model && lost.model!=='catalina'){
+      const model=this.models.get(lost.id);
+      if(model)model.root.visible=false;
+      return;
+    }
     const parts=lost.surfaces;
     const section=parts && parts[2]>Math.max(parts[0],parts[1]) ? 2 :
       parts && parts[1]>parts[0] ? 1 : -1;
@@ -230,6 +305,7 @@ export class Arena {
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
+      model:own?.model,weapon:own?.weapon,nextModel:own?.nextModel,nextWeapon:own?.nextWeapon,boost:!!this.local?.boost,
       betaSeconds,betaEnded,winner,winnerId,winnerName,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -237,6 +313,9 @@ export class Arena {
     const payload={id:this.state.id,life:this.life,...data};
     if(this.local)this.local.send(kind,payload);
     else net.sendGameEvent(kind,payload);
+  }
+  selectKit(model:ArenaModelId,weapon:ArenaWeaponId){
+    this.send('arenaKit',{model,weapon});
   }
   crash(){
     this.crashed=true;
@@ -249,7 +328,7 @@ export class Arena {
   fire(origin:Vector3,direction:Vector3){
     if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
   }
-  update(dt:number,f:FlightDynamics,entities:MissionEntities){
+  update(dt:number,f:FlightDynamics,entities:MissionEntities,onSpawn?:(position:Vector3,heading:number,row:Row)=>boolean){
     this.ring?.update(this.state.zone);
     const own=this.own;
     this.contacts.length=0;
@@ -269,30 +348,34 @@ export class Arena {
         if(model?.root.visible && !row.hp){
           if(row.sunk)entities.spawnWaterSplash(model.root.position,1.2);
           else if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
-            this.wrecks.add(row.slot,row.pose,row.surfaces);
+            if(model.kind==='catalina')this.wrecks.add(row.slot,row.pose,row.surfaces);
             if(row.bailed)this.chutes.set(row.id,new Bailout(this.scene,row.pose));
             else entities.spawnExplosion(model.root.position,0xff7432,8,4);
           }else entities.spawnExplosion(model.root.position,0xff7432,16,10);
         }
-        if(model)model.root.visible=false;
+        if(model){
+          model.root.visible=false;
+          model.motion.reset();
+        }
         continue;
       }
-      if(!model){
-        model=new FormationPlane();
-        model.root.visible=false;
+      const kind=row.model??'catalina';
+      if(!model || model.kind!==kind){
+        model?.root.removeFromParent();
+        model=this.remotePlane(kind);
         this.scene.add(model.root);
         this.models.set(row.id,model);
       }
-      const root=model.root;
-      this.target.fromArray(row.pose);
-      this.rotation.fromArray(row.pose,3).normalize();
-      const alpha=!root.visible||root.position.distanceToSquared(this.target)>10000?1:1-Math.exp(-23*dt);
+      const {root,motion,catalina}=model;
+      motion.step(dt,row.pose,row.life,!!this.state.winner);
       root.visible=true;
-      root.position.lerp(this.target,alpha);
-      root.quaternion.slerp(this.rotation,alpha);
-      model.leftEngineDamage=row.engines?.[0]??0;
-      model.rightEngineDamage=row.engines?.[1]??0;
-      model.update(dt,.86);
+      root.position.copy(motion.position);
+      root.quaternion.copy(motion.quaternion);
+      if(catalina){
+        catalina.leftEngineDamage=row.engines?.[0]??0;
+        catalina.rightEngineDamage=row.engines?.[1]??0;
+        catalina.update(dt,.86);
+      }
       if(this.state.collisions)this.scrape(row,root.position,root.quaternion,entities);
       if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)
         this.trail(row,root.position,root.quaternion,entities);
@@ -310,9 +393,12 @@ export class Arena {
       this.life=own.life;
       const {pos,heading}=arenaPosition(own.slot);
       // Break the head-on deadlock if both pilots respawn at the same instant.
-      f.reset(pos,heading+(this.state.collisions && own.deaths>0 ? .16 : 0));
-      f.velocity.setLength(72);
-      f.throttle=.86;
+      const yaw=heading+(this.state.collisions && own.deaths>0 ? .16 : 0);
+      if(!onSpawn?.(pos,yaw,own)){
+        f.reset(pos,yaw);
+        f.velocity.setLength(72);
+        f.throttle=.86;
+      }
     }
     // A repair can complete between two render ticks, even if another
     // shot arrives before the next frame. Use ordered relay surface totals.
@@ -334,9 +420,10 @@ export class Arena {
       : '';
     if(own.bailed && own.pose && !this.chutes.has(own.id)){
       this.chutes.set(own.id,new Bailout(this.scene,own.pose));
-      this.wrecks.add(own.slot,own.pose,own.surfaces);
+      if(!own.model || own.model==='catalina')this.wrecks.add(own.slot,own.pose,own.surfaces);
     }
-    if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose){
+    if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose &&
+        (!own.model || own.model==='catalina')){
       const section=this.damage.fracture || (own.slot%2?1:-1);
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
     }

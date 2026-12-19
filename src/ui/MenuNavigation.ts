@@ -1,4 +1,5 @@
-import {MenuPad, type MenuPadEvent} from '../input/MenuPad';
+import {MenuPad, menuButtonDown, menuDeviceRole, type MenuPadEvent} from '../input/MenuPad';
+import {decodePovHat} from '../input/ControllerDrivers';
 import {menuTargets, moveMenuFocus, focusMenuTarget} from './MenuFocus';
 import {MenuHints} from './MenuHints';
 import {MenuEdit} from './MenuEdit';
@@ -11,6 +12,40 @@ export function installMenuNavigation(){
   let root:HTMLElement|null=null, last:HTMLElement|null=null;
   let device:number|undefined;
   let identity="";
+  const kitReady=new Map<number,{id:string; mapping:string}>();
+  // During a loss replay the pilot may still be holding the flight stick.
+  // Read only a fresh D-pad or hat press, never a flight axis or trigger.
+  function cycleKit(panel:HTMLElement,pads:readonly (Gamepad|null)[]){
+    for(const index of kitReady.keys())if(!pads[index]?.connected)kitReady.delete(index);
+    let action:string|undefined;
+    for(const pad of pads){
+      if(!pad?.connected)continue;
+      const role=menuDeviceRole(pad);
+      if(!role)continue;
+      let x=0,y=0;
+      if(role==='pad'){
+        x=Number(menuButtonDown(pad,15))-Number(menuButtonDown(pad,14));
+        y=Number(menuButtonDown(pad,13))-Number(menuButtonDown(pad,12));
+      }else{
+        const raw=pad.axes[role==='yoke' && pad.axes.length===3?2:9];
+        if(raw){
+          const hat=decodePovHat(raw);
+          x=hat.x;
+          y=-hat.y;
+        }
+      }
+      const ready=kitReady.get(pad.index);
+      if(!x && !y){
+        if(ready?.id!==pad.id || ready.mapping!==pad.mapping)
+          kitReady.set(pad.index,{id:pad.id,mapping:pad.mapping});
+        continue;
+      }
+      kitReady.delete(pad.index);
+      if(ready?.id===pad.id && ready.mapping===pad.mapping)
+        action??=y ? (y>0?'weapon-next':'weapon-prev') : (x>0?'model-next':'model-prev');
+    }
+    if(action)panel.querySelector<HTMLButtonElement>(`[data-kit="${action}"]`)?.click();
+  }
   const shown=(el:HTMLElement|null)=>el && !el.hidden && !el.classList.contains('hidden');
   function current():HTMLElement|null{
     // A modal may be opened on top of another modal, including the remapper.
@@ -22,13 +57,14 @@ export function installMenuNavigation(){
     }
     if(shown(lobby))return lobby;
     if(!shown(document.getElementById('hud-root')))return null;
-    for(const id of ['arena-results','hud-end-modal']){
+    for(const id of ['arena-results','hud-end-modal','respawn-kit']){
       const el=document.getElementById(id);
       if(shown(el))return el;
     }
     return null;
   }
   function clear(rollback=false){
+    kitReady.clear();
     if(rollback && edit.active?.isConnected)edit.handle('back');
     edit.reset();
     keyboard.reset();
@@ -69,7 +105,7 @@ export function installMenuNavigation(){
       if(next)focusMenuTarget(next);
     }
     const next=current();
-    if(!next){clear();return;}
+    if(!next || next.id==='respawn-kit'){clear();return;}
     if(next!==scope || wasEditing!==(!!edit.active || keyboard.active))sampler.reset();
     if(next!==scope){
       root=next;
@@ -95,6 +131,10 @@ export function installMenuNavigation(){
     if(!next)return;
     let pads;
     try{pads=navigator.getGamepads();}catch{return;}
+    if(next.id==='respawn-kit'){
+      cycleKit(next,pads);
+      return;
+    }
     if(device!==undefined && (!pads[device]?.connected || pads[device]?.id!==identity))clear(true);
     if(last && !last.isConnected && !keyboard.active){
       const targets=menuTargets(next);

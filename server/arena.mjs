@@ -6,6 +6,7 @@ import {ignite,advanceFire} from './fire.mjs';
 import {advanceFlood} from './flood.mjs';
 import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
+import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
 
 // Node and secure browser origins provide randomUUID. Plain HTTP on a LAN
@@ -87,17 +88,27 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
       const minutes=teams && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
       openArena(room,client,{map:data.map,teams,killLimit,minutes,control,rotating,collisions:data.collisions===true,
+        model:room.local===true && isArenaModelId(data.model)?data.model:'catalina',
+        weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
     return true;
   }
   const a=room.arena,r=a?.rows.get(client.id);
-  if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life || !r.hp)return true;
+  if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
+  if(kind==='arenaKit'){
+    if(!r.bot && !r.hp && now<r.back && isArenaModelId(data.model) && isArenaWeaponId(data.weapon)){
+      r.nextModel=data.model;
+      r.nextWeapon=data.weapon;
+    }
+    return true;
+  }
+  if(!r.hp)return true;
   if(kind==='arenaPose' && finite(data.pose,10) && now-r.at>=25){
     const p=data.pose;
     if(r.hp<100){
-      const resting=data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
+      const resting=r.model==='catalina' && data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
         Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
       if(!resting)r.repairStart=undefined;
       else if(r.repairStart===undefined || now-r.at>500)r.repairStart=now;
@@ -145,10 +156,13 @@ function shoot(room,r,shot,now){
   if((room.arena.zone && now<r.shield) || !r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
   const [x,y,z,u,v,w]=shot;
   if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return;
-  r.next=now+65;
+  const weapon=arenaWeapon(r.weapon,room.local===true && room.localBoost===true && !r.bot);
+  // Retain the original Twin .50 network tolerance. Slower guns allow
+  // half a referee tick of arrival jitter.
+  r.next=now+weapon.intervalMs-(weapon.id==='fifty_cal'?35:25);
   interruptRepair(r);
   const a=room.arena;
-  a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now});
+  a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now,weapon});
   multicast(room,'arenaTracer',{id:a.id,shot},r.id);
 }
 
@@ -263,6 +277,7 @@ export function tickArena(room,now=Date.now()){
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,gunHits,back,hp,shield,next,team}=row;
     const record={kills,assists,deaths,gunHits,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
+      model:row.model,weapon:row.weapon,nextModel:row.nextModel,nextWeapon:row.nextWeapon,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
     if(a.winner || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
@@ -280,7 +295,8 @@ export function tickArena(room,now=Date.now()){
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
       a.returns.delete(scoreId);
-      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,...saved};
+      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,
+        model:a.settings.model,weapon:a.settings.weapon,...saved};
       if(r.hp && !a.winner)r.life=++a.serial;
       a.rows.set(p.id,r);
     }
@@ -313,6 +329,7 @@ export function tickArena(room,now=Date.now()){
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,gunHits:r.gunHits,
+    model:r.model,weapon:r.weapon,nextModel:r.nextModel,nextWeapon:r.nextWeapon,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     leak:r.leak,flood:r.flood,sunk:r.sunk,
@@ -335,6 +352,17 @@ const sections=[
   [-4.81,2.33,-3.83,-2.99,4.15,-2.03],
   [2.99,2.33,-3.83,4.81,4.15,-2.03]
 ];
+function fighterBoxes(span){
+  return [
+    [-span,-1.1,-2.1,-1.2,1.1,1.1],
+    [1.2,-1.1,-2.1,span,1.1,1.1],
+    [-2.3,-.75,2.2,2.3,1.85,5],
+    [-1.2,-1.4,-4.5,1.2,1.4,2.2],
+  ];
+}
+const fighterSections={
+  spitfire:fighterBoxes(5.62),zero:fighterBoxes(6),corsair:fighterBoxes(6.25),mustang:fighterBoxes(5.65)
+};
 const origin=new Float64Array(3),direction=new Float64Array(3);
 // Apply the inverse orientation without allocating a matrix per contact.
 function local(out,x,y,z,i,j,k,w,scale){
@@ -343,17 +371,18 @@ function local(out,x,y,z,i,j,k,w,scale){
   out[1]=y-w*b+k*a-i*c;
   out[2]=z-w*c+i*b-j*a;
 }
-function sectionHit(p,b,length,x,y,z,distanceSq){
+function sectionHit(p,b,length,x,y,z,distanceSq,model){
+  const boxes=fighterSections[model]??sections;
   const i=p[3],j=p[4],k=p[5],w=p[6],norm=i*i+j*j+k*k+w*w;
   const scale=norm>1e-10?2/norm:0;
   local(origin,-x,-y,-z,i,j,k,w,scale);
   local(direction,b.u,b.v,b.w,i,j,k,w,scale);
   let first=Infinity,part=-1;
   // Resolve the engines before their own overlapping wing volumes.
-  for(let s=0;s<sections.length;s++){
-    const n=(s+4)%sections.length;
+  for(let s=0;s<boxes.length;s++){
+    const n=(s+4)%boxes.length;
     if(part>=4 && n===part-4)continue;
-    const box=sections[n];
+    const box=boxes[n];
     let near=0,far=first;
     for(let axis=0;axis<3;axis++){
       const d=direction[axis],o=origin[axis];
@@ -371,7 +400,7 @@ function sectionHit(p,b,length,x,y,z,distanceSq){
   // Keep the original forgiving hull radius, but don't let its leading
   // edge consume a wing or tail hit one tick before the bullet arrives.
   if(part>=0 && part!==3)return first<=length?part:-1;
-  return first<=length || distanceSq<=110.25?3:-1;
+  return first<=length || distanceSq<=(boxes===sections?110.25:20.25)?3:-1;
 }
 
 function collisionLoss(a,r,part,now){
@@ -397,6 +426,10 @@ function wingGraze(a,r,part,now){
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
+      r.model=r.nextModel??r.model??'catalina';
+      r.weapon=r.nextWeapon??r.weapon??'fifty_cal';
+      r.nextModel=r.nextWeapon=undefined;
+      r.next=0;
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.leak=r.flood=r.sunk=r.onWater=undefined;
@@ -422,8 +455,9 @@ function simulate(room,a,activeBots,now){
   a.bullets=a.bullets.filter(b=>{
     if(a.winner)return false;
     const shooter=a.rows.get(b.owner);
-    if(now-b.start>3600 || !shooter)return false;
-    const length=(now-b.at)*.25;
+    const weapon=b.weapon??arenaWeapon('fifty_cal');
+    if(now-b.start>weapon.lifeSeconds*1000 || !shooter)return false;
+    const length=(now-b.at)*weapon.speed/1000;
     b.at=now;
     for(const r of a.rows.values()){
       if(!r.hp || !r.pose || r.id===b.owner || r.shield>now || now-r.at>750)continue;
@@ -432,12 +466,12 @@ function simulate(room,a,activeBots,now){
       const t=Math.min(length,Math.max(0,x*b.u+y*b.v+z*b.w));
       const distanceSq=(x-t*b.u)**2+(y-t*b.v)**2+(z-t*b.w)**2;
       if(distanceSq>256)continue;
-      const part=sectionHit(r.pose,b,length,x,y,z,distanceSq);
+      const part=sectionHit(r.pose,b,length,x,y,z,distanceSq,r.model);
       if(part<0)continue;
       if(part<3){
         r.surfaces??=[0,0,0];
-        r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
-      }else if(part===3){
+        r.surfaces[part]=Math.min(100,r.surfaces[part]+weapon.damage);
+      }else if(part===3 && r.model==='catalina'){
         r.leak=true;
         r.flood??=0;
       }else if(part>=4){
@@ -451,7 +485,7 @@ function simulate(room,a,activeBots,now){
       interruptRepair(r);
       shooter.gunHits++;
       r.lastHitBy=shooter.scoreId??shooter.id;
-      r.hp-=14;
+      r.hp-=weapon.damage;
       if(r.hp<=0)down(a,r,shooter,now);
       else if(a.teams){
         r.hits??=new Map();

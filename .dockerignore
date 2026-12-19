@@ -15,6 +15,8 @@
 !server/relay.mjs
 !server/arena.mjs
 !server/arena.d.mts
+!server/weapons.mjs
+!server/weapons.d.mts
 !server/control.mjs
 !server/fire.mjs
 !server/contacts.mjs

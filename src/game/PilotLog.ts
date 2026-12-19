@@ -1,4 +1,5 @@
 import {activeProfile, listProfiles, profileKey, profilesSessionOnly} from './Profiles.ts';
+import {careerRank, type CareerChange} from './Career.ts';
 
 export type FlightRecord = {
   aircraft: string;
@@ -106,9 +107,12 @@ export function readFlights(id = activeProfile().id): FlightRecord[] {
   return load(id).rows.map(row => ({ ...row }));
 }
 
-export function readCareer(id = activeProfile().id): Career {
-  const {rows, archived} = load(id);
+function totals({rows, archived}: LogState): Career {
   return rows.reduce(addFlight, { ...archived });
+}
+
+export function readCareer(id = activeProfile().id): Career {
+  return totals(load(id));
 }
 
 export function logSessionOnly(id = activeProfile().id): boolean {
@@ -205,7 +209,7 @@ export function discardStagedLog(id: string): void {
   } catch { /* Storage became unavailable. Keep the imported career in this tab. */ }
 }
 
-export function recordFlight(row: FlightRecord, id = activeProfile().id): void {
+export function recordFlight(row: FlightRecord, id = activeProfile().id): CareerChange | undefined {
   const flight = normalize(row);
   if (!flight) return;
   const log = load(id);
@@ -219,11 +223,19 @@ export function recordFlight(row: FlightRecord, id = activeProfile().id): void {
       rows.splice(index, 1);
     }
   }
+  // Compare the same log before and after the merge. A resumed flight may
+  // already have earned part of its XP from a previous connection.
+  const before = careerRank(totals(log));
   const previous = log.rows;
   log.rows = [flight, ...rows].sort(newestFirst);
   // A delayed result can itself be the evicted row.
   const evicted = log.rows.length > limit ? log.rows.pop() : undefined;
   if (evicted) log.archived = addFlight(log.archived, evicted);
+  persistFlight(log, id, previous, evicted);
+  return {before, after: careerRank(totals(log)), sessionOnly: log.sessionOnly};
+}
+
+function persistFlight(log: LogState, id: string, previous: FlightRecord[], evicted?: FlightRecord): void {
   if (log.sessionOnly) return;
   const storageKey = profileKey(key, id);
   try {

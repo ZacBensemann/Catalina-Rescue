@@ -1,0 +1,99 @@
+#respawn-kit {
+  --kit-width: 440px;
+  --kit-bottom: max(14px, env(safe-area-inset-bottom));
+  position: absolute;
+  z-index: 6;
+  bottom: var(--kit-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(var(--kit-width), 96%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+  padding: 7px;
+  background: #071a28f5;
+  border: 1px solid #88b5cb91;
+  border-top: 2px solid #ffc36b;
+  border-radius: 8px;
+  box-shadow: 0 5px 18px #02131f6b;
+  font: 700 14px/1.2 system-ui, sans-serif;
+  color: #fff6df;
+  pointer-events: auto;
+  user-select: none;
+}
+#respawn-kit:not([hidden]) { display: grid }
+/* A loss replay suppresses the flight instruments but the server clock runs on. */
+#hud-root:has(#duel-fate:not(:empty)) > #respawn-kit:not([hidden]) { display: grid !important }
+/* In spectator view the guide already pairs the countdown with the callsign.
+   During impact replay that guide disappears, leaving the kit's own timer. */
+#hud-root.sortie.arena-respawning:has(#run-guide:not(:empty)):not(:has(#duel-fate:not(:empty))) #respawn-kit [role=timer] {
+  display: none;
+}
+#respawn-kit header {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 4px;
+  color: #ffce84;
+  font-size: 11px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+#respawn-kit .kit-picker {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  background: #102f41;
+  text-align: center;
+  border-radius: 5px;
+}
+#respawn-kit small {
+  display: block;
+  color: #bad8e5;
+  text-transform: uppercase;
+  font: 700 10px/1.45 system-ui;
+  letter-spacing: .06em;
+}
+#respawn-kit kbd { color: #ffce84; font: inherit }
+#respawn-kit button {
+  height: 44px;
+  color: #ffdc97;
+  background: #1a4359;
+  border: 1px solid #527a91;
+  border-radius: 5px;
+  font: 600 26px/1 system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+#respawn-kit button:hover { background: #24556b }
+#respawn-kit button:active { background: #ffc36b; color: #081623 }
+#respawn-kit button:focus-visible { outline: 2px solid #ffdb89; outline-offset: -3px }
+#hud-root:has(#respawn-kit:not([hidden])) #duel-fate:not(:empty) { bottom: calc(102px + env(safe-area-inset-bottom)) }
+html #hud-root:has(#respawn-kit:not([hidden])) #run-guide {
+  top: auto;
+  bottom: calc(102px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 52%;
+  padding: 5px 9px;
+  text-align: center;
+}
+@media (max-width: 740px) {
+  #respawn-kit { --kit-width: 360px; font-size: 12px; padding: 5px; gap: 4px }
+}
+@media (max-width: 660px) and (min-height: 521px) {
+  html.touch-flight #respawn-kit { --kit-bottom: calc(166px + env(safe-area-inset-bottom)) }
+  html.touch-flight #hud-root:has(#respawn-kit:not([hidden])) :is(#duel-fate:not(:empty),#run-guide) {
+    bottom: calc(252px + env(safe-area-inset-bottom));
+    max-width: 94%;
+  }
+}
+@media (max-width: 660px) and (max-height: 520px) {
+  html.touch-flight #hud-root:has(#respawn-kit:not([hidden])) #touch-pilot { display: none }
+}
+@media (max-width: 350px) {
+  #respawn-kit small { font-size: 9px; letter-spacing: 0 }
+  #respawn-kit .kit-picker { grid-template-columns: 40px minmax(0,1fr) 40px }
+}

@@ -25,3 +25,15 @@ export function sightDirection(camera:PerspectiveCamera,muzzle:Vector3,x:number,
   return new Vector3(2*x-1,1-2*y,.5).unproject(camera)
     .sub(eye).setLength(250).add(eye).sub(muzzle).normalize();
 }
+
+/** Project the required muzzle ray onto the same 250 m sight sphere used
+ * by sightDirection. This accounts for a chase camera above the muzzle. */
+export function interceptCue(eye:Vector3,muzzle:Vector3,hit:Vector3):Vector3 {
+  const direction=hit.clone().sub(muzzle).normalize();
+  const offset=muzzle.clone().sub(eye);
+  const b=offset.dot(direction);
+  const discriminant=b*b+250*250-offset.lengthSq();
+  if(discriminant<0 || direction.lengthSq()===0)return hit.clone();
+  const distance=Math.sqrt(discriminant)-b;
+  return distance>0 ? direction.multiplyScalar(distance).add(muzzle) : hit.clone();
+}

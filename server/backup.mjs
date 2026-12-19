@@ -79,7 +79,8 @@ export function validateBackup(backup) {
     total.score += row.score;
     check(bounded(total.seconds) && bounded(total.score));
   }
-  const base = Math.floor(total.seconds / 10);
+  // Match careerRank: round accumulated flight time once, to the nearest ms.
+  const base = Math.floor(Math.round(total.seconds * 1000) / 10000);
   const bonus = total.kills * 3 + total.assists * 2 + total.rescued * 6;
   check(base + Math.min(bonus, Math.floor(base / 2)) >= paintXP.get(livery));
   const clean = {format, version, name:text(name, true), livery, log:{flights, archived}};

@@ -1,3 +1,4 @@
+import type {ArenaWeaponId,ArenaModelId} from '../../server/weapons.mjs';
 import {arenaEvent,tickArena,type ArenaClient,type ArenaRoom} from '../../server/arena.mjs';
 import type {ArenaState} from './Arena';
 import type {Difficulty} from '../types';
@@ -5,6 +6,9 @@ import type {PacificMap} from '../world/PacificMaps';
 
 export type LocalArenaOptions={
   map:PacificMap;
+  model?:ArenaModelId;
+  weapon?:ArenaWeaponId;
+  localBoost?:boolean;
   teams:boolean;
   enemies:number;
   allies?:number;
@@ -24,6 +28,7 @@ const tickMs=50;
 export class LocalArena {
   readonly playerId='local-pilot';
   readonly initial:ArenaState;
+  readonly boost:boolean;
   private readonly pilot:ArenaClient;
   private readonly room:ArenaRoom;
   // Leave room for the referee's first pose and shot rate checks at spawn.
@@ -48,14 +53,15 @@ export class LocalArena {
         }else if(kind==='arenaTracer' && first)onTracer(data);
       },
     };
-    this.room={hostId:this.playerId,players:new Map([[this.playerId,this.pilot]])};
+    this.boost=options.localBoost===true;
+    this.room={local:true,localBoost:this.boost,hostId:this.playerId,players:new Map([[this.playerId,this.pilot]])};
     arenaEvent(this.room,this.pilot,'arenaOpen',options,this.time);
     if(!first)throw new Error('Could not start the local battle.');
     this.initial=first;
   }
 
   send(kind:string,data:object):void{
-    if(this.stopped || (kind!=='arenaPose' && kind!=='arenaShot' && kind!=='arenaCrash' && kind!=='arenaBail'))return;
+    if(this.stopped || (kind!=='arenaPose' && kind!=='arenaShot' && kind!=='arenaCrash' && kind!=='arenaBail' && kind!=='arenaKit'))return;
     // Keep sub-tick input times so fast guns are not rounded to 50 ms slots.
     arenaEvent(this.room,this.pilot,kind,structuredClone(data),this.time+Math.floor(this.remainder));
   }

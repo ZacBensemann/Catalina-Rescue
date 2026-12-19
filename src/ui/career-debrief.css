@@ -1,0 +1,68 @@
+.career-strip:not([hidden]) {
+  --rank-color: #8ee4cf;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: #041822;
+  color: #bfdcea;
+  font: 600 13px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.career-strip[data-promoted] { --rank-color: #ffce7e }
+.career-strip strong { color: var(--rank-color); font-weight: 850 }
+.career-strip b { color: #fff6e3 }
+.career-strip progress {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: #254355;
+  overflow: hidden;
+  accent-color: var(--rank-color);
+}
+.career-strip progress::-webkit-progress-bar { background: #254355 }
+.career-strip progress::-webkit-progress-value { background: var(--rank-color) }
+.career-strip progress::-moz-progress-bar { background: var(--rank-color) }
+.career-strip small { flex-basis: 100%; color: #ffda93; font-size: 12px }
+
+/* Keep replay and lobby actions outside the scrolling flight standings. */
+#hud-end-modal .end-card {
+  display: flex;
+  flex-direction: column;
+  width: min(94%, 480px);
+  max-height: calc(100% - 24px);
+  gap: 12px;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#hud-end-modal .end-card :is(h2,p,.flight-scores) { margin: 0 }
+#end-score-scroll:has(#flight-scores[hidden]) { display: none }
+#end-score-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#end-score-scroll:focus-visible { outline: 2px solid #ffcd78; outline-offset: 1px }
+#end-score-scroll th { position: sticky; top: 0; background: #0c2130 }
+#hud-end-modal .end-buttons { flex: none }
+@media (max-height: 480px), (max-width: 480px) {
+  .career-strip:not([hidden]) { padding: 6px 8px; gap: 4px 6px; font-size: 12px }
+  .career-strip small { font-size: 11px }
+  #hud-end-modal .end-card { padding: 10px; gap: 7px }
+  #hud-end-modal .end-card h2 { font-size: 21px; line-height: 1.1 }
+  #hud-end-modal #end-summary { font-size: 12px; line-height: 1.35 }
+  #hud-end-modal .end-buttons { gap: 8px }
+  #hud-end-modal .end-buttons button { min-height: 44px; font-size: 12px; padding: 8px 12px }
+  #end-score-scroll :is(th,td) { padding: 4px 6px }
+}
+@media (max-height: 330px) {
+  #arena-results .arena-debrief:has(#arena-career:not([hidden])) { gap: 4px; padding-block: 5px }
+  .career-strip:not([hidden]) { padding-block: 4px; gap: 3px 6px }
+}

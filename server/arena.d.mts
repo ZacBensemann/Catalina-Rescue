@@ -8,6 +8,8 @@ export type ArenaClient={
   sendJson:(error:{message:string})=>void;
 };
 export type ArenaRoom={
+  local?:boolean;
+  localBoost?:boolean;
   hostId:string;
   players:Map<string,ArenaClient>;
   arena?:unknown;
