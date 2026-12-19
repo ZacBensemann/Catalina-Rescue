@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Let a host choose bot counts and Cadet, Veteran or Ace skill for each side~~ *(Implemented 2026-12-19 by Codex — `d0ae921`: Relay pilots bank, anticipate moving targets, break out of prolonged turns and rejoin after losses. Skill badges appear alongside callsigns.)*
+- [x] ~~Tune co-op escorts and fighter opposition independently~~ *(Implemented 2026-12-19 by Codex — `d0ae921`: Skill affects pursuit and aim. Duel fighters evaluate both pilots with matching hit tolerances.)*
+- [x] ~~Reduce full battle network traffic~~ *(Implemented 2026-12-19 by Codex — `d0ae921`: Round replicated poses while retaining exact server collision and aiming inputs.)*
+
 - [x] ~~Keep team totals visible in flight and distinguish allies from enemies by shape and label on the chart.~~ *(Implemented 2026-12-19 by Codex — `0d8dd81`: cyan ally squares, red enemy dots and expanded callsign labels.)*
 
 - [x] ~~Make a multi-pilot battle readable~~ *(Implemented 2026-12-19 by Codex — `3eb988c`: Personal standings, 1,000 points per kill, chart callsigns and five-second individual respawns.)*

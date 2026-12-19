@@ -16,6 +16,15 @@
 
 ## 2026-12-19
 
+### Codex · `d0ae921` · Multiplayer dogfight bots
+
+- Released Fly v11 from a scoped archive with no active rooms. Image `deployment-01MA64X7H0C487YPK3TSN482GZ` on Singapore Machine `7845740ad01628` passed health and DNS. Public Edge check `tests/battle_smoke.py --live --teams --bots` passed five-digit joining, readiness, synthetic voice, Coral Crown, two human pilots, a Red Ace and two Blue Cadets. Zero rooms and clients remained after verification.
+
+- Host Team Deathmatch with separate Red and Blue AI counts and skills, or fly free-for-all against bots. Human pilots displace bots at 16 aircraft. The lobby reports the launch roster, and standings label AI skill. Co-op escorts have their own difficulty. Enemy fighters in duels can target either pilot. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed .dockerignore, Dockerfile, package.json, server/{arena,bots}.mjs, src/{startGame,types}.ts, src/style.css, src/ai/EnemyTacticsAI.ts, src/entities/MissionEntities.ts, src/game/{Arena,Escorts,Formation,GameEngine}.ts, src/ui/{HudUI,LobbyUI}.ts, src/ui/arena-scores.css, tests/{ai-skill,bot-flight,bots}.mjs and tests/{battle_smoke,benchmark,dogfight_bots,hosted}.py.
+- Passed 151 Node tests, production build with the existing chunk warning and diff checks. Local Edge exercised phone-sized controls, solo bot launches, late joining, over-capacity previews, skill changes and host migration. Arena and mixed crew checks also passed during integration.
+- On Radeon D3D11 at 1920×1080 High, one pilot and 15 Veteran bots averaged 59.91 fps for 30 seconds after warmup. Frame time p95 was 17.0 ms and p99 was 17.3 ms. Adaptive resolution ranged from 1680×945 to 1920×1080. No crew video in this sample. In a one-minute relay simulation, rounded poses reduced outgoing JSON per listener from 104.4 to 70.3 kB/s. Terrain clearance uses altitude floors.
+
 ### Codex · `0d8dd81` · Team Deathmatch on Fly v10
 
 - New pilots fill the smaller side. Allied shots cause no damage. Team kill totals survive departures and respawns. See [Game Feel](GAME_DESIGN.md#game-feel) for chart markers and standings. Battles continue until the host starts another flight. Voice is room-wide.

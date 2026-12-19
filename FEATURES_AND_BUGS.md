@@ -109,6 +109,11 @@
 - [x] ~~Add map previews, invite paste, compact roster, ready tally and visible mobile debrief.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
 - [x] ~~Adapt effects under load and measure frame pacing and crew video delivery.~~ *(Completed 2026-12-19 by Codex — `3eb988c`)*
 - [x] ~~Add team battles with automatic sides, protected allies, shared totals and team chart markers.~~ *(Completed 2026-12-19 by Codex — `0d8dd81`)*
+- [x] ~~Add selectable AI teammates and opponents, independent difficulty, solo room starts, human priority and late joining.~~ *(Completed 2026-12-19 by Codex — `d0ae921`)*
+- [x] ~~Make duel fighters consider either pilot and share host difficulty with wingmen.~~ *(Completed 2026-12-19 by Codex — `d0ae921`)*
+- [x] ~~Prevent prolonged AI turning stalemates and reduce battle snapshot traffic.~~ *(Completed 2026-12-19 by Codex — `d0ae921`)*
+- [x] ~~Verify bot skill selection and shared standings in a public team match.~~ *(Completed 2026-12-19 by Codex — `d0ae921`, Fly v11)*
+- [ ] Validate bot terrain clearance over every island and measure full battles with geographically separated pilots. Current arena bots use conservative altitude floors.
 - [ ] Add assists, an optional victory target and a team debrief. Measure hit registration under sustained real-world latency and packet loss.
 - [x] ~~Publish 16-player rooms and voice to Fly and verify a two-browser public match.~~ *(Completed 2026-12-19 by Codex — `3eb988c`, Fly v9)*
 - [ ] Check USB OTG flight joystick detection on the Galaxy S24 Ultra, including axis travel, throttle, trigger and touch overlay behavior.

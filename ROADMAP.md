@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `d0ae921` · Independent AI counts and skills in team battles and co-op, free-for-all opponents, solo bot starts and human priority at capacity.
+
 - 19 December 2026 · `0d8dd81` · Team Deathmatch with balanced entry, shared kill totals, friendly fire disabled and chart affiliations. Assists, win limits and side-specific voice remain open.
 
 - 19 December 2026 · `3eb988c` · 16 room members, free-for-all, individual respawns, migration and room-wide voice. Team play, channel selection and real-world 16-device performance remain open.
