@@ -6,7 +6,8 @@ type Brief = [title: string, orders: string, action: string];
 function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string) {
   const orders: string[] = [];
   if (teams) {
-    const control = limit === 'control';
+    const control = limit === 'control' || limit === 'rotating';
+    if (limit === 'rotating') orders.push('Island Hop has three sectors. Follow the active zone as it moves every 30 seconds.');
     orders.push(control
       ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
       : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);

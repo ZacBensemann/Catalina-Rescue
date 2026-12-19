@@ -1822,6 +1822,9 @@ export class GameEngine {
         shipZ: this.flight.position.z,
         shipHeadingRad: this.flight.getHeadingRad(),
         reticleX: this.reticleNormX,
+        gunHits:this.arena ? this.arena.own?.gunHits : this.formation?.duel
+          ? (multiplayer.isHost?this.formation.duel.hits.lead:this.formation.duel.hits.rival)
+          : this.entities.gunHits,
         gunFiring:this.fireCooldown>0 && this.aircraft.hull>0,
         reticleY: this.reticleNormY,
         muted: this.sound.isMuted(),

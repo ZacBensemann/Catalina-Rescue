@@ -877,8 +877,12 @@ export class CatalinaAircraft {
     this.cockpitGroup.add(compassGroup);
 
     // 3. 1024x512 Live 12-Dial + Real-Blip Green Marine Radar CRT Instrument Panel!
-    // Framed directly for eye (-0.08, 1.72, -4.18) -> 100% sharp & unobstructed!
-    const instMat = new THREE.MeshBasicMaterial({ map: this.cockpitInstruments.texture });
+    // Keep the backlit scale markings and silver toggles distinct from the
+    // dark panel, including in the low-resolution cockpit view.
+    const instMat = new THREE.MeshBasicMaterial({
+      map: this.cockpitInstruments.texture, toneMapped: false,
+      color: new THREE.Color(1.15, 1.15, 1.15),
+    });
     const instPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.51, 0.59), instMat);
     instPlane.position.set(-0.02, 1.205, -5.108);
     instPlane.rotation.x = -0.09;
@@ -1013,10 +1017,13 @@ export class CatalinaAircraft {
 
     // 6. Center-Console Multi-Lever Metal Throttle / Prop / Mixture Quadrant (clear of the radar CRT!)
     const quadrantGroup = new THREE.Group();
-    quadrantGroup.position.set(0.015, 0.94, -4.84);
+    // Bring the quadrant aft and down. From the Catalina eye at 1.78 m the
+    // full-forward handles now project below both switch banks and the VSI.
+    quadrantGroup.position.set(0.015, 0.80, -4.73);
 
-    const qBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.28), dashMat);
-    qBase.position.set(.03,-.10,0);
+    // Shorten only the pedestal, keeping it seated on the 0.65 m deck.
+    const qBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.28), dashMat);
+    qBase.position.set(.03,-.03,0);
     quadrantGroup.add(qBase);
 
     // Serrated metallic quadrant arc side plates

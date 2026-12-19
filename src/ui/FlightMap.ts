@@ -7,6 +7,9 @@ import './flight-map.css';
 
 const scales = [250, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000];
 const tau = Math.PI * 2;
+const previewTint = '#ffdc89';
+const previewDash = [2,4];
+const mapLabel = 'North-up moving map';
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
@@ -24,6 +27,9 @@ export class FlightMap {
   private expanded = false;
   private chart?: HTMLCanvasElement;
   private drawnAt = -Infinity;
+  private hopSeconds = -1;
+  private hopSector = -1;
+  private hopLabel = '';
   private time = -1;
   private track: {x:number;z:number;t:number}[] = [];
 
@@ -31,7 +37,7 @@ export class FlightMap {
     root.classList.add('with-flight-map');
     this.panel.className = 'flight-map';
     this.panel.setAttribute('aria-label','Navigation chart');
-    this.canvas.setAttribute('aria-label','North-up moving map');
+    this.canvas.setAttribute('aria-label',mapLabel);
     this.canvas.setAttribute('role','img');
     const bar = document.createElement('div');
     bar.className = 'flight-map-bar';
@@ -147,9 +153,25 @@ export class FlightMap {
       }
     }
     const zone=snap.arena?.zone;
+    const nextX=zone?.nextX,nextZ=zone?.nextZ,remaining=zone?.remaining,sector=zone?.sector;
+    const hop=zone?.rotating && nextX!==undefined && nextZ!==undefined &&
+      remaining!==undefined && sector!==undefined;
+    // Leave the incoming site's edge arrow visible even on a phone-sized chart.
+    const badgeY=hop && Y(nextZ)<30 ? h-14 : 14;
     const tint=zone?.status==='red'?'#ff7469':zone?.status==='blue'?'#6acfff':
       zone?.status==='contested'?'#ffce65':'#c8ffed';
     if(zone){
+      if(hop){
+        // The future boundary is only a guide. Keep the live team's fill and outline above it.
+        c.save();
+        c.beginPath();
+        c.arc(X(nextX),Y(nextZ),zone.radius*px,0,tau);
+        c.strokeStyle=previewTint;
+        c.lineWidth=1.5;
+        c.setLineDash(previewDash);
+        c.stroke();
+        c.restore();
+      }
       c.save();
       dot(X(zone.x),Y(zone.z),zone.radius*px,tint+'25');
       c.strokeStyle=tint;
@@ -229,6 +251,7 @@ export class FlightMap {
       }
       c.restore();
     };
+    if(hop)marker(nextX,nextZ,previewTint,'gate');
     if(zone)marker(zone.x,zone.z,tint,'gate');
     if(chart) {
       const labels: {x:number;y:number;right:number}[] = [];
@@ -287,6 +310,7 @@ export class FlightMap {
         {x:w/2,y:h/2,rx:14,ry:14}, {x:14,y:14,rx:12,ry:12},
         ...pilots.map(({x,y})=>({x,y,rx:6,ry:6}))
       ];
+      if(hop)occupied.push({x:67,y:badgeY,rx:39,ry:9});
       c.save();
       c.font='600 11px "Segoe UI",sans-serif';
       c.textAlign='center';
@@ -329,5 +353,22 @@ export class FlightMap {
     c.stroke(); c.fill(); c.restore();
     dot(14,14,10,'#041d29ca');
     c.fillStyle='#f9f5e8'; c.font='bold 10px "Segoe UI"'; c.textAlign='center'; c.fillText('N',14,18);
+    if(hop){
+      const seconds=Math.ceil(remaining);
+      if(this.hopSeconds!==seconds || this.hopSector!==sector){
+        this.hopSeconds=seconds;
+        this.hopSector=sector;
+        this.hopLabel='NEXT '+(this.hopSector%3+1)+' · '+seconds+'s';
+        this.canvas.setAttribute('aria-label',mapLabel+' · '+this.hopLabel);
+      }
+      c.fillStyle='#041d29ed';
+      c.fillRect(28,badgeY-9,78,18);
+      c.fillStyle=previewTint;
+      c.fillText(this.hopLabel,67,badgeY+4);
+    }else if(this.hopLabel){
+      this.hopLabel='';
+      this.hopSector=-1;
+      this.canvas.setAttribute('aria-label',mapLabel);
+    }
   }
 }

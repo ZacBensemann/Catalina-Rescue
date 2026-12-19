@@ -22,7 +22,7 @@ function botRoster({map,enemies,allies,enemySkill,allySkill},teams){
   function add(team,skill){
     const number=bots.length+1;
     bots.push({id:'bot-'+number,bot:true,name:'AI '+String(number).padStart(2,'0'),
-      skill,team,map,kills:0,assists:0,deaths:0,next:0,hp:0,life:0,at:0,pose:null});
+      skill,team,map,kills:0,assists:0,deaths:0,gunHits:0,next:0,hp:0,life:0,at:0,pose:null});
   }
   for(let i=0;i<Math.max(enemies,allies) && bots.length<capacity-1;i++){
     if(i<enemies)add(teams?'blue':undefined,enemySkill);
@@ -46,7 +46,7 @@ function openArena(room,client,settings,now){
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:randomUUID(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
-    zone:settings.control?createControl(settings.map):undefined,wrecks:[],wreckDue:Infinity,
+    zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
 }
@@ -66,9 +66,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
       const teams=data.teams===true;
       const control=teams && data.control===true;
+      const rotating=control && data.rotating===true;
       const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
       const minutes=teams && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
-      openArena(room,client,{map:data.map,teams,killLimit,minutes,control,collisions:data.collisions===true,
+      openArena(room,client,{map:data.map,teams,killLimit,minutes,control,rotating,collisions:data.collisions===true,
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
@@ -216,8 +217,8 @@ export function tickArena(room,now=Date.now()){
     if(p && pilot(room,p) && (p.scoreId??id)===row.scoreId)continue;
     // Release the slot but don't let a seat change repair the hull, renew
     // protection, skip a respawn delay or erase the pilot's record.
-    const {kills,assists,deaths,back,hp,shield,next,team}=row;
-    const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
+    const {kills,assists,deaths,gunHits,back,hp,shield,next,team}=row;
+    const record={kills,assists,deaths,gunHits,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
     if(a.winner || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
@@ -235,7 +236,7 @@ export function tickArena(room,now=Date.now()){
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
       a.returns.delete(scoreId);
-      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,next:0,life:0,hp:0,at:0,pose:null,...saved};
+      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,...saved};
       if(r.hp && !a.winner)r.life=++a.serial;
       a.rows.set(p.id,r);
     }
@@ -266,7 +267,7 @@ export function tickArena(room,now=Date.now()){
   }
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
-    id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
+    id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,gunHits:r.gunHits,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     leak:r.leak,flood:r.flood,sunk:r.sunk,
@@ -356,7 +357,8 @@ function simulate(room,a,activeBots,now){
       r.throttle=1;
     }
   }
-  const dt=Math.min(.1,Math.max(0,(now-a.time)/1000));
+  const elapsed=Math.max(0,(now-a.time)/1000);
+  const dt=Math.min(.1,elapsed);
   a.time=now;
   for(let i=0;i<activeBots;i++){
     const bot=a.bots[i];
@@ -401,6 +403,7 @@ function simulate(room,a,activeBots,now){
         }
       }
       interruptRepair(r);
+      shooter.gunHits++;
       r.lastHitBy=shooter.scoreId??shooter.id;
       r.hp-=14;
       if(r.hp<=0)down(a,r,shooter,now);
@@ -456,7 +459,7 @@ function simulate(room,a,activeBots,now){
     // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.
     const live=[];
     for(const r of a.rows.values())if(r.hp && r.pose && now>=r.shield && now-r.at<=750)live.push(r);
-    a.winner=advanceControl(a.zone,live,dt);
+    a.winner=advanceControl(a.zone,live,dt,elapsed);
   }
   if(a.winner)a.bullets.length=0;
   else for(const r of a.rows.values())updateRepair(r,now);

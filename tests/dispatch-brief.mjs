@@ -37,6 +37,18 @@ test('Non-team modes ignore stale team settings and only arenas use collision ru
   assert.doesNotMatch(fight('teams'),/collisions|overtime/);
 });
 
+test('Island Hop rotates sectors while retaining the Hold the Sky victory rules',()=>{
+  const orders=fight('teams','rotating','3','on');
+  assert.match(orders,/^Island Hop.*three sectors.*30 seconds.*60 seconds total/);
+  assert.match(orders,/Bots count.*Contested.*3 minutes.*control time.*overtime.*collisions/);
+  assert.doesNotMatch(orders,/rotating kills|kill limit/);
+  assert.match(fight('teams','rotating'),/No time limit/);
+  for(const mode of ['coop','arena','duel','series']){
+    assert.doesNotMatch(fight(mode,'rotating'),/Island Hop|sectors|control time/);
+  }
+  assert.doesNotMatch(fight('teams','control'),/Island Hop|sectors/);
+});
+
 test('Relay balances human arrivals independently of bots and preserves sides after host transfer',()=>{
   const room={hostId:'host',players:new Map()};
   function join(id){

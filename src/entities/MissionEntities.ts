@@ -214,6 +214,7 @@ export class MissionEntities {
   onShot?:(origin:THREE.Vector3,direction:THREE.Vector3,speed:number,kind:number)=>void;
   public objectives: WorldObjective[] = [];
   public enemies: EnemyUnit[] = [];
+  public gunHits = 0;
   public projectiles: Projectile[] = [];
   public effects: SoftEffect[] = [];
 
@@ -324,6 +325,7 @@ export class MissionEntities {
     enemyGunboats: number,
     difficulty: Difficulty
   ): void {
+    this.gunHits = 0;
     const usedPositions: Array<{ x: number; z: number }> = [
       { x: this.world.tenderPosition.x, z: this.world.tenderPosition.z },
       { x: 0, z: 130 },
@@ -1317,6 +1319,9 @@ export class MissionEntities {
           const hitRadius = (enemy.kind === 'gunboat' ? 14.5 : 10.5) + p.splashRadius;
           if (crossedHull(p.position,p.velocity,dt,enemy.position,enemy.velocity,hitRadius)) {
             if(!shared && p.damage>0){
+              // Local aircraft guns (including its crew) have no remote
+              // shooter ID. Escorts and wingmen keep their own credit.
+              if(enemy.kind==='fighter' && enemy.hp>0 && p.shooter===undefined && !p.rival)this.gunHits++;
               enemy.hp -= p.damage;
               this.onFighterHit?.(enemy.id,p.shooter,enemy.hp<=0);
             }

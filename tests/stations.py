@@ -2,8 +2,11 @@
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 import json,os
+from urllib.parse import urlparse
 
 url=os.getenv('GAME_URL','http://127.0.0.1:4173').rstrip('/')
+if urlparse(url).hostname not in ('127.0.0.1','localhost','::1'):
+    raise ValueError('Use the isolated local hosted game for crew feedback fixtures')
 expect.set_options(timeout=20000)
 Path('screenshots').mkdir(exist_ok=True)
 with sync_playwright() as p:
@@ -15,6 +18,13 @@ with sync_playwright() as p:
         page.on('pageerror',lambda e:errors.append(str(e)))
     inputs=[]
     displayed=[]
+    counters=[]
+    def instruments(frame):
+        if isinstance(frame,str) and '"instruments"' in frame:
+            msg=json.loads(frame)
+            if msg.get('kind')=='instruments':
+                counters.append(msg['data'].get('gunHits'))
+    crew.on('websocket',lambda ws:ws.on('framereceived',instruments))
     def capture(frame):
         msg=json.loads(frame)
         if msg.get('kind')=='stationDisplayed':displayed.append(msg['data']['stamp'])
@@ -69,13 +79,116 @@ with sync_playwright() as p:
     crew.wait_for_timeout(150)
     assert not inputs[-1][2]
     crew.screenshot(path='screenshots/desktop-gunner.jpg')
-    crew.keyboard.press('o')
-    expect(crew.locator('#link-ops')).to_be_visible()
-    expect(status).to_be_hidden()
-    expect(crew.locator('#link-view')).to_have_value('below')
-    crew.click('#link-swap')
-    expect(crew.locator('#link-gunner')).to_be_visible()
-    expect(crew.locator('#link-view')).to_have_value('nose')
+    # Free Flight has no target to hit. First verify the unmodified pilot
+    # stream, then vary only its counter through the actual local relay.
+    marker=crew.locator('#crew-gun-hit')
+    expect(marker).to_have_text('HIT')
+    expect(marker).to_be_hidden()
+    assert counters and counters[-1]==0,counters[-5:]
+    marker.evaluate("""el => {
+        window.hitPulses = 0;
+        new MutationObserver(() => {
+            if (!el.hidden) window.hitPulses++;
+        }).observe(el,{attributeFilter:['hidden']});
+    }""")
+    host.evaluate("""() => {
+        const send=WebSocket.prototype.send;
+        window.fixtureHits=1;
+        WebSocket.prototype.send=function(raw){
+            if(typeof raw==='string' && raw.includes('"instruments"')){
+                const packet=JSON.parse(raw);
+                if(packet.kind==='instruments' && Number.isInteger(packet.data.gunHits)){
+                    packet.data.gunHits=window.fixtureHits;
+                    raw=JSON.stringify(packet);
+                }
+            }
+            return send.call(this,raw);
+        };
+    }""")
+    marker.wait_for(state='visible',timeout=5000)
+    marker.wait_for(state='hidden',timeout=2000)
+    assert counters[-1]==1,counters[-5:]
+    def verify_trigger(firing):
+        expect(status).to_have_attribute('data-state','firing' if firing else 'ready')
+        # Require fresh outgoing inputs, not just the on-screen indicator.
+        first=len(inputs)
+        crew.wait_for_timeout(200)
+        packets=inputs[first:]
+        assert packets and all(bool(g[2]&1)==firing for g in packets),packets
+        return packets[-1]
+
+    crew.mouse.down()
+    try:
+        verify_trigger(True)
+        crew.evaluate("window.dispatchEvent(new Event('blur'))")
+        verify_trigger(False)
+    finally:
+        crew.mouse.up()
+    sight=crew.locator('#link-pad')
+    button=crew.locator('[data-action=fire]')
+    for target in [sight,button]:
+        target.hover()
+        crew.mouse.down(button='right')
+        try:
+            verify_trigger(False)
+        finally:
+            crew.mouse.up(button='right')
+    sight.focus()
+    crew.keyboard.press('Home')
+    assert verify_trigger(False)[:2]==[0,0]
+    crew.keyboard.press('ArrowUp')
+    crew.keyboard.press('ArrowLeft')
+    crew.keyboard.down('Space')
+    try:
+        x,y,_=verify_trigger(True)
+        assert -.1<x<0 and 0<y<.1,(x,y)
+    finally:
+        crew.keyboard.up('Space')
+    verify_trigger(False)
+    crew.keyboard.down('Space')
+    try:
+        verify_trigger(True)
+        button.focus()
+        verify_trigger(False)
+    finally:
+        crew.keyboard.up('Space')
+    # Keep Enter held across the round trip. Rejoining the gunner station
+    # must start centered and idle before the original key is released.
+    crew.keyboard.down('Enter')
+    try:
+        verify_trigger(True)
+        assert crew.evaluate('window.hitPulses')==1,'Repeated totals replayed HIT'
+        host.evaluate('window.fixtureHits=2')
+        marker.wait_for(state='visible',timeout=5000)
+        assert counters[-1]==2,counters[-5:]
+        crew.keyboard.press('o')
+        expect(crew.locator('#link-ops')).to_be_visible()
+        expect(status).to_be_hidden()
+        # The marker itself must be cleared, even if its parent is hidden.
+        assert marker.evaluate('el => el.hidden'),'Gunner HIT persisted into Operations'
+        host.evaluate('window.fixtureHits=3')
+        expect(crew.locator('#link-view')).to_have_value('below')
+        # Wait for the next actual instrument frame, including any queued
+        # gunner packet from just before the seat handover.
+        for _ in range(30):
+            if counters[-1] is None:break
+            crew.wait_for_timeout(100)
+        assert counters[-1] is None,'Operations received gunner feedback'
+        crew.click('#link-swap')
+        expect(crew.locator('#link-gunner')).to_be_visible()
+        expect(crew.locator('#link-view')).to_have_value('nose')
+        assert verify_trigger(False)[:2]==[0,0]
+    finally:
+        crew.keyboard.up('Enter')
+    verify_trigger(False)
+    expect(marker).to_be_hidden()
+    for _ in range(30):
+        if counters[-1]==3:break
+        crew.wait_for_timeout(100)
+    assert counters[-1]==3,counters[-5:]
+    assert crew.evaluate('window.hitPulses')==2,'A hit from before rejoining was replayed'
+    print('Pilot hit counter, pulse expiry, seat transfer and silent rejoin passed')
+    print('Secondary buttons, blur, keyboard aim/fire, focus loss and held-trigger transfer passed')
     crew.click('#link-screen')
     crew.wait_for_function('!document.fullscreenElement')
     for w,h in [(844,390),(740,305),(390,740)]:
@@ -92,6 +205,7 @@ with sync_playwright() as p:
             trigger=crew.locator('[data-action=fire]').bounding_box()
             aim=dict(id=1,x=pad['x']+.28*pad['width'],y=pad['y']+.32*pad['height'])
             fire=dict(id=2,x=trigger['x']+trigger['width']/2,y=trigger['y']+trigger['height']/2)
+            stray=dict(id=3,x=pad['x']+.74*pad['width'],y=pad['y']+.68*pad['height'])
             session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[aim]))
             try:
                 crew.wait_for_timeout(200)
@@ -101,13 +215,27 @@ with sync_playwright() as p:
                 crew.wait_for_timeout(200)
                 assert inputs[-1][0]<-.3 and inputs[-1][1]>.2 and inputs[-1][2]&1,inputs[-1]
                 crew.screenshot(path='screenshots/touch-gunner-firing.jpg')
+                original=inputs[-1][:2]
+                session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[aim,fire,stray]))
+                assert verify_trigger(True)[:2]==original
+                stray['x']-=pad['width']*.1
+                session.send('Input.dispatchTouchEvent',dict(type='touchMove',touchPoints=[aim,fire,stray]))
+                assert verify_trigger(True)[:2]==original
+                aim['x']+=pad['width']*.35
+                session.send('Input.dispatchTouchEvent',dict(type='touchMove',touchPoints=[aim,fire,stray]))
+                assert verify_trigger(True)[0]>.15
+                session.send('Input.dispatchTouchEvent',dict(type='touchCancel',touchPoints=[]))
+                verify_trigger(False)
+                # A fresh press after cancellation must remain usable.
+                session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[fire]))
+                verify_trigger(True)
             finally:
                 session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
                 session.detach()
             expect(status).to_have_attribute('data-state','ready')
             crew.wait_for_timeout(200)
             assert not inputs[-1][2],inputs[-1]
-            print('Touch aim, separate trigger and release verified on outgoing crew inputs')
+            print('Touch aim ownership, separate trigger, stray finger, cancellation and release passed')
         if w==390:
             crew.screenshot(path='screenshots/portrait-gunner.jpg')
     crew.keyboard.press('Escape')

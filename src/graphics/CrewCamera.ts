@@ -11,7 +11,7 @@ export class CrewCamera {
   private camera=new PerspectiveCamera(72,16/9,.2,50000);
   private feeds=new Map<string,Feed>();
   private controlsOnly?:string;
-  private canvas=document.createElement('canvas');
+  private surfaces=new Map<boolean,CanvasRenderingContext2D>();
   private viewport=new Vector4();
   private busy=false;
   private last=0;
@@ -24,8 +24,6 @@ export class CrewCamera {
   }
 
   constructor(){
-    this.canvas.width=512;
-    this.canvas.height=288;
     net.on('gameEvent',msg=>{
       if(!msg.from)return;
       if(msg.kind==='stationDisplayed'){
@@ -53,7 +51,19 @@ export class CrewCamera {
       this.feeds.set(msg.from,{view,until:performance.now()+3200,next:0,
         window:msg.data?.feedback===true ? new FrameWindow(saver) : undefined});
     });
-    net.on('roomClosed',()=>{this.feeds.clear();this.controlsOnly=undefined;});
+    net.on('roomClosed',()=>{this.feeds.clear();this.surfaces.clear();this.controlsOnly=undefined;});
+  }
+
+  // Alternating crew quality tiers would reset a shared canvas on every capture.
+  private surface(compact:boolean){
+    const existing=this.surfaces.get(compact);
+    if(existing)return existing;
+    const canvas=document.createElement('canvas');
+    canvas.width=compact?320:512;
+    canvas.height=compact?180:288;
+    const ctx=canvas.getContext('2d');
+    if(ctx)this.surfaces.set(compact,ctx);
+    return ctx;
   }
 
   private pose(view:View,p:Vector3,q:Quaternion){
@@ -114,11 +124,9 @@ export class CrewCamera {
     }
     this.last=now;
     const canvas=renderer.domElement;
-    const width=compact?320:512,height=compact?180:288;
-    if(this.canvas.width!==width){
-      this.canvas.width=width;
-      this.canvas.height=height;
-    }
+    const ctx=this.surface(compact);
+    if(!ctx)return;
+    const {width,height}=ctx.canvas;
     const scale=Math.min(1,canvas.width/width,canvas.height/height);
     const w=Math.floor(width*scale),h=Math.floor(height*scale);
     const ratio=renderer.getPixelRatio();
@@ -138,7 +146,6 @@ export class CrewCamera {
         this.camera.updateMatrixWorld();
       }
       renderer.render(scene,replay?this.camera:this.pose(due.view,p,q));
-      const ctx=this.canvas.getContext('2d')!;
       ctx.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
       if(this.bomber && !replay){
         ctx.save();
@@ -171,7 +178,7 @@ export class CrewCamera {
     }
     this.busy=true;
     const view=due.view;
-    this.canvas.toBlob(blob=>{
+    ctx.canvas.toBlob(blob=>{
       if(!blob || blob.size>120000){this.busy=false;return;}
       const reader=new FileReader();
       reader.onloadend=()=>{

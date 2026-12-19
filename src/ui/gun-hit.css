@@ -1,0 +1,39 @@
+:is(#gun-hit, #crew-gun-hit):not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: calc(50% + 36px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: #031a28ed;
+  color: #f2fdff;
+  font: 900 13px/1.1 system-ui, sans-serif;
+  letter-spacing: .13em;
+  pointer-events: none;
+  user-select: none;
+}
+:is(#gun-hit, #crew-gun-hit)::before, :is(#gun-hit, #crew-gun-hit)::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid #82ecff;
+  border-right: 2px solid #82ecff;
+  transform: rotate(45deg);
+}
+:is(#gun-hit, #crew-gun-hit)::after { transform: rotate(225deg); }
+/* Controls-only mode puts its instruction directly below the bore dot. */
+#link-pad:has(> #crew-gun-hit:not([hidden])) > span { visibility: hidden; }
+@media (max-height: 480px), (max-width: 540px) {
+  :is(#gun-hit, #crew-gun-hit):not([hidden]) { top: calc(50% + 26px); font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#gun-hit, #crew-gun-hit):not([hidden]) { animation: gun-hit-pulse 130ms ease-out; }
+  @keyframes gun-hit-pulse {
+    from { transform: translateX(-50%) scale(1.15); }
+    to { transform: translateX(-50%) scale(1); }
+  }
+}

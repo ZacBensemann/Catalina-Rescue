@@ -13,7 +13,7 @@ export function aircraftLabel(config: MissionConfig): string {
 }
 
 export function modeLabel(config: MissionConfig): string {
-  if (config.arena?.zone) return 'Hold the Sky';
+  if (config.arena?.zone) return config.arena.zone.rotating ? 'Island Hop' : 'Hold the Sky';
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
   if (config.region === 'tasman') return 'Tasman Bay';

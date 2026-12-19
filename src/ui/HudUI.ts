@@ -1,3 +1,4 @@
+import {GunHit} from './GunHit';
 import {CameraButton} from './CameraButton';
 import {courses} from '../game/LagoonCircuit';
 import {recordBest} from '../game/PersonalBests';
@@ -36,6 +37,14 @@ function controlGuide(snap: HudSnapshot) {
   if (!zone) return '';
   const distance = Math.hypot(zone.x - snap.shipX, zone.z - snap.shipZ);
   const status = zone.status.toUpperCase();
+  // Preview the handoff without losing an altitude correction over the ring.
+  if(zone.rotating && zone.sector && zone.remaining!=null && zone.remaining<=8 &&
+     zone.nextX!=null && zone.nextZ!=null){
+    const next=String(Math.round(bearingToPointDeg(snap.shipX,snap.shipZ,zone.nextX,zone.nextZ))%360).padStart(3,'0');
+    const action=distance>zone.radius ? status : snap.altitudeMeters<10 ? 'CLIMB ABOVE 10 M'
+      : snap.altitudeMeters>zone.ceiling ? 'DESCEND BELOW '+zone.ceiling+' M' : status+' · IN ZONE';
+    return action+' / NEXT '+(zone.sector%3+1)+' · '+next+'°';
+  }
   const course = String(Math.round(bearingToPointDeg(snap.shipX, snap.shipZ, zone.x, zone.z)) % 360).padStart(3, '0');
   if (distance > zone.radius) {
     return `${status} / ${course}° · ${(distance / 1000).toFixed(1)} KM · BELOW ${zone.ceiling} M`;
@@ -67,6 +76,7 @@ export class HudUI {
   private lastArena?: HudSnapshot['arena'];
   private lastHost = false;
 
+  private gunHit:GunHit;
   private cameraButton:CameraButton;
   private onOpenLobby: () => void;
   private onToggleMute: () => void;
@@ -90,6 +100,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.gunHit=new GunHit(this.container);
     this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
     const bail=this.container.querySelector<HTMLButtonElement>('#arena-bail')!;
     bail.onpointerdown=e=>{
@@ -124,6 +135,7 @@ export class HudUI {
   }
 
   public hide(): void {
+    this.gunHit.update(undefined);
     this.container.classList.add('hidden');
   }
 
@@ -140,6 +152,7 @@ export class HudUI {
         <div id="arena-team-score" hidden aria-label="Team kills">
           <span data-team="red"></span> · <span data-team="blue"></span>
           <span id="arena-goal" hidden></span>
+          <span id="arena-sector" role="timer" hidden></span>
           <span id="arena-clock" role="timer" hidden></span>
         </div>
         <button id="arena-toggle" aria-controls="arena-list">Standings</button>
@@ -412,6 +425,16 @@ export class HudUI {
         String(Math.floor(clock.seconds / 60)).padStart(2,'0')+':'+String(clock.seconds % 60).padStart(2,'0');
     }
     // Keep ticking capture clocks independent of the standings table.
+    if(!previous || zone?.rotating || previous.zone?.rotating){
+      const seconds=Math.ceil(zone?.remaining??0);
+      if(!previous || previous.zone?.sector!==zone?.sector || previous.winner!==winner ||
+         previous.zone?.rotating!==zone?.rotating || Math.ceil(previous.zone?.remaining??0)!==seconds){
+        const sector=this.arenaPanel.querySelector<HTMLElement>('#arena-sector')!;
+        sector.hidden=!zone?.rotating || !!winner;
+        sector.classList.toggle('handoff',seconds<=8);
+        sector.textContent=sector.hidden?'':'Sector '+zone?.sector+' · '+seconds+'s';
+      }
+    }
     if (zone) {
       for (const team of ['red','blue'] as const) {
         const seconds = Math.floor(zone[team]);
@@ -423,7 +446,8 @@ export class HudUI {
       }
     }
     if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
-      previous?.zone?.goal === zone?.goal && previous?.team === arena.team &&
+      previous?.zone?.goal === zone?.goal && previous?.zone?.rotating === zone?.rotating &&
+      previous?.team === arena.team &&
       previous?.winner === winner && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
       last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
@@ -442,11 +466,12 @@ export class HudUI {
     const reachedGoal = winner && (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
     const outcome = clock?.overtime ? 'Overtime win' :
       clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
+    this.arenaResults.toggleAttribute('data-rotating',!!zone?.rotating);
     this.arenaResults.querySelector('.arena-kicker')!.textContent =
-      (zone?'Hold the Sky':'Team deathmatch')+' · '+outcome;
+      (zone?.rotating?'Island Hop':zone?'Hold the Sky':'Team deathmatch')+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
     goal.hidden = !teams || (!killLimit && !zone);
-    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s' : 'First to '+killLimit;
+    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : 'First to '+killLimit;
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
@@ -533,7 +558,7 @@ export class HudUI {
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
-      if(a.zone) pill='HOLD THE SKY  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
+      if(a.zone) pill=(a.zone.rotating?'ISLAND HOP':'HOLD THE SKY')+'  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
       if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
       else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
@@ -668,6 +693,7 @@ export class HudUI {
 
     // Top-Right Utility Buttons
     this.cameraButton.update(snap.cameraMode);
+    this.gunHit.update(snap.armed && !snap.inspection ? snap.gunHits : undefined);
     q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges

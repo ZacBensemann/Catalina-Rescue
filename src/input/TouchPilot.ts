@@ -43,12 +43,13 @@ export class TouchPilot {
     this.pad.onpointerdown=e=>{
       e.preventDefault();
       const target=e.target as HTMLElement;
-      if(target===stick && this.stick===-1) {
+      if(target.hidden || (target===stick ? this.stick!==-1 : !target.dataset.input))return;
+      // A cancelled touch may already be gone before capture is established.
+      try{target.setPointerCapture(e.pointerId);}catch{return;}
+      if(target===stick) {
         this.stick=e.pointerId;
         move(e);
       } else if(target.dataset.input) this.held.set(e.pointerId,target.dataset.input);
-      else return;
-      target.setPointerCapture(e.pointerId);
     };
     this.pad.onpointermove=move;
     this.pad.onlostpointercapture=this.pad.onpointercancel=this.pad.onpointerup=e=>{
@@ -77,7 +78,16 @@ export class TouchPilot {
   }
   private fire:HTMLButtonElement;
   trigger(available:boolean){
-    if(this.fire.hidden===available)this.fire.hidden=!available;
+    if(this.fire.hidden===available){
+      this.fire.hidden=!available;
+      // A seat change can hide Fire without ending the touch. Re-arming
+      // requires a fresh press, while other fingers keep steering.
+      if(!available)for(const [id,key] of this.held){
+        if(key!=='fire')continue;
+        this.held.delete(id);
+        if(this.fire.hasPointerCapture(id))this.fire.releasePointerCapture(id);
+      }
+    }
     return available && this.has('fire');
   }
   private has(key:string){for(const value of this.held.values())if(value===key)return true;return false;}

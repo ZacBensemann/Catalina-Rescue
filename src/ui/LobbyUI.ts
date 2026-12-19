@@ -123,7 +123,8 @@ export class LobbyUI {
     if(mode==='dogfight'){
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
-      if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
+      if(teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
+      else if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
       else if(teams)parts.push('Team Deathmatch',label('team-limit'));
       else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
       if(teams)parts.push(select('team-minutes').value==='0'?'No time limit':label('team-minutes')+' + overtime');
@@ -310,6 +311,7 @@ export class LobbyUI {
               <select id="team-limit">
                 <option value="0">Unlimited</option>
                 <option value="control">Hold the Sky</option>
+                <option value="rotating">Island Hop</option>
                 ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">First to ${limit} ${limit===1?'kill':'kills'}</option>`).join('')}
               </select>
             </label>
@@ -733,8 +735,9 @@ export class LobbyUI {
             if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          const control=teams && teamLimit.value==='control';
-          net.sendGameEvent('arenaOpen',{map:this.map,teams,control,killLimit:teams && !control?Number(teamLimit.value):0,
+          const rotating=teams && teamLimit.value==='rotating';
+          const control=rotating || (teams && teamLimit.value==='control');
+          net.sendGameEvent('arenaOpen',{map:this.map,teams,control,rotating,killLimit:teams && !control?Number(teamLimit.value):0,
             minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies:teams?Number(botAllies.value):0,
             enemySkill:enemySkill.value,allySkill:allySkill.value});
           return;

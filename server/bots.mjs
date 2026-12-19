@@ -114,8 +114,10 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     s.shots=0;
   }
   const phase=now*.001+bot.slot*2.4;
-  // If alone, fly a loose circuit around the merge point.
-  let x=520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],z=520*cos(phase*.14)-p[2];
+  // After reaching a new island, patrol that centre instead of drifting
+  // back to spawn. Other modes keep the original circuit around the origin.
+  let x=(zone?.x??0)+520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],
+    z=(zone?.z??0)+520*cos(phase*.14)-p[2];
   let distance=Infinity;
   if(target){
     const q=target.pose;
