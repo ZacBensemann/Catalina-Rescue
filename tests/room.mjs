@@ -15,7 +15,7 @@ test('fighter gear extends the legacy pose without shifting flight fields',()=>{
   assert.equal(unpackShipPose([...old,2]).gear,1);
   assert.equal(unpackShipPose([...old,-1]).gear,0);
 });
-import {createRelayServer} from '../server/relay.mjs';
+import {createArenaClock,createRelayServer} from '../server/relay.mjs';
 
 import {arenaEvent,tickArena} from '../server/arena.mjs';
 
@@ -282,6 +282,50 @@ test('Team arena balances pilots, ignores friendly hits and retains scores throu
   assert.equal(rows.get('b').hp,100);
   assert.equal(rows.get('b').team,'blue');
   assert.deepEqual(state.teams,{red:1,blue:0});
+});
+
+test('arena clock corrects drift, limits catch-up and sleeps without active rooms',t=>{
+  let monotonic=0,wall=1000;
+  t.mock.method(Date,'now',()=>wall);
+  const pending=new Map();
+  t.mock.method(globalThis,'setTimeout',(fn,delay)=>{
+    const timer={unref(){}};
+    pending.set(timer,{fn,delay});
+    return timer;
+  });
+  t.mock.method(globalThis,'clearTimeout',timer=>pending.delete(timer));
+  const clock=createArenaClock(()=>monotonic);
+  function run(delay,at){
+    assert.equal(pending.size,1);
+    const [[timer,task]]=pending;
+    assert.equal(task.delay,delay);
+    pending.delete(timer);
+    monotonic=at;
+    wall=1000+at;
+    task.fn();
+  }
+  const host={id:'host',name:'Lead',sendRawText(){}};
+  const room={hostId:host.id,players:new Map([[host.id,host]]),betaEndsAt:1300};
+  arenaEvent(room,host,'arenaOpen',{map:'reach',enemies:1},wall);
+  assert.equal(pending.size,0);
+  clock.add(room);
+  clock.add(room);
+  run(50,62);
+  assert.equal(room.arena.time,1062);
+  run(38,100);
+  run(50,295);
+  assert.equal(room.arena.winner,undefined);
+  run(25,320);
+  assert.equal(room.arena.time,1300);
+  assert.equal(room.arena.betaEnded,true);
+  clock.remove(room);
+  assert.equal(pending.size,0);
+  monotonic=600;
+  clock.add(room);
+  run(50,650);
+  clock.close();
+  clock.add(room);
+  assert.equal(pending.size,0);
 });
 
 async function roomServer(t){

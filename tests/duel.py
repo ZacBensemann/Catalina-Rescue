@@ -38,7 +38,7 @@ with sync_playwright() as driver:
     # real projectile travel, authoritative damage, snapshot and victory paths.
     wing.evaluate("""()=>{
         const send=WebSocket.prototype.send;
-        let lead,held,step=0,wingHit=false;
+        let lead,held,step=0,wingHit=false,shot,flight;
         WebSocket.prototype.send=function(frame){
             const msg=JSON.parse(frame);
             if(msg.t==='wing'){
@@ -47,9 +47,13 @@ with sync_playwright() as driver:
                     this.addEventListener('message',e=>{
                         const packet=JSON.parse(e.data);
                         if(packet.t==='snap'){
+                            if(flight!==packet.x.flightId)shot=undefined;
+                            flight=packet.x.flightId;
                             lead=packet.s;
                             wingHit=packet.x.rivalSurfaces?.[0]>0;
                         }
+                        if(packet.kind==='flightShot' && packet.data.flightId===flight && !window.reverse)
+                            shot=packet.data.shot;
                     });
                 }
                 if(lead.length){
@@ -57,11 +61,14 @@ with sync_playwright() as driver:
                     msg.s[1]=lead[1]+3;
                     msg.s[2]=lead[2]+(window.reverse?80:-80);
                     if(!window.reverse && !window.ram){
-                        // The chase camera looks down from above the fuselage.
-                        // First expose the outboard left wing, then slide the
-                        // fuselage into the firing lane to finish the duel.
-                        msg.s[0]=lead[0]+(wingHit?8:13);
-                        msg.s[1]=lead[1]-(wingHit?3:14);
+                        // The lead climbs and banks as the chase camera settles.
+                        // Intersect its latest real gun ray with the test plane's
+                        // Z plane. Expose the left wing, then the fuselage.
+                        if(shot && shot[5]<-.5){
+                            const range=(msg.s[2]-shot[2])/shot[5];
+                            msg.s[0]=shot[0]+shot[3]*range+(wingHit?0:8);
+                            msg.s[1]=shot[1]+shot[4]*range-(wingHit?0:3);
+                        }
                         msg.s.splice(3,7,0,0,0,1,...lead.slice(7,10));
                         window.aligned=true;
                     }

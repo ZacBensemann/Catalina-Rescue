@@ -126,6 +126,18 @@ with sync_playwright() as p:
           WebSocket.prototype.send=function(raw){
             const m=JSON.parse(raw);
             if(m.kind==='arenaPose'){
+                if(z===0 && window.arenaSocket!==this){
+                    this.addEventListener('message',event=>{
+                        const packet=JSON.parse(event.data);
+                        if(packet.kind!=='arenaState')return;
+                        window.lanes=packet.data.rows.map(({life,hp,pose,gunHits})=>
+                          ({life,hp,xyz:pose?.slice(0,3),gunHits}));
+                        const inLane=depth=>window.lanes.find(r=>r.xyz &&
+                          r.xyz[0]===0 && r.xyz[1]===550 && r.xyz[2]===depth);
+                        window.laneReady=inLane(0)?.hp>0 && inLane(-80)?.hp===100;
+                        if(inLane(-80)?.hp<100)window.hitLife=inLane(-80).life;
+                    });
+                }
                 window.arenaSocket=this;
                 if(window.forceCrash){
                     window.forceCrash=false;
@@ -138,8 +150,13 @@ with sync_playwright() as p:
                 }
             }
             if(m.kind==='arenaShot'){
-                if(window.singleShot && window.sentOne)return;
-                if(window.singleShot)window.sentOne=true;
+                if(window.singleShot){
+                    // Wait for both controlled poses, including the new life on
+                    // reconnect. A stale target can miss the entire 320 ms pass.
+                    if(!window.laneReady || window.hitLife || performance.now()<window.retryAt)return;
+                    window.retryAt=performance.now()+1500;
+                    window.testShots++;
+                }
                 m.data.shot=[-12,553,z,0,0,-1];
             }
             return send.call(this,JSON.stringify(m))
@@ -151,14 +168,31 @@ with sync_playwright() as p:
         new MutationObserver(()=>window.damageWarnings.add(guide.textContent))
           .observe(guide,{childList:true,characterData:true,subtree:true});
     }''')
-    wing.bring_to_front()
+    def damage_once():
+        wing.bring_to_front()
+        wing.evaluate('''()=>{
+            window.singleShot=true;
+            window.hitLife=null;
+            window.testShots=window.retryAt=0;
+        }''')
+        wing.keyboard.down('Space')
+        try:
+            wing.wait_for_function('window.testShots>0 && !!window.hitLife')
+        except Exception:
+            print('Wing hit not acknowledged',wing.evaluate('''()=>({
+              lanes:window.lanes,shots:window.testShots,hit:window.hitLife
+            })'''),errors,flush=True)
+            raise
+        finally:
+            wing.keyboard.up('Space')
+        print('Wing hit acknowledged',wing.evaluate('''()=>({
+          shots:window.testShots,life:window.hitLife
+        })'''),flush=True)
+
     # Simulate one wing hit and an idle water landing on the isolated relay.
     # flight-test.mjs exercises the real buoyancy and throttle requirements.
-    wing.wait_for_timeout(2200)
-    wing.evaluate('window.singleShot=true')
-    wing.keyboard.down('Space')
+    damage_once()
     expect(host.locator('#run-guide')).to_contain_text('L WING DAMAGED')
-    wing.keyboard.up('Space')
     host.evaluate('window.moored=true')
     expect(host.locator('#run-guide')).to_contain_text('REPAIRING')
     expect(host.locator('#run-guide')).to_contain_text('REPAIRED')
@@ -196,14 +230,11 @@ with sync_playwright() as p:
     standings(host,3,deaths=1)
     standings(wing,3,kills=1)
     print('Former host rejoined as wingman with the original death count')
-    wing.evaluate('window.singleShot=true; window.sentOne=false')
-    wing.bring_to_front()
-    wing.wait_for_timeout(2200)
-    wing.keyboard.down('Space')
+    damage_once()
+    host.bring_to_front()
+    expect(host.locator('#run-guide')).to_contain_text('L WING DAMAGED')
     bail=host.locator('#arena-bail')
     expect(bail).to_be_visible()
-    wing.keyboard.up('Space')
-    host.bring_to_front()
     host.keyboard.down('c')
     host.wait_for_function("parseFloat(document.querySelector('#arena-bail').style.getPropertyValue('--hold'))>0")
     host.keyboard.up('c')

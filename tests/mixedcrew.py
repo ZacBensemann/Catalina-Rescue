@@ -301,6 +301,12 @@ with sync_playwright() as p:
     wing.click('#crew-link-open')
     wing.click('#link-leave')
     expect(remote.locator('#link-roster')).to_have_text('Pilot · Gunner · Operations')
+    wing.click('#link-close')
+    expect(wing.locator('.resume-note')).to_be_hidden()
+    wing.keyboard.press('Escape')
+    expect(wing.locator('#lobby-root')).to_be_visible()
+    expect(wing.locator('#hud-root')).to_be_hidden()
+    print('Escape cannot resume the departed wingman’s stale flight')
     assert 'evt' in phone_frames and not {'snap','wing'}.intersection(phone_frames),phone_frames[-20:]
     assert not errors, errors
     print('Wingman claim, mixed seats, linked lobby, lead sortie and departure passed')

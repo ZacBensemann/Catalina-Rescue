@@ -3,7 +3,17 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
-function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string, offline: boolean) {
+// Guest plans are sent on selection changes, never every second. The live
+// countdown stays in the guest's room panel alongside this limit.
+export function arenaTimePlan(teams:boolean, minutes:string, betaSeconds?:number):string {
+  if(betaSeconds===0)return 'Beta ended';
+  const timed=teams && minutes!=='0';
+  const limit=minutes+(minutes==='1'?' minute':' minutes');
+  if(betaSeconds!==undefined)return timed ? limit+' + overtime until beta ends' : 'Until beta ends';
+  return timed ? limit+' + overtime' : teams ? 'No time limit' : '';
+}
+
+function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string, offline: boolean, beta=false) {
   const orders: string[] = [];
   if (teams) {
     const control = limit === 'control' || limit === 'rotating';
@@ -11,30 +21,33 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
     orders.push(control
       ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
       : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
-    orders.push(minutes === '0' ? 'No time limit.'
+    if(beta)orders.push(minutes==='0' ? 'The beta clock ends play.'
+      : `Up to ${minutes} ${minutes==='1'?'minute':'minutes'} plus overtime. The beta clock ends play even in a tie.`);
+    else orders.push(minutes === '0' ? 'No time limit.'
       : `At ${minutes} ${minutes === '1' ? 'minute' : 'minutes'}, the team with more ${control ? 'control time' : 'kills'} wins. Tied? Next lead wins overtime.`);
     orders.push(offline ? 'You fly for Red. Friendly fire is off.'
       : 'Host starts Red. New pilots balance human teams, joining Red on ties. Friendly fire is off.');
   } else {
     orders.push(offline ? 'Every bot is an opponent. Score as many kills as you can.'
       : 'Every other pilot is a target. Join as Wingman.');
+    if(beta)orders.push('The beta clock ends play.');
   }
   if (contact) orders.push('Enemy collisions damage both aircraft. Slow wingtip grazes can be survived. No kill credit.');
   orders.push(offline ? 'Respawn in 5 seconds. Pause to end the battle and log your flight.'
-    : `Respawn in 5 seconds. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
+    : `Respawn in 5 seconds. Change aircraft and guns during the countdown. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
   return orders.join(' ');
 }
 
 // A tab change and a rule change must give the pilot the same orders.
 export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisions = 'off',
-                              limit = '0', minutes = '0', touch = false, offline = false): Brief {
+                              limit = '0', minutes = '0', touch = false, offline = false, beta = false): Brief {
   switch (mode) {
     case 'dogfight': {
       if(rule==='solo')return ['02  /  Solo vs bots',
         'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
         'Fly solo'];
       if (rule === 'arena' || rule === 'teams') {
-        const orders = battleOrders(rule === 'teams', collisions === 'on', limit, minutes, offline);
+        const orders = battleOrders(rule === 'teams', collisions === 'on', limit, minutes, offline, beta && !offline);
         if (offline) return [rule === 'teams' ? '02  /  Team battle' : '02  /  Free-for-all', orders, 'Start battle'];
         return ['02  /  Island Fury', orders, 'Fly dogfight'];
       }

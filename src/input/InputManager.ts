@@ -113,7 +113,7 @@ export class InputManager {
   private prevStickInvert = false;
   private prevStickPause = false;
   private prevStickTrimReset = false;
-  private menuButtons = new Map<number, {id:string; mapping:string; held:Set<number>; povAxis?:number}>();
+  private menuButtons = new Map<number, {id:string; mapping:string; held:Map<number,'menu'|'fire'>; povAxis?:number}>();
 
   // Honeycomb Bravo multi-lever & switch state
   private bravoDeviceKey = '';
@@ -229,14 +229,21 @@ export class InputManager {
   public suppressMenuButtons(): void {
     this.menuButtons.clear();
     this.pilotStickFire = this.pilotStickInteract = this.padGround = false;
+    this.mouseDownLeft = this.mouseDownRight = false;
+    this.keys.delete(this.keyCode('fire'));
+    this.keys.delete(this.keyCode('altFire'));
     for (const pad of availablePads()) {
       if (!pad?.connected) continue;
       const role = menuDeviceRole(pad);
-      if (!role) continue;
-      const buttons = role === 'pad' ? [0,1,9,12,13,14,15] : [0,1];
-      const held = new Set(buttons.filter(i => menuButtonDown(pad,i)));
+      const buttons = role === 'pad' ? [0,1,9,12,13,14,15] : role ? [0,1] : [];
+      // Any button can be bound to fire. Outside the menu controls, gate
+      // only its weapons use: e.g. a held RT must still operate throttle.
+      const held = new Map<number,'menu'|'fire'>();
+      for(let i=0;i<pad.buttons.length;i++){
+        if(menuButtonDown(pad,i))held.set(i,buttons.includes(i)?'menu':'fire');
+      }
       const axis = role === 'yoke' && pad.axes.length === 3 ? 2 : 9;
-      const povAxis = role !== 'pad' && povHeld(pad.axes[axis]) ? axis : undefined;
+      const povAxis = role && role !== 'pad' && povHeld(pad.axes[axis]) ? axis : undefined;
       if (held.size || povAxis !== undefined) this.menuButtons.set(pad.index, {id:pad.id, mapping:pad.mapping, held, povAxis});
     }
   }
@@ -250,14 +257,16 @@ export class InputManager {
         this.menuButtons.delete(index);
         continue;
       }
-      for (const i of entry.held) if (!menuButtonDown(pad,i)) entry.held.delete(i);
+      for (const i of entry.held.keys()) if (!menuButtonDown(pad,i)) entry.held.delete(i);
       if (entry.povAxis !== undefined && !povHeld(pad.axes[entry.povAxis])) entry.povAxis = undefined;
       if (!entry.held.size && entry.povAxis === undefined) this.menuButtons.delete(index);
     }
   }
 
-  private pressed(gp:Gamepad, index:number):boolean {
-    return !!gp.buttons[index]?.pressed && !this.menuButtons.get(gp.index)?.held.has(index);
+  private pressed(gp:Gamepad, index:number, firing=false):boolean {
+    if(!gp.buttons[index]?.pressed)return false;
+    const gate=this.menuButtons.get(gp.index)?.held.get(index);
+    return !gate || (gate==='fire' && !firing);
   }
 
   public getFlaps(): number {
@@ -359,6 +368,8 @@ export class InputManager {
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     const isFirstPress = !this.keys.has(e.code);
+    // Auto-repeat after a reset or resume isn't a fresh trigger pull.
+    if (isFirstPress && e.repeat && (e.code===this.keyCode('fire') || e.code===this.keyCode('altFire'))) return;
     this.keys.add(e.code);
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
@@ -740,11 +751,15 @@ export class InputManager {
     return this.pressed(gp,index) && !this.reserved(gp,index);
   }
 
+  private triggerPressed(gp:Gamepad,index:number):boolean {
+    return this.pressed(gp,index,true) && !this.reserved(gp,index);
+  }
+
   private isCustomButtonPressed(action: ButtonAction): boolean {
     const binding = this.bindings.buttons[action];
     if (!binding) return false;
     const gp = this.findConnectedByDeviceKey(binding.deviceKey);
-    if(!gp || !this.pressed(gp,binding.buttonIndex))return false;
+    if(!gp || !this.pressed(gp,binding.buttonIndex,action==='fire' || action==='altFire'))return false;
     return binding.modifier===undefined ? !this.reserved(gp,binding.buttonIndex,true)
       : this.pressed(gp,binding.modifier);
   }
@@ -853,7 +868,7 @@ export class InputManager {
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Logitech Extreme 3D Pro / Standard 12-button Flight Stick layout:
-      if (this.isAutoBtn('fire')) this.pilotStickFire = this.autoPressed(gp,0);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = this.triggerPressed(gp,0);
       if (this.isAutoBtn('interact')) this.pilotStickInteract = this.autoPressed(gp,1);
       if (this.isAutoBtn('flapsUp')) gpFlapUp = this.autoPressed(gp,2);
       if (this.isAutoBtn('flapsDown')) gpFlapDown = this.autoPressed(gp,3);
@@ -893,7 +908,7 @@ export class InputManager {
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
       // Honeycomb Alpha (VID_294B PID_1900) & Yoke button bindings
-      if (this.isAutoBtn('fire')) this.pilotStickFire = this.autoPressed(gp,0);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = this.triggerPressed(gp,0);
 
       const assistBtn = this.isAutoBtn('assist') && this.autoPressed(gp,1);
       if (assistBtn && !this.prevStickAssist) this.approachAssist = !this.approachAssist;
@@ -929,7 +944,7 @@ export class InputManager {
 
       if (this.isAutoBtn('groundBrake')) this.padGround = this.autoPressed(gp,0);
       if (this.isAutoBtn('interact')) this.pilotStickInteract = this.autoPressed(gp,0);
-      if (this.isAutoBtn('fire')) this.pilotStickFire = this.autoPressed(gp,2);
+      if (this.isAutoBtn('fire')) this.pilotStickFire = this.triggerPressed(gp,2);
       if (this.isAutoBtn('repair')) this.pilotStickRepair = this.autoPressed(gp,8);
 
       const assist = this.isAutoBtn('assist') && this.autoPressed(gp,1);
@@ -1331,8 +1346,8 @@ export class InputManager {
       const hasRightStick = !isStick && gp.axes.length >= 4 && (Math.abs(gp.axes[2]) > 0.12 || Math.abs(gp.axes[3]) > 0.12);
       const aimX = applyDeadzone(hasRightStick ? gp.axes[2] : gp.axes[0] ?? 0, 0.1);
       const aimY = -applyDeadzone(hasRightStick ? gp.axes[3] : gp.axes[1] ?? 0, 0.1);
-      const fire = this.isAutoBtn('fire') && Boolean(this.autoPressed(gp,7) || this.autoPressed(gp,0) || this.autoPressed(gp,5)) || this.isCustomButtonPressed('fire');
-      const altFire = this.isAutoBtn('altFire') && Boolean(this.autoPressed(gp,6) || this.autoPressed(gp,1)) || this.isCustomButtonPressed('altFire');
+      const fire = this.isAutoBtn('fire') && Boolean(this.triggerPressed(gp,7) || this.triggerPressed(gp,0) || this.triggerPressed(gp,5)) || this.isCustomButtonPressed('fire');
+      const altFire = this.isAutoBtn('altFire') && Boolean(this.triggerPressed(gp,6) || this.triggerPressed(gp,1)) || this.isCustomButtonPressed('altFire');
       return { aimX, aimY, fire, altFire };
     }
 

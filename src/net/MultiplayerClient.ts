@@ -296,6 +296,7 @@ export class MultiplayerClient {
   private joining = false;
   private _playerId: string | null = null;
   private _room: RoomStateMsg | null = null;
+  private betaDeadline?: number;
   private _rttMs = 0;
   private lastAimReply = -Infinity;
   private aimValidSince = 0;
@@ -340,6 +341,9 @@ export class MultiplayerClient {
   get inRoom(): boolean { return this._status === 'in_room' && this._room !== null; }
   get playerId(): string | null { return this._playerId; }
   get room(): RoomStateMsg | null { return this._room; }
+  get betaSeconds(): number | undefined {
+    return this.betaDeadline===undefined ? undefined : Math.max(0,Math.ceil((this.betaDeadline-now())/1000));
+  }
   get roomCode(): string | null { return this._room?.code ?? null; }
   get mode(): RoomMode | null { return this._room?.mode ?? null; }
   get isHost(): boolean { return !!this._room && this._room.hostId === this._playerId; }
@@ -463,6 +467,7 @@ export class MultiplayerClient {
 
   private resetRoomState(): void {
     this._room = null;
+    this.betaDeadline = undefined;
     this.latestWorld = null;
     this.worldBuffer.reset();
     this.wingmen.clear();
@@ -790,6 +795,11 @@ export class MultiplayerClient {
         const prevCode = this._room?.code;
         if (prevCode && prevCode !== msg.code) this.resetRoomState();
         this._room = msg;
+        // A room has a fixed deadline. Rounded-up seconds on a roster
+        // update must never push the countdown back up or reopen launch.
+        const seconds=msg.betaSeconds;
+        this.betaDeadline=typeof seconds==='number' && Number.isFinite(seconds)
+          ? Math.min(this.betaDeadline??Infinity,now()+Math.max(0,seconds)*1000) : undefined;
         const seats = this.crewSeats(this._playerId ?? '');
         for (const [role, track] of this.seatInputs) {
           if (seats[role] !== track.from) this.seatInputs.delete(role);

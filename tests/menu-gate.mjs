@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 let pads = [];
+const events = {};
 globalThis.window = {
   visualViewport:{width:1280,height:720},
-  addEventListener(){}, removeEventListener(){},
+  addEventListener(name,handler){events[name]=handler;}, removeEventListener(){},
 };
+globalThis.HTMLInputElement = class {};
+globalThis.HTMLSelectElement = class {};
+globalThis.Element = class {};
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:{getGamepads:()=>pads}});
 const {InputManager} = await import('../src/input/InputManager.ts');
 const {deviceKeyForGamepad} = await import('../src/input/ControlBindings.ts');
@@ -189,4 +193,96 @@ test('Logitech standard pads and analog button thresholds match the menu sampler
   hold(pad,9);
   input.getPilotInput(seat,true);
   assert.equal(pauses,1);
+});
+
+test('held Xbox fire stays safe through relaunch and spawn without losing throttle or yaw', () => {
+  const pad=device();
+  pads=[pad];
+  const input=new InputManager();
+  const poll=()=>input.getPilotInput(seat,true);
+  const gun=()=>input.getGunnerInput(seat);
+  hold(pad,2,5,7); // pilot X, gunner RB and RT
+  poll();
+  assert.ok(input.isPilotTriggerPressed() && gun().fire);
+  input.resetControls(); // leave arena
+  input.resetControls(); // next launch
+  input.suppressMenuButtons();
+  input.suppressMenuButtons(); // arena spawn
+  for(let i=0;i<60;i++){
+    const controls=poll();
+    assert.equal(controls.throttleDelta,1);
+    assert.ok(controls.yaw>0);
+    assert.equal(input.isPilotTriggerPressed() || gun().fire,false);
+  }
+  hold(pad,5,7);
+  poll();
+  hold(pad,2,5,7);
+  poll();
+  assert.ok(input.isPilotTriggerPressed());
+  assert.equal(gun().fire,false);
+  hold(pad,2,5);
+  poll();
+  hold(pad,2,5,7);
+  for(let i=0;i<120;i++){
+    poll();
+    assert.ok(input.isPilotTriggerPressed() && gun().fire);
+  }
+  hold(pad,6);
+  input.suppressMenuButtons(); // resume
+  assert.equal(poll().throttleDelta,-1);
+  assert.equal(gun().altFire,false);
+  hold(pad);
+  gun();
+  hold(pad,6);
+  assert.ok(gun().altFire);
+});
+
+test('remapped triggers wait for release on a device with no menu bindings', () => {
+  const pad=device('Generic Throttle Quadrant','');
+  pads=[pad];
+  const input=new InputManager();
+  const bind=buttonIndex=>({deviceKey:deviceKeyForGamepad(pad),deviceName:pad.id,buttonIndex});
+  input.setBindings({version:1,keys:{},axes:{},buttons:{fire:bind(8),altFire:bind(10)}});
+  const gun=()=>input.getGunnerInput({control:'keyboard'});
+  hold(pad,8,10);
+  input.suppressMenuButtons();
+  assert.equal(gun().fire || gun().altFire,false);
+  hold(pad);
+  gun();
+  hold(pad,8,10);
+  assert.ok(gun().fire && gun().altFire);
+});
+
+test('keyboard repeats and held mouse buttons cannot restart firing after launch or resume', () => {
+  pads=[];
+  const input=new InputManager();
+  const gun=()=>input.getGunnerInput({control:'keyboard'});
+  const key=(code,repeat=false)=>events.keydown({code,repeat});
+  for(const code of ['Space','KeyJ']){
+    input.setBindings({version:1,keys:{fire:code},axes:{},buttons:{}});
+    key(code);
+    key('Backslash');
+    assert.ok(input.pilotFireKey() && gun().altFire);
+    input.suppressMenuButtons();
+    for(let i=0;i<10;i++){
+      key(code,true);
+      key('Backslash',true);
+      assert.equal(input.pilotFireKey() || gun().fire || gun().altFire,false);
+    }
+    events.keyup({code});
+    key(code);
+    key(code,true);
+    assert.ok(input.pilotFireKey() && gun().fire);
+    input.resetControls();
+    key(code,true);
+    assert.equal(gun().fire,false);
+  }
+  events.mousedown({button:0});
+  events.mousedown({button:2});
+  assert.ok(gun().fire && gun().altFire);
+  input.suppressMenuButtons();
+  assert.equal(gun().fire || gun().altFire,false);
+  events.mouseup({button:0});
+  events.mousedown({button:0});
+  assert.ok(gun().fire);
 });

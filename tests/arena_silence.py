@@ -101,6 +101,21 @@ fixture = """(() => {
       await draw(100);
       await draw(1000);
     };
+    window.crowdedTeam = async respawning => {
+      const state = packet.data;
+      const own = state.rows.find(r => !r.bot);
+      Object.assign(own, {team:'blue', hp:respawning ? 0 : 70, seconds:respawning ? 5 : 0});
+      state.teams = {red:3, blue:2};
+      state.killLimit = 10;
+      state.clock = {seconds:120, overtime:false};
+      state.rows = [own,...Array.from({length:15}, (_,i)=>({
+        ...bot, id:'ai'+i, slot:i+1, team:i%2?'blue':'red', name:'AI '+(i+1), pose:null
+      }))];
+      document.documentElement.dataset.mapSide = 'right';
+      publish();
+      await draw(100);
+      await draw(1000);
+    };
     return {steady,brief,stale,silent,resumed:read()};
   };
 })()"""
@@ -165,6 +180,33 @@ with sync_playwright() as driver:
                             other['x'] + other['width'] <= box['x'] + 1 or
                             box['y'] + box['height'] <= other['y'] + 1 or
                             other['y'] + other['height'] <= box['y'] + 1), (width, selector, name, boxes)
+        # Right-side map puts standings over the left thumb's weapons.
+        # Check actual hit targets, including the final scrollable row.
+        for respawning in (False, True):
+            page.evaluate('flag => window.crowdedTeam(flag)', respawning)
+            expect(page.locator('#arena-scores tbody tr')).to_have_count(16)
+            expect(page.locator('#arena-signal')).to_have_text('Waiting for aircraft')
+            expect(page.locator('#respawn-kit' if respawning else '#arena-bail')).to_be_visible()
+            for width, height in [(740, 305), (320, 568), (915, 360)]:
+                page.set_viewport_size(dict(width=width, height=height))
+                expect(page.locator('#flight-screen')).to_have_css('height', f'{height}px')
+                for expanded in (False, True):
+                    toggle = page.locator('#arena-toggle')
+                    if toggle.get_attribute('aria-expanded') != str(expanded).lower():
+                        toggle.click()
+                    if expanded:
+                        page.locator('#arena-list').evaluate('el => el.scrollTop = el.scrollHeight')
+                    controls = '#respawn-kit button' if respawning else '#touch-fire,#touch-stick,#arena-bail'
+                    hit = page.evaluate("""controls => {
+                      const reachable = e => {
+                        const b=e.getBoundingClientRect();
+                        return [b.x,b.y,b.width,b.height,e.contains(document.elementFromPoint(
+                          b.x+b.width/2, b.y+b.height/2))];
+                      };
+                      return [...document.querySelectorAll(controls)].map(reachable);
+                    }""", controls + ',#arena-toggle' + (',#arena-scores tbody tr:last-child' if expanded else ''))
+                    assert len(hit) == (5 if respawning else 4) + int(expanded)
+                    assert all(box[-1] for box in hit), (width, height, respawning, expanded, hit)
         assert not errors, errors
     finally:
         browser.close()

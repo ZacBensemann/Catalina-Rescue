@@ -1,7 +1,7 @@
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
-import {dispatchBrief} from './DispatchBrief';
+import {arenaTimePlan, dispatchBrief} from './DispatchBrief';
 import {dispatchPlate} from './DispatchPlate';
 import {drawDispatchMap} from './DispatchMap';
 import {sortieIcon} from './SortieIcons';
@@ -47,6 +47,8 @@ export class LobbyUI {
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
   private syncPilotKit=()=>{};
   private finishBattle=false;
+  private betaClock?:HTMLElement;
+  private betaWarning?:HTMLElement;
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
     this.container = container;
@@ -133,6 +135,10 @@ export class LobbyUI {
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
     status.hidden=!net.isHost;
     this.syncDogfight(status);
+    const run=this.container.querySelector<HTMLButtonElement>('#btn-run')!;
+    run.disabled=false;
+    this.betaClock=undefined;
+    this.betaWarning=undefined;
     // Keep the host informed after closing the room dialog. The option text
     // stays unchanged so guest briefings still use the canonical map name.
     this.container.querySelectorAll<HTMLOptionElement>('#pacific-map option').forEach(option=>{
@@ -147,9 +153,13 @@ export class LobbyUI {
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const teams=duel && select('fight-rules').value==='teams';
     const arena=teams || (duel && select('fight-rules').value==='arena');
+    const remaining=net.betaSeconds;
+    const beta=arena ? remaining : undefined;
+    run.disabled=beta===0;
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
-    const reason=arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
+    const reason=beta===0?'Beta ended. Leave the room to fly solo.'
+      : arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
       : wings && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
@@ -164,7 +174,10 @@ export class LobbyUI {
       else if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
       else if(teams)parts.push('Team Deathmatch',label('team-limit'));
       else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
-      if(teams)parts.push(select('team-minutes').value==='0'?'No time limit':label('team-minutes')+' + overtime');
+      if(arena){
+        const timing=arenaTimePlan(teams,select('team-minutes').value,beta);
+        if(timing)parts.push(timing);
+      }
       if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
       const seats=MAX_ROOM_PLAYERS-1-wings;
       if(arena && enemies+allies>seats){
@@ -187,6 +200,17 @@ export class LobbyUI {
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
     const wingMode=!formation?'none':duel?'locked':fighter?'fighter':'choice';
+    if(beta){
+      this.betaClock=document.createElement('span');
+      this.betaClock.id='dispatch-beta-clock';
+      this.betaClock.setAttribute('role','timer');
+      status.append(this.betaClock);
+      this.updateBetaClock(beta);
+    }else if(!arena && remaining!==undefined){
+      this.betaWarning=status;
+      if(remaining===0)this.warnBetaExpiry();
+    }
+    if(arena && beta!==0)parts.push('Change aircraft and guns during the 5s respawn');
     const leadKit=duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
@@ -200,8 +224,27 @@ export class LobbyUI {
     return !this.container.classList.contains('hidden');
   }
 
+  private warnBetaExpiry(){
+    // Existing crews can still launch. The server may shut down mid-flight.
+    this.betaWarning?.append(' · Online flights may disconnect soon.');
+    this.betaWarning=undefined;
+  }
+
+  private updateBetaClock(seconds:number){
+    if(!this.betaClock)return;
+    if(!seconds){
+      // Publish the expired plan once, without resending every clock tick.
+      this.updatePlan();
+      return;
+    }
+    const value=' · Beta '+String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+    if(this.betaClock.textContent!==value)this.betaClock.textContent=value;
+  }
+
   public updateGamepads(gamepads: ConnectedGamepadInfo[]): void {
     if (!this.isVisible()) return;
+    if(this.betaClock)this.updateBetaClock(net.betaSeconds??0);
+    if(this.betaWarning && net.betaSeconds===0)this.warnBetaExpiry();
     this.currentGamepads = gamepads;
 
     // Auto-assign a newly detected primary USB flight stick / yoke (Alpha, Logitech E3D, etc.) to Pilot
@@ -723,7 +766,7 @@ export class LobbyUI {
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
-      document.documentElement.classList.contains('touch-flight'),!net.inRoom);
+      document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
     const showFightBrief=()=>{
       fightOptions.toggleAttribute('data-solo-bots',soloBots());
       if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
@@ -862,6 +905,10 @@ export class LobbyUI {
             savePilotKit(model,localArena.weapon);
             this.onLaunch({...cfg,localArena,sortie:'dogfight',model:'catalina',loadout:wingKit(),
               enemyFighters:0,enemyGunboats:0,mineCount:0,rescueCount:0,escorts:0,weather:'golden_clear'});
+            return;
+          }
+          if(net.isHost && net.betaSeconds===0){
+            this.updatePlan();
             return;
           }
           if(!net.isHost || (!enemies && !net.players.some(p=>p.seat==='wingman')) || net.players.some(p=>!p.ready||p.seat==='none')){

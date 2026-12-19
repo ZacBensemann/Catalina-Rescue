@@ -1,4 +1,5 @@
 """Run with hosted.py --only beta_cutoff and a real short-lived hosted trial."""
+import json
 import os
 import re
 
@@ -14,6 +15,46 @@ expect.set_options(timeout=15000)
 
 def flights(page):
     return page.evaluate("JSON.parse(localStorage.getItem('mayday.pilotLog.v1') || '[]')")
+
+
+def standby_room(browser, errors):
+    # Leave a second room in dispatch through the same real server deadline.
+    host = browser.new_page(viewport=dict(width=1280, height=720))
+    guest = browser.new_page(viewport=dict(width=1280, height=720))
+    for pilot in (host, guest):
+        pilot.on('pageerror', lambda error: errors.append(str(error)))
+    sent = []
+    host.on('websocket', lambda socket: socket.on('framesent', lambda frame: sent.append(frame)))
+    host.goto(url+'/?host=1')
+    code = host.locator('#link-room-code')
+    expect(code).to_have_text(re.compile(r'^\d{5}$'))
+    guest.goto(url+'/?crew=1&code='+code.inner_text())
+    guest.click('[data-station=wingman]')
+    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+    host.click('#link-back')
+    host.click('[data-sortie=dogfight]')
+    host.select_option('#fight-rules', 'arena')
+    expect(host.locator('#dispatch-ready')).to_contain_text('Clear to launch')
+    expect(host.locator('#btn-run')).to_be_enabled()
+    expect(guest.locator('#link-plan')).to_contain_text('Until beta ends')
+    return host, guest, sent
+
+
+def check_expired(host, guest, sent):
+    host.bring_to_front()
+    run = host.locator('#btn-run')
+    expect(host.locator('#dispatch-ready')).to_contain_text('Beta ended. Leave the room to fly solo.')
+    expect(run).to_be_disabled()
+    expect(guest.locator('#link-plan')).to_contain_text('Beta ended')
+    # A click already queued when the button became disabled must also be ignored.
+    run.dispatch_event('click')
+    expect(host.locator('#lobby-root')).to_be_visible()
+    host.click('[data-sortie=free]')
+    expect(run).to_be_enabled()
+    expect(guest.locator('#link-plan')).to_contain_text('Free flight')
+    kinds = [json.loads(frame).get('kind') for frame in sent if isinstance(frame, str)]
+    assert 'flightPlan' in kinds and 'arenaOpen' not in kinds, kinds
+    print('Expired host and guest plans agree, arena launch blocked, Free Flight available')
 
 
 with sync_playwright() as driver:
@@ -54,6 +95,8 @@ with sync_playwright() as driver:
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '2')
         page.select_option('#enemy-skill', 'ace')
+        expect(page.locator('#dispatch-beta-clock')).to_have_text(re.compile(r'Beta 00:[0-5]\d'))
+        expect(page.locator('.dispatch-copy > p')).to_contain_text('beta clock')
         page.click('#btn-run')
         rows = page.locator('#arena-scores tbody tr')
         expect(rows).to_have_count(3, timeout=30000)
@@ -63,6 +106,8 @@ with sync_playwright() as driver:
         expect(timer).to_have_text(re.compile(r'Beta.*00:[0-5]\d', re.I))
         assert int(timer.text_content()[-2:]) < int(first[-2:])
         assert not flights(page)
+        standby = standby_room(browser, errors)
+        page.bring_to_front()
         result = page.locator('#arena-results')
         expect(result).to_be_visible(timeout=(duration+15)*1000)
         expect(result.locator('.arena-kicker')).to_contain_text('Free-for-all')
@@ -109,6 +154,7 @@ with sync_playwright() as driver:
         expect(history).to_contain_text('Free-for-all')
         expect(history).to_contain_text(outcome)
         assert flights(page) == [saved], 'Duplicate or modified flight after disconnect'
+        check_expired(*standby)
         assert not errors, errors
         print('Disconnected debrief retained final standings and one flight')
     finally:

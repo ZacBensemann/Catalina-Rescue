@@ -245,6 +245,17 @@ export class GameEngine {
   }
   get betaBattleFinished(){return !!this.arena?.state.winner && this.arena.state.betaSeconds===0;}
   get localBattleFinished(){return !!this.localArena && !!this.arena?.state.winner;}
+  leaveWingFlight(){
+    // A fresh lead snapshot owns the next launch. Pausing alone would leave
+    // Escape able to resume a stale copy of the lead's mission offline.
+    this.running=false;
+    this.setPaused(true);
+    this.formation=undefined;
+    this.leadHold.clear();
+    this.holdBanner.textContent='';
+    this.clearCrash();
+    this.input.resetControls();
+  }
   leaveArena(){
     if(!this.arena)return;
     this.saveFlight(0,true);

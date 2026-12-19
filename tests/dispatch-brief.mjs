@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchBrief} from '../src/ui/DispatchBrief.ts';
+import {arenaTimePlan, dispatchBrief} from '../src/ui/DispatchBrief.ts';
 import {MAX_ROOM_PLAYERS} from '../src/net/MultiplayerProtocol.ts';
 import {arenaEvent, tickArena} from '../server/arena.mjs';
 import {createControl} from '../server/control.mjs';
@@ -47,6 +47,30 @@ test('Island Hop rotates sectors while retaining the Hold the Sky victory rules'
     assert.doesNotMatch(fight(mode,'rotating'),/Island Hop|sectors|control time/);
   }
   assert.doesNotMatch(fight('teams','control'),/Island Hop|sectors/);
+});
+
+test('Hosted arena briefs name the beta cutoff without changing the requested rules',()=>{
+  for(const minutes of ['0','1','15']){
+    for(const rule of ['teams','arena']){
+      const text=dispatchBrief('dogfight',rule,'0','off','rotating',minutes,false,false,true)[1];
+      assert.match(text,/beta clock.*Respawn in 5 seconds.*Change aircraft and guns/);
+      assert.doesNotMatch(text,/No time limit/);
+      const timed=rule==='teams' && minutes!=='0';
+      assert.equal(text.includes('overtime'),timed);
+      const plan=arenaTimePlan(rule==='teams',minutes,42);
+      assert.match(plan,/beta ends/);
+      assert.equal(plan.includes('overtime'),timed);
+      assert.equal(arenaTimePlan(rule==='teams',minutes,0),'Beta ended');
+      const offline=dispatchBrief('dogfight',rule,'0','off','rotating',minutes,false,true,true)[1];
+      assert.doesNotMatch(offline,/beta/);
+    }
+  }
+  assert.equal(arenaTimePlan(true,'0'),'No time limit');
+  assert.equal(arenaTimePlan(true,'1'),'1 minute + overtime');
+  assert.equal(arenaTimePlan(false,'15'),'');
+  for(const mode of ['coop','duel','series','solo']){
+    assert.doesNotMatch(dispatchBrief('dogfight',mode,'0','off','0','0',false,false,true)[1],/beta/);
+  }
 });
 
 test('Relay balances human arrivals independently of bots and preserves sides after host transfer',()=>{

@@ -111,6 +111,16 @@ export function startGame(crew: CrewLink) {
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
+  function exitWingFlight(){
+    if(joined===undefined || lastConfig.duel)return false;
+    joined=undefined;
+    engine.leaveWingFlight();
+    settings.liveView=undefined;
+    resumeAfterSettings=false;
+    hud.hide();
+    lobby.show(false);
+    return true;
+  }
   function exitArena(){
     if(!lastConfig.arena && !lastConfig.localArena)return;
     lastConfig=structuredClone(defaultConfig);
@@ -122,12 +132,17 @@ export function startGame(crew: CrewLink) {
   }
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
   net.on('status',status=>{
+    // Leaving voluntarily keeps the socket connected without a roomClosed event.
+    if(!net.inRoom && status==='connected')exitWingFlight();
     if(!lastConfig.arena || net.inRoom || engine.betaBattleFinished)return;
     exitArena();
     if(status==='offline')crew.showReconnect();
   });
   net.on('room',()=>{
-    if(net.mySeat!=='wingman')joined=undefined;
+    if(net.mySeat!=='wingman'){
+      exitWingFlight();
+      joined=undefined;
+    }
     if(!arenaPilot() || (net.inRoom && lastConfig.localArena))exitArena();
   });
   net.on('gameEvent',msg=>{
@@ -151,25 +166,19 @@ export function startGame(crew: CrewLink) {
   net.on('roomClosed',reason=>{
     if(engine.betaBattleFinished)return;
     exitArena();
-    if(joined!==undefined && !lastConfig.duel){
-      // A disconnected wing should not silently become a solo simulation.
-      engine.setPaused(true);
-      hud.hide();
-      lobby.show(false);
-      if(reason==='connection_lost')crew.showReconnect();
-    }
+    if(exitWingFlight() && reason==='connection_lost')crew.showReconnect();
     joined=undefined;
   });
   net.on('snapshot',world=>{
     const mode=world.extra?.sortie,id=world.extra?.flightId;
     if(lastConfig.arena||net.mySeat!=='wingman'||typeof id!=='number'||joined===id||
       !net.players.find(p=>p.id===net.playerId)?.ready || (mode!=='dogfight'&&mode!=='free'))return;
-    joined=id;
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
+    joined=id;
     cfg.series=cfg.duel && Array.isArray(world.extra?.series);
     const skill=world.extra?.difficulty;
     if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;

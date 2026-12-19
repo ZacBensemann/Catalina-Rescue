@@ -297,6 +297,7 @@ const clients = new Map();
  *   locked: boolean,
  *   createdAt: number,
  *   betaEndsAt?: number,
+ *   arenaClock: ReturnType<typeof createArenaClock>,
  *   players: Map<string, WsClient>,
  *   scoreReturns: Map<string, string>,
  *   seats: { pilot: string | null, gunner: string | null, ops: string | null }
@@ -451,6 +452,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
       p.sendRawText(closedMsg);
     }
     rooms.delete(code);
+    room.arenaClock.remove(room);
     log(`Room ${code} closed (${reason})`);
   } else {
     broadcastRoomState(room);
@@ -511,6 +513,7 @@ function handleMessage(client, rawText) {
         locked: false,
         createdAt: Date.now(),
         betaEndsAt: client.betaEndsAt,
+        arenaClock: client.arenaClock,
         players: new Map([[client.id, client]]),
         scoreReturns: new Map(),
         seats: { pilot: client.id, gunner: null, ops: null },
@@ -749,7 +752,14 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
-      if(arenaEvent(room,client,msg.kind,msg.data))return;
+      const previous=room.arena;
+      if(arenaEvent(room,client,msg.kind,msg.data)){
+        if(previous!==room.arena){
+          if(room.arena && rooms.get(room.code)===room)room.arenaClock.add(room);
+          else room.arenaClock.remove(room);
+        }
+        return;
+      }
       if (msg.kind === 'stationFrame') {
         const target = room.players.get(msg.to);
         if (target?.aircraftId !== client.id) return;
@@ -796,6 +806,47 @@ function log(msg) {
 }
 
 const startedAt = Date.now();
+
+// Keep the 20 Hz phase through small timer delays. After a stall, leave at
+// least half a frame for incoming messages instead of bursting catch-up ticks.
+// Only scheduling uses monotonic time. Simulation and trial expiry use Date.now.
+export function createArenaClock(now=()=>performance.now()){
+  const active=new Set();
+  let timer, due, closed=false;
+  function schedule(delay){
+    timer=setTimeout(step,delay);
+    timer.unref();
+  }
+  function step(){
+    for(const room of active)tickArena(room);
+    if(!active.size)return;
+    const end=now();
+    due=Math.max(due+50,end+25);
+    schedule(Math.ceil(due-end));
+  }
+  function stop(){
+    clearTimeout(timer);
+    timer=undefined;
+  }
+  return {
+    add(room){
+      if(closed)return;
+      active.add(room);
+      if(!timer){
+        due=now()+50;
+        schedule(50);
+      }
+    },
+    remove(room){
+      if(active.delete(room) && !active.size)stop();
+    },
+    close(){
+      closed=true;
+      active.clear();
+      stop();
+    }
+  };
+}
 
 export function createRelayServer({serveGame, allowedOrigin} = {}) {
   // The trial runtime belongs to the process, including startup and asset loading.
@@ -850,6 +901,8 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
     res.end(JSON.stringify({ error: 'not_found' }));
   });
 
+  const arenaClock=createArenaClock();
+  server.on('close',arenaClock.close);
   server.on('upgrade', (req, socket, head) => {
     if (allowedOrigin && (req.headers.origin !== allowedOrigin || req.url !== '/')) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -877,6 +930,7 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
     );
 
     const client = new WsClient(socket, handleMessage, handleDisconnect);
+    client.arenaClock = arenaClock;
     client.betaEndsAt = betaEndsAt;
     client.hosted = !!serveGame;
     client.joinAttempts = [];
@@ -886,12 +940,6 @@ export function createRelayServer({serveGame, allowedOrigin} = {}) {
       client._handleData(head);
     }
   });
-
-  const arenaTimer=setInterval(()=>{
-    for(const room of rooms.values())if(room.arena)tickArena(room);
-  },50);
-  arenaTimer.unref();
-  server.on('close',()=>clearInterval(arenaTimer));
 
   const heartbeatTimer = setInterval(() => {
     const nowMs = Date.now();
