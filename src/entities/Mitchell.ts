@@ -1,0 +1,249 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+type Point=[number,number,number];
+type Ring=[number,number,number,number];
+const olive=0x646744, moss=0x50583c, belly=0xa8afa7, black=0x222826, alloy=0x9ca4a7, gold=0xffb52d, navy=0x183154;
+const tau=Math.PI*2;
+const vec=(p:Point)=>new T.Vector3(...p);
+
+// Elliptical sections along the local Z axis. Split paint at the belly line.
+function loft(rows:Ring[],top:number,bottom=top){
+  const pos:number[]=[], indices:number[]=[], colors:number[]=[];
+  const n=24;
+  for(const [z,w,h,y] of rows){
+    for(let i=0;i<n;i++){
+      const a=i*tau/n, s=Math.sin(a);
+      pos.push(w*Math.cos(a),y+h*s,z);
+      const c=new T.Color(s<-.25?bottom:top);
+      colors.push(c.r,c.g,c.b);
+    }
+  }
+  for(let r=1;r<rows.length;r++)for(let i=0;i<n;i++){
+    const a=(r-1)*n+i,b=(r-1)*n+(i+1)%n;
+    indices.push(a,b,a+n,b,b+n,a+n);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Batch painted parts by pivot, including the cylinder banks and gear struts.
+class Parts {
+  private pieces:T.BufferGeometry[]=[];
+  add(g:T.BufferGeometry,color?:number,p:Point=[0,0,0]){
+    g.translate(...p);
+    if(color!==undefined){
+      const c=new T.Color(color), rgb=new Float32Array(g.attributes.position.count*3);
+      for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
+      g.setAttribute('color',new T.BufferAttribute(rgb,3));
+    }
+    g.deleteAttribute('uv');
+    this.pieces.push(g.index?g.toNonIndexed():g);
+  }
+  box(p:Point,size:Point,c:number){this.add(new T.BoxGeometry(...size),c,p);}
+  rod(a:Point,b:Point,r:number,c:number,n=8){
+    const d=vec(b).sub(vec(a));
+    const g=new T.CylinderGeometry(r,r,d.length(),n);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));
+    this.add(g,c,vec(a).lerp(vec(b),.5).toArray());
+  }
+  flush(group:T.Group,mat:T.Material){
+    const mesh=new T.Mesh(mergeGeometries(this.pieces),mat);
+    mesh.castShadow=mesh.receiveShadow=true;
+    group.add(mesh);
+    this.pieces=[];
+  }
+}
+export class Mitchell {
+  readonly root=new T.Group();
+  readonly eye=new T.Vector3(-.34,1.35,-2.89);
+  private readonly turret=new T.Group();
+  private readonly guns=new T.Group();
+  private readonly legs:T.Group[]=[];
+  private readonly props:T.Group[]=[];
+  private readonly pilots=new T.Group();
+  private readonly dash=document.createElement('canvas');
+  private readonly texture=new T.CanvasTexture(this.dash);
+  private readonly paint=new T.MeshStandardMaterial({vertexColors:true,metalness:.23,roughness:.53});
+  private readonly lamp=new T.MeshBasicMaterial({color:0xbbb8aa});
+  private panelTime=1;
+
+  constructor(scene:T.Scene){
+    const skin=new Parts(), windows=new Parts(), pilots=new Parts();
+    const glass=0x77b4d3;
+    skin.add(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
+      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],olive,belly));
+    windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
+    skin.add(loft([[-6.55,.79,.69,-.13],[-6.4,.8,.7,-.13]],moss));
+    skin.add(loft([[-7.45,.68,.6,-.15],[-7.39,.69,.61,-.15]],moss));
+    skin.box([0,-.34,-7.06],[1.1,.09,1.65],black);
+    windows.add(loft([[-4.57,.93,.09,.69],[-3.74,.94,.58,1.03],[-2.51,.9,.63,1.03],[-1.9,.82,.31,.87]],glass));
+    skin.box([0,1.63,-3.08],[1.38,.09,1.38],olive);
+    skin.rod([0,1.61,-3.76],[0,.71,-4.59],.044,black);
+    skin.box([0,.78,-4.4],[1.83,.62,.38],black);
+    skin.box([0,1.085,-4.36],[1.9,.055,.47],moss);
+    skin.rod([0,1.07,1.26],[0,2,1.63],.046,moss);
+    skin.rod([0,2,1.63],[0,.95,6.54],.008,black);
+    // Twin gun mount. The gunner looks out just beyond the transparent blister.
+    this.turret.position.set(0,1.63,-1.3);
+    this.root.add(this.turret);
+    this.turret.add(this.guns);
+    skin.rod([0,1,-1.3],[0,1.33,-1.3],.66,moss,24);
+    windows.add(new T.SphereGeometry(.64,20,12),glass,[0,1.49,-1.3]);
+    const guns=new Parts();
+    guns.box([0,-.08,0],[.53,.29,.64],black);
+    const blur=new T.MeshBasicMaterial({transparent:true,opacity:.13,color:0x393124,side:T.DoubleSide,depthWrite:false});
+    for(const s of [-1,1]){
+      guns.rod([s*.18,0,0],[s*.18,0,-1.56],.042,black);
+      guns.rod([s*.18,0,-1.4],[s*.18,0,-1.56],.054,alloy);
+      skin.rod([s*.5,0,-6.66],[s*.5,0,-8.35],.048,black);
+      skin.rod([s*.76,-.12,-6.46],[s*.65,-.12,-7.42],.028,moss);
+      skin.rod([s*.65,-.12,-7.42],[0,-.13,-8.18],.028,moss);
+      skin.rod([s*.88,.68,-4.58],[s*.68,1.61,-3.76],.054,black);
+      skin.rod([s*.68,1.61,-3.76],[s*.68,1.62,-2.46],.047,moss);
+      for(const z of [-3.7,-2.5])skin.rod([s*.94,.68,z],[s*.68,1.61,z],.045,moss);
+      pilots.box([s*.4,.91,-3.09],[.43,.58,.42],0x51432c);
+      pilots.add(new T.SphereGeometry(.178,12,8),0x876538,[s*.4,1.32,-3.22]);
+      pilots.box([s*.4,1.32,-3.36],[.3,.085,.09],black);
+      for(const z of [1.8,2.53,3.26])skin.box([s*(1.09-z*.079),.45,z],[.035,.39,.43],navy);
+
+      // Cranked wing panels with shallow outboard anhedral.
+      const wing=loft([[0,2.05,.32,.18],[3.45,1.73,.265,.61],[7,1.31,.18,.56],[9.98,.91,.105,.51],[10.29,.67,.07,.5],[10.32,.01,.01,.5]],olive,belly);
+      const points=wing.attributes.position;
+      for(let i=0;i<points.count;i++)points.setX(i,points.getX(i)+s*(.5-.086*points.getZ(i)));
+      wing.computeVertexNormals();
+      skin.add(wing.rotateY(s*Math.PI/2));
+      for(const x of [4.6,6,7.4,8.8,9.6]){
+        const y=.61-(x-3.45)*.015, z=-.5+.086*x, chord=1.73-(x-3.45)*.125;
+        skin.rod([s*x,y,z-chord],[s*x,y+.26-(x-3.45)*.024,z],.014,moss);
+        skin.rod([s*x,y+.26-(x-3.45)*.024,z],[s*x,y,z+chord],.014,moss);
+      }
+      skin.rod([s*5,.68,.98],[s*9.94,.59,.92],.022,moss);
+      skin.box([s*9.83,.525,.32],[.25,.21,1.45],gold);
+      skin.add(new T.SphereGeometry(.09,8,6),s<0?0xed3639:0x33ec97,[s*10.26,.5,.36]);
+      const x=s*3.45;
+      skin.add(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],olive,belly),undefined,[x,0,0]);
+      skin.rod([x,.14,-3.72],[x,.14,-3.57],.846,gold,24);
+      skin.rod([x,.14,-3.73],[x,.14,-3.72],.742,black,24);
+      for(let i=0;i<14;i++){
+        const a=i*tau/14,c=Math.cos(a),v=Math.sin(a);
+        skin.rod([x+c*.27,.14+v*.27,-3.76],[x+c*.65,.14+v*.65,-3.76],.094,alloy,6);
+        skin.rod([x+c*.9,.14+v*.9,-2.38],[x+c*.96,.14+v*.96,-2.12],.085,moss,6);
+      }
+      skin.rod([x,.14,-3.7],[x,.14,-4.21],.22,alloy,14);
+      const hub=new T.Group(), blades=new Parts();
+      hub.position.set(x,.14,-4);
+      for(let i=0;i<3;i++){
+        const angle=i*tau/3;
+        blades.add(new T.BoxGeometry(.178,1.51,.054).translate(0,.942,0).rotateZ(angle),black);
+        blades.add(new T.BoxGeometry(.177,.115,.053).translate(0,1.75,0).rotateZ(angle),gold);
+      }
+      blades.flush(hub,this.paint);
+      hub.add(new T.Mesh(new T.CircleGeometry(1.81,48),blur));
+      this.props.push(hub);this.root.add(hub);
+      this.wheel(x,-.45,.28,.465);
+      skin.add(loft([[-.4,1.17,.13,.78],[2.84,.92,.104,.78],[3.62,.74,.076,.78],[3.7,.01,.01,.78]],olive,belly).rotateY(s*Math.PI/2),undefined,[0,0,6.61]);
+      const fin=loft([[-.34,.038,.05,7.16],[-.15,.13,.83,7.19],[1.63,.13,.89,7.03],[2.48,.1,.62,7.18],[2.7,.014,.28,7.32]],moss,olive);
+      skin.add(fin.rotateX(-Math.PI/2).rotateY(Math.PI),undefined,[s*3.4,0,0]);
+      skin.box([s*3.4,2.18,7.14],[.237,.25,1.36],gold);
+      skin.rod([s*3.53,.12,7.56],[s*3.52,2.37,7.55],.019,black);
+      const light=new T.Mesh(new T.SphereGeometry(.094,10,6),this.lamp);
+      light.position.set(s*5.25,.57,-1.58);this.root.add(light);
+    }
+    // US star and bars painted above the port wing.
+    skin.box([-7.37,.747,.11],[2.61,.018,.54],navy);
+    skin.box([-7.37,.76,.11],[2.49,.014,.39],0xeeeede);
+    skin.rod([-7.37,.735,.11],[-7.37,.774,.11],.77,navy,32);
+    const star=new T.Shape();
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5, r=i%2?.284:.72;
+      if(i===0)star.moveTo(0,r);else star.lineTo(Math.sin(a)*r,Math.cos(a)*r);
+    }
+    star.closePath();
+    skin.add(new T.ShapeGeometry(star).rotateX(-Math.PI/2),0xffffff,[-7.37,.78,.11]);
+    this.wheel(0,-.66,-5.55,.32);
+    skin.flush(this.root,this.paint);
+    pilots.flush(this.pilots,this.paint);
+    this.root.add(this.pilots);
+    guns.flush(this.guns,this.paint);
+    windows.flush(this.pilots,new T.MeshStandardMaterial({vertexColors:true,roughness:.18,transparent:true,opacity:.39,depthWrite:false,side:T.DoubleSide}));
+    this.dash.width=896;this.dash.height=224;
+    this.texture.colorSpace=T.SRGBColorSpace;
+    this.texture.generateMipmaps=false;
+    this.texture.minFilter=T.LinearFilter;
+    const panel=new T.Mesh(new T.PlaneGeometry(1.52,.38),new T.MeshBasicMaterial({map:this.texture,toneMapped:false}));
+    panel.position.set(0,.86,-4.2);
+    this.root.add(panel);
+    scene.add(this.root);
+  }
+
+  private wheel(x:number,y:number,z:number,r:number){
+    const leg=new T.Group(), parts=new Parts(), h=-2.35+r-y;
+    leg.position.set(x,y,z);
+    parts.add(new T.TorusGeometry(r*.68,r*.32,10,20).rotateY(Math.PI/2),black,[0,h,0]);
+    parts.rod([-.35*r,h,0],[.35*r,h,0],r*.44,alloy);
+    parts.rod([0,0,0],[0,h,0],.082,alloy);
+    parts.rod([0,0,.56],[0,h*.72,0],.048,moss);
+    parts.box([r*.51,h*.42,0],[.055,-h*.77,r*1.32],belly);
+    parts.flush(leg,this.paint);
+    this.root.add(leg);this.legs.push(leg);
+  }
+
+  aim(yaw:number,pitch:number){
+    this.turret.rotation.y=-yaw;
+    this.guns.rotation.x=pitch;
+  }
+
+  sync(position:T.Vector3, quaternion:T.Quaternion, dt:number, power:number, running:boolean,
+       cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number){
+    this.root.position.copy(position);
+    this.root.quaternion.copy(quaternion);
+    this.pilots.visible=!cockpit;
+    this.lamp.color.setHex(night&&running?0xfff8d6:0xbfcac9);
+    for(const leg of this.legs){
+      leg.visible=gearExtension>.04;
+      leg.rotation.x=-Math.PI*.5*(1-T.MathUtils.smoothstep(gearExtension,0,1));
+    }
+    for(const prop of this.props){
+      prop.children[0].visible=!running;
+      prop.children[1].visible=running;
+      if(running)prop.rotation.z+=dt*(21+power*30);
+    }
+    this.panelTime+=dt;
+    if(!cockpit||this.panelTime<.07)return;
+    this.panelTime=0;
+    const ctx=this.dash.getContext('2d')!;
+    const e=new T.Euler().setFromQuaternion(quaternion,'YXZ');
+    const values=[speed*1.94384,altitude,(360-e.y*360/tau)%360,-e.z*360/tau,power*100,gearExtension*100];
+    ctx.fillStyle=night?'#281d18':'#414740';ctx.fillRect(0,0,896,224);
+    ctx.textAlign='center';ctx.font='bold 18px monospace';
+    for(const [i,label] of ['KNOTS','ALT M','HDG','BANK','POWER','GEAR'].entries()){
+      ctx.save();ctx.translate(78+i*148,91);
+      ctx.fillStyle='#101311';ctx.beginPath();ctx.arc(0,0,70,0,tau);ctx.fill();
+      ctx.fillStyle=night?'#ffc273':'#eee7cd';
+      ctx.fillText(label,0,-18);ctx.fillText(String(Math.round(values[i])),0,31);
+      for(let k=0;k<36;k++){ctx.fillRect(-1,-64,2,k%3?5:11);ctx.rotate(tau/36);}
+      ctx.rotate(tau*values[i]/[360,1000,360,360,120,120][i]);
+      ctx.fillStyle='#ee8134';ctx.fillRect(-2,-51,4,57);ctx.restore();
+    }
+    ctx.fillStyle='#ffe2a9';ctx.fillText('B-25   /   MITCHELL       •       TWIN CYCLONE',448,202);
+    this.texture.needsUpdate=true;
+  }
+
+  dispose(){
+    const materials=new Set<T.Material>();
+    this.root.traverse(o=>{
+      if(o instanceof T.Mesh){
+        o.geometry.dispose();
+        materials.add(o.material);
+      }
+    });
+    for(const mat of materials)mat.dispose();
+    this.texture.dispose();
+    this.root.removeFromParent();
+  }
+}

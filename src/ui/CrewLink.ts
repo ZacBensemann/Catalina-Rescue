@@ -32,6 +32,8 @@ export class CrewLink {
   private sampleFrom=performance.now();
   private cameraRtt?:number;
   private armed=true;
+  private bomber=false;
+  private bombStation=false;
   private resultVisible=false;
   private resultKey='';
   private bumpers=0;
@@ -326,11 +328,17 @@ export class CrewLink {
       }
       if(msg.kind!=='instruments' || msg.from!==(net.mySeat==='wingman'?net.room?.hostId:this.pilot()))return;
       if(net.mySeat==='gunner' || net.mySeat==='ops'){
-        if(this.armed!==(msg.data.armed!==false)){
+        const bomber=msg.data.mitchell===true;
+        const bombStation=bomber && typeof msg.data.reload==='number';
+        if(this.armed!==(msg.data.armed!==false) || this.bomber!==bomber || this.bombStation!==bombStation){
+          this.bomber=bomber;
+          this.bombStation=bombStation;
           this.armed=msg.data.armed!==false;
           this.held.clear();
           this.requestView();
         }
+        this.field('[data-action=interact]').textContent=bombStation
+          ? (msg.data.reload?'Reload '+msg.data.reload+'s':'Drop bomb'):'Hold to assist';
         this.setResult(msg.data.result);
       }
       this.received = performance.now();
@@ -351,7 +359,7 @@ export class CrewLink {
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
         this.requestView();
-        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?'LB/RB view · A assist · X repair':net.mySeat==='gunner'?(this.armed?'LB/RB view · LS aim/click to centre · RT fire':'LB/RB view · Guns safe'):'';
+        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?(this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair'):net.mySeat==='gunner'?(this.armed?'LB/RB view · LS aim/click to centre · RT fire':'LB/RB view · Guns safe'):'';
         const video=this.field<HTMLImageElement>('#link-video');
         const now=performance.now();
         const stats=[];
@@ -463,7 +471,11 @@ export class CrewLink {
     this.field('#link-mouse').hidden=!active;
     const observer=role==='gunner' && !this.armed;
     this.field('[data-action=fire]').hidden=observer;
-    this.field('#link-mouse').textContent=observer?'Observer · Guns safe':role==='gunner'?'Mouse to aim · Hold left click to fire':'Hold Assist for hoist or defusal';
+    view.querySelector('option[value="below"]')!.textContent=this.bombStation?'Live · Bombsight':'Live · Downward';
+    this.field('#link-mouse').textContent=this.bomber && role==='gunner' && view.value==='below'?'Observation only · Switch to nose or rear to fire'
+      :this.bomber && role==='gunner'?'Dorsal turret · Fire above the line in nose or rear view'
+      :this.bombStation && role==='ops'?'Bombsight · Centre marks sea-level impact'
+      :observer?'Observer · Guns safe':role==='gunner'?'Mouse to aim · Hold left click to fire':'Hold Assist for hoist or defusal';
     if(!active)this.focusView(false);
     const live=active && !this.resultVisible && view.value!=='off';
     this.field('#link-monitor').hidden=!active || (!this.resultVisible && !live && role==='ops');
@@ -742,6 +754,7 @@ export class CrewLink {
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
       this.station=station;
+      this.bomber=this.bombStation=false;
       this.armed=true;
       this.setResult();
       this.held.clear();
@@ -870,7 +883,7 @@ export class CrewLink {
       }
     }
     net.sendRemoteInput({
-      gunner: { ...this.aim, fire: this.armed && keys.includes('fire'), altFire: false },
+      gunner: { ...this.aim, fire: this.armed && keys.includes('fire') && !(this.bomber && this.field<HTMLSelectElement>('#link-view').value==='below'), altFire: false },
       ops: { interact: keys.includes('interact'), repair: keys.includes('repair'), flare: false },
     });
   }
@@ -897,7 +910,7 @@ export class CrewLink {
       ? {title:dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
-        net.sendGameEvent('instruments',{flight,armed:snap.armed,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);
+        net.sendGameEvent('instruments',{flight,armed:snap.armed,mitchell:snap.mitchell,reload:snap.mitchell?snap.bombs?.reload:undefined,goal:result?.title??goal,sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result},p.id);
     }
   }
 }

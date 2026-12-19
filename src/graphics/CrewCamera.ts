@@ -14,6 +14,13 @@ export class CrewCamera {
   private viewport=new Vector4();
   private busy=false;
   private last=0;
+  bomber=false;
+  bombTarget?:Vector3;
+  requestedBelow(){
+    if(!this.feeds.size)return false;
+    for(const feed of this.feeds.values())if(feed.view==='below' && performance.now()<feed.until)return true;
+    return false;
+  }
 
   constructor(){
     this.canvas.width=512;
@@ -52,10 +59,16 @@ export class CrewCamera {
     if(view==='nose')c.position.set(0,.7,-9.6);
     if(view==='rear')c.position.set(0,2.1,9.8);
     if(view==='below')c.position.set(0,-2.1,0);
+    if(this.bomber && view!=='below')c.position.set(0,1.63,-1.3);
     c.position.applyQuaternion(q).add(p);
     c.quaternion.copy(q);
     if(view==='rear')c.rotateY(Math.PI);
-    if(view==='below')c.rotateX(-Math.PI/2);
+    if(view==='below'){
+      if(this.bombTarget){
+        c.up.set(0,0,-1).applyQuaternion(q);
+        c.lookAt(this.bombTarget);
+      }else c.rotateX(-Math.PI/2);
+    }
     c.updateMatrixWorld();
     return c;
   }
@@ -117,7 +130,31 @@ export class CrewCamera {
         this.camera.updateMatrixWorld();
       }
       renderer.render(scene,replay?this.camera:this.pose(due.view,p,q));
-      this.canvas.getContext('2d')!.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
+      const ctx=this.canvas.getContext('2d')!;
+      ctx.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
+      if(this.bomber && !replay){
+        ctx.save();
+        ctx.translate(width/2,height/2);
+        ctx.strokeStyle='#ffdc86';
+        ctx.fillStyle='#ffdc86';
+        ctx.shadowColor='#000';
+        ctx.shadowBlur=3;
+        ctx.lineWidth=1.5;
+        ctx.font='bold 11px monospace';
+        if(due.view==='below' && this.bombTarget){
+          ctx.beginPath();
+          ctx.arc(0,0,14,0,Math.PI*2);
+          ctx.moveTo(-28,0);ctx.lineTo(28,0);
+          ctx.moveTo(0,-28);ctx.lineTo(0,28);
+          ctx.stroke();
+          ctx.fillText('SEA LEVEL IMPACT',10-width/2,height/2-10);
+        }else if(due.view!=='below'){
+          ctx.setLineDash([6,5]);
+          ctx.beginPath();ctx.moveTo(-width/2,0);ctx.lineTo(width/2,0);ctx.stroke();
+          ctx.fillText('FIRE ABOVE LINE',10-width/2,15);
+        }
+        ctx.restore();
+      }
     }finally{
       airframe.visible=visible;
       renderer.setViewport(this.viewport);

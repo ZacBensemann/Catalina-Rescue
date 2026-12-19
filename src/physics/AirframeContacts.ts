@@ -71,6 +71,25 @@ export const mustangProbes = [
   new Vector3(-2, .18, 4.6), new Vector3(2, .18, 4.6),
 ];
 
+// Broad shoulder wing, two propeller discs and the twin vertical fins.
+export const mitchellProbes = [
+  ...Array.from({length:29},(_,i)=>{
+    const span=(i-14)/14;
+    return new Vector3(10.3*span,.2+.3*Math.abs(span),-.5+.9*Math.abs(span));
+  }),
+  ...Array.from({length:19},(_,i)=>new Vector3(0,-1.04,-8.35+i*16.45/18)),
+  new Vector3(0,2.1,-1.3),
+  ...Array.from({length:9},(_,i)=>new Vector3((i-4)*.85,.75,7.2)),
+  ...[-1,1].flatMap(side=>[
+    ...Array.from({length:12},(_,i)=>{
+      const a=i*Math.PI/6;
+      return new Vector3(side*3.45+1.8*Math.cos(a),.14+1.8*Math.sin(a),-4);
+    }),
+    ...Array.from({length:6},(_,i)=>new Vector3(side*3.45,-.6,i-3.6)),
+    ...[-.3,.45,1.2,1.95,2.7].map(y=>new Vector3(side*3.4,y,7.2)),
+  ]),
+];
+
 export function tenderHeight(x: number, z: number) {
   if (Math.abs(x) < 1 && Math.abs(z + 16) < 1) return 46.8;
   if (Math.abs(x) < 5.5 && Math.abs(z + 16) < 7) return 25.5;
@@ -114,7 +133,7 @@ export class AirframeContacts {
   }
 
   check(position: Vector3, orientation: Quaternion, world: Surface, time: number, sea: number,
-        traffic: readonly Traffic[],fighter:boolean|'corsair'|'zero'|'mustang'=false) {
+        traffic: readonly Traffic[],fighter:boolean|'corsair'|'zero'|'mustang'|'mitchell'=false) {
     const travel = this.previous.distanceTo(position) + 14*this.orientation.angleTo(orientation);
     // The engine advances traffic after checking contacts. Predict its movement
     // during this same frame, accounting for closing speed in the sample spacing.
@@ -134,7 +153,7 @@ export class AirframeContacts {
     }
     this.nearby.length = count;
     const steps = Math.max(1, Math.ceil((travel + maxTravel) / 0.9));
-    const points = fighter === 'mustang' ? mustangProbes : fighter === 'zero' ? zeroProbes : fighter === 'corsair' ? corsairProbes : fighter ? spitfireProbes : probes;
+    const points = fighter === 'mitchell' ? mitchellProbes : fighter === 'mustang' ? mustangProbes : fighter === 'zero' ? zeroProbes : fighter === 'corsair' ? corsairProbes : fighter ? spitfireProbes : probes;
     for (let i = 0; i <= steps; i++) {
       const fraction = i / steps;
       const sampleTime = time - dt * (1 - fraction);

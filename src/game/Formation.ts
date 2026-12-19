@@ -5,6 +5,7 @@ import {Duel,DuelSeries,hitSection} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
 import {joinPosition} from './JoinPosition';
 import {Quaternion, Scene, Vector3} from 'three';
+import {Mitchell} from '../entities/Mitchell';
 import {LandPlane} from '../entities/LandPlane';
 import {FormationPlane} from '../entities/FormationPlane';
 import type {MissionEntities} from '../entities/MissionEntities';
@@ -22,6 +23,7 @@ type Mode = 'dogfight'|'free';
 export class Formation {
   airframe:import('../types').AirframeVariant='rescue';
   fighter?:import('../types').Fighter;
+  turret={...idle};
   boats=0;
   series?:DuelSeries;
   wrecks?:number[][];
@@ -89,7 +91,7 @@ export class Formation {
     };
   }
 
-  private models: (FormationPlane|LandPlane)[] = [];
+  private models: (FormationPlane|LandPlane|Mitchell)[] = [];
   readonly escorts: Escorts;
   private contacts=new FriendlyContacts();
   leadContact=false;
@@ -146,9 +148,9 @@ export class Formation {
     };
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle){
     if(this.models.length===this.used){
-      const model=this.fighter?new LandPlane(this.scene,this.fighter):new FormationPlane();
+      const model=this.fighter==='mitchell'?new Mitchell(this.scene):this.fighter?new LandPlane(this.scene,this.fighter):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
@@ -156,17 +158,18 @@ export class Formation {
     model.root.visible=true;
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
-    if(model instanceof LandPlane)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,gear);
+    if(model instanceof Mitchell)model.aim(turret.yaw,turret.pitch);
+    if(model instanceof LandPlane || model instanceof Mitchell)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,gear);
     else model.update(dt,power);
     this.allies.push({x:position.x,z:position.z,integrity});
   }
 
-  fire(origin:Vector3,direction:Vector3,speed:number,kind:number){
+  fire(origin:Vector3,direction:Vector3,speed:number,kind:number,dorsal=false){
     if(!net.inRoom)return;
     const shot=[origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,speed,kind];
     if(net.isHost)this.distribute(shot);
     else if(net.mySeat==='wingman' && this.joinedId!==undefined && kind===1)
-      net.sendGameEvent('wingShot',{flightId:this.joinedId,shot,stamp:performance.now()},net.room?.hostId);
+      net.sendGameEvent('wingShot',{flightId:this.joinedId,shot,dorsal,stamp:performance.now()},net.room?.hostId);
   }
 
   private distribute(shot:number[],shooter?:string){
@@ -181,9 +184,11 @@ export class Formation {
       if(!shot || !net.players.some(p=>p.id===from && p.seat==='wingman' && p.ready))return;
       const pilot=net.getInterpolatedWingmen(undefined,500).find(w=>w.id===from && w.name===this.mode && w.flightId===this.flightId);
       if(!pilot || pilot.pose.hull<=0 || !wingShotAllowed(shot,pilot.pose.pos))return;
-      const clock=this.cadence.get(from)??new WingCadence();
+      const dorsal=data.dorsal===true && this.fighter==='mitchell' && net.crewSeats(from).gunner;
+      const key=dorsal?from+'/dorsal':from;
+      const clock=this.cadence.get(key)??new WingCadence();
       if(!clock.accept(performance.now(),data.stamp))return;
-      this.cadence.set(from,clock);
+      this.cadence.set(key,clock);
       entities.spawnPlayerProjectile(shot.origin,shot.direction,250,14,0,true,true,net.scoreId(from));
       this.distribute(data.shot as number[],from);
       return;
@@ -225,7 +230,7 @@ export class Formation {
         const hits=shared.extra.rivalHits;
         if(typeof hits==='number' && Number.isSafeInteger(hits) && hits>=0)this.duel.hits.rival=hits;
       }
-      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear);
+      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear,shared.turret);
       const poses=shared.extra?.escorts;
       const health=shared.extra?.escortHealth;
       if(Array.isArray(poses)) for(const [index,row] of poses.slice(0,3).entries()){
@@ -233,7 +238,7 @@ export class Formation {
         const hp=Array.isArray(health)&&Number.isFinite(health[index])?health[index]:100;
         this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75,hp);
       }
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:idle});
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:this.turret});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
       this.contacts.record('lead',f);
@@ -245,7 +250,7 @@ export class Formation {
       for(const w of net.getInterpolatedWingmen(undefined,500)){
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear);
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret);
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
           this.rivalPosition=this.models[this.used-1].root.position;
@@ -300,7 +305,7 @@ export class Formation {
     if(!net.isHost || this.duelInterruption() || this.duel?.interruption || !net.players.some(p=>p.seat==='wingman'))return;
     const survivors=this.escorts.ships.filter(s=>s.integrity>0);
     net.broadcastWorldSnapshot({
-      ship:this.pose(f,hull),turret:idle,mission,objectives:[],
+      ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
       extra:{sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });

@@ -29,6 +29,7 @@ import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
 import { Tasman, landmarks, course, strip, runwayPosition } from '../world/Tasman';
+import { Mitchell } from '../entities/Mitchell';
 import { LandPlane } from '../entities/LandPlane';
 import type { Conditions } from '../types';
 import { FlightDynamics, landStats } from '../physics/FlightDynamics';
@@ -69,7 +70,8 @@ export class GameEngine {
   }
   private crewCamera=new CrewCamera();
   private tasman?: Tasman;
-  private landPlane?: LandPlane;
+  private landPlane?: LandPlane|Mitchell;
+  private dorsalReady=0;
   private destination=0;
   private parkingBrake=false;
   private braking=false;
@@ -431,6 +433,8 @@ export class GameEngine {
     this.bombHeld=false;
     this.wingBombs.clear();
     this.landPlane = undefined;
+    this.dorsalReady=0;
+    this.crewCamera.bomber=config.model==='mitchell' && !nz;
     this.cameraRig.eye=undefined;
     this.cameraRig.compact=false;
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
@@ -466,9 +470,9 @@ export class GameEngine {
       if(start!=='air') this.input.setFlaps(0.5);
       if(model!=='catalina'){
         this.aircraft.root.visible=false;
-        this.landPlane=new LandPlane(this.scene,model);
+        this.landPlane=model==='mitchell'?new Mitchell(this.scene):new LandPlane(this.scene,model);
         this.cameraRig.eye=this.landPlane.eye;
-        this.cameraRig.compact=true;
+        this.cameraRig.compact=model!=='mitchell';
       }
     } else if (config.sortie) {
       // All airborne Pacific sorties enter with the same clean energy state.
@@ -483,9 +487,9 @@ export class GameEngine {
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
         this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         this.aircraft.root.visible=false;
-        this.landPlane=new LandPlane(this.scene,config.model);
+        this.landPlane=config.model==='mitchell'?new Mitchell(this.scene):new LandPlane(this.scene,config.model);
         this.cameraRig.eye=this.landPlane.eye;
-        this.cameraRig.compact=true;
+        this.cameraRig.compact=config.model!=='mitchell';
       }
       this.entities.enemies.forEach((enemy,index) => {
         if(enemy.kind==='gunboat')return;
@@ -697,6 +701,7 @@ export class GameEngine {
       const who=this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
+    this.crewCamera.bombTarget=this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
       this.landPlane?.root??this.aircraft.root,(this.breakup || (this.arena && !this.aircraft.hull))?this.camera:undefined);
     this.postFX.render();
@@ -1022,7 +1027,7 @@ export class GameEngine {
     // 4. Gunner Input (Remote LAN > Local Human > AI Crewmate Backfill, plus Pilot Joystick Trigger!)
     const localGunner = localSeat(this.config.seats.gunner);
     const armed=gunsEnabled(this.config);
-    const touchFire=this.touch?.trigger(armed && !crewSeats?.gunner && localGunner.control!=='gamepad');
+    const touchFire=this.touch?.trigger(armed && (!crewSeats?.gunner || this.crewCamera.bomber) && localGunner.control!=='gamepad');
     const forwardFire=touchFire || this.input.isPilotTriggerPressed() ||
       (localGunner.control==='ai' && this.input.pilotFireKey());
     const humanGunner = crewSeats?.gunner
@@ -1040,7 +1045,29 @@ export class GameEngine {
       const sight=this.projectToScreen(this.flight.position.clone().addScaledVector(fireDir,250));
       this.reticleNormX=sight.x;
       this.reticleNormY=sight.y;
-      wantsFire=!!forwardFire || !!humanGunner?.fire || this.input.pilotFireKey();
+      wantsFire=!!forwardFire || this.input.pilotFireKey() || (!!humanGunner?.fire && !(this.crewCamera.bomber && crewSeats?.gunner));
+      if(this.landPlane instanceof Mitchell && this.formation){
+        const turret=this.formation.turret;
+        turret.firing=false;
+        if(crewSeats?.gunner && humanGunner){
+          const q=this.flight.quaternion;
+          // Controls-only clients use the same forward field of view as the camera.
+          const dir=remoteRay?.direction ?? new THREE.Vector3(humanGunner.aimX*1.292,humanGunner.aimY*.727,-1).normalize().applyQuaternion(q);
+          const body=dir.clone().applyQuaternion(q.clone().invert());
+          turret.yaw=Math.atan2(body.x,-body.z);
+          turret.pitch=Math.max(0,Math.asin(THREE.MathUtils.clamp(body.y,-1,1)));
+          if(humanGunner.fire && body.y>=-.001 && this.simTime>=this.dorsalReady){
+            this.dorsalReady=this.simTime+.125;
+            turret.firing=true;
+            const origin=new THREE.Vector3(0,1.63,-1.3).applyQuaternion(q).add(this.flight.position).addScaledVector(dir,1.56);
+            this.entities.spawnPlayerProjectile(origin,dir,250,14,0,true);
+            this.formation.fire(origin,dir,250,1,true);
+            multiplayer.sendGameEvent('stationBurst',{yaw:turret.yaw,pitch:turret.pitch},crewSeats.gunner);
+            this.sound.playGunshot(false);
+          }
+        }else turret.yaw=turret.pitch=0;
+        this.landPlane.aim(turret.yaw,turret.pitch);
+      }
     } else if(!crewSeats?.gunner && localGunner.control!=='gamepad' &&
         (forwardFire || (this.showTouch && localGunner.control==='keyboard'))){
       // A pilot can steer and fire with opposite thumbs. Project the bore at 250 m.
@@ -1209,7 +1236,7 @@ export class GameEngine {
     const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);
     if(this.formation?.leadContact)this.friendlyContact();
     if(this.bombs){
-      const held=this.input.dropBombPressed();
+      const held=this.input.dropBombPressed() || !!(this.crewCamera.bomber && crewSeats?.ops && remoteInputs.ops?.input.interact);
       if(held && !this.bombHeld)this.dropBomb();
       this.bombHeld=held;
       this.bombs.step(dt,this.world,this.entities,environmentTime,weather.seaState,multiplayer.mySeat!=='wingman',()=>this.sound.playExplosion(true));
@@ -1521,6 +1548,7 @@ export class GameEngine {
         missionTime: this.simTime,
         pacificMap:this.config.pacificMap,
         armed:gunsEnabled(this.config),
+        mitchell:this.crewCamera.bomber,
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
         gate: this.circuit?.guidance(this.flight.position),

@@ -5,12 +5,13 @@ from playwright.sync_api import sync_playwright,expect
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--live',action='store_true')
-parser.add_argument('--aircraft',choices=['corsair','zero','mustang'],default='corsair')
+parser.add_argument('--aircraft',choices=['corsair','zero','mustang','mitchell'],default='corsair')
 args=parser.parse_args()
 plane=args.aircraft
 label,tip,expected={
     'zero': ('A6M Zero','Tight turns',[.38,4.96]),
     'corsair': ('F4U Corsair','Fast and heavy',[5.44,5.94,6.44]),
+    'mitchell': ('B-25 Mitchell','Twin-engine bomber',[1.0]),
     'mustang': ('P-51 Mustang','High-speed escort',[4.72,5.22,5.72]),
 }[plane]
 ports=2*len(expected)

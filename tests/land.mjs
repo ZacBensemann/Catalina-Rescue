@@ -12,6 +12,7 @@ const calm = new Vector3();
 const neutral = { pitch: 0, yaw: 0, roll: 0, flaps: 0, trimPitch: 0, throttleDelta: 0 };
 const runway = 23;
 const wheelY = runway + 1.5;
+const touchdown = model => runway + (model === 'mitchell' ? 2.35 : 1.5);
 
 function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   const f = new FlightDynamics();
@@ -32,7 +33,7 @@ function prepare(model, start, altitude = wheelY, hz = 60, approach = false) {
   return { f, run };
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'catalina']) {
   test(model + ' cold start, taxi steering and wheel braking', () => {
     const { f, run } = prepare(model, 'cold');
     assert.equal(f.engineRunning, false);
@@ -46,7 +47,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catali
     f.wheelBrake = true;
     run(3, { ...full, throttle: 0 });
     assert.ok(f.velocity.length() < 0.01);
-    assert.equal(f.position.y, wheelY);
+    assert.equal(f.position.y, touchdown(model));
   });
 
   for (const hz of [20, 60]) {
@@ -73,7 +74,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catali
 
   test(model + ' gentle landing, hard impact and runway excursion', () => {
     for (const [sink, paved, crash] of [[2,true,false],[10,true,true],[2,false,true]]) {
-      const { f, run } = prepare(model, 'air', wheelY + 0.1, 60, true);
+      const { f, run } = prepare(model, 'air', touchdown(model) + 0.1, 60, true);
       f.velocity.set(0,-sink,-29);
       f.onRunway = paved;
       const damage = run(0.15);
@@ -83,7 +84,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catali
   });
 }
 
-for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catalina']) {
+for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'catalina']) {
   test(model + ' has equal pitch and roll authority over runway and open water', () => {
     const inland = prepare(model, 'air', wheelY + 4);
     const coast = prepare(model, 'air', wheelY + 4);
@@ -111,7 +112,7 @@ for (const model of ['cessna', 'spitfire', 'corsair', 'zero', 'mustang', 'catali
   }
 }
 
-for(const fighter of ['spitfire','corsair','zero','mustang']){
+for(const fighter of ['spitfire','corsair','zero','mustang','mitchell']){
   test(fighter+' gear stays up through a stall and reverses mid-travel on command', () => {
     for (const hz of [20, 60]) {
       const { f, run } = prepare(fighter, 'air', 1200, hz);
@@ -136,7 +137,7 @@ for(const fighter of ['spitfire','corsair','zero','mustang']){
 
   test(fighter+' needs locked wheels at touchdown and cannot retract on the runway', () => {
     for (const lower of [true, false]) {
-      const { f, run } = prepare(fighter, 'air', wheelY + 0.1);
+      const { f, run } = prepare(fighter, 'air', touchdown(fighter) + 0.1);
       if (lower) f.toggleGear();
       f.velocity.set(0,-2,-29);
       assert.ok(run(0.15) >= 100);
@@ -227,4 +228,23 @@ test('Mustang radiator scoop clips ridgelines and airport scenery below the fuse
   airport.begin(p, q);
   assert.equal(airport.check(p, q, 'mustang'), 'Fence');
   assert.equal(airport.check(p, q, 'zero'), '');
+});
+
+test('Mitchell sweeps both propeller arcs, outboard tips and twin fins',()=>{
+  const p=new Vector3(0,10,0),q=new Quaternion();
+  for(const side of [-1,1]){
+    const world={tenderPosition:new Vector3(200,0,0),getWaveHeight:()=>0,
+      getIslandCollisionHeight:(x,z)=>Math.abs(x-side*3.45)<.1 && Math.abs(z+4)<.1 ? 8.4 : 0};
+    const terrain=new AirframeContacts();
+    terrain.begin(p,q);
+    assert.equal(terrain.check(p,q,world,0,0,[],'mitchell'),'Terrain strike');
+    assert.equal(terrain.check(p,q,world,0,0,[],'mustang'),'');
+    for(const [x,y,z] of [[10.3,.5,.4],[3.4,2.7,7.2],[3.45,-1.66,-4]]){
+      const scenery=new SceneryContacts();
+      scenery.add('Hangar',new Vector3(side*x,10+y,z),.1,.1,.1);
+      scenery.begin(p,q);
+      assert.equal(scenery.check(p,q,'mitchell'),'Hangar');
+      assert.equal(scenery.check(p,q,'mustang'),'');
+    }
+  }
 });
