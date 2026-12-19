@@ -16,6 +16,13 @@
 
 ## 2026-12-20
 
+### Codex · Fly v43 and v44 · `b99e9f8` and `ca822b7` · Dogfight and relay timing
+
+- Fly v44 passed health and public Edge checks. A 15-bot Corsair launch showed 799 m and 82% throttle at the first reading. Updated tests/solo_dogfight.py verified the new 800 m entry, controlled dive and retry. Fighter power starts at a minimum of 82% in solo dogfights and arena lives including hosted respawns. A physical throttle can override it.
+
+- See [Game Feel](GAME_DESIGN.md#game-feel). Fly v43 `b99e9f8` updated server/relay.mjs, GameEngine, startGame, InputManager, MultiplayerClient, CrewLink, LobbyUI, DispatchBrief, arena CSS and tests. 635 checks and build passed. Edge reruns resolved the previous duel and bailout fixture timeouts. Confirmed 16 connections, late join, migration, guest loss and recovery while the host saw 19 bot positions, beta expiry, held trigger release, mixed crew departure and 12 crowded phone layouts. Emulated 915×360 cockpit averaged 59.91 callbacks/s on the host GPU over 12 seconds, mostly 663×261 internal. Windows simulated 16-room clock improved from 16.15 to 20.03 Hz.
+- `ca822b7` updated server/bots.mjs, EnemyTacticsAI, MissionEntities, GameEngine, RemoteMotion, HudUI, stall-cue CSS, package and tests. 659 checks, production build and diff check passed. Solo retry, control modes, respawn kit and 15-bot launch passed in Edge. Tested reversal gates and vertical envelope at 30/60/120 Hz. Existing 10 km player ceiling and control zone eligibility are unchanged.
+
 ### Codex · Fly v42 · `bfc9a05` · Multiplayer timing and aim
 
 - See [Game Feel](GAME_DESIGN.md#game-feel). Updated server arena, relay and backup, game Arena, Formation, FormationHold, GameEngine, GunSight, PilotKit, ProfileBackup, RemoteMotion and SettledWrecks, network protocol/client, fighter wreckage, MissionEntities, HUD, map, profiles, CSS, world water order and cockpit preparation. Tests and npm scripts updated.

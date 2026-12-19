@@ -41,7 +41,7 @@ Choose **Done** to put the draft in the field, or cancel to keep the previous te
 2. Pick a map and aircraft. Set **Enemy fighters** to 1–6 and **Friendly AI wingmen** to **None** or 1–3. Each side has its own **Cadet**, **Veteran** or **Ace** skill setting.
 3. Choose **Fly solo** and destroy every enemy fighter to win. **Fly Again** repeats your setup.
 
-For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
+You start at **800 m** in Solo vs bots. For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
 
 ### Offline battles with respawns
 
@@ -50,6 +50,8 @@ Load the game and open **Dogfight** before disconnecting. Keep that tab open. Ba
 1. Outside a room, open **Rules**. In **Free-for-all · bots**, every bot is an opponent and you can keep flying until you end the battle. In **Team battle · bots**, you fly for Red. Choose the number and skill of Blue enemies and Red allies. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
 2. For teams, set **Team victory** to a kill target, **Unlimited**, **Hold the Sky** or **Island Hop**. The last two require 60 seconds of uncontested control in total. Island Hop moves the zone every 30 seconds. **Time limit** adds a separate team clock. A tied round continues until one side takes the lead.
 3. Pick **Aircraft** and **Weapon**, check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
+
+Offline free-for-all and team battles scored by kills start and respawn you at **800 m**, including **Unlimited**. Hold the Sky, Island Hop and all hosted arenas keep their **550 m** starts.
 
 Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight** to continue or **End battle & log** to save the unfinished match as **Departed**. A completed battle records one result across all lives. **Rematch** starts a fresh score and log entry.
 
@@ -86,6 +88,8 @@ In Pacific or Tasman Free Flight, dive into the sea or ground to try the impact 
 In multiplayer, crashes leave the other pilots flying. The five-second arena respawn clock runs during the replay. A shot that wins Team Deathmatch triggers a final kill replay before standings. Bailouts retain their parachute view during regular play.
 
 Veteran and Ace AI pilots can break away to cover a damaged teammate or avoid crowding the same target. They gain speed in dives and ease out of steep climbs to recover airspeed. Friendly pilots hold fire when a wingman is about to cross their burst.
+
+**ADD POWER · EASE CLIMB** appears when you keep losing airspeed in a climb at low throttle. Increase power (**Left Shift** by default) and ease the nose down. If the target keeps climbing away, break off, level out and regain speed before turning back for another pass. If an arena bot is close on your tail, a sharp turn with enough airspeed can make it overshoot.
 
 ### Pilot logbook
 
@@ -263,7 +267,9 @@ Choose **Voice → Join voice** and allow microphone access. Hold **Y** or hold 
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
-**Fly beta countdown** · Check **Beta server · rounds end in** in the room and **Beta** during an arena battle. The Fly configuration allows 4 minutes 30 seconds from server startup. Everyone shares that deadline. Opening a room, joining late or starting a rematch uses the time left. Even an unlimited hosted arena ends at zero. Teams compare kills or banked control time, and free-for-all compares points. A tie at the beta deadline is a draw, with no overtime. Choose **Main menu** and start an [offline battle](#offline-battles-with-respawns) to keep flying on your device.
+**Fly beta countdown** · Check **Beta server · arena matches end in** in the room. Hosts also see **Beta** beside the launch status, and pilots see it during battle. Everyone shares 4 minutes 30 seconds from server startup. Opening a room, joining late or starting a rematch uses the time left.
+
+At zero, hosted arena matches end and the host can no longer launch another arena. Teams compare kills or banked control time, and free-for-all compares points. A tie is a draw, even during overtime. Co-op flights can continue past zero but may disconnect when the server shuts down. To keep flying on your device, leave the room or choose **Main menu** after the battle and start an [offline battle](#offline-battles-with-respawns).
 
 Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Press **F** for fullscreen and **G** or **O** for an open Gunner or Operations seat on your current aircraft.
 

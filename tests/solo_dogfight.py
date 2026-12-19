@@ -17,7 +17,8 @@ def check_flight(page):
     expect(page.locator('#run-guide')).to_contain_text('0 OF 4')
     expect(page.locator('#arena-scores tbody tr')).to_have_count(0)
     expect(page.locator('#link-room-code')).to_be_hidden()
-    page.wait_for_function("parseFloat(document.querySelector('#hud-alt').textContent)>100")
+    # Allow for a few rendered frames of altitude change after launch or retry.
+    page.wait_for_function("Math.abs(parseFloat(document.querySelector('#hud-alt').textContent)-800)<20")
 
 
 with sync_playwright() as driver:
@@ -51,13 +52,16 @@ with sync_playwright() as driver:
         assert not sockets, sockets
         print('Solo dogfight launched with four enemies and two allies without opening a room')
 
-        # Fly into the sea using the same pitch input as the crash replay test.
+        # Full forward stick from 800 m can complete an outside loop. Release
+        # once the Catalina is pointing down and let the dive carry it to sea.
         page.mouse.move(640, 360)
         page.keyboard.down('w')
         try:
-            expect(page.locator('#btn-end-restart')).to_be_visible(timeout=90000)
+            page.wait_for_function("parseFloat(document.querySelector('#hud-alt').textContent)<=700")
         finally:
             page.keyboard.up('w')
+        page.wait_for_function("parseFloat(document.querySelector('#hud-alt').textContent)<100", timeout=90000)
+        expect(page.locator('#btn-end-restart')).to_be_visible(timeout=30000)
         page.click('#btn-end-restart')
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         check_flight(page)

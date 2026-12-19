@@ -52,6 +52,14 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Correct active arena clock drift and show the remaining beta window before launch.~~ *(Completed 2026-12-20 by Codex — `b99e9f8`: Monotonic scheduling targets 20 Hz without catch-up bursts. Block expired arena starts and preserve co-op access.)*
+- [x] ~~Keep touch controls clear and prevent held triggers and departed wingmen from resuming unexpectedly.~~ *(Completed 2026-12-20 by Codex — `b99e9f8`: Bail and Fire remain separate on short phones. Release held fire after menu transitions or respawn.)*
+- [x] ~~Give solo dogfights more altitude and create openings against close tail pursuit.~~ *(Completed 2026-12-20 by Codex — `ca822b7`: 800 m solo and local kill battle entries, 82% minimum air-start fighter throttle in these dogfights, skill-dependent reaction windows and open-mode bot pursuit up to 2500 m.)*
+- [x] ~~Show vertical speed and low-power climb guidance and retain fast fighter dive velocity.~~ *(Completed 2026-12-20 by Codex — `ca822b7`: Chase ALT shows signed m/s. Approach hold is identified. 282 m/s tracking cap with the same 12 m prediction bound.)*
+- [ ] Playtest high starts and close pursuit with real pilots and adjust reaction windows if needed.
+- [ ] Check escort catch-up speed when the Mustang or Corsair sustains a long straight pass.
+- [ ] Check disconnect from a paused duel for an inactive Resume button.
+- [ ] Compare fighter skin weathering baked into existing texture canvases against the same 15-bot benchmark.
 - [x] ~~Smooth aircraft through delayed updates and clear stale targets and gun cues.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Online 400 ms and 800 ms warnings. Guest formation buffer trims up to 20 ms after sustained stable traffic. Late shots use up to 150 ms of measured round-trip time for sight prediction only.)*
 - [x] ~~Use single-engine wreckage for fallen fighters and gold labels for the tracked target.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Shared fighter debris silhouette, preserved Catalina fractures. Large offline rosters open collapsed on shorter screens.)*
 - [x] ~~Include per-pilot starting equipment in portable saves with backward-compatible restore.~~ *(Completed 2026-12-20 by Codex — `bfc9a05`: Optional validated kit in v1 files and local account saves. Older files restore stock equipment.)*

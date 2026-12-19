@@ -37,6 +37,8 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 **What the Fly beta can sustain.** The shared server clock starts when the relay starts. Arena results settle after 270 seconds at the latest, ahead of the trial machine’s five-minute stop. A late join or a rematch inherits the remaining time. At the deadline, teams compare kills or control time and free-for-all compares points. Ties end in a draw. The planned 20–40 minute Air Superiority match needs longer-lived hosting.
 
+**Local match checks · 20 December.** In a [two-pilot battle](tests/online_kit.py), both browsers saw a queued Corsair and 20 mm cannon appear on respawn. The pilot kept the recorded death, the cannon dealt standard online damage and both logbooks recorded the result. A [shortened relay clock](tests/beta_cutoff.py) settled a tied free-for-all as a draw, kept the standings and one log entry after disconnect, and blocked another hosted launch while leaving Free Flight available.
+
 | Risk | Next check |
 |---|---|
 | Lost results at shutdown | Join near the real Fly deadline, then compare the last score, winner and one log entry per pilot after disconnect. Repeat with a tied sector battle. The shortened local cutoff test covers only part of this path. |
@@ -86,8 +88,9 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 ## Battle and lobby specification
 
-- Target 2–16 initially, subject to capacity tests. Allow individual aircraft and shared crews. Red, blue and free-for-all. Configurable AI teams, lives (none, limited, unlimited), friendly fire, aircraft restrictions, damage, time, score, weather and daylight. Late joins and reconnects must preserve fair scores.
-- Scoreboard per pilot and aircraft with kills, assists, deaths, points and clear personal/team attribution. Prevent duplicate damage or scoring after reconnect, death or delayed packets. Keep room lifetime independent of any pilot's aircraft. Add server ownership or migration for host departure.
+- The [local capacity test](tests/arena.py) used one rendered pilot and 15 simulated clients. All 16 relay connections exchanged aircraft positions in unique slots. The relay refused a 17th connection. The next capacity test needs 16 physical devices across home and mobile networks with voice enabled.
+- Three browser pilots verified late entry, host respawn and host migration. The match kept its scores and the former host rejoined as a wingman with the original death count. Check duplicate damage and scoring after delayed packets and repeated reconnects.
+- Keep individual aircraft, shared crews, red and blue teams, free-for-all and configurable AI. Extend the rules to cover lives (none, limited, unlimited), friendly fire, aircraft restrictions, damage, time, score, weather and daylight. Show kills, assists, deaths and points per pilot and aircraft with clear team attribution.
 - Hangar with rotating selected aircraft, scenery matching the map, animated ground crew and weather. Persistent party across aircraft, loadout, controls, settings, career and customization. Show callsign, colour, emblem, equipment, team, seat occupancy, invitations, QR, code, ready state and launch countdown. Offer public/private rooms, saved reconnect, map voting and rematches.
 - Quick play has sensible automatic graphics, input and crew defaults. Advanced pilots can save curves, sensitivity, dead zones, camera, HUD, assistance, weather and equipment independently. Never silently change a user's bindings.
 
@@ -220,7 +223,9 @@ Animate propeller blur, stall vibration, turbulent gauges, runway dust, prop was
 
 **View switching.** Use **V** by default or press the camera button to cycle through stations. The Catalina includes Blister and Winch views. Opening settings there and applying unrelated changes keeps the current station. Explicitly choosing a different camera or resetting settings changes the view. Test the return to forward aim after releasing Panel, losing focus and cancelling a touch.
 
-**Next checks.** Measure first and repeat view changes separately on physical phones, including a flight with a remote gunner. Check portrait readability in daylight and at night. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
+**Emulated devices.** In [mobile Edge emulation](tests/team_mobile.py), one pilot and 15 bots completed a team match. Two-finger steering and firing, scrollable standings, rotation and touch rematch passed. A synthetic microphone exercised Team and Room push-to-talk in both orientations. A [simulated Xbox controller](tests/held_fire.py) verified that holding fire through a 16-aircraft relaunch or resume requires a fresh press. Repeated Space key events also stayed quiet.
+
+**Next checks.** On a physical Galaxy S24 Ultra, measure first and repeat view changes with a remote gunner. Check portrait readability in daylight and at night. On a slow host uplink, compare crew video, low-data video and controls-only play while the team uses real microphones. Record voice dropouts, time from trigger press to hit confirmation and recovery after a connection gap. Interactive cockpit switches and independent 3D rendering on crew devices remain open. Live crew views still use streamed images.
 
 A desktop pilot with a yoke, phone gunner with Xbox controller, tablet navigator, laptop rear gunner, phone bombardier and tablet engineer can share one aircraft. Other players escort or fly the rescue aircraft. Independently render each station from shared state where supported. Retain a low-data video option and controls-only mode.
 
@@ -301,7 +306,11 @@ The Last One Home|Return as sole squadron survivor|
 
 **Device targets** — high-end PC 120, standard desktop 60, integrated laptop 45–60 with this ThinkBook targeting 60, S24 Ultra 45–60, midrange phone 30–45, low-end phone 30, crew controls 30–60 FPS. Use automatic presets with optional manual overrides. Measure responsiveness alongside rendered frame rate.
 
+**Short desktop measurement · 20 December.** [Edge on Radeon graphics](tests/arena_frames.py) averaged 59.74 browser animation callbacks per second over 12 seconds in cockpit view against 15 local Cadet bots. The viewport was 1280 × 720 and the internal buffer was 1120 × 630. Frame intervals reached 16.8 ms at p95 and 17.1 ms at p99. Sustained performance with a full internet room and live crew video remains unmeasured.
+
 **Remote motion and aiming.** Arena aircraft move between updates using at most 75 ms or 12 m of predicted travel. After 800 ms without an online arena update, stale aircraft and their aiming cues disappear until updates resume. The lead cue accounts for the distance between the chase camera and the muzzle and, online, up to 150 ms of recently measured round-trip delay. The referee still decides hits. The next playtest should compare the predicted intercept with confirmed hits under variable delay.
+
+In a [controlled replay](tests/arena_motion.py) with uneven 20 Hz updates and simulated 60 Hz rendering, both the aircraft marker and lead cue advanced on all 48 frames between packets. A [synthetic 150 ms round trip](tests/arena_aim.py) moved the crossing target’s lead 22.4 pixels relative to its marker while the marker drifted less than one pixel. The stationary target showed no measurable shift. A [relay interruption](tests/arena_silence.py) cleared stale contacts and aiming cues, then restored them when updates resumed.
 
 In co-op, AI escorts interpolate with the lead aircraft between 20 Hz snapshots. A change in survivor count takes the new positions immediately. Formation updates resume from the fresh pose after a sender gap over 500 ms. This removes an extra delay after pauses while keeping the normal buffer unchanged.
 

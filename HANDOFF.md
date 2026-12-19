@@ -6,6 +6,14 @@
 
 ## Resume prompt for a new chat
 
+**Current build** · [Fly v44](https://mayday-pacific.fly.dev/) at `ca822b7`. Online accounts remain local-only on port 8098. No paid services requested.
+
+- 659 automated tests and build passed. Public 15-bot Corsair launch showed 799 m, 82% throttle and the climb display. Local dive and retry passed from 800 m.
+- Next playtest · Compare Cadet and Ace on a hard reversal inside 240 m. Check for an opening to turn behind them. Distant bots can still cover the attacker. Check Approach Hold if climbing feels restricted.
+- Graphics idea · Bake panel variation and exhaust stains into fighter textures. Compare with the same 15-bot flight. Physical S24 Ultra and two real internet connections remain unverified.
+
+## Earlier handoffs
+
 > Fly v42 · `bfc9a05` · Live in Singapore, public accounts excluded. Local accounts refreshed on 127.0.0.1 port 8098. The public build includes portable loadouts, a network-aware lead cue, adaptive formation smoothing, connection warnings and compact solo standings. Real remote hardware jitter still needs field testing.
 
 > Fly v41 · `d6da429` · Solo arena equipment follows the pilot locally. Online starts standard, change kit with 7/8, D-pad or picker during the five-second respawn. Online damage stays standard. Local-only accounts remain excluded.
