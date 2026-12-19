@@ -444,8 +444,10 @@ export class HudUI {
     if(snap.arena){
       const a=snap.arena;
       q('#run-guide').textContent=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+        : a.repair?a.repair
         : snap.isStalling?'STALL  /  RELEASE BACK PRESSURE'
-        : a.damage?a.damage+'  /  HULL '+Math.round(snap.hullRatio*100)+'%'
+        : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
+          (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS';
     }
     const gear = q('#btn-hud-gear') as HTMLButtonElement;

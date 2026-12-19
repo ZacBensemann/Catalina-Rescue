@@ -5,6 +5,76 @@ import {createRelayServer} from '../server/relay.mjs';
 
 import {arenaEvent,tickArena} from '../server/arena.mjs';
 
+test('Water repair needs eight continuous seconds of idle, slow, unopposed contact per life',()=>{
+  let state;
+  const lead={id:'a',name:'Lead',sendRawText:s=>state=JSON.parse(s).data};
+  const wing={id:'b',scoreId:'pilot',name:'Wing',seat:'wingman',ready:true,sendRawText(){}};
+  const room={hostId:'a',players:new Map([['a',lead],['b',wing]])};
+  arenaEvent(room,lead,'arenaOpen',{map:'reach',teams:true},1000);
+  const {id,rows}=room.arena;
+  const send=(p,kind,data,t)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},t);
+  const dock=(t,moored=true,y=2,vx=0,vy=0,vz=0)=>{
+    send(wing,'arenaPose',{moored,pose:[0,y,0,0,0,0,1,vx,vy,vz]},t);
+    tickArena(room,t);
+    return state.rows.find(r=>r.id===wing.id).repair;
+  };
+  const hit=t=>{
+    send(lead,'arenaPose',{pose:[0,2,20,0,0,0,1,0,0,0]},t);
+    send(lead,'arenaShot',{shot:[-12,5,20,0,0,-1]},t);
+  };
+  const pilot=rows.get('b'),{life,shield}=pilot;
+  assert.equal(dock(3000),undefined);
+  hit(3000);
+  tickArena(room,3100);
+  assert.equal(pilot.hp,86);
+  for(const invalid of [[false],[true,8],[true,-4],[true,2,6,0,6],[true,2,0,-5]]){
+    const t=pilot.at+200;
+    assert.equal(dock(t),8);
+    assert.equal(dock(t+100,...invalid),undefined);
+  }
+  assert.equal(dock(4700),8);
+  send(wing,'arenaShot',{shot:[0,2,0,0,0,-1]},4700);
+  tickArena(room,4750);
+  assert.equal(state.rows[1].repair,undefined);
+  assert.equal(dock(5000),8);
+  tickArena(room,5501);
+  assert.equal(state.rows[1].repair,undefined);
+  for(let t=5600;t<=13100;t+=500)dock(t);
+  assert.equal(state.rows[1].repair,1);
+  hit(13500);
+  assert.equal(dock(13600),undefined);
+  assert.equal(pilot.hp,72);
+  assert.deepEqual(pilot.surfaces,[28,0,0]);
+  assert.ok(pilot.hits.has('a'));
+  for(let t=14000;t<=21500;t+=500)dock(t);
+  tickArena(room,21999);
+  assert.equal(pilot.hp,72);
+  assert.equal(dock(22000),0);
+  assert.equal(state.rows[1].hp,100);
+  assert.equal(pilot.surfaces,undefined);
+  assert.equal(pilot.hits,undefined);
+  assert.equal(pilot.life,life);
+  assert.equal(pilot.shield,shield);
+  assert.deepEqual(state.teams,{red:0,blue:0});
+  assert.equal(dock(23999),0);
+  assert.equal(dock(24000),undefined);
+  hit(24000);
+  tickArena(room,24100);
+  assert.equal(pilot.hp,86);
+  for(let t=24200;t<=31700;t+=500)dock(t);
+  room.players.delete('b');
+  tickArena(room,31800);
+  wing.id='c';
+  room.players.set('c',wing);
+  tickArena(room,31900);
+  assert.equal(dock(32200),8);
+  send(wing,'arenaCrash',{},32300);
+  tickArena(room,32300);
+  assert.equal(state.rows[1].repair,undefined);
+  tickArena(room,37300);
+  assert.equal(dock(37400),undefined);
+});
+
 test('Arena tracks banked wingtip and tail damage across reconnect until respawn',()=>{
   let snapshot;
   const host={id:'a',name:'Lead',sendRawText:s=>snapshot=JSON.parse(s).data};

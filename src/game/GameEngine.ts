@@ -767,6 +767,7 @@ export class GameEngine {
         this.coopCrew=new CoopCrewSystem(this.config.difficulty);
         this.director=new MissionDirector(this.coopCrew);
       }
+      if(state.repaired)this.sound.playSuccessChime();
       if(this.aircraft.hull>hull+.001)this.postFX.triggerDamageFlash(.6);
       this.aircraft.hull=hull;
       if(hull<=0){

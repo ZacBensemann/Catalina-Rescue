@@ -11,7 +11,7 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={id:string,slot:number,life:number,hp:number,shotDown?:boolean,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={id:string,slot:number,life:number,hp:number,repair?:number,shotDown?:boolean,surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 export type ArenaState={id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
@@ -41,6 +41,8 @@ export class Arena {
   private replay?:Breakup;
   private watching?:string;
   private view='';
+  private repairHint='';
+  private previousHP=100;
   constructor(private scene:Scene,public state:ArenaState){this.wrecks=new ArenaWrecks(scene);}
 
   // Only the wreck runs on compressed time. The room and other aircraft stay live.
@@ -78,7 +80,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {view:this.view,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -151,7 +153,19 @@ export class Arena {
       f.velocity.setLength(72);
       f.throttle=.86;
     }
-    this.damage.sync(own.surfaces);
+    // A repair can complete between two render ticks, even if another
+    // shot arrives before the next frame. Use ordered relay surface totals.
+    const repaired=!spawn && own.hp===100 && this.previousHP>0 && this.previousHP<100;
+    this.previousHP=own.hp;
+    const parts=own.surfaces;
+    if(!parts || parts[0]<this.damage.left || parts[1]<this.damage.right || parts[2]<this.damage.tail){
+      if(this.damage.left || this.damage.right || this.damage.tail)this.damage=new SurfaceDamage();
+    }
+    this.damage.sync(parts);
+    this.repairHint=own.repair===0?'REPAIRED  /  READY FOR TAKEOFF'
+      : own.repair?'REPAIRING  /  HOLD IDLE '+own.repair+' S'
+      : own.hp<100 && f.telemetry.isOnWater?'REPAIR  /  IDLE BELOW 15 KT'
+      : '';
     if(!own.hp && own.shotDown && !this.replay && !this.crashed && own.pose){
       const section=this.damage.fracture || (own.slot%2?1:-1);
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
@@ -160,8 +174,8 @@ export class Arena {
     const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
       this.last=now;
-      this.send('arenaPose',{pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+      this.send('arenaPose',{moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
     }
-    return {spawn,hp:this.crashed?0:own.hp};
+    return {spawn,repaired,hp:this.crashed?0:own.hp};
   }
 }

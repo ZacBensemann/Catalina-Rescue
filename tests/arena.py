@@ -132,8 +132,16 @@ with sync_playwright() as p:
                     m.kind='arenaCrash';
                 }
                 m.data.pose.splice(0,7,0,550,z,0,0,0,1);
+                if(window.moored){
+                    m.data.pose=[0,2,z,0,0,0,1,0,0,0];
+                    m.data.moored=true;
+                }
             }
-            if(m.kind==='arenaShot')m.data.shot=[-12,553,z,0,0,-1];
+            if(m.kind==='arenaShot'){
+                if(window.singleShot && window.sentOne)return;
+                if(window.singleShot)window.sentOne=true;
+                m.data.shot=[-12,553,z,0,0,-1];
+            }
             return send.call(this,JSON.stringify(m))
           }
         }''',80*i*-1)
@@ -143,7 +151,23 @@ with sync_playwright() as p:
         new MutationObserver(()=>window.damageWarnings.add(guide.textContent)).observe(guide,{childList:true});
     }''')
     wing.bring_to_front()
-    wing.wait_for_timeout(900)
+    # Simulate one wing hit and an idle water landing on the isolated relay.
+    # flight-test.mjs exercises the real buoyancy and throttle requirements.
+    wing.wait_for_timeout(2200)
+    wing.evaluate('window.singleShot=true')
+    wing.keyboard.down('Space')
+    expect(host.locator('#run-guide')).to_contain_text('L WING DAMAGED')
+    wing.keyboard.up('Space')
+    host.evaluate('window.moored=true')
+    expect(host.locator('#run-guide')).to_contain_text('REPAIRING')
+    expect(host.locator('#run-guide')).to_contain_text('REPAIRED')
+    host.evaluate('window.moored=false')
+    expect(host.locator('#run-guide')).not_to_contain_text('REPAIRED')
+    expect(host.locator('#run-guide')).not_to_contain_text('DAMAGED')
+    standings(host,3)
+    standings(wing,3)
+    print('Water repair cleared wing damage without a death or score change')
+    wing.evaluate('window.singleShot=false')
     wing.keyboard.down('Space')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('1 K')
     wing.keyboard.up('Space')

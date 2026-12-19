@@ -242,6 +242,14 @@ export class FlightDynamics {
   }
 
   /** Radians, north along -Z. Retain the last usable heading near vertical. */
+  // Ground speed matters here. A headwind can keep indicated airspeed
+  // above taxi speed even with the aircraft stationary on the water.
+  public get moored(): boolean {
+    const v=this.velocity;
+    return this.telemetry.isOnWater && this.throttle<=.1 && v.x*v.x+v.z*v.z<=64
+      && Math.abs(v.y)<=4 && this.getUpVector(this.bodyUp).y>.86;
+  }
+
   public getHeadingRad(): number {
     const fwd = this.getForwardVector(this.tmpVec1);
     const horizLen = Math.hypot(fwd.x, fwd.z);

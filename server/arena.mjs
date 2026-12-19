@@ -69,6 +69,13 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   const a=room.arena,r=a?.rows.get(client.id);
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life || !r.hp)return true;
   if(kind==='arenaPose' && finite(data.pose,10) && now-r.at>=25){
+    const p=data.pose;
+    if(r.hp<100){
+      const resting=data.moored===true && p[1]>=-3 && p[1]<=7 &&
+        Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
+      if(!resting)r.repairStart=undefined;
+      else if(r.repairStart===undefined || now-r.at>500)r.repairStart=now;
+    }
     r.pose=data.pose;r.at=now;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
@@ -76,11 +83,36 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   return true;
 }
 
+function interruptRepair(r){
+  r.repairStart=undefined;
+  r.repairedUntil=undefined;
+}
+
+// Only accepted poses advance work. Resolve this after bullets so damage on
+// the final tick interrupts the repair before it can restore the aircraft.
+function updateRepair(r,now){
+  if(r.repairStart===undefined)return;
+  if(now-r.at>500){
+    interruptRepair(r);
+    return;
+  }
+  if(r.at-r.repairStart<8000)return;
+  r.hp=100;
+  r.hits=r.surfaces=r.repairStart=undefined;
+  r.repairedUntil=now+2000;
+}
+
+function repairStatus(r,now){
+  if(r.repairedUntil>now)return 0;
+  if(r.repairStart!==undefined)return Math.ceil((8000-(r.at-r.repairStart))/1000);
+}
+
 function shoot(room,r,shot,now){
   if(!r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
   const [x,y,z,u,v,w]=shot;
   if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return;
   r.next=now+65;
+  interruptRepair(r);
   const a=room.arena;
   a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now});
   multicast(room,'arenaTracer',{id:a.id,shot},r.id);
@@ -95,6 +127,7 @@ function freeSlot(rows){
 }
 
 function down(a,r,killer,now){
+  interruptRepair(r);
   r.shotDown=killer?true:undefined;
   r.hp=0;r.deaths++;r.back=now+5000;
   if(killer){
@@ -180,6 +213,7 @@ export function tickArena(room,now=Date.now()){
   // Keep the roster and room authority live while the final flight is frozen.
   if(!a.winner)simulate(room,a,activeBots,now);
   const rows=Array.from(a.rows.values(),r=>({
+    repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,shotDown:r.shotDown,
     pose:a.time-r.at<1000 && r.pose?r.pose.map(packPose):null,
@@ -268,6 +302,7 @@ function simulate(room,a,activeBots,now){
         r.surfaces??=[0,0,0];
         r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
       }
+      interruptRepair(r);
       r.hp-=14;
       if(r.hp<=0)down(a,r,shooter,now);
       else if(a.teams){
@@ -280,4 +315,5 @@ function simulate(room,a,activeBots,now){
     return true;
   });
   if(a.winner)a.bullets.length=0;
+  else for(const r of a.rows.values())updateRepair(r,now);
 }

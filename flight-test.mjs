@@ -33,6 +33,29 @@ const neutral = { pitch: 0, roll: 0, yaw: 0, trimPitch: 0, flaps: 0, throttleDel
 const up = new Vector3(0, 1, 0);
 const still = new Vector3();
 
+test('A floating Catalina can idle for the entire arena repair window and taxi away',()=>{
+  const f=new FlightDynamics(new Vector3(0,2.18,0));
+  f.velocity.set(0,-2,-32);
+  assert.equal(f.moored,false);
+  f.throttle=0;
+  let ticks=0;
+  for(let i=0;i<60*90 && ticks<60*9;i++){
+    const hit=f.step(1/60,neutral,stats,{turbulence:0},still,0,up,-10);
+    assert.ok(hit.splashDamage<25);
+    ticks=f.moored?ticks+1:0;
+  }
+  assert.equal(ticks,60*9);
+  f.throttle=.2;
+  assert.equal(f.moored,false);
+  f.throttle=0;
+  f.velocity.set(9,0,0);
+  assert.equal(f.moored,false);
+  f.reset(new Vector3(0,100,0),0);
+  f.velocity.set(0,0,0);
+  f.throttle=0;
+  assert.equal(f.moored,false);
+});
+
 for (const fps of [20, 30, 60, 120]) {
   test('Clean cruise at ' + fps + ' fps stays within four metres for 30 seconds', () => {
     const flight = new FlightDynamics(new Vector3(0, 36, 130));
