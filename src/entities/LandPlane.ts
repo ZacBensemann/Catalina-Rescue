@@ -411,6 +411,87 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
   return new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
 }
 
+// A single player-only atlas. The top half follows the chord on both faces
+// of each tapered stabilizer. The lower half spans the fin and moving rudder
+// in metres so their ribs line up with the rudder centred.
+function tailPaint(model:Model,base:THREE.Color,trim:THREE.Color,tail:THREE.BufferGeometry) {
+  const {texture,ctx:g}=canvasMap(512,512);
+  const primary=base.getStyle(), accent=trim.getStyle();
+  const rect=(ink:string,x:number,y:number,w:number,h:number)=>{
+    g.fillStyle=ink;
+    g.fillRect(x,y,w,h);
+  };
+  rect(primary,0,0,512,256);
+  if(model==='cessna'){
+    // Match the trainer's striped wing tips, excluding the tank cap.
+    rect(accent,438,0,74,256);
+    rect(accent,402,0,5,256);
+    rect('#ca5630',420,0,12,256);
+  }
+  const root=g.createLinearGradient(0,0,146,0);
+  root.addColorStop(0,'#091420bc');
+  root.addColorStop(.35,'#0a162355');
+  root.addColorStop(1,'#0a162300');
+  g.fillStyle=root;
+  g.fillRect(0,0,146,256);
+  // Slightly bleached leading edge, alternating metal sheets and rivets.
+  const edge=g.createLinearGradient(0,10,0,75);
+  edge.addColorStop(0,'#ffefca43');
+  edge.addColorStop(1,'#ffefca00');
+  g.fillStyle=edge;
+  g.fillRect(0,0,512,75);
+  for(let x=62;x<490;x+=60){
+    rect(x%120>60?'#0819280c':'#fff6ce07',x,0,60,162);
+    rect('#0816265e',x,0,2,162);
+    rect('#ffefd62d',x+2,0,1,162);
+    for(let y=16;y<160;y+=9)rect('#f4e7cc60',x+5,y,2,2);
+    // Fabric-covered elevator ribs catch light along their raised edge.
+    rect('#131e2c39',x,169,3,80);
+    rect('#ffefdd26',x+3,169,3,80);
+  }
+  rect('#17223153',0,51,512,2);
+  rect('#e9e9dd16',0,167,512,89);
+  rect('#081421bf',0,161,512,5);
+  rect('#fff2d95e',0,166,512,2);
+  for(const x of [96,278,448]){
+    rect('#07101b9c',x,155,14,20);
+    rect('#a9b5a8b5',x+2,156,10,16);
+  }
+  rect('#111f2bd1',167,207,126,49);
+  rect(primary,170,211,120,45);
+  rect('#f3ead526',170,211,120,45);
+  rect('#fff1d591',170,211,120,2);
+  const uv=tail.attributes.uv;
+  for(let i=0;i<uv.count;i++){
+    const chord=(1+Math.sin(uv.getY(i)*tau))*.5;
+    uv.setXY(i,(6+500*uv.getX(i))/512,1-(12+232*chord)/512);
+  }
+
+  rect(model==='mustang'?accent:primary,0,256,334,256);
+  rect(model==='zero'?primary:accent,334,256,178,256);
+  for(let y=286;y<480;y+=28){
+    rect('#06152545',0,y,512,2);
+    rect('#fdf5da3b',0,y+2,512,2);
+    for(let x=210;x<334;x+=9)rect('#ffebc657',x,y-3,2,2);
+  }
+  rect('#12202c52',277,256,2,256);
+  rect('#071420b3',329,256,12,256);
+  rect('#fff4db72',341,256,2,256);
+  const foot=g.createLinearGradient(0,415,0,485);
+  foot.addColorStop(0,'#111b2d00');
+  foot.addColorStop(1,'#07111f96');
+  g.fillStyle=foot;
+  g.fillRect(0,415,512,97);
+  return new THREE.MeshStandardMaterial({map:texture,metalness:model==='mustang'?.39:.24,roughness:.48});
+}
+
+function finUV(geo:THREE.BufferGeometry){
+  const {position,uv}=geo.attributes;
+  for(let i=0;i<position.count;i++){
+    uv.setXY(i,(334+170*position.getZ(i))/512,1-(480-119*position.getY(i))/512);
+  }
+}
+
 export class LandPlane {
   readonly root = new THREE.Group();
   readonly eye: THREE.Vector3;
@@ -523,14 +604,15 @@ export class LandPlane {
     const wingY = f?0:c ? 1.27 : -0.23, wingZ = m?-.5:f?0:c ? 0.14 : -0.45;
     const main = m?mustangWing():zero?zeroWing():f?gull():wing(span,c?1.68:2.45,!c,c?0.11:0.47);
     const tail = m?wing(2.01,1.19,false,.04):wing(zero?1.87:f?2.13:c?1.7:1.78,f?1.44:1.08,!c&&!f,0.03);
-    if(c){
+    const tailSkin=detailed?tailPaint(model,color.color,accent.color,tail):undefined;
+    if(c && !tailSkin){
       // Share only the outer wing panels and tip paint, excluding the tank.
       const uv=tail.attributes.uv;
       for(let i=0;i<uv.count;i++)uv.setX(i,.375+.625*uv.getX(i));
     }
     for(const side of [-1,1]) {
       this.part(main,foil,[0,wingY,wingZ]).scale.x = side;
-      this.part(tail,c?foil:color,[0,0.39,m?4.47:f?4.75:4.17]).scale.x = side;
+      this.part(tail,tailSkin??(c?foil:color),[0,0.39,m?4.47:f?4.75:4.17]).scale.x = side;
       if(f){
         // Leading-edge intakes, three gun ports per panel, and flap lines.
         for(let j=0;j<3;j++){
@@ -613,7 +695,8 @@ export class LandPlane {
     fin.closePath();
     const finGeo = new THREE.ExtrudeGeometry(fin,{depth:.095,bevelSize:.027,bevelThickness:.03});
     finGeo.rotateY(Math.PI/2);
-    this.part(finGeo,m?accent:color,[-.047,.235,f?5.33:4.84]);
+    if(tailSkin)finUV(finGeo);
+    this.part(finGeo,tailSkin??(m?accent:color),[-.047,.235,f?5.33:4.84]);
     this.rudder.position.set(0,.24,f?5.33:4.84);
     const profile = new THREE.Shape();
     profile.moveTo(0,-.11);
@@ -625,7 +708,8 @@ export class LandPlane {
     profile.closePath();
     const rudderGeo = new THREE.ExtrudeGeometry(profile,{depth:.064,bevelSize:.02,bevelThickness:.02});
     rudderGeo.rotateY(Math.PI/2);
-    this.part(rudderGeo,zero?color:accent,[-.032,0,0],this.rudder);
+    if(tailSkin)finUV(rudderGeo);
+    this.part(rudderGeo,tailSkin??(zero?color:accent),[-.032,0,0],this.rudder);
     if(m){
       for(const y of [1.36,1.49])this.box([.168,.059,.485],[0,y,4.595],color);
     }else if(f){

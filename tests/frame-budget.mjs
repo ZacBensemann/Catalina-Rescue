@@ -118,3 +118,19 @@ test('Sustained overload sheds passes in order and never raises resolution', () 
   assert.ok(budget.allowBloom && budget.allowShadows && budget.allowEffects);
   assert.equal(budget.ratio, .65);
 });
+
+test('stable flight keeps its sharpness through a brief dip then reacts to sustained pressure',()=>{
+  for(const fps of [50,53,55]){
+    const b=new FrameBudget(1);
+    sampleWindow(b,60);
+    sampleWindow(b,60);
+    sampleWindow(b,fps);
+    assert.equal(b.ratio,1);
+    sampleWindow(b,fps);
+    assert.equal(b.ratio,.875);
+  }
+  const b=new FrameBudget(1);
+  for(let i=0;i<8;i++)sampleWindow(b,60);
+  sampleWindow(b,38);
+  assert.equal(b.ratio,.75);
+});

@@ -1,3 +1,4 @@
+import { BattleScars } from '../graphics/BattleScars';
 import { buildMarineEnvironment } from '../graphics/MarineEnvironment';
 import { PositionLights } from '../graphics/PositionLights';
 import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
@@ -144,6 +145,22 @@ export class GameEngine {
     this.kitChoice={model,weapon};
     this.arena?.selectKit(model,weapon);
   });
+  private readonly scarLayers=new WeakMap<THREE.Object3D,BattleScars>();
+  private scars?:BattleScars;
+
+  // Attach to the selected airframe only. A cached fighter can return for
+  // another sortie, so never carry a previous life's damage into that view.
+  private prepareScars(){
+    const root=this.landPlane?.root??this.aircraft.exteriorGroup;
+    let layer=this.scarLayers.get(root);
+    if(!layer){
+      layer=new BattleScars(root,this.config.model??'catalina');
+      this.scarLayers.set(root,layer);
+    }
+    layer.update(0,0,0);
+    this.scars=layer;
+  }
+
   private readonly positionLights=new WeakMap<THREE.Object3D,PositionLights>();
   private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
   private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
@@ -174,6 +191,7 @@ export class GameEngine {
     this.cameraRig.eye=this.landPlane?.eye;
     this.cameraRig.compact=!!this.landPlane;
     this.syncAircraftCameraVisibility();
+    this.prepareScars();
     this.kitChoice=undefined;
     return model!=='catalina';
   };
@@ -781,6 +799,8 @@ export class GameEngine {
       },
     });
 
+    this.scars=undefined;
+    if(this.arena || config.duel)this.prepareScars();
     if (!nz) this.entities.tracers.prepare();
     this.budget.beginFlight();
     prepareCockpit(this.renderer,this.scene,this.camera,(this.landPlane??this.aircraft).cockpitGroup,
@@ -985,6 +1005,7 @@ export class GameEngine {
     this.cameraRig.reset();
     this.fireCooldown=this.repairCooldown=0;
     this.entities.tracers.clear();
+    this.scars?.update(0,0,0);
     this.entities.projectiles.length=0;
     this.missionState='playing';
   }
@@ -1607,6 +1628,10 @@ export class GameEngine {
       this.score += 1000;
       this.sound.playSuccessChime();
     }
+
+    // Only arena and duel simulations report actual wing and tail hits.
+    // Read current damage each frame so a full or partial repair also shows.
+    if(damage)this.scars?.update(damage.left,damage.right,damage.tail);
 
     if (this.circuit) {
       const points = this.circuit.advance(this.flight.position);

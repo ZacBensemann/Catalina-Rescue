@@ -69,7 +69,12 @@ export class FrameBudget {
       (this.count - 1) / (this.elapsed - this.lastLongFrame) >= 58;
     this.previousStutter = this.longFrames > 0;
     this.elapsed = this.count = this.longFrames = this.lastLongFrame = 0;
+    // Reallocating all render targets costs several frames. After three
+    // smooth seconds, confirm a modest slowdown for one more window before
+    // paying that cost. Never delay a serious drop or a second bad sample.
+    const confirm = this.stable >= 2 && fps >= 49.99 && fps < 56;
     this.stable = fps >= 58 ? this.stable + 1 : 0;
+    if (confirm) return false;
     const floor=this.ceiling < 1 ? Math.max(this.ceiling * .7, Math.min(this.ceiling,.55)) : .75;
     if (fps < 56 && !isolated) {
       if(this.ratio>floor)return this.change(Math.max(floor, this.ratio - (fps < 40 ? .25 : .125)));
