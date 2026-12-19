@@ -43,7 +43,7 @@ function openArena(room,client,settings,now){
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:randomUUID(),settings,map:settings.map,teams,killLimit:settings.killLimit,
-    zone:settings.control?createControl(settings.map):undefined,
+    zone:settings.control?createControl(settings.map):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
 }
@@ -144,9 +144,31 @@ function scorer(a,id){
     [...a.rows.values()].find(p=>p.scoreId===id);
 }
 
+// Keep only the starting pose. Each browser reconstructs the fall against its
+// terrain. Resend sparse snapshots so a dropped state cannot lose a wreck.
+function wreckSnapshot(a,now){
+  const list=a.wrecks;
+  while(list.length && now-list[0].at>=90000){
+    list.shift();
+    a.wreckDue=now;
+  }
+  if(now<a.wreckDue)return;
+  a.wreckDue=list.length?now+1000:Infinity;
+  return list.map(w=>[w.life,(now-w.at)/1000,w.section,w.falling,...w.pose]);
+}
+
 function down(a,r,killer,now){
   interruptRepair(r);
   r.shotDown=killer?true:undefined;
+  if(r.pose){
+    // Match SurfaceDamage.fracture and ArenaWrecks' fallback for hull hits.
+    const [left,right,tail]=r.surfaces??[0,0,0];
+    const section=tail && tail>=Math.max(left,right)?2:
+      left && left>=right?-1:right?1:r.slot%2?1:-1;
+    if(a.wrecks.length>=6)a.wrecks.shift();
+    a.wrecks.push({at:now,life:r.life,section,falling:r.shotDown||r.bailed?1:0,pose:r.pose.map(packPose)});
+    a.wreckDue=now;
+  }
   r.hp=0;r.deaths++;r.back=now+5000;
   if(killer){
     killer.kills++;
@@ -200,6 +222,7 @@ export function tickArena(room,now=Date.now()){
     if(!pilot(room,p))continue;
     let r=a.rows.get(p.id);
     if(!r){
+      if(a.wrecks.length)a.wreckDue=now;
       const slot=freeSlot(a.rows);
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
@@ -238,7 +261,7 @@ export function tickArena(room,now=Date.now()){
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,
-    zone:a.zone,winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
+    zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are

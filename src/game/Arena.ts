@@ -4,6 +4,7 @@ import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {ControlRing} from './ControlRing';
+import {SettledWrecks} from './SettledWrecks';
 import {ArenaWrecks} from './ArenaWrecks';
 import {Bailout} from './Bailout';
 import {Breakup} from './Breakup';
@@ -15,7 +16,7 @@ import type {Difficulty} from '../types';
 type Team='red'|'blue';
 type Row={fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
-export type ArenaState={zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
+export type ArenaState={wrecks?:number[][],zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
 export class Arena {
@@ -67,6 +68,7 @@ export class Arena {
   }
   readonly contacts:{x:number,z:number,integrity:number,slot:number,friendly:boolean}[]=[];
   readonly wrecks:ArenaWrecks;
+  readonly sites:SettledWrecks;
   private replay?:Breakup;
   private watching?:string;
   private view='';
@@ -103,11 +105,14 @@ export class Arena {
   private ring?:ControlRing;
   constructor(private scene:Scene,public state:ArenaState){
     this.wrecks=new ArenaWrecks(scene);
+    this.sites=new SettledWrecks(scene);
+    if(state.wrecks)this.sites.sync(state.wrecks);
     if(state.zone)this.ring=new ControlRing(scene);
   }
   dispose(){
     this.disposeReplay();
     this.ring?.dispose();
+    this.sites.dispose();
     for(const chute of this.chutes.values())chute.dispose();
     this.chutes.clear();
   }
@@ -174,7 +179,7 @@ export class Arena {
       slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===net.playerId,
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    return {fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }

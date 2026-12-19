@@ -259,6 +259,18 @@ export class FlightMap {
     }
     if (snap.gate) marker(snap.gate.x,snap.gate.z,'#ffd05a','gate');
     if(snap.arena && this.expanded) {
+      // Ash-grey crosses indicate settled aircraft, never live targets.
+      c.save();
+      for(const site of snap.arena.sites){
+        const x=X(site.x),y=Y(site.z);
+        if(x<6 || x>w-6 || y<6 || y>h-6)continue;
+        c.beginPath();
+        c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);
+        c.moveTo(x-4,y+4);c.lineTo(x+4,y-4);
+        c.strokeStyle='#16232a';c.lineWidth=4;c.stroke();
+        c.strokeStyle='#c6c4bd';c.lineWidth=1.6;c.stroke();
+      }
+      c.restore();
       // Match only contacts supplied by the simulation. Rank order changes on kills.
       const {ranks,teams} = snap.arena;
       const pilots = (snap.allies ?? []).map(p=>({

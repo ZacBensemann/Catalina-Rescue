@@ -158,6 +158,7 @@ export class GameEngine {
         this.entities.spawnExplosion(this.breakup.focus.plane.root.position,0xff7622,10,6);
       }
     }
+    if(state.wrecks)this.arena.sites.sync(state.wrecks);
     this.arena.state=state;
   }
   leaveArena(){
@@ -890,6 +891,7 @@ export class GameEngine {
       this.aircraft.rightEngineDamage=this.flight.rightEngineDamage;
       const sea=this.weatherSystem.getState().seaState;
       this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,sea);
+      this.arena.sites.update(dt,this.world,this.entities,this.simTime,sea,this.camera.position);
       this.arena.updateChutes(dt,this.world,this.simTime,sea,this.camera);
       this.arena.holdBail(dt,this.input.bailHeld(),this.input.bailKeyLabel());
       const hull=state.hp*this.aircraft.maxHull/100;
