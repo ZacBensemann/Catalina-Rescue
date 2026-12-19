@@ -8,6 +8,12 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+### Vote for a map
+
+Open **Vote for a Pacific map** below the room roster. Choose an island preview to vote, choose another to switch or tap the same one to clear. Each connected person has one vote. Changing seats keeps your vote. Leaving the room clears it.
+
+The host can apply the leading map with **Use** or choose any Pacific map at dispatch. Ties are up to the host. Votes leave readiness and the current flight unchanged. The briefing updates for everyone when the host changes the selection.
+
 ### Team Deathmatch, free-for-all and voice
 
 **While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. The battle continues and the controls return automatically when your five-second countdown ends. A winning kill goes straight to the results.

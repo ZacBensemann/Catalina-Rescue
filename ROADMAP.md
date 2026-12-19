@@ -260,6 +260,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 19 December 2026 · `9019f15` · Rank 3 adds Pacific map voting to the room and dispatch screen. Host selection stays explicit. Per-player loadout visibility remains open.
+
 - 19 December 2026 · `bdfc8cf` · Rank 2 adds a deliberate bailout above 100 m, with controller bindings, a parachute descent and attacker credit. Survivor retrieval, controllable canopy flight and longer rescue missions remain open.
 
 - 19 December 2026 · `4710a66` · Rank 2 adds water recovery for damaged human pilots in both arena modes. Bailout and survivor rescue remain open.

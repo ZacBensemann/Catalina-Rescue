@@ -102,6 +102,8 @@
 - [ ] Add persistent survivor and raft rescue handoffs after parachute descent. Preserve arena scoring and avoid extending the standard respawn by default.
 - [ ] Evaluate rough-weather repair accessibility under swell and wind with human pilots.
 - [ ] Measure frame pacing during simultaneous breakups on a physical phone. Test low-frame-rate impact visibility before respawn.
+- [x] ~~Let each room member vote on Pacific maps, show live totals and let the host apply the leader without resetting readiness.~~ *(Completed 2026-12-19 by Codex — `9019f15`)*
+- [ ] Include aircraft loadouts beside callsigns and roles in the ready roster. Verify narrow phone layouts and full rooms.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*
 - [x] ~~Synchronize player and AI tracers and resolve cooperative wingman hits against AI on the lead~~ *(Completed 2026-12-17 by Codex — `fb492de`)*

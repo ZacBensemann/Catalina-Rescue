@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `9019f15` · Map voting and Fly v17
+
+- Room members vote on four Pacific previews. The host can adopt a clear leader or pick another map. Tallies follow seat changes and clear on departure, without changing readiness. See [Game Feel](GAME_DESIGN.md#game-feel).
+- Changed server/relay.mjs, src/net/{MultiplayerClient,MultiplayerProtocol}.ts, src/ui/{CrewLink.ts,LobbyUI.ts,crew-link.css}, tests/{battle_smoke.py,hosted.py,room.mjs}. Updated both checklists, README, ROADMAP and HANDOFF.
+- 171 tests passed. Production build passed with chunk warning. Local Edge voting and maps passed, including chart previews and circuit crossings. Inspected desktop and emulated phone ballot screenshots. Radeon D3D11 High team battle with 15 bots and one pilot averaged 59.91 FPS over 30 seconds at adaptive 1680×945 to 1920×1080. Median 16.7 ms, p95 16.9 ms, max 17.6 ms.
+- Zero rooms before deploying `deployment-01MA6EPSAQGTH1N2RNP9MQ2GKK`. Single Singapore Machine healthy. Live battle_smoke.py --live --vote --debrief --mobile-guest passed vote sync, tie, clear, host application, readiness, voice, Coral, Red victory and same-room rematch using two Edge clients and 14 bots. Zero rooms afterward. Fly trial limits remain.
+
 ### Codex · `bdfc8cf` · Pilot bailout and Fly v16
 
 - Hold C or the HUD control for one second in a damaged arena aircraft at 100 m or higher. The relay awards a single kill to the last attacker. Follow the descending parachute during the standard respawn. Extraction is still open. See [Game Feel](GAME_DESIGN.md#game-feel).

@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Use map imagery to help the crew choose a destination together.~~ *(Implemented 2026-12-19 by Codex — `9019f15`: four illustrated choices, live counts, a checkmark on your vote, clear ties and a host action to update the shared briefing.)*
+
 - [x] ~~Follow the escaping pilot as the canopy inflates and slows the fall.~~ *(Implemented 2026-12-19 by Codex — `bdfc8cf`: vented orange and ivory canopy, suspension lines, three-draw pilot rig, opening drag, drift and a clean camera during arena respawns.)*
 
 - [x] ~~Offer a water landing as a way to survive battle damage.~~ *(Implemented 2026-12-19 by Codex — `4710a66`: idle in sheltered water for eight seconds to restore hull and control surfaces. HUD countdown and completion chime. Firing or being hit resets the timer.)*
