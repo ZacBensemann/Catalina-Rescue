@@ -1,0 +1,93 @@
+/* Both launchers live outside the lobby so their dialogs also work in flight. */
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open) {
+  --edge: max(4vw, env(safe-area-inset-right));
+  --crew-width: 164px;
+  --tool-gap: 10px;
+  --icon: 18px;
+  --brass: #f5c77a;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  top: max(24px, env(safe-area-inset-top));
+  right: var(--edge);
+  width: var(--crew-width);
+  min-height: 44px;
+  padding: 8px 0;
+  border: 1px solid #e5be786b;
+  border-radius: 4px;
+  background: linear-gradient(165deg,#173243ed,#071722ed);
+  box-shadow: inset 0 1px #fff1, 0 4px 14px #00111e38;
+  color: #fff9e8;
+  font: 700 12px/1.2 'Segoe UI',system-ui,sans-serif;
+  letter-spacing: .1em;
+  overflow-wrap: anywhere;
+}
+/* A connected pilot can use the radio with the multiplayer dialog closed. */
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) > #voice-chat {
+  top: calc(max(24px, env(safe-area-inset-top)) + 54px);
+  right: max(4vw, env(safe-area-inset-right));
+}
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) #flight-settings-open {
+  right: calc(var(--edge) + var(--crew-width) + var(--tool-gap));
+  width: 150px;
+}
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open)::before {
+  content: '';
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  background: var(--brass);
+  mask: var(--glyph) center / contain no-repeat;
+}
+#flight-settings-open {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h3m6 0h9M3 12h10m6 0h2M3 18h3m6 0h9'/%3E%3Ccircle cx='9' cy='6' r='2.5'/%3E%3Ccircle cx='16' cy='12' r='2.5'/%3E%3Ccircle cx='9' cy='18' r='2.5'/%3E%3C/svg%3E");
+}
+#crew-link-open {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='7' r='3.5'/%3E%3Cpath d='M2 20v-1a7 5 0 0 1 14 0v1m0-16a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5v1'/%3E%3C/svg%3E");
+}
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open):is(:hover,:focus-visible) {
+  background: #17384a;
+  border-color: var(--brass);
+}
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open):focus-visible {
+  outline: 2px solid #fff9e8;
+  outline-offset: 3px;
+}
+/* Up to tablet portrait width the right end of a 450px menu can pass below
+   the fixed button column when a long dogfight setup scrolls. */
+@media (max-width:880px), (max-height:620px) {
+  /* The fixed launchers are outside the scrolling lobby. Keep the artwork
+     behind them while clipping scrolled buttons at the inner border edge. */
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) {
+    --dispatch-tools-top: max(10px, env(safe-area-inset-top));
+    --dispatch-tools-row: max(44px, 2.4rem);
+  }
+  body #lobby-root:not(.hidden,.custom):has(.dispatch) {
+    border-top: calc(var(--dispatch-tools-top) + var(--dispatch-tools-row) + 10px) solid transparent;
+    background-origin: border-box;
+    scroll-padding-top: 8px;
+  }
+  body:has(> #voice-chat:not([hidden])) #lobby-root:not(.hidden,.custom):has(.dispatch) {
+    border-top-width: calc(var(--dispatch-tools-top) + var(--dispatch-tools-row) + 54px);
+  }
+  body #lobby-root:not(.hidden,.custom) > .dispatch { padding-top: 8px; }
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open) {
+    --edge: max(10px, env(safe-area-inset-right));
+    --crew-width: 136px;
+    --tool-gap: 8px;
+    --icon: 16px;
+    top: var(--dispatch-tools-top);
+    gap: 6px;
+    font-size: 11px;
+    letter-spacing: .06em;
+  }
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) #flight-settings-open { width: 130px; }
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) > #voice-chat {
+    top: calc(var(--dispatch-tools-top) + var(--dispatch-tools-row) + 6px);
+    right: max(10px, env(safe-area-inset-right));
+  }
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) > #voice-chat #voice-panel {
+    max-height: calc(100dvh - var(--dispatch-tools-top) - var(--dispatch-tools-row) - 64px);
+  }
+}

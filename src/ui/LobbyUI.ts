@@ -1,8 +1,17 @@
+import {keyboardHints} from './ControlHints';
+import {squadronMark} from './SquadronMark';
+import {dispatchBrief} from './DispatchBrief';
+import {dispatchPlate} from './DispatchPlate';
+import {drawDispatchMap} from './DispatchMap';
+import {sortieIcon} from './SortieIcons';
+import {bindSortieKeys} from './SortieKeys';
+import './dispatch-tools.css';
+import './dispatch.css';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
-import {courses,start} from '../game/LagoonCircuit';
+import {courses} from '../game/LagoonCircuit';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import { sharedControlRemapper } from './ControlRemapper';
@@ -175,14 +184,15 @@ export class LobbyUI {
     }
     const dispatchStickEl = this.container.querySelector('#dispatch-stick-status');
     if (dispatchStickEl) {
-      dispatchStickEl.innerHTML = this.buildDispatchStickHtml(gamepads);
+      const hints=this.buildDispatchStickHtml(gamepads);
+      if(dispatchStickEl.innerHTML!==hints)dispatchStickEl.innerHTML=hints;
     }
   }
 
   private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
     if(document.documentElement.classList.contains('touch-flight')) return 'Drag the right stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
     if (gamepads.length === 0) {
-      return `W / S &nbsp; Pitch &nbsp; · &nbsp; A / D &nbsp; Bank &nbsp; · &nbsp; Q / E &nbsp; Rudder<br>Shift / Ctrl &nbsp; Power &nbsp; · &nbsp; B &nbsp; Assist &nbsp; · &nbsp; V &nbsp; Camera &nbsp; · &nbsp; Esc &nbsp; Pause<br><span style="opacity:0.75">USB Flight Rig or Xbox pad plugged in? Move the yoke/stick or press any button to wake it.</span>`;
+      return keyboardHints();
     }
     const rig = summarizeFlightRig(gamepads);
     if (rig.primary?.standard && !rig.throttle && !rig.pedals) {
@@ -216,6 +226,8 @@ export class LobbyUI {
   private render(gamepads: ConnectedGamepadInfo[]): void {
     // A controller change or loadout edit rebuilds the lobby. Preserve the
     // advertised sortie and options so the host launches the same match.
+    const focus=document.activeElement;
+    const restore=focus instanceof HTMLElement && this.container.contains(focus) ? focus : null;
     const previousMode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
     const previousOptions=Array.from(this.container.querySelectorAll<HTMLSelectElement>('.dispatch select'),
       field=>({id:field.id,value:field.value}));
@@ -258,11 +270,14 @@ export class LobbyUI {
             <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button>
             <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>Finish flight &amp; log</button>
           </div>
-          <div class="squadron">PBY–5 &nbsp; / &nbsp; PACIFIC RESCUE SQUADRON</div>
+          <div class="squadron">${squadronMark}<span>Pacific Rescue Squadron</span></div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
-          <nav class="sorties"><button data-sortie="run" aria-pressed="true">Rescue</button><button data-sortie="dogfight" aria-pressed="false">Dogfight</button><button data-sortie="free" aria-pressed="false">Free flight</button><button data-sortie="circuit" aria-pressed="false">Circuit</button><button data-sortie="tasman" aria-pressed="false">Tasman</button></nav>
-          <h2>01 &nbsp; / &nbsp; Orange Smoke</h2>
-          <p>One pilot down. Follow the smoke, hold a steady pass below 48 m at 75 kt or less, then return to the tender. Your crew handles the winch. Bank with A / D to turn home.</p>
+          <nav class="sorties" aria-label="Flight mode">
+            ${[['run','Rescue'],['dogfight','Dogfight'],['free','Free flight'],['circuit','Circuit'],['tasman','Tasman']].map(([id,label])=>
+              `<button data-sortie="${id}" aria-pressed="${id==='run'}">${sortieIcon(id)}${label}</button>`).join('')}
+          </nav>
+          <h2>${dispatchBrief('run')[0]}</h2>
+          <p>${dispatchBrief('run')[1]}</p>
           <div id="pacific-options">
             <svg viewBox="-1100 -1370 2200 2200" aria-hidden="true"></svg>
             <div>
@@ -316,11 +331,18 @@ export class LobbyUI {
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
           <div id="dispatch-ready" hidden role="status"></div>
-          <button id="btn-run">Fly rescue run &nbsp; →</button>
-          <button id="btn-custom">Custom mission</button>
-          <button id="btn-controls">Controls &amp; Keybinds</button>
-          <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook</button>
+          <div class="dispatch-actions">
+            <div class="dispatch-launch">${sortieIcon('launch')}<button id="btn-run">${dispatchBrief('run')[2]}</button></div>
+            <button id="btn-custom">Custom mission</button>
+          </div>
+          <div class="dispatch-extras">
+            <button id="btn-controls">Controls &amp; Keybinds</button>
+            <button type="button" id="btn-pilot-log" aria-haspopup="dialog">Pilot logbook</button>
+          </div>
+        </div>
+        <div class="dispatch-footer">
           <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
+          <div id="dispatch-airframe"></div>
         </div>
       </section>
       <div class="lobby-shell">
@@ -558,7 +580,15 @@ export class LobbyUI {
     const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
-    const original = [title.textContent!, briefing.textContent!, run.textContent!];
+    bindSortieKeys(this.container);
+    const plate=this.container.querySelector<HTMLElement>('#dispatch-airframe')!;
+    const updatePlate=()=>{
+      const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+      const model=mode==='tasman'?'nz-plane':mode==='free'||mode==='dogfight'?'pacific-plane':null;
+      plate.innerHTML=dispatchPlate(model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value:'catalina');
+    };
+    this.container.querySelector('#nz-plane')!.addEventListener('change',updatePlate);
+    updatePlate();
     const maps=this.container.querySelector<HTMLElement>('#pacific-options')!;
     const picker=maps.querySelector('select')!;
     for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
@@ -569,26 +599,11 @@ export class LobbyUI {
       const region=pacificMaps[this.map];
       this.container.dataset.map=maps.hidden?'tasman':this.map;
       maps.querySelector('#map-brief')!.textContent=region.description;
-      const chart=maps.querySelector('svg')!;
-      chart.replaceChildren();
-      for(const island of region.islands){
-        const marker=document.createElementNS(chart.namespaceURI,'circle');
-        marker.setAttribute('cx',String(island.x));
-        marker.setAttribute('cy',String(island.z));
-        marker.setAttribute('r',String(island.r));
-        chart.append(marker);
-      }
-      chart.setAttribute('viewBox',this.map==='reach'?'-4500 -4800 9000 9000':sortie==='circuit'?'-1390 -1550 2700 2700':'-1100 -1370 2200 2200');
+      drawDispatchMap(maps.querySelector('svg')!,this.map,sortie==='circuit');
       if(sortie==='circuit'){
         const course=courses[this.map];
         title.textContent='04  /  '+course.name;
         maps.querySelector('#map-brief')!.textContent=course.points.length+' gates · '+region.description;
-        const path=document.createElementNS(chart.namespaceURI,'polyline');
-        path.setAttribute('points',[[start.x,start.y,start.z],...course.points].map(([x,,z])=>x+','+z).join(' '));
-        path.setAttribute('fill','none');
-        path.setAttribute('stroke','#ffcd61');
-        path.setAttribute('stroke-width','68');
-        chart.append(path);
       }
     };
     picker.onchange=preview;
@@ -602,6 +617,7 @@ export class LobbyUI {
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
     const tip=this.container.querySelector<HTMLElement>('#aircraft-brief')!;
     const showHandling=()=>{
+      updatePlate();
       tip.hidden=!isFighter(plane.value);
       tip.textContent=isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
     };
@@ -612,15 +628,8 @@ export class LobbyUI {
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
-    const battleBrief=()=> (collisions.value==='on'?'Slow wingtip grazes damage both aircraft. Hard impacts destroy both. No kill credit. ':'')+
-      (rules.value==='teams'
-      ? (teamLimit.value==='control'?'Hold the marked airspace for 60 seconds total to win. Enemies inside pause scoring. Bots count. '
-        :teamLimit.value==='0'?'No kill limit. ':`First team to ${teamLimit.value} ${teamLimit.value==='1'?'kill':'kills'} wins. `)+
-        (teamMinutes.value==='0'?'No time limit. ':`After ${teamMinutes.selectedOptions[0].text}, the team with more ${teamLimit.value==='control'?'control time':'kills'} wins. Ties go to overtime. The next lead wins. `)+
-        'Host flies Red. Wingmen join the side with fewer human pilots, regardless of bots. Friendly fire is off. '
-      : 'Every pilot fights for themselves. Join as Wingman. ')+
-      `Host a room and add an enemy bot to fly solo. Human pilots replace bots at the ${MAX_ROOM_PLAYERS}-pilot limit. Respawn in five seconds.`;
-    const seriesBrief='First pilot to win three rounds takes the match. Both aircraft return after five seconds. Draws score nothing. Crew stay in their seats.';
+    const brief=(mode?:string)=>dispatchBrief(mode,rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
+      document.documentElement.classList.contains('touch-flight'));
     const applyRules=()=>{
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
@@ -642,10 +651,10 @@ export class LobbyUI {
       plane.disabled=duel && sortie==='dogfight';
       if(plane.disabled)plane.value='catalina';
       showHandling();
-      briefing.textContent=isArena()?battleBrief():rules.value==='series'?seriesBrief:duel?'Host versus one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters attack both sides.':'Clear the skies together. Select enemy fighters and friendly escorts.';
+      briefing.textContent=brief('dogfight')[1];
     };
     rules.onchange=applyRules;
-    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=()=>{briefing.textContent=battleBrief();};
+    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=()=>{briefing.textContent=brief('dogfight')[1];};
     const choices = this.container.querySelectorAll<HTMLButtonElement>('[data-sortie]');
     const choose=(button:HTMLButtonElement)=>{
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -659,24 +668,8 @@ export class LobbyUI {
       this.container.querySelector<HTMLElement>('#escort-options')!.hidden=mode!=='dogfight';
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
-      [title.textContent, briefing.textContent, run.textContent] = mode === 'free'
-        ? ['03  /  Open Pacific', 'Start at 320 m. Roll with A / D, loop with S and turn with Q / E. Practice shooting with the mouse, Space, Xbox X or touch Fire.', 'Start free flight']
-        : mode === 'dogfight'
-        ? ['02  /  Island Fury', 'Choose your opposition over the lagoon. Fly with manual controls and take on the squadron. Mouse or controller for the gunner seat. Clear the skies to win.', 'Fly dogfight']
-        : mode === 'circuit'
-        ? ['04  /  Lagoon Circuit', 'Fly through gold, then follow the pale ring. Aim for the centre for extra points. For assisted turns, press B, use half flaps and slow to about 82 kt.', 'Race the circuit']
-        : mode === 'tasman'
-        ? ['05  /  Tasman Bay', 'Depart Motueka for Abel Tasman or Māpua. K engine / P parking brake / X wheel brakes / Shift power / S rotate / T destination / O settings.', 'Fly NZMK']
-        : original;
-      if(mode==='free' && naval.value==='breakwater'){
-        title.textContent='03  /  Operation Breakwater';
-        briefing.textContent='Sink a gunboat in 45 seconds for a strike, or fly recon. Destroy the optional radar tower to cut gunboat range and earn 350 points. Follow the gold ring home.';
-        run.textContent='Launch Breakwater';
-      }
+      [title.textContent,briefing.textContent,run.textContent]=brief(mode);
       preview();
-      if(mode==='dogfight' && isArena())briefing.textContent=battleBrief();
-      if(mode==='dogfight' && rules.value==='series')briefing.textContent=seriesBrief;
-      if(mode==='dogfight' && rules.value==='duel')briefing.textContent='Host versus one wingman. First aircraft lost ends the duel. Optional AI fighters attack both sides.';
     };
     naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie="free"]')!);
     choices.forEach(button=>button.onclick=()=>choose(button));
@@ -688,6 +681,9 @@ export class LobbyUI {
       }
       const selected=Array.from(choices).find(button=>button.dataset.sortie===previousMode);
       if(selected)choose(selected);
+      const target=restore?.id ? this.container.querySelector<HTMLElement>('#'+CSS.escape(restore.id))
+        : restore?.dataset.sortie ? selected : null;
+      target?.focus({preventScroll:true});
     }
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);

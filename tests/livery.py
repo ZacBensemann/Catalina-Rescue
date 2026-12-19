@@ -15,12 +15,29 @@ shots.mkdir(exist_ok=True)
 expect.set_options(timeout=30000)
 
 
-def open_paint(page, active):
-    page.click('#btn-pilot-log')
-    page.click('#pilot-log-paint summary')
+def expect_equipped(page, active):
     expect(page.locator('#pilot-log-current')).to_contain_text(active.capitalize())
     expect(page.locator(f'button[data-livery="{active}"]')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('button[data-livery][aria-pressed=true]')).to_have_count(1)
+
+
+def preview(page, paint, status):
+    panel = page.locator('#pilot-log-preview')
+    expect(panel).to_have_attribute('data-preview', paint)
+    svg = panel.locator('svg.paint-preview')
+    expect(svg).to_be_visible()
+    primary = page.locator(f'button[data-livery="{paint}"]').evaluate(
+        "button => button.style.getPropertyValue('--paint').trim()")
+    expect(svg.locator(f'path[fill="{primary}"]').first).to_be_visible()
+    expect(page.locator('#pilot-log-caption')).to_contain_text(paint.capitalize())
+    expect(page.locator('#pilot-log-caption')).to_contain_text(status)
+
+
+def open_paint(page, active):
+    page.click('#btn-pilot-log')
+    page.click('#pilot-log-paint summary')
+    expect_equipped(page, active)
+    preview(page, active, 'Selected')
 
 
 def capture(page, aircraft, paint):
@@ -68,8 +85,24 @@ with sync_playwright() as driver:
         expect(lagoon).to_be_disabled()
         expect(lagoon).to_contain_text('30')
         rescue = page.locator('button[data-livery=rescue]')
-        rescue.click()
-        expect(rescue).to_have_attribute('aria-pressed', 'true')
+        rescue.focus()
+        preview(page, 'rescue', 'Available')
+        expect_equipped(page, 'stock')
+        rescue.press('Enter')
+        preview(page, 'rescue', 'Selected')
+        expect_equipped(page, 'rescue')
+        # Step through both locked schemes without clicking a disabled swatch.
+        forward = page.locator('#pilot-log-next-paint')
+        for paint, status in [('lagoon', '30 XP'), ('night', '120 XP'), ('stock', 'Available')]:
+            forward.click()
+            preview(page, paint, status)
+            expect_equipped(page, 'rescue')
+            if paint == 'lagoon':
+                page.screenshot(path=shots / 'livery-preview-locked.jpg')
+        page.click('#pilot-log-prev')
+        preview(page, 'night', '120 XP')
+        expect_equipped(page, 'rescue')
+        print('Preview wraps in both directions and locked paint leaves Rescue equipped')
         page.reload()
         open_paint(page, 'rescue')
         expect(lagoon).to_be_disabled()
@@ -94,7 +127,8 @@ with sync_playwright() as driver:
             else:
                 expect(lagoon).to_be_enabled()
                 lagoon.click()
-                expect(lagoon).to_have_attribute('aria-pressed', 'true')
+                preview(page, 'lagoon', 'Selected')
+                expect_equipped(page, 'lagoon')
                 expect(page.locator('button[data-livery=night]')).to_be_disabled()
         assert not errors, errors
         print('Lagoon unlocks at exactly 30 XP')

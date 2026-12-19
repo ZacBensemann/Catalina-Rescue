@@ -1,6 +1,7 @@
 import {readCareer,readFlights} from '../game/PilotLog';
 import {careerRank} from '../game/Career';
 import {getLivery,liveries,setLivery} from '../game/Livery';
+import {paintPreview} from './PaintPreview';
 import './pilot-log.css';
 
 function duration(seconds:number){
@@ -12,17 +13,39 @@ function duration(seconds:number){
 function paintSelector(dialog:HTMLDialogElement,xp:number){
   const current=dialog.querySelector('#pilot-log-current')!;
   const options=dialog.querySelector('#pilot-log-paints')!;
+  const preview=dialog.querySelector<HTMLElement>('#pilot-log-preview')!;
+  const caption=dialog.querySelector('#pilot-log-caption')!;
+  const panel=dialog.querySelector<HTMLDetailsElement>('#pilot-log-paint')!;
   const hex=(color:number)=>'#'+color.toString(16).padStart(6,'0');
+  let chosen=getLivery(xp);
+  let index=liveries.indexOf(chosen);
+  function show(position:number){
+    index=(position+liveries.length)%liveries.length;
+    const paint=liveries[index];
+    if(preview.dataset.preview!==paint.id){
+      preview.innerHTML=paintPreview(paint);
+      preview.dataset.preview=paint.id;
+    }
+    const status=paint.xp>xp?'Unlock at '+paint.xp.toLocaleString()+' XP'
+      : paint.id===chosen.id?'Selected':'Available';
+    caption.textContent=paint.name+' · '+status;
+  }
+  // Browsing is independent of the saved selection, including locked colours.
+  dialog.querySelector('#pilot-log-prev')!.addEventListener('click',()=>show(index-1));
+  dialog.querySelector('#pilot-log-next-paint')!.addEventListener('click',()=>show(index+1));
+  panel.addEventListener('toggle',()=>{
+    if(panel.open)show(liveries.indexOf(chosen));
+  });
   function refresh(){
-    const chosen=getLivery(xp);
     current.textContent=chosen.name;
+    if(panel.open)show(liveries.indexOf(chosen));
     for(const button of options.querySelectorAll('button')){
       const selected=chosen.id===button.dataset.livery;
       button.setAttribute('aria-pressed',String(selected));
       if(!button.disabled)button.querySelector('span')!.textContent=selected?'Selected':'Available';
     }
   }
-  for(const paint of liveries){
+  for(const [position,paint] of liveries.entries()){
     const button=document.createElement('button');
     button.type='button';
     button.disabled=xp<paint.xp;
@@ -33,8 +56,15 @@ function paintSelector(dialog:HTMLDialogElement,xp:number){
     label.textContent=paint.name;
     status.textContent='Unlock at '+paint.xp.toLocaleString()+' XP';
     button.append(label,status);
+    button.addEventListener('pointerenter',event=>{
+      if(event.pointerType!=='touch')show(position);
+    });
+    button.addEventListener('focus',()=>show(position));
     button.addEventListener('click',()=>{
-      if(setLivery(paint.id,xp))refresh();
+      if(setLivery(paint.id,xp)){
+        chosen=paint;
+        refresh();
+      }
     });
     options.append(button);
   }
@@ -69,7 +99,17 @@ export function openPilotLog():void {
       <details id="pilot-log-paint">
         <summary>Solo paint · <span id="pilot-log-current"></span></summary>
         <p>Applies to your next solo flight. Multiplayer keeps standard markings.</p>
-        <div id="pilot-log-paints" role="group" aria-label="Aircraft paint"></div>
+        <div id="pilot-log-hangar">
+          <div id="pilot-log-viewer">
+            <div id="pilot-log-preview"></div>
+            <div id="pilot-log-browse" role="group" aria-label="Preview paint">
+              <button type="button" id="pilot-log-prev" aria-label="Preview previous paint">‹</button>
+              <span id="pilot-log-caption" aria-live="polite" aria-atomic="true"></span>
+              <button type="button" id="pilot-log-next-paint" aria-label="Preview next paint">›</button>
+            </div>
+          </div>
+          <div id="pilot-log-paints" role="group" aria-label="Aircraft paint"></div>
+        </div>
       </details>
       <h3>Lifetime totals · This browser</h3>
       <dl id="pilot-log-stats"></dl>

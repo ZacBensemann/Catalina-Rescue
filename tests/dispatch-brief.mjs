@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dispatchBrief} from '../src/ui/DispatchBrief.ts';
+import {MAX_ROOM_PLAYERS} from '../src/net/MultiplayerProtocol.ts';
+import {arenaEvent, tickArena} from '../server/arena.mjs';
+import {createControl} from '../server/control.mjs';
+import {roundClock} from '../server/round-clock.mjs';
+
+const fight=(rule,limit='0',minutes='0',contact='off')=>
+  dispatchBrief('dogfight',rule,'0',contact,limit,minutes)[1];
+
+test('Changing sorties restores the right objectives and launch labels',()=>{
+  const [,rescue]=dispatchBrief('run');
+  assert.match(rescue,/48 m.*75 kt/);
+  assert.match(dispatchBrief('circuit')[1],/gold.*82 kt/);
+  assert.match(dispatchBrief('tasman')[1],/Motueka.*parking brake/);
+  const [,practice]=dispatchBrief('free','coop','3');
+  assert.match(practice,/320 m.*touch Fire.*tap Bomb/);
+  const [title,orders,action]=dispatchBrief('free','coop','breakwater');
+  assert.match(title,/Operation Breakwater/);
+  assert.match(orders,/45 seconds.*two patrols.*350 points/);
+  assert.equal(action,'Launch Breakwater');
+  assert.doesNotMatch(dispatchBrief('free')[1],/gunboats|radar/);
+});
+
+test('Non-team modes ignore stale team settings and only arenas use collision rules',()=>{
+  for(const [mode,hint] of [['coop',/escorts/],['series',/three rounds/],['duel',/First aircraft lost/],['arena',/Wingman/]]){
+    const orders=fight(mode,'control','5','on');
+    assert.match(orders,hint);
+    assert.doesNotMatch(orders,/overtime|zone|Red/);
+    assert.equal(orders.includes('collisions'),mode==='arena');
+  }
+  assert.match(fight('arena'),new RegExp('Respawn in 5 seconds.*'+MAX_ROOM_PLAYERS+' seats'));
+  assert.match(fight('teams','1'),/1 kill wins.*No time limit/);
+  assert.match(fight('teams','20','3','on'),/20 kills.*3 minutes.*collisions.*No kill credit/);
+  assert.match(fight('teams'),/No kill limit.*No time limit/);
+  assert.doesNotMatch(fight('teams'),/collisions|overtime/);
+});
+
+test('Relay balances human arrivals independently of bots and preserves sides after host transfer',()=>{
+  const room={hostId:'host',players:new Map()};
+  function join(id){
+    const p={id,name:id,scoreId:id,seat:id==='host'?'pilot':'wingman',ready:true,sendRawText(){}};
+    room.players.set(id,p);
+    return p;
+  }
+  const host=join('host');
+  arenaEvent(room,host,'arenaOpen',{map:'coral',teams:true,enemies:5},1000);
+  join('wing');
+  join('third');
+  tickArena(room,1100);
+  const side=id=>room.arena.rows.get(id).team;
+  assert.deepEqual(['host','wing','third'].map(side),['red','blue','red']);
+  room.players.delete('host');
+  room.hostId='wing';
+  room.players.get('wing').seat='pilot';
+  tickArena(room,1200);
+  assert.equal(side('wing'),'blue');
+  assert.match(fight('teams'),/Host starts Red.*human teams.*Red on ties/);
+});
+
+test('Briefed time limits and overtime use control time or kills as the relay does',()=>{
+  for(const minutes of [1,3,5,10,15])for(const control of [true,false]){
+    const teams={red:0,blue:0};
+    const zone=control?createControl('coral'):undefined;
+    const match={started:0,teams,zone,settings:{minutes}};
+    const text=fight('teams',control?'control':'0',String(minutes));
+    assert.ok(text.includes(minutes+' '+(minutes===1?'minute,':'minutes,')));
+    assert.match(text,control?/more control time/:/more kills/);
+    if(control){
+      assert.ok(text.includes(zone.goal+' seconds total'));
+      teams.red=7; // Kill lead cannot decide a tied control match.
+    }
+    assert.match(text,/Next lead wins overtime/);
+    match.clock=roundClock(match,minutes*60000);
+    assert.equal(match.clock.overtime,true);
+    assert.equal(match.winner,undefined);
+    (zone??teams).blue++;
+    roundClock(match,minutes*60000+100);
+    assert.equal(match.winner,'blue');
+  }
+});

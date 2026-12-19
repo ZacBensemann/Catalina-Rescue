@@ -1,0 +1,61 @@
+import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
+
+type Brief = [title: string, orders: string, action: string];
+
+function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string) {
+  const orders: string[] = [];
+  if (teams) {
+    const control = limit === 'control';
+    orders.push(control
+      ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
+      : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
+    orders.push(minutes === '0' ? 'No time limit.'
+      : `At ${minutes} ${minutes === '1' ? 'minute' : 'minutes'}, the team with more ${control ? 'control time' : 'kills'} wins. Tied? Next lead wins overtime.`);
+    orders.push('Host starts Red. New pilots balance human teams, joining Red on ties. Friendly fire is off.');
+  } else {
+    orders.push('Every other pilot is a target. Join as Wingman.');
+  }
+  if (contact) orders.push('Enemy collisions damage both aircraft. Slow wingtip grazes can be survived. No kill credit.');
+  orders.push(`Respawn in 5 seconds. For solo play, host a room with an enemy bot. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
+  return orders.join(' ');
+}
+
+// A tab change and a rule change must give the pilot the same orders.
+export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisions = 'off',
+                              limit = '0', minutes = '0', touch = false): Brief {
+  switch (mode) {
+    case 'dogfight': {
+      const orders = rule === 'arena' || rule === 'teams'
+        ? battleOrders(rule === 'teams', collisions === 'on', limit, minutes)
+        : rule === 'series'
+        ? 'Win three rounds to take the match. Draws score nothing. Both aircraft return in 5 seconds with crews aboard.'
+        : rule === 'duel'
+        ? 'Host against one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters hunt both pilots.'
+        : 'Clear the skies over the islands. Choose enemy fighters and friendly escorts, then fly solo or bring a gunner.';
+      return ['02  /  Island Fury', orders, 'Fly dogfight'];
+    }
+    case 'free': {
+      if (naval === 'breakwater') return ['03  /  Operation Breakwater',
+        'Sink a gunboat in 45 seconds to start the strike, or scout two patrols. Destroy radar for 350 points and shorter enemy gun range. Follow the gold ring home.',
+        'Launch Breakwater'];
+      const practice = naval === '3' ? ' Three gunboats on patrol. Press Z or tap Bomb to attack.' : '';
+      return ['03  /  Open Pacific',
+        (touch ? 'Start at 320 m. Drag the right stick to turn or climb. Hold Fire for a burst.'
+          : 'Start at 320 m. A / D to roll, S to loop, Q / E for rudder. Fire with the mouse, Space, Xbox X or touch Fire.') + practice,
+        'Start free flight'];
+    }
+    case 'circuit':
+      return ['04  /  Lagoon Circuit',
+        'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
+        'Race the circuit'];
+    case 'tasman':
+      return ['05  /  Tasman Bay',
+        touch ? 'Fly from Motueka to Abel Tasman or Māpua. Start airborne to practise the approach or choose the runway for takeoff.'
+          : 'Fly from Motueka to Abel Tasman or Māpua. K engine · P parking brake · X wheel brakes · Shift power · S rotate · T destination · O settings.',
+        'Fly NZMK'];
+    default:
+      return ['01  /  Orange Smoke',
+        'Follow the smoke to the downed pilot. Hold below 48 m at 75 kt or less for the winch, then return to the tender.',
+        'Fly rescue run \u00a0 →'];
+  }
+}

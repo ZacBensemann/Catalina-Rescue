@@ -1,0 +1,122 @@
+/* Keep the squadron art fixed while expanded mission options scroll. */
+#lobby-root:not(.custom):has(.dispatch) {
+  --gold:#ffc36b;--cream:#fff7e5;--gutter:clamp(24px,5.8vw,132px);
+  background:
+    linear-gradient(90deg,#03111dfc 0%,#051623ed 19%,#041523b8 35%,#07142133 56%,transparent 76%),
+    linear-gradient(0deg,#02111df5,transparent 37%,transparent 78%,#03121e69),
+    var(--dispatch-map,url('../../concepts/1_mayday_pacific_concept.jpg')) center / cover;
+  color:var(--cream);scroll-padding:84px 0 28px;
+}
+#lobby-root[data-map=lagoon]{--dispatch-map:url('../../concepts/1_mayday_pacific_concept.jpg')}
+#lobby-root:not(.custom) .dispatch {
+  display:flex;flex-direction:column;justify-content:center;min-height:100%;min-width:0;
+  margin:0;padding:clamp(18px,3.4vh,52px) var(--gutter) 22px;
+  font-family:'Segoe UI',system-ui,sans-serif;
+}
+.dispatch .dispatch-copy{max-width:clamp(476px,35vw,610px);margin:auto 0;min-width:0}
+.dispatch .squadron{display:flex;align-items:center;gap:14px;font:700 11px/1.3 'Segoe UI',sans-serif;letter-spacing:.22em;color:#f9cf8a}
+.squadron-mark{width:94px;height:auto}
+#lobby-root .dispatch h1 {
+  display:table;color:var(--cream);font:900 clamp(70px,min(7.65vw,11.6vh),142px)/.9 'Arial Black',system-ui,sans-serif;
+  letter-spacing:-.055em;margin:.2em 0 .34em -.035em;text-shadow:0 5px 22px #00131e44
+}
+.dispatch h1 span{display:flex;gap:.44em;align-items:center;font:900 .35em/1.4 system-ui;letter-spacing:.39em;color:var(--gold)}
+.dispatch h1 span::before,.dispatch h1 span::after{content:"";height:3px;flex:1;background:currentColor}
+.dispatch h1 span::after{margin-left:-.39em}
+.dispatch .sorties{display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:#071a27ad;margin:0 0 clamp(13px,2.3vh,31px);border-top:1px solid #9cbbc343}
+.dispatch .sorties button{
+  display:flex;align-items:center;flex-direction:column;justify-content:center;gap:5px;
+  min-height:60px;font:700 11px/1.2 'Segoe UI',sans-serif;letter-spacing:.06em;border-bottom-color:#90afbb50;color:#dce9ec;
+  transition:background-color .16s,color .16s
+}
+.dispatch .sorties button[aria-pressed=true]{background:linear-gradient(0deg,#f9ae4438,transparent);color:var(--gold);border-color:var(--gold)}
+.dispatch .sorties button:hover{background-color:#ffffff18}
+.dispatch .sortie-icon{width:21px;height:21px}
+.dispatch button:focus-visible,.dispatch select:focus-visible{outline:2px solid #ffe3ab;outline-offset:3px}
+.dispatch h2{font:800 clamp(23px,2vw,35px)/1.14 system-ui;letter-spacing:-.025em;color:var(--cream)}
+#lobby-root .dispatch p{font:500 clamp(14px,1.04vw,17px)/1.44 'Segoe UI',system-ui;min-height:0;max-width:50ch;margin:8px 0 16px;color:#e0e9ea}
+.dispatch #pacific-options:not([hidden]){gap:14px;padding:8px 12px 8px 8px;background:#071c2ade;border:1px solid #adc6d14d;border-radius:3px}
+.dispatch #pacific-options svg{width:76px;height:76px;border:0}
+.dispatch #pacific-options label{font:700 11px system-ui;text-transform:uppercase;letter-spacing:.15em;color:var(--gold)}
+.dispatch #map-brief{font-size:13px;color:#d1e0e7}
+.dispatch select,.dispatch #pacific-map,.dispatch #aircraft-options select,.dispatch #nz-options select,.dispatch #escort-options select{
+  border-color:#86a3ae66;background-color:#112c3b;color:#fffaed;font:600 14px 'Segoe UI',system-ui;border-radius:2px;min-height:36px;cursor:pointer
+}
+.dispatch-actions,.dispatch-extras{display:flex;gap:10px;align-items:stretch}
+.dispatch-actions button,.dispatch-extras button{letter-spacing:.09em;font-size:12px;font-weight:750;min-height:46px;padding:10px 16px}
+.dispatch-launch{position:relative;display:flex;flex:1}
+.dispatch-launch svg{position:absolute;top:50%;left:17px;transform:translateY(-50%);color:#0e2030;pointer-events:none;z-index:1}
+.dispatch #btn-run{width:100%;padding-left:42px;color:#091f2b;border:1px solid #ffda87;background:linear-gradient(105deg,#ffc86a,#f7a636);font-size:14px;font-weight:850;min-height:52px;box-shadow:0 4px 22px #ff9e251c}
+.dispatch #btn-run:hover{filter:brightness(1.1)}
+.dispatch-extras{gap:22px}
+.dispatch-extras button{padding:0;font-size:11px;background:transparent;border:0;color:#e4edf1;text-shadow:0 1px 8px #000}
+.dispatch-extras button:hover{color:var(--gold)}
+.dispatch-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #bcdce342;margin-top:8px;padding-top:14px;gap:16px}
+#lobby-root #dispatch-stick-status{margin:0;font:500 12px/1.8 'Segoe UI',system-ui;color:#c3d5df;text-shadow:0 1px 5px #02121b}
+#dispatch-stick-status kbd{font:700 11px system-ui;color:ivory;border:1px solid #cfebf15c;border-radius:3px;padding:0 4px}
+.dispatch-plate{display:flex;align-items:center;gap:14px;color:#efc282;text-align:right}
+.dispatch-profile{order:2}
+.dispatch-type{display:grid;gap:3px}
+.dispatch-code{font:700 11px system-ui;letter-spacing:.18em;text-transform:uppercase}
+.dispatch-name{font:700 22px/1.1 system-ui;color:var(--cream);text-shadow:0 2px 8px #001420}
+@media(max-height:800px){
+  #lobby-root:not(.custom) .dispatch{padding-block:17px}
+  .dispatch .squadron-mark{width:74px}
+  .dispatch .sorties button{min-height:52px}
+  #lobby-root .dispatch p{margin-block:5px 12px}
+  .dispatch #pacific-options svg{width:60px;height:60px}
+  .dispatch-footer{margin:0;padding-top:8px}
+}
+@media(max-width:1060px){
+  #lobby-root:not(.custom) .dispatch{padding-top:72px}
+  .dispatch .dispatch-copy{max-width:min(450px,100%)}
+}
+@media(max-width:760px){
+  #lobby-root:not(.custom):has(.dispatch){
+    --gutter:max(16px,env(safe-area-inset-left));
+    background:linear-gradient(0deg,#03121efc 3%,#03131fee 54%,#03142140 80%,#03142170),var(--dispatch-map) 67% top/auto 48% no-repeat,#03131f;
+  }
+  #lobby-root:not(.custom) .dispatch{justify-content:flex-start;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .dispatch .dispatch-copy{max-width:520px;width:100%;margin:0 auto}
+  .dispatch .squadron{font-size:9px;letter-spacing:.11em;gap:6px}
+  .dispatch .squadron-mark{width:62px}
+  #lobby-root .dispatch h1{font-size:clamp(44px,13vw,70px);margin:.2em 0 clamp(60px,13vh,150px)}
+  .dispatch .sorties button{font-size:clamp(8px,2.4vw,11px);letter-spacing:0}
+  .dispatch .sorties{margin-bottom:16px}
+  .dispatch #pacific-options svg{width:56px;height:56px}
+  .dispatch #map-brief{font-size:12px}
+  .dispatch-actions button,.dispatch #btn-run{font-size:11px;padding:9px;letter-spacing:.04em}
+  .dispatch-launch svg,#dispatch-airframe{display:none}
+  .dispatch-footer{max-width:520px;margin:0 auto}
+  .dispatch-extras button{font-size:10px}
+  .dispatch #aircraft-options label{display:flex;align-items:center;flex:1 1 100%;justify-content:space-between}
+  .dispatch #aircraft-options select{min-width:0;max-width:65%}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #lobby-root:not(.custom):has(.dispatch){
+    background:linear-gradient(90deg,#041421fa,#061a29d9 32%,transparent 79%),
+      linear-gradient(0deg,#031421ad,transparent 46%),var(--dispatch-map) center/cover
+  }
+  #lobby-root:not(.custom) .dispatch{padding:64px 18px 16px}
+  .dispatch .squadron,#dispatch-airframe{display:none}
+  #lobby-root .dispatch h1{font-size:31px;margin:0;position:fixed;top:12px;left:18px}
+  #lobby-root .dispatch h2{font-size:20px}
+  #lobby-root .dispatch p{font-size:13px;line-height:1.32;margin:4px 0 8px;max-width:none}
+  #lobby-root .dispatch-copy{animation:none}
+  #lobby-root .dispatch #pacific-options:not([hidden]){padding:4px 8px;margin-bottom:8px}
+  #lobby-root .dispatch #pacific-options svg{width:48px;height:48px}
+  .dispatch #map-brief{font-size:11px;margin-top:2px}
+  .dispatch #btn-run{min-height:44px}
+  .dispatch .dispatch-copy{max-width:440px;margin:0}
+  .dispatch .sorties{margin-bottom:10px}
+  .dispatch .sorties button{font-size:10px;min-height:44px}
+  .dispatch .sortie-icon{width:17px;height:17px}
+}
+@media(max-width:480px) and (orientation:landscape) {
+  #lobby-root .dispatch h1{position:static;margin-bottom:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .dispatch-copy{animation:dispatch-in .32s ease-out}
+  @keyframes dispatch-in{from{opacity:.3;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+}
+.key-hint{display:inline-block;margin-right:10px;white-space:nowrap}
