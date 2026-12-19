@@ -90,6 +90,8 @@
 - [ ] Extend remapping to remote phone crew shortcuts. Test physical controller chords on an Android phone.
 - [x] ~~Add multi-life competitive scoring, gun kills and automatic respawns to two-pilot dogfights.~~ *(Completed 2026-12-18 by Codex — `bc58db1`)*
 - [x] ~~Model wing and tail separation on competitive aircraft contact and show the spiral through impact before the result.~~ *(Completed 2026-12-18 by Codex — `d6a81f4`)*
+- [x] ~~Continue detached wing and tail physics after hull impact with separate wave spray and terrain dust.~~ *(Completed 2026-12-19 by Codex — `34f00b5`)*
+- [ ] Stabilize the local duel browser fixture. The first left wing separation timed out once before a complete successful rerun.
 - [ ] Extend breakup beyond competitive Catalinas. Add localized gun damage and survivor spectator play with independent respawns in larger matches.
 - [x] ~~Show the host live readiness and share draft mission, map, rules and AI counts with the room. Preserve selections when the lobby rebuilds.~~ *(Completed 2026-12-18 by Codex — `aab169b`)*
 - [x] ~~Five-digit lobby, session names, readiness checks, automatic wingman starts and configurable opposing fighters~~ *(Completed 2026-12-17 by Codex — `f9f7f9b`)*

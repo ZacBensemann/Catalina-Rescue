@@ -16,6 +16,13 @@
 
 ## 2026-12-19
 
+### Codex · `34f00b5` · Duel fragment impacts
+
+- src/game/Breakup.ts keeps detached panels moving through the camera hold. Each panel produces one smaller splash or dust puff at the surface under it, independently of the fuselage. Reused rotation and flame vectors in the fixed-step loop. See [Game Feel](GAME_DESIGN.md#game-feel).
+- tests/conditions.mjs covers both surfaces after the main impact. Isolated v11 source plus this change passed 152 tests, production build (chunk-size warning) and the complete local Edge duel including collision, rematch and disconnect. First run timed out awaiting wing separation. Unchanged rerun passed.
+- Radeon D3D11 Edge High, 1080p viewport, adaptive 945p–1080p, 30 seconds of storm dogfight with crew. 59.81 FPS, median 16.7 ms, p95 16.8 ms, worst 66.8 ms. Crew 14.3 FPS with 234 ms maximum gap. This measures general gameplay, not replay speed.
+- Local commit for the next integrated release. Concurrent team results work is in progress in the shared checkout. Keep one Fly release owner.
+
 ### Codex · `d0ae921` · Multiplayer dogfight bots
 
 - Released Fly v11 from a scoped archive with no active rooms. Image `deployment-01MA64X7H0C487YPK3TSN482GZ` on Singapore Machine `7845740ad01628` passed health and DNS. Public Edge check `tests/battle_smoke.py --live --teams --bots` passed five-digit joining, readiness, synthetic voice, Coral Crown, two human pilots, a Red Ace and two Blue Cadets. Zero rooms and clients remained after verification.
