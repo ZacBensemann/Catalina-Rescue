@@ -16,7 +16,7 @@ import {arenaPosition} from './JoinPosition';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
-type Row={graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
+type Row={sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty};
 type Zone={x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,winner?:Team};
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
@@ -132,8 +132,32 @@ export class Arena {
     this.chutes.clear();
   }
 
+  private sinkCamera(camera:PerspectiveCamera,world:PacificWorld,pose:number[]){
+    const [x,,z]=pose;
+    camera.position.set(x+21,Math.max(9,world.getIslandCollisionHeight(x+21,z+23)+4),z+23);
+    camera.up.set(0,1,0);
+    camera.lookAt(x,0,z);
+    camera.updateMatrixWorld();
+  }
+  finalSinking(next:ArenaState,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities){
+    if(this.state.winner || !next.winner)return false;
+    const casualty=next.rows.find(row=>row.sunk && !row.hp && row.pose &&
+      this.state.rows.some(old=>old.id===row.id && old.life===row.life && old.hp>0));
+    if(!casualty?.pose)return false;
+    this.disposeReplay();
+    for(const model of this.models.values())model.root.visible=false;
+    this.sinkCamera(camera,world,casualty.pose);
+    fx.spawnWaterSplash(this.source.set(casualty.pose[0],0,casualty.pose[2]),1.2);
+    return true;
+  }
   // Only the wreck runs on compressed time. The room and other aircraft stay live.
   lossCamera(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
+    const casualty=this.own;
+    if(casualty?.sunk && casualty.pose){
+      this.sinkCamera(camera,world,casualty.pose);
+      this.view='HULL SUNK';
+      return;
+    }
     if(net.playerId && this.chutes.has(net.playerId)){
       this.view='PARACHUTE';
       return;
@@ -195,7 +219,7 @@ export class Arena {
       name:bot ? name || 'AI '+(slot+1) : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
     const traffic=this.state.collisions && own && !this.state.winner?collisionWarning(own,this.state.rows):'';
-    return {graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       assists:own?.assists??0,killLimit:this.state.killLimit??0,winner:this.state.winner,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
@@ -231,7 +255,8 @@ export class Arena {
       let model=this.models.get(row.id);
       if(!row.hp || !row.pose){
         if(model?.root.visible && !row.hp){
-          if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
+          if(row.sunk)entities.spawnWaterSplash(model.root.position,1.2);
+          else if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
             this.wrecks.add(row.slot,row.pose,row.surfaces);
             if(row.bailed)this.chutes.set(row.id,new Bailout(this.scene,row.pose));
             else entities.spawnExplosion(model.root.position,0xff7432,8,4);
@@ -281,6 +306,7 @@ export class Arena {
     // shot arrives before the next frame. Use ordered relay surface totals.
     const repaired=!spawn && own.hp===100 && this.previousHP>0 && this.previousHP<100;
     this.previousHP=own.hp;
+    f.hullFlood=own.flood??0;
     f.leftEngineDamage=own.engines?.[0]??0;
     f.rightEngineDamage=own.engines?.[1]??0;
     const parts=own.surfaces;
@@ -288,9 +314,11 @@ export class Arena {
       if(this.damage.left || this.damage.right || this.damage.tail)this.damage=new SurfaceDamage();
     }
     this.damage.sync(parts);
+    const moor=own.hp<100 && f.telemetry.isOnWater
+      ? 'IDLE ≤10%  /  GS '+Math.round(Math.hypot(f.velocity.x,f.velocity.z)*1.94384)+' KT · TARGET ≤15' : '';
     this.repairHint=own.repair===0?'REPAIRED  /  READY FOR TAKEOFF'
-      : own.repair?'REPAIRING  /  HOLD IDLE '+own.repair+' S'
-      : own.hp<100 && f.telemetry.isOnWater?'REPAIR  /  IDLE BELOW 15 KT'
+      : own.repair?(f.hullFlood>0?'PUMPING '+Math.ceil(f.hullFlood)+'%':'REPAIRING')+'  /  HOLD IDLE '+own.repair+' S'
+      : moor?(own.leak?'FLOODING '+Math.ceil(f.hullFlood)+'%':'REPAIR')+'  /  '+moor
       : '';
     if(own.bailed && own.pose && !this.chutes.has(own.id)){
       this.chutes.set(own.id,new Bailout(this.scene,own.pose));
@@ -304,9 +332,9 @@ export class Arena {
     const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
       this.last=now;
-      this.send('arenaPose',{throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+      this.send('arenaPose',{onWater:own.leak?f.telemetry.isOnWater:undefined,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
     }
     const scrape=this.scrape(own,f.position,f.quaternion,entities);
-    return {spawn,repaired,scrape,bailed:own.bailed,hp:this.crashed?0:own.hp};
+    return {spawn,repaired,scrape,sunk:own.sunk,bailed:own.bailed,hp:this.crashed?0:own.hp};
   }
 }

@@ -43,11 +43,13 @@ export class SoundEngine {
   private winchGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
+  private sinking?: { wash: AudioBufferSourceNode; hull: OscillatorNode; mix: GainNode };
   private fire?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; next: number };
   private muted = false;
   private initialized = false;
 
   public init(): void {
+    this.stopSinking();
     if (this.initialized) {
       if (this.ctx && this.ctx.state === 'suspended') {
         void this.ctx.resume();
@@ -325,6 +327,7 @@ export class SoundEngine {
 
   public setMuted(m: boolean): void {
     this.muted = m;
+    if (m) this.stopSinking();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(m ? 0 : 0.38, this.ctx.currentTime, 0.04);
     }
@@ -512,6 +515,60 @@ export class SoundEngine {
       crackGain.connect(this.masterGain);
       crack.start(now, Math.random() * 1.2, crackDur + 0.01);
     }
+  }
+
+  // The loss camera stops the normal flight loops every frame. Keep the
+  // one-shot independent so it can finish unless the pilot leaves the scene.
+  public stopSinking(): void {
+    if (!this.sinking || !this.ctx) return;
+    const { wash, hull, mix } = this.sinking;
+    this.sinking = undefined;
+    const now = this.ctx.currentTime;
+    if (this.ctx.state !== 'running') mix.disconnect();
+    mix.gain.setTargetAtTime(0, now, .003);
+    wash.stop(now + .016);
+    hull.stop(now + .016);
+  }
+
+  public playSinking(): void {
+    const ctx = this.ctx;
+    if (!this.initialized || !ctx || ctx.state !== 'running' || !this.masterGain || !this.noiseBuffer || this.muted || this.sinking) return;
+    const now = ctx.currentTime;
+    const mix = ctx.createGain();
+    mix.connect(this.masterGain);
+    // The first rush of spray gives way to muffled water over the cabin.
+    const wash = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const splash = ctx.createGain();
+    wash.buffer = this.noiseBuffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(4100, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + .53);
+    splash.gain.setValueAtTime(0, now);
+    splash.gain.linearRampToValueAtTime(.74, now + .035);
+    splash.gain.exponentialRampToValueAtTime(.42, now + .36);
+    splash.gain.exponentialRampToValueAtTime(.001, now + 1.15);
+    wash.connect(filter).connect(splash).connect(mix);
+    wash.onended = () => {
+      wash.disconnect(); filter.disconnect(); splash.disconnect(); mix.disconnect();
+      if (this.sinking?.wash === wash) this.sinking = undefined;
+    };
+    wash.start(now);
+    wash.stop(now + 1.16);
+
+    const hull = ctx.createOscillator();
+    const groan = ctx.createGain();
+    hull.type = 'triangle';
+    hull.frequency.setValueAtTime(132, now + .1);
+    hull.frequency.exponentialRampToValueAtTime(64, now + .94);
+    groan.gain.setValueAtTime(0, now + .1);
+    groan.gain.linearRampToValueAtTime(.29, now + .28);
+    groan.gain.exponentialRampToValueAtTime(.001, now + 1.12);
+    hull.connect(groan).connect(mix);
+    hull.onended = () => { hull.disconnect(); groan.disconnect(); };
+    hull.start(now + .1);
+    hull.stop(now + 1.13);
+    this.sinking = { wash, hull, mix };
   }
 
   public playWingStrike(): void {

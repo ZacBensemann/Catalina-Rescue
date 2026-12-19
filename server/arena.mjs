@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
 import {ignite,advanceFire} from './fire.mjs';
+import {advanceFlood} from './flood.mjs';
 import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
 const capacity=16;
@@ -78,12 +79,13 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   if(kind==='arenaPose' && finite(data.pose,10) && now-r.at>=25){
     const p=data.pose;
     if(r.hp<100){
-      const resting=data.moored===true && p[1]>=-3 && p[1]<=7 &&
+      const resting=data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
         Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
       if(!resting)r.repairStart=undefined;
       else if(r.repairStart===undefined || now-r.at>500)r.repairStart=now;
     }
     r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
+    r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
     r.pose=data.pose;r.at=now;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
@@ -112,6 +114,7 @@ function updateRepair(r,now){
   if(r.at-r.repairStart<8000)return;
   r.hp=100;
   r.hits=r.lastHitBy=r.surfaces=r.engines=r.fire=r.repairStart=undefined;
+  r.leak=r.flood=undefined;
   r.repairedUntil=now+2000;
 }
 
@@ -162,14 +165,15 @@ function wreckSnapshot(a,now){
 
 function down(a,r,killer,now){
   interruptRepair(r);
-  r.shotDown=killer || r.collision?true:undefined;
+  r.shotDown=!r.sunk && (killer || r.collision)?true:undefined;
   if(r.pose){
     // Match SurfaceDamage.fracture and ArenaWrecks' fallback for hull hits.
     const [left,right,tail]=r.surfaces??[0,0,0];
     const section=tail && tail>=Math.max(left,right)?2:
       left && left>=right?-1:right?1:r.slot%2?1:-1;
     if(a.wrecks.length>=6)a.wrecks.shift();
-    a.wrecks.push({at:now,life:r.life,section,falling:r.shotDown||r.bailed?1:0,pose:r.pose.map(packPose)});
+    const falling=r.sunk?2:r.shotDown||r.bailed?1:0;
+    a.wrecks.push({at:now,life:r.life,section,falling,pose:r.pose.map(packPose)});
     a.wreckDue=now;
   }
   r.hp=0;r.deaths++;r.back=now+5000;
@@ -186,7 +190,7 @@ function down(a,r,killer,now){
     }
   }
   r.hits=r.lastHitBy=r.fire=undefined;
-  a.feed=r.bailed?r.name+' bailed out'+(killer?' · Kill for '+killer.name:'')
+  a.feed=r.sunk || r.bailed?r.name+(r.sunk?' sank':' bailed out')+(killer?' · Kill for '+killer.name:'')
     :killer?killer.name+' downed '+r.name:r.name+' crashed';
   a.until=now+4500;
 }
@@ -214,9 +218,10 @@ export function tickArena(room,now=Date.now()){
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,back,hp,shield,next,team}=row;
     const record={kills,assists,deaths,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
+      leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
-    if(a.winner || row.bailed || row.collision)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
-      bailed:row.bailed,shotDown:row.shotDown,collision:row.collision});
+    if(a.winner || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
+      bailed:row.bailed,shotDown:row.shotDown,collision:row.collision,sunk:row.sunk});
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
@@ -264,7 +269,8 @@ export function tickArena(room,now=Date.now()){
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
-    collision:r.collision,bailed:r.bailed,pose:(r.bailed || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
+    leak:r.leak,flood:r.flood,sunk:r.sunk,
+    collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,clock:a.clock,
@@ -346,6 +352,7 @@ function simulate(room,a,activeBots,now){
     if(!r.hp && !(r.back>now)){
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
+      r.leak=r.flood=r.sunk=r.onWater=undefined;
       r.throttle=1;
     }
   }
@@ -382,6 +389,9 @@ function simulate(room,a,activeBots,now){
       if(part<3){
         r.surfaces??=[0,0,0];
         r.surfaces[part]=Math.min(100,r.surfaces[part]+14);
+      }else if(part===3){
+        r.leak=true;
+        r.flood??=0;
       }else if(part>=4){
         r.engines??=[0,0];
         const index=part-4;
@@ -433,6 +443,14 @@ function simulate(room,a,activeBots,now){
     if(!r.hp || !r.fire)continue;
     if(advanceFire(r,dt,now))down(a,r,scorer(a,r.lastHitBy),now);
     if(r.bot && !r.fire)r.throttle=1;
+  }
+  // A lethal fire has already consumed the life. Only survivors can sink.
+  for(const r of a.rows.values()){
+    if(a.winner)break;
+    if(r.hp && r.leak && advanceFlood(r,dt,now)){
+      r.sunk=true;
+      down(a,r,scorer(a,r.lastHitBy),now);
+    }
   }
   if(a.zone){
     // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.

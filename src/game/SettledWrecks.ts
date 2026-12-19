@@ -4,8 +4,11 @@ import type {PacificWorld} from '../world/PacificWorld';
 import {createCatalinaWreck} from '../entities/CatalinaWreck.ts';
 import {locateWreck} from './WreckSite.ts';
 
+const sinkDuration=8;
+const splashInterval=1.2;
+
 type Site=NonNullable<ReturnType<typeof locateWreck>> & {
-  section:number, age:number, nextSmoke:number, mesh?:ReturnType<typeof createCatalinaWreck>
+  section:number, age:number, nextFx:number, flooded:boolean, mesh?:ReturnType<typeof createCatalinaWreck>
 };
 
 // The relay periodically sends the full recent history. Only integrate new
@@ -21,12 +24,16 @@ export class SettledWrecks {
   constructor(scene:Scene){this.scene=scene;}
   sync(records:number[][]){this.pending=records;}
 
-  private remove(id:number,site:Site){
+  private releaseMesh(site:Site){
     if(site.mesh){
       site.mesh.removeFromParent();
       site.mesh.geometry.dispose();
       site.mesh.material.dispose();
+      site.mesh=undefined;
     }
+  }
+  private remove(id:number,site:Site){
+    this.releaseMesh(site);
     this.sites.delete(id);
   }
   dispose(){
@@ -43,10 +50,17 @@ export class SettledWrecks {
       }
       for(const record of records){
         const [id,age,section]=record;
+        if(!Number.isFinite(age) || age<0)continue;
         const known=this.sites.get(id);
         if(known){known.age=Math.max(age,known.age);continue;}
-        const impact=locateWreck(record,(x,z)=>world.getIslandCollisionHeight(x,z));
-        if(impact)this.sites.set(id,{...impact,section,age,nextSmoke:0});
+        const flooded=record[3]===2;
+        const pose=flooded?record.slice():record;
+        if(flooded)pose[3]=0;
+        const impact=locateWreck(pose,(x,z)=>flooded?0:world.getIslandCollisionHeight(x,z));
+        // Arena and GameEngine already emit the initial plunge. Keep later
+        // spray on the same phase for all pilots, including late arrivals.
+        const nextFx=flooded ? (Math.floor(age/splashInterval)+1)*splashInterval : 0;
+        if(impact)this.sites.set(id,{...impact,section,age,flooded,nextFx});
       }
     }
     this.markers.length=0;
@@ -56,6 +70,10 @@ export class SettledWrecks {
       const elapsed=site.age-site.delay;
       if(elapsed<0)continue;
       this.markers.push(site);
+      if(site.flooded && elapsed>=sinkDuration-1e-9){
+        this.releaseMesh(site);
+        continue;
+      }
       const {x,y,z,yaw,water}=site;
       if((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>2500**2){
         if(site.mesh)site.mesh.visible=false;
@@ -74,14 +92,21 @@ export class SettledWrecks {
       }
       const mesh=site.mesh;
       mesh.visible=true;
-      const sink=water?Math.max(0,(site.age-82)/8):0;
+      const sink=site.flooded?elapsed/sinkDuration:water?Math.max(0,(site.age-82)/8):0;
       const surface=water?world.getWaveHeight(x,z,time,sea):y;
       mesh.position.set(x,surface-sink*sink*7,z);
       const phase=time*1.6+id;
       if(water)mesh.rotation.set(.045*Math.cos(phase),yaw,.09*Math.sin(phase),'YXZ');
+      if(site.flooded){
+        if(elapsed>=site.nextFx){
+          site.nextFx=(Math.floor(elapsed/splashInterval)+1)*splashInterval;
+          fx.spawnWaterSplash(this.source.set(x,surface,z),.23+.12*sink);
+        }
+        continue;
+      }
       const duration=water?10:30;
-      if(elapsed<duration && elapsed>=site.nextSmoke){
-        site.nextSmoke=elapsed+.32;
+      if(elapsed<duration && elapsed>=site.nextFx){
+        site.nextFx=elapsed+.32;
         this.source.set(x,surface+1,z);
         fx.spawnSoftSmoke(this.source,water?0x676767:0x282420,2.8,12,2.6,.62*(1-elapsed/duration),this.drift);
       }

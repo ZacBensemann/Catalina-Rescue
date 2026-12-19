@@ -494,6 +494,7 @@ export class HudUI {
     if (snap.sortie === 'dogfight') pill = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') pill = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
+    const leaking=!!snap.arena?.leak && !snap.arena.seconds && !snap.arena.winner;
     if(snap.arena){
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
@@ -503,6 +504,7 @@ export class HudUI {
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
       else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.seconds)pill+='  /  CONTACT ON';
+      if(leaking && !a.collision)pill='HULL LEAK  /  '+pill;
     }
     else if(series)pill='FIRST TO 3  /  '+series.own+'–'+series.other+'  /  ROUND '+series.round+'  /  '+series.kills+' K';
     else if(snap.duel)pill='DUEL  /  '+snap.duel.opponent+'  '+snap.duel.hull+'%';
@@ -553,6 +555,8 @@ export class HudUI {
         : a.engineWarning ? a.engineWarning+(snap.altitudeMeters<80?'  /  WATER REPAIR':
           a.engineWarning==='BOTH ENGINES OUT'?'  /  GLIDE TO WATER':
           a.engineWarning.endsWith('OUT')?'  /  '+(a.engineWarning.startsWith('LEFT')?'RIGHT':'LEFT')+' RUDDER':'')
+        : leaking && a.flood>0 ? 'FLOODING '+Math.ceil(a.flood)+'%  /  DRAINING'
+        : leaking && snap.altitudeMeters<80 ? 'HULL LEAK  /  IDLE 8 S AFTER SPLASHDOWN'
         : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
         : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
@@ -682,7 +686,17 @@ export class HudUI {
       snap.engineHeat > 0.8 ? 'red' : snap.engineHeat > 0.55 ? 'amber' : 'green'
     );
 
-    q('#hud-water-badge').classList.toggle('hidden', !(snap.isOnWater || snap.isPlaning));
+    // The guide can be occupied by a stall, traffic or engine warning. Keep
+    // the water level visible in the existing status slot until repaired.
+    const waterBadge=q('#hud-water-badge');
+    const flood=snap.arena?.flood??0;
+    const waterLabel=leaking ? (flood>0?'FLOOD '+Math.ceil(flood)+'%':'HULL LEAK')
+      : snap.isPlaning?'WATER PLANING':'ON WATER';
+    if(waterBadge.textContent!==waterLabel)waterBadge.textContent=waterLabel;
+    waterBadge.classList.toggle('hidden', !(leaking || snap.isOnWater || snap.isPlaning));
+    waterBadge.classList.toggle('pill-water', !leaking);
+    waterBadge.classList.toggle('pill-inv', leaking && flood<75);
+    waterBadge.classList.toggle('pill-stall', leaking && flood>=75);
     q('#hud-stall-badge').classList.toggle('hidden', !snap.isStalling);
     q('#hud-inv-badge').classList.toggle('hidden', !snap.isInverted);
 

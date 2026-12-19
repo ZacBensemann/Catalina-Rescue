@@ -87,6 +87,8 @@ export class FlightDynamics {
   /** Catalina radial damage in percent. A stopped engine produces no thrust. */
   public leftEngineDamage = 0;
   public rightEngineDamage = 0;
+  /** Catalina bilge load in percent. The arena supplies retained water and pump progress. */
+  public hullFlood = 0;
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
   public engineHeat = 0;
@@ -176,6 +178,7 @@ export class FlightDynamics {
 
     this.throttle = pos.y > 6 ? 0.50 : 0.25;
     this.leftEngineDamage = this.rightEngineDamage = 0;
+    this.hullFlood = 0;
     this.flaps = 0;
     this.trimPitch = 0;
     this.engineHeat = 0;
@@ -374,7 +377,11 @@ export class FlightDynamics {
     let splashDamage = 0;
 
     const gravity = 9.81;
-    const mass = stats.massKg;
+    const twin = !this.landModel || this.landModel === 'catalina';
+    const flood = twin ? clamp(this.hullFlood, 0, 100) * .01 : 0;
+    // Retained bilge water stays aboard on takeoff until pumped out.
+    const loadRatio = 1 + .12 * flood;
+    const mass = stats.massKg * loadRatio;
     const wingArea = stats.wingArea;
     const massScale = this.landModel ? 1 : 11800 / mass;
     const pavement = this.landModel !== null && this.groundHeight !== null;
@@ -494,7 +501,6 @@ export class FlightDynamics {
     // Slight overheat power derate if pilot pushes engine heat to 100%
     const heatFactor = this.engineHeat > 0.92 ? 1.0 - (this.engineHeat - 0.92) * 2.5 : 1.0;
     const thrustMag = stats.maxThrust * this.throttle * densityRatio * propEfficiency * heatFactor;
-    const twin = !this.landModel || this.landModel === 'catalina';
     const leftLoss = twin ? clamp(this.leftEngineDamage, 0, 100) * 0.01 : 0;
     const rightLoss = twin ? clamp(this.rightEngineDamage, 0, 100) * 0.01 : 0;
     const available = 1 - (leftLoss + rightLoss) * 0.5;
@@ -618,7 +624,7 @@ export class FlightDynamics {
     // model's 3.9 m offset and an estimated 5 m yaw radius of gyration.
     if (leftLoss !== rightLoss) {
       const differential = 0.5 * thrustMag * (leftLoss - rightLoss);
-      this.angAccelBody.y += 3.9 * differential / (stats.massKg * 25);
+      this.angAccelBody.y += 3.9 * differential / (mass * 25);
     }
 
     // 8. Pre-Stall Buffet, Asymmetric Wing-Drop & IL-2 Spin Recovery
@@ -631,7 +637,8 @@ export class FlightDynamics {
       const aoaMargin = clamp(1 - smoothstep(0.55, 1.0, liftEval.stallRatio), 0, 1);
       const minFlySpeed = this.landModel
         ? Math.sqrt(2 * mass * gravity / (rho * wingArea * (1.7 + this.flaps * 0.7)))
-        : 24.5 - this.flaps * 3.8;
+        // The Pacific Catalina's tuned dry speed also rises with the square root of weight.
+        : (24.5 - this.flaps * 3.8) * Math.sqrt(loadRatio);
       const spdMargin = clamp((airspeed - minFlySpeed) / 14, 0, 1);
       stallMargin = Math.min(aoaMargin, spdMargin);
     }
@@ -689,12 +696,13 @@ export class FlightDynamics {
       // Wave buoyancy spring-damper + stepped hull hydrodynamic planing lift
       const buoyancyAccelY = submersion * 26.0 - this.velocity.y * 5.2;
       const planingLiftY = planingFactor * clamp(submersion * 12.0 + 2.4, 0, 9.5);
-      this.forceWorld.y += mass * (buoyancyAccelY + planingLiftY);
+      // More draft and less effective displacement as compartments flood.
+      this.forceWorld.y += stats.massKg * (1 - .2 * flood) * (buoyancyAccelY + planingLiftY);
 
       // Hydrodynamic hull drag: noticeable hump resistance (~10-16 m/s), drops cleanly when planing >22 m/s!
       const humpDrag = Math.exp(-Math.pow((horizSpeed - 13) / 7.5, 2)) * 0.85;
       const baseWaterDragCoeff = lerp(0.055, 0.016, planingFactor);
-      const waterDragAccel = horizSpeed * baseWaterDragCoeff + humpDrag * (1 - planingFactor * 0.72);
+      const waterDragAccel = (horizSpeed * baseWaterDragCoeff + humpDrag * (1 - planingFactor * 0.72)) * (1 + .3 * flood);
       if (horizSpeed > 0.2) {
         this.forceWorld.x -= (this.velocity.x / horizSpeed) * mass * waterDragAccel;
         this.forceWorld.z -= (this.velocity.z / horizSpeed) * mass * waterDragAccel;

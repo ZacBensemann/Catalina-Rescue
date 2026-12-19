@@ -18,5 +18,6 @@
 !server/fire.mjs
 !server/contacts.mjs
 !server/round-clock.mjs
+!server/flood.mjs
 !server/bots.mjs
 !server/voice.mjs

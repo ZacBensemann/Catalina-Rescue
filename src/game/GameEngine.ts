@@ -173,6 +173,12 @@ export class GameEngine {
         this.touch?.reset();
         this.sound.stopContinuous();
         this.entities.spawnExplosion(this.breakup.focus.plane.root.position,0xff7622,10,6);
+      }else if(this.arena.finalSinking(state,this.camera,this.world,this.entities)){
+        this.sinkingTime=3.2;
+        this.aircraft.root.visible=false;
+        this.touch?.reset();
+        this.sound.stopContinuous();
+        if(!this.paused)this.sound.playSinking();
       }
     }
     if(state.wrecks)this.arena.sites.sync(state.wrecks);
@@ -191,8 +197,10 @@ export class GameEngine {
   private leadHold = new FormationHold();
   private breakup?:Breakup;
   private crashReplay?:CrashReplay;
+  private sinkingTime=0;
 
   private clearCrash(){
+    this.sinkingTime=0;
     this.crashReplay?.dispose();
     this.crashReplay=undefined;
     this.fate.textContent='';
@@ -718,6 +726,7 @@ export class GameEngine {
   }
 
   public setPaused(p: boolean): void {
+    if(p)this.sound.stopSinking();
     if(p && this.arena){
       this.arena.pointerBail=false;
       this.arena.holdBail(0,false,'');
@@ -836,7 +845,7 @@ export class GameEngine {
     }
     this.crewCamera.bombTarget=this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
-      this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || (this.arena && !this.aircraft.hull))?this.camera:undefined);
+      this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined);
     this.postFX.render();
   };
 
@@ -900,6 +909,19 @@ export class GameEngine {
     if(this.arena){
       this.score=this.arena.score;
       if(this.arena.state.winner){
+        if(this.sinkingTime>0){
+          // Play the eight-second descent before the shared result screen.
+          const elapsed=Math.min(dt,this.sinkingTime);
+          this.sinkingTime-=elapsed;
+          this.simTime+=elapsed;
+          const weather=this.weatherSystem.update(elapsed,this.simTime);
+          this.world.update(this.simTime,elapsed,false,this.camera.position,0,false,weather);
+          this.arena.sites.update(elapsed*2.5,this.world,this.entities,this.simTime,weather.seaState,this.camera.position);
+          this.entities.updateEffects(elapsed);
+          this.fate.textContent='FINAL KILL  /  HULL SUNK';
+          if(this.sinkingTime>0)return;
+          this.fate.textContent='';
+        }
         // Hold the last scene while the roster and host role can still change.
         this.sound.stopContinuous();
         this.emitHud(this.weatherSystem.getState());
@@ -916,6 +938,7 @@ export class GameEngine {
       this.arena.holdBail(dt,this.input.bailHeld(),this.input.bailKeyLabel());
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
+        this.sound.stopSinking();
         this.clearCrash();
         this.cameraRig.reset();
         this.contacts.begin(this.flight.position,this.flight.quaternion);
@@ -932,7 +955,10 @@ export class GameEngine {
       this.aircraft.hull=hull;
       if(hull<=0){
         if(this.aircraft.root.visible){
-          if(!state.bailed){
+          if(state.sunk){
+            this.entities.spawnWaterSplash(this.flight.position,1.2);
+            this.sound.playSinking();
+          }else if(!state.bailed){
             this.entities.spawnExplosion(this.flight.position,0xff7622,18,10);
             this.sound.playExplosion(true);
           }
