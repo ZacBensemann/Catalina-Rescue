@@ -148,7 +148,8 @@ with sync_playwright() as p:
     host.evaluate('''()=>{
         const guide=document.querySelector('#run-guide');
         window.damageWarnings=new Set();
-        new MutationObserver(()=>window.damageWarnings.add(guide.textContent)).observe(guide,{childList:true});
+        new MutationObserver(()=>window.damageWarnings.add(guide.textContent))
+          .observe(guide,{childList:true,characterData:true,subtree:true});
     }''')
     wing.bring_to_front()
     # Simulate one wing hit and an idle water landing on the isolated relay.

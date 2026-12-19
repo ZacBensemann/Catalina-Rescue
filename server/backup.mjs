@@ -1,3 +1,5 @@
+import {isArenaModelId, isArenaWeaponId} from './weapons.mjs';
+
 // Mirror the portable v1 format in ProfileBackup.ts without loading browser code.
 // Reconstruct every level so local IDs and multiplayer references stay private.
 const paintXP = new Map([['stock', 0], ['rescue', 0], ['lagoon', 30], ['night', 120]]);
@@ -63,7 +65,7 @@ function bestTimes(input) {
 }
 
 export function validateBackup(backup) {
-  const {format, version, name, livery, log, bests} = object(backup);
+  const {format, version, name, livery, log, bests, kit} = object(backup);
   check(format === 'mayday.pilot' && version === 1 && paintXP.has(livery));
   const {flights:recent, archived:history} = object(log);
   check(Array.isArray(recent) && recent.length <= 100);
@@ -85,5 +87,10 @@ export function validateBackup(backup) {
   check(base + Math.min(bonus, Math.floor(base / 2)) >= paintXP.get(livery));
   const clean = {format, version, name:text(name, true), livery, log:{flights, archived}};
   if (bests !== undefined) clean.bests = bestTimes(bests);
+  if (kit !== undefined) {
+    const {model, weapon} = object(kit);
+    check((model === 'mitchell' || isArenaModelId(model)) && isArenaWeaponId(weapon));
+    if (model !== 'catalina' || weapon !== 'fifty_cal') clean.kit = {model, weapon};
+  }
   return clean;
 }

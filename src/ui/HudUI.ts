@@ -15,6 +15,14 @@ import './stall-cue.css';
 import {viewport} from './Viewport';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
+// These readouts are plain text. Retain each text node across flight frames.
+function setReadout(el:HTMLElement,value:string){
+  const node=el.firstChild;
+  if(node?.nodeType===Node.TEXT_NODE){
+    if(node.nodeValue!==value)node.nodeValue=value;
+  }else if(value)el.textContent=value;
+}
+
 function clockText(seconds:number):string {
   const left=Math.max(0,Math.ceil(seconds));
   return String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
@@ -99,6 +107,8 @@ function controlGuide(snap: HudSnapshot) {
 
 export class HudUI {
   private container: HTMLElement;
+  private readonly readouts=new Map<string,HTMLElement>();
+  private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
   private compassCanvas!: HTMLCanvasElement;
   private compassCtx!: CanvasRenderingContext2D;
   private compassBadgesEl!: HTMLElement;
@@ -111,12 +121,15 @@ export class HudUI {
   private leadPip!: HTMLElement;
   private leadLine!: SVGLineElement;
   private leadId?:string;
+  private leadMarker?:HTMLElement;
   private reticleEl!: HTMLElement;
   private radarSweepRad = 0;
   private arenaPanel!: HTMLElement;
   private arenaRows!: HTMLTableSectionElement;
   private arenaResults!: HTMLElement;
+  private setCrowdedSolo!:(crowded:boolean)=>void;
   private lastArena?: HudSnapshot['arena'];
+  private arenaSignal?: NonNullable<HudSnapshot['arena']>['signal'];
   private lastCareer?: CareerChange;
   private lastHost = false;
 
@@ -199,6 +212,7 @@ export class HudUI {
       <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
       <section id="arena-panel" hidden>
         <div id="arena-beta-clock" role="timer" hidden></div>
+        <div id="arena-signal" role="status" aria-atomic="true"></div>
         <div id="arena-team-score" hidden aria-label="Team kills">
           <span data-team="red"></span> · <span data-team="blue"></span>
           <span id="arena-goal" hidden></span>
@@ -382,6 +396,8 @@ export class HudUI {
       </div>
     `;
 
+    // Only index the persistent shell, never pooled targets or changing rows.
+    for(const el of this.container.querySelectorAll<HTMLElement>('[id]'))this.readouts.set('#'+el.id,el);
     this.arenaPanel = this.container.querySelector('#arena-panel')!;
     this.arenaResults = this.container.querySelector('#arena-results')!;
     const toggle = this.arenaPanel.querySelector('button')!;
@@ -396,8 +412,18 @@ export class HudUI {
       toggle.setAttribute('aria-expanded', String(open));
     };
     const roomy = matchMedia('(min-width:900px) and (min-height:600px)');
-    expand(roomy.matches);
-    roomy.addEventListener('change', () => expand(roomy.matches));
+    const short = matchMedia('(max-height:768px)');
+    let crowdedSolo = false;
+    const applyDefault = () => expand(roomy.matches && !(crowdedSolo && short.matches));
+    // Changing scores must not undo a pilot's manual expansion.
+    this.setCrowdedSolo = crowded => {
+      if (crowdedSolo === crowded) return;
+      crowdedSolo = crowded;
+      applyDefault();
+    };
+    applyDefault();
+    roomy.addEventListener('change', applyDefault);
+    short.addEventListener('change', () => { if (crowdedSolo) applyDefault(); });
     toggle.addEventListener('click', () => expand(scores.hidden));
 
     this.compassCanvas = this.container.querySelector('#hud-compass-canvas')!;
@@ -469,12 +495,22 @@ export class HudUI {
   }
 
   private updateArena(arena: HudSnapshot['arena']) {
+    // Keep the live region mounted and announce only changes, independent of score updates.
+    const signal = arena && !arena.local && !arena.winner && !betaClosed(arena) ? arena.signal : undefined;
+    if (this.arenaSignal !== signal) {
+      this.arenaSignal = signal;
+      const notice = this.readouts.get('#arena-signal')!;
+      if (signal) notice.dataset.signal = signal;
+      else delete notice.dataset.signal;
+      notice.textContent = signal === 'lost' ? 'Waiting for aircraft' : signal === 'delayed' ? 'Updates delayed' : '';
+    }
     if (!arena) {
       if (this.lastArena) {
         if (this.lastArena.winner) this.showArenaResults();
         this.arenaPanel.hidden = true;
         this.arenaRows.replaceChildren();
         this.lastArena = undefined;
+        this.setCrowdedSolo(false);
       }
       return;
     }
@@ -542,6 +578,7 @@ export class HudUI {
     }
     this.lastArena = arena;
     this.lastHost = net.isHost;
+    this.setCrowdedSolo(!!arena.local && ranks.length > 6);
     this.arenaPanel.hidden = false;
     if (winner || previous?.winner) this.showArenaResults(winner);
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
@@ -626,16 +663,16 @@ export class HudUI {
     fill.style.width=hp+'%';
     if(label.data!==text)label.data=text;
     if(root.parentNode!==this.markersLayer)this.markersLayer.append(root);
+    return root;
   }
 
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
-    const q = (id: string) => this.container.querySelector(id) as HTMLElement;
+    const q = (id: string) => this.readouts.get(id)!;
     const isFpv = snap.cameraMode === 'fpv';
     this.container.classList.toggle('fpv-mode', isFpv);
 
     // Top-Left Brand Meta
-    q('#hud-fps').textContent = `${Math.round(snap.fps)} FPS`;
-    q('#hud-fps').textContent += snap.approachAssist ? '  /  ASSIST [B]' : '  /  MANUAL [B]';
+    setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+' [B]');
     const missionPill = q('#hud-mission-pill');
     const operation=snap.breakwater;
     let pill = snap.extractionReady
@@ -678,9 +715,10 @@ export class HudUI {
       }
       if(guide.textContent!==cue)guide.textContent=cue;
     }else if (snap.sortie && !snap.arena) {
-      q('#run-guide').textContent = snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
+      const cue = snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
+      if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),cue);
     }
     this.container.classList.toggle('arena-respawning',!!snap.arena?.seconds);
     const bail=q('#arena-bail');
@@ -727,7 +765,7 @@ export class HudUI {
     marker.hidden=!b || !b.boats || !b.inFront || b.x<0 || b.x>1 || b.y<0 || b.y>1;
     if(b){
       bomb.disabled=b.reload>0;
-      bomb.textContent=b.reload?'BOMB '+b.reload+'s':'BOMB';
+      setReadout(bomb,b.reload?'BOMB '+b.reload+'s':'BOMB');
       if(b.boats)pill+=' / '+b.boats+' NAVAL';
       if(!marker.hidden){
         marker.style.left=b.x*100+'%';
@@ -747,7 +785,7 @@ export class HudUI {
     }
     if (snap.airfield) {
       pill = snap.airfield.model + ' / ' + snap.airfield.clock;
-      q('#run-guide').textContent = snap.airfield.hint;
+      setReadout(q('#run-guide'),snap.airfield.hint);
     }
     if (snap.sortie === 'circuit') {
       const gate = snap.gate;
@@ -757,7 +795,7 @@ export class HudUI {
         const turn = Math.abs(angle)<6 ? 'AHEAD' : (angle<0?'LEFT ':'RIGHT ') + Math.round(Math.abs(angle)) + ' deg';
         const height = Math.abs(gate.height)<12 ? '' : (gate.height>0?'  /  CLIMB':'  /  DESCEND');
         const cue = gate.missed ? 'MISSED - CIRCLE BACK' : turn + height;
-        q('#run-guide').textContent = 'GATE ' + gate.number + '/' + gate.total + '  /  ' + cue + '  /  ' + Math.round(gate.distance) + 'm';
+        setReadout(q('#run-guide'),'GATE ' + gate.number + '/' + gate.total + '  /  ' + cue + '  /  ' + Math.round(gate.distance) + 'm');
       }
     }
     if (snap.rescueRun) {
@@ -774,7 +812,7 @@ export class HudUI {
           : snap.speedKnots > 75 ? 'REDUCE TO 75 KT'
           : target.progress > 0 ? 'HOISTING  ' + Math.round(target.progress * 100) + '%'
           : 'HOLD BELOW 48 M  /  75 KT';
-        q('#run-guide').textContent = cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm';
+        setReadout(q('#run-guide'),cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm');
       }
     }
     if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
@@ -793,35 +831,35 @@ export class HudUI {
     // Top-Right Utility Buttons
     this.cameraButton.update(snap.cameraMode);
     this.gunHit.update(snap.armed && !snap.inspection ? snap.gunHits : undefined);
-    q('#btn-hud-mute').textContent = snap.muted ? 'MUTED (M)' : 'AUDIO (M)';
+    setReadout(q('#btn-hud-mute'),snap.muted ? 'MUTED (M)' : 'AUDIO (M)');
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
     this.drawCompassTape(snap.headingDeg);
     this.updateCompassBadges(snap, isFpv);
 
     // Bottom-Left Flight Telemetry Card
-    q('#hud-speed').textContent = `${Math.round(snap.speedKnots)}`;
-    q('#hud-alt').textContent = `${Math.max(0, Math.round(snap.altitudeMeters))}m`;
-    q('#hud-thr').textContent = `${Math.round(snap.throttlePct)}%`;
+    setReadout(q('#hud-speed'),String(Math.round(snap.speedKnots)));
+    setReadout(q('#hud-alt'),Math.max(0, Math.round(snap.altitudeMeters))+'m');
+    setReadout(q('#hud-thr'),Math.round(snap.throttlePct)+'%');
 
     const flaps = snap.flaps ?? 0;
-    q('#hud-flaps').textContent = flaps >= 0.75 ? 'LDG' : flaps >= 0.25 ? 'T/O' : 'UP';
+    setReadout(q('#hud-flaps'),flaps >= 0.75 ? 'LDG' : flaps >= 0.25 ? 'T/O' : 'UP');
     const trimVal = snap.trimPitch;
     const trimPct = Math.round(trimVal * 100);
-    q('#hud-trim').textContent = `${trimPct > 0 ? '+' : ''}${trimPct}%`;
+    setReadout(q('#hud-trim'),(trimPct>0?'+':'')+trimPct+'%');
     const aoa = snap.aoaDeg ?? 0;
     const aoaEl = q('#hud-aoa');
-    aoaEl.textContent = `${aoa.toFixed(0)}°`;
+    setReadout(aoaEl,aoa.toFixed(0)+'°');
     aoaEl.classList.toggle('warn', Math.abs(aoa) > 13 || snap.isStalling);
 
     const gForce = snap.gForce ?? 1;
     const gEl = q('#hud-g');
-    gEl.textContent = gForce.toFixed(1);
+    setReadout(gEl,gForce.toFixed(1));
     gEl.classList.toggle('warn', Math.abs(gForce) > 2.8);
 
     const windKt = Math.round(snap.weather?.windSpeedKnots ?? 0);
     const windFrom = String(Math.round(snap.weather?.windFromDeg ?? 0)).padStart(3, '0');
-    q('#hud-wind').textContent = `${windKt}KT ${windFrom}°`;
+    setReadout(q('#hud-wind'),`${windKt}KT ${windFrom}°`);
 
     // Segmented Hull & Engine Bars
     this.updateSegmentedBar(
@@ -869,20 +907,19 @@ export class HudUI {
     const gunnerLbl = snap.seats.gunner.label;
     const opsLbl = snap.seats.ops.label;
 
-    q('#crew-pilot-val').textContent = pilotLbl;
-    q('#crew-gunner-val').textContent = gunnerLbl;
-    q('#crew-ops-val').textContent = opsLbl;
-    q('#hud-ops-status').textContent = `[${snap.opsStatusText}]`;
-
-    q('#fpv-pilot-val').textContent = pilotLbl;
-    q('#fpv-gunner-val').textContent = gunnerLbl;
-    q('#fpv-ops-val').textContent = opsLbl;
+    setReadout(q('#crew-pilot-val'),pilotLbl);
+    setReadout(q('#crew-gunner-val'),gunnerLbl);
+    setReadout(q('#crew-ops-val'),opsLbl);
+    setReadout(q('#hud-ops-status'),`[${snap.opsStatusText}]`);
+    setReadout(q('#fpv-pilot-val'),pilotLbl);
+    setReadout(q('#fpv-gunner-val'),gunnerLbl);
+    setReadout(q('#fpv-ops-val'),opsLbl);
 
     // Ops Progress Banner
     const opsBanner = q('#hud-ops-banner');
     if (snap.opsActionProgress > 0.01) {
       opsBanner.classList.remove('hidden');
-      q('#hud-ops-label').textContent = `${snap.opsActionLabel} ${Math.round(snap.opsActionProgress * 100)}%`;
+      setReadout(q('#hud-ops-label'),`${snap.opsActionLabel} ${Math.round(snap.opsActionProgress * 100)}%`);
       q('#hud-ops-fill').style.width = `${Math.min(100, snap.opsActionProgress * 100)}%`;
     } else {
       opsBanner.classList.add('hidden');
@@ -901,14 +938,16 @@ export class HudUI {
     // portrait viewport doesn't favor targets above and below the gun.
     let visibleMarkers=0;
     let bestLead: HudSnapshot['enemies'][number] | undefined;
+    let bestMarker:HTMLElement|undefined;
     let bestCost=Infinity;
     let aimError=Infinity;
     const {width,height}=viewport;
 
     for (const en of snap.enemies) {
       if (!en.inFront) continue;
+      let marker:HTMLElement|undefined;
       if (en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
-        this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
+        marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
       }
       if (
         sight && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
@@ -923,6 +962,7 @@ export class HudUI {
         const cost=dist*(en.id===this.leadId ? .82 : 1);
         if (cost < bestCost) {
           bestLead=en;
+          bestMarker=marker;
           bestCost=cost;
           aimError=dist;
         }
@@ -938,6 +978,12 @@ export class HudUI {
 
     // Link the target to its predicted position, leaving the bullet path clear.
     this.leadId=bestLead?.id;
+    // Marker slots can move even when the selected aircraft ID stays the same.
+    if(this.leadMarker!==bestMarker){
+      this.leadMarker?.classList.remove('lead-target');
+      bestMarker?.classList.add('lead-target');
+      this.leadMarker=bestMarker;
+    }
     const aligned=aimError<=(height<=480 ? 7 : 10);
     this.reticleEl.classList.toggle('on-lead',aligned);
     this.leadPip.hidden=!bestLead || aligned;
@@ -1011,13 +1057,17 @@ export class HudUI {
   private updateSegmentedBar(container: HTMLElement, ratio: number, colorClass: 'green' | 'amber' | 'red'): void {
     const segs = container.children;
     const lit = Math.round(ratio * segs.length);
+    const previous=this.bars.get(container);
+    if(previous?.lit===lit && previous.color===colorClass)return;
+    this.bars.set(container,{lit,color:colorClass});
     for (let i = 0; i < segs.length; i++) {
       const el = segs[i] as HTMLElement;
       if (i < lit) {
         // Match gameplay concept art: upper segments shift warm amber when high
         const segCol = colorClass === 'green' && i >= 7 ? 'amber' : colorClass;
-        el.className = `seg lit ${segCol}`;
-      } else {
+        const expected='seg lit '+segCol;
+        if(el.className!==expected)el.className=expected;
+      } else if(el.className!=='seg') {
         el.className = 'seg';
       }
     }
@@ -1084,17 +1134,25 @@ export class HudUI {
   }
 
   private updateCompassBadges(snap: HudSnapshot, isFpv: boolean): void {
-    const active = snap.objectives.filter((o) => !o.completed && (o.type !== 'extract' || snap.extractionReady));
+    let primary:ObjectiveMarker|undefined, nearRescue:ObjectiveMarker|undefined;
+    let nearMine:ObjectiveMarker|undefined, tender:ObjectiveMarker|undefined;
+    for(const obj of snap.objectives){
+      if(obj.completed || (obj.type==='extract' && !snap.extractionReady))continue;
+      if(!primary || obj.distance<primary.distance)primary=obj;
+      if(isFpv)continue;
+      if(obj.type==='rescue' && (!nearRescue || obj.distance<nearRescue.distance))nearRescue=obj;
+      if(obj.type==='mine' && (!nearMine || obj.distance<nearMine.distance))nearMine=obj;
+      if(obj.type==='extract' && (!tender || obj.distance<tender.distance))tender=obj;
+    }
+
+    // Clear stale objectives once on a camera or sortie change. A dogfight
+    // then needs no badge arrays, markup or DOM writes on subsequent frames.
+    if((isFpv || !primary) && this.compassBadgesEl.firstChild)this.compassBadgesEl.replaceChildren();
+    if((!isFpv || !primary) && this.fpvTargetEl.firstChild)this.fpvTargetEl.replaceChildren();
+    if(!primary)return;
 
     // In FPV mode, show the single crisp centered nearest rescue/objective callout matching 1_mayday_pacific_fpv.jpg
     if (isFpv) {
-      this.compassBadgesEl.innerHTML = '';
-      const sorted = [...active].sort((a, b) => a.distance - b.distance);
-      const primary = sorted[0];
-      if (!primary) {
-        this.fpvTargetEl.innerHTML = '';
-        return;
-      }
       const title = primary.type === 'rescue' ? 'RESCUE' : primary.type === 'mine' ? 'SEA MINE' : 'TENDER';
       this.fpvTargetEl.innerHTML = `
         <div class="fpv-target-icon ${primary.type}"></div>
@@ -1104,16 +1162,7 @@ export class HudUI {
       return;
     }
 
-    this.fpvTargetEl.innerHTML = '';
-
-    // Pick nearest rescue, nearest mine, and tender (if extractionReady) so the compass stays super clean like gameplay art!
-    const pickNearest = (type: ObjectiveMarker['type']): ObjectiveMarker | undefined =>
-      active.filter((o) => o.type === type).sort((a, b) => a.distance - b.distance)[0];
-
     const shown: ObjectiveMarker[] = [];
-    const nearRescue = pickNearest('rescue');
-    const nearMine = pickNearest('mine');
-    const tender = snap.extractionReady ? pickNearest('extract') : undefined;
     if (nearRescue) shown.push(nearRescue);
     if (nearMine) shown.push(nearMine);
     if (tender) shown.push(tender);

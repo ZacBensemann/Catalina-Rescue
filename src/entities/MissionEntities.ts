@@ -1152,12 +1152,16 @@ export class MissionEntities {
     if(shared) for(const enemy of this.enemies){
       const snap=shared.enemies.find(e=>e.id===enemy.id);
       if(!snap){enemy.hp=0;continue;}
-      enemy.velocity.copy(snap.pos).sub(enemy.position).multiplyScalar(1/Math.max(.001,dt)).clampLength(0,160);
+      // Held frames and catch-up after delayed packets must not change gun lead.
+      if(snap.vel)enemy.velocity.copy(snap.vel).clampLength(0,160);
+      else enemy.velocity.copy(snap.pos).sub(enemy.position).multiplyScalar(1/Math.max(.001,dt)).clampLength(0,160);
       enemy.position.copy(snap.pos);
       enemy.yaw=snap.yaw;
+      enemy.pitch=snap.pitch??0;
+      enemy.bank=snap.bank??0;
       enemy.hp=Math.max(.001,enemy.maxHp*snap.hpRatio);
       enemy.mesh.position.copy(enemy.position);
-      enemy.mesh.rotation.set(0,enemy.yaw,0,'YXZ');
+      enemy.mesh.rotation.set(enemy.pitch,enemy.yaw,enemy.bank,'YXZ');
     }
     for (let i=this.enemies.length-1;i>=0;i--) {
       const lost=this.enemies[i];

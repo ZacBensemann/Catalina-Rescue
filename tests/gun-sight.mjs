@@ -1,10 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from 'three';
-import {interceptCue,interceptSeconds,sightDirection} from '../src/game/GunSight.ts';
+import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from '../src/game/GunSight.ts';
 
 const origin=new Vector3(13,5,-90);
 const target=origin.clone().add(new Vector3(300,0,0));
+
+test('Arena sight includes bounded round-trip transit before the referee starts a bullet',()=>{
+  const before=target.clone(),v=new Vector3(0,0,100),out=new Vector3();
+  for(const ms of [0,50,100,150,300,-1,NaN]){
+    const point=arenaIntercept(origin,target,v,ms,out);
+    const flight=origin.distanceTo(point)/250;
+    const lag=ms>0?Math.min(ms,150)/1000:0;
+    assert.ok(point.distanceTo(before.clone().addScaledVector(v,lag+flight))<1e-6);
+    assert.deepEqual(target,before);
+    assert.equal(v.z,100);
+  }
+  const closingLimit=new Vector3(166,0,0);
+  assert.ok(arenaIntercept(origin,target,closingLimit,0,out));
+  assert.equal(arenaIntercept(origin,target,closingLimit,150,out),undefined);
+});
 
 test('Lead time accounts for approaching, receding and crossing targets',()=>{
   for(const v of [0,-50,50]){

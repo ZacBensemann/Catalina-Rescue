@@ -1,4 +1,4 @@
-import {isArenaWeaponId, type ArenaWeaponId} from '../../server/weapons.mjs';
+import {isArenaModelId, isArenaWeaponId, type ArenaWeaponId} from '../../server/weapons.mjs';
 import {isFighter, type Fighter} from '../types.ts';
 import {activeProfile, profileKey, profilesSessionOnly} from './Profiles.ts';
 
@@ -18,6 +18,28 @@ function normalize(model:unknown,weapon:unknown):PilotKit {
 
 export function pilotKitSessionOnly(pilotId=activeProfile().id):boolean {
   return profilesSessionOnly() || sessionOnly.has(pilotId);
+}
+
+// Keep a failed import available in this tab without leaving an orphaned
+// preference on disk. Only the new pilot's staged key can be discarded.
+export function discardStagedKit(pilotId:string):void {
+  if(!pilotId || pilotId==='default')return;
+  sessionOnly.add(pilotId);
+  try { localStorage.removeItem(profileKey(key,pilotId)); }
+  catch { /* Storage may have become unavailable during import. */ }
+}
+
+// Backups require both IDs. Copy only the selection, never derived stats.
+export function validatePilotKit(data:unknown):PilotKit | undefined {
+  if(data===undefined)return;
+  if(data && typeof data==='object' && !Array.isArray(data) && 'model' in data && 'weapon' in data){
+    const {model,weapon}=data;
+    if((model==='mitchell' || isArenaModelId(model)) && isArenaWeaponId(weapon)){
+      if(model==='catalina' && weapon==='fifty_cal')return;
+      return {model,weapon};
+    }
+  }
+  throw new Error('Unknown aircraft or weapon in pilot backup.');
 }
 
 export function readPilotKit(pilotId=activeProfile().id):PilotKit {

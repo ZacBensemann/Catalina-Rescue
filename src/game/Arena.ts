@@ -2,7 +2,7 @@ import {Scene,Vector3,Quaternion,Group,Mesh,BufferAttribute,MeshStandardMaterial
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FormationPlane} from '../entities/FormationPlane';
 import {LandPlane} from '../entities/LandPlane';
-import {RemoteMotion} from './RemoteMotion';
+import {RemoteMotion,remoteStreamExpired} from './RemoteMotion';
 import type {ArenaModelId,ArenaWeaponId} from '../../server/weapons.mjs';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
@@ -165,7 +165,18 @@ export class Arena {
   }
   private ring?:ControlRing;
   private get playerId(){return this.local?.playerId ?? net.playerId;}
-  constructor(private scene:Scene,public state:ArenaState,private readonly local?:LocalArena){
+  get aimRttMs(){return this.local ? 0 : net.aimRttMs;}
+  private snapshot:ArenaState;
+  private receivedAt=performance.now();
+  private lastFrame=this.receivedAt;
+  private contactsExpired=false;
+  get state(){return this.snapshot;}
+  set state(state:ArenaState){
+    this.snapshot=state;
+    this.receivedAt=performance.now();
+  }
+  constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena){
+    this.snapshot=state;
     this.wrecks=new ArenaWrecks(scene);
     this.sites=new SettledWrecks(scene);
     if(state.wrecks)this.sites.sync(state.wrecks);
@@ -300,13 +311,17 @@ export class Arena {
       id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===this.playerId,
       name:bot ? name || 'AI '+(slot+1) : this.local ? name || 'You' : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
     })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    const traffic=this.state.collisions && own && !this.state.winner?collisionWarning(own,this.state.rows):'';
+    const traffic=this.state.collisions && own && !this.state.winner && !this.contactsExpired?collisionWarning(own,this.state.rows):'';
     const {id,betaSeconds,betaEnded,winner,winnerId}=this.state;
+    // This measures the stream of arena snapshots, independent of ping
+    // replies and other crew messages that may still be arriving.
+    const signal:'lost'|'delayed'|undefined=this.local || winner ? undefined :
+      this.contactsExpired ? 'lost' : this.lastFrame-this.receivedAt>=400 ? 'delayed' : undefined;
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
       model:own?.model,weapon:own?.weapon,nextModel:own?.nextModel,nextWeapon:own?.nextWeapon,boost:!!this.local?.boost,
-      betaSeconds,betaEnded,winner,winnerId,winnerName,
+      signal,betaSeconds,betaEnded,winner,winnerId,winnerName,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){
@@ -329,6 +344,12 @@ export class Arena {
     if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
   }
   update(dt:number,f:FlightDynamics,entities:MissionEntities,onSpawn?:(position:Vector3,heading:number,row:Row)=>boolean){
+    // Physics caps frame time. Use real elapsed time for network silence
+    // while keeping local bot matches on their own simulation clock.
+    const now=performance.now();
+    const elapsed=this.local?dt:(now-this.lastFrame)/1000;
+    this.lastFrame=now;
+    this.contactsExpired=!this.local && !this.state.winner && remoteStreamExpired(this.receivedAt,now);
     this.ring?.update(this.state.zone);
     const own=this.own;
     this.contacts.length=0;
@@ -344,7 +365,7 @@ export class Arena {
     for(const row of this.state.rows){
       if(row.id===this.playerId)continue;
       let model=this.models.get(row.id);
-      if(!row.hp || !row.pose){
+      if(!row.hp || !row.pose || this.contactsExpired){
         if(model?.root.visible && !row.hp){
           if(row.sunk)entities.spawnWaterSplash(model.root.position,1.2);
           else if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
@@ -367,8 +388,9 @@ export class Arena {
         this.models.set(row.id,model);
       }
       const {root,motion,catalina}=model;
-      motion.step(dt,row.pose,row.life,!!this.state.winner);
-      root.visible=true;
+      motion.step(dt,row.pose,row.life,!!this.state.winner,elapsed);
+      root.visible=motion.hasPose;
+      if(!root.visible)continue;
       root.position.copy(motion.position);
       root.quaternion.copy(motion.quaternion);
       if(catalina){
@@ -428,7 +450,6 @@ export class Arena {
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
     }
     if(!this.crashed && (own.fire?slot>=0:own.slot%4===slot))this.trail(own,f.position,f.quaternion,entities);
-    const now=performance.now();
     if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
       this.last=now;
       this.send('arenaPose',{onWater:own.leak?f.telemetry.isOnWater:undefined,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});

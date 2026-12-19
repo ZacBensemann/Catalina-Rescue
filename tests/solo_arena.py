@@ -35,6 +35,8 @@ def check(page):
     finish = page.locator('#btn-finish-flight')
     resume = page.locator('.resume-note')
     scores = page.locator('#arena-scores tbody tr')
+    toggle = page.locator('#arena-toggle')
+    standings = page.locator('#arena-list')
     teams = page.locator('#arena-team-score')
     timer = page.locator('#arena-sector')
     result = page.locator('#arena-results')
@@ -59,6 +61,23 @@ def check(page):
         assert entry['aircraft'] == 'PBY Catalina' and entry['seconds'] > 0, entry
         assert entry['score'] == entry['kills']*1000 + entry['assists']*250, entry
         saved.insert(0, entry)
+
+    def check_standings(expanded):
+        expect(toggle).to_be_visible()
+        expect(toggle).to_have_attribute('aria-expanded', str(expanded).lower())
+        if expanded:
+            expect(standings).to_be_visible()
+        else:
+            expect(standings).to_be_hidden()
+        expect(page.locator('#arena-kit-current')).to_be_in_viewport(ratio=.95)
+        # Read the rank and the visible summary in the same frame. A kill
+        # between separate reads can legitimately change the pilot's rank.
+        page.wait_for_function("""() => {
+            const rows = [...document.querySelectorAll('#arena-scores tbody tr')];
+            const rank = rows.findIndex(row => row.matches('[aria-current=true]')) + 1;
+            return rank && document.querySelector('#arena-toggle').textContent
+              === 'Standings · #' + rank + ' of ' + rows.length;
+        }""")
 
     def pause():
         page.click('#btn-hud-lobby')
@@ -86,8 +105,20 @@ def check(page):
     expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(15)
     expect(pill).to_contain_text('FREE-FOR-ALL')
     expect(teams).to_be_hidden()
+    check_standings(False)
+    page.set_viewport_size(dict(width=1280, height=769))
+    check_standings(True)
+    page.set_viewport_size(dict(width=1280, height=768))
+    check_standings(False)
+    toggle.click()
+    check_standings(True)
+    expect(page.locator('#arena-local-help')).to_be_visible()
     expect(page.locator('#arena-local-help')).to_contain_text('Pause to end the battle')
     page.wait_for_timeout(1200)
+    check_standings(True)
+    toggle.click()
+    check_standings(False)
+    page.set_viewport_size(dict(width=1280, height=720))
     depart('Free-for-all')
     print('Offline free-for-all with 15 cadet bots logged once', flush=True)
 
@@ -135,7 +166,14 @@ def check(page):
     launch(6)
     expect(page.locator('#arena-goal')).to_have_text('First to 1')
     expect(timer).to_be_hidden()
+    # Even a pilot who hides the table in flight should see the final ranks.
+    check_standings(True)
+    toggle.click()
+    check_standings(False)
     expect(result).to_be_visible(timeout=90000)
+    expect(result.locator('#arena-list')).to_be_visible()
+    expect(result.locator('#arena-scores tbody tr')).to_have_count(6)
+    expect(toggle).to_be_hidden()
     winner = result.get_attribute('data-winner')
     assert winner in ('red', 'blue'), winner
     expect(page.locator('#arena-winner')).to_contain_text(winner.upper()+' WINS')

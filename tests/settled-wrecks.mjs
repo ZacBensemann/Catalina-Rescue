@@ -4,6 +4,25 @@ import {Scene,Vector3} from 'three';
 import {SettledWrecks} from '../src/game/SettledWrecks.ts';
 
 const record=[7,0,-1,1,20,550,-30,0,0,0,1,0,0,-65];
+test('A downed fighter leaves single-engine wreckage, even on late join',()=>{
+  const {sites,scene,frame}=simulation();
+  for(const cut of [-1,1,2]){
+    const row=[...record.with(0,cut+10).with(1,40).with(2,cut),1];
+    sites.sync([row]);
+    frame();
+    assert.equal(scene.children.length,1);
+    const [mesh]=scene.children;
+    assert.equal(mesh.name,'Fighter salvage');
+    mesh.geometry.computeBoundingBox();
+    const span=mesh.geometry.boundingBox.getSize(new Vector3()).x;
+    assert.ok(span>8 && span<14);
+    sites.sync([row]);
+    frame();
+    assert.equal(scene.children[0],mesh);
+  }
+  sites.dispose();
+  assert.equal(scene.children.length,0);
+});
 function simulation(){
   const scene=new Scene();
   const sites=new SettledWrecks(scene);

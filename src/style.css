@@ -696,6 +696,7 @@ select {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  isolation: isolate;
 }
 
 .enemy-marker {
@@ -735,6 +736,16 @@ select {
   background: #101a26e3;
   color: #ffcbc0;
   text-shadow: 0 1px 1px #040f1a;
+}
+
+/* Keep the tracked range above crossing labels but below the gunsight. */
+.enemy-marker.lead-target { z-index: 1 }
+.lead-target .em-hp i { background: #ffdb68 }
+.lead-target .em-dist {
+  background: #ffdb68;
+  color: #061522;
+  text-shadow: none;
+  box-shadow: 0 0 0 1px #061522;
 }
 
 .lead-pip {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arenaEvent, tickArena } from '../server/arena.mjs';
+import { arenaEvent, settleArenaDeadline, tickArena } from '../server/arena.mjs';
 import { LocalArena } from '../src/game/LocalArena.ts';
 
 const start = 1_800_000_000_000;
@@ -47,6 +47,36 @@ test('the room deadline counts down across late joins and awards the highest FFA
     assert.equal(player.state.winner,'ffa');
     assert.equal(player.state.winnerId,wing.id);
     assert.equal(player.state.winnerName,wing.name);
+  }
+});
+
+test('a host drop between cutoff and tick preserves the FFA winner or tie exactly once', () => {
+  for (const tied of [false,true]) {
+    const {room,host,wing,tick} = open();
+    const end = room.betaEndsAt;
+    room.arena.rows.get(host.id).kills = 4;
+    room.arena.rows.get(wing.id).kills = tied ? 4 : 0;
+    tick(end-1);
+    const live = wing.state;
+    settleArenaDeadline(room,end-1);
+    assert.equal(wing.state,live);
+    settleArenaDeadline(room,end);
+    const final = wing.state;
+    assert.equal(final.betaSeconds,0);
+    assert.equal(final.winner,tied ? 'draw' : 'ffa');
+    assert.equal(final.winnerId,tied ? undefined : host.id);
+    assert.equal(final.winnerName,tied ? undefined : host.name);
+    assert.deepEqual(final.rows.map(r=>r.kills),[4,tied ? 4 : 0]);
+    room.players.delete(host.id);
+    room.hostId = wing.id;
+    wing.seat = 'pilot';
+    settleArenaDeadline(room,end+1);
+    assert.equal(wing.state,final);
+    tick(end+49);
+    assert.equal(wing.state.rows.length,1);
+    assert.equal(wing.state.winner,final.winner);
+    assert.equal(wing.state.winnerId,final.winnerId);
+    assert.equal(wing.state.winnerName,final.winnerName);
   }
 });
 

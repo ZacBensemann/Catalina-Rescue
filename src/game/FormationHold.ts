@@ -28,7 +28,8 @@ export class FormationHold {
     if(this.lead==='free' || this.lead==='dogfight'){
       if(this.lead!==mode)return 'Choose '+(this.lead==='free'?'Free Flight':'Dogfight')+' in the lobby to join the lead';
       if(this.paused)return 'Lead paused the flight';
-      if(now-this.received<3500)return '';
+      // Allow brief packet stalls, then hold instead of flying past frozen traffic.
+      if(now-this.received<800)return '';
     }
     if(this.lead==='other')return 'Waiting for the lead to choose Dogfight or Free Flight';
     return 'Waiting for the lead aircraft';

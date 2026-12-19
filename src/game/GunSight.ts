@@ -1,5 +1,15 @@
 import {Vector3, type PerspectiveCamera} from 'three';
 
+/** A pose travels down to the pilot, then the shot travels back to the
+ * referee before bullet flight begins. Advance only the sight solution.
+ * Reuse the supplied scratch vector without moving the rendered aircraft. */
+export function arenaIntercept(origin:Vector3,target:Vector3,velocity:Vector3,rttMs:number,out:Vector3){
+  const offset=Number.isFinite(rttMs)?Math.min(150,Math.max(0,rttMs))/1000:0;
+  out.copy(target).addScaledVector(velocity,offset);
+  const time=interceptSeconds(origin,out,velocity,250,3.6);
+  return time===undefined ? undefined : out.addScaledVector(velocity,time);
+}
+
 /** First intercept of a constant-velocity target before the projectile expires. */
 export function interceptSeconds(origin:Vector3,target:Vector3,velocity:Vector3,speed:number,lifetime:number):number|undefined {
   if(!(speed>0 && lifetime>0))return;

@@ -2,13 +2,14 @@ import {Scene,Vector3} from 'three';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
 import {createCatalinaWreck} from '../entities/CatalinaWreck.ts';
+import {createFighterWreck} from '../entities/FighterWreck.ts';
 import {locateWreck} from './WreckSite.ts';
 
 const sinkDuration=8;
 const splashInterval=1.2;
 
 type Site=NonNullable<ReturnType<typeof locateWreck>> & {
-  section:number, age:number, nextFx:number, flooded:boolean, mesh?:ReturnType<typeof createCatalinaWreck>
+  section:number, age:number, nextFx:number, flooded:boolean, fighter:boolean, mesh?:ReturnType<typeof createCatalinaWreck>
 };
 
 // The relay periodically sends the full recent history. Only integrate new
@@ -54,13 +55,14 @@ export class SettledWrecks {
         const known=this.sites.get(id);
         if(known){known.age=Math.max(age,known.age);continue;}
         const flooded=record[3]===2;
-        const pose=flooded?record.slice():record;
+        const fighter=record.length===15 && record[14]===1;
+        const pose=fighter?record.slice(0,14):flooded?record.slice():record;
         if(flooded)pose[3]=0;
         const impact=locateWreck(pose,(x,z)=>flooded?0:world.getIslandCollisionHeight(x,z));
         // Arena and GameEngine already emit the initial plunge. Keep later
         // spray on the same phase for all pilots, including late arrivals.
         const nextFx=flooded ? (Math.floor(age/splashInterval)+1)*splashInterval : 0;
-        if(impact)this.sites.set(id,{...impact,section,age,flooded,nextFx});
+        if(impact)this.sites.set(id,{...impact,section,age,flooded,fighter,nextFx});
       }
     }
     this.markers.length=0;
@@ -80,7 +82,7 @@ export class SettledWrecks {
         continue;
       }
       if(!site.mesh){
-        site.mesh=createCatalinaWreck(site.section);
+        site.mesh=site.fighter?createFighterWreck(site.section):createCatalinaWreck(site.section);
         if(!water){
           // Align the wreck to the local hillside once at impact.
           const h=(dx:number,dz:number)=>world.getIslandCollisionHeight(x+dx,z+dz);

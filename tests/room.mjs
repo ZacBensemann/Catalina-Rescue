@@ -319,6 +319,41 @@ async function roomServer(t){
   return open;
 }
 
+test('a departing host at cutoff settles the draw before the next relay tick',{timeout:5000},async t=>{
+  const start=Math.floor(performance.timeOrigin);
+  let now=start;
+  t.mock.method(Date,'now',()=>now);
+  const duration=process.env.MAYDAY_BETA_SECONDS;
+  process.env.MAYDAY_BETA_SECONDS='10';
+  let open;
+  try{
+    open=await roomServer(t);
+  }finally{
+    if(duration===undefined)delete process.env.MAYDAY_BETA_SECONDS;
+    else process.env.MAYDAY_BETA_SECONDS=duration;
+  }
+  const host=await open(),wing=await open();
+  const {code}=await host({t:'host',mode:'wingman'},'room');
+  const {id}=await wing({t:'join',code},'welcome');
+  await wing({t:'ready',ready:true},'room',r=>r.players.some(p=>p.id===id && p.ready));
+  const state=wing(null,'evt',m=>m.kind==='arenaState');
+  host.send({t:'evt',kind:'arenaOpen',data:{map:'reach'}});
+  assert.equal((await state).data.rows.length,2);
+  const outcome=wing(null,'evt',m=>m.kind==='arenaState' && m.data.betaSeconds===0);
+  const promotion=wing(null,'room',r=>r.hostId===id);
+  const updated=wing(null,'evt',m=>m.kind==='arenaState' && m.data.rows.length===1);
+  now=start+10000;
+  host.send({t:'leave'});
+  const first=await Promise.race([outcome,promotion]);
+  assert.equal(first.t,'evt');
+  assert.equal(first.data.winner,'draw');
+  assert.equal(first.data.rows.length,2);
+  await promotion;
+  const next=await updated;
+  assert.equal(next.data.winner,'draw');
+  assert.equal(next.data.winnerId,undefined);
+});
+
 test('Active arena promotes the oldest ready pilot, keeps passengers and lives, then closes without eligible pilots',{timeout:5000},async t=>{
   const open=await roomServer(t);
   const host=await open(),standby=await open(),wing=await open(),gun=await open(),ops=await open(),oldGun=await open();

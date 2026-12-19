@@ -122,7 +122,8 @@ export class Formation {
     }
     const slot=net.players.filter(p=>p.seat==='wingman').findIndex(p=>p.id===net.playerId);
     if(slot<0)return;
-    const traffic=net.getInterpolatedWingmen().filter(w=>w.flightId===id).map(w=>w.pose.pos);
+    const traffic=net.getInterpolatedWingmen(undefined,500)
+      .filter(w=>w.flightId===id && w.pose.hull>0).map(w=>w.pose.pos);
     const escorts=world.extra?.escorts;
     if(Array.isArray(escorts))for(const row of escorts.slice(0,3)){
       if(Array.isArray(row)&&row.length===7&&row.every(Number.isFinite))traffic.push(new Vector3().fromArray(row));
@@ -321,7 +322,8 @@ export class Formation {
     const survivors=this.escorts.ships.filter(s=>s.integrity>0);
     net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
-      enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp})),
+      enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp,
+        vel:e.velocity,pitch:e.pitch,bank:e.bank})),
       extra:{sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
         sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });

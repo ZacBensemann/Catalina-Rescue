@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { RemoteMotion } from '../src/game/RemoteMotion.ts';
+import { RemoteMotion, remoteStreamExpired } from '../src/game/RemoteMotion.ts';
 
 const speed = 72;
 const straight = t => [0, 320, -speed*t, 0, 0, 0, 1, 0, 0, -speed];
+const fastFlyby = t => [0, 320, -220*t, 0, 0, 0, 1, 0, 0, -220];
 function turn(t) {
   const radius = 90;
   const theta = speed*t/radius;
@@ -71,7 +72,8 @@ for (const [label, path, delays, outage] of [
   ['regular', straight, [0], false],
   ['uneven', straight, uneven, false],
   ['close turn', turn, [0], false],
-  ['500 ms outage', straight, [0], true]
+  ['500 ms outage', straight, [0], true],
+  ['500 ms outage at 220 m/s', fastFlyby, [0], true]
 ]) {
   test('Remote tracking: '+label, t => {
     for (const hz of [30, 60, 120]) {
@@ -90,6 +92,36 @@ function exact(motion, pose) {
   const rotation = new Quaternion().fromArray(pose,3).normalize();
   assert.ok(motion.quaternion.angleTo(rotation)<1e-6);
 }
+
+test('A delayed fast flyby eases back into view even if the next packet arrives immediately', () => {
+  for(const hz of [30,60,120]){
+    const dt=1/hz;
+    const motion=new RemoteMotion();
+    motion.step(dt,fastFlyby(0),1);
+    // A slow frame caps the flight step, but the remote clock advances 700ms.
+    motion.step(dt,fastFlyby(.7),1,false,.7);
+    assert.ok(motion.position.z<0 && motion.position.z>-80);
+    const previous=motion.position.z;
+    motion.step(dt,fastFlyby(.75),1);
+    assert.ok(motion.position.z<previous && motion.position.z>-165);
+    for(let i=1;i<=hz/2;i++)motion.step(dt,fastFlyby(.75+i/hz),1);
+    assert.ok(Math.abs(motion.position.z-fastFlyby(1.25)[2])<6);
+  }
+});
+
+test('A same-life warp across the flight path still snaps after a gap', () => {
+  const motion=new RemoteMotion();
+  motion.step(1/60,fastFlyby(0),1);
+  const warp=fastFlyby(0);
+  warp[0]=121;
+  exact(motion.step(1/60,warp,1,false,.55),warp);
+});
+
+test('Remote contacts expire on stream silence, independent of unchanged positions', () => {
+  assert.equal(remoteStreamExpired(5000,5799),false);
+  assert.equal(remoteStreamExpired(5000,5800),true);
+  assert.equal(remoteStreamExpired(5800,5801),false);
+});
 
 test('Remote tracking snaps across life changes, teleports and reappearing aircraft', () => {
   const motion = new RemoteMotion();
@@ -170,5 +202,7 @@ test('Prediction stays within 12 m at extreme speed and recovers from invalid sa
   }
   assert.equal(motion.velocity.length(), 0);
   motion.step(dt, [NaN], 1);
+  assert.equal(motion.hasPose,false);
   exact(motion.step(dt, straight(.2), 1), straight(.2));
+  assert.equal(motion.hasPose,true);
 });

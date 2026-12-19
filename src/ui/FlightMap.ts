@@ -23,6 +23,10 @@ export class FlightMap {
   private readonly expand = document.createElement('button');
   private readonly plus = document.createElement('button');
   private readonly minus = document.createElement('button');
+  private readonly events = new AbortController();
+  private readonly resize?: ResizeObserver;
+  private width = 0;
+  private height = 0;
   private zoom = 3;
   private expanded = false;
   private chart?: HTMLCanvasElement;
@@ -47,7 +51,8 @@ export class FlightMap {
       this.expand.title=chartShortcut ? 'Toggle chart size (N)' : 'Toggle chart size';
     };
     refreshShortcut();
-    window.addEventListener(CONTROL_BINDINGS_EVENT,refreshShortcut);
+    const {signal}=this.events;
+    window.addEventListener(CONTROL_BINDINGS_EVENT,refreshShortcut,{signal});
     this.expand.setAttribute('aria-expanded','false');
     this.plus.title = 'Zoom in';
     this.minus.title = 'Zoom out';
@@ -61,6 +66,18 @@ export class FlightMap {
     bar.append(this.title,this.scale,this.minus,this.plus,this.expand);
     this.panel.append(this.canvas,bar);
     root.append(this.panel);
+    // The HUD writes styles just before update(). Observe the CSS box after
+    // layout so drawing never forces another layout on the same frame.
+    if(typeof ResizeObserver!=='undefined'){
+      this.resize=new ResizeObserver(([entry])=>{
+        const width=Math.round(entry.contentRect.width), height=Math.round(entry.contentRect.height);
+        if(width===this.width && height===this.height)return;
+        this.width=width;
+        this.height=height;
+        this.drawnAt=-Infinity;
+      });
+      this.resize.observe(this.canvas);
+    }
     this.expand.onclick = () => this.toggle();
     this.plus.onclick = () => this.zoomBy(-1);
     this.minus.onclick = () => this.zoomBy(1);
@@ -75,7 +92,17 @@ export class FlightMap {
          !this.panel.getClientRects().length || e.target instanceof HTMLInputElement ||
          e.target instanceof HTMLSelectElement) return;
       this.toggle();
-    });
+    },{signal});
+    window.addEventListener('pagehide',event=>{
+      if(!event.persisted)this.dispose();
+    },{signal});
+  }
+
+  dispose(){
+    this.resize?.disconnect();
+    this.events.abort();
+    this.panel.parentElement?.classList.remove('with-flight-map');
+    this.panel.remove();
   }
 
   private toggle() {
@@ -102,22 +129,30 @@ export class FlightMap {
     // A respawn starts a new trail. Do not show live contacts while down.
     const down = (snap.arena?.seconds ?? 0) > 0;
     if(down) this.track.length = 0;
-    this.panel.hidden = snap.missionState !== 'playing' || down;
+    const hidden=snap.missionState !== 'playing' || down;
+    if(this.panel.hidden!==hidden){
+      this.panel.hidden=hidden;
+      this.drawnAt=-Infinity;
+    }
     const now = performance.now();
     if(this.panel.hidden || document.documentElement.dataset.mapSide === 'off' || now-this.drawnAt < 67) return;
-    this.drawnAt = now;
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const w = this.resize ? this.width : this.canvas.clientWidth;
+    const h = this.resize ? this.height : this.canvas.clientHeight;
     if (!w || !h) return;
+    this.drawnAt = now;
     const dpi = Math.min(2,window.devicePixelRatio || 1);
     if(this.canvas.width!==Math.round(w*dpi) || this.canvas.height!==Math.round(h*dpi)) {
       this.canvas.width = Math.round(w*dpi);
       this.canvas.height = Math.round(h*dpi);
     }
     const span = scales[this.zoom], px = w/span;
-    this.title.textContent = chart ? 'TASMAN' : pacificMaps[snap.pacificMap??'lagoon'].chart;
-    this.scale.textContent = distance(span);
-    this.minus.disabled = this.zoom === scales.length-1;
-    this.plus.disabled = this.zoom === 0;
+    const title=chart ? 'TASMAN' : pacificMaps[snap.pacificMap??'lagoon'].chart;
+    const scale=distance(span);
+    if(this.title.textContent!==title)this.title.textContent=title;
+    if(this.scale.textContent!==scale)this.scale.textContent=scale;
+    const widest=this.zoom===scales.length-1, closest=this.zoom===0;
+    if(this.minus.disabled!==widest)this.minus.disabled=widest;
+    if(this.plus.disabled!==closest)this.plus.disabled=closest;
     const c = this.ctx;
     const X = (x:number)=>w/2+(x-snap.shipX)*px;
     const Y = (z:number)=>h/2+(z-snap.shipZ)*px;

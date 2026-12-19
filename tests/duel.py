@@ -96,7 +96,7 @@ with sync_playwright() as driver:
       window.warnings=new Set();
       const guide=document.querySelector('#run-guide');
       new MutationObserver(()=>window.warnings.add(guide.textContent))
-        .observe(guide,{childList:true});
+        .observe(guide,{childList:true,characterData:true,subtree:true});
     }""")
     host.bring_to_front()
     host.mouse.move(512,360)

@@ -8,6 +8,7 @@ import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
+const livePoseMs=750;
 
 // Node and secure browser origins provide randomUUID. Plain HTTP on a LAN
 // still provides getRandomValues, so a local match can use the same ID format.
@@ -44,10 +45,17 @@ function botRoster({map,enemies,allies,enemySkill,allySkill},teams){
 
 const pilot=(room,p)=>p.id===room.hostId || (p.seat==='wingman' && p.ready);
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e5);
-function multicast(room,kind,data,except){
+function multicast(room,kind,data,except,reliable=false){
   const wire=JSON.stringify({t:'evt',kind,data});
+  // Give fresh state priority over cosmetic tracers. The relay can reuse
+  // one encoded frame across every pilot receiving this same message.
+  const options={
+    droppable:!reliable && (kind==='arenaState' || kind==='arenaTracer'),
+    queueLimit:kind==='arenaTracer'?512:Math.min(12288,2*wire.length),
+    shared:{},
+  };
   for(const p of room.players.values())if(p.id!==except && pilot(room,p))
-    p.sendRawText(wire,{droppable:kind==='arenaState'});
+    p.sendRawText(wire,options);
 }
 
 function openArena(room,client,settings,now){
@@ -163,7 +171,8 @@ function shoot(room,r,shot,now){
   interruptRepair(r);
   const a=room.arena;
   a.bullets.push({x,y,z,u,v,w,owner:r.id,start:now,at:now,weapon});
-  multicast(room,'arenaTracer',{id:a.id,shot},r.id);
+  // Only the visual copy rounds the origin and unit direction.
+  multicast(room,'arenaTracer',{id:a.id,shot:shot.map(packPose)},r.id);
 }
 
 function freeSlot(rows){
@@ -192,7 +201,7 @@ function wreckSnapshot(a,now){
   }
   if(now<a.wreckDue)return;
   a.wreckDue=list.length?now+1000:Infinity;
-  return list.map(w=>[w.life,(now-w.at)/1000,w.section,w.falling,...w.pose]);
+  return list.map(w=>[w.life,(now-w.at)/1000,w.section,w.falling,...w.pose,...(w.fighter?[1]:[])]);
 }
 
 function down(a,r,killer,now){
@@ -205,7 +214,8 @@ function down(a,r,killer,now){
       left && left>=right?-1:right?1:r.slot%2?1:-1;
     if(a.wrecks.length>=6)a.wrecks.shift();
     const falling=r.sunk?2:r.shotDown||r.bailed?1:0;
-    a.wrecks.push({at:now,life:r.life,section,falling,pose:r.pose.map(packPose)});
+    a.wrecks.push({at:now,life:r.life,section,falling,pose:r.pose.map(packPose),
+      fighter:!!r.model && r.model!=='catalina'});
     a.wreckDue=now;
   }
   r.hp=0;r.deaths++;r.back=now+5000;
@@ -251,9 +261,18 @@ function finishTrial(a){
   a.winnerName=winner?.name;
 }
 
+// A disconnect or seat change can land between the cutoff and the next
+// simulation tick. Score the pilots still flying at the cutoff first.
+export function settleArenaDeadline(room,now=Date.now()){
+  if(room.arena && Number.isFinite(room.betaEndsAt) && now>=room.betaEndsAt &&
+      room.arena.finalBroadcast?.betaSeconds!==0)tickArena(room,now);
+}
+
 export function tickArena(room,now=Date.now()){
   const a=room.arena;
   if(!a)return;
+  const wallTime=now;
+  let rosterChanged=false;
   const betaSeconds=Number.isFinite(room.betaEndsAt)?Math.max(0,Math.ceil((room.betaEndsAt-now)/1000)):undefined;
   // The relay might wake up late. Integrate only through the last legal instant.
   if(betaSeconds===0)now=room.betaEndsAt;
@@ -285,11 +304,13 @@ export function tickArena(room,now=Date.now()){
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
+    rosterChanged=true;
   }
   for(const p of room.players.values()){
     if(!pilot(room,p))continue;
     let r=a.rows.get(p.id);
     if(!r){
+      rosterChanged=true;
       if(a.wrecks.length)a.wreckDue=now;
       const slot=freeSlot(a.rows);
       const scoreId=p.scoreId??p.id;
@@ -326,6 +347,15 @@ export function tickArena(room,now=Date.now()){
     a.clock=roundClock(a,now);
     if(!a.winner && betaSeconds===0)finishTrial(a);
   }
+  // Send the result immediately even on a congested connection. A slow
+  // refresh still covers pilots loading the scene after the final shot.
+  let reliable=false;
+  if(a.winner){
+    const last=a.finalBroadcast;
+    reliable=!last || rosterChanged || last.host!==room.hostId || (betaSeconds===0 && last.betaSeconds!==0);
+    if(!reliable && wallTime-last.at<500 && last.betaSeconds===betaSeconds)return;
+    a.finalBroadcast={at:wallTime,host:room.hostId,betaSeconds};
+  }
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,gunHits:r.gunHits,
@@ -333,12 +363,12 @@ export function tickArena(room,now=Date.now()){
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     leak:r.leak,flood:r.flood,sunk:r.sunk,
-    collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || a.time-r.at<1000) && r.pose?r.pose.map(packPose):null,
+    collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
-    collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''});
+    collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
@@ -460,7 +490,7 @@ function simulate(room,a,activeBots,now){
     const length=(now-b.at)*weapon.speed/1000;
     b.at=now;
     for(const r of a.rows.values()){
-      if(!r.hp || !r.pose || r.id===b.owner || r.shield>now || now-r.at>750)continue;
+      if(!r.hp || !r.pose || r.id===b.owner || r.shield>now || now-r.at>livePoseMs)continue;
       if(a.teams && r.team===shooter.team)continue;
       const x=r.pose[0]-b.x,y=r.pose[1]-b.y,z=r.pose[2]-b.z;
       const t=Math.min(length,Math.max(0,x*b.u+y*b.v+z*b.w));
@@ -538,7 +568,7 @@ function simulate(room,a,activeBots,now){
   if(a.zone){
     // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.
     const live=[];
-    for(const r of a.rows.values())if(r.hp && r.pose && now>=r.shield && now-r.at<=750)live.push(r);
+    for(const r of a.rows.values())if(r.hp && r.pose && now>=r.shield && now-r.at<=livePoseMs)live.push(r);
     a.winner=advanceControl(a.zone,live,dt,elapsed);
   }
   if(a.winner)a.bullets.length=0;

@@ -367,6 +367,8 @@ export class PacificWorld {
     };
 
     const oceanMat = new THREE.ShaderMaterial({
+      // Drawn after land, so leave equal-depth shoreline pixels to the terrain.
+      depthFunc: THREE.LessDepth,
       defines: this.tasman ? { TASMAN: 1 } : this.map==='coral' ? { CORAL: 1 } : {},
       uniforms: { ...this.oceanUniforms, uDay: this.lightLevel },
       vertexShader: `
@@ -628,6 +630,9 @@ export class PacificWorld {
     });
 
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    // Let opaque terrain and cockpit depth reject hidden water before shading.
+    // Sky follows at 99, then Three draws transparent wakes, mist and glazing.
+    this.oceanMesh.renderOrder = 98;
     this.group.add(this.oceanMesh);
   }
 

@@ -3,6 +3,7 @@ import {discardStagedLivery, getLivery, liveries, liverySessionOnly, setLivery} 
 import {discardStagedLog, exportLog, importLog, logCareer, logSessionOnly, validateLog} from './PilotLog.ts';
 import {bestsSessionOnly, discardStagedBests, exportBests, importBests, validateBests} from './PersonalBests.ts';
 import {activeProfile, createProfile, listProfiles, profilesSessionOnly, type Profile} from './Profiles.ts';
+import {discardStagedKit, pilotKitSessionOnly, readPilotKit, savePilotKit, validatePilotKit} from './PilotKit.ts';
 
 const format='mayday.pilot';
 const version=1;
@@ -11,7 +12,7 @@ export function serializeProfile():string {
   const {id,name}=activeProfile();
   const log=exportLog(id);
   const livery=getLivery(careerRank(logCareer(log)).xp,id).id;
-  // Export statistics only. The active profile ID, local multiplayer match
+  // Export portable fields only. The active profile ID, local multiplayer match
   // references and all connection settings belong to the original browser.
   const flights=log.flights.map(({aircraft,mode,seconds,score,kills,assists,deaths,rescued,result,at})=>
     ({aircraft,mode,seconds,score,kills,assists,deaths,rescued,result,at}));
@@ -19,7 +20,8 @@ export function serializeProfile():string {
   const archived={flights:count,seconds,score,kills,assists,deaths,rescued,bestKills};
   const times=exportBests(id);
   const bests=Object.keys(times.orangeSmoke).length || Object.keys(times.circuit).length ? times : undefined;
-  return JSON.stringify({format,version,name,livery,log:{flights,archived},bests},null,2);
+  const kit=validatePilotKit(readPilotKit(id));
+  return JSON.stringify({format,version,name,livery,log:{flights,archived},bests,kit},null,2);
 }
 
 function unusedName(value:unknown){
@@ -43,6 +45,7 @@ export function restoreProfile(raw:string):Profile {
   const name=unusedName(data.name);
   const log=validateLog(data.log);
   const bests=validateBests(data.bests);
+  const kit=validatePilotKit(data.kit);
   const {xp}=careerRank(logCareer(log));
   if(!liveries.some(p=>p.id===data.livery && p.xp<=xp))throw new Error('This paint is unknown or locked for this pilot.');
   // Create a new ID only after validating the entire backup. Never take an ID
@@ -57,13 +60,15 @@ export function restoreProfile(raw:string):Profile {
       }
     }
     setLivery(data.livery,xp,id);
-    return !logSessionOnly(id) && !liverySessionOnly(id) && !bestsSessionOnly(id);
+    if(kit)savePilotKit(kit.model,kit.weapon,id);
+    return !logSessionOnly(id) && !liverySessionOnly(id) && !bestsSessionOnly(id) && !pilotKitSessionOnly(id);
   });
   // A quota failure can occur on any key, including the roster itself.
   // Keep this copy usable in memory, leaving the previous disk career intact.
   if(profilesSessionOnly()){
     discardStagedLog(pilot.id);
     discardStagedLivery(pilot.id);
+    if(kit)discardStagedKit(pilot.id);
     if(data.bests!==undefined)discardStagedBests(pilot.id);
   }
   return pilot;

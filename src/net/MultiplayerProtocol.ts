@@ -55,6 +55,9 @@ export interface EnemySnapshot {
   pos: Vec3;
   yaw: number;
   hpRatio: number; // 0..1
+  vel?: Vec3;
+  pitch?: number;
+  bank?: number;
 }
 
 export interface ObjectiveSnapshot {
@@ -142,7 +145,7 @@ export interface RemoteInputMsg {
  * Packed world snapshot, host -> relay -> everyone.
  *  s: ship  [x,y,z, qx,qy,qz,qw, vx,vy,vz, throttle, hull, flaps, gear?]
  *  u: turret [yaw, pitch, firing(0|1)]
- *  e: enemies [[id, kind(0=fighter,1=gunboat), x,y,z, yaw, hp], ...]
+ *  e: enemies [[id, kind(0=fighter,1=gunboat), x,y,z, yaw, hp, optional vx,vy,vz,pitch,bank], ...]
  *  o: objectives [[id, progress, completed(0|1)], ...]
  *  m: mission [state(0 play,1 win,2 lose), missionTime, score, rescued, defused, destroyed]
  */
@@ -364,7 +367,11 @@ export function packWorldSnapshot(s: WorldSnapshot, ts: number): WorldSnapshotMs
     k: s.tick | 0,
     s: packShipPose(s.ship),
     u: packTurret(s.turret),
-    e: s.enemies.map((e) => [e.id, e.kind === 'gunboat' ? 1 : 0, q(e.pos.x, 1), q(e.pos.y, 1), q(e.pos.z, 1), q(e.yaw, 3), q(e.hpRatio, 2)]),
+    e: s.enemies.map((e) => {
+      const row = [e.id, e.kind === 'gunboat' ? 1 : 0, q(e.pos.x, 1), q(e.pos.y, 1), q(e.pos.z, 1), q(e.yaw, 3), q(e.hpRatio, 2)];
+      if (e.vel) row.push(q(e.vel.x, 1), q(e.vel.y, 1), q(e.vel.z, 1), q(e.pitch ?? 0, 3), q(e.bank ?? 0, 3));
+      return row;
+    }),
     o: s.objectives.map((o) => [o.id, q(o.progress, 3), o.completed ? 1 : 0]),
     m: [
       Math.max(0, MISSION_CODES.indexOf(s.mission.state)),
@@ -377,13 +384,22 @@ export function packWorldSnapshot(s: WorldSnapshot, ts: number): WorldSnapshotMs
 }
 
 export function unpackWorldSnapshot(m: WorldSnapshotMsg): WorldSnapshot {
-  const enemies: EnemySnapshot[] = (Array.isArray(m.e) ? m.e : []).map((r) => ({
-    id: String(r[0]),
-    kind: num(r[1]) === 1 ? 'gunboat' : 'fighter',
-    pos: { x: num(r[2]), y: num(r[3]), z: num(r[4]) },
-    yaw: num(r[5]),
-    hpRatio: clamp(num(r[6], 1), 0, 1),
-  }));
+  const enemies: EnemySnapshot[] = (Array.isArray(m.e) ? m.e : []).map((r) => {
+    const enemy: EnemySnapshot = {
+      id: String(r[0]),
+      kind: num(r[1]) === 1 ? 'gunboat' : 'fighter',
+      pos: { x: num(r[2]), y: num(r[3]), z: num(r[4]) },
+      yaw: num(r[5]),
+      hpRatio: clamp(num(r[6], 1), 0, 1),
+    };
+    // Original seven-field rows retain the guest's position-delta fallback.
+    if (Number.isFinite(r[7]) && Number.isFinite(r[8]) && Number.isFinite(r[9])) {
+      enemy.vel = { x: num(r[7]), y: num(r[8]), z: num(r[9]) };
+      enemy.pitch = num(r[10]);
+      enemy.bank = num(r[11]);
+    }
+    return enemy;
+  });
   const objectives: ObjectiveSnapshot[] = (Array.isArray(m.o) ? m.o : []).map((r) => ({
     id: String(r[0]),
     progress: clamp(num(r[1]), 0, 1),

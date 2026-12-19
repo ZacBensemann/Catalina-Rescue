@@ -2,6 +2,7 @@
 import {activeProfile, createProfile, listProfiles, profilesSessionOnly, renameProfile, selectProfile} from '../game/Profiles';
 import {serializeProfile, restoreProfile} from '../game/ProfileBackup';
 import {logSessionOnly} from '../game/PilotLog';
+import {pilotKitSessionOnly} from '../game/PilotKit';
 import {liverySessionOnly} from '../game/Livery';
 import {bestsSessionOnly, exportBests} from '../game/PersonalBests';
 import {pacificMaps, type PacificMap} from '../world/PacificMaps';
@@ -44,7 +45,7 @@ export function refreshProfileStorage(dialog:HTMLElement):void {
   const storage=dialog.querySelector<HTMLElement>('#profile-storage');
   if(!storage)return;
   const {id}=activeProfile();
-  const temporary=profilesSessionOnly() || logSessionOnly(id) || bestsSessionOnly(id);
+  const temporary=profilesSessionOnly() || logSessionOnly(id) || bestsSessionOnly(id) || pilotKitSessionOnly(id);
   const paintOnly=liverySessionOnly(id);
   storage.toggleAttribute('data-session',temporary || paintOnly);
   const text=temporary ? 'Storage unavailable. Download a backup before closing or reloading this tab.'
@@ -74,7 +75,7 @@ export function mountProfiles(host:HTMLElement, refresh:()=>void, locked:boolean
     <p id="profile-storage" role="status"></p>
     <details id="profile-transfer">
       <summary>Transfer pilot</summary>
-      <p>Download the current pilot or import a backup as a new pilot. Choose a UTF-8 JSON file up to 1 MB.</p>
+      <p>Backups include your career, paint, best times and starting equipment for offline dogfights. Import creates a new pilot. Choose a UTF-8 JSON file up to 1 MB.</p>
       <div class="profile-transfer-actions">
         <button type="button" id="profile-export">Download backup</button>
         <button type="button" id="profile-import">Import backup</button>

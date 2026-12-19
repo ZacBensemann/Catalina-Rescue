@@ -60,7 +60,7 @@ import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
 import {getLivery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
-import {interceptCue,interceptSeconds,sightDirection} from './GunSight';
+import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
 import {BombRack,seaImpact} from './BombRack';
 
@@ -1752,20 +1752,18 @@ export class GameEngine {
     // intercept for enemy aircraft only, using the referee's shot speed.
     if(this.arena && !this.arena.state.winner && this.arena.own?.hp){
       const own=this.arena.own;
-      const target=new THREE.Vector3(),velocity=new THREE.Vector3();
+      const solution=new THREE.Vector3(),rtt=this.arena.aimRttMs;
       for(const row of this.arena.state.rows){
         if(!row.pose || !row.hp || row.bailed || row.id===own.id || (own.team && row.team===own.team))continue;
         const motion=this.arena.motionFor(row.id);
-        if(motion)target.copy(motion.position);
-        else target.fromArray(row.pose);
+        // Suppressed contacts (including stale network poses) must lose their sight too.
+        if(!motion)continue;
+        const target=motion.position;
         const distance=gunOrigin.distanceTo(target);
         if(distance>900)continue;
         const proj=this.projectToScreen(target);
         if(!proj.inFront)continue;
-        if(motion)velocity.copy(motion.velocity);
-        else velocity.fromArray(row.pose,7);
-        const time=interceptSeconds(gunOrigin,target,velocity,250,3.6);
-        const intercept=time===undefined ? undefined : velocity.multiplyScalar(time).add(target);
+        const intercept=arenaIntercept(gunOrigin,target,motion.velocity,rtt,solution);
         const lead=intercept && this.projectToScreen(this.landPlane ? intercept :
           interceptCue(this.camera.position,gunOrigin,intercept));
         enemies.push({id:row.id,kind:'fighter',x:target.x,y:target.y,z:target.z,hpRatio:row.hp/100,

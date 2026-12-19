@@ -12,6 +12,7 @@ Object.defineProperty(globalThis, 'localStorage', {configurable:true, value:{
 }});
 const {serializeProfile, restoreProfile} = await import('../src/game/ProfileBackup.ts');
 const {createProfile} = await import('../src/game/Profiles.ts');
+const {readPilotKit, savePilotKit} = await import('../src/game/PilotKit.ts');
 const {recordFlight, readCareer} = await import('../src/game/PilotLog.ts');
 const {recordBest, exportBests} = await import('../src/game/PersonalBests.ts');
 const {getLivery, setLivery} = await import('../src/game/Livery.ts');
@@ -49,6 +50,7 @@ test('current browser saves survive server validation and restore with career, p
 });
 
 test('legacy v1 saves without bests and partial times remain restorable', () => {
+  assert.equal(Object.hasOwn(empty,'kit'), false);
   assert.deepEqual(validateBackup(empty), empty);
   const legacy = {format:'mayday.pilot', version:1, name:'First Flight', livery:'rescue',
     log:{archived:empty.log.archived, flights:[{...flight, score:-5}]}};
@@ -58,6 +60,44 @@ test('legacy v1 saves without bests and partial times remain restorable', () => 
   assert.deepEqual(JSON.parse(serializeProfile()), legacy);
   const partial = validateBackup({...legacy, bests:{circuit:{reach:61}}});
   assert.deepEqual(partial.bests, {orangeSmoke:{}, circuit:{reach:61}});
+});
+
+test('v1 transfers only the selected aircraft and weapon, omitting the stock pair', () => {
+  createProfile('Pacific Flight');
+  for (const model of ['catalina','spitfire','zero','corsair','mustang','mitchell']) {
+    for (const weapon of ['fifty_cal','autocannon','heavy']) {
+      const kit = {model, weapon};
+      const stock = model === 'catalina' && weapon === 'fifty_cal';
+      savePilotKit(model, weapon);
+      const exported = JSON.parse(serializeProfile());
+      assert.equal(Object.hasOwn(exported,'kit'), !stock);
+      if (!stock) assert.deepEqual(exported.kit, kit);
+      const extra = {...exported, kit:{...kit, localBoost:true, room:'private'}};
+      assert.deepEqual(validateBackup(extra), exported);
+    }
+  }
+  const saved = validateBackup(JSON.parse(serializeProfile()));
+  savePilotKit('catalina','fifty_cal');
+  restoreProfile(JSON.stringify(saved));
+  assert.deepEqual(readPilotKit(), {model:'mitchell', weapon:'heavy'});
+  restoreProfile(JSON.stringify({...saved, kit:{model:'zero', weapon:'heavy', localBoost:true}}));
+  assert.deepEqual(JSON.parse(serializeProfile()).kit, {model:'zero', weapon:'heavy'});
+  restoreProfile(JSON.stringify(empty));
+  assert.deepEqual(readPilotKit(), {model:'catalina', weapon:'fifty_cal'});
+  assert.equal(Object.hasOwn(JSON.parse(serializeProfile()),'kit'), false);
+});
+
+test('malformed v1 kits fail on server and client before creating a pilot', () => {
+  const before = new Map(rows);
+  for (const kit of [null, [], 'spitfire', {}, {weapon:'heavy'}, {model:'zero'},
+    {model:'cessna',weapon:'heavy'}, {model:'mitchell',weapon:'flak'},
+    {model:['mustang'],weapon:'heavy'}, {model:'zero',weapon:['heavy']},
+    {model:'constructor',weapon:'heavy'}, {model:'catalina',weapon:'constructor'}]) {
+    const invalid = {...empty, kit};
+    assert.throws(()=>validateBackup(invalid), /Invalid pilot backup/);
+    assert.throws(()=>restoreProfile(JSON.stringify(invalid)));
+    assert.deepEqual(rows, before);
+  }
 });
 
 test('only portable fields survive at every level, with normalized text and newest flight first', () => {

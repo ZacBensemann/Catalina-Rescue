@@ -60,7 +60,7 @@ test('Two tabs keep independent selections when either adds or renames a pilot',
 
 // Each failed import puts that tab into session-only mode. Give all the
 // modules it imports the same fresh instance suffix to simulate a new browser.
-for(const fail of ['pilotLog','pilotArchive','circuit.best.spires','livery','profiles']){
+for(const fail of ['pilotLog','pilotArchive','circuit.best.spires','livery','dogfightKit','profiles']){
   test('A failed '+fail+' write keeps the imported pilot in this tab only',async t=>{
     const rows=storage(t);
     const suffix='?quota='+fail;
@@ -75,9 +75,11 @@ for(const fail of ['pilotLog','pilotArchive','circuit.best.spires','livery','pro
     const p=await import('../src/game/Profiles.ts'+suffix);
     const log=await import('../src/game/PilotLog.ts'+suffix);
     const paint=await import('../src/game/Livery.ts'+suffix);
+    const equipment=await import('../src/game/PilotKit.ts'+suffix);
     const {restoreProfile,serializeProfile}=await import('../src/game/ProfileBackup.ts'+suffix);
     const original=p.renameProfile('Before');
     log.recordFlight(flight);
+    const previousKit=equipment.savePilotKit('zero','autocannon');
     const persisted=new Map(rows);
     const write=localStorage.setItem;
     let failed=false;
@@ -89,12 +91,16 @@ for(const fail of ['pilotLog','pilotArchive','circuit.best.spires','livery','pro
       write(key,value);
     };
     const bests={orangeSmoke:{lagoon:88},circuit:{spires:91.5}};
-    const save={format:'mayday.pilot',version:1,name:'Imported',livery:'night',log:{flights:[flight],archived},bests};
+    const kit={model:'mitchell',weapon:'heavy'};
+    const save={format:'mayday.pilot',version:1,name:'Imported',livery:'night',log:{flights:[flight],archived},bests,kit};
     const pilot=restoreProfile(JSON.stringify(save));
     assert.ok(failed);
     assert.deepEqual(rows,persisted);
     assert.deepEqual(JSON.parse(serializeProfile()),save);
     assert.ok(log.logSessionOnly(pilot.id));
+    assert.ok(equipment.pilotKitSessionOnly(pilot.id));
+    assert.deepEqual(equipment.readPilotKit(pilot.id),kit);
+    assert.deepEqual(equipment.readPilotKit(original.id),previousKit);
     assert.equal(paint.getLivery(120,pilot.id).id,'night');
     assert.deepEqual(log.readFlights(original.id),[flight]);
     const fresh=await import('../src/game/Profiles.ts?reopen='+fail);
@@ -159,6 +165,7 @@ test('Legacy pilot keeps history, career and paint as the active pilot changes',
     const {serializeProfile, restoreProfile} = await import('../src/game/ProfileBackup.ts');
     const {importLog} = await import('../src/game/PilotLog.ts');
     const {careerRank} = await import('../src/game/Career.ts');
+    const {readPilotKit,savePilotKit} = await import('../src/game/PilotKit.ts');
     const original = p.selectProfile('default');
     const match = 'e4d9834b-61d2-49c4-af3b-69c2aed5c780:abcdef123456';
     const battle = {...flight, mode:'Team Deathmatch', at:flight.at + 10};
@@ -180,6 +187,8 @@ test('Legacy pilot keeps history, career and paint as the active pilot changes',
       '{', 'null', { ...save, version:2 }, { ...save, format:'other' },
       { ...save, name:'  ' }, { ...save, livery:'unknown' },
       { ...save, bests:{orangeSmoke:{lagoon:0}} },
+      ...[null,[],{}, {model:'zero'}, {weapon:'heavy'}, {model:'cessna',weapon:'heavy'},
+        {model:'corsair',weapon:'flak'}].map(kit=>({...save,kit})),
       { ...save, log:{...save.log, flights:[{...flight, kills:-1}]} },
       { ...save, log:{...save.log, archived:{...archived, seconds:-1}} },
     ]) {
@@ -193,8 +202,17 @@ test('Legacy pilot keeps history, career and paint as the active pilot changes',
     assert.deepEqual(readCareer(copy.id), fullCareer);
     assert.deepEqual(careerRank(readCareer(copy.id)), rank);
     assert.equal(getLivery(rank.xp, copy.id).id, 'night');
+    assert.deepEqual(readPilotKit(copy.id),{model:'catalina',weapon:'fifty_cal'});
     assert.deepEqual(readFlights(original.id), [{...battle, match}, flight]);
     assert.deepEqual(readFlights(copy.id), [battle, flight]);
+    const kit=savePilotKit('corsair','heavy');
+    const equipped=JSON.parse(serializeProfile());
+    assert.deepEqual(equipped.kit,kit);
+    const imported=restoreProfile(JSON.stringify({...equipped,kit:{...kit,localBoost:true,damage:999}}));
+    assert.notEqual(imported.id,copy.id);
+    assert.deepEqual(JSON.parse(serializeProfile()).kit,kit);
+    savePilotKit('spitfire','autocannon');
+    assert.deepEqual(readPilotKit(copy.id),kit);
     p.selectProfile(wing.id);
     const unearned = {...JSON.parse(serializeProfile()), livery:'night'};
     assert.throws(() => restoreProfile(JSON.stringify(unearned)));

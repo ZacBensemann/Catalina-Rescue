@@ -13,6 +13,25 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
 shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
 expect.set_options(timeout=30000)
+first_kit = {'model': 'mustang', 'weapon': 'autocannon'}
+second_kit = {'model': 'zero', 'weapon': 'heavy'}
+
+
+def seed_kit(page, kit):
+    page.evaluate("kit => localStorage.setItem('mayday.dogfightKit.v1', JSON.stringify(kit))", kit)
+
+
+def expect_phone_kit(page, kit, enter=False):
+    page.tap('#pilot-log-close')
+    if enter:
+        page.tap('[data-sortie=dogfight]')
+        page.select_option('#fight-rules', 'arena')
+    for selector, key in (('#pacific-plane', 'model'), ('#arena-weapon', 'weapon')):
+        field = page.locator(selector)
+        expect(field).to_be_visible()
+        expect(field).to_be_enabled()
+        expect(field).to_have_value(kit[key])
+    page.tap('#btn-pilot-log')
 
 
 def expand(page, touch=False):
@@ -65,6 +84,7 @@ with sync_playwright() as driver:
             }]));
             localStorage.setItem('mayday.livery.v1', 'lagoon');
         }""")
+        seed_kit(desktop, first_kit)
         desktop.reload()
         desktop.click('#btn-pilot-log')
         desktop.click('#profile-rename')
@@ -95,6 +115,7 @@ with sync_playwright() as driver:
         expect(phone.locator('#account-load')).to_be_enabled()
         desktop.click('#pilot-log-paint summary')
         desktop.click('button[data-livery=rescue]')
+        seed_kit(desktop, second_kit)
         expect_copy(desktop, 'Kestrel', 'Rescue')
         desktop.click('#account-save')
         desktop.click('#account-cancel')
@@ -127,14 +148,17 @@ with sync_playwright() as driver:
         expand(phone, touch=True)
         expect(phone.locator('#account-login')).to_be_visible()
         expect_copy(phone, 'Kestrel (2)', 'Rescue')
+        expect_phone_kit(phone, second_kit, enter=True)
         picker.select_option(imported)
         expect_copy(phone, 'Kestrel', 'Lagoon')
+        expect_phone_kit(phone, first_kit)
         picker.select_option(original)
         expect(phone.locator('#pilot-log-history > li')).to_have_count(0)
+        expect_phone_kit(phone, {'model': 'catalina', 'weapon': 'fifty_cal'})
         expect(desktop.locator('#account-user')).to_contain_text(user)
         desktop.click('#account-logout')
         expect(desktop.locator('#account-login')).to_be_visible()
         assert not errors, errors
-        print('Logout and reload kept all three local pilots intact')
+        print('Logout and reload kept the equipment for both online revisions and the original pilot distinct')
     finally:
         browser.close()

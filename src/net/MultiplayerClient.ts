@@ -162,7 +162,14 @@ function lerpWorld(a: WorldSnapshot, b: WorldSnapshot, t: number): WorldSnapshot
     turret: lerpTurret(a.turret, b.turret, t),
     enemies: b.enemies.map((e) => {
       const pe = prev.get(e.id);
-      return pe ? { ...e, pos: lerpVec(pe.pos, e.pos, t), yaw: lerpAngle(pe.yaw, e.yaw, t), hpRatio: lerp(pe.hpRatio, e.hpRatio, t) } : e;
+      if (!pe) return e;
+      const enemy = { ...e, pos: lerpVec(pe.pos, e.pos, t), yaw: lerpAngle(pe.yaw, e.yaw, t), hpRatio: lerp(pe.hpRatio, e.hpRatio, t) };
+      if (pe.vel && e.vel) {
+        enemy.vel = lerpVec(pe.vel, e.vel, t);
+        enemy.pitch = lerpAngle(pe.pitch ?? 0, e.pitch ?? 0, t);
+        enemy.bank = lerpAngle(pe.bank ?? 0, e.bank ?? 0, t);
+      }
+      return enemy;
     }),
   };
 }
@@ -188,6 +195,8 @@ export class SnapshotBuffer<T> {
   private offset = NaN;
   private jitter = 0;
   private interval = 50;
+  private stableIntervals = 0;
+  private delayReductionMs = 0;
   lastRecvMs = -Infinity;
 
   constructor(
@@ -210,7 +219,17 @@ export class SnapshotBuffer<T> {
     else this.offset += (o - this.offset) * 0.002; // follow slow clock drift
     this.jitter += (Math.abs(o - this.offset) - this.jitter) * 0.1;
     const prev = this.samples[this.samples.length - 1];
-    if (prev) this.interval += (clamp(senderTs - prev.st, 5, 500) - this.interval) * 0.1;
+    if (prev) {
+      const gap = senderTs - prev.st;
+      // Require three seconds of clean 20 Hz traffic before trimming the buffer.
+      // A skipped send or delayed delivery restores the normal safety margin.
+      this.stableIntervals = gap > this.interval + 20 || recvTs - prev.rt > this.interval + 25
+        ? 0 : this.stableIntervals + 1;
+      this.interval += (clamp(gap, 5, 500) - this.interval) * 0.1;
+      const reduction = this.stableIntervals > 60 ? clamp(24 - 2 * this.jitter, 0, 20) : 0;
+      // Ease the change so the render clock doesn't jump a frame at the threshold.
+      this.delayReductionMs += clamp(reduction - this.delayReductionMs, -2, 2);
+    }
     this.samples.push({ st: senderTs, rt: recvTs, v });
     if (this.samples.length > 64) this.samples.splice(0, this.samples.length - 64);
     this.lastRecvMs = recvTs;
@@ -218,7 +237,7 @@ export class SnapshotBuffer<T> {
 
   /** Current adaptive render delay (ms). */
   get delayMs(): number {
-    return clamp(this.interval * 1.5 + this.jitter * 2 + 8, 50, 300);
+    return clamp(this.interval * 1.5 + this.jitter * 2 + 8 - this.delayReductionMs, 50, 300);
   }
 
   get size(): number { return this.samples.length; }
@@ -228,6 +247,8 @@ export class SnapshotBuffer<T> {
     this.offset = NaN;
     this.jitter = 0;
     this.interval = 50;
+    this.stableIntervals = 0;
+    this.delayReductionMs = 0;
     this.lastRecvMs = -Infinity;
   }
 
@@ -262,6 +283,8 @@ type Waiter = { match: (m: RelayToClientMsg) => unknown; resolve: (v: unknown) =
 type Listener<K extends keyof MultiplayerEventMap> = (payload: MultiplayerEventMap[K]) => void;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// Heartbeats arrive every two seconds. Tolerate one missed reply and scheduling jitter.
+const AIM_RTT_TTL_MS = 5000;
 
 export class MultiplayerClient {
   private ws: WebSocket | null = null;
@@ -274,6 +297,12 @@ export class MultiplayerClient {
   private _playerId: string | null = null;
   private _room: RoomStateMsg | null = null;
   private _rttMs = 0;
+  private lastAimReply = -Infinity;
+  private aimValidSince = 0;
+  private readonly resetAimTiming = () => {
+    this.lastAimReply = -Infinity;
+    this.aimValidSince = now();
+  };
   private lastMsgAt = 0;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private waiters: Waiter[] = [];
@@ -320,6 +349,11 @@ export class MultiplayerClient {
   get players(): RoomPlayer[] { return this._room?.players ?? []; }
   get mySeat(): SeatRole { return this.players.find((p) => p.id === this._playerId)?.seat ?? 'none'; }
   get rttMs(): number { return this._rttMs; }
+  /** Keep the last reading in room stats, but never aim from stale timing. */
+  get aimRttMs(): number {
+    const age = now() - this.lastAimReply;
+    return this.isConnected && age >= 0 && age < AIM_RTT_TTL_MS ? this._rttMs : 0;
+  }
   get url(): string | null { return this.serverUrl; }
 
   // ----- events -----
@@ -438,6 +472,7 @@ export class MultiplayerClient {
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.resetAimTiming);
     this.heartbeat = setInterval(() => {
       if (!this.ws) return;
       if (now() - this.lastMsgAt > 9000) { // half-open Wi-Fi link: give up
@@ -453,6 +488,9 @@ export class MultiplayerClient {
 
   private stopHeartbeat(): void {
     if (this.heartbeat) { clearInterval(this.heartbeat); this.heartbeat = null; }
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.resetAimTiming);
+    this._rttMs = 0;
+    this.resetAimTiming();
   }
 
   private send(msg: ClientToRelayMsg): boolean {
@@ -462,8 +500,8 @@ export class MultiplayerClient {
   }
 
   /** Drop hot-path traffic when the socket is congested (keeps latency low). */
-  congested(): boolean {
-    return !this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > 64 * 1024;
+  congested(limit=64 * 1024): boolean {
+    return !this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > limit;
   }
 
   private awaitReply<T>(match: (m: RelayToClientMsg) => T | undefined): Promise<T | null> {
@@ -659,6 +697,9 @@ export class MultiplayerClient {
   /** One-off gameplay event (e.g. wingman hit report `{kind:'hit', data:{enemyId, dmg}}`, to host id). */
   sendGameEvent(kind: string, data?: Record<string, unknown>, to?: string): boolean {
     if (!this.inRoom) return false;
+    // A pose is only a few hundred bytes. Waiting for the camera-frame
+    // budget would queue seconds of obsolete flight behind a slow uplink.
+    if(kind==='arenaPose' && this.congested(1024))return false;
     if(kind==='stationFrame' && this.congested())return false;
     const msg: GameEventMsg = { t: 'evt', kind, data };
     if (to) msg.to = to;
@@ -771,9 +812,18 @@ export class MultiplayerClient {
         this.log('relay error', msg.code, msg.message);
         this.emit('error', msg);
         break;
-      case 'pong':
-        if (typeof msg.ts === 'number') this._rttMs = lerp(this._rttMs || rt - msg.ts, rt - msg.ts, 0.3);
+      case 'pong': {
+        if (!Number.isFinite(msg.ts) || msg.ts < 0 || msg.ts >= rt) break;
+        const sample = rt - msg.ts;
+        // A delayed pre-background ping is useful for diagnostics only. Re-seed
+        // from the first clean reply so a long pause never biases the next shot.
+        const fresh = msg.ts >= this.aimValidSince && sample <= 1000 &&
+          (typeof document === 'undefined' || !document.hidden);
+        this._rttMs = this._rttMs && (!fresh || rt - this.lastAimReply < AIM_RTT_TTL_MS)
+          ? lerp(this._rttMs, sample, 0.3) : sample;
+        this.lastAimReply = fresh ? rt : -Infinity;
         break;
+      }
       case 'snap': {
         const snap = unpackWorldSnapshot(msg);
         // Never interpolate from the final frame of the previous flight.

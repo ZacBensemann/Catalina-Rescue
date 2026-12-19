@@ -13,6 +13,21 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
 shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
 expect.set_options(timeout=30000)
+saved_kit = {'model': 'corsair', 'weapon': 'heavy'}
+default_kit = {'model': 'catalina', 'weapon': 'fifty_cal'}
+
+
+def check_kit(page, expected, enter=False):
+    page.click('#pilot-log-close')
+    if enter:
+        page.click('[data-sortie=dogfight]')
+        page.select_option('#fight-rules', 'arena')
+    for field, key in [('#pacific-plane', 'model'), ('#arena-weapon', 'weapon')]:
+        select = page.locator(field)
+        expect(select).to_be_visible()
+        expect(select).to_be_enabled()
+        expect(select).to_have_value(expected[key])
+    page.click('#btn-pilot-log')
 
 
 def check_history(page, name):
@@ -67,6 +82,7 @@ with sync_playwright() as driver:
         source.goto(url)
         # Use existing career data only on the source. The target starts clean.
         source.evaluate("localStorage.setItem('mayday.orangeSmoke.best', '75.3')")
+        source.evaluate("kit => localStorage.setItem('mayday.dogfightKit.v1', JSON.stringify(kit))", saved_kit)
         source.evaluate("""() => localStorage.setItem('mayday.pilotLog.v1', JSON.stringify([{
             aircraft:'Cessna 172', mode:'Tasman Bay', at:Date.now(), result:'Completed',
             score:0, seconds:300, kills:0, assists:0, deaths:0, rescued:0
@@ -84,7 +100,9 @@ with sync_playwright() as driver:
         with source.expect_download() as download:
             source.click('#profile-export')
         backup = download.value.path().read_bytes()
-        assert json.loads(backup)['bests']['orangeSmoke'] == {'lagoon': 75.3}
+        data = json.loads(backup)
+        assert data['bests']['orangeSmoke'] == {'lagoon': 75.3}
+        assert data['version'] == 1 and data['kit'] == saved_kit
         source.close()
 
         target = browser.new_page()
@@ -107,6 +125,7 @@ with sync_playwright() as driver:
         target.screenshot(path=shots / 'profile-transfer-bests.jpg')
         imported = picker.input_value()
         assert imported != original
+        check_kit(target, saved_kit, enter=True)
         print('Restored pilot name, aircraft, mode, flight result, XP and Lagoon paint in a clean browser')
 
         upload(target, b'{"incomplete":')
@@ -119,6 +138,7 @@ with sync_playwright() as driver:
         target.click('#btn-pilot-log')
         expect(picker).to_have_value(imported)
         check_history(target, 'Kestrel')
+        check_kit(target, saved_kit, enter=True)
         print('Malformed backup left the existing pilot intact after reload')
 
         upload(target, backup)
@@ -134,6 +154,17 @@ with sync_playwright() as driver:
         picker.select_option(imported)
         check_history(target, 'Kestrel')
         print('Duplicate backup preserved separate pilots and their Orange Smoke personal bests')
+        # Restore a pre-kit v1 file while the Corsair is already selected.
+        # The older pilot should have stock equipment, without changing Kestrel.
+        legacy = {key: value for key, value in data.items() if key != 'kit'}
+        legacy['name'] = 'Early Bird'
+        upload(target, json.dumps(legacy).encode())
+        expect(options).to_have_count(4)
+        check_history(target, 'Early Bird')
+        check_kit(target, default_kit)
+        picker.select_option(imported)
+        check_kit(target, saved_kit)
+        print('Dogfight menu restored Corsair and Heavy across transfer, reload and a legacy v1 pilot switch')
         target.close()
 
         phone = browser.new_page(viewport=dict(width=320, height=568), device_scale_factor=2,

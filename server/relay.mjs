@@ -17,7 +17,7 @@
  *   PORT=5174 node server/relay.mjs
  */
 
-import {arenaEvent,tickArena} from './arena.mjs';
+import {arenaEvent,settleArenaDeadline,tickArena} from './arena.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -81,6 +81,15 @@ function sendCloseFrame(socket, code = 1000, reason = '') {
   }
 }
 
+// A shared cache belongs to exactly one multicast, never to a client or room.
+export function writeTextFrame(socket,text,{droppable=false,queueLimit=BACKPRESSURE_LIMIT_BYTES,shared}={}){
+  if(droppable && socket.writableLength>=queueLimit)return false;
+  const frame=shared?.frame ?? encodeFrame(OP_TEXT,Buffer.from(text,'utf8'));
+  if(shared)shared.frame=frame;
+  socket.write(frame);
+  return true;
+}
+
 class WsClient {
   constructor(socket, onMessage, onClose) {
     this.id = crypto.randomBytes(6).toString('hex');
@@ -119,12 +128,10 @@ class WsClient {
     }
   }
 
-  sendRawText(text, { droppable = false } = {}) {
+  sendRawText(text, options) {
     if (this.closed || this.socket.destroyed || !this.socket.writable) return false;
-    if (droppable && this.socket.writableLength > BACKPRESSURE_LIMIT_BYTES) return false;
     try {
-      this.socket.write(encodeFrame(OP_TEXT, Buffer.from(text, 'utf8')));
-      return true;
+      return writeTextFrame(this.socket,text,options);
     } catch {
       this.terminate();
       return false;
@@ -396,6 +403,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   if (!client.roomCode) return;
   const code = client.roomCode;
   const room = rooms.get(code);
+  if (room) settleArenaDeadline(room);
   client.roomCode = null;
   client.mapVote = undefined;
   client.wingKit = undefined;
@@ -598,6 +606,7 @@ function handleMessage(client, rawText) {
       if(!room || typeof msg.name!=='string' || !msg.name.trim())return;
       const name=sanitizeName(msg.name);
       if(client.name!==name){
+        settleArenaDeadline(room);
         client.name=name;
         broadcastRoomState(room);
       }
@@ -631,6 +640,7 @@ function handleMessage(client, rawText) {
       const room=rooms.get(client.roomCode);
       if(!room || client.id===room.hostId || client.seat==='none' || typeof msg.ready!=='boolean')return;
       if(client.ready!==msg.ready){
+        settleArenaDeadline(room);
         client.ready=msg.ready;
         broadcastRoomState(room);
       }
@@ -667,6 +677,7 @@ function handleMessage(client, rawText) {
         }
       }
       if (client.seat !== role || client.aircraftId !== aircraftId) {
+        settleArenaDeadline(room);
         clearClientSeats(room, client.id);
         client.ready = role!=='none';
         client.aircraftId = aircraftId;

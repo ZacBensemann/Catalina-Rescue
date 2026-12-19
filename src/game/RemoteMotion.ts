@@ -6,7 +6,14 @@ const horizon=.075;
 const maxTravel=12;
 const maxSpeed=220;
 const stale=.25;
-const teleportSq=100*100;
+const teleport=100;
+const streamTimeoutMs=800;
+
+// Stopped aircraft can legitimately send the same pose every tick. Expire
+// contacts only when the whole stream goes quiet, independent of frame rate.
+export function remoteStreamExpired(receivedAt:number,now:number):boolean {
+  return now-receivedAt>=streamTimeoutMs;
+}
 
 /** One reusable display pose per aircraft. Never feed prediction back to the referee. */
 export class RemoteMotion {
@@ -22,6 +29,8 @@ export class RemoteMotion {
   private coasting=false;
   private settling=false;
 
+  get hasPose():boolean {return this.life!==undefined;}
+
   reset():void {
     this.life=undefined;
     this.velocity.set(0,0,0);
@@ -29,7 +38,22 @@ export class RemoteMotion {
     this.settling=false;
   }
 
-  step(dt:number,pose:readonly number[],life:number,frozen=false):this {
+  private teleported():boolean {
+    // A burst of packets after a gap can arrive while the display is still
+    // catching up. Measure discontinuities between authoritative positions.
+    const dx=this.target.x-this.sample[0],dy=this.target.y-this.sample[1],dz=this.target.z-this.sample[2];
+    if(dx*dx+dy*dy+dz*dz<=teleport*teleport)return false;
+    if(this.age<stale || this.age*1000>=streamTimeoutMs)return true;
+    // Compare against the last *received* velocity. The displayed velocity
+    // goes to zero while waiting and would misclassify a fast flyby as a warp.
+    const vx=this.sample[7],vy=this.sample[8],vz=this.sample[9];
+    const speed=Math.hypot(vx,vy,vz);
+    const duration=this.age*Math.min(1,maxSpeed/Math.max(1,speed));
+    const tolerance=15+speed*duration*.2;
+    return Math.hypot(dx-vx*duration,dy-vy*duration,dz-vz*duration)>tolerance;
+  }
+
+  step(dt:number,pose:readonly number[],life:number,frozen=false,elapsed=dt):this {
     // The relay may repeat a stale pose in a freshly decoded array. Compare
     // values rather than treating that packet as permission to coast again.
     let changed=false;
@@ -42,10 +66,10 @@ export class RemoteMotion {
     }
     const snap=this.life!==life || frozen || !Number.isFinite(dt) || dt>=stale;
     if(!snap && dt<=0)return this;
-    this.age+=dt;
+    this.age+=elapsed;
     if(changed || snap){
       this.target.fromArray(pose);
-      const jump=this.target.distanceToSquared(this.position)>teleportSq;
+      const jump=!snap && this.teleported();
       this.rotation.fromArray(pose,3).normalize();
       this.velocity.fromArray(pose,7).clampLength(0,maxSpeed);
       // Preserve fighter speed for lead calculations while bounding visual drift.
