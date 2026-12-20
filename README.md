@@ -221,6 +221,8 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 **Wingtip grazes** cost each aircraft 25 hull points and reduce roll authority on the struck side. Separate and steady the wings. Land on water and idle to repair. Bots now break away earlier in collision-enabled fights.
 
+**Breaking a pursuit** works best within 320 m. Bank hard across an attacker’s line, then reverse as they pass. A Cadet takes longer to recover than an Ace. Bot pilots prefer another open target when two are already attacking one aircraft. Dogfight flight limits are 20,000 m for players and 5,000 m for AI pursuit in open combat. Aircraft performance still limits sustained climbs. Control points still require flight below 1,500 m.
+
 **Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. The separate **Fly beta countdown** still ends play at zero, even during overtime.
 
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Hard impacts destroy both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.

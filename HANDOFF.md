@@ -6,12 +6,14 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v55](https://mayday-pacific.fly.dev/) at `fba99b3`. Public accounts off. Local-only profile server refreshed on port 8098.
+**Current build** · [Fly v57](https://mayday-pacific.fly.dev/) at `86b9676`. Offline 15-bot Corsair and gunner smoke passed. Local accounts on port 8098 only. Watch squad targeting and workload via tests/arena-cost.mjs. Next · expanded mountain regions.
+
+## Earlier handoffs
+
+> [Fly v55](https://mayday-pacific.fly.dev/) at `fba99b3`. Public accounts off. Local-only profile server refreshed on port 8098.
 
 - Retest Multiplayer with two physical devices. Join voice on both. Check Mic signal detected on the sender, Play crew audio on the listener and Reconnect voice if needed. The connection trace used synthetic microphones on one computer, so the original device pair remains unverified.
 - Next · Investigate any remaining reports using input activity, playback status and device information. No TURN server provisioned.
-
-## Earlier handoffs
 
 > [Fly v54](https://mayday-pacific.fly.dev/) at `c8a4f73`. Public accounts off. The local account server at http://127.0.0.1:8098 uses this build.
 

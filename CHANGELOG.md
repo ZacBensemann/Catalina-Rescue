@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v56 and v57 · `ef0c056` and `86b9676` · Full-room performance and pursuit
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers both releases. v56 optimizes target scoring and projectile screening in server/arena.mjs and server/bots.mjs. Arena, HudUI, MissionEntities and ArenaCatalina cache standings, skip high-altitude wave sampling and reduce distant bot geometry from 3,732 triangles to 480. Updated arena-catalina, projectile-impact and arena-cost tests. 802 tests and build passed. Hosted bot launch and migration passed, 48/48 intermediate marker and lead frames moved. Local Edge 720p firing with 15 bots averaged 59.74 FPS over six seconds.
+- v57 tunes server/bots.mjs, GameEngine, FlightDynamics, ArenaWrecks, Breakup and WreckSite. New or updated tests in bot-pressure, bot-reversal, arena-cost, land and wreck-site, registered in package.json. 806 tests and build passed with bundle size warning. Double the player clamp and open pursuit limit. Preserve aircraft power limits and scoring rings.
+- Run `node tests/arena-cost.mjs 2` with or without `--ffa`. In a scripted 900-second team run with two circling pilots, 14 bots and no human gunfire, the share of live human samples targeted by at least three bots fell from 2.37% to 0.24%. 91.47% of AI focus samples targeted bots. Counts represent selected targets, not confirmed shots or kills. This measures local CPU and payload bytes, excluding network and browser overhead. Fly v57 health, public 15-bot launch, radio seat and photo export passed.
+
 ### Codex · Fly v55 · `fba99b3` · Multiplayer lobby and microphone recovery
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers the lobby refresh and radio changes. Changed `CrewLink.ts`, `crew-link.css`, `RoomVoice.ts`, `VoiceChat.ts`, `tests/hosted.py`, `tests/crew_scroll.py` and `tests/voice.py`. No change to hosting or voice audience defaults.

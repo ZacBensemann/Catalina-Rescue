@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Reduce full-room simulation and remote aircraft work.~~ *(Implemented 2026-12-20 by Codex — `ef0c056`: Preserve 20 Hz and shot authority. Use a simpler hull for distant bots.)*
+- [x] ~~Double dogfight height limits and give defensive turns more room to work.~~ *(Implemented 2026-12-20 by Codex — `86b9676`: Human hard cap 20 km, open pursuit 5 km. Reduce crowding and delay reacquisition after a break.)*
 - [x] ~~Stop the multiplayer lobby jumping to the top on each camera refresh.~~ *(Implemented 2026-12-20 by Codex — `fba99b3`: Reset scrolling only on a real expanded-view transition. Reserve the latency line before the first reading.)*
 - [x] ~~Recover blocked or paused crew audio and show outgoing microphone activity.~~ *(Implemented 2026-12-20 by Codex — `fba99b3`: Retry playback on user interaction, report signal when browsers expose it and reconnect muted without leaving the room.)*
 - [x] ~~Compare matched cockpit and chase captures with per-frame rendering counts.~~ *(Implemented 2026-12-20 by Codex — `8b53a28`: The local gallery validates PNG dimensions, sample lengths and scene names before generating an interactive split view.)*
