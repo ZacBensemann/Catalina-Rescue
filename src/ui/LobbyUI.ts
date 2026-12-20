@@ -121,6 +121,7 @@ export class LobbyUI {
   }
 
   public hide(): void {
+    document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
     document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
     this.container.classList.add('hidden');
     if(net.isHost)net.sendGameEvent('flightPlan',{brief:''});
@@ -357,6 +358,7 @@ export class LobbyUI {
     };
 
     this.container.innerHTML = `
+      <button type="button" id="btn-hangar" aria-label="Hangar" title="Inspect aircraft" aria-haspopup="dialog"><span>Hangar</span></button>
       <section class="dispatch">
         <div class="dispatch-copy">
           <div class="paused-actions">
@@ -686,10 +688,29 @@ export class LobbyUI {
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
     bindSortieKeys(this.container);
     const plate=this.container.querySelector<HTMLElement>('#dispatch-airframe')!;
-    const updatePlate=()=>{
+    const selectedPlane=()=>{
       const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
       const model=mode==='tasman'?'nz-plane':mode==='free'||mode==='dogfight'?'pacific-plane':null;
-      plate.innerHTML=dispatchPlate(model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value:'catalina');
+      return model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value:'catalina';
+    };
+    const inspect=this.container.querySelector<HTMLButtonElement>('#btn-hangar')!;
+    inspect.onclick=async()=>{
+      if(inspect.ariaBusy==='true'||document.querySelector('dialog[open]'))return;
+      inspect.ariaBusy='true';
+      try{
+        const {openHangar}=await import('./Hangar');
+        if(inspect.isConnected && inspect.getClientRects().length && !document.querySelector('dialog[open]')){
+          openHangar(selectedPlane());
+        }
+      }catch{
+        inspect.title='Unable to load the hangar. Check your connection and retry.';
+        inspect.querySelector('span')!.textContent='Retry';
+      }finally{
+        inspect.ariaBusy='false';
+      }
+    };
+    const updatePlate=()=>{
+      plate.innerHTML=dispatchPlate(selectedPlane());
     };
     this.container.querySelector('#nz-plane')!.addEventListener('change',updatePlate);
     updatePlate();

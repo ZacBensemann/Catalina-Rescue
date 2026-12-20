@@ -1,5 +1,5 @@
-/* Both launchers live outside the lobby so their dialogs also work in flight. */
-body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open) {
+/* Settings and multiplayer live outside the lobby. Hangar is a fixed child. */
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar) {
   --edge: max(4vw, env(safe-area-inset-right));
   --crew-width: 164px;
   --tool-gap: 10px;
@@ -32,7 +32,7 @@ body:has(#lobby-root:not(.hidden,.custom) .dispatch) #flight-settings-open {
   right: calc(var(--edge) + var(--crew-width) + var(--tool-gap));
   width: 150px;
 }
-body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open)::before {
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar)::before {
   content: '';
   width: var(--icon);
   height: var(--icon);
@@ -46,19 +46,17 @@ body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#
 #crew-link-open {
   --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='7' r='3.5'/%3E%3Cpath d='M2 20v-1a7 5 0 0 1 14 0v1m0-16a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5v1'/%3E%3C/svg%3E");
 }
-body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open):is(:hover,:focus-visible) {
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar):is(:hover,:focus-visible) {
   background: #17384a;
   border-color: var(--brass);
 }
-body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open):focus-visible {
+body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar):focus-visible {
   outline: 2px solid #fff9e8;
   outline-offset: 3px;
 }
-/* Up to tablet portrait width the right end of a 450px menu can pass below
-   the fixed button column when a long dogfight setup scrolls. */
-@media (max-width:880px), (max-height:620px) {
-  /* The fixed launchers are outside the scrolling lobby. Keep the artwork
-     behind them while clipping scrolled buttons at the inner border edge. */
+/* Reserve the three-button row when it could cross the scrolling menu.
+   Match the compact dispatch column breakpoint in dispatch.css. */
+@media (max-width:1060px), (max-height:620px) {
   body:has(#lobby-root:not(.hidden,.custom) .dispatch) {
     --dispatch-tools-top: max(10px, env(safe-area-inset-top));
     --dispatch-tools-row: max(44px, 2.4rem);
@@ -72,7 +70,7 @@ body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#
     border-top-width: calc(var(--dispatch-tools-top) + var(--dispatch-tools-row) + 54px);
   }
   body #lobby-root:not(.hidden,.custom) > .dispatch { padding-top: 8px; }
-  body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open) {
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar) {
     --edge: max(10px, env(safe-area-inset-right));
     --crew-width: 136px;
     --tool-gap: 8px;
@@ -90,4 +88,28 @@ body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#
   body:has(#lobby-root:not(.hidden,.custom) .dispatch) > #voice-chat #voice-panel {
     max-height: calc(100dvh - var(--dispatch-tools-top) - var(--dispatch-tools-row) - 64px);
   }
+}
+
+#btn-hangar {display:none;cursor:pointer}
+body #lobby-root:not(.hidden,.custom):has(.dispatch) #btn-hangar {
+  --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M2 21V8l10-5 10 5v13H2ZM6 21V10h12v11M6 14h12M6 17h12'/%3E%3C/svg%3E");
+  position:fixed;z-index:5;
+  right:calc(var(--edge) + var(--crew-width) + 150px + 2 * var(--tool-gap));
+  width:128px;text-transform:uppercase;
+}
+#btn-hangar[aria-busy=true]{cursor:progress}
+@media(max-width:1060px),(max-height:620px){
+  body #lobby-root:not(.hidden,.custom):has(.dispatch) #btn-hangar {
+    right:calc(var(--edge) + var(--crew-width) + 130px + 2 * var(--tool-gap));
+    width:108px;
+  }
+}
+@media(max-width:420px){
+  body #lobby-root:not(.hidden,.custom):has(.dispatch) #btn-hangar {width:44px}
+  #btn-hangar span {display:none}
+}
+@media(max-width:350px){
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#crew-link-open,#btn-hangar) {--crew-width:118px;--tool-gap:5px;gap:3px;font-size:10px}
+  body:has(#lobby-root:not(.hidden,.custom) .dispatch) #flight-settings-open {width:110px}
+  body #lobby-root:not(.hidden,.custom):has(.dispatch) #btn-hangar {right:calc(var(--edge) + var(--crew-width) + 120px)}
 }

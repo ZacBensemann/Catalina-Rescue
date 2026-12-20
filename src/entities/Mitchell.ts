@@ -3,6 +3,7 @@ import type {Livery} from '../game/Livery';
 import type {FlightTelemetry} from '../types';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FlightPanel} from './FlightPanel.ts';
+import {propellerBlades,propellerTexture} from '../graphics/Propeller.ts';
 
 type Point=[number,number,number];
 type Ring=[number,number,number,number];
@@ -174,6 +175,7 @@ export class Mitchell {
   private readonly guns=new T.Group();
   private readonly legs:T.Group[]=[];
   private readonly props:T.Group[]=[];
+  private readonly propMap=propellerTexture();
   private readonly pilots=new T.Group();
   readonly cockpitGroup=new T.Group();
   private readonly instruments?:FlightPanel;
@@ -214,7 +216,9 @@ export class Mitchell {
     windows.add(new T.SphereGeometry(.64,20,12),glass,[0,1.49,-1.3]);
     const guns=new Parts();
     guns.box([0,-.08,0],[.53,.29,.64],black);
-    const blur=new T.MeshBasicMaterial({transparent:true,opacity:.13,color:0x393124,side:T.DoubleSide,depthWrite:false});
+    const blur=new T.MeshBasicMaterial({transparent:true,map:this.propMap,side:T.DoubleSide,depthWrite:false});
+    blur.forceSinglePass=true;
+    const blades=propellerBlades(1.81,3), disc=new T.CircleGeometry(1.81,48);
     for(const s of [-1,1]){
       guns.rod([s*.18,0,0],[s*.18,0,-1.55],.042,black);
       guns.rod([s*.18,0,-1.4],[s*.18,0,-1.56],.054,0x526063);
@@ -255,15 +259,14 @@ export class Mitchell {
         skin.rod([x+c*.9,.14+v*.9,-2.38],[x+c*.96,.14+v*.96,-2.12],.085,moss,6);
       }
       skin.rod([x,.14,-3.7],[x,.14,-4.21],.22,alloy,14);
-      const hub=new T.Group(), blades=new Parts();
+      const hub=new T.Group();
       hub.position.set(x,.14,-4);
-      for(let i=0;i<3;i++){
-        const angle=i*tau/3;
-        blades.add(new T.BoxGeometry(.178,1.51,.054).translate(0,.942,0).rotateZ(angle),black);
-        blades.add(new T.BoxGeometry(.177,.115,.053).translate(0,1.75,0).rotateZ(angle),gold);
-      }
-      blades.flush(hub,this.paint);
-      hub.add(new T.Mesh(new T.CircleGeometry(1.81,48),blur));
+      // Independent parked phases. The radial blur stays fixed while running.
+      hub.rotation.z=s<0?.12:-.46;
+      const stopped=new T.Mesh(blades,this.paint), running=new T.Mesh(disc,blur);
+      stopped.castShadow=stopped.receiveShadow=true;
+      running.visible=false;
+      hub.add(stopped,running);
       this.props.push(hub);this.root.add(hub);
       this.wheel(x,-.45,.28,.465);
       skin.add(loft([[0,1.17,.13,.78],[2.84,.92,.104,.78],[3.62,.74,.076,.78],[3.7,.01,.01,.78]],primary,belly,detailed?'tail':undefined,s).rotateY(s*Math.PI/2),undefined,[0,0,6.61]);
@@ -314,6 +317,13 @@ export class Mitchell {
     cabin.add(panel);
     fixed.box([0,.855,-4.207],[1.62,.419,.025],steel);
     fixed.rod([-.915,1.08,-4.116],[.915,1.08,-4.116],.029,leather,12);
+    // Piped leather glare shield with retaining straps. Keep the metalwork
+    // below the top edge of the coaming and clear of all six dial faces.
+    fixed.rod([-.85,1.091,-4.09],[.85,1.091,-4.09],.003,0xb48954,6);
+    for(const x of [-.788,-.51,-.253,0,.253,.51,.788]){
+      fixed.rod([x-.011,1.08,-4.116],[x+.011,1.08,-4.116],.032,black,12);
+      fixed.rod([x,1.079,-4.086],[x,1.079,-4.081],.005,alloy,6);
+    }
     for(let i=0;i<6;i++){
       const x=(i-2.5)*1.52/6;
       fixed.add(new T.TorusGeometry(.117,.006,5,32),black,[x,.875,-4.188]);
@@ -343,6 +353,23 @@ export class Mitchell {
       fixed.box([s*.85,1.022,-3.57],[.136,.051,1.46],zinc);
       fixed.rod([s*.802,1.033,-4.26],[s*.802,1.033,-2.91],.017,leather);
       fixed.box([s*.862,.866,-3.994],[.083,.32,.39],black);
+      // Recessed side consoles with guarded, colour-keyed toggles. The rails
+      // frame the switch row when looking down past either window sill.
+      const side=s*.813;
+      fixed.box([side,.884,-3.996],[.018,.181,.329],steel);
+      fixed.box([s*.802,.884,-3.996],[.008,.149,.309],black);
+      for(const z of [-4.126,-4.009,-3.875]){
+        fixed.rod([s*.799,.831,z],[s*.76,.831,z],.006,alloy,6);
+        fixed.rod([s*.76,.831,z],[s*.76,.935,z],.006,alloy,6);
+        fixed.rod([s*.76,.935,z],[s*.799,.935,z],.006,alloy,6);
+      }
+      for(const [i,z] of [-4.095,-4.043,-3.97,-3.911].entries()){
+        const y=i===0?.861:.907;
+        fixed.rod([s*.799,.884,z],[s*.792,.884,z],.018,steel);
+        fixed.rod([s*.792,.884,z],[s*.767,y,z],.006,alloy,6);
+        fixed.box([s*.765,y,z],[.015,.016,.026],i===0?red:cream);
+        fixed.box([s*.797,.936,z],[.004,.008,.029],i===0?gold:cream);
+      }
       for(let i=0;i<8;i++){
         const z=-4.17+i*.153;
         fixed.rod([s*.837,1.046,z],[s*.837,1.051,z],.009,alloy,6);
@@ -391,14 +418,19 @@ export class Mitchell {
       rim.rod([0,0,-.04],[0,0,.025],.056,black,16);
       rim.rod([0,0,.025],[0,0,.028],.034,alloy,16);
       rim.rod([0,0,.028],[0,0,.032],.018,steel,6);
+      // Index stripe and inset spoke ribs rotate with the yoke, so even a
+      // small roll input is legible against the darker lower panel.
+      rim.box([0,.044,.026],[.012,.021,.005],cream);
       for(const t of [-1,1]){
         rim.rod([0,0,0],[t*.143,-.028,0],.018,steel);
+        rim.rod([t*.054,-.011,.016],[t*.134,-.026,.016],.005,alloy,6);
         rim.rod([t*.143,-.028,0],[t*.173,.023,.015],.017,black);
         rim.rod([t*.173,.023,.015],[t*.173,.132,.027],.022,leather,12);
         for(let i=1;i<=6;i++){
           const y=.023+i*.0155,z=.015+i*.0017;
           rim.rod([t*.173,y,z],[t*.173,y+.004,z+.00045],.0235,black,12);
         }
+        rim.rod([t*.173,.124,.026],[t*.173,.132,.027],.0235,alloy,10);
         rim.rod([t*.173,.132,.027],[t*.173,.145,.027],.022,black);
         rim.box([t*.173,.149,.027],[.02,.01,.019],t===s?red:steel);
       }
@@ -419,6 +451,8 @@ export class Mitchell {
       handles.rod([x,0,0],[x,.188,0],.009,alloy);
       handles.rod([x-.027,.188,0],[x+.027,.188,0],.034,black,16);
       handles.rod([x+s*.027,.188,0],[x+s*.029,.188,0],.018,cream);
+      handles.rod([x-.005,.188,0],[x+.005,.188,0],.035,cream,16);
+      handles.rod([x+s*.029,.188,0],[x+s*.031,.188,0],.008,steel,6);
       for(const [z,color] of [[-3.86,0x326ba6],[-3.675,red]]){
         fixed.box([s*.107,.754,z],[.015,.006,.145],black);
         fixed.rod([s*.107,.754,z],[s*.107,.819,z-.03],.007,alloy);
@@ -463,7 +497,6 @@ export class Mitchell {
     for(const prop of this.props){
       prop.children[0].visible=!running;
       prop.children[1].visible=running;
-      if(running)prop.rotation.z+=dt*(21+power*30);
     }
     if(!this.instruments)return;
     const entering=cockpit && !this.cockpitGroup.visible;
@@ -489,16 +522,19 @@ export class Mitchell {
 
   dispose(){
     const materials=new Set<T.Material>();
+    const geometries=new Set<T.BufferGeometry>();
     this.root.traverse(o=>{
       if(o instanceof T.Mesh){
-        o.geometry.dispose();
+        geometries.add(o.geometry);
         materials.add(o.material);
       }
     });
+    for(const geo of geometries)geo.dispose();
     for(const mat of materials){
       if(mat instanceof T.MeshStandardMaterial)mat.map?.dispose();
       mat.dispose();
     }
+    this.propMap.dispose();
     this.instruments?.texture.dispose();
     this.root.removeFromParent();
   }

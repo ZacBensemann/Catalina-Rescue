@@ -98,10 +98,43 @@ def check(page):
     print('D-pad selected Free Flight, canceled and committed aircraft edits', flush=True)
 
     opener = page.locator('#flight-settings-open')
+    hangar = page.locator('#btn-hangar')
     for _ in range(5):
-        if opener.evaluate('el=>el===document.activeElement'):
+        if page.locator('#flight-settings-open:focus').count():
+            press(page, LEFT)
+        if page.locator('#btn-hangar:focus').count():
             break
         press(page, UP)
+    expect(hangar).to_be_focused()
+    modal = page.locator('dialog#hangar')
+    model = modal.locator('#hangar-name')
+    set_button(page, A, True)
+    try:
+        expect(modal).to_be_visible(timeout=30000)
+        expect(modal.locator('#hangar-next')).to_be_focused()
+        expect(model).to_have_text('Spitfire')
+    finally:
+        set_button(page, A, False)
+    press(page, START)
+    expect(modal).to_be_visible()
+    expect(flight).to_be_hidden()
+    press(page, A)
+    expect(model).not_to_have_text('Spitfire')
+    for selector in ['[data-view=exterior]', '[data-view=cockpit]', '#hangar-zoom-out',
+                     '#hangar-zoom-in', '#hangar-reset']:
+        press(page, RIGHT)
+        button = modal.locator(selector)
+        expect(button).to_be_focused()
+        press(page, A)
+        if selector.startswith('[data-view'):
+            expect(button).to_have_attribute('aria-pressed', 'true')
+    press(page, B, hold=550)
+    expect(modal).to_be_hidden()
+    expect(hangar).to_be_focused()
+    expect(plane).to_have_value('spitfire')
+    assert page.evaluate('window.launches') == 0
+    print('Hangar held entry, Start guard, aircraft, views, zoom, reset and Back passed', flush=True)
+    press(page, RIGHT)
     expect(opener).to_be_focused()
     press(page, A)
     settings = page.locator('#flight-settings')

@@ -697,7 +697,10 @@ export class PacificWorld {
           // broad cloud shadows, but keep the original squall visibility.
           float thinAir = smoothstep(140.0,1150.0,cameraPosition.y)
                         * (1.0-smoothstep(0.00019,0.00046,uFogDensity));
-          float distanceInMist = dist*uFogDensity*(1.0-0.39*thinAir);
+          // Both flight and crew cameras are perspective. Reciprocal fragment
+          // W gives the same forward depth as terrain FogExp2 at wide angles.
+          // Keep radial distance for wave detail and the offshore fade.
+          float distanceInMist = (uFogDensity/gl_FragCoord.w)*(1.0-0.39*thinAir);
           float fogFactor = 1.0-exp(-distanceInMist*distanceInMist);
           float offshore = smoothstep(800.0,3400.0,dist);
           fogFactor *= 1.0-0.26*thinAir*offshore;

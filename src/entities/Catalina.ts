@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FlightPlumes } from '../graphics/FlightPlumes';
+import { HeadingCompass } from '../graphics/HeadingCompass.ts';
 import type { Livery } from '../game/Livery';
 import {
   AircraftStats,
@@ -67,6 +68,7 @@ export class CatalinaAircraft {
   private fpvPropLevers: THREE.Group[] = [];
   private fpvFlapLever!: THREE.Group;
   private cockpitInstruments = new CockpitInstrumentsCanvas();
+  private headingCompass!: HeadingCompass;
   private instrumentUpdateTimer = 0;
 
   // Winch & particles (water spray + high-G wingtip vortices)
@@ -843,27 +845,11 @@ export class CatalinaAircraft {
     seam.position.z = 0.035;
     this.cockpitGroup.add(seam);
 
-    // Mounted Whiskey Magnetic Compass Housing on top of glareshield (like Image 3!)
-    const compassGroup = new THREE.Group();
-    compassGroup.position.set(0.01, 1.674, -5.07);
-    const compassBox = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.105, 0.10), dashMat);
-    compassGroup.add(compassBox);
-    const compassFace = new THREE.Mesh(
-      new THREE.CircleGeometry(0.036, 16),
-      new THREE.MeshBasicMaterial({ color: 0x1e2c26 })
-    );
-    compassFace.position.z = 0.052;
-    compassGroup.add(compassFace);
-    const compassLine = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.008, 0.005),
-      new THREE.MeshBasicMaterial({ color: 0xffe26a })
-    );
-    compassLine.position.z = 0.054;
-    compassGroup.add(compassLine);
-    const compassRing = new THREE.Mesh(new THREE.TorusGeometry(0.041,0.004,8,32), brassMat);
-    compassRing.position.z = 0.052;
-    compassGroup.add(compassRing);
-    this.cockpitGroup.add(compassGroup);
+    // Face the port pilot while staying clear of the forward sight.
+    this.headingCompass = new HeadingCompass(dashMat);
+    this.headingCompass.position.set(.01,1.674,-5.07);
+    this.headingCompass.rotation.y = -.25;
+    this.cockpitGroup.add(this.headingCompass);
 
     // 3. 1024x512 Live 12-Dial + Real-Blip Green Marine Radar CRT Instrument Panel!
     // Keep the backlit scale markings and silver toggles distinct from the
@@ -1192,6 +1178,7 @@ export class CatalinaAircraft {
     }
 
     // 4. Refresh 1024x512 live 12-dial + green phosphor Marine Radar CRT
+    if(this.cockpitGroup.visible)this.headingCompass.setHeading(telemetry.headingDeg);
     this.instrumentUpdateTimer += dt;
     if (this.cockpitGroup.visible && this.instrumentUpdateTimer >= 0.045) {
       const elapsed = this.instrumentUpdateTimer;

@@ -61,7 +61,7 @@ import {prepareCockpit} from '../graphics/PrepareCockpit';
 import {readCareer,recordFlight} from './PilotLog';
 import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
-import {getLivery} from './Livery';
+import {getLivery,type Livery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
 import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
@@ -163,6 +163,7 @@ export class GameEngine {
 
   private readonly positionLights=new WeakMap<THREE.Object3D,PositionLights>();
   private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
+  private arenaLivery?:Livery;
   private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
@@ -179,7 +180,7 @@ export class GameEngine {
       this.stats=landStats(model,this.stats);
       let plane=this.fightersInUse.get(model);
       if(!plane){
-        plane=new LandPlane(this.scene,model,true);
+        plane=new LandPlane(this.scene,model,true,this.arenaLivery);
         this.fightersInUse.set(model,plane);
       }
       this.landPlane=plane;
@@ -290,6 +291,8 @@ export class GameEngine {
     this.setPaused(true);
     this.arena=undefined;
     this.localArena=undefined;
+    this.fightersInUse.clear();
+    this.arenaLivery=undefined;
     this.input.resetControls();
   }
   private leadHold = new FormationHold();
@@ -582,9 +585,15 @@ export class GameEngine {
     this.arena?.dispose();
     this.fightersInUse.clear();
     this.kitChoice=undefined;
+    // Capture one pilot's paint before local matches acquire an arena snapshot.
+    // Respawns and aircraft swaps keep it for this round, even after a pause.
+    const soloFlight=!multiplayer.inRoom && !config.duel && (!config.arena || !!config.localArena);
+    const pilotXp=soloFlight ? careerRank(readCareer(this.careerOwner)).xp : 0;
+    const livery=soloFlight ? getLivery(pilotXp,this.careerOwner) : undefined;
+    this.arenaLivery=config.localArena ? livery : undefined;
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
-    this.localArena=config.localArena ? new LocalArena({...config.localArena,localBoost:careerRank(readCareer(this.careerOwner)).xp>=localBoostXp},
+    this.localArena=config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
       state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined;
     if(this.localArena){
       config={...config,arena:this.localArena.initial};
@@ -643,9 +652,6 @@ export class GameEngine {
     this.cameraRig.compact=false;
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
     if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
-    // Keep competitive markings identical across pilots. Read local paint only at launch.
-    const livery = multiplayer.inRoom || config.arena || config.duel
-      ? undefined : getLivery(careerRank(readCareer()).xp);
     this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats, livery);
     this.cameraRig.setMode(this.view);
     this.cameraRig.reset();

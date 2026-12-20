@@ -128,7 +128,8 @@
   .dispatch .sorties button{font-size:10px;min-height:44px}
   .dispatch .sortie-icon{width:17px;height:17px}
 }
-@media(max-width:480px) and (orientation:landscape) {
+/* Move the title below the tools when it cannot fit beside Hangar. */
+@media(max-width:580px) and (orientation:landscape) {
   #lobby-root .dispatch h1{position:static;margin-bottom:8px}
 }
 @media(prefers-reduced-motion:no-preference){

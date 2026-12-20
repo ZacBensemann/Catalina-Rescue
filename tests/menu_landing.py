@@ -10,6 +10,38 @@ shots.mkdir(exist_ok=True)
 expect.set_options(timeout=15000)
 
 
+def check_tools(page, label):
+    # Test the visible portion of a scrolling title. A fixed landscape title
+    # can sit above the lobby scrollport and must be measured in full.
+    issues = page.evaluate("""() => {
+        const problems = [];
+        const tools = ['btn-hangar', 'flight-settings-open', 'crew-link-open'];
+        const boxes = [];
+        const title = document.querySelector('.dispatch h1');
+        const rect = title.getBoundingClientRect().toJSON();
+        if (getComputedStyle(title).position !== 'fixed') {
+            const lobby = document.querySelector('#lobby-root');
+            rect.top = Math.max(rect.top, lobby.getBoundingClientRect().top + lobby.clientTop);
+        }
+        if (rect.bottom > rect.top) boxes.push(['title', rect]);
+        for (const id of tools) {
+            const el = document.getElementById(id);
+            const b = el.getBoundingClientRect().toJSON();
+            const hit = document.elementFromPoint(b.x + b.width/2, b.y + b.height/2);
+            if (!el.contains(hit) || b.width < 44 || b.height < 44 || b.left < 0 ||
+                b.right > innerWidth || b.top < 0 || b.bottom > innerHeight)
+                problems.push([id, 'not reachable', b, hit?.id]);
+            for (const [other, a] of boxes) {
+                if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
+                    problems.push([id, 'overlaps', other, a, b]);
+            }
+            boxes.push([id,b]);
+        }
+        return problems;
+    }""")
+    assert not issues, (label, issues)
+
+
 def check(browser, name, width, height, mobile):
     page = browser.new_page(viewport=dict(width=width, height=height),
                             is_mobile=mobile, has_touch=mobile,
@@ -40,7 +72,7 @@ def check(browser, name, width, height, mobile):
         capture('initial')
         baseline = page.evaluate("""() => {
             const actions = [...document.querySelectorAll(
-                '[data-sortie], #btn-run, #btn-custom, #btn-controls, #btn-pilot-log, #flight-settings-open, #crew-link-open')];
+                '[data-sortie], #btn-run, #btn-custom, #btn-controls, #btn-pilot-log, #btn-hangar, #flight-settings-open, #crew-link-open')];
             const report = {visible: [], clipped: []};
             for (const el of actions) {
                 const b = el.getBoundingClientRect();
@@ -58,6 +90,39 @@ def check(browser, name, width, height, mobile):
             assert 'btn-run' in baseline['visible'], (name, baseline)
             expect(launch).to_be_in_viewport(ratio=1)
         fits('initial')
+        hangar = page.locator('#btn-hangar')
+        expect(hangar).to_have_accessible_name('Hangar')
+        expect(hangar).to_have_attribute('aria-haspopup', 'dialog')
+        expect(hangar).to_be_visible()
+        expect(hangar).to_have_css('cursor', 'pointer')
+        check_tools(page, name)
+        # Probe both sides of the compact toolbar, title and icon breakpoints
+        # without paying for an extra browser context or 3D viewer per width.
+        widths = {'compact': (881, 1060, 1061), 'landscape': (481, 580, 581),
+                  'small': (350, 351, 420, 421)}.get(name, ())
+        for w in widths:
+            page.set_viewport_size(dict(width=w, height=height))
+            page.wait_for_function('w => innerWidth === w', arg=w)
+            check_tools(page, (w, height))
+        if widths:
+            page.set_viewport_size(dict(width=width, height=height))
+            page.wait_for_function('w => innerWidth === w', arg=width)
+        if mobile:
+            press('#btn-hangar')
+        else:
+            hangar.focus()
+            page.keyboard.press('Enter')
+        modal = page.locator('dialog#hangar')
+        expect(modal).to_be_visible()
+        expect(modal).to_have_accessible_name('Aircraft hangar Catalina')
+        expect(modal.locator('#hangar-stage canvas')).to_be_visible()
+        if mobile:
+            press('#hangar-close')
+        else:
+            page.keyboard.press('Escape')
+            expect(hangar).to_be_focused()
+        expect(modal).to_be_hidden()
+        expect(page.locator('[data-sortie=run]')).to_have_attribute('aria-pressed', 'true')
         for trigger, dialog, close in (
             ('#flight-settings-open', '#flight-settings', '#flight-settings button[type=submit]'),
             ('#crew-link-open', '#crew-link', '#link-close'),
@@ -69,6 +134,7 @@ def check(browser, name, width, height, mobile):
             press(close)
             expect(page.locator(dialog)).to_be_hidden()
         press('#btn-custom')
+        expect(hangar).to_be_hidden()
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
         for mode, options in (('dogfight', '#fight-rules'), ('free', '#pacific-plane'),
@@ -84,6 +150,7 @@ def check(browser, name, width, height, mobile):
             press('#btn-run', trial=True)
             expect(launch).to_be_in_viewport(ratio=.95)
             if mode == 'dogfight':
+                check_tools(page, (name, mode))
                 capture(mode)
         if not mobile:
             # Start keyboard navigation from a real click on the nested crosshair.
@@ -103,7 +170,7 @@ def check(browser, name, width, height, mobile):
                 expect(active).to_be_focused()
                 expect(active).to_have_attribute('aria-pressed', 'true')
         assert not errors, (name, errors)
-        print(name, 'passed five sorties, launch button, custom mission and four dialogs')
+        print(name, 'passed five sorties, launch button, custom mission and five dialogs')
     except Exception:
         capture('failure')
         raise

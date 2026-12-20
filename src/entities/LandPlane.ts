@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FlightPanel } from './FlightPanel.ts';
+import { propellerBlades, propellerTexture } from '../graphics/Propeller.ts';
 import type { Livery } from '../game/Livery';
 
 type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang';
@@ -19,27 +20,6 @@ function canvasMap(w: number, h: number) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return {texture, ctx: canvas.getContext('2d')!};
-}
-
-// One rotationally smooth disk for all prop radii, including remote fighters.
-// The blade tips sweep a faint, feathered amber band instead of a hard rim.
-let propellerDisk: THREE.CanvasTexture | undefined;
-function propellerTexture() {
-  if (propellerDisk) return propellerDisk;
-  const {texture,ctx}=canvasMap(256,256);
-  const sweep=ctx.createRadialGradient(128,128,0,128,128,128);
-  sweep.addColorStop(0, 'rgba(28,34,36,0)');
-  sweep.addColorStop(.17, 'rgba(28,34,36,.19)');
-  sweep.addColorStop(.35, 'rgba(28,34,36,.14)');
-  sweep.addColorStop(.65, 'rgba(32,39,42,.078)');
-  sweep.addColorStop(.87, 'rgba(38,43,43,.045)');
-  sweep.addColorStop(.92, 'rgba(140,119,75,.036)');
-  sweep.addColorStop(.96, 'rgba(235,183,82,.115)');
-  sweep.addColorStop(1, 'rgba(235,183,82,0)');
-  ctx.fillStyle=sweep;
-  ctx.fillRect(0,0,256,256);
-  propellerDisk=texture;
-  return texture;
 }
 
 // Rings with a duplicated UV seam, joined in the same order for all lofts.
@@ -988,10 +968,21 @@ export class LandPlane {
       if(!this.mustang && !this.corsair && !this.zero){
         this.part(new THREE.TorusGeometry(.078,.013,8,24),this.rubber,[0,0,0],this.yoke);
         this.rod([-.06,0,0],[.06,0,0],.012,this.trim,this.yoke);
+        this.rod([.047,-.054,.012],[.058,.047,.012],.006,this.alloy,this.yoke);
+      }else if(this.zero){
+        this.rod([0,-.06,0],[0,.064,-.012],.018,this.trim,this.yoke);
+        this.part(new THREE.SphereGeometry(.032,12,8),this.rubber,[0,.053,-.012],this.yoke);
+        this.rod([-.029,.016,0],[-.029,.06,-.01],.006,this.alloy,this.yoke);
       }else{
         this.rod([0,-.06,0],[0,.077,-.016],.026,this.rubber,this.yoke);
         for(let i=-2;i<4;i++)
           this.rod([0,i*.014,-.007],[0,i*.014+.005,-.007],.027,this.trim,this.yoke);
+        if(this.mustang){
+          this.box([.085,.038,.045],[-.009,.054,-.011],this.trim,this.yoke);
+          this.rod([-.036,.054,.009],[-.036,.054,.017],.011,this.alloy,this.yoke);
+        }else{
+          this.rod([-.036,.055,-.01],[.036,.055,-.01],.019,this.trim,this.yoke);
+        }
       }
       this.box([.042,.022,.039],[0,.077,-.014],finish(0xb5311e),this.yoke);
       this.rod([0,0,0],[0,-.104,0],.018,this.trim,this.yoke);
@@ -1028,26 +1019,58 @@ export class LandPlane {
     if(c || this.corsair) spinner.scale.setScalar(.77);
     const radius = this.zero?1.45:this.corsair?1.62:c?.946:1.52;
     const n = this.mustang?4:c ? 2 : 3;
-    const tip = finish(0xe8af38);
-    for(let i=0;i<n;i++) {
-      const angle = i*tau/n;
-      const blade = this.part(new THREE.SphereGeometry(1,12,12),this.rubber,
-        [-Math.sin(angle)*radius*.55,Math.cos(angle)*radius*.55,0],this.blades);
-      blade.scale.set(.075,radius*.45,.024);
-      blade.rotation.z = angle;
-      const edge = this.box([.085,.069,.022],[-Math.sin(angle)*(radius-.048),
-        Math.cos(angle)*(radius-.048),0],tip,this.blades);
-      edge.rotation.z=angle;
+    if(this.dash){
+      this.part(propellerBlades(radius,n),new THREE.MeshStandardMaterial({
+        vertexColors:true,roughness:.52,metalness:.28
+      }),[0,0,0],this.blades);
+    }else{
+      const tip = finish(0xe8af38);
+      for(let i=0;i<n;i++) {
+        const angle = i*tau/n;
+        const blade = this.part(new THREE.SphereGeometry(1,12,12),this.rubber,
+          [-Math.sin(angle)*radius*.55,Math.cos(angle)*radius*.55,0],this.blades);
+        blade.scale.set(.075,radius*.45,.024);
+        blade.rotation.z = angle;
+        const edge = this.box([.085,.069,.022],[-Math.sin(angle)*(radius-.048),
+          Math.cos(angle)*(radius-.048),0],tip,this.blades);
+        edge.rotation.z=angle;
+      }
     }
     this.blur.map=propellerTexture();
     this.part(new THREE.CircleGeometry(radius,48),this.blur,[0,0,0],this.prop);
+  }
+
+  // A single small static face replaces the separate grip material draw.
+  // The trainer's frequency windows are decorative, not network controls.
+  private equipmentFace(width:number,height:number,pos:XYZ){
+    const {texture,ctx:g}=canvasMap(256,64);
+    g.fillStyle='#101518';
+    g.fillRect(0,0,256,64);
+    g.textAlign='center';
+    if(this.cessna){
+      g.fillStyle='#cad4c8';
+      g.font='bold 16px monospace';
+      g.fillText('COM',77,19);
+      g.fillText('NAV',179,19);
+      g.font='bold 26px monospace';
+      g.fillStyle='#ffad50';
+      g.fillText('122.80',77,47);
+      g.fillText('113.60',179,47);
+    }else{
+      g.fillStyle=this.zero?'#eed99d':'#ebe4c9';
+      g.font='bold 34px monospace';
+      g.fillText(this.mustang?'K-14':this.corsair?'MK 8':this.zero?'TYPE 98':'MK II',128,39);
+      for(let i=0;i<=20;i++)g.fillRect(38+i*9,54-i%2*4,3,7+i%2*4);
+    }
+    this.part(new THREE.PlaneGeometry(width,height),
+      new THREE.MeshBasicMaterial({map:texture,toneMapped:false}),pos,this.cockpitGroup);
   }
 
   private buildPanelTrim(w:number,h:number,y:number,z:number){
     const pit=this.cockpitGroup,c=this.cessna;
     const apron=finish(c?0xb69673:this.zero?0x346860:this.mustang?0x414b33:this.corsair?0x294751:0x57715f,.32,.54);
     const warning=finish(c?0xd44128:0xf6a72b,.14,.4);
-    const grip=finish(c?0x44372b:0x272523,.08,.78);
+    const grip=this.rubber;
     const edge=w/2;
     const dialY=y+h*.04;
     const rail=y+h*.5;
@@ -1099,6 +1122,17 @@ export class LandPlane {
     // Inset switch plates and guarded ignition toggle.
     for(const side of [-1,1]){
       const x=side*w*.292;
+      if(c && side===1){
+        this.box([.246,.069,.025],[x,stripY,z+.014],this.rubber,pit);
+        this.equipmentFace(.234,.061,[x,stripY,z+.027]);
+        for(const s of [-1,1]){
+          const knob=x+s*.098;
+          this.rod([knob,stripY,z+.027],[knob,stripY,z+.034],.018,this.alloy,pit);
+          this.rod([knob,stripY,z+.034],[knob,stripY,z+.053],.014,this.trim,pit);
+          this.box([.003,.008,.002],[knob,stripY+.007,z+.053],this.alloy,pit);
+        }
+        continue;
+      }
       this.box([w*.212,.054,.009],[x,stripY,z+.005],this.trim,pit);
       for(let i=-2;i<=2;i++){
         const px=x+i*w*.039;
@@ -1127,8 +1161,32 @@ export class LandPlane {
       // Reflector sight leaves the centre open for the projected weapon cue.
       const half=this.zero?.072:this.corsair?.098:.084;
       const sightZ=z-.017;
-      this.box([half*2+.022,.024,.091],[0,rail+.044,sightZ],this.trim,pit);
+      const baseY=rail+.049;
+      const width=this.mustang?.202:this.corsair?.228:this.zero?.155:.182;
+      this.box([width,.046,.091],[0,baseY,sightZ],this.trim,pit);
+      this.equipmentFace(width-.012,.038,[0,baseY,sightZ+.046]);
       for(const s of [-1,1]){
+        // Shape the armour edges against the existing bow. Leave the centre
+        // clear for the reflector and its projected lead marker.
+        const base:XYZ=[s*(this.zero?.236:this.corsair?.329:.277),rail+.028,z+.022];
+        const top:XYZ=[s*(this.zero?.207:this.corsair?.307:.254),
+          this.zero?1.211:this.corsair?1.11:1.172,.684];
+        if(this.zero){
+          this.rod(base,top,.009,apron,pit);
+          this.rod([s*.223,1.031,.569],[s*.35,1.031,.614],.008,apron,pit);
+        }else if(this.corsair){
+          this.rod(base,top,.018,apron,pit);
+          this.rod([s*.275,rail+.03,z+.025],[s*.321,.989,.582],.013,this.trim,pit);
+        }else if(this.mustang){
+          this.rod([s*.318,rail+.027,z+.034],[s*.334,1.095,.68],.01,this.alloy,pit);
+        }else{
+          this.rod(base,top,.014,apron,pit);
+          this.rod([s*.271,.963,.532],[s*.368,.963,.544],.009,this.trim,pit);
+        }
+        const x=s*(width/2-.017);
+        const r=this.corsair?.015:this.zero?.007:.01;
+        this.rod([x,baseY,sightZ+.046],[x,baseY,sightZ+.061],r,this.alloy,pit);
+        this.rod([x,baseY,sightZ+.061],[x,baseY,sightZ+.064],r*.74,this.rubber,pit);
         this.rod([s*half,rail+.047,sightZ],[s*half,1.074,sightZ-.022],.004,this.trim,pit);
         this.rod([s*half,rail+.047,sightZ],[s*half,.966,sightZ-.007],.009,this.alloy,pit);
       }

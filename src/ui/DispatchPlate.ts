@@ -2,7 +2,7 @@
 // engines and horizontal stabiliser to keep both halves aligned at small sizes.
 type Planform = {code:string; name:string; outline:string; trim:string; canopy:string};
 
-const aircraft:Record<string,Planform> = {
+export const aircraft:Record<string,Planform> = {
   catalina: {
     code:'PBY-5', name:'Catalina',
     outline:'M1 8Q-7 8-7 22L-8 34H-24V24Q-30 21-36 24V34H-57L-76 37V51L-59 54H-36L-34 59H-26L-24 54H-8L-4 90L-27 94Q-32 96-30 103L-4 105L-2 112H1Z',

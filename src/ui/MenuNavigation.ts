@@ -11,6 +11,7 @@ export function installMenuNavigation(){
   const lobby=document.getElementById('lobby-root')!;
   let root:HTMLElement|null=null, last:HTMLElement|null=null;
   let device:number|undefined;
+  let hangarInput:MenuPadEvent['kind']|undefined;
   let identity="";
   const kitReady=new Map<number,{id:string; mapping:string}>();
   // During a loss replay the pilot may still be holding the flight stick.
@@ -64,6 +65,7 @@ export function installMenuNavigation(){
     return null;
   }
   function clear(rollback=false){
+    hangarInput=undefined;
     kitReady.clear();
     if(rollback && edit.active?.isConnected)edit.handle('back');
     edit.reset();
@@ -73,7 +75,8 @@ export function installMenuNavigation(){
     last=null;
   }
   function first(targets:HTMLElement[]){
-    return targets.find(t=>t.matches('.resume-note')) ??
+    return targets.find(t=>t.id==='hangar-next') ??
+      targets.find(t=>t.matches('.resume-note')) ??
       targets.find(t=>t.matches('[data-sortie][aria-pressed=true]')) ?? targets[0];
   }
   function route(scope:HTMLElement,{action,kind,index}:MenuPadEvent){
@@ -88,7 +91,7 @@ export function installMenuNavigation(){
       if(action!=='start')edit.handle(action);
     }else if(action==='back'){
       if(scope instanceof HTMLDialogElement){
-        const cancel=scope.querySelector<HTMLButtonElement>('.profile-editor:not([hidden]) #profile-cancel');
+        const cancel=scope.querySelector<HTMLButtonElement>('#hangar-close,.profile-editor:not([hidden]) #profile-cancel');
         if(cancel)cancel.click();else scope.close();
       }else choices.find(t=>t.matches('#btn-back,.resume-note,#arena-lobby,#btn-end-lobby'))?.click();
     }else if(action==='start'){
@@ -98,6 +101,7 @@ export function installMenuNavigation(){
         const target=first(choices);
         if(target)focusMenuTarget(target);
       }else if(!edit.begin(selected) && !(selected instanceof HTMLInputElement && keyboard.begin(selected,kind))){
+        if(selected.id==='btn-hangar')hangarInput=kind;
         selected.click();
       }
     }else{
@@ -110,9 +114,10 @@ export function installMenuNavigation(){
     if(next!==scope){
       root=next;
       edit.reset();
+      hangarInput=undefined;
       const targets=menuTargets(next);
-      if(!targets.some(t=>t===document.activeElement)){
-        const target=first(targets);
+      if(next.id==='hangar' || !targets.some(t=>t===document.activeElement)){
+        const target=scope.id==='hangar' ? targets.find(t=>t.id==='btn-hangar')??first(targets) : first(targets);
         if(target)focusMenuTarget(target);
       }
     }
@@ -123,8 +128,23 @@ export function installMenuNavigation(){
     requestAnimationFrame(frame);
     if(document.hidden)return;
     const next=current();
+    // The 3D viewer loads on demand. Consume held controls until it opens
+    // or loading fails, so Start cannot launch a flight during the import.
+    if(next===lobby && document.getElementById('btn-hangar')?.getAttribute('aria-busy')==='true'){
+      sampler.reset();
+      return;
+    }
+    const entry=next?.id==='hangar'?hangarInput:undefined;
+    hangarInput=undefined;
     if(next!==root){
-      clear();
+      if(entry && next){
+        // Pointer and keyboard users keep the stage's autofocus. A pilot
+        // using a controller can immediately browse with a fresh trigger.
+        const target=first(menuTargets(next));
+        if(target)focusMenuTarget(target);
+        last=target??null;
+        hints.show(next,entry,false);
+      }else clear();
       sampler.reset();
       root=next;
     }

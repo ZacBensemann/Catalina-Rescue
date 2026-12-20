@@ -33,7 +33,8 @@ function measure(element: HTMLElement) {
   const rect = face(element).getBoundingClientRect();
   // Fixed tools and controls outside inner scrollers must keep their logical
   // place even when an offscreen content row passes behind them.
-  const band = element.closest(tools + ',#pilot-log > header,.remap-header,.remap-banner') ? -1
+  // Hangar belongs to the same fixed row but already lives inside the lobby.
+  const band = element.closest(tools + ',#btn-hangar,#pilot-log > header,.remap-header,.remap-banner') ? -1
     : element.closest('#flight-settings footer,.remap-footer') ? 1 : 0;
   return { element, band, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, height: rect.height };
 }
