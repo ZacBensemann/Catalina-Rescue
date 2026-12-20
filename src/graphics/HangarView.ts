@@ -19,7 +19,7 @@ export class HangarView {
   private readonly mount:HTMLElement;
   private readonly observer?:ResizeObserver;
   private aircraft?:HangarModel;
-  private selected?:Model;
+  private paintKey?:string;
   private cockpit = false;
   private yaw = 0;
   private pitch = 0;
@@ -63,15 +63,20 @@ export class HangarView {
 
   select(model:Model, paint:Livery|undefined):void {
     if (this.disposed) return;
-    const next = new HangarModel(this.scene,model,paint);
-    this.aircraft?.dispose();
+    const key = paint && paint.id!=='stock' ? `${paint.primary}/${paint.accent}` : 'stock';
+    const previous = this.aircraft;
+    if (model===previous?.model && this.paintKey===key) return;
+    // Skins include baked decals and vertex colours. A material tint would
+    // also recolour markings and could not restore the original Stock finish.
+    const next = new HangarModel(this.scene,model,paint,previous);
+    previous?.dispose();
     this.aircraft = next;
+    this.paintKey = key;
     this.stage.frame(next);
     next.setCockpit(this.cockpit);
     this.stage.setCockpit(this.cockpit);
-    if (model !== this.selected) this.reset();
+    if (model !== previous?.model) this.reset();
     else this.invalidate();
-    this.selected = model;
   }
 
   setCockpit(value:boolean):void {
@@ -143,7 +148,7 @@ export class HangarView {
       // visible from above. The Mustang's large prop needs more clearance.
       const wide=MathUtils.smoothstep(camera.aspect,1.8,2.4);
       const low=1-MathUtils.smoothstep(pitch,.23,.39);
-      const mustang=this.selected==='mustang';
+      const mustang=aircraft.model==='mustang';
       const framing=1+wide*low*(mustang ? .09 : .17);
       camera.zoom=Math.max(1,1.05*this.magnification/fit)*framing;
       const range=aircraft.subjectRadius*Math.max(1.05,fit/this.magnification);

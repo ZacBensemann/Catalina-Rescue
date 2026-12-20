@@ -80,7 +80,8 @@ export class HangarModel {
   private readonly position:THREE.Vector3;
   private cockpit?:boolean;
 
-  constructor(scene:THREE.Scene,model:NonNullable<MissionConfig['model']>,paint:Livery|undefined) {
+  constructor(scene:THREE.Scene,model:NonNullable<MissionConfig['model']>,paint:Livery|undefined,
+              previous?:HangarModel) {
     this.model=model;
     // Constructors can also add auxiliary objects (e.g. the winch cable).
     // Gather those under our root so swapping aircraft cannot leak them.
@@ -101,6 +102,14 @@ export class HangarModel {
     scene.add(this.root);
     while (staging.children.length) this.root.add(staging.children[0]);
     this.setCockpit(false);
+
+    // Paint changes the skin, never the silhouette. Keep the original framing
+    // and skip rescanning every position buffer while previewing liveries.
+    if (previous?.model===model) {
+      this.center.copy(previous.center);
+      this.subjectRadius=previous.subjectRadius;
+      return;
+    }
 
     // Bound the parked exterior without counting the hidden cockpit, rotors
     // or light targets. A box diagonal would leave too much air at the tips.

@@ -1,4 +1,8 @@
+import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
+import {createCatalinaDeck} from '../graphics/CatalinaTrim.ts';
+import {createFlyingBoatHull} from '../graphics/FlyingBoatHull.ts';
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FlightPlumes } from '../graphics/FlightPlumes';
 import { HeadingCompass } from '../graphics/HeadingCompass.ts';
 import type { Livery } from '../game/Livery';
@@ -175,59 +179,10 @@ export class CatalinaAircraft {
     // =========================================================================
     // 1. SCULPTED HIGH-SEGMENT PBY-5A FLYING-BOAT FUSELAGE (fuselageOnlyGroup)
     // =========================================================================
-    const hullProfile: THREE.Vector2[] = [
-      new THREE.Vector2(0.01, -9.9),  // nose tip
-      new THREE.Vector2(0.76, -9.4),  // nose turret ring
-      new THREE.Vector2(1.22, -8.2),  // bow deck
-      new THREE.Vector2(1.48, -6.4),  // forward hull
-      new THREE.Vector2(1.66, -4.2),  // cockpit hull
-      new THREE.Vector2(1.72, -1.2),  // mid flying-boat beam
-      new THREE.Vector2(1.60, 1.4),   // behind step
-      new THREE.Vector2(1.48, 3.0),   // waist blister bay
-      new THREE.Vector2(1.06, 6.2),   // aft taper
-      new THREE.Vector2(0.52, 8.8),   // tail cone
-      new THREE.Vector2(0.08, 9.85),
-    ];
-    const fuselageGeo = new THREE.LatheGeometry(hullProfile, 24);
-    fuselageGeo.rotateX(Math.PI / 2);
-    fuselageGeo.scale(0.92, 0.86, 1);
-    const fuselage = new THREE.Mesh(fuselageGeo, hullMat);
-    fuselage.position.set(0, 0.26, 0);
-    this.fuselageOnlyGroup.add(fuselage);
-
-    // 2. Stepped V-Chine Flying-Boat Keel (forward planing hull + aft stepped keel)
-    const keelShape = new THREE.Shape();
-    keelShape.moveTo(-1.48, 0.02);
-    keelShape.lineTo(0, -1.08);
-    keelShape.lineTo(1.48, 0.02);
-    keelShape.lineTo(1.36, 0.44);
-    keelShape.lineTo(-1.36, 0.44);
-    keelShape.closePath();
-
-    const fwdKeelGeo = new THREE.ExtrudeGeometry(keelShape, {
-      depth: 8.6,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      steps: 1,
-      bevelSize: 0.14,
-      bevelThickness: 0.36,
-    });
-    fwdKeelGeo.translate(0, -0.56, -7.8);
-    const fwdKeel = new THREE.Mesh(fwdKeelGeo, bellyMat);
-    this.fuselageOnlyGroup.add(fwdKeel);
-
-    const aftKeelGeo = new THREE.ExtrudeGeometry(keelShape, {
-      depth: 4.8,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: 0.1,
-      bevelThickness: 0.25,
-    });
-    aftKeelGeo.scale(0.76, 0.65, 1);
-    aftKeelGeo.translate(0, -0.26, 0.85);
-    const aftKeel = new THREE.Mesh(aftKeelGeo, bellyMat);
-    this.fuselageOnlyGroup.add(aftKeel);
+    const {shell,keel}=createFlyingBoatHull();
+    const keelMat=bellyMat.clone();
+    keelMat.vertexColors=true;
+    this.fuselageOnlyGroup.add(new THREE.Mesh(shell,hullMat),new THREE.Mesh(keel,keelMat));
 
     // 3. ICONIC RETRACTED AMPHIBIOUS MAIN LANDING GEAR WHEELS RECESSED IN FUSELAGE SIDES!
     // Exact signature PBY-5A detail from 1_mayday_pacific_concept.jpg
@@ -259,54 +214,7 @@ export class CatalinaAircraft {
       this.fuselageOnlyGroup.add(wheelWell);
     }
 
-    // 4. Framed Exterior Cockpit Greenhouse + Pilot Silhouettes
-    const canopyGeo = new THREE.CylinderGeometry(0.96, 1.34, 3.25, 12, 1, false, -Math.PI * 0.5, Math.PI);
-    canopyGeo.rotateZ(Math.PI / 2);
-    canopyGeo.rotateY(Math.PI / 2);
-    const canopy = new THREE.Mesh(canopyGeo, glassMat);
-    canopy.scale.set(1.0, 0.84, 1.0);
-    canopy.position.set(0, 1.24, -4.65);
-    this.fuselageOnlyGroup.add(canopy);
-
-    // Exterior canopy metal mullions
-    for (const zOff of [-6.0, -5.1, -3.9]) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.045, 6, 16, Math.PI), hullMat);
-      rib.position.set(0, 1.24, zOff);
-      rib.scale.set(1.06, 0.88, 1);
-      this.fuselageOnlyGroup.add(rib);
-    }
-    const centerMullion = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.06), hullMat);
-    centerMullion.position.set(0, 1.62, -5.85);
-    centerMullion.rotation.x = 0.42;
-    this.fuselageOnlyGroup.add(centerMullion);
-
-    // Pilot & co-pilot silhouettes inside exterior canopy
-    for (const px of [-0.38, 0.38]) {
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), crewSilhouetteMat);
-      head.position.set(px, 1.56, -4.65);
-      this.fuselageOnlyGroup.add(head);
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.42, 8), crewSilhouetteMat);
-      torso.position.set(px, 1.25, -4.65);
-      this.fuselageOnlyGroup.add(torso);
-    }
-
-    // Framed Nose Turret Dome + Twin Barrels matching loadout
-    const noseDome = new THREE.Mesh(new THREE.SphereGeometry(0.84, 16, 12), glassMat);
-    noseDome.position.set(0, 0.54, -8.82);
-    this.fuselageOnlyGroup.add(noseDome);
-
-    const noseFrameRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.045, 8, 18), hullMat);
-    noseFrameRing.position.set(0, 0.54, -8.78);
-    this.fuselageOnlyGroup.add(noseFrameRing);
-
-    const barrelLen = loadout.turret === 'flak' ? 1.95 : loadout.turret === 'autocannon' ? 2.55 : 1.75;
-    const barrelRad = loadout.turret === 'flak' ? 0.13 : 0.065;
-    for (const s of [-0.15, 0.15]) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRad, barrelRad, barrelLen, 8), darkMetal);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(s, 0.64, -9.85);
-      this.fuselageOnlyGroup.add(barrel);
-    }
+    addCatalinaCanopy(this.fuselageOnlyGroup,glassMat,loadout.turret,paint?.primary);
 
     // Side cockpit & hull porthole windows
     for (const side of [-1, 1]) {
@@ -790,6 +698,10 @@ export class CatalinaAircraft {
       roughness: 0.38,
       metalness: 0.72,
     });
+    // Bake only the fixed framing into cockpit space. Keep the original
+    // per-box UVs, sharp normals and materials, including the inset channels.
+    const frameParts: THREE.BoxGeometry[] = [];
+    const frameInsets: THREE.BoxGeometry[] = [];
     const frameRivets: THREE.Matrix4[] = [];
     function addRivet(x:number, y:number, z:number, radius:number) {
       frameRivets.push(new THREE.Matrix4().makeScale(radius,radius,radius).setPosition(x,y,z));
@@ -797,13 +709,10 @@ export class CatalinaAircraft {
 
     // 1. Sealed lower side coamings, window sills & cockpit floor (zero ocean gaps!)
     for (const s of [-1, 1]) {
-      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 2.55), oliveFrame);
-      sideWall.position.set(s * 1.24, 0.85, -4.65);
-      this.cockpitGroup.add(sideWall);
-
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.085, 2.45), oliveFrame);
-      sill.position.set(s * 1.14, 1.41, -4.65);
-      this.cockpitGroup.add(sill);
+      frameParts.push(
+        new THREE.BoxGeometry(.18,1.15,2.55).translate(s*1.24,.85,-4.65),
+        new THREE.BoxGeometry(.16,.085,2.45).translate(s*1.14,1.41,-4.65)
+      );
 
       // Raised 3D rivets along side window sills (signature Image-3 close-up detail!)
       for (let rz = -5.35; rz <= -3.95; rz += 0.14) {
@@ -811,9 +720,7 @@ export class CatalinaAircraft {
       }
     }
 
-    const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.14, 2.7), dashMat);
-    floorDeck.position.set(0, 0.58, -4.85);
-    this.cockpitGroup.add(floorDeck);
+    this.cockpitGroup.add(createCatalinaDeck());
 
     // Subtle bow nose deck visible right outside the lower windshield center (like Image 3!)
     const outerBowCap = new THREE.Mesh(
@@ -890,13 +797,9 @@ export class CatalinaAircraft {
     // Reinforcing strips on the mullions and the cockpit roof stringers
     // give the canopy thickness at the edges of the pilot's view.
     for (const side of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.48,0.058,0.085), oliveFrame);
-      rail.position.set(side*1.27,2.078,-4.74);
-      rail.rotation.y = -side*0.68;
-      this.cockpitGroup.add(rail);
-      const inset = new THREE.Mesh(new THREE.BoxGeometry(1.48,0.012,0.089), steelMat);
-      inset.position.y = -0.019;
-      rail.add(inset);
+      const rail = new THREE.Matrix4().makeRotationY(-side*.68).setPosition(side*1.27,2.078,-4.74);
+      frameParts.push(new THREE.BoxGeometry(1.48,.058,.085).applyMatrix4(rail));
+      frameInsets.push(new THREE.BoxGeometry(1.48,.012,.089).translate(0,-.019,0).applyMatrix4(rail));
     }
 
     // 4. Iconic Curved Olive-Drab Riveted Arched Greenhouse Canopy (Image 3!)
@@ -919,22 +822,23 @@ export class CatalinaAircraft {
       [1.12, 1.84, -4.55, 0, 0, 0.16, 0.68],       // right side frame post
     ];
     for (const [x, y, z, rx, ry, rz, h] of mullions) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.055, h, 0.064), oliveFrame);
-      m.position.set(x, y, z);
-      m.rotation.set(rx, ry, rz);
-      this.cockpitGroup.add(m);
-      const channel = new THREE.Mesh(new THREE.BoxGeometry(0.024,h,0.012), steelMat);
-      channel.position.z = 0.033;
-      m.add(channel);
-      const bolts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0075,6,6), rivetMat, 7);
-      for (let i=0; i<7; i++) bolts.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,(i-3)*h/7,0.04));
-      m.add(bolts);
+      const post = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz)).setPosition(x,y,z);
+      frameParts.push(new THREE.BoxGeometry(.055,h,.064).applyMatrix4(post));
+      frameInsets.push(new THREE.BoxGeometry(.024,h,.012).translate(0,0,.033).applyMatrix4(post));
+      for(let i=0;i<7;i++){
+        frameRivets.push(new THREE.Matrix4().makeScale(.0075,.0075,.0075)
+          .setPosition(0,(i-3)*h/7,.04).premultiply(post));
+      }
     }
 
     // Horizontal upper-windshield eyebrow crossbar (fitted cleanly between the A-pillars!)
-    const eyebrowBar = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.045, 0.055), oliveFrame);
-    eyebrowBar.position.set(0, 2.04, -5.20);
-    this.cockpitGroup.add(eyebrowBar);
+    frameParts.push(new THREE.BoxGeometry(1.56,.045,.055).translate(0,2.04,-5.20));
+    this.cockpitGroup.add(
+      new THREE.Mesh(mergeGeometries(frameParts),oliveFrame),
+      new THREE.Mesh(mergeGeometries(frameInsets),steelMat)
+    );
+    frameParts.forEach(g=>g.dispose());
+    frameInsets.forEach(g=>g.dispose());
 
     for (let rx = -0.72; rx <= 0.72; rx += 0.16) {
       addRivet(rx, 2.04, -5.165, 0.011);
@@ -1115,7 +1019,7 @@ export class CatalinaAircraft {
     telemetry: FlightTelemetry,
     dt: number,
     waveHeight: number,
-    radarBlips: CockpitRadarBlip[] = []
+    radarBlips: CockpitRadarBlip[] | (()=>CockpitRadarBlip[]) = []
   ): void {
     this.position.copy(pos);
     this.velocity.copy(vel);
@@ -1183,7 +1087,8 @@ export class CatalinaAircraft {
     if (this.cockpitGroup.visible && this.instrumentUpdateTimer >= 0.045) {
       const elapsed = this.instrumentUpdateTimer;
       this.instrumentUpdateTimer = 0;
-      this.cockpitInstruments.update(telemetry, throttle, engineHeat, radarBlips, elapsed);
+      const blips = typeof radarBlips === 'function' ? radarBlips() : radarBlips;
+      this.cockpitInstruments.update(telemetry, throttle, engineHeat, blips, elapsed);
     }
 
     // 5. Lush V-wake water spray plumes & high-G wingtip condensation trails

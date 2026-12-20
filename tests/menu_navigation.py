@@ -128,12 +128,38 @@ def check(page):
         press(page, A)
         if selector.startswith('[data-view'):
             expect(button).to_have_attribute('aria-pressed', 'true')
+
+    # Wrap from Reset to paint in the header. Preview is separate from Apply,
+    # and a locked preview must leave the pilot's equipped finish untouched.
+    paint = modal.locator('#hangar-paint')
+    cycle = modal.locator('#hangar-paint-next')
+    apply = modal.locator('#hangar-apply')
+    expect(paint).to_have_text('Stock')
+    press(page, RIGHT)
+    expect(cycle).to_be_focused()
+    press(page, A, hold=450)
+    expect(paint).to_have_text('Rescue')
+    expect(cycle).to_be_focused()
+    expect(apply).to_be_enabled()
+    assert page.evaluate("localStorage.getItem('mayday.livery.v1')") != 'rescue'
+    press(page, RIGHT)
+    expect(apply).to_be_focused()
+    press(page, A)
+    expect(modal).to_be_visible()
+    expect(apply).to_have_text('Equipped')
+    expect(apply).to_be_disabled()
+    expect(cycle).to_be_focused()
+    press(page, A)
+    expect(paint).to_have_text('Lagoon')
+    expect(apply).to_be_disabled()
+    expect(apply).to_contain_text('30 XP')
     press(page, B, hold=550)
     expect(modal).to_be_hidden()
     expect(hangar).to_be_focused()
     expect(plane).to_have_value('spitfire')
+    assert page.evaluate("localStorage.getItem('mayday.livery.v1')") == 'rescue'
     assert page.evaluate('window.launches') == 0
-    print('Hangar held entry, Start guard, aircraft, views, zoom, reset and Back passed', flush=True)
+    print('Hangar controls, Rescue paint, locked preview and Back passed', flush=True)
     press(page, RIGHT)
     expect(opener).to_be_focused()
     press(page, A)

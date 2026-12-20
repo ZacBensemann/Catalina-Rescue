@@ -1,0 +1,61 @@
+#hangar .hangar-finish {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  letter-spacing:normal;
+}
+#hangar #hangar-paint-next {
+  gap:8px;
+  width:132px;
+  justify-content:space-between;
+  padding-inline:8px;
+  color:var(--gold);
+}
+#hangar-paint-next span {
+  text-align:left;
+  text-transform:uppercase;
+  font-size:10px;
+  letter-spacing:.08em;
+}
+#hangar #hangar-paint {margin-top:1px;font-size:14px}
+#hangar #hangar-apply {
+  width:92px;
+  gap:5px;
+  padding-inline:4px;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  opacity:1;
+}
+#hangar-apply:not([data-state=locked]) svg {display:none}
+#hangar #hangar-apply[data-state=locked] {background:#071a27;color:#ffd38d}
+#hangar #hangar-apply[data-state=equipped] {
+  background:#103437;
+  border-color:#518982;
+  color:#b2f2de;
+}
+#hangar #hangar-apply[data-temporary] {flex-direction:column;gap:1px}
+#hangar-apply[data-temporary]::after {content:"This tab only";font-size:11px}
+#hangar #hangar-apply:enabled {
+  color:#0a2030;
+  background:linear-gradient(110deg,#ffda92,#f4aa3c);
+  border-color:#ffe2a8;
+}
+#hangar #hangar-apply:enabled:hover {background:#ffe0a3}
+#hangar #hangar-apply:focus-visible {outline-color:#0a2030}
+#hangar-paint-state {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+@media(max-width:480px) {
+  #hangar header:has(#hangar-paint-next) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    row-gap:6px;
+  }
+  #hangar-close {grid-area:1/2}
+  #hangar .hangar-finish {grid-column:1/-1;justify-content:center}
+  #hangar #hangar-paint-next {width:150px}
+}

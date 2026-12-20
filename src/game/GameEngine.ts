@@ -57,7 +57,7 @@ import {CrewCamera} from '../graphics/CrewCamera';
 import {Arena,type ArenaState} from './Arena';
 import {Breakup} from './Breakup';
 import {CrashReplay} from './CrashReplay';
-import {prepareCockpit} from '../graphics/PrepareCockpit';
+import {prepareCockpit,prepareArenaCockpit} from '../graphics/PrepareCockpit';
 import {readCareer,recordFlight} from './PilotLog';
 import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
@@ -182,6 +182,10 @@ export class GameEngine {
       if(!plane){
         plane=new LandPlane(this.scene,model,true,this.arenaLivery);
         this.fightersInUse.set(model,plane);
+        // The arena chooses its fighter after initial scene preparation.
+        // Prepare this seat once, including the active post-processing target.
+        prepareArenaCockpit(this.renderer,this.scene,this.camera,plane.cockpitGroup,
+          this.graphics.effects!=='off' && this.budget.allowEffects ? this.postFX.composer.readBuffer : undefined);
       }
       this.landPlane=plane;
       plane.root.visible=true;
@@ -1193,8 +1197,6 @@ export class GameEngine {
       if (physHit.splashDamage > 2) this.cameraRig.addTrauma(0.38);
     }
 
-    // Build live Cockpit Radar Blips for the FPV green phosphor CRT!
-    const blips = this.buildCockpitRadarBlips();
     if(this.landPlane){
       this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
         this.cameraRig.getMode()==='fpv',atmosphere.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry);
@@ -1207,7 +1209,7 @@ export class GameEngine {
       this.flight.telemetry,
       dt,
       waveH,
-      blips
+      this.buildCockpitRadarBlips
     );
 
     // Arena respawns may switch to a cached airframe. Lights stay on
@@ -1669,7 +1671,7 @@ export class GameEngine {
     this.emitHud(weather);
   }
 
-  private buildCockpitRadarBlips(): CockpitRadarBlip[] {
+  private readonly buildCockpitRadarBlips=(): CockpitRadarBlip[]=>{
     const range = 950;
     const hdg = this.flight.getHeadingRad();
     const cos = Math.cos(hdg);
@@ -1693,7 +1695,7 @@ export class GameEngine {
     if(!this.tasman) pushBlip(this.world.tenderPosition.x, this.world.tenderPosition.z, 'extract');
     for (const en of this.entities.enemies) pushBlip(en.position.x, en.position.z, 'enemy');
     return blips;
-  }
+  };
 
   private projectToScreen(worldPos: THREE.Vector3): { x: number; y: number; inFront: boolean } {
     const p = worldPos.clone().project(this.camera);

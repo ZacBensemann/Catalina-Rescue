@@ -1,3 +1,4 @@
+import {bindHangarPaint} from './HangarPaint';
 import type {MissionConfig} from '../types';
 import {careerRank} from '../game/Career';
 import {readCareer} from '../game/PilotLog';
@@ -14,11 +15,11 @@ const pad=(n:number)=>String(n).padStart(2,'0');
 export function openHangar(selected:string):void {
   const dialog=createHangarPanel();
   const get=(id:string)=>dialog.querySelector<HTMLElement>('#hangar-'+id)!;
-  const paint=getLivery(careerRank(readCareer()).xp);
+  const xp=careerRank(readCareer()).xp;
+  let paint=getLivery(xp);
   const status=get('status');
   let index=Math.max(0,fleet.findIndex(id=>id===selected));
   let view:HangarView|undefined;
-  get('paint').textContent=paint.name;
   get('close').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{
     dialog.remove();
@@ -55,6 +56,10 @@ export function openHangar(selected:string):void {
   try{
     view=new HangarView(get('stage'));
     bindHangarInput(dialog,view);
+    bindHangarPaint(dialog,paint,xp,choice=>{
+      paint=choice;
+      show(0);
+    });
     show(0);
   }catch{fail()}
 }
