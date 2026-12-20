@@ -892,6 +892,70 @@ export class GameEngine {
     this.aircraft.setCameraMode(m === 'fpv' ? 'fpv' : 'chase');
   }
 
+  canPhotograph(){
+    return this.paused && this.running && this.canResume() && !multiplayer.inRoom && !multiplayer.joiningRoom &&
+      !this.formation?.duel && !this.formation?.recovery.seconds && (!this.arena || !!this.localArena) &&
+      !this.breakup && !this.crashReplay && !this.sinkingTime && this.aircraft.hull>0 &&
+      (this.landPlane?.root??this.aircraft.root).visible;
+  }
+
+  async photograph(){
+    if(!this.canPhotograph())return;
+    const {openPhoto}=await import('../ui/FlightPhoto');
+    if(!this.canPhotograph() || document.querySelector('dialog[open]'))return;
+    const camera=this.camera.clone();
+    camera.clearViewOffset();
+    const flight=this.flight;
+    const sea=this.weatherSystem.getState().seaState;
+    const frame=()=>{
+      if(this.flight!==flight || !this.canPhotograph())throw Error('Flight changed');
+      // Only borrow the exterior for this draw. No scene state survives
+      // even if a new flight is launched before the close event runs.
+      const plane=this.landPlane, restore=plane?.beginPhoto();
+      const mode=this.cameraRig.getMode();
+      const lamps=this.positionLights.get(plane?.root??this.aircraft.exteriorGroup);
+      const glass=this.postFX.gradePass.uniforms.uGlassLine;
+      const original=glass.value;
+      try{
+        if(!plane)this.aircraft.setCameraMode('chase');
+        lamps?.update(this.weatherSystem.night,true,flight.engineRunning);
+        this.postFX.setCamera(camera);
+        this.postFX.setCockpit(false);
+        this.postFX.render();
+        return this.renderer.domElement;
+      }finally{
+        this.postFX.setCamera(this.camera);
+        glass.value=original;
+        lamps?.update(this.weatherSystem.night,mode==='chase'||mode==='locked',flight.engineRunning);
+        if(restore)restore();
+        else this.syncAircraftCameraVisibility();
+      }
+    };
+    openPhoto({
+      camera,model:this.config.model??'catalina',center:flight.position,attitude:flight.quaternion,frame,
+      ground:(x,z)=>Math.max(this.world.getWaveHeight(x,z,this.simTime,sea),
+        this.tasman?this.tasman.height(x,z)??0:this.world.getIslandCollisionHeight(x,z)),
+      capture:save=>{
+        const renderer=this.renderer;
+        const {x:w,y:h}=renderer.getSize(new THREE.Vector2());
+        const ratio=renderer.getPixelRatio();
+        const target=Math.min(Math.sqrt(2073600/(w*h)),renderer.capabilities.maxTextureSize/Math.max(w,h));
+        if(target<=ratio)return save();
+        try{
+          renderer.setPixelRatio(target);
+          this.postFX.setSize(w,h);
+          // toBlob takes its snapshot synchronously. Restore the flight
+          // buffer before the browser starts encoding the download.
+          return save();
+        }finally{
+          renderer.setPixelRatio(ratio);
+          this.postFX.setSize(w,h);
+          frame();
+        }
+      }
+    });
+  }
+
   public toggleMute(): void {
     this.sound.toggleMute();
   }

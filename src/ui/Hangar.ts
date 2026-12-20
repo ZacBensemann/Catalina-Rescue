@@ -56,6 +56,7 @@ export function openHangar(selected:string):void {
   try{
     view=new HangarView(get('stage'));
     bindHangarInput(dialog,view);
+    dialog.addEventListener('keydown',e=>e.stopPropagation());
     bindHangarPaint(dialog,paint,xp,choice=>{
       paint=choice;
       show(0);

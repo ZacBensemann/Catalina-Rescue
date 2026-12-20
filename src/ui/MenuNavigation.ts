@@ -11,9 +11,30 @@ export function installMenuNavigation(){
   const lobby=document.getElementById('lobby-root')!;
   let root:HTMLElement|null=null, last:HTMLElement|null=null;
   let device:number|undefined;
-  let hangarInput:MenuPadEvent['kind']|undefined;
+  const viewers=new Map([['hangar','btn-hangar'],['photo-mode','btn-photo']]);
+  let opening:{dialog:string;kind:MenuPadEvent['kind']}|undefined;
   let identity="";
   const kitReady=new Map<number,{id:string; mapping:string}>();
+  const orbitReady=new Map<number,string>();
+  let orbitTime=0;
+  // A pilot may still be looking around as the game pauses. Require
+  // a centred right stick on entry, reconnect and focus recovery.
+  function orbit(dialog:HTMLElement,pads:readonly (Gamepad|null)[],time:number){
+    const dt=Math.min(.05,(time-orbitTime)/1000);
+    orbitTime=time;
+    for(const [index,id] of orbitReady)if(!pads[index]?.connected || pads[index]?.id!==id)orbitReady.delete(index);
+    for(const pad of pads){
+      if(!pad?.connected || pad.axes.length<4 || menuDeviceRole(pad)!=='pad')continue;
+      const x=pad.axes[2],y=pad.axes[3],magnitude=Math.hypot(x,y);
+      if(magnitude<=.18){
+        orbitReady.set(pad.index,pad.id);
+      }else if(orbitReady.get(pad.index)===pad.id){
+        const scale=dt*(Math.min(1,magnitude)-.18)/(.82*magnitude);
+        dialog.dispatchEvent(new CustomEvent('photo-orbit',{detail:{x:x*scale,y:y*scale}}));
+        break;
+      }
+    }
+  }
   // During a loss replay the pilot may still be holding the flight stick.
   // Read only a fresh D-pad or hat press, never a flight axis or trigger.
   function cycleKit(panel:HTMLElement,pads:readonly (Gamepad|null)[]){
@@ -65,8 +86,9 @@ export function installMenuNavigation(){
     return null;
   }
   function clear(rollback=false){
-    hangarInput=undefined;
+    opening=undefined;
     kitReady.clear();
+    orbitReady.clear();
     if(rollback && edit.active?.isConnected)edit.handle('back');
     edit.reset();
     keyboard.reset();
@@ -75,7 +97,7 @@ export function installMenuNavigation(){
     last=null;
   }
   function first(targets:HTMLElement[]){
-    return targets.find(t=>t.id==='hangar-next') ??
+    return targets.find(t=>t.id==='hangar-next' || t.id==='photo-reset') ??
       targets.find(t=>t.matches('.resume-note')) ??
       targets.find(t=>t.matches('[data-sortie][aria-pressed=true]')) ?? targets[0];
   }
@@ -91,7 +113,7 @@ export function installMenuNavigation(){
       if(action!=='start')edit.handle(action);
     }else if(action==='back'){
       if(scope instanceof HTMLDialogElement){
-        const cancel=scope.querySelector<HTMLButtonElement>('#hangar-close,.profile-editor:not([hidden]) #profile-cancel');
+        const cancel=scope.querySelector<HTMLButtonElement>('#hangar-close,#photo-close,.profile-editor:not([hidden]) #profile-cancel');
         if(cancel)cancel.click();else scope.close();
       }else choices.find(t=>t.matches('#btn-back,.resume-note,#arena-lobby,#btn-end-lobby'))?.click();
     }else if(action==='start'){
@@ -101,7 +123,7 @@ export function installMenuNavigation(){
         const target=first(choices);
         if(target)focusMenuTarget(target);
       }else if(!edit.begin(selected) && !(selected instanceof HTMLInputElement && keyboard.begin(selected,kind))){
-        if(selected.id==='btn-hangar')hangarInput=kind;
+        for(const [dialog,trigger] of viewers)if(selected.id===trigger)opening={dialog,kind};
         selected.click();
       }
     }else{
@@ -114,10 +136,12 @@ export function installMenuNavigation(){
     if(next!==scope){
       root=next;
       edit.reset();
-      hangarInput=undefined;
+      orbitReady.clear();
+      opening=undefined;
       const targets=menuTargets(next);
-      if(next.id==='hangar' || !targets.some(t=>t===document.activeElement)){
-        const target=scope.id==='hangar' ? targets.find(t=>t.id==='btn-hangar')??first(targets) : first(targets);
+      const opener=viewers.get(scope.id);
+      if(opener || viewers.has(next.id) || !targets.some(t=>t===document.activeElement)){
+        const target=targets.find(t=>t.id===opener)??first(targets);
         if(target)focusMenuTarget(target);
       }
     }
@@ -128,14 +152,15 @@ export function installMenuNavigation(){
     requestAnimationFrame(frame);
     if(document.hidden)return;
     const next=current();
-    // The 3D viewer loads on demand. Consume held controls until it opens
-    // or loading fails, so Start cannot launch a flight during the import.
-    if(next===lobby && document.getElementById('btn-hangar')?.getAttribute('aria-busy')==='true'){
+    // Consume held controls during both dynamic imports. Start must not
+    // launch or resume the flight behind a viewer as it opens.
+    if(next===lobby && (document.getElementById('btn-hangar')?.ariaBusy==='true' ||
+      document.getElementById('btn-photo')?.ariaBusy==='true')){
       sampler.reset();
       return;
     }
-    const entry=next?.id==='hangar'?hangarInput:undefined;
-    hangarInput=undefined;
+    const entry=opening && next?.id===opening.dialog?opening.kind:undefined;
+    opening=undefined;
     if(next!==root){
       if(entry && next){
         // Pointer and keyboard users keep the stage's autofocus. A pilot
@@ -156,6 +181,7 @@ export function installMenuNavigation(){
       return;
     }
     if(device!==undefined && (!pads[device]?.connected || pads[device]?.id!==identity))clear(true);
+    if(next.id==='photo-mode')orbit(next,pads,time);
     if(last && !last.isConnected && !keyboard.active){
       const targets=menuTargets(next);
       const target=targets.find(t=>!!last?.id && t.id===last.id) ?? first(targets);

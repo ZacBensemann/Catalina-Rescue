@@ -1,0 +1,123 @@
+/* Preserve the paused form's layout and scroll position. The flight screen
+   contains the render canvas as well as the lobby and the HUD. */
+body:has(#photo-mode[open]) > :not(#flight-screen,#photo-mode),
+body:has(#photo-mode[open]) #flight-screen > :not(#game-canvas,#photo-mode),
+body:has(#photo-mode[open]) #hud-root .burst-wings,
+#photo-mode #menu-hints {visibility:hidden!important}
+
+#photo-mode {
+  --edge:clamp(10px,2vmin,24px);
+  --right:max(var(--edge),env(safe-area-inset-right));
+  --bottom:max(var(--edge),env(safe-area-inset-bottom));
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:0;
+  border:0;
+  overflow:hidden;
+  overscroll-behavior:none;
+  background:transparent;
+  color:#fff7e5;
+  font:600 13px/1.35 'Segoe UI',system-ui,sans-serif;
+}
+#photo-mode::backdrop {background:transparent}
+#photo-stage {
+  position:absolute;
+  inset:0;
+  touch-action:none;
+  cursor:grab;
+}
+#photo-stage:active,#photo-stage[data-dragging] {cursor:grabbing}
+#photo-mode header {
+  position:absolute;
+  top:max(var(--edge),env(safe-area-inset-top));
+  left:max(var(--edge),env(safe-area-inset-left));
+  right:var(--right);
+  display:flex;
+  gap:8px;
+  align-items:flex-start;
+  pointer-events:none;
+}
+#photo-mode :is(.photo-label,.photo-tools,header button) {
+  border:1px solid #c9e3ed66;
+  border-radius:7px;
+  background:linear-gradient(135deg,#143448f5,#061824ed);
+  box-shadow:0 3px 13px #04131d44;
+}
+#photo-mode .photo-label {
+  padding:8px 13px;
+  margin-right:auto;
+  min-width:0;
+  max-width:32vw;
+  overflow-wrap:anywhere;
+}
+#photo-title {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  color:#ffcf85;
+  font:800 13px/1.25 system-ui,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.12em;
+}
+#photo-mode p {margin-top:3px;font-size:12px}
+#photo-hint span:last-child,html[data-menu-input=pad] #photo-hint span:first-child {display:none}
+html[data-menu-input=pad] #photo-hint span:last-child {display:inline}
+#photo-mode .photo-label:has(#photo-status:not([hidden])) #photo-hint {display:none}
+#photo-mode button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-width:44px;
+  min-height:44px;
+  color:inherit;
+  padding:0 8px;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  font:700 14px/1.2 'Segoe UI',system-ui,sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+#photo-mode #photo-save {
+  background:linear-gradient(110deg,#ffda90,#f9ae41);
+  border-color:#ffe0a6;
+  color:#0b2130;
+  padding-inline:14px;
+}
+#photo-mode .photo-tools {
+  position:absolute;
+  bottom:var(--bottom);
+  right:var(--right);
+  display:flex;
+  gap:3px;
+  padding:3px;
+}
+#photo-roll-left,#photo-reset {margin-left:8px}
+#photo-mode #photo-reset {color:#ffcf85}
+#photo-mode button:enabled:hover {background:#2a5069}
+#photo-mode #photo-save:enabled:hover {background:#ffe3a7}
+#photo-mode button:disabled {opacity:.8;cursor:progress}
+#photo-mode :focus-visible {outline:2px solid #ffe6b5;outline-offset:-4px}
+#photo-mode #photo-save:focus-visible {outline-color:#0b2130}
+@media (max-width:640px),(max-height:480px) {
+  #photo-mode .photo-label {padding:6px 9px;max-width:min(40vw,245px)}
+  #photo-title {font-size:11px;letter-spacing:.08em}
+  #photo-mode p {font-size:11px}
+  #photo-mode #photo-save {padding-inline:10px;font-size:13px}
+}
+@media (max-width:480px) {
+  #photo-mode header {gap:5px}
+  #photo-mode .photo-label {max-width:none}
+  #photo-mode header svg {display:none}
+  #photo-mode #photo-close svg {display:block}
+  #photo-mode .photo-tools {right:50%;transform:translateX(50%)}
+}

@@ -1,10 +1,16 @@
 import type {HangarView} from '../graphics/HangarView';
 
 type Contact = {id:number;x:number;y:number};
+type OrbitControls = Pick<HangarView,'rotate'|'zoom'|'reset'> & {roll?:(angle:number)=>void};
 
-/** One binding per dialog opening. Capture on the stage, never on its controls. */
 export function bindHangarInput(dialog:HTMLDialogElement,view:HangarView):()=>void {
   const stage=dialog.querySelector<HTMLElement>('#hangar-stage')!;
+  return bindOrbitInput(dialog,stage,view,'aircraft');
+}
+
+/** One binding per dialog opening. Capture on the stage, never on its controls. */
+export function bindOrbitInput(dialog:HTMLDialogElement,stage:HTMLElement,view:OrbitControls,
+  arrows:'aircraft'|'camera'):()=>void {
   const events=new AbortController();
   const {signal}=events;
   const touchAction=stage.style.touchAction;
@@ -102,7 +108,7 @@ export function bindHangarInput(dialog:HTMLDialogElement,view:HangarView):()=>vo
   },{signal,passive:false});
   dialog.addEventListener('keydown',e=>{
     if(!dialog.open || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || control(e.target))return;
-    const step=Math.PI/24;
+    const step=arrows==='camera' ? -Math.PI/24 : Math.PI/24;
     switch(e.key){
       case 'ArrowLeft': view.rotate(step,0);break;
       case 'ArrowRight': view.rotate(-step,0);break;
@@ -110,6 +116,10 @@ export function bindHangarInput(dialog:HTMLDialogElement,view:HangarView):()=>vo
       case 'ArrowDown': view.rotate(0,step);break;
       case '+': case '=': view.zoom(1.12);break;
       case '-': case '_': view.zoom(1/1.12);break;
+      case 'q': case 'Q': case 'e': case 'E':
+        if(!view.roll)return;
+        view.roll(e.key.toLowerCase()==='q' ? Math.PI/36 : -Math.PI/36);
+        break;
       case 'r': case 'R': if(!e.repeat)view.reset();break;
       default:return;
     }

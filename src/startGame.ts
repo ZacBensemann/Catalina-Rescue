@@ -94,7 +94,7 @@ export function startGame(crew: CrewLink) {
     },
     onGamepadPoll: (pads) => lobby.updateGamepads(pads),
     onPauseRequest: () => {
-      if (!engine.canReturnToMatch()) return;
+      if (!engine.canReturnToMatch() || document.querySelector('dialog[open],#btn-photo[aria-busy=true],#btn-hangar[aria-busy=true]')) return;
       if (lobby.isVisible()) {
         lobby.hide();
         hud.show();
@@ -106,6 +106,24 @@ export function startGame(crew: CrewLink) {
       }
     },
   },settings.graphics);
+  lobby.canPhotograph=()=>engine.canPhotograph();
+  lobbyRoot.addEventListener('keydown',event=>{
+    if(event.repeat && event.key==='Enter' && event.target instanceof Element &&
+      event.target.closest('#btn-photo,#btn-hangar'))event.preventDefault();
+  });
+  lobbyRoot.addEventListener('click',async event=>{
+    const button=event.target instanceof Element && event.target.closest<HTMLButtonElement>('#btn-photo');
+    if(!button || button.ariaBusy==='true')return;
+    button.ariaBusy='true';
+    try{
+      await engine.photograph();
+      button.textContent='Photo mode';
+    }catch{
+      button.textContent='Retry photo mode';
+    }finally{
+      button.ariaBusy='false';
+    }
+  });
   engine.fighterPullLimiter=settings.fighterPullLimiter;
   engine.setControls(settings.controls,settings.view);
 

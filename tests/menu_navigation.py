@@ -188,6 +188,61 @@ def check(page):
     start(resume, flight)
     expect(page.locator('#btn-finish-flight')).to_be_visible()
     expect(plane).to_have_value('spitfire')
+
+    photo = page.locator('#btn-photo')
+    dialog = page.locator('dialog#photo-mode')
+    expect(photo).to_be_visible()
+    for _ in range(4):
+        if page.locator('#btn-photo:focus').count():
+            break
+        press(page, RIGHT)
+    expect(photo).to_be_focused()
+    page.evaluate("""() => {
+        window.orbitMoves = [];
+        window.photoClicks = [];
+        document.addEventListener('photo-orbit', e => window.orbitMoves.push(e.detail), true);
+        document.addEventListener('click', e => {
+            const button = e.target.closest('#photo-mode button');
+            if (button) window.photoClicks.push(button.id);
+        }, true);
+        window.testPad.axes[2] = .8;
+    }""")
+    set_button(page, A, True)
+    try:
+        expect(dialog).to_be_visible(timeout=30000)
+        expect(dialog.locator('#photo-reset')).to_be_focused()
+    finally:
+        set_button(page, A, False)
+    press(page, START)
+    expect(dialog).to_be_visible()
+    assert page.evaluate('window.photoClicks') == []
+    assert page.evaluate('window.orbitMoves') == [], 'Held right stick moved camera on entry'
+    page.evaluate("""async () => {
+        const frames = async () => {
+            for (let i=0; i<3; i++) await new Promise(requestAnimationFrame);
+        };
+        window.testPad.axes[2]=0;
+        await frames();
+        window.testPad.axes[2]=.8;
+        await frames();
+        window.testPad.axes[2]=0;
+    }""")
+    moves = page.evaluate('window.orbitMoves')
+    assert moves and all(0 < m['x'] <= .05 and m['y'] == 0 for m in moves), moves
+    actions = ['photo-zoom-out', 'photo-zoom-in', 'photo-roll-left', 'photo-roll-right', 'photo-reset']
+    for button in ['photo-save', 'photo-close', *actions]:
+        press(page, RIGHT)
+        expect(dialog.locator('#' + button)).to_be_focused()
+        if button in actions:
+            press(page, A)
+    press(page, B, hold=550)
+    expect(dialog).to_be_hidden()
+    expect(photo).to_be_focused()
+    expect(resume).to_be_visible()
+    assert page.evaluate('window.photoClicks') == [*actions, 'photo-close']
+    assert page.evaluate('window.launches') == 1
+    print('Photo toolbar, right-stick rearming, Start guard and held Back passed', flush=True)
+
     start(flight, resume)
     expect(page.locator('#hud-end-modal')).to_be_hidden()
     assert not page.evaluate("localStorage.getItem('mayday.pilotLog.v1')")

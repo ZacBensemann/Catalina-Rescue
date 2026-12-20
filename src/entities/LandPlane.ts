@@ -8,6 +8,7 @@ type Model = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang';
 type XYZ = [number, number, number];
 type Station = [z: number, width: number, height: number, centre: number];
 const tau = Math.PI * 2;
+const cockpitPropOpacity = .62;
 const vec = (...xyz: XYZ) => new THREE.Vector3(...xyz);
 const finish = (color: number, metalness = 0.24, roughness = 0.45) =>
   new THREE.MeshStandardMaterial({color, metalness, roughness});
@@ -216,7 +217,8 @@ function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false,coat?:Coat
       for(const x of [-157,84])c.fillRect(x,-31,73,62);
       c.beginPath();
       for(let i=0;i<10;i++){
-        const r=i%2?30:80,a=i*Math.PI/5-Math.PI/2;
+        // On the upper wing, increasing canvas Y runs toward the nose.
+        const r=i%2?30:80,a=i*Math.PI/5+Math.PI/2;
         c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
       }
       c.closePath(); c.fill();
@@ -227,8 +229,12 @@ function navy(c:CanvasRenderingContext2D,isWing:boolean,mustang=false,coat?:Coat
     c.fillRect(765,0,26,512);
     c.fillRect(810,0,8,512);
     c.font='bold 78px Arial';c.textAlign='center';
-    for(const x of [0,256]){
-      c.save(); c.translate(673,x); c.scale(x?1:-1,x?1:-1);
+    // Port runs aft and up. Starboard wraps across the texture seam, so
+    // paint the same mirrored number at both edges to join its two halves.
+    for(const y of [0,256,512]){
+      c.save(); c.translate(673,y);
+      if(y===256)c.scale(1,-1);
+      else c.scale(-1,1);
       if(coat)c.fillStyle=coat.ink;
       else if(mustang)c.fillStyle='#18202b';
       c.fillText(mustang?'51':'27',0,27);
@@ -1198,6 +1204,19 @@ export class LandPlane {
     }
   }
 
+  /** Show the exterior without stepping the controls or the propeller. */
+  beginPhoto():()=>void {
+    const cockpit=this.cockpitGroup.visible, pilot=this.pilot.visible, opacity=this.blur.opacity;
+    this.cockpitGroup.visible=false;
+    this.pilot.visible=true;
+    if(cockpit && this.blur.visible)this.blur.opacity=opacity/cockpitPropOpacity;
+    return ()=>{
+      this.cockpitGroup.visible=cockpit;
+      this.pilot.visible=pilot;
+      this.blur.opacity=opacity;
+    };
+  }
+
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
        cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
        input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number}):void {
@@ -1230,7 +1249,7 @@ export class LandPlane {
     this.blur.visible=running;
     if(running) {
       this.prop.rotation.z += dt*(13+power*27);
-      this.blur.opacity=(cockpit ? .62 : 1)*(1-.28*power);
+      this.blur.opacity=(cockpit ? cockpitPropOpacity : 1)*(1-.28*power);
     }
     this.beam.intensity=night&&running?3200:0;
     this.glow.color.setHex(night && running ? 0xffefd0 : 0x937568);

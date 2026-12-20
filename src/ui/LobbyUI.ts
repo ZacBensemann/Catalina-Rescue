@@ -37,6 +37,8 @@ import {
 const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value="${id}">${f.label}</option>`).join('');
 
 export class LobbyUI {
+  canPhotograph=()=>false;
+
   private container: HTMLElement;
   private config: MissionConfig;
   private onLaunch: (config: MissionConfig) => void;
@@ -116,11 +118,13 @@ export class LobbyUI {
     this.container.classList.toggle('solo-pause',finishFreeFlight || finishLocalBattle);
     this.container.classList.toggle('paused', paused);
     this.container.classList.remove('hidden');
+    if(paused)this.container.scrollTop=0;
     this.updatePlan();
     this.showProfile();
   }
 
   public hide(): void {
+    document.querySelector<HTMLDialogElement>('#photo-mode[open]')?.close();
     document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
     document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
     this.container.classList.add('hidden');
@@ -131,6 +135,7 @@ export class LobbyUI {
   // roster and an authoritative flight snapshot.
   private updatePlan(){
     const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
+    this.container.querySelector<HTMLButtonElement>('#btn-photo')!.hidden=!this.canPhotograph();
     finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
     finish.textContent=this.finishBattle?'End battle & log':'Finish flight & log';
     const status=this.container.querySelector<HTMLElement>('#dispatch-ready')!;
@@ -363,6 +368,7 @@ export class LobbyUI {
         <div class="dispatch-copy">
           <div class="paused-actions">
             <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button>
+            <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
             <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>Finish flight &amp; log</button>
           </div>
           <div class="squadron">${squadronMark}<span>Pacific Rescue Squadron</span></div>

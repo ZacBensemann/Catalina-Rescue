@@ -483,6 +483,17 @@ export class Mitchell {
     this.guns.rotation.x=pitch;
   }
 
+  /** Exterior windows and crew share the pilots group. */
+  beginPhoto():()=>void {
+    const cockpit=this.cockpitGroup.visible, pilots=this.pilots.visible;
+    this.cockpitGroup.visible=false;
+    this.pilots.visible=true;
+    return ()=>{
+      this.cockpitGroup.visible=cockpit;
+      this.pilots.visible=pilots;
+    };
+  }
+
   sync(position:T.Vector3, quaternion:T.Quaternion, dt:number, power:number, running:boolean,
        cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
        controls?:Pick<FlightTelemetry,'elevatorDeflection'|'aileronDeflection'|'rudderDeflection'>){
