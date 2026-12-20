@@ -6,6 +6,8 @@
 
 ## Resume prompt for a new chat
 
+**Local audio build** · `da3f176` at http://127.0.0.1:8099/ during testing. Fly remains v58. Click a lobby control to unlock audio, then start a solo dogfight. Test pilot radio with installed English voices and real crew chat.
+
 **Current build** · [Fly v58](https://mayday-pacific.fly.dev/) at `b03f220`. Account testing stays local on port 8098. Hosted beta retains its 270-second limit.
 
 - Choose Dogfight → Bot aircraft → Mix or set individual slots. Flight settings → Sound controls the score.

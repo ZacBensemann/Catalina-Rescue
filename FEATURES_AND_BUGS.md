@@ -52,6 +52,10 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Fade an original lobby theme into the sound of radial engines starting.~~ *(Completed 2026-12-20 by Codex — `da3f176`: First Light carries into a 1.8-second ignition cue. Solo flights cut in after 1.38 seconds. Online controls remain live.)*
+- [x] ~~Carry the lobby horn motif into battle.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Soundings adds rhythmic cello and snare with independent music switches.)*
+- [x] ~~Add situational dogfight radio calls.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Local English voices respond to damage, kills, threats and allied losses. Live crew voices take priority.)*
+- [ ] Listen for pilot call balance on mobile and across two live crew devices. Check behavior with no installed English voice.
 - [x] ~~Fly Fjord Run and Rift Valley.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Two mountain maps with water corridors, shared collision heights, bot clearance and 14 gates each.)*
 - [x] ~~Choose individual allied and enemy bot aircraft.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Mix or select each slot and retain choices across respawns.)*
 - [x] ~~Follow the attacker after death.~~ *(Completed 2026-12-20 by Codex — `b03f220`: The existing camera briefly follows a surviving shooter during respawn.)*

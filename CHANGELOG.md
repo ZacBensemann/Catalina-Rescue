@@ -16,6 +16,11 @@
 
 ## 2026-12-20
 
+### Codex · `da3f176` · First Light and pilot radio
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers ignition, the battle arrangement and pilot calls. Updated LobbyScore, EngineStart, BattleScore, SoundEngine, RadioChatter, RadioEvents, GameEngine, startGame, FlightSettings, VoiceChat, tests/battle-score.mjs and tests/sound_settings.py.
+- All 839 tests and production build passed with the existing bundle warning. Edge on desktop triggered a local English voice, started the radial cue once and resumed without replay. Phone-sized Edge verified settings persistence.
+
 ### Codex · Fly v58 · `b03f220` · Mountain routes, mixed squadrons, kill cam and Soundings
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers the mountain routes, per-slot bot aircraft, death camera and original music.
