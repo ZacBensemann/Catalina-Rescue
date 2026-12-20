@@ -591,10 +591,10 @@ export class HudUI {
       previous?.team === arena.team && previous?.local === arena.local && !!previous?.clock === !!clock &&
       previous?.winner === winner && betaClosed(previous)===ended && previous?.winnerId===arena.winnerId &&
       previous?.winnerName===arena.winnerName && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
-      last && last.length === ranks.length && ranks.every((r,i) =>
+      (last === ranks || last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
-      r.points === last[i].points)) {
+      r.points === last[i].points))) {
       this.lastArena = arena;
       return;
     }

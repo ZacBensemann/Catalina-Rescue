@@ -482,17 +482,32 @@ function simulate(room,a,activeBots,now){
     }
     if(shot)shoot(room,bot,shot,now);
   }
-  a.bullets=a.bullets.filter(b=>{
-    if(a.winner)return false;
+  // Pose freshness and shields stay fixed throughout a volley. Keep roster
+  // order for overlapping targets and recheck HP after each earlier hit.
+  const targets=[];
+  if(a.bullets.length)for(const r of a.rows.values()){
+    if(r.hp && r.pose && !(r.shield>now || now-r.at>livePoseMs))targets.push(r);
+  }
+  let kept=0;
+  rounds: for(let i=0;i<a.bullets.length;i++){
+    if(a.winner)break;
+    const b=a.bullets[i];
     const shooter=a.rows.get(b.owner);
     const weapon=b.weapon??arenaWeapon('fifty_cal');
-    if(now-b.start>weapon.lifeSeconds*1000 || !shooter)return false;
+    if(now-b.start>weapon.lifeSeconds*1000 || !shooter)continue;
     const length=(now-b.at)*weapon.speed/1000;
     b.at=now;
-    for(const r of a.rows.values()){
-      if(!r.hp || !r.pose || r.id===b.owner || r.shield>now || now-r.at>livePoseMs)continue;
+    // An axis farther than the swept reach plus the original 16 m
+    // broad-phase radius cannot intersect this step, even for oblique fire.
+    const reachX=16+Math.abs(length*b.u),reachZ=16+Math.abs(length*b.w);
+    for(let j=0;j<targets.length;j++){
+      const r=targets[j];
+      const x=r.pose[0]-b.x;
+      if(Math.abs(x)>reachX)continue;
+      const z=r.pose[2]-b.z;
+      if(Math.abs(z)>reachZ || !r.hp || r.id===b.owner)continue;
       if(a.teams && r.team===shooter.team)continue;
-      const x=r.pose[0]-b.x,y=r.pose[1]-b.y,z=r.pose[2]-b.z;
+      const y=r.pose[1]-b.y;
       const t=Math.min(length,Math.max(0,x*b.u+y*b.v+z*b.w));
       const distanceSq=(x-t*b.u)**2+(y-t*b.v)**2+(z-t*b.w)**2;
       if(distanceSq>256)continue;
@@ -521,11 +536,12 @@ function simulate(room,a,activeBots,now){
         r.hits??=new Map();
         r.hits.set(r.lastHitBy,now);
       }
-      return false;
+      continue rounds;
     }
     b.x+=b.u*length;b.y+=b.v*length;b.z+=b.w*length;
-    return true;
-  });
+    a.bullets[kept++]=b;
+  }
+  a.bullets.length=kept;
   // Resolve the earliest pair first. Never award points for deliberate ramming.
   if(!a.winner && a.settings.collisions){
     let touching;

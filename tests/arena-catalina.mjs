@@ -8,7 +8,8 @@ function cost(plane){
   let vertices=0,triangles=0;
   const meshes=plane.root.children;
   assert.equal(meshes.length,3);
-  for(const {geometry,material} of meshes){
+  for(const {geometry,material,visible} of meshes){
+    if(!visible)continue;
     const {position,normal,color}=geometry.attributes;
     assert.equal(material,meshes[0].material);
     assert.ok(material.vertexColors && !material.transparent && !material.map);
@@ -83,4 +84,58 @@ test('Team changes select shared skins and retain both navigation lights and ori
   }
   assert.equal(skins.size,3);
   assert.deepEqual(stock.attributes.color.array,original);
+});
+
+test('distant bots use one shared hull per paint and retain wing, engine and tail identification',()=>{
+  const peers=Array.from({length:15},()=>new ArenaCatalina());
+  const near=cost(peers[0]),skins=new Set();
+  for(const [team,paint] of [[undefined,0xe8a838],['red',0xf44236],['blue',0x259cff]]){
+    for(const peer of peers)peer.update(.02,.86,team,900**2);
+    const skin=peers[0].root.children[0].geometry;
+    skins.add(skin);
+    for(const peer of peers){
+      const visible=peer.root.children.filter(mesh=>mesh.visible);
+      assert.equal(visible.length,1);
+      assert.equal(visible[0].geometry,skin);
+    }
+    const far=cost(peers[0]);
+    assert.ok(far.vertices<near.vertices && far.triangles<near.triangles);
+    const {position,color}=skin.attributes,tint=new Color(),areas=new Set();
+    for(let i=0;i<position.count;i++){
+      if(tint.fromBufferAttribute(color,i).getHex()!==paint)continue;
+      const x=position.getX(i),z=position.getZ(i);
+      areas.add(z>6?'tail':(x<0?'left':'right')+(z<-3.8?' engine':' wing'));
+    }
+    assert.deepEqual(areas,new Set(['tail','left wing','right wing','left engine','right engine']));
+  }
+  assert.equal(skins.size,3);
+});
+
+test('distance hysteresis avoids detail flicker and restores the same animated propellers',()=>{
+  const peer=new ArenaCatalina();
+  const [hull,left,right]=peer.root.children;
+  const at=meters=>peer.update(.01,.86,'blue',meters**2);
+  at(100);
+  const near=hull.geometry;
+  for(const d of [600,649,650]){
+    at(d);
+    assert.equal(hull.geometry,near);
+    assert.ok(left.visible && right.visible);
+  }
+  at(651);
+  const far=hull.geometry,angle=left.rotation.z;
+  assert.notEqual(far,near);
+  for(const d of [650,601,599,551]){
+    at(d);
+    assert.equal(hull.geometry,far);
+    assert.ok(!left.visible && !right.visible);
+  }
+  assert.notEqual(left.rotation.z,angle);
+  at(550);
+  assert.equal(hull.geometry,near);
+  assert.ok(left.visible && right.visible);
+  at(900);
+  peer.update(.01,.86,'blue');
+  assert.equal(hull.geometry,near);
+  assert.ok(left.visible && right.visible);
 });

@@ -1,4 +1,4 @@
-import {BufferGeometry, Color, Float32BufferAttribute, Mesh, Vector3} from 'three';
+import {BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, SphereGeometry, Vector3} from 'three';
 import {mergeGeometries, mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FormationPlane} from '../entities/FormationPlane.ts';
 import {propellerBlades} from './Propeller.ts';
@@ -50,6 +50,41 @@ function fittings(){
   return geometry;
 }
 
+// At 650 m a 720p view resolves about 23 pixels across the entire span.
+// Keep the parasol wing, separated engine silhouettes, flying-boat hull
+// and recognition bands in a single opaque mesh, without subpixel rotors.
+function distantHull(band:number){
+  const parts:BufferGeometry[]=[];
+  const slate=0x476579,silver=0xd4e3e6;
+  function add(g:BufferGeometry,paint:number,x:number,y:number,z:number){
+    g.translate(x,y,z);
+    g.deleteAttribute('uv');
+    const rgb=new Float32Array(g.attributes.position.count*3),c=new Color(paint);
+    for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
+    g.setAttribute('color',new Float32BufferAttribute(rgb,3));
+    parts.push(g);
+  }
+  const oval=(x:number,y:number,z:number)=>new SphereGeometry(1,8,4).scale(x,y,z);
+  add(oval(1.52,1.37,9.45).rotateX(-.056),slate,0,.51,-.13);
+  add(oval(1.34,.8,6.45),silver,0,-.49,-2.45);
+  add(oval(1.23,.89,1.85),0x25445a,0,1.22,-4.65);
+  add(new BoxGeometry(1.12,2.2,2.55),slate,0,2.09,-.9);
+  add(new BoxGeometry(.36,2.66,2.47),slate,0,2.3,7.64);
+  add(new BoxGeometry(.33,2,1.95),band,0,4.65,7.82);
+  add(oval(4.67,.17,1.26),silver,0,3.38,7.55);
+  const inner=band===0xe8a838?11.9:10.95;
+  add(new BoxGeometry(2*inner,.55,4.05),slate,0,3.34,-1.1);
+  for(const s of [-1,1]){
+    add(new BoxGeometry(12.55-inner,.45,3.14),band,s*(inner+12.55)/2,3.34,-1.1);
+    add(oval(.67,.48,1.96),silver,s*13,3.16,-1.1);
+    add(oval(.98,.98,2.34),slate,s*3.9,3.24,-2.04);
+    add(new BoxGeometry(1.61,1.61,.38),band,s*3.9,3.24,-4.05);
+  }
+  const hull=mergeGeometries(parts);
+  hull.computeBoundingSphere();
+  return hull;
+}
+
 function fleet(original:BufferGeometry){
   const neutral=mergeGeometries([original,fittings()]);
   neutral.computeBoundingSphere();
@@ -81,7 +116,9 @@ function fleet(original:BufferGeometry){
   }
   const blades=mergeVertices(propellerBlades(1.94,3).deleteAttribute('uv'));
   blades.computeBoundingSphere();
-  return {neutral,red:teamPaint(0xf44236),blue:teamPaint(0x259cff),blades};
+  const red=0xf44236,blue=0x259cff;
+  return {neutral,red:teamPaint(red),blue:teamPaint(blue),blades,
+    distant:{neutral:distantHull(0xe8a838),red:distantHull(red),blue:distantHull(blue)}};
 }
 
 let shared:ReturnType<typeof fleet>|undefined;
@@ -92,6 +129,7 @@ export class ArenaCatalina extends FormationPlane {
   private readonly hull:Mesh;
   private readonly skins:ReturnType<typeof fleet>;
   private team?:Team;
+  private distant=false;
 
   constructor(){
     super();
@@ -102,10 +140,14 @@ export class ArenaCatalina extends FormationPlane {
     left.geometry=right.geometry=this.skins.blades;
   }
 
-  override update(dt:number,throttle:number,team?:Team){
-    if(this.team!==team){
-      this.hull.geometry=this.skins[team??'neutral'];
+  override update(dt:number,throttle:number,team?:Team,rangeSquared=0){
+    // A 100 m overlap prevents repeated swaps when aircraft fly in formation.
+    const distant=rangeSquared>(this.distant?550*550:650*650);
+    if(this.team!==team || this.distant!==distant){
+      this.hull.geometry=(distant?this.skins.distant:this.skins)[team??'neutral'];
+      this.root.children[1].visible=this.root.children[2].visible=!distant;
       this.team=team;
+      this.distant=distant;
     }
     super.update(dt,throttle);
   }

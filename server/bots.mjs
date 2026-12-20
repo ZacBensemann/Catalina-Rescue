@@ -75,24 +75,44 @@ function committedPass(s,p,target,distance,now,delay){
   return false;
 }
 
-export function targetCost(bot,row,rows,baseCost,now){
-  if(!bot.team || (bot.skill!=='veteran' && bot.skill!=='ace') ||
-     row.team===bot.team || row.shield>now)return baseCost;
-  const ace=bot.skill==='ace',p=bot.pose,q=row.pose;
-  const nearby=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2 <= (ace?950:750)**2;
-  let committed=0,cover=1;
+// Only used during a single synchronous target selection. Rebuild per pilot:
+// an earlier wingman may have changed target or position in this very tick.
+const focuses=[],wounded=[];
+function gatherAllies(bot,rows,now){
+  focuses.length=wounded.length=0;
   for(const ally of rows.values()){
     if(ally.team!==bot.team || ally.id===bot.id || !ally.hp ||
        !ally.pose || now-ally.at>750)continue;
-    if(ally.bot && ally.flight?.focus===row.id && !(ally.flight.breakUntil>now))committed++;
-    if(nearby && !(ally.shield>now) && ally.hp<=70 && onTail(q,ally.pose)){
+    if(ally.bot && ally.flight && !(ally.flight.breakUntil>now))focuses.push(ally.flight.focus);
+    if(!(ally.shield>now) && ally.hp<=70)wounded.push(ally);
+  }
+}
+
+function teamCost(row,baseCost,ace,d2){
+  let committed=0,cover=1;
+  for(let i=0;i<focuses.length;i++)if(focuses[i]===row.id)committed++;
+  if(d2<=(ace?950:750)**2){
+    for(let i=0;i<wounded.length;i++){
+      const ally=wounded[i];
+      if(!onTail(row.pose,ally.pose))continue;
       // Choose the most urgent rescue. Multiple allies do not stack bonuses.
-      cover=Math.min(cover,ally.hp<=42 ? (ace ? .34 : .52) : (ace ? .58 : .74));
+      if(ally.hp<=42){cover=ace ? .34 : .52;break;}
+      cover=ace ? .58 : .74;
     }
   }
   // Allow pairs to attack together, but steer a third pilot toward open targets.
   const crowd=Math.min(3,Math.max(0,committed-1));
   return baseCost*cover*(1+crowd*(ace ? .65 : .45));
+}
+
+export function targetCost(bot,row,rows,baseCost,now){
+  if(!bot.team || (bot.skill!=='veteran' && bot.skill!=='ace') ||
+     row.team===bot.team || row.shield>now)return baseCost;
+  gatherAllies(bot,rows,now);
+  const p=bot.pose,q=row.pose;
+  const cost=teamCost(row,baseCost,bot.skill==='ace',(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2);
+  wounded.length=0;
+  return cost;
 }
 
 function spawn(bot){
@@ -108,6 +128,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   dt=clamp(dt,0,.15); // Never teleport across the arena after a delayed tick.
   let target,best=Infinity,threat,closest=Infinity;
   let intercept,soonest=Infinity;
+  const ace=bot.skill==='ace',teamwork=bot.team && (ace || bot.skill==='veteran');
+  if(teamwork)gatherAllies(bot,rows,now);
   for(const row of rows.values()){
     const q=row.pose;
     if(row.id===bot.id || !row.hp || !q || now-row.at>750)continue;
@@ -137,9 +159,14 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     // rather than oscillating between nearby pilots.
     const forward=(x*p[7]+y*p[8]+z*p[9])/(s.speed*Math.sqrt(d2+1));
     const base=d2*(2-forward)*(row.id===s.focus ? .52:1)+(row.shield>now?1e12:0);
-    const cost=targetCost(bot,row,rows,base,now);
+    // Even the strongest rescue bonus cannot beat this score. Keep ties
+    // in roster order, and always evaluate collision threats above.
+    const coordinated=teamwork && !(row.shield>now);
+    if(base>=0 && base*(coordinated && wounded.length ? (ace ? .34 : .52) : 1)>=best)continue;
+    const cost=coordinated ? teamCost(row,base,ace,d2) : base;
     if(cost<best){best=cost;target=row;}
   }
+  if(teamwork)wounded.length=0; // Don't retain player rows between calls.
   if(target?.id!==s.focus){
     s.focus=target?.id;
     s.trackAt=s.commitUntil=undefined;

@@ -321,12 +321,37 @@ export class Arena {
     if(left===right)return left?'BOTH ENGINES DAMAGED':'';
     return (left>right?'LEFT':'RIGHT')+' ENGINE '+(Math.max(left,right)>=100?'OUT':'DAMAGED');
   }
+  private pilotName(row:Row){
+    return row.bot ? row.name || 'AI '+(row.slot+1) : this.local ? row.name || 'You' :
+      net.players.find(p=>p.id===row.id)?.name || 'Pilot '+(row.slot+1);
+  }
+  private makeRank(row:Row){
+    const {id,slot,kills,assists=0,deaths,team,bot,skill}=row;
+    return {id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),
+      mine:id===this.playerId,name:this.pilotName(row)};
+  }
+  private rankCache?:{roster:ReturnType<Arena['makeRank']>[],sorted:ReturnType<Arena['makeRank']>[]};
+  private standings(){
+    // Network poses change at 20 Hz. Scores, seats and callsigns change much less often.
+    const rows=this.state.rows,cache=this.rankCache;
+    if(cache && rows.length===cache.roster.length){
+      let i=0;
+      for(;i<rows.length;i++){
+        const row=rows[i],old=cache.roster[i];
+        if(row.id!==old.id || row.slot!==old.slot || row.team!==old.team || (row.id===this.playerId)!==old.mine ||
+          row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists ||
+          (row.bot?row.skill:undefined)!==old.skill || this.pilotName(row)!==old.name)break;
+      }
+      if(i===rows.length)return cache.sorted;
+    }
+    const roster=rows.map(row=>this.makeRank(row));
+    const sorted=roster.slice().sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
+    this.rankCache={roster,sorted};
+    return sorted;
+  }
   get hud(){
     const own=this.own;
-    const ranks=this.state.rows.map(({id,slot,kills,assists=0,deaths,team,bot,name,skill})=>({
-      id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),mine:id===this.playerId,
-      name:bot ? name || 'AI '+(slot+1) : this.local ? name || 'You' : net.players.find(p=>p.id===id)?.name || 'Pilot '+(slot+1)
-    })).sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
+    const ranks=this.standings();
     const traffic=this.state.collisions && own && !this.state.winner && !this.contactsExpired?collisionWarning(own,this.state.rows):'';
     const {id,betaSeconds,betaEnded,winner,winnerId}=this.state;
     // This measures the stream of arena snapshots, independent of ping
@@ -413,7 +438,7 @@ export class Arena {
       if(catalina){
         catalina.leftEngineDamage=row.engines?.[0]??0;
         catalina.rightEngineDamage=row.engines?.[1]??0;
-        catalina.update(dt,.86,row.team);
+        catalina.update(dt,.86,row.team,row.bot && own?.hp ? root.position.distanceToSquared(f.position) : 0);
       }
       // Snapshot deltas give a confirmed section, not an exact bullet hole.
       // Place the spark on that section of the interpolated visible plane.

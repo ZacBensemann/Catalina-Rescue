@@ -94,3 +94,14 @@ test('arena respawn advances existing tracers to splash or expiry without firing
   assert.equal(sim.enemies[0].hp,25);
   assert.equal(sim.gunHits,0);
 });
+
+test('airborne fire skips wave math but a fast dive into a high sea still splashes',()=>{
+  let samples=0;
+  const {sim,fire,particles}=battle(()=>{samples++;return 5;});
+  fire(new Vector3(0,81,0),new Vector3(0,-760,0));
+  const round=sim.projectiles[0];
+  assert.equal(sim.advanceRound(round,.05,.05,2),false);
+  assert.equal(samples,0);
+  assert.equal(sim.advanceRound(round,.05,.1,2),true);
+  assert.ok(samples>0 && particles.some(p=>p.tex==='water'));
+});

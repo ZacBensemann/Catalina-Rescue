@@ -1051,7 +1051,10 @@ export class MissionEntities {
   private advanceRound(p:Projectile,dt:number,time:number,seaState:number){
     p.life-=dt;
     p.position.addScaledVector(p.velocity,dt);
-    const waveY=this.sampleWaveHeight(p.position.x,p.position.z,time,seaState);
+    // PacificWorld's eight amplitudes sum to 3 m at sea state 1.
+    // Test after moving so fast descending rounds still hit the correct wave.
+    const waveY=p.position.y>3.01*Math.abs(seaState)+.3 ? -Infinity :
+      this.sampleWaveHeight(p.position.x,p.position.z,time,seaState);
     if(p.position.y<=waveY+.3){
       this.roundImpact(p,dt,time,seaState,waveY);
       return true;
