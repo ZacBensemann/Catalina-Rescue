@@ -6,9 +6,14 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v57](https://mayday-pacific.fly.dev/) at `86b9676`. Offline 15-bot Corsair and gunner smoke passed. Local accounts on port 8098 only. Watch squad targeting and workload via tests/arena-cost.mjs. Next · expanded mountain regions.
+**Current build** · [Fly v58](https://mayday-pacific.fly.dev/) at `b03f220`. Account testing stays local on port 8098. Hosted beta retains its 270-second limit.
+
+- Choose Dogfight → Bot aircraft → Mix or set individual slots. Flight settings → Sound controls the score.
+- Next, test mixed squadrons on physical phones across separate networks.
 
 ## Earlier handoffs
+
+> [Fly v57](https://mayday-pacific.fly.dev/) at `86b9676`. Offline 15-bot Corsair and gunner smoke passed. Local accounts on port 8098 only. Watch squad targeting and workload via tests/arena-cost.mjs. Next · expanded mountain regions.
 
 > [Fly v55](https://mayday-pacific.fly.dev/) at `fba99b3`. Public accounts off. Local-only profile server refreshed on port 8098.
 

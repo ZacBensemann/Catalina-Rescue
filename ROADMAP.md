@@ -13,7 +13,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | Milestone | What you can play | What would complete the next step |
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room | Verify full rooms on home and mobile networks and secure enough server time for long rounds |
-| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, hit sparks on damaged sections and rotating Island Hop sectors | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
+| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |

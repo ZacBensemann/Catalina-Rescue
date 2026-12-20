@@ -52,6 +52,11 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Fly Fjord Run and Rift Valley.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Two mountain maps with water corridors, shared collision heights, bot clearance and 14 gates each.)*
+- [x] ~~Choose individual allied and enemy bot aircraft.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Mix or select each slot and retain choices across respawns.)*
+- [x] ~~Follow the attacker after death.~~ *(Completed 2026-12-20 by Codex — `b03f220`: The existing camera briefly follows a surviving shooter during respawn.)*
+- [x] ~~Add an original instrumental battle score.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Soundings plays during dogfights with a separate music switch.)*
+- [ ] Evaluate full 16-player mixed squadron load on real phones and separate networks, including music and voice intelligibility.
 - [x] ~~Reduce full-room simulation and remote aircraft work.~~ *(Completed 2026-12-20 by Codex — `ef0c056`: Preserve 20 Hz and shot authority. Use a simpler hull for distant bots.)*
 - [x] ~~Double dogfight height limits and give defensive turns more room to work.~~ *(Completed 2026-12-20 by Codex — `86b9676`: Human hard cap 20 km, open pursuit 5 km. Reduce crowding and delay reacquisition after a break.)*
 - [x] ~~Stop the multiplayer lobby jumping to the top on each camera refresh.~~ *(Completed 2026-12-20 by Codex — `fba99b3`: Reset scrolling only on a real expanded-view transition. Reserve the latency line before the first reading.)*

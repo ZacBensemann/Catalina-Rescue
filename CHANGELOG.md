@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v58 · `b03f220` · Mountain routes, mixed squadrons, kill cam and Soundings
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers the mountain routes, per-slot bot aircraft, death camera and original music.
+- Updated server highlands, arena, backup, bots, control and relay, PacificMaps, PacificWorld, both map previews, LagoonCircuit, GameEngine, Arena, LocalArena, PersonalBests, startGame, BotRoster, DispatchMap, FlightMap, FlightSettings, LobbyUI, styles, BattleScore, SoundEngine, package.json and regression tests.
+- All 836 tests and the production build passed. Local Edge at 720p averaged 59.91 FPS with 15 mixed bots. Verified Corsair and Catalina death cameras locally. Fly passed its health check. Edge loaded v58, flew Fjord Run offline with 15 mixed bots, resumed and tested Rift Valley blister fire and PNG export.
+
 ### Codex · Fly v56 and v57 · `ef0c056` and `86b9676` · Full-room performance and pursuit
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers both releases. v56 optimizes target scoring and projectile screening in server/arena.mjs and server/bots.mjs. Arena, HudUI, MissionEntities and ArenaCatalina cache standings, skip high-altitude wave sampling and reduce distant bot geometry from 3,732 triangles to 480. Updated arena-catalina, projectile-impact and arena-cost tests. 802 tests and build passed. Hosted bot launch and migration passed, 48/48 intermediate marker and lead frames moved. Local Edge 720p firing with 15 bots averaged 59.74 FPS over six seconds.

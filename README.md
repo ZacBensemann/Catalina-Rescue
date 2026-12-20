@@ -217,6 +217,13 @@ Open **Vote for a Pacific map** below the room roster. Choose an island preview 
 
 The host can apply the leading map with **Use** or choose any Pacific map at dispatch. Ties are up to the host. Votes leave readiness and the current flight unchanged. The briefing updates for everyone when the host changes the selection.
 
+### Mountain flying and mixed squadrons
+
+- **Fjord Run** follows a north–south channel into narrow coves below peaks up to 1,550 m. **Rift Valley** runs east–west between ridges and branching gullies up to 1,580 m. Both have a 14-gate circuit. Use the 8 km chart to plan a crossing.
+- In Dogfight, choose a free-for-all or team battle and add bots. Expand **Bot aircraft** to set each slot or choose **Mix**. Team hosts pick each side separately. Try two Zeros for tight turns with a Mustang for high-speed pursuit. Catalina, Spitfire and Corsair are also available. Bot weapons remain Twin .50.
+- When shot down, the last part of the respawn countdown follows the surviving attacker live. The camera stays with you when you score a kill. If the attacker cannot be tracked, the normal spectator view remains.
+- **Flight settings → Sound → Dogfight music** controls *Soundings*, an original 32-bar score. The music softens during stall warnings. This switch leaves radio and aircraft audio alone.
+
 ### Team Deathmatch, free-for-all and voice
 
 **Wingtip grazes** cost each aircraft 25 hull points and reduce roll authority on the struck side. Separate and steady the wings. Land on water and idle to repair. Bots now break away earlier in collision-enabled fights.
