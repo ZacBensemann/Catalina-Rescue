@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v53](https://mayday-pacific.fly.dev/) at `1268557`. Public accounts off. Local account tests on port 8098.
+**Current build** · [Fly v54](https://mayday-pacific.fly.dev/) at `c8a4f73`. Public accounts off. The local account server at http://127.0.0.1:8098 uses this build.
+
+- Try Solo vs bots or Island Hop with the map off. Watch for CHECK 6 and the final fighter explosion. Flight comparison in `screenshots/compare.html`, instructions in README. Example replay in `screenshots/pass30-rear-threat-phone-final.png`.
+- Next · Track isolated long frames and first cockpit switches, profile on real phone hardware and extend team paint to remote fighters. Verify between two internet connections.
+
+## Earlier handoffs
+
+> [Fly v53](https://mayday-pacific.fly.dev/) at `1268557`. Public accounts off. Local account tests on port 8098.
 
 - Try Solo vs bots with a Corsair and 15 enemies. A ring marks the pursuer and CHECK 6 means directly behind. Switch to a Catalina for the blister, then pause for Photo mode. Local comparison in `screenshots/compare.html` has eight matched scenes.
 - Next · Spectator view of a final fighter loss, first-view frame pacing on phone hardware, then team markings for the fighter fleet.
-
-## Earlier handoffs
 
 > [Fly v52](https://mayday-pacific.fly.dev/) at `db8ecfa`. Public accounts off. Local test accounts stay on port 8098.
 

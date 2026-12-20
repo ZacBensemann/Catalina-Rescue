@@ -16,6 +16,13 @@
 
 ## 2026-12-20
 
+### Codex · Fly v54 · `c8a4f73` · Final fighter replay
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers the winning hit on a remote fighter, map-off zone warning, broader team bands and water impact color. Changed `Arena.ts`, `GameEngine.ts`, `HudUI.ts`, `ArenaCatalina.ts`, `MissionEntities.ts`, `package.json`, `final-fighter.mjs`, `rear_threat.py` and `impact_gallery.py`. No protocol change.
+- 799 tests and build passed with a bundle size warning. Desktop and phone emulation verified the final Corsair blast before results, Island Hop heading with CHECK 6 and warning removal for friendly traffic via controlled room updates. Spray at 584 ms peaked at nine instances and cleared after 985 ms. Real Edge clients verified the public Hangar, 15 bots after loading offline, blister firing and PNG save with seat restoration. One Singapore machine healthy. Account testing remains local.
+- `8b53a28` adds `tests/gallery_compare.py` and `tests/gallery_compare.html` for matched visual checks. All eight scenes and slider controls passed at 1280, 915 and 390 CSS pixels wide. Island Fury cockpit at 720p averaged 175.17 draw calls and 707,098 triangles versus 319.13 and 1,025,346 in v44.
+- In Edge D3D11 on AMD Radeon, 15 bots and a tropical squall at 1920 × 1080 averaged 59.29 FPS for 60 seconds with a 131.4 ms peak during deployment. Adaptive rendering used 1680 × 945 for 840 frames. An isolated rerun held 1080p for all 3,595 frames, averaging 59.91 FPS with 16.8 ms p95 and 18.8 ms maximum. The prior hitch did not repeat and its cause remains unknown.
+
 ### Codex · Fly v53 · `1268557` · Watching your six
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers rear threat cues, section damage and water effects. Updated `Arena`, `GameEngine`, `RearThreat`, `DamageContact`, `types`, `FlightMap`, `HudUI`, `arena-scores.css`, `ArenaCatalina`, `Catalina`, `MissionEntities`, `EnvironmentTextures`, `PacificWorld`, `package.json` and related tests. No new network messages. The flash identifies a confirmed section at its displayed position.

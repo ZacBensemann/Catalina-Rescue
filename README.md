@@ -14,7 +14,7 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
 
-In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. Urgent flight warnings and zone guidance take priority over the text.
+In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. With the map off, Control and Island Hop show a short CHECK cue beside the zone heading. Urgent flight warnings and altitude corrections take priority.
 
 In the Catalina, switch to **BLISTER** to aim the right waist guns when no remote gunner is assigned. Drag on the view to aim, hold **Fire** separately and double-tap the view to recenter. **ARC LIMIT** means the airframe blocks the shot.
 
@@ -419,3 +419,15 @@ Every seat in the lobby can be assigned to **Keyboard/Mouse**, any **connected U
 - **Gunner (Defense):** Mouse Aim + Left Click / `Space` to fire — or Xbox Right Stick / Joystick + Trigger.
 - **Ops / Rescue:** `F` or `Enter` (Winch downed pilots / Disarm sea mines when close & low), `R` (Hull Repair) — or Xbox buttons `A/X/RT` and `Y/LB`.
 - **In-Flight Shortcuts:** `V` (Toggle Chase / FPV Cockpit), `M` (Mute Audio), `Esc` (Crew Lobby / Pause).
+
+## Compare flight graphics
+
+Capture the same scenes on the same computer before and after a graphics change. Use a fresh label for each capture. After building the baseline, run these commands in PowerShell.
+
+```powershell
+New-Item -ItemType Directory -Force screenshots
+$env:GALLERY_LABEL='before'
+python -u tests/hosted.py --only graphics_gallery | Tee-Object screenshots/before-gallery.log
+```
+
+Build the new version and repeat with the label `after` and file `screenshots/after-gallery.log`. Run `python tests/gallery_compare.py before after` and open `screenshots/compare.html`. The slider compares matching 720p views. Draw calls and triangles are 30-frame averages. Use the separate arena frame tests to measure actual flight timing.

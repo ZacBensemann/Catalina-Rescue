@@ -52,9 +52,12 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Compare matched cockpit and chase captures with per-frame rendering counts.~~ *(Completed 2026-12-20 by Codex — `8b53a28`: The local gallery validates PNG dimensions, sample lengths and scene names before generating an interactive split view.)*
+- [x] ~~Show a model-specific replay to spectators when a remote fighter takes the final fatal hit.~~ *(Completed 2026-12-20 by Codex — `c8a4f73`: Use the matching aircraft and final pose. Leave bailouts and late joiners out of the destruction sequence.)*
+- [x] ~~Keep a rear bearing beside zone guidance with the map off and widen remote Catalina team markings.~~ *(Completed 2026-12-20 by Codex — `c8a4f73`: Protect climb and descent orders. Reuse existing wing and fin surfaces. Add a bright white spray jet and blue foam at water impacts.)*
+- [ ] Correlate rare frame gaps above 100 ms with browser and GPU traces during a 15-bot storm. Check both a quiet system and background load.
 - [x] ~~Warn pilots about enemies lining up behind them and mark the contact on the map.~~ *(Completed 2026-12-20 by Codex — `1268557`: Clock bearing, height and distance follow the rendered opponent. Flight warnings and objectives take priority.)*
 - [x] ~~Show Catalina team markings, section hit sparks and more convincing water contact.~~ *(Completed 2026-12-20 by Codex — `1268557`: Remote Catalina bands, aligned smoke, gun splash, float spray, roundels, tender wash and clean final replay effects.)*
-- [ ] Show a model-specific replay to spectators when a remote fighter takes the final fatal hit. Local fighter and Catalina replays already play.
 - [ ] Extend remote Catalina team bands to the fighter fleet without changing personal paint or adding per-frame draw calls.
 - [x] ~~Refine Motueka Airport and the Tasman approaches.~~ *(Completed 2026-12-20 by Codex — `3c68fcf`: Detailed hangars, grass, road and orchard maps, 1,743 distinct homes and wheel contact. A conservative terrain filter corrects six isolated spikes before chart, collision and rendering.)*
 - [x] ~~Export a clean aircraft photo from paused solo flight.~~ *(Completed 2026-12-20 by Codex — `db8ecfa`: Separate camera and drag, pinch, roll, zoom or right-stick controls. Save PNG temporarily increases resolution up to a 1080p pixel budget and restores the flight buffer immediately.)*
