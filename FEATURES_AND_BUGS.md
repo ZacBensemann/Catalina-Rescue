@@ -52,6 +52,10 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Preview paint on the selected aircraft in addition to the Catalina.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: The hangar previews locked finishes on all seven models. Apply saves unlocked paint to this pilot for solo play.)*
+- [x] ~~Rebuild the Catalina flying-boat keel, greenhouse and pilot side panels.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: The stepped hull flows into the bow, both crew are behind glass and the cockpit has recessed controls.)*
+- [x] ~~Batch Catalina cockpit hardware and measure camera entry for new arena fighters.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: Reduced forward interior submissions from 50 to 31 and delayed radar work until a visible panel update. First view latency remains variable.)*
+- [ ] Verify host voice controls with system text scaling on a physical phone.
 - [x] ~~Show section damage and refine the aircraft skin.~~ *(Completed 2026-12-20 by Codex — `6c61519`: Duel and arena hits mark the affected wing or tail in one batched layer. Single-engine and Mitchell panels gained weathering.)*
 - [x] ~~Reduce unnecessary quality changes after stable flight and recheck storm frame times.~~ *(Completed 2026-12-20 by Codex — `6c61519`: Automatic resolution confirms brief dips before changing quality. Sustained slow frames still trigger adjustment.)*
 - [x] ~~Inspect all seven aircraft from outside and inside before launch.~~ *(Completed 2026-12-20 by Codex — `5abde7c`: Hangar renders on demand. Touch, keyboard, mouse and controller browsing preserves the selected flight.)*
@@ -104,7 +108,6 @@
 - [x] ~~Show an aircraft silhouette, map contours and plotted circuit routes in the menu.~~ *(Completed 2026-12-20 by Codex — `b8a7eac`)*
 - [x] ~~Preview locked and available solo paint without changing equipped colours.~~ *(Completed 2026-12-20 by Codex — `b8a7eac`)*
 - [x] ~~Keep landing hints and flight instructions in sync with remapped keys.~~ *(Completed 2026-12-20 by Codex — `0e6399e`)*
-- [ ] Preview paint on the selected aircraft in addition to the Catalina. Verify host voice controls with system text scaling on a physical phone.
 - [x] ~~Allow survivable low-speed wingtip brushes and earlier enemy avoidance.~~ *(Completed 2026-12-20 by Codex — `26d80c8`)*
 
 - [x] ~~Offer timed team battles with sudden-death overtime and synchronized rematch clocks.~~ *(Completed 2026-12-20 by Codex — `5c4d1c6`)*

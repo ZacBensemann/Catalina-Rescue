@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v50 · `e27ff99` · Catalina and hangar paint
+
+- [Game feel](GAME_DESIGN.md#game-feel) tracks the new hull, canopy, deck, cockpit batching and pilot paint. Changed Catalina, GameEngine, Hangar, HangarPaint, HangarModel, HangarView, PrepareCockpit, associated graphics, CSS, test scripts and package.json.
+- 745 tests passed. Production build passed with the existing size warning. Desktop and emulated phone pixel checks confirmed Rescue on all seven aircraft and a solo arena Catalina, plus lock boundaries for 30 and 120 XP. Controller paint and return passed. Lagoon cockpit at 1280×720 averaged 180 submissions and 59.9 FPS over 30 frames. Cold switches varied and the first Corsair sample rose from 34.5 ms to 44 ms. Further testing is required.
+- Fly v50 healthy. Live paint preview and offline solo arena launch, fire and resume passed.
+
 ### Codex · Fly v49 · `6c61519` and `5abde7c` · Hangar, cockpit detail and local damage
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers the new 3D hangar, camera choices and hit locations. Changed the three aircraft classes, GameEngine, PacificWorld, FrameBudget, the scar, propeller, compass and hangar graphics, lobby, navigation, CSS, package scripts and related tests.

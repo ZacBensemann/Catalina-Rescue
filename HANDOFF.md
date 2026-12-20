@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v49](https://mayday-pacific.fly.dev/) at `5abde7c`. Public accounts off. Local test accounts stay on port 8098.
+**Current build** · [Fly v50](https://mayday-pacific.fly.dev/) at `e27ff99`. Public accounts off. Local test accounts stay on port 8098.
+
+- Inspect the new Catalina in Hangar. Paint previews keep the current view and only Apply changes your next solo sortie.
+- Next · Test first use of new seats, blister guns, gunner warnings and storm flight.
+
+## Earlier handoffs
+
+> [Fly v49](https://mayday-pacific.fly.dev/) at `5abde7c`. Public accounts off. Local test accounts stay on port 8098.
 
 - Check the Hangar from dispatch. Browsing leaves the actual sortie unchanged. The emulated phone passed drag, zoom, cockpit, return and launch.
 - Next · Preview and apply solo paint, refine the Catalina and recheck first cockpit access in arenas.
-
-## Earlier handoffs
 
 > [Fly v48](https://mayday-pacific.fly.dev/) at `62c0242`. Public accounts off, local-only account testing on 8098.
 

@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Preview paint on the selected aircraft in addition to the Catalina.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: The hangar previews locked finishes on all seven models. Apply saves unlocked paint to this pilot for solo play.)*
+- [x] ~~Rebuild the Catalina flying-boat keel, greenhouse and pilot side panels.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: The stepped hull flows into the bow, both crew are behind glass and the cockpit has recessed controls.)*
+- [x] ~~Batch Catalina cockpit hardware and measure camera entry for new arena fighters.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: Reduced forward interior submissions from 50 to 31 and delayed radar work until a visible panel update. First view latency remains variable.)*
 - [x] ~~Show section damage and refine the aircraft skin.~~ *(Implemented 2026-12-20 by Codex — `6c61519`: Duel and arena hits mark the affected wing or tail in one batched layer. Single-engine and Mitchell panels gained weathering.)*
 - [x] ~~Reduce unnecessary quality changes after stable flight and recheck storm frame times.~~ *(Implemented 2026-12-20 by Codex — `6c61519`: Automatic resolution confirms brief dips before changing quality. Sustained slow frames still trigger adjustment.)*
 - [x] ~~Inspect all seven aircraft from outside and inside before launch.~~ *(Implemented 2026-12-20 by Codex — `5abde7c`: Hangar renders on demand. Touch, keyboard, mouse and controller browsing preserves the selected flight.)*
