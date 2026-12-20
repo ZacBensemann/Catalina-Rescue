@@ -2,11 +2,11 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-20 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-21 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 ## Resume prompt for a new chat
 
-**Local audio build** · `da3f176` at http://127.0.0.1:8099/ during testing. Fly remains v58. Click a lobby control to unlock audio, then start a solo dogfight. Test pilot radio with installed English voices and real crew chat.
+**Local audio build** · `2c6d08b` at http://127.0.0.1:8099/ during testing. Fly remains v58. Use Settings → Audio to preview master volume and mute. Click a lobby control to unlock audio, then start a solo dogfight. Test pilot radio with installed English voices and real crew chat.
 
 **Current build** · [Fly v58](https://mayday-pacific.fly.dev/) at `b03f220`. Account testing stays local on port 8098. Hosted beta retains its 270-second limit.
 

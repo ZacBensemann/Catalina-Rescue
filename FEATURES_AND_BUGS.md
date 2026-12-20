@@ -52,6 +52,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Add master audio controls to Flight settings.~~ *(Completed 2026-12-21 by Codex — `2c6d08b`: Preview volume and mute, save across flights and sync the HUD and mute key. Crew chat stays independent.)*
+
 - [x] ~~Fade an original lobby theme into the sound of radial engines starting.~~ *(Completed 2026-12-20 by Codex — `da3f176`: First Light carries into a 1.8-second ignition cue. Solo flights cut in after 1.38 seconds. Online controls remain live.)*
 - [x] ~~Carry the lobby horn motif into battle.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Soundings adds rhythmic cello and snare with independent music switches.)*
 - [x] ~~Add situational dogfight radio calls.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Local English voices respond to damage, kills, threats and allied losses. Live crew voices take priority.)*

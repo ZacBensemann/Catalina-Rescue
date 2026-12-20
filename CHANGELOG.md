@@ -14,6 +14,12 @@
 
 ---
 
+## 2026-12-21
+
+### Codex · `2c6d08b` · Audio panel
+- [Game feel](GAME_DESIGN.md#game-feel) covers master mute and volume, live preview and saved HUD controls. Updated FlightSettings.ts, flight-settings.css, startGame.ts, SoundEngine.ts, RadioChatter.ts, battle-score.mjs and sound_settings.py.
+- All 841 tests and the production build passed with the existing chunk size warning. Desktop Edge verified the mute key, HUD button and volume after reload. Emulated phone verified legacy preferences, cancellation and reset.
+
 ## 2026-12-20
 
 ### Codex · `da3f176` · First Light and pilot radio
