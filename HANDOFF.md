@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v48](https://mayday-pacific.fly.dev/) at `62c0242`. Public accounts off, local-only account testing on 8098.
+**Current build** · [Fly v49](https://mayday-pacific.fly.dev/) at `5abde7c`. Public accounts off. Local test accounts stay on port 8098.
+
+- Check the Hangar from dispatch. Browsing leaves the actual sortie unchanged. The emulated phone passed drag, zoom, cockpit, return and launch.
+- Next · Preview and apply solo paint, refine the Catalina and recheck first cockpit access in arenas.
+
+## Earlier handoffs
+
+> [Fly v48](https://mayday-pacific.fly.dev/) at `62c0242`. Public accounts off, local-only account testing on 8098.
 
 - 711 checks and build passed. Mobile map rotation, 15 bots and cockpit framing checked. Hardware S24 and two real internet connections still unverified.
 - Next · Test visible wing and tail damage in arena and duel, retest automatic resolution in a sustained squall.
-
-## Earlier handoffs
 
 > [Fly v47](https://mayday-pacific.fly.dev/) at `5156c95`. Accounts remain local on 8098. Portable saves are available publicly.
 

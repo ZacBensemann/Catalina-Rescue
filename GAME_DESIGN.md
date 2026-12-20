@@ -166,7 +166,7 @@
 - [x] ~~Tileable Textures~~ *(Implemented 2026-12-20 by Codex — `dc75524`: Wrapped gravel and fracture seams on Pacific slopes)*
 - [ ] Texture Bombing / Anti-Tiling
 - [ ] Stochastic Texturing
-- [ ] Decals
+- [x] ~~Decals~~ *(Implemented 2026-12-20 by Codex — `6c61519`: Batched surface damage on the wing and tail sections.)*
 - [ ] Deferred Decals
 - [ ] Mesh Decals
 - [ ] Wear & Tear / Edge Wear
@@ -364,6 +364,10 @@
 
 ## Game Feel
 
+- [x] ~~Show section damage and refine the aircraft skin.~~ *(Implemented 2026-12-20 by Codex — `6c61519`: Duel and arena hits mark the affected wing or tail in one batched layer. Single-engine and Mitchell panels gained weathering.)*
+- [x] ~~Reduce unnecessary quality changes after stable flight and recheck storm frame times.~~ *(Implemented 2026-12-20 by Codex — `6c61519`: Automatic resolution confirms brief dips before changing quality. Sustained slow frames still trigger adjustment.)*
+- [x] ~~Inspect all seven aircraft from outside and inside before launch.~~ *(Implemented 2026-12-20 by Codex — `5abde7c`: Hangar renders on demand. Touch, keyboard, mouse and controller browsing preserves the selected flight.)*
+- [x] ~~Give fighters distinct windscreens, detailed blades and a working Catalina compass.~~ *(Implemented 2026-12-20 by Codex — `5abde7c`: The Mitchell and Cessna gain cabin details, solo arena retains paint through respawn and ocean fog depth matches land.)*
 - [x] ~~Keep enemy ranges and the lead guide clear of cockpit instruments.~~ *(Implemented 2026-12-20 by Codex — `36b1d80`: An aircraft-specific projection accounts for camera turns. Six desktop and six emulated Galaxy cockpit captures had no estimated dial overlaps.)*
 - [x] ~~Measure camera tap response on emulated Galaxy landscape.~~ *(Implemented 2026-12-20 by Codex — `36b1d80`: Under 39 ms worst frame gap over two cycles each. First tap to GPU-fence observations 85–86 ms include scheduling.)*
 - [x] ~~Refresh reflected sky and ocean highlights, improve Catalina gauges and make the touch map usable with 15 bots.~~ *(Implemented 2026-12-20 by Codex — `62c0242`: One prefiltered marine reflection capture. Fixed duplicate contacts and the expanded map covering Fire and Flaps.)*

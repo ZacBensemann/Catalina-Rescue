@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v49 · `6c61519` and `5abde7c` · Hangar, cockpit detail and local damage
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers the new 3D hangar, camera choices and hit locations. Changed the three aircraft classes, GameEngine, PacificWorld, FrameBudget, the scar, propeller, compass and hangar graphics, lobby, navigation, CSS, package scripts and related tests.
+- 734 tests passed, production build passed with existing size warning. Edge toured all seven models on desktop and emulated 915×360, switched cameras, zoomed and launched the original flight. Landing, joystick, controller, kit, wreck and damage checks passed. Three 60-second 1080p 15-bot squalls averaged 59.91, 59.73 and 55.13 FPS, with 0, 0 and 3 resolution changes. The slow run coincided with development work and reached 400.5 ms.
+- Fly v49 healthy on one Singapore machine. Live hangar and 15-bot Corsair offline launch, fire and resume passed.
+
 ### Codex · Fly v48 · `36b1d80`, `62c0242` · Clear gauges and mobile map
 
 - [Game Feel](GAME_DESIGN.md#game-feel) covers gun markers, tracer shape, propeller discs, rain, marine reflections, instrument art and map readability. Files in `src/entities`, `src/game/GameEngine.ts`, `src/graphics`, `src/input/touch-pilot.css`, `src/types.ts`, `src/ui`, `package.json` and `tests`.
