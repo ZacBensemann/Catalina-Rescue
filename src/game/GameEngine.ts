@@ -136,6 +136,7 @@ export class GameEngine {
       ? this.leadSky : undefined;
   }
   fighterPullLimiter=false;
+  setBattleMusic(on:boolean){ this.sound.setMusicEnabled(on); }
   private flight!: FlightDynamics;
   private world!: PacificWorld;
   private aircraft!: CatalinaAircraft;
@@ -613,7 +614,7 @@ export class GameEngine {
     this.careerOwner=activeProfile().id;
     this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
-    this.sound.init();
+    this.sound.init(config.sortie==='dogfight' || !!config.arena || !!config.duel);
     this.clearCrash();
     this.arena?.dispose();
     this.fightersInUse.clear();

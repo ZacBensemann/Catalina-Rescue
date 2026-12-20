@@ -1175,6 +1175,8 @@ select {
 #lobby-root[data-map=tasman]{--dispatch-map:url('./assets/maps/tasman.jpg')}
 #lobby-root[data-map=spires]{--dispatch-map:url('./assets/maps/spires.jpg')}
 #lobby-root[data-map=reach]{--dispatch-map:url('./assets/maps/reach.jpg')}
+#lobby-root[data-map=fjord]{--dispatch-map:url('./assets/maps/fjord.jpg')}
+#lobby-root[data-map=rift]{--dispatch-map:url('./assets/maps/rift.jpg')}
 #lobby-root[data-map=coral]{--dispatch-map:url('./assets/maps/coral.jpg')}
 #aircraft-options:not([hidden]){
   display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#ffcf85;font-size:13px

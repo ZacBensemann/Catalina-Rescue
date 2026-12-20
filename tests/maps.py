@@ -17,26 +17,33 @@ with sync_playwright() as p:
         page.click('[data-sortie='+mode+']')
         expect(page.locator('#pacific-options')).to_be_hidden()
     backgrounds=set()
-    for region in ['tasman','lagoon','coral','reach','spires']:
+    highlands={'fjord':'Fjord Run','rift':'Rift Valley'}
+    regions=['tasman','lagoon','coral','reach','spires',*highlands]
+    for region in regions:
         if region!='tasman':
             page.click('[data-sortie=free]')
             page.select_option('#pacific-map',region)
         expect(page.locator('#lobby-root')).to_have_attribute('data-map',region)
+        if region in highlands:
+            expect(page.locator('#pacific-map option:checked')).to_have_text(highlands[region])
+            expect(page.locator('#pacific-options circle')).to_have_count(8)
         backgrounds.add(page.locator('#lobby-root').evaluate('node=>getComputedStyle(node).backgroundImage'))
-    assert len(backgrounds)==5
+    assert len(backgrounds)==len(regions),backgrounds
     page.select_option('#pacific-plane','spitfire')
     page.click('[data-sortie=dogfight]')
     page.select_option('#fight-rules','duel')
     expect(page.locator('#pacific-plane')).to_be_disabled()
     expect(page.locator('#pacific-plane')).to_have_value('catalina')
-    for mode,region in [('free','coral'),('run','spires')]:
+    for mode,region in [('free','coral'),('run','spires'),('free','fjord'),('free','rift')]:
         page.click('[data-sortie='+mode+']')
         page.select_option('#pacific-map',region)
         expect(page.locator('#pacific-options circle')).to_have_count(8)
         page.click('#btn-run')
         expect(page.locator('.flight-map-bar span').first).to_have_text(region.upper())
         if mode=='free':
-            expect(page.locator('#run-guide')).to_contain_text('CORAL CROWN')
+            expect(page.locator('#run-guide')).to_contain_text(highlands.get(region,'Coral Crown').upper())
+        if region in highlands:
+            expect(page.locator('.flight-map-bar span').nth(1)).to_have_text('8 km')
         page.wait_for_timeout(1300)
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         page.screenshot(path='screenshots/map-'+region+'.jpg')
@@ -57,17 +64,23 @@ with sync_playwright() as p:
     print('Spitfire, naval targets, keyboard bomb drop and reload passed')
     page.click('#btn-hud-lobby')
     page.click('[data-sortie=circuit]')
-    for region,title,count in [('reach','STORM CHASE',12),('spires','NEEDLE PASS',12),('coral','REEF RUN',14),('lagoon','LAGOON CIRCUIT',10)]:
+    for region,title,count in [('reach','STORM CHASE',12),('spires','NEEDLE PASS',12),
+                               ('coral','REEF RUN',14),('lagoon','LAGOON CIRCUIT',10),
+                               ('fjord','NARROWS RUN',14),('rift','RIFT SLALOM',14)]:
         page.select_option('#pacific-map',region)
         expect(page.locator('#map-brief')).to_contain_text(str(count)+' gates')
         expect(page.locator('#pacific-options polyline')).to_have_count(1)
+        assert page.locator('#pacific-options polyline').evaluate('line=>line.points.length')==count+1,region
         page.click('#btn-run')
         expect(page.locator('#hud-mission-pill')).to_contain_text(title)
+        if region in highlands:
+            expect(page.locator('.flight-map-bar span').first).to_have_text(region.upper())
+            expect(page.locator('.flight-map-bar span').nth(1)).to_have_text('8 km')
         expect(page.locator('#run-guide')).to_contain_text('GATE 1/'+str(count))
         page.screenshot(path='screenshots/circuit-'+region+'.jpg')
         expect(page.locator('#run-guide')).to_contain_text('GATE 2/',timeout=55000)
         page.click('#btn-hud-lobby')
         assert not errors,errors
     print('All circuit previews, labels and first gate crossings passed')
-    print('Free Flight reef and Twin Spires rescue rendered with matching charts')
+    print('Coral Crown, Fjord Run, Rift Valley and Twin Spires rendered with matching charts')
     browser.close()

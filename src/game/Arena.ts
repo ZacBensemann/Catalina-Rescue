@@ -24,6 +24,7 @@ import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
 type Row={
+  killerId?:string,
   model?:ArenaModelId,weapon?:ArenaWeaponId,nextModel?:ArenaModelId,nextWeapon?:ArenaWeaponId,
   gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty
 };
@@ -134,6 +135,8 @@ export class Arena {
   readonly sites:SettledWrecks;
   private replay?:Breakup;
   private watching?:string;
+  private lossTime=0;
+  private attacker?:{id:string;life:number};
   private view='';
   private repairHint='';
   private previousHP=100;
@@ -219,7 +222,8 @@ export class Arena {
   // Only the wreck runs on compressed time. The room and other aircraft stay live.
   lossCamera(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
     const casualty=this.own;
-    if(casualty?.sunk && casualty.pose){
+    if(!casualty || casualty.hp>0 || this.state.winner)return;
+    if(casualty.sunk && casualty.pose){
       this.sinkCamera(camera,world,casualty.pose);
       this.view='HULL SUNK';
       return;
@@ -228,21 +232,31 @@ export class Arena {
       this.view='PARACHUTE';
       return;
     }
-    if(this.replay?.focus && !this.replay.done){
-      this.replay.update(dt,camera,world,fx,time,sea,impact,true);
+    const rows=this.state.rows;
+    const attacker=this.attacker;
+    const killer=attacker && rows.find(r=>r.id===attacker.id && r.life===attacker.life);
+    // Reserve the final 1.5 s of the five-second respawn for a live chase
+    // view. Only accelerate the Catalina's fall, never skip its impact.
+    if(this.replay?.focus && !this.replay.done && !(killer && this.lossTime>=3.5 && this.replay.focus.impacted)){
+      this.replay.update(killer && !this.replay.focus.impacted ? dt*1.6 : dt,camera,world,fx,time,sea,impact,true);
       this.view=this.replay.label;
       return;
     }
-    const own=this.own;
-    const eligible=(r:Row)=>r.id!==this.playerId && r.hp && (!own?.team || r.team===own.team)
+    if(killer && this.lossTime<3.5){
+      // Fighter destruction ends at 3.2 s. Hold that last shot briefly
+      // instead of flashing a teammate on screen before the attacker.
+      this.view=this.replay?.label??'SHOT DOWN';
+      return;
+    }
+    if(killer && this.replay)this.disposeReplay();
+    const eligible=(r:Row)=>r.id!==casualty.id && r.hp && (!casualty.team || r.team===casualty.team)
       && this.models.get(r.id)?.root.visible;
-    const rows=this.state.rows;
-    const target=rows.find(r=>r.id===this.watching && eligible(r)) ?? rows.find(eligible);
+    const target=killer || rows.find(r=>r.id===this.watching && eligible(r)) || rows.find(eligible);
     if(!target){
       this.view=this.replay?.focus?this.replay.label:'';
       return;
     }
-    this.watching=target.id;
+    if(!killer)this.watching=target.id;
     const root=this.models.get(target.id)!.root;
     this.target.set(0,0,1).applyQuaternion(root.quaternion).setY(0).normalize().multiplyScalar(34);
     if(this.target.lengthSq()<1)this.target.set(0,0,34);
@@ -251,7 +265,7 @@ export class Arena {
     camera.up.set(0,1,0);
     camera.lookAt(root.position);
     camera.updateMatrixWorld();
-    this.view='WATCHING '+(target.name ?? (this.local?undefined:net.players.find(p=>p.id===target.id)?.name) ?? 'PILOT');
+    this.view=(killer?'KILL CAM · ':'WATCHING ')+this.pilotName(target);
   }
   get own(){return this.state.rows.find(r=>r.id===this.playerId);}
   motionFor(id:string):RemoteMotion|undefined {
@@ -457,6 +471,8 @@ export class Arena {
     const spawn=own.life!==this.life;
     if(spawn){
       this.disposeReplay();
+      this.lossTime=0;
+      this.attacker=undefined;
       this.watching=undefined;
       this.view='';
       this.crashed=false;
@@ -471,6 +487,16 @@ export class Arena {
         f.throttle=.86;
       }
     }
+    // Count through the fighter replay too, while GameEngine owns the
+    // camera. Bind the attacker to this life, never their next aircraft.
+    if(!own.hp && own.seconds>0 && !own.bailed && !own.sunk && !own.collision && own.killerId){
+      const killer=this.state.rows.find(r=>r.id===own.killerId);
+      if(!this.lossTime && killer)this.attacker={id:killer.id,life:killer.life};
+      this.lossTime=Math.max(this.lossTime+dt,5-own.seconds);
+      if(this.lossTime>=5 || !killer?.hp || killer.id===own.id || killer.id!==this.attacker?.id ||
+          killer.life!==this.attacker.life || (own.team && own.team===killer.team) || !killer.pose ||
+          killer.bailed || !this.models.get(killer.id)?.root.visible)this.attacker=undefined;
+    }else this.attacker=undefined;
     // A repair can complete between two render ticks, even if another
     // shot arrives before the next frame. Use ordered relay surface totals.
     const repaired=!spawn && own.hp===100 && this.previousHP>0 && this.previousHP<100;
@@ -493,7 +519,7 @@ export class Arena {
       this.chutes.set(own.id,new Bailout(this.scene,own.pose));
       if(!own.model || own.model==='catalina')this.wrecks.add(own.slot,own.pose,own.surfaces);
     }
-    if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose &&
+    if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose && this.lossTime<3.5 &&
         (!own.model || own.model==='catalina')){
       const section=this.damage.fracture || (own.slot%2?1:-1);
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);

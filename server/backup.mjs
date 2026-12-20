@@ -3,7 +3,7 @@ import {isArenaModelId, isArenaWeaponId} from './weapons.mjs';
 // Mirror the portable v1 format in ProfileBackup.ts without loading browser code.
 // Reconstruct every level so local IDs and multiplayer references stay private.
 const paintXP = new Map([['stock', 0], ['rescue', 0], ['lagoon', 30], ['night', 120]]);
-const maps = ['lagoon', 'spires', 'coral', 'reach'];
+const maps = ['lagoon', 'spires', 'coral', 'reach', 'fjord', 'rift'];
 const unsafeText = /[\p{Cc}\p{Cs}\u200b\u202a-\u202e\u2066-\u2069]/u;
 const counts = ['flights', 'kills', 'assists', 'deaths', 'rescued'];
 

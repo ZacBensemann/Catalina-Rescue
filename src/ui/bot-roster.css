@@ -1,0 +1,30 @@
+#bot-roster {
+  grid-column:1/-1;
+  min-width:0;
+  padding:0 10px;
+  background:#071c2ae6;
+  border:1px solid #86a3ae66;
+  border-radius:4px;
+}
+#bot-roster summary { cursor:pointer;line-height:36px;color:#ffce84 }
+#bot-roster summary span { float:right;color:#d7e6ec;font-size:12px;font-weight:500 }
+#bot-roster summary:focus-visible { outline:2px solid #ffe3ab }
+#bot-roster section { color:#b9e2ff;padding:7px 0 10px;border-top:1px solid #86a3ae45 }
+#bot-roster [data-side=ally] { color:#ffbba4 }
+#bot-roster header { display:flex;align-items:center;gap:6px;margin-bottom:6px }
+#bot-roster strong { margin-right:auto }
+#bot-roster header button {
+  font:600 12px 'Segoe UI',system-ui;
+  min-height:32px;padding:3px 10px;
+  background:#123347;color:#fff4df;
+  border:1px solid #86a3ae80;border-radius:3px;
+}
+#bot-roster header button:hover { border-color:#ffce84 }
+#bot-roster section > div { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:6px 10px }
+#bot-roster label:not([hidden]) { display:flex;align-items:center;gap:5px;min-width:0;font-variant-numeric:tabular-nums }
+#escort-options #bot-roster select { flex:1;padding:5px;font-size:13px;border-inline-start:2px solid #93cee9 }
+#escort-options #bot-roster [data-side=ally] select { border-inline-start-color:#eca68f }
+@media (pointer:coarse) {
+  #bot-roster summary { line-height:44px }
+  #bot-roster header button,#escort-options #bot-roster select { min-height:44px }
+}

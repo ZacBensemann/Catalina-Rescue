@@ -17,7 +17,7 @@
  *   PORT=5174 node server/relay.mjs
  */
 
-import {arenaEvent,settleArenaDeadline,tickArena} from './arena.mjs';
+import {arenaEvent,isArenaMap,settleArenaDeadline,tickArena} from './arena.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -630,7 +630,7 @@ function handleMessage(client, rawText) {
     case 'voteMap': {
       const room=rooms.get(client.roomCode);
       if(!room || !room.players.has(client.id) ||
-        ![null,'lagoon','coral','reach','spires'].includes(msg.map))return;
+        (msg.map!==null && !isArenaMap(msg.map)))return;
       const vote=msg.map ?? undefined;
       if(client.mapVote!==vote){
         client.mapVote=vote;

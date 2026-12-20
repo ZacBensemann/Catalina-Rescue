@@ -6,6 +6,7 @@ import {dispatchPlate} from './DispatchPlate';
 import {drawDispatchMap} from './DispatchMap';
 import {sortieIcon} from './SortieIcons';
 import {bindSortieKeys} from './SortieKeys';
+import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
 import {multiplayer as net} from '../net/MultiplayerClient';
@@ -328,6 +329,7 @@ export class LobbyUI {
     const focus=document.activeElement;
     const restore=focus instanceof HTMLElement && this.container.contains(focus) ? focus : null;
     const previousMode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+    const rosterOpen=this.container.querySelector<HTMLDetailsElement>('#bot-roster')?.open;
     const previousOptions=Array.from(this.container.querySelectorAll<HTMLSelectElement>('.dispatch select'),
       field=>({id:field.id,value:field.value}));
     const stats = computeAircraftStats(this.config.loadout);
@@ -429,6 +431,7 @@ export class LobbyUI {
             </label>
             <label hidden>Red allies<select id="bot-allies">${botCounts}</select></label>
             <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
+            ${botRosterHtml(MAX_ROOM_PLAYERS-1,rosterOpen)}
           </div>
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option>${fighterOptions}<option value="catalina">PBY Catalina</option></select></label>
@@ -756,6 +759,7 @@ export class LobbyUI {
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
     const botEnemies=this.container.querySelector<HTMLSelectElement>('#bot-enemies')!;
     const botAllies=this.container.querySelector<HTMLSelectElement>('#bot-allies')!;
+    const botRoster=bindBotRoster(this.container.querySelector<HTMLDetailsElement>('#bot-roster')!);
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
     const isArena=()=>rules.value==='arena' || rules.value==='teams';
@@ -831,7 +835,11 @@ export class LobbyUI {
       const available=MAX_ROOM_PLAYERS-1-enemies;
       for(const option of botAllies.options)option.disabled=local && Number(option.value)>available;
       if(local && Number(botAllies.value)>available)botAllies.value=String(available);
-      return {enemies,allies:rules.value==='teams'?Number(botAllies.value):0};
+      const teams=rules.value==='teams';
+      const allies=teams?Number(botAllies.value):0;
+      const editable=isArena() && (local || net.isHost);
+      const models=botRoster(editable?enemies:0,editable?allies:0,teams);
+      return {enemies,allies,models};
     };
     const ruleLabels=()=>{
       rules.options[0].text=net.inRoom?'Co-op':'Solo vs bots';
@@ -890,6 +898,8 @@ export class LobbyUI {
       }
       const selected=Array.from(choices).find(button=>button.dataset.sortie===previousMode);
       if(selected)choose(selected,true);
+      // Reveal the restored roster before returning focus to the edited slot.
+      if(rosterOpen)syncRoster();
       const target=restore?.id ? this.container.querySelector<HTMLElement>('#'+CSS.escape(restore.id))
         : restore?.dataset.sortie ? selected : null;
       target?.focus({preventScroll:true});
@@ -920,11 +930,11 @@ export class LobbyUI {
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         if(sortie==='dogfight' && isArena()){
           const teams=rules.value==='teams';
-          const {enemies,allies}=syncRoster();
+          const {enemies,allies,models}=syncRoster();
           const rotating=teams && teamLimit.value==='rotating';
           const control=rotating || (teams && teamLimit.value==='control');
           const battle={map:this.map,teams,control,rotating,killLimit:teams && !control?Number(teamLimit.value):0,
-            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,
+            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
           if(!net.inRoom){
             const model=isFighter(plane.value) && plane.value!=='mitchell'?plane.value:'catalina';

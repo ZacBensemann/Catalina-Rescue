@@ -125,6 +125,7 @@ export function startGame(crew: CrewLink) {
     }
   });
   engine.fighterPullLimiter=settings.fighterPullLimiter;
+  engine.setBattleMusic(settings.battleMusic);
   engine.setControls(settings.controls,settings.view);
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
@@ -257,6 +258,7 @@ export function startGame(crew: CrewLink) {
     engine.setGraphics(settings.graphics);
     if(settings.applied){
       engine.fighterPullLimiter=settings.fighterPullLimiter;
+      engine.setBattleMusic(settings.battleMusic);
       engine.setControls(settings.controls,settings.appliedView);
     }
     if(resumeAfterSettings)engine.setPaused(false);

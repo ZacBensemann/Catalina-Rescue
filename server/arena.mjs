@@ -9,6 +9,8 @@ import {roundClock} from './round-clock.mjs';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
 const livePoseMs=750;
+const arenaMaps=['lagoon','coral','reach','spires','fjord','rift'];
+export const isArenaMap=value=>arenaMaps.includes(value);
 
 // Node and secure browser origins provide randomUUID. Plain HTTP on a LAN
 // still provides getRandomValues, so a local match can use the same ID format.
@@ -28,17 +30,27 @@ function packPose(value,index){
   return Math.round(value*scale)/scale;
 }
 
-function botRoster({map,enemies,allies,enemySkill,allySkill},teams){
+function botModels(input){
+  // Snapshot host preferences once so later menu edits cannot alter a rematch.
+  const models=[];
+  if(Array.isArray(input))for(const id of input){
+    if(isArenaModelId(id))models.push(id);
+    if(models.length===capacity-1)break;
+  }
+  return models.length?models:['catalina'];
+}
+
+function botRoster({map,enemies,allies,enemySkill,allySkill,enemyModels,allyModels},teams){
   const bots=[];
   // Interleave the two flights so a full room still gets opponents first.
-  function add(team,skill){
+  function add(team,skill,model){
     const number=bots.length+1;
     bots.push({id:'bot-'+number,bot:true,name:'AI '+String(number).padStart(2,'0'),
-      skill,team,map,kills:0,assists:0,deaths:0,gunHits:0,next:0,hp:0,life:0,at:0,pose:null});
+      skill,team,map,model,weapon:'fifty_cal',kills:0,assists:0,deaths:0,gunHits:0,next:0,hp:0,life:0,at:0,pose:null});
   }
   for(let i=0;i<Math.max(enemies,allies) && bots.length<capacity-1;i++){
-    if(i<enemies)add(teams?'blue':undefined,enemySkill);
-    if(i<allies && bots.length<capacity-1)add('red',allySkill);
+    if(i<enemies)add(teams?'blue':undefined,enemySkill,enemyModels[i%enemyModels.length]);
+    if(i<allies && bots.length<capacity-1)add('red',allySkill,allyModels[i%allyModels.length]);
   }
   return bots;
 }
@@ -88,7 +100,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       // Reuse only the original rules, even if the host changed mid-flight.
       const a=room.arena;
       if(a?.winner && data?.id===a.id)openArena(room,client,a.settings,now);
-    }else if(['lagoon','coral','reach','spires'].includes(data?.map) &&
+    }else if(isArenaMap(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
       const teams=data.teams===true;
       const control=teams && data.control===true;
@@ -99,6 +111,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
         model:room.local===true && isArenaModelId(data.model)?data.model:'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
+        enemyModels:botModels(data.enemyModels),allyModels:teams?botModels(data.allyModels):[],
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
     return true;
@@ -206,6 +219,9 @@ function wreckSnapshot(a,now){
 
 function down(a,r,killer,now){
   interruptRepair(r);
+  // Freeze the credited shooter's public row for this death. A disconnected
+  // pilot may only have a score record, never expose its private scoreId.
+  r.killerId=killer?.id;
   r.shotDown=!r.sunk && (killer || r.collision)?true:undefined;
   if(r.pose){
     // Match SurfaceDamage.fracture and ArenaWrecks' fallback for hull hits.
@@ -299,8 +315,8 @@ export function tickArena(room,now=Date.now()){
       model:row.model,weapon:row.weapon,nextModel:row.nextModel,nextWeapon:row.nextWeapon,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
-    if(a.winner || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
-      bailed:row.bailed,shotDown:row.shotDown,collision:row.collision,sunk:row.sunk});
+    if(a.winner || row.shotDown || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
+      bailed:row.bailed,shotDown:row.shotDown,killerId:row.killerId,collision:row.collision,sunk:row.sunk});
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
@@ -361,6 +377,7 @@ export function tickArena(room,now=Date.now()){
     id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,gunHits:r.gunHits,
     model:r.model,weapon:r.weapon,nextModel:r.nextModel,nextWeapon:r.nextWeapon,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
+    killerId:r.killerId,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     leak:r.leak,flood:r.flood,sunk:r.sunk,
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
@@ -460,7 +477,7 @@ function simulate(room,a,activeBots,now){
       r.weapon=r.nextWeapon??r.weapon??'fifty_cal';
       r.nextModel=r.nextWeapon=undefined;
       r.next=0;
-      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=undefined;
+      r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=r.killerId=undefined;
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.leak=r.flood=r.sunk=r.onWater=undefined;
       r.throttle=1;

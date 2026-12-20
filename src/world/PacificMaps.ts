@@ -1,4 +1,5 @@
-export type PacificMap='lagoon'|'spires'|'coral'|'reach';
+import {highlands} from '../../server/highlands.mjs';
+export type PacificMap='lagoon'|'spires'|'coral'|'reach'|'fjord'|'rift';
 type Island={x:number,z:number,r:number,h:number,seed:number};
 type MapDefinition={name:string,chart:string,description:string,islands:Island[]};
 
@@ -55,9 +56,17 @@ export const pacificMaps:Record<PacificMap,MapDefinition>={
       {x:-779,z:-165,r:202,h:45,seed:353},
       {x:-581,z:-724,r:177,h:38,seed:359}
     ]
+  },
+  fjord:{
+    name:'Fjord Run',chart:'FJORD',description:'Follow the north channel between steep coves and alpine peaks',
+    islands:highlands.fjord
+  },
+  rift:{
+    name:'Rift Valley',chart:'RIFT',description:'Turn east through green slopes and branching gullies to the sea',
+    islands:highlands.rift
   }
 };
 
 export function readPacificMap(raw:unknown):PacificMap{
-  return raw==='reach'||raw==='coral'||raw==='spires'?raw:'lagoon';
+  return raw==='fjord'||raw==='rift'||raw==='reach'||raw==='coral'||raw==='spires'?raw:'lagoon';
 }

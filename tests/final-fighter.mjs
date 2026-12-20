@@ -80,3 +80,71 @@ test('nonfinal, bailed, local, Catalina and stale casualties leave the scene unc
   arena.state.rows[0].hp=0;
   reject(next);
 });
+
+function respawn(t,model='corsair'){
+  const scene=new Scene(),camera=new PerspectiveCamera();
+  const pilot=(id,slot,team)=>({id,slot,team,name:id,bot:true,life:slot+1,hp:100,kills:0,deaths:0,
+    seconds:0,pose:[slot*100,550,0,0,0,0,1,0,0,-72]});
+  const killer=pilot('Wolf',1,'blue'),ally=pilot('Wren',2,'red');
+  const own={...pilot('self',0,'red'),model,hp:0,shotDown:true,seconds:5,killerId:killer.id};
+  const state={id:'battle',map:'lagoon',rows:[own,ally,killer]};
+  const arena=new Arena(scene,state,{playerId:'self',dispose(){},send(){}});
+  const world={getIslandCollisionHeight:()=>-10,getWaveHeight:()=>0};
+  const fx={spawnWaterSplash(){},spawnSoftSmoke(){},spawnExplosion(){},spawnFireFlash(){}};
+  const flight={position:scene.position,quaternion:scene.quaternion,velocity:scene.position,telemetry:{}};
+  let ticks=0,impacts=0;
+  function step(count=1){
+    for(let i=0;i<count;i++){
+      ticks++;
+      own.seconds=own.hp?0:Math.max(1,Math.ceil(5-ticks/20));
+      arena.update(.05,flight,fx,()=>true);
+      // GameEngine owns the first 3.2 s when it has a fighter crash replay.
+      if(model==='catalina'|| ticks>64)arena.lossCamera(.05,camera,world,fx,ticks/20,1,()=>impacts++);
+    }
+    return arena.hud.view;
+  }
+  t.after(()=>arena.dispose());
+  return {step,own,killer,state,camera,impacts:()=>impacts};
+}
+
+test('death camera follows the live attacker after the fighter replay and releases on respawn',t=>{
+  const {step,own,killer,camera}=respawn(t);
+  assert.equal(step(66),'SHOT DOWN');
+  assert.equal(step(6),'KILL CAM · Wolf');
+  assert.equal(camera.position.x,100);
+  killer.pose[0]+=20;
+  assert.equal(step(2),'KILL CAM · Wolf');
+  assert.ok(camera.position.x>100);
+  const before=camera.position.clone();
+  own.hp=100;
+  own.life++;
+  assert.equal(step(),'');
+  assert.deepEqual(camera.position,before);
+});
+
+test('Catalina still breaks apart and hits the water before switching to the attacker',t=>{
+  const {step,impacts}=respawn(t,'catalina');
+  assert.match(step(),/WING LOST/);
+  assert.equal(step(65),'WATER IMPACT');
+  assert.equal(impacts(),1);
+  assert.equal(step(6),'KILL CAM · Wolf');
+  assert.equal(step(26),'KILL CAM · Wolf');
+  assert.equal(impacts(),1);
+});
+
+test('disconnected, dead, missing, respawned and friendly attackers fall back to the teammate',t=>{
+  for(const patch of [{hp:0},{pose:null},{life:16},{team:'red'},{bailed:true},{id:'replacement'}]){
+    const {step,killer}=respawn(t);
+    assert.equal(step(72),'KILL CAM · Wolf');
+    Object.assign(killer,patch);
+    assert.equal(step(),'WATCHING Wren');
+  }
+});
+
+test('a collision, self-crash or older room without kill attribution keeps the ordinary spectator view',t=>{
+  for(const patch of [{collision:true},{killerId:'self'},{killerId:undefined}]){
+    const {step,own}=respawn(t);
+    Object.assign(own,patch);
+    assert.equal(step(72),'WATCHING Wren');
+  }
+});

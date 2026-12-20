@@ -1,5 +1,6 @@
 """Run python -u tests/combat_frames.py against an existing build or local GAME_URL.
 
+Set COMBAT_MIXED=1 to use a mixed flight over Fjord Run.
 GALLERY_LABEL identifies the run. Use the same GPU, viewport and power profile
 for comparisons. This measures browser frame delivery and submitted geometry,
 including shadow and post-processing passes, not GPU completion time.
@@ -209,12 +210,20 @@ def cockpit_gallery(browser, url, prefix):
             page.close()
 
 
+mixed = os.getenv('COMBAT_MIXED') == '1'
+region = 'fjord' if mixed else 'lagoon'
+
+
 def launch(page):
     page.click('[data-sortie=dogfight]')
-    for name, value in [('fight-rules', 'arena'), ('pacific-map', 'lagoon'),
+    for name, value in [('fight-rules', 'arena'), ('pacific-map', region),
                         ('pacific-plane', 'corsair'), ('arena-weapon', 'fifty_cal'),
                         ('arena-collisions', 'off'), ('bot-enemies', '15'), ('enemy-skill', 'cadet')]:
         page.select_option('#'+name, value)
+    if mixed:
+        page.click('#bot-roster-toggle')
+        page.click('#bot-enemy-mix')
+        page.click('#bot-roster-toggle')
     expect(page.locator('#dispatch-ready')).to_contain_text('16/16')
     page.click('#btn-run')
     expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(15)
@@ -244,7 +253,7 @@ def combat(browser, url, prefix):
         report = page.evaluate(measure)
         page.keyboard.up('Space')
         report.update(renderer=renderer, edge=browser.version, aircraft='corsair', bots=15,
-                      skill='cadet', view='chase', map='lagoon', clock='16:45')
+                      skill='cadet', view='chase', map=region, mixed=mixed, clock='16:45')
         Path(f'{prefix}.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
         print(json.dumps(report, indent=2), flush=True)
         assert report['buffer'] == [1280, 720], report

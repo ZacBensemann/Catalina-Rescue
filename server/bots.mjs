@@ -11,6 +11,18 @@ const skills={
 const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
 const {sin,cos,atan2,hypot}=Math;
 
+// Keep all pilots on the shared spawn ring at 72 m/s. Once clear the
+// faster fighters carry more energy through a pass, but need more room
+// to reverse. Reserve is the additional speed margin before climbing.
+const catalina={cruise:77,reserve:0,turn:1,pitch:.34,deflection:0};
+const aircraft={
+  catalina,
+  zero:    {cruise:82,reserve:0,turn:1.16,pitch:.41,deflection:.04},
+  spitfire:{cruise:87,reserve:2,turn:1.10,pitch:.40,deflection:.10},
+  corsair: {cruise:91,reserve:5,turn:.96, pitch:.36,deflection:.13},
+  mustang: {cruise:96,reserve:6,turn:1.01,pitch:.38,deflection:.16},
+};
+
 // Friendly fire is disabled, but a pilot should still wait when a wingman
 // crosses the burst. Check closest approach during the shot's flight.
 function wingmanCrossing(bot,rows,now,range,dx,dy,dz){
@@ -130,6 +142,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   if(!bot.hp)return;
   if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot);
   const s=bot.flight,p=bot.pose,k=skills[bot.skill]??skills.veteran;
+  const plane=aircraft[bot.model]??catalina;
   dt=clamp(dt,0,.15); // Never teleport across the arena after a delayed tick.
   let target,best=Infinity,threat,closest=Infinity;
   let intercept,soonest=Infinity;
@@ -195,7 +208,10 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     // Solve |relative position + velocity * t| = projectile speed * t.
     const u=q[7],v=q[8],w=q[9],dot=x*u+y*v+z*w;
     const a=250**2-u*u-v*v-w*w;
-    const lead=a>0?clamp((dot+Math.sqrt(dot*dot+a*distance*distance))/a,0,3.6)*k.lead:0;
+    // Wider turns favour an earlier crossing shot. Keep the same ballistic
+    // intercept and never lead beyond it, including for an ace.
+    const fraction=k.lead+(1-k.lead)*plane.deflection;
+    const lead=a>0?clamp((dot+Math.sqrt(dot*dot+a*distance*distance))/a,0,3.6)*fraction:0;
     x+=u*lead;y+=v*lead;z+=w*lead;
   }
   const bearing=atan2(-x,-z);
@@ -207,8 +223,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // During fire suppression, idle the remaining engine and coast into a glide.
   const throttle=bot.throttle??1;
   const loss=1-throttle*(1-(left+right)/200);
-  if(s.speed>=72-20*loss)s.recovering=false;
-  else if(s.speed<=57-14*loss || (target && climb>.23 && s.speed<=k.reserve-20*loss))s.recovering=true;
+  if(s.speed>=72+plane.reserve-20*loss)s.recovering=false;
+  else if(s.speed<=57+plane.reserve-14*loss || (target && climb>.23 && s.speed<=k.reserve+plane.reserve-20*loss))s.recovering=true;
   // Equal-speed opponents can get stuck circling together. Extend on a
   // tangent, staggering the break so both pilots do not mirror each other.
   const passTime=target && !target.bot && onTail(p,target.pose) ? k.pass+(bot.slot%5)*750 : 11000+(bot.slot%5)*1100;
@@ -220,6 +236,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // Keep prolonged bot-only chases near the fight. A human can still
   // draw a pursuer away from the centre.
   const radius=hypot(p[0],p[2]);
+  const highland=bot.map==='fjord' || bot.map==='rift';
   if(zone){
     const range=hypot(p[0]-zone.x,p[2]-zone.z);
     if(range<zone.radius*.6 && p[1]<zone.ceiling)s.returning=false;
@@ -257,19 +274,30 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // override below so bots abandon a dive before clipping a ridge.
   const damage=bot.surfaces;
   if(damage)climb=clamp(climb,-.42,.33)*(1-.005*damage[2]);
-  // Storm Reach's generated peaks reach 608 m (540 m nominal). Start
-  // climbing outside the central bay and ease out of dives before the
-  // ridge, leaving a banked wing clear even at maximum descent speed.
-  if(bot.map==='reach' && radius>600){
+  let floor=395;
+  if(highland){
+    // highlands.mjs caps every cliff at 300 m + 19% beyond 900 m
+    // (1650 m absolute). Begin lifting 200 m early, retaining wing and
+    // pull-out clearance even in a full dive. No terrain noise per tick.
+    floor=Math.min(1780,395+.19*Math.max(0,radius-700));
+    climb=Math.max(climb,(floor-p[1])*.014);
+    // With one engine out the sustained climb is shallower than the
+    // ridges. Turn back toward lower ground before running out of height.
+    if(loss>.31 && radius>700 && p[1]<floor+140){
+      const home=atan2(p[0],p[2])-s.yaw;
+      turn=atan2(sin(home),cos(home));
+    }
+  }else if(bot.map==='reach' && radius>600){
+    // Storm Reach's generated peaks reach 608 m (540 m nominal).
     climb=Math.max(climb,(680-p[1])*.014);
   }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
   // Allow a climbing chase outside control modes. Ease down with the target
   // rather than pitching into a dive whenever we catch up to its altitude.
-  const ceiling=!zone && target && !extending && !s.returning
-    ? clamp(target.pose[1],1390,5000) : 1390;
+  const ceiling=Math.max(floor,!zone && target && !extending && !s.returning
+    ? clamp(target.pose[1],1390,5000) : 1390);
   if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
-  const turnLimit=k.turn*authority*(1-.65*loss);
+  const turnLimit=k.turn*plane.turn*authority*(1-.65*loss);
   const rate=clamp(turn*2,-turnLimit,turnLimit);
   const rollStep=dt*1.8*authority;
   s.roll+=clamp(Math.atan(rate*s.speed/9.81)-s.roll,-rollStep,rollStep);
@@ -278,12 +306,12 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // A single engine can still sustain a shallow climb. With neither
   // running, trade altitude for a steady glide even below the safety floor.
   if(loss)climb=Math.min(climb,.33-.44*loss);
-  s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*.34,dt*.34);
+  s.pitch+=clamp(clamp(climb,-.42,.33)-s.pitch,-dt*plane.pitch,dt*plane.pitch);
   // Gravity trades height for airspeed. Full power restores speed gradually,
   // while a close attack reduces throttle to avoid overshooting.
-  const cruise=!committed && !s.recovering && !extending && distance<165 ? 58 : 77;
+  const cruise=!committed && !s.recovering && !extending && distance<165 ? 58+plane.reserve : plane.cruise;
   const thrust=clamp((cruise-30*loss-s.speed)*.19,-6,4-5*loss);
-  s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56-16*loss,79);
+  s.speed=clamp(s.speed+(thrust-9.81*sin(s.pitch))*dt,56+plane.reserve-16*loss,plane.cruise+2);
   const dx=-sin(s.yaw)*cos(s.pitch),dy=sin(s.pitch),dz=-cos(s.yaw)*cos(s.pitch);
   p[7]=s.speed*dx;p[8]=s.speed*dy;p[9]=s.speed*dz;
   p[0]+=p[7]*dt;p[1]+=p[8]*dt;p[2]+=p[9]*dt;

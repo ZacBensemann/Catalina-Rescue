@@ -52,9 +52,11 @@ test('Backup restores both courses to a new pilot without sharing future improve
   const original = createProfile('Skylark');
   recordBest('circuit', undefined, 101);
   recordBest('orangeSmoke', 'coral', 57.5);
+  recordBest('circuit', 'fjord', 112);
+  recordBest('circuit', 'rift', 93.5);
   const raw = serializeProfile();
   const backup = JSON.parse(raw);
-  const expected = {orangeSmoke:{coral:57.5}, circuit:{lagoon:101}};
+  const expected = {orangeSmoke:{coral:57.5}, circuit:{lagoon:101,fjord:112,rift:93.5}};
   assert.deepEqual(backup.bests, expected);
   const copy = restoreProfile(raw);
   assert.notEqual(copy.id, original.id);

@@ -1,6 +1,7 @@
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
+import {reliefFor,reliefSize} from './DispatchMap';
 import type { HudSnapshot, IslandInfo } from '../types';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
@@ -14,6 +15,35 @@ const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
 type Traffic = {x:number;y:number;friendly:boolean;color:string;count:number;crowded:boolean};
+
+type Island=(typeof pacificMaps)['lagoon']['islands'][number];
+const tiles=new WeakMap<Island,HTMLCanvasElement>();
+function reliefTile(map:'fjord'|'rift',island:Island){
+  const cached=tiles.get(island);
+  if(cached)return cached;
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=reliefSize;
+  const ctx=tile.getContext('2d')!,image=ctx.createImageData(reliefSize,reliefSize);
+  const heights=reliefFor(map,island);
+  // Northwest light across stepped elevation bands. The one-cell shelf
+  // gives small inlets a bright, legible edge without filling the channel.
+  for(let i=0;i<heights.length;i++){
+    const h=heights[i];
+    const n=heights[i-reliefSize]??0,s=heights[i+reliefSize]??0;
+    const w=heights[i-1]??0,e=heights[i+1]??0;
+    if(h<=0 && Math.max(n,s,w,e)<=0)continue;
+    const shade=h<=0?0:Math.max(-35,Math.min(35,(s+e-n-w)*.22));
+    const color=h<=0?0x31848b:h<45?0xd2bf8c:h<350?0x5b8667:h<750?0x426653:
+      h<1050?0x8b8065:h<1300?0xb2aa90:0xe0eded;
+    image.data[i*4]=(color>>16)+shade;
+    image.data[i*4+1]=((color>>8)&255)+shade;
+    image.data[i*4+2]=(color&255)+shade;
+    image.data[i*4+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+  tiles.set(island,tile);
+  return tile;
+}
 
 /** North-up chart. The displayed scale is the full width in metres. */
 export class FlightMap {
@@ -234,14 +264,16 @@ export class FlightMap {
   }
 
   update(snap:HudSnapshot,islands:IslandInfo[],chart?:HTMLCanvasElement):void {
-    // Storm Reach starts between two islands beyond the normal 2 km chart.
-    // Keep the tighter combat scale, and never auto-zoom during a flight.
-    const wide=snap.pacificMap==='reach' && (snap.sortie==='free' || snap.sortie==='circuit');
-    const defaultZoom=chart ? 5 : wide ? 4 : 3;
+    // Keep the tighter combat scale even on the largest maps. Never override
+    // manual zoom in flight, including after respawns.
+    const region=snap.pacificMap;
+    const touring=snap.sortie==='free' || snap.sortie==='circuit';
+    const defaultZoom=chart ? 5 : !touring ? 3 :
+      region==='fjord' || region==='rift' ? 5 : region==='reach' ? 4 : 3;
     if(snap.missionTime < this.time || this.chart !== chart || this.defaultZoom!==defaultZoom) {
       this.track = [];
       this.drawnAt = -Infinity;
-      if(this.defaultZoom!==defaultZoom){
+      if(this.defaultZoom!==defaultZoom || this.chart!==chart){
         this.defaultZoom=defaultZoom;
         this.zoom=defaultZoom;
       }
@@ -300,6 +332,12 @@ export class FlightMap {
       c.setLineDash([4,3]);
       line(X(a.x),Y(a.z),X(b.x),Y(b.z));
       c.setLineDash([]);
+    } else if(region==='fjord'||region==='rift'){
+      for(const island of pacificMaps[region].islands){
+        const x=X(island.x),y=Y(island.z),r=island.r*1.1*px;
+        if(x+r<0 || x-r>w || y+r<0 || y-r>h)continue;
+        c.drawImage(reliefTile(region,island),x-r,y-r,2*r,2*r);
+      }
     } else {
       for(const island of islands) {
         const x = X(island.x), y = Y(island.z), r = island.radius*px;

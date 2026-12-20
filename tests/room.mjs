@@ -63,11 +63,13 @@ test('Bailout requires fresh altitude and damage, preserves assists and last att
   tickArena(room,8799);
   const survivor=state.rows.find(r=>r.id==='d');
   assert.ok(survivor.bailed && survivor.shotDown);
+  assert.equal(survivor.killerId,'e','public id of the credited shooter, not the assist or private score id');
   assert.equal(survivor.pose[1],100);
   assert.equal(survivor.seconds,1);
   tickArena(room,8800);
   const next=state.rows.find(r=>r.id==='d');
   assert.equal(next.bailed,undefined);
+  assert.ok(!('killerId' in next));
   assert.equal(next.pose,null);
   assert.equal(next.hp,100);
   assert.notEqual(next.life,survivor.life);
@@ -86,6 +88,7 @@ test('An AI hit earns one free-for-all kill if its target bails',()=>{
   arenaEvent(room,lead,'arenaBail',{id,life},3202);
   assert.equal(rows.get('a').deaths,1);
   assert.equal(bots[0].kills,1);
+  assert.equal(rows.get('a').killerId,bots[0].id);
 });
 
 test('Water repair needs eight continuous seconds of idle, slow, unopposed contact per life',()=>{
@@ -208,6 +211,7 @@ test('Arena relay owns scores and independent respawns, rejects stale lives and 
   const a=rows.get('a'),b=rows.get('b'),life=a.life;
   assert.equal('teams' in wires[0].data,false);
   assert.equal('team' in wires[0].data.rows[0],false);
+  assert.ok(wires[0].data.rows.every(r=>!('killerId' in r)));
   const send=(p,kind,data,now)=>arenaEvent(room,p,kind,{id,life:rows.get(p.id).life,...data},now);
   send(wing,'arenaState',{rows:[]},1500);
   assert.equal(wires.length,1);
@@ -219,12 +223,15 @@ test('Arena relay owns scores and independent respawns, rejects stale lives and 
   }
   assert.equal(a.hp,0);
   assert.equal(a.shotDown,true);
+  assert.equal(wires.at(-1).data.rows[0].killerId,wing.id);
   assert.equal(a.deaths,1);
   assert.equal(b.kills,1);
   tickArena(room,8779);
   assert.equal(a.hp,0);
+  assert.equal(wires.at(-1).data.rows[0].killerId,wing.id);
   tickArena(room,8780);
   assert.equal(a.shotDown,undefined);
+  assert.ok(wires.at(-1).data.rows.every(r=>!('killerId' in r)));
   assert.notEqual(a.life,life);
   send(host,'arenaCrash',{life},8790);
   assert.equal(a.hp,100);
@@ -276,9 +283,20 @@ test('Team arena balances pilots, ignores friendly hits and retains scores throu
   assert.equal(rows.get('d').team,'blue');
   assert.equal(rows.get('e').team,'red');
   assert.equal(rows.get('e').kills,1);
-  send(host,'arenaCrash',{},5000);
+  assert.equal(state.rows.find(r=>r.id==='b').killerId,'c','killer identity is frozen at death');
+  const downedLife=rows.get('b').life;
+  enemy.ready=false;
+  tickArena(room,4750);
+  enemy.ready=true;
+  tickArena(room,4800);
+  const returning=state.rows.find(r=>r.id==='b');
+  assert.equal(returning.life,downedLife);
+  assert.equal(returning.shotDown,true);
+  assert.equal(returning.killerId,'c');
+  send(host,'arenaCrash',{killerId:'e'},5000);
   tickArena(room,9540);
   assert.equal(rows.get('a').hp,0);
+  assert.ok(!('killerId' in state.rows.find(r=>r.id==='a')));
   assert.equal(rows.get('b').hp,100);
   assert.equal(rows.get('b').team,'blue');
   assert.deepEqual(state.teams,{red:1,blue:0});
@@ -659,12 +677,30 @@ test('Map votes are per member, independent of seat and scoped to one room',{tim
   const claimed=await guest({t:'claim',role:'wingman'},'room');
   assert.deepEqual(votes(claimed),['coral','reach']);
   assert.deepEqual(votes(await guest({t:'voteMap',map:'spires'},'room')),['coral','spires']);
+  for(const map of ['fjord','rift']){
+    assert.deepEqual(votes(await guest({t:'voteMap',map},'room')),['coral',map]);
+  }
   assert.deepEqual(votes(await guest({t:'voteMap',map:null},'room')),['coral',undefined]);
   await guest({t:'voteMap',map:'lagoon'},'room');
   const left=host(null,'room',r=>r.players.length===1);
   guest.send({t:'leave'});
   assert.deepEqual(votes(await left),['coral']);
   assert.deepEqual(votes(await guest({t:'join',code,name:'Tui'},'room')),['coral',undefined]);
+});
+
+test('Fjord Run and Rift Valley carry through a hosted launch to both pilots',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),guest=await open();
+  const {code}=await host({t:'host',mode:'wingman'},'room');
+  const {id}=await guest({t:'join',code},'welcome');
+  await guest({t:'ready',ready:true},'room',r=>r.players.some(p=>p.id===id && p.ready));
+  for(const map of ['fjord','rift']){
+    const received=[host,guest].map(p=>p(null,'evt',m=>m.kind==='arenaState' && m.data.map===map));
+    host.send({t:'evt',kind:'arenaOpen',data:{map,enemies:1}});
+    const [lead,wing]=await Promise.all(received);
+    assert.equal(lead.data.id,wing.data.id);
+    assert.equal(wing.data.rows.length,3);
+  }
 });
 
 test('Changing a callsign keeps seat, identity and ready state', {timeout:5000},async t=>{

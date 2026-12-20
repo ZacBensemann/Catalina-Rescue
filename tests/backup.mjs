@@ -31,6 +31,8 @@ test('current browser saves survive server validation and restore with career, p
   recordFlight({...flight, at:flight.at+100, match});
   recordBest('orangeSmoke','lagoon',17.625);
   recordBest('circuit','coral',82.75);
+  recordBest('orangeSmoke','fjord',69.5);
+  recordBest('circuit','rift',101.75);
   const career = readCareer();
   const {xp} = careerRank(career);
   assert.equal(setLivery('night', xp), true);
@@ -39,7 +41,7 @@ test('current browser saves survive server validation and restore with career, p
   const save = JSON.parse(raw);
   assert.equal(save.log.flights.length, 100);
   assert.equal(save.log.archived.flights, 1);
-  assert.deepEqual(save.bests, {orangeSmoke:{lagoon:17.625}, circuit:{coral:82.75}});
+  assert.deepEqual(save.bests, {orangeSmoke:{lagoon:17.625,fjord:69.5}, circuit:{coral:82.75,rift:101.75}});
   const clean = validateBackup(save);
   assert.deepEqual(clean, save);
   const copy = restoreProfile(JSON.stringify(clean));

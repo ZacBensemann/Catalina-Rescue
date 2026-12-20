@@ -1,3 +1,5 @@
+import {BattleScore} from './BattleScore.ts';
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -47,8 +49,13 @@ export class SoundEngine {
   private fire?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; next: number };
   private muted = false;
   private initialized = false;
+  private dogfight = false;
+  private musicEnabled = true;
+  private score?:BattleScore;
 
-  public init(): void {
+  public init(dogfight=false): void {
+    this.score?.stop(true);
+    this.dogfight=dogfight;
     this.stopSinking();
     if (this.initialized) {
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -327,7 +334,10 @@ export class SoundEngine {
 
   public setMuted(m: boolean): void {
     this.muted = m;
-    if (m) this.stopSinking();
+    if (m) {
+      this.stopSinking();
+      this.score?.stop();
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(m ? 0 : 0.38, this.ctx.currentTime, 0.04);
     }
@@ -335,6 +345,11 @@ export class SoundEngine {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public setMusicEnabled(enabled:boolean):void {
+    this.musicEnabled=enabled;
+    if(!enabled)this.score?.stop();
   }
 
   public toggleMute(): boolean {
@@ -357,6 +372,10 @@ export class SoundEngine {
   ): void {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
+    if(this.dogfight && this.musicEnabled && !this.muted && this.masterGain && this.ctx.state==='running'){
+      this.score??=new BattleScore(this.ctx,this.masterGain);
+      this.score.update(isStalling || preStall>.5);
+    }
     const clampedThr = Math.max(0, Math.min(1, throttle));
     const clampedSpd = Math.max(0, Math.min(1.5, speedRatio));
 
@@ -462,6 +481,7 @@ export class SoundEngine {
   }
 
   public stopContinuous(): void {
+    this.score?.stop();
     this.setEngineFire(false);
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;

@@ -3,6 +3,7 @@ import { Twilight } from '../graphics/Twilight';
 import { RainField } from '../graphics/RainField.ts';
 import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
+import {highlandHeight} from '../../server/highlands.mjs';
 import {pacificMaps,type PacificMap} from './PacificMaps';
 import {oceanSegments,oceanIndices,oceanRanges,oceanLevel} from './OceanGrid';
 import { IslandInfo, WeatherState } from '../types';
@@ -421,7 +422,8 @@ export class PacificWorld {
     const oceanMat = new THREE.ShaderMaterial({
       // Drawn after land, so leave equal-depth shoreline pixels to the terrain.
       depthFunc: THREE.LessDepth,
-      defines: this.tasman ? { TASMAN: 1 } : this.map==='coral' ? { CORAL: 1 } : {},
+      defines: this.tasman ? { TASMAN: 1 } : this.map==='coral' ? { CORAL: 1 } :
+        this.map==='fjord' || this.map==='rift' ? { HIGHLAND: 1 } : {},
       uniforms: { ...this.oceanUniforms, uDay: this.lightLevel, uLattice:{value:oceanLattice},
         uTender:{value:this.tenderPosition} },
       vertexShader: `
@@ -598,9 +600,17 @@ export class PacificWorld {
             // independently so adjacent reef shelves blend continuously.
             coastalDistance=min(coastalDistance,edge/rad);
           }
+          #ifdef HIGHLAND
+          // A kilometre-wide peak does not need a kilometre-wide surf zone.
+          // Preserve the submerged shelf but fade unresolved breakers.
+          coastalDistance=max(coastalDistance,shore/520.0);
+          #endif
           float bank = coastalDistance + (reef-0.5)*0.18;
           shallow=max(shallow,1.0-smoothstep(-0.12,0.68,bank));
           float surfBand=smoothstep(-0.25,-0.10,bank)*(1.0-smoothstep(-0.04,0.17,bank));
+          #ifdef HIGHLAND
+          surfBand*=.58*(1.0-smoothstep(2.0,9.0,fwidth(shore)));
+          #endif
           float wave=sin(shore*0.31 + uTime*2.25 + reef*5.5 + h0*2.0);
           shoreSurf=max(shoreSurf,surfBand*smoothstep(0.07,0.88,wave+(h0-0.5)*0.75));
           #endif
@@ -789,6 +799,14 @@ export class PacificWorld {
     const dune=new THREE.Color(0xbca75e),scrub=new THREE.Color(0x889343);
     const jungle=new THREE.Color(0x346533),scree=new THREE.Color(0x897761);
     const basalt=new THREE.Color(0x575d60),tuff=new THREE.Color(0xb69572);
+    const highland=this.map==='fjord' || this.map==='rift' ? this.map : undefined;
+    const alpine=new THREE.Color(0x5d715e),snow=new THREE.Color(0xe7eff8);
+    if(highland){
+      jungle.setHex(highland==='fjord'?0x245347:0x467039);
+      scrub.setHex(highland==='fjord'?0x627956:0x9d984c);
+      basalt.setHex(highland==='fjord'?0x536274:0x70594e);
+      tuff.setHex(highland==='fjord'?0x979e9d:0xba8764);
+    }
     const mineral=new THREE.Color();
     const terrainMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -815,7 +833,7 @@ export class PacificWorld {
     const dummy = new THREE.Object3D();
 
     for (const d of pacificMaps[this.map].islands) {
-      const segs = 88;
+      const segs = highland ? (d.r>2100 ? 128 : 96) : 88;
       const geo = new THREE.PlaneGeometry(d.r * 2.15, d.r * 2.15, segs, segs);
       geo.rotateX(-Math.PI / 2);
 
@@ -834,18 +852,22 @@ export class PacificWorld {
 
         let h = -8;
         col.setHex(0x1db8b2);
-        if (effR < 1.08) {
+        if (highland || effR < 1.08) {
           const t = Math.max(0, 1 - effR / 1.05);
           const ridge = fbm2((lx + d.seed * 53) * 0.018, (lz + d.seed * 29) * 0.018);
           const crag = fbm2((lx - d.seed * 19) * 0.048, (lz + d.seed * 41) * 0.048);
-          h = -4 + Math.pow(t, 1.38) * d.h * (0.30 + ridge * 1.26) + crag * 32 * t + Math.sin(lx*0.073 + ridge*6.0)*t*12;
-          if(this.map==='coral'){
-            h=-3+d.h*Math.pow(t,1.12)*(.36+ridge*.52)+crag*t*6;
-          }else if(this.map==='spires'){
-            const shoulder=THREE.MathUtils.smoothstep(t,.12,.62);
-            h=-4+d.h*(.18*t+.82*shoulder)*(.52+ridge*.61)+crag*t*19;
+          if(highland){
+            h=highlandHeight(highland,d,lx,lz);
+          }else{
+            h = -4 + Math.pow(t, 1.38) * d.h * (0.30 + ridge * 1.26) + crag * 32 * t + Math.sin(lx*0.073 + ridge*6.0)*t*12;
+            if(this.map==='coral'){
+              h=-3+d.h*Math.pow(t,1.12)*(.36+ridge*.52)+crag*t*6;
+            }else if(this.map==='spires'){
+              const shoulder=THREE.MathUtils.smoothstep(t,.12,.62);
+              h=-4+d.h*(.18*t+.82*shoulder)*(.52+ridge*.61)+crag*t*19;
+            }
+            if (effR < 0.16 && h > d.h * 0.65) h -= (0.16 - effR) * 78;
           }
-          if (effR < 0.16 && h > d.h * 0.65) h -= (0.16 - effR) * 78;
           // Reuse the height noise so sheltered bays collect broad sweeps of
           // shell sand, while the grassy berm reaches lower on rocky points.
           const pocket=THREE.MathUtils.clamp(.5+warp*3+crag-ridge,0,1);
@@ -931,16 +953,23 @@ export class PacificWorld {
         const grain=.9+hash2(i,d.seed)*.23;
         // Leave ambient bounce in the gullies. Directional lighting will
         // already shade the reverse slope when the material is rendered.
-        col.fromArray(colors,i*3).lerp(mineral,rockFace)
-          .multiplyScalar(grain*(.49+.51*light)).toArray(colors,i*3);
+        col.fromArray(colors,i*3);
+        if(highland)col.lerp(alpine,fade(h+vein*140,420,920)*.62);
+        col.lerp(mineral,rockFace);
+        if(highland==='fjord'){
+          // Wind-scoured ridges and snow retained on sheltered high ledges.
+          const bed=h+100*vein+layer*38-420*slope;
+          col.lerp(snow,fade(bed,906,1170));
+        }
+        col.multiplyScalar(grain*(.49+.51*light)).toArray(colors,i*3);
 
         // Leave steep cliff faces bare. Group forest by moisture and aspect,
         // with smaller wind-pruned trees near exposed ridges.
         const moisture = fbm2((lx+d.seed)*0.037, lz*0.037);
         const cover = THREE.MathUtils.smoothstep(moisture,0.16,0.66)
           * (1 - THREE.MathUtils.smoothstep(slope,0.13,0.43));
-        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*(this.map==='coral' ? .36 : .89)) continue;
-        const cs = (2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
+        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*(this.map==='coral' ? .36 : highland ? .38 : .89)) continue;
+        const cs = (highland?2.25:1)*(2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
         dummy.position.set(d.x+lx, h+cs*0.32, d.z+lz);
         dummy.rotation.set(0, hash2(lx,lz)*6,0);
         dummy.scale.set(cs*1.14,cs*(0.65+hash2(lx+3,lz)*0.65),cs);
@@ -1294,7 +1323,9 @@ export class PacificWorld {
       this.windVector.set(weather.windX, 0, weather.windZ);
       this.foliageWind.update(weather.windX,weather.windZ,time);
       const day = this.lightLevel.value;
-      const density = this.tasman ? weather.visibilityFog * (0.205 + storminess*0.74)
+      const highland=this.map==='fjord'||this.map==='rift';
+      const density = highland && !this.tasman ? weather.visibilityFog*(.46+.37*storminess)
+        : this.tasman ? weather.visibilityFog * (0.205 + storminess*0.74)
         : (weather.visibilityFog * (0.75+0.25*storminess) + (this.map==='reach'?0.00004:0.00032)*storminess)
           / (1 + Math.max(0,(focusTarget?.y??0)-350) / (1450+2200*storminess));
       this.oceanUniforms.uFogDensity.value = density;

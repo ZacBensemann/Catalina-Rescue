@@ -12,6 +12,8 @@ export type LocalArenaOptions={
   teams:boolean;
   enemies:number;
   allies?:number;
+  enemyModels?:ArenaModelId[];
+  allyModels?:ArenaModelId[];
   enemySkill?:Difficulty;
   allySkill?:Difficulty;
   control?:boolean;

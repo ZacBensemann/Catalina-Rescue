@@ -30,7 +30,7 @@ assert.equal(race.index,10);
 });
 
 import {pacificMaps} from '../src/world/PacificMaps.ts';
-for(const region of ['spires','coral','reach']){
+for(const region of ['spires','coral','reach','fjord','rift']){
   for(const hz of [20,60]){
     test(region+' circuit clears the islands at '+hz+' Hz',()=>{
       const race=new LagoonCircuit(region),f=new FlightDynamics(start);
@@ -41,7 +41,7 @@ for(const region of ['spires','coral','reach']){
       f.velocity.setLength(72);
       f.throttle=.86;
       let reduced=false;
-      for(let i=0;i<hz*165;i++){
+      for(let i=0;i<hz*240;i++){
         const g=race.guidance(f.position);
         if(!g)break;
         const t=i/hz,dt=1/hz;

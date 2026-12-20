@@ -15,9 +15,12 @@ hooks.deregister();
 function setup(t,width=204,height=161){
   let time=0;
   t.mock.method(performance,'now',()=>time+=100);
-  const fills=[],strokes=[],symbols=[],labels=[];
+  const fills=[],strokes=[],symbols=[],labels=[],tiles=[];
   const noop=()=>{};
   const ctx={
+    drawImage(...args){tiles.push(args);},
+    createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
+    putImageData(image){this.canvas.pixels=image.data;},
     save:noop,restore:noop,moveTo:noop,lineTo:noop,setTransform:noop,fillRect:noop,
     translate:noop,rotate:noop,rect:noop,closePath:noop,strokeText:noop,
     fillText(text){labels.push([this.fillStyle,text]);},
@@ -26,21 +29,45 @@ function setup(t,width=204,height=161){
     fill(rule){if(this.path)fills.push([this.fillStyle,...this.path]);else symbols.push([this.fillStyle,rule]);},
     stroke(){if(this.path)strokes.push([this.strokeStyle,...this.path]);}
   };
-  const createElement=()=>({clientWidth:width,clientHeight:height,getContext:()=>ctx,
+  const createElement=()=>({clientWidth:width,clientHeight:height,getContext(){return Object.assign(Object.create(ctx),{canvas:this});},
     append:noop,setAttribute:noop,classList:{add:noop},remove:noop});
   globalThis.window={addEventListener:noop};
   globalThis.document={createElement,documentElement:{dataset:{}}};
   const map=new FlightMap(createElement());
   t.after(()=>{map.dispose();delete globalThis.window;delete globalThis.document;});
   function draw(sortie,region='reach',enemies=[],extra={}){
-    fills.length=strokes.length=symbols.length=labels.length=0;
+    fills.length=strokes.length=symbols.length=labels.length=tiles.length=0;
     const islands=pacificMaps[region].islands.map(({x,z,r})=>({x,z,radius:r}));
     map.update({missionTime:time/1000,missionState:'playing',headingDeg:0,shipX:0,shipZ:130,
       pacificMap:region,sortie,objectives:[],enemies,...extra},islands);
     return map.scale.textContent;
   }
-  return {draw,fills,strokes,map,symbols,labels};
+  return {draw,fills,strokes,map,symbols,labels,tiles};
 }
+
+for(const region of ['fjord','rift'])test(region+' shows local terrain, a regional overview and precise combat contacts',t=>{
+  const {draw,map,tiles,fills}=setup(t,128,68);
+  assert.equal(draw('free',region),'8 km');
+  assert.ok(tiles.length>=2 && tiles.length<8);
+  const first=tiles[0][0];
+  map.minus.onclick();
+  map.minus.onclick();
+  assert.equal(draw('free',region),'32 km');
+  assert.equal(tiles.length,8);
+  assert.ok(tiles.some(([tile])=>tile===first),'reuses shaded relief');
+  tiles.forEach(([tile,x,y,w,h],i)=>{
+    const island=pacificMaps[region].islands[i];
+    assert.ok(Math.abs(x+w/2-(64+island.x/250))<.01);
+    assert.ok(Math.abs(y+h/2-(34+(island.z-130)/250))<.01);
+    const alpha=tile.pixels.filter((_,j)=>j%4===3);
+    assert.ok(alpha.includes(0) && alpha.includes(255));
+    assert.ok(new Set(tile.pixels.filter((_,j)=>j%4===0)).size>20,'terrain relief');
+  });
+  const allies=[{x:250,z:130,slot:1,friendly:false}];
+  assert.equal(draw('dogfight',region,[],{arena:{},allies}),'2 km');
+  assert.ok(fills.some(([color,x,y])=>color==='#ff4052' && x===80 && y===34));
+  assert.equal(draw('circuit',region),'8 km');
+});
 
 test('15 pilots keep exact chart positions with no extra copy from the gunsight',t=>{
   const {draw,fills,symbols}=setup(t,116,84);

@@ -1,20 +1,27 @@
 // Equal 1.3 km legs over the southern approaches keep all three centres
 // clear of terrain, including the taller northern ridges of Storm Reach.
 const sites=[[0,0],[650,1126],[-650,1126]];
+// Keep the complete 800 m orbit over water along each highland channel.
+const fjordSites=[[0,0],[0,-1300],[0,1300]];
+const riftSites=[[0,0],[-1300,0],[1300,0]];
+const route=Symbol('control route');
 const sectorMs=30000;
 
 function setSector(zone,index){
+  const path=zone[route]??sites;
   zone.sector=index+1;
-  [zone.x,zone.z]=sites[index];
-  [zone.nextX,zone.nextZ]=sites[(index+1)%sites.length];
+  [zone.x,zone.z]=path[index];
+  [zone.nextX,zone.nextZ]=path[(index+1)%path.length];
   zone.remaining=sectorMs/1000;
 }
 
-// All four Pacific arenas spawn opposing flights on a 460 m ring about origin.
-export function createControl(_map,rotating=false){
+// Pacific arenas spawn opposing flights on a 460 m ring about origin.
+export function createControl(map,rotating=false){
   const zone={x:0,z:0,radius:800,ceiling:1500,red:0,blue:0,goal:60,status:'open'};
   if(rotating===true){
     zone.rotating=true;
+    if(map==='fjord')zone[route]=fjordSites;
+    if(map==='rift')zone[route]=riftSites;
     setSector(zone,0);
   }
   return zone;

@@ -1,8 +1,8 @@
-import type { PacificMap } from '../world/PacificMaps.ts';
+import { pacificMaps, type PacificMap } from '../world/PacificMaps.ts';
 import { activeProfile, listProfiles, profileKey, profilesSessionOnly } from './Profiles.ts';
 
 const modes = ['orangeSmoke', 'circuit'] as const;
-const maps: readonly PacificMap[] = ['lagoon', 'spires', 'coral', 'reach'];
+const maps = Object.keys(pacificMaps) as PacificMap[];
 type Mode = typeof modes[number];
 export type PersonalBests = Record<Mode, Partial<Record<PacificMap, number>>>;
 

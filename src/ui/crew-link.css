@@ -240,6 +240,8 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   text-shadow:0 1px 5px #001;
 }
 #link-briefing[data-map=reach]{--scenery:url('../assets/maps/reach.jpg')}
+#link-briefing[data-map=fjord]{--scenery:url('../assets/maps/fjord.jpg')}
+#link-briefing[data-map=rift]{--scenery:url('../assets/maps/rift.jpg')}
 #link-briefing[data-map=coral]{--scenery:url('../assets/maps/coral.jpg')}
 #link-briefing[data-map=spires]{--scenery:url('../assets/maps/spires.jpg')}
 #link-briefing[data-map=tasman]{--scenery:url('../assets/maps/tasman.jpg')}
@@ -251,6 +253,8 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-maps [data-vote=lagoon]{--chart:url('../assets/maps/lagoon.jpg')}
 #link-maps [data-vote=spires]{--chart:url('../assets/maps/spires.jpg')}
 #link-maps [data-vote=reach]{--chart:url('../assets/maps/reach.jpg')}
+#link-maps [data-vote=fjord]{--chart:url('../assets/maps/fjord.jpg')}
+#link-maps [data-vote=rift]{--chart:url('../assets/maps/rift.jpg')}
 #link-maps [data-vote=coral]{--chart:url('../assets/maps/coral.jpg')}
 #crew-link #link-maps button {
   background:linear-gradient(transparent,#041828ed 92%),var(--chart) center/cover;
