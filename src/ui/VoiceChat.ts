@@ -23,6 +23,8 @@ export class VoiceChat {
       <button id="voice-hold" hidden aria-pressed="false" aria-label="Hold to talk" aria-keyshortcuts="Y">Hold Y</button>
       <div id="voice-panel" hidden>
         <div id="voice-status" role="status"></div>
+        <div id="voice-input" hidden></div>
+        <button id="voice-resume" hidden>Play crew audio</button>
         <div id="voice-privacy">Everyone in room voice can hear you when you transmit. Direct calls may reveal your IP address to other participants.</div>
         <button id="voice-enable" aria-describedby="voice-privacy">Join voice · Allow microphone</button>
         <div id="voice-routing" hidden>
@@ -30,11 +32,14 @@ export class VoiceChat {
           <div id="voice-audience" role="status"></div>
         </div>
         <button id="voice-open" hidden aria-pressed="false">Open mic</button>
-        <button id="voice-resume" hidden>Play crew audio</button>
+        <button id="voice-retry" hidden>Reconnect voice</button>
         <button id="voice-leave" hidden>Leave voice</button>
         <div id="voice-peers"></div>
       </div>`;
-    this.button('toggle').onclick = () => this.expand(this.panel.hidden);
+    this.button('toggle').onclick = () => {
+      if (voice.blocked && !this.panel.hidden) voice.resumePlayback();
+      else this.expand(this.panel.hidden);
+    };
     this.button('enable').onclick = () => void voice.enable();
     const team = this.root.querySelector<HTMLInputElement>('#voice-team')!;
     team.onchange = () => {
@@ -49,7 +54,12 @@ export class VoiceChat {
     };
     this.button('open').onclick = () => {
       this.release();
+      if(voice.blocked)voice.resumePlayback();
       voice.setOpenMic(!voice.openMic);
+    };
+    this.button('retry').onclick = () => {
+      this.release();
+      voice.reconnect();
     };
     this.button('resume').onclick = () => voice.resumePlayback();
     const hold = this.button('hold');
@@ -58,6 +68,7 @@ export class VoiceChat {
       if (e.button !== 0 || this.pointer !== undefined) return;
       hold.setPointerCapture(e.pointerId);
       this.pointer = e.pointerId;
+      if(voice.blocked)voice.resumePlayback();
       voice.setTalking(true);
     };
     hold.onpointerup = hold.onpointercancel = hold.onlostpointercapture = e => {
@@ -76,6 +87,7 @@ export class VoiceChat {
       e.preventDefault();
       e.stopPropagation();
       this.key = e.code;
+      if(voice.blocked)voice.resumePlayback();
       voice.setTalking(true);
     }, true);
     window.addEventListener('keyup', e => {
@@ -103,6 +115,7 @@ export class VoiceChat {
   private get panel() { return this.root.querySelector<HTMLElement>('#voice-panel')!; }
 
   private expand(open:boolean) {
+    if(open && this.voice.blocked)this.voice.resumePlayback();
     this.panel.hidden = !open;
     this.button('toggle').setAttribute('aria-expanded',String(open));
   }
@@ -134,7 +147,7 @@ export class VoiceChat {
       button.remove();
       this.peerButtons.delete(id);
     }
-    let connected = 0, allies = 0, speaking = '';
+    let connected = 0, allies = 0, failed = 0, speaking = '';
     if (v.enabled) for (const [id,peer] of v.peers) {
       let button = this.peerButtons.get(id);
       if (!button) {
@@ -150,6 +163,7 @@ export class VoiceChat {
         connected++;
         if (ally) allies++;
       }
+      if(peer.state==='failed')failed++;
       if (peer.speaking && !muted) speaking ||= name;
       const state = muted ? 'Muted' : peer.speaking ? 'Speaking' : peer.state;
       button.setAttribute('aria-pressed',String(muted));
@@ -167,7 +181,7 @@ export class VoiceChat {
       'Only teammates hear you. You still hear room voice.';
     if (audience.textContent !== route) audience.textContent = route;
     this.root.classList.toggle('live',live);
-    this.button('toggle').textContent = team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
+    this.button('toggle').textContent = v.blocked && !live ? 'Play audio' : failed && !connected && !live ? 'Retry !' : team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
       live ? (v.openMic?'Mic on':'Talking') :
       v.error || v.blocked ? 'Voice !' : v.enabled ? speaking || 'Voice · '+connected : 'Voice';
     this.button('hold').hidden = !v.enabled || v.openMic;
@@ -180,11 +194,27 @@ export class VoiceChat {
     this.button('open').disabled = !v.canTransmit && !v.openMic;
     this.button('open').setAttribute('aria-pressed',String(v.openMic));
     this.button('resume').hidden = !v.blocked;
+    const input=this.root.querySelector<HTMLElement>('#voice-input')!;
+    input.hidden=v.inputSignal===undefined;
+    const level=v.inputSignal ? 'Mic signal detected' : 'No mic signal yet. Speak or check your input device.';
+    if(input.textContent!==level)input.textContent=level;
     const status = this.root.querySelector<HTMLElement>('#voice-status')!;
+    this.button('retry').hidden = !v.enabled || !v.peers.size;
+    const hold = this.button('hold');
+    const keyboard = v.enabled && !matchMedia('(pointer:coarse)').matches && !Object.values(loadControlBindings().keys).includes('KeyY');
+    const label = keyboard ? 'Hold Y' : 'Hold mic';
+    if(hold.textContent!==label)hold.textContent=label;
+    if(keyboard)hold.setAttribute('aria-keyshortcuts','Y');
+    else hold.removeAttribute('aria-keyshortcuts');
+    const mode = !v.canTransmit ? 'Mic paused' : v.openMic ? 'Open mic is live' : v.talking ? 'Transmitting' :
+      keyboard ? 'Mic off. Hold Y or hold the talk button.' : 'Mic off. Press and hold the mic button or choose Open mic.';
+    const issue = v.blocked ? 'Playback blocked. Tap Play crew audio.' :
+      failed ? 'Voice connection failed. Reconnect or try another network.' :
+      !v.peers.size ? 'Waiting for others to join Voice and allow microphone access.' :
+      !connected ? 'Connecting to room voice…' : '';
     const message = v.error || (v.pending ? 'Waiting for microphone permission' : !v.enabled ?
-      'Room voice is off. Join to listen and use push-to-talk.' :
-      connected+' connected · '+(!v.canTransmit ? 'Mic paused' : v.openMic ? 'Open mic is live' : v.talking ? 'Transmitting' :
-        'Hold Y or press and hold the talk button.'));
+      'Both players must join voice. Your mic starts muted.' :
+      [connected+' connected',issue,mode].filter(Boolean).join(' · '));
     if (status.textContent !== message) status.textContent = message;
   }
 }

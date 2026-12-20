@@ -466,6 +466,9 @@ export class CrewLink {
   }
 
   private focusView(on:boolean){
+    // The one-second camera refresh also runs for pilots and unseated guests.
+    // Only reset scrolling when actually entering or leaving expanded view.
+    if(this.panel.classList.contains('viewing')===on)return;
     if(!on && this.panel.classList.contains('immersive'))this.toggleScreen();
     this.panel.classList.toggle('viewing',on);
     this.field('#link-focus').textContent=on?'Crew & seats':'Expand view';

@@ -268,7 +268,8 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-names{max-height:min(30dvh,320px);overflow-y:auto;scrollbar-color:#658395 #081d2a}
 #link-names:focus-visible{outline:2px solid #ffcf77}
 #link-aircraft{max-width:100%;min-width:0;text-overflow:ellipsis}
-#crew-link #link-latency:empty{display:none}
+/* Reserve the first relay reading so it cannot push the roster under a tap. */
+#crew-link #link-latency:empty::before{content:"Measuring relay…"}
 #crew-link #link-latency{margin:5px 0;font-size:11px}
 #link-names>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;padding:8px;font-size:13px}
 #link-names [data-kit]{grid-column:1/-1;font-size:11px;line-height:1.35;color:#b6d7e8;margin-top:-4px}

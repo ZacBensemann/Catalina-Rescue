@@ -40,6 +40,13 @@ export class RoomVoice {
   private muted = new Set<string>();
   private iceServers = fallback;
   private meter?: number;
+  private lastInput = -Infinity;
+  private measured = false;
+  private shownSignal?:boolean;
+  get inputSignal() {
+    if(!this.talking || !this.measured)return undefined;
+    return performance.now()-this.lastInput < 1350;
+  }
   private unsubscribe: (() => void)[];
 
   constructor() {
@@ -141,6 +148,8 @@ export class RoomVoice {
   }
 
   private disarm() {
+    this.measured=false;
+    this.shownSignal=undefined;
     this.openMic = this.talking = false;
     this.routeTracks();
     this.onChange?.();
@@ -196,6 +205,9 @@ export class RoomVoice {
   setTalking(pressed: boolean) {
     const active = this.canTransmit && (this.openMic || pressed);
     if (active === this.talking) return;
+    this.measured=false;
+    this.shownSignal=undefined;
+    this.lastInput=-Infinity;
     this.talking = active;
     this.routeTracks();
     this.onChange?.();
@@ -216,6 +228,22 @@ export class RoomVoice {
     const peer = this.peers.get(id);
     if (peer) peer.audio.muted = value;
     this.onChange?.();
+  }
+
+  // Reintroduce both sides after a lost direct connection. Keep the user's
+  // microphone grant, audience and peer mutes, but never resume transmission.
+  reconnect() {
+    if (!this.enabled || !net.inRoom || this.room !== net.roomCode) return;
+    this.disarm();
+    if (!net.sendGameEvent('voicePresence', {enabled:false})) {
+      this.stop('Voice connection lost. Rejoin the room.');
+      return;
+    }
+    for (const id of this.peers.keys()) this.remove(id);
+    this.error = '';
+    if (!net.sendGameEvent('voicePresence', {enabled:true})) {
+      this.stop('Could not reconnect voice. Join voice again.');
+    }
   }
 
   resumePlayback() {
@@ -309,6 +337,11 @@ export class RoomVoice {
       if (p.state !== 'connected') p.speaking = false;
       this.onChange?.();
     };
+    audio.onpause = () => {
+      if (this.peers.get(id)!==p || !audio.srcObject || !audio.paused) return;
+      p.blocked=true;
+      this.onChange?.();
+    };
     pc.ontrack = ({ track }) => {
       if (track.kind !== 'audio') return;
       audio.srcObject = new MediaStream([track]);
@@ -331,11 +364,20 @@ export class RoomVoice {
       if (p.sampling || p.state !== 'connected') continue;
       p.sampling = true;
       void p.pc.getStats().then(stats => {
+        if (!p.audio.isConnected) return;
         let speaking = false;
         stats.forEach(r => {
+          // Observe the existing sender only while transmitting. No extra
+          // microphone capture, audio graph or network messages.
+          if (this.talking && p.outgoing.enabled && r.type==='media-source' &&
+              r.kind==='audio' && Number.isFinite(r.audioLevel)) {
+            this.measured=true;
+            if(r.audioLevel>.005)this.lastInput=performance.now();
+          }
           if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.audioLevel > .025) speaking = true;
         });
-        if (p.speaking !== speaking && p.audio.isConnected) {
+        if (p.speaking !== speaking || this.shownSignal!==this.inputSignal) {
+          this.shownSignal=this.inputSignal;
           p.speaking = speaking;
           this.onChange?.();
         }
@@ -350,6 +392,7 @@ export class RoomVoice {
     p.outgoing.stop();
     p.pc.onicecandidate = p.pc.ontrack = p.pc.onconnectionstatechange = null;
     p.pc.close();
+    p.audio.onpause=null;
     p.audio.pause();
     p.audio.srcObject = null;
     p.audio.remove();
@@ -363,6 +406,8 @@ export class RoomVoice {
     if (this.enabled && this.room === net.roomCode) net.sendGameEvent('voicePresence', { enabled: false });
     this.stream?.getTracks().forEach(track => { track.onended = null; track.stop(); });
     this.stream = undefined;
+    this.measured=false;
+    this.shownSignal=undefined;
     this.enabled = this.pending = this.talking = this.openMic = false;
     this.error = message;
     this.room = null;

@@ -118,9 +118,23 @@ with sync_playwright() as p:
     room = host.locator('#link-room-code').inner_text()
     guest = player('Tui', room)
     opt_in(host)
+    expect(host.locator('#voice-status')).to_contain_text('Waiting for others')
+    # Simulate autoplay policy for one receiver, then require actual playback.
+    guest.evaluate('''() => {
+      window.realPlay = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function(...args){
+        if (this.matches('audio[data-voice-peer]')) return Promise.reject(new DOMException('Blocked','NotAllowedError'));
+        return realPlay.apply(this,args);
+      };
+    }''')
     opt_in(guest)
     connected(host, 1)
     connected(guest, 1)
+    expect(guest.locator('#voice-status')).to_contain_text('Playback blocked')
+    guest.evaluate('() => {HTMLMediaElement.prototype.play = window.realPlay}')
+    guest.click('#voice-resume')
+    expect(guest.locator('#voice-resume')).to_be_hidden()
+    guest.wait_for_function("!document.querySelector('audio[data-voice-peer]').paused")
     tui_audio = host.locator('audio[data-voice-peer]').get_attribute('data-voice-peer')
     print('Two opted-in microphones connected, both silent by default')
 
@@ -133,6 +147,7 @@ with sync_playwright() as p:
         host.wait_for_function('mics[0].enabled')
         # Disabled tracks can still send silent RTP. Require decoded signal.
         print('Push-to-talk audio received', audible(guest))
+        expect(host.locator('#voice-input')).to_have_text('Mic signal detected', timeout=6000)
     finally:
         host.mouse.up()
     expect(hold).to_have_attribute('aria-pressed', 'false')
@@ -148,6 +163,24 @@ with sync_playwright() as p:
     guest.wait_for_function('!mics[0].enabled')
     print('Keyboard push-to-talk delivered return audio and released')
 
+    # Surface a failed connection, then rebuild the real voice pair in place.
+    guest.evaluate('''() => {
+      const pc = links[0];
+      Object.defineProperty(pc,'connectionState',{value:'failed'});
+      pc.onconnectionstatechange();
+    }''')
+    expect(guest.locator('#voice-status')).to_contain_text('Voice connection failed')
+    guest.click('#voice-retry')
+    for page in (host, guest):
+        page.wait_for_function('links.length === 2 && links[0].signalingState === "closed"')
+        connected(page, 1)
+        assert page.evaluate('calls.length===1 && !mics[0].enabled')
+    guest.evaluate('''() => document.querySelector('audio[data-voice-peer]').pause()''')
+    expect(guest.locator('#voice-resume')).to_be_visible()
+    guest.click('#voice-toggle')
+    guest.wait_for_function("!document.querySelector('audio[data-voice-peer]').paused")
+    expect(guest.locator('#voice-resume')).to_be_hidden()
+    print('Playback recovery and voice reconnect verified')
     third = player('Kiwi', room)
     opt_in(third)
     for page in (host, guest, third):
