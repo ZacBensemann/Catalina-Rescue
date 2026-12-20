@@ -1,6 +1,7 @@
 import {Scene,Vector3,Quaternion,Group,Mesh,BufferAttribute,MeshStandardMaterial,type BufferGeometry,type PerspectiveCamera} from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {FormationPlane} from '../entities/FormationPlane';
+import {ArenaCatalina} from '../graphics/ArenaCatalina.ts';
+import {DamageContact,damagePoint} from './DamageContact.ts';
 import {LandPlane} from '../entities/LandPlane';
 import {RemoteMotion,remoteStreamExpired} from './RemoteMotion';
 import type {ArenaModelId,ArenaWeaponId} from '../../server/weapons.mjs';
@@ -25,7 +26,7 @@ type Row={
   model?:ArenaModelId,weapon?:ArenaWeaponId,nextModel?:ArenaModelId,nextWeapon?:ArenaWeaponId,
   gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty
 };
-type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,catalina?:FormationPlane};
+type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
   clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
@@ -121,9 +122,9 @@ export class Arena {
     }
     if(row.hp>58 || !row.surfaces)return;
     const [left,right,tail]=row.surfaces;
-    if(tail && tail>=Math.max(left,right))this.source.set(0,3,7);
-    else if(left || right)this.source.set(left>=right?-7:7,3,-1);
-    else return;
+    if(!(left || right || tail))return;
+    const part=tail>=Math.max(left,right)?2:left>=right?0:1;
+    damagePoint(row.model??'catalina',part,this.source);
     this.source.applyQuaternion(q).add(pos);
     entities.spawnSoftSmoke(this.source,0x322e30,1.6,7,1.35,.6,this.drift);
   }
@@ -259,10 +260,10 @@ export class Arena {
   private remotePlane(kind:ArenaModelId):RemotePlane {
     const motion=new RemoteMotion();
     if(kind==='catalina'){
-      const catalina=new FormationPlane();
-      return {kind,catalina,root:catalina.root,motion};
+      const catalina=new ArenaCatalina();
+      return {kind,catalina,root:catalina.root,motion,damage:new DamageContact()};
     }
-    return {kind,root:this.fighterExterior(kind).clone(),motion};
+    return {kind,root:this.fighterExterior(kind).clone(),motion,damage:new DamageContact()};
   }
   private fighterExterior(kind:Exclude<ArenaModelId,'catalina'>):Group {
     // Late joins can introduce fighters to an initially bot-only match.
@@ -377,6 +378,7 @@ export class Arena {
         if(model){
           model.root.visible=false;
           model.motion.reset();
+          model.damage.reset();
         }
         continue;
       }
@@ -396,7 +398,14 @@ export class Arena {
       if(catalina){
         catalina.leftEngineDamage=row.engines?.[0]??0;
         catalina.rightEngineDamage=row.engines?.[1]??0;
-        catalina.update(dt,.86);
+        catalina.update(dt,.86,row.team);
+      }
+      // Snapshot deltas give a confirmed section, not an exact bullet hole.
+      // Place the spark on that section of the interpolated visible plane.
+      const struck=model.damage.update(row);
+      if(struck>=0 && root.position.distanceToSquared(f.position)<850*850){
+        damagePoint(kind,struck,this.source).applyQuaternion(root.quaternion).add(root.position);
+        entities.spawnFireFlash(this.source,0xffce84,kind==='catalina'?3.5:2.4,.095,.88);
       }
       if(this.state.collisions)this.scrape(row,root.position,root.quaternion,entities);
       if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)

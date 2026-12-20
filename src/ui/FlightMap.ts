@@ -45,6 +45,9 @@ export class FlightMap {
     const c=this.ctx, cx=w/2, cy=h/2;
     const compact=w<160 || h<96;
     const gap=compact ? 7 : 9;
+    const threatSlot=snap.arena && !snap.arena.seconds && !snap.arena.winner &&
+      snap.arena.signal!=='lost' ? snap.rearThreat?.slot : undefined;
+    let threat:Traffic|undefined;
     let used=0;
     const add=(x:number,z:number,friendly:boolean,color:string)=>{
       const dx=(x-snap.shipX)*px, dy=(z-snap.shipZ)*px;
@@ -60,19 +63,21 @@ export class FlightMap {
           p.count++;
           p.x+=(u-p.x)/p.count;
           p.y+=(v-p.y)/p.count;
-          return;
+          return p;
         }
         if(d<gap*gap)crowded=p.crowded=true;
       }
       const p=this.traffic[used] ??= {x:0,y:0,friendly:false,color:'',count:0,crowded:false};
       p.x=u;p.y=v;p.friendly=friendly;p.color=color;p.count=edge>1 ? 1 : 0;p.crowded=crowded;
       used++;
+      return p;
     };
     // Arena contacts cover both teams, including aircraft behind the pilot.
     // Its enemies array is the gunsight's projected subset of those contacts.
     for(const p of snap.allies??[]){
       const friendly=!!p.friendly || (!snap.arena && !snap.duel);
-      add(p.x,p.z,friendly,!friendly?'#ff4052':!snap.arena && p.integrity<=50?'#ffb03a':'#41deff');
+      const symbol=add(p.x,p.z,friendly,!friendly?'#ff4052':!snap.arena && p.integrity<=50?'#ffb03a':'#41deff');
+      if(!friendly && threatSlot!==undefined && p.slot===threatSlot)threat=symbol;
     }
     if(!snap.arena)for(const p of snap.enemies)if(p.hpRatio>0)add(p.x,p.z,false,'#ff6863');
 
@@ -131,6 +136,18 @@ export class FlightMap {
       }else c.arc(x,y,p.crowded?2.1:compact?2.8:3.5,0,tau);
       c.strokeStyle='#062032';c.lineWidth=2;c.stroke();
       c.fillStyle=p.color;c.fill('evenodd');
+    }
+    if(threat){
+      // Follow the actual symbol, even when merged into an edge arrow.
+      // Where the pilot silhouette covers it, outline its bearing instead.
+      const {x,y,count}=threat;
+      c.beginPath();
+      if(!count && x*x+y*y<14*14){
+        const bearing=Math.atan2(y,x),half=x*x+y*y<.25?Math.PI:.31;
+        c.arc(cx,cy,18,bearing-half,bearing+half);
+      }else c.arc(cx+x,cy+y,count || compact ? 5.5 : 6.5,0,tau);
+      c.strokeStyle='#071622';c.lineWidth=3;c.stroke();
+      c.strokeStyle='#fff4d7';c.lineWidth=1.5;c.stroke();
     }
     c.restore();
   }

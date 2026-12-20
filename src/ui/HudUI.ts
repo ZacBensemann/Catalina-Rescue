@@ -84,6 +84,12 @@ function fireGuide(fire: {mask:number, age:number, idle:number}) {
   return `${side} ${hazard} / ${action} · ${Math.max(1,Math.ceil(3-fire.idle))}S`;
 }
 
+function rearGuide({clock,altitude,distance}:NonNullable<HudSnapshot['rearThreat']>){
+  const metres=Math.round(Math.abs(altitude)/20)*20;
+  const height=Math.abs(altitude)<=40?'LEVEL':(altitude>0?'HIGH +':'LOW −')+metres+'m';
+  return 'CHECK '+clock+' · '+height+' · '+Math.max(10,Math.round(distance/10)*10)+'m';
+}
+
 function controlGuide(snap: HudSnapshot) {
   const zone = snap.arena?.zone;
   if (!zone) return '';
@@ -757,9 +763,11 @@ export class HudUI {
     guide.classList.toggle('blister-passive',snap.cameraMode==='blister_gunner' &&
       snap.sortie==='free' && !operation && !snap.arena && !snap.duel && !snap.airfield && !snap.rescueRun);
     guide.classList.toggle('collision-warning',!!snap.arena?.traffic);
+    let showingThreat=false;
     if(snap.arena){
       const a=snap.arena;
-      const cue=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+      // Keep immediate hazards and mission orders ahead of rear traffic.
+      const priority=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
         : a.traffic || (a.repair?a.repair
         : a.fire?.mask ? fireGuide(a.fire)
@@ -769,12 +777,20 @@ export class HudUI {
         : leaking && a.flood>0 ? 'FLOODING '+Math.ceil(a.flood)+'%  /  DRAINING'
         : leaking && snap.altitudeMeters<80 ? 'HULL LEAK  /  IDLE 8 S AFTER SPLASHDOWN'
         : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
-        : snap.hullRatio<1?(a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
+        : snap.hullRatio<1 && (a.damage || snap.hullRatio<.35 || snap.altitudeMeters<80)
+          ? (a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
+        : '');
+      const threat=!priority && !a.winner && !a.clock?.overtime && a.signal!=='lost' &&
+        snap.missionState==='playing' ? snap.rearThreat : undefined;
+      showingThreat=!!threat;
+      const cue=priority || (threat ? rearGuide(threat)
+        : snap.hullRatio<1 ? 'HULL '+Math.round(snap.hullRatio*100)+'%'
         : a.clock?.overtime ? 'OVERTIME  /  NEXT KILL WINS'
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS');
-      if(guide.textContent!==cue)guide.textContent=cue;
+      setReadout(guide,cue);
     }
+    guide.classList.toggle('rear-threat',showingThreat);
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;
     const marker=q('#bomb-sight');

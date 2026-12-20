@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import ts from 'typescript';
-import {Box3,Raycaster,Scene,Texture,Vector3} from 'three';
+import {Box3,Raycaster,Scene,Vector3} from 'three';
 import {tenderHeight} from '../src/physics/AirframeContacts.ts';
 
 // Match the client build's extension resolution and erase type-only imports.
@@ -25,7 +25,6 @@ hooks.deregister();
 // Start without the browser-only island textures, then build the actual tender.
 const world=new PacificWorld(new Scene(),true);
 world.tasman=false;
-world.textures={wakeFoamTexture:new Texture()};
 world.buildSeaplaneTender();
 const beacon=world.tenderBeaconRing, radar=world.tenderRadarDish, ship=beacon.parent;
 world.group.updateMatrixWorld(true);
@@ -51,6 +50,14 @@ test('Tender batches static fittings and keeps all render buffers valid',()=>{
   // Allow room for an additional effect without returning to per-window draws.
   assert.ok(draws<=7,`${draws} tender draws`);
   assert.ok(triangles<=4000,`${triangles} tender triangles`);
+});
+
+test('The moored tender anchors wash to the ocean without a floating wake plane',()=>{
+  assert.equal(world.oceanMesh.material.uniforms.uTender.value,world.tenderPosition);
+  ship.traverseVisible(node=>{
+    if(node.isMesh && node.material.transparent)
+      assert.notEqual(node.geometry.type,'PlaneGeometry','A flat wake cannot track displaced water');
+  });
 });
 
 test('Rendered prow, deck, bridge and crane follow the flight collision envelope',()=>{
@@ -106,7 +113,7 @@ test('Search radar sweeps independently and the extraction beacon pulses then re
 });
 
 test.after(()=>{
-  const resources=new Set([world.textures.wakeFoamTexture]);
+  const resources=new Set();
   world.group.traverse(o=>{
     if(o.geometry)resources.add(o.geometry);
     if(o.material)for(const mat of [o.material].flat())resources.add(mat);

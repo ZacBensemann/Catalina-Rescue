@@ -3,11 +3,12 @@ import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
 import {createCatalinaDeck} from '../graphics/CatalinaTrim.ts';
 import {createFlyingBoatHull} from '../graphics/FlyingBoatHull.ts';
 import * as THREE from 'three';
+import {DecalGeometry} from 'three/examples/jsm/geometries/DecalGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FlightPlumes } from '../graphics/FlightPlumes';
+import { FlightPlumes } from '../graphics/FlightPlumes.ts';
 import { HeadingCompass } from '../graphics/HeadingCompass.ts';
 import type { Livery } from '../game/Livery';
-import {
+import type {
   AircraftStats,
   CameraMode,
   CockpitRadarBlip,
@@ -24,9 +25,9 @@ import {
   createWingSkin,
   createFinSkin,
   createSoftParticleTexture,
-} from '../graphics/CatalinaTextures';
+} from '../graphics/CatalinaTextures.ts';
 
-const sprayInterval = .022, vortexInterval = .024;
+const sprayInterval = .04, vortexInterval = .024;
 
 export class CatalinaAircraft {
   public readonly root = new THREE.Group();
@@ -89,7 +90,7 @@ export class CatalinaAircraft {
   private readonly plumeRight = new THREE.Vector3();
   private readonly plumeForward = new THREE.Vector3();
   private readonly plumeUp = new THREE.Vector3();
-  private sprayTimer = 0;
+  private sprayPhase = 0;
   private vortexTimer = 0;
   private eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -97,7 +98,7 @@ export class CatalinaAircraft {
     this.maxHull = stats.maxHull;
     this.hull = stats.maxHull;
     this.spray = new FlightPlumes(this.root,
-      createSoftParticleTexture('rgba(240,252,255,0.92)', 'rgba(182,235,248,0.46)'), .78, 11.5, sprayInterval);
+      createSoftParticleTexture('rgba(240,252,255,0.92)', 'rgba(182,235,248,0.46)'), .58, 11.5, sprayInterval);
     this.vortex = new FlightPlumes(this.root,
       createSoftParticleTexture('rgba(248,252,255,0.58)', 'rgba(220,238,248,0.22)'), .52, 0, vortexInterval);
 
@@ -188,7 +189,8 @@ export class CatalinaAircraft {
     const {shell,keel}=createFlyingBoatHull();
     const keelMat=bellyMat.clone();
     keelMat.vertexColors=true;
-    this.fuselageOnlyGroup.add(new THREE.Mesh(shell,hullMat),new THREE.Mesh(keel,keelMat));
+    const fuselage=new THREE.Mesh(shell,hullMat);
+    this.fuselageOnlyGroup.add(fuselage,new THREE.Mesh(keel,keelMat));
 
     // 3. ICONIC RETRACTED AMPHIBIOUS MAIN LANDING GEAR WHEELS RECESSED IN FUSELAGE SIDES!
     // Exact signature PBY-5A detail from 1_mayday_pacific_concept.jpg
@@ -346,9 +348,21 @@ export class CatalinaAircraft {
     const roundelMat = new THREE.MeshBasicMaterial({
       map: roundelTex,
       transparent: true,
+      depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
+    // Project onto the actual shell facets, in the gap between the wheel
+    // well and the waist blister. The hull is still in aircraft coordinates.
+    const decals=[-1,1].map(side=>new DecalGeometry(fuselage,
+      new THREE.Vector3(side*1.27,.8,.46),new THREE.Euler(0,side*Math.PI/2,0),
+      new THREE.Vector3(1.34,1.34,1.06)));
+    const roundels=new THREE.Mesh(mergeGeometries(decals),roundelMat);
+    roundels.name='Catalina hull roundels';
+    this.fuselageOnlyGroup.add(roundels);
+    decals.forEach(g=>g.dispose());
+
     const pontoonGeo = this.shell([[-2.12,0.015],[-1.96,0.22],[-1.62,0.36],[-1.04,0.4],
       [0.64,0.38],[1.23,0.29],[1.66,0.15],[1.84,0.015]], 16);
     pontoonGeo.scale(1,0.81,1);
@@ -356,11 +370,6 @@ export class CatalinaAircraft {
     const collars = new THREE.InstancedMesh(collarGeo,darkMetal,4);
     this.exteriorGroup.add(collars);
     for (const side of [-1, 1]) {
-      const sideRoundel = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), roundelMat);
-      sideRoundel.rotation.y = side * (Math.PI / 2);
-      sideRoundel.position.set(side * 1.49, 0.44, 0.55);
-      this.fuselageOnlyGroup.add(sideRoundel);
-
       // Streamlined retractable-style wingtip float pods (matching gameplay & concept!)
       for(let j=0;j<2;j++) {
         const transform = new THREE.Matrix4().makeScale(j ? 0.95 : 1, j ? 0.77 : 0.81, 1);
@@ -1088,7 +1097,7 @@ export class CatalinaAircraft {
     }
 
     // 5. Lush V-wake water spray plumes & high-G wingtip condensation trails
-    this.updateEffects(dt, waveHeight, telemetry.gForce, telemetry.isPlaning);
+    this.updateEffects(dt, waveHeight, telemetry.gForce);
   }
 
   /**
@@ -1210,25 +1219,30 @@ export class CatalinaAircraft {
     );
   }
 
-  private updateEffects(dt: number, waveHeight: number, gForce: number, isPlaning: boolean): void {
-    if (this.isOnWater) {
-      this.sprayTimer += dt;
-      if (this.sprayTimer >= (isPlaning ? sprayInterval : .036)) {
-        this.sprayTimer = 0;
+  private updateEffects(dt: number, waveHeight: number, gForce: number): void {
+    // Wind over a stationary hull and vertical wave motion don't throw spray.
+    // Keep the foam wake visible underneath a low fan from the chines.
+    const waterSpeed=this.isOnWater ? Math.hypot(this.velocity.x,this.velocity.z) : 0;
+    const strength=THREE.MathUtils.smoothstep(waterSpeed,2,22);
+    if (strength>0) {
+      this.sprayPhase += dt*(.2+.8*strength)/sprayInterval;
+      if (this.sprayPhase >= 1) {
+        this.sprayPhase %= 1;
         const right = this.getRightVector(this.plumeRight);
         const fwd = this.getForwardVector(this.plumeForward);
-        const outward = 6.5 + this.speed * .16;
+        const outward = 1.5+6.8*strength;
         for (let side = -1; side <= 1; side += 2) {
-          this.plumeOrigin.copy(this.position).addScaledVector(right,side*2.15).addScaledVector(fwd,-1.8);
-          this.plumeOrigin.y = waveHeight + .95;
+          this.plumeOrigin.copy(this.position).addScaledVector(right,side*1.55).addScaledVector(fwd,-.8);
+          this.plumeOrigin.y = waveHeight + .18;
           this.spray.emit(this.plumeOrigin,
-            right.x * side * outward + (Math.random() - .5) * 3.2,
-            4.6 + Math.random() * 4.8 + (isPlaning ? 2 : 0),
-            right.z * side * outward + (Math.random() - .5) * 3.2,
-            isPlaning ? 2.8 : 2.1, isPlaning ? 9.2 : 6.8, .76);
+            right.x * side * outward + (Math.random() - .5) * 1.4,
+            1.35 + strength*(2.8 + Math.random()*1.8),
+            right.z * side * outward + (Math.random() - .5) * 1.4,
+            .42+strength, 1.3+4*strength, .42*strength);
         }
       }
-    } else if (gForce > 1.7 && this.speed > 26) {
+    } else this.sprayPhase=0;
+    if (!this.isOnWater && gForce > 1.7 && this.speed > 26) {
       this.vortexTimer += dt;
       if (this.vortexTimer >= vortexInterval) {
         this.vortexTimer = 0;

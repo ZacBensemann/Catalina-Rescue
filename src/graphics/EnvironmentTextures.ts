@@ -9,7 +9,6 @@ export interface TerrainPBRDetailMaps {
 export interface EnvironmentTextureBundle extends TerrainPBRDetailMaps {
   mistTexture: THREE.CanvasTexture;
   rainStreakTexture: THREE.CanvasTexture;
-  wakeFoamTexture: THREE.CanvasTexture;
 }
 
 function mulberry32(seed: number): () => number {
@@ -378,48 +377,11 @@ export function createRainStreakTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Generates a lacy whitecap/wake foam texture for tender bow/stern wakes.
- */
-export function createWakeFoamTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const rng = mulberry32(77319);
-
-  ctx.clearRect(0, 0, size, size);
-
-  for (let i = 0; i < 420; i++) {
-    const u = rng();
-    const spread = (1 - u) * 0.36 + 0.08;
-    const x = size * (0.5 + (rng() - 0.5) * 2 * spread);
-    const y = u * size;
-    const r = 3 + rng() * 14 * (0.5 + u * 0.8);
-    const alpha = (1 - Math.abs(u - 0.35) * 1.15) * (0.2 + rng() * 0.35);
-    if (alpha <= 0.02) continue;
-    const grad = ctx.createRadialGradient(x, y, 0.5, x, y, r);
-    grad.addColorStop(0, `rgba(245, 253, 255, ${Math.min(0.85, alpha).toFixed(2)})`);
-    grad.addColorStop(1, 'rgba(220, 248, 252, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 export function createEnvironmentTextures(): EnvironmentTextureBundle {
   const terrain = createTerrainPBRMaps();
   return {
     ...terrain,
     mistTexture: createMistSpriteTexture(),
     rainStreakTexture: createRainStreakTexture(),
-    wakeFoamTexture: createWakeFoamTexture(),
   };
 }

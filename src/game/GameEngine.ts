@@ -1,3 +1,4 @@
+import {RearThreat} from './RearThreat';
 import {GearContact} from '../graphics/GearContact.ts';
 import {BlisterTouch} from '../input/BlisterTouch';
 import {BlisterAim} from './BlisterAim';
@@ -254,6 +255,11 @@ export class GameEngine {
   }
   syncArena(state:ArenaState){
     if(!this.arena || this.arena.state.id!==state.id)return;
+    if(state.winner && !this.arena.state.winner){
+      // Simulation stops at the result, but the replay camera keeps rendering.
+      this.entities.tracers.clear();
+      this.entities.projectiles.length=0;
+    }
     if(state.winner && !this.arena.state.winner && !this.crashReplay){
       const ownLost=this.landPlane && this.arena.own?.hp && state.rows.some(r=>r.id===this.logPilot && !r.hp && !r.bailed);
       if(ownLost)this.showCrash();
@@ -263,7 +269,7 @@ export class GameEngine {
         this.touch?.reset();
         this.sound.stopContinuous();
         this.entities.spawnExplosion(this.breakup.focus.plane.root.position,0xff7622,10,6);
-      }else if(this.arena.finalSinking(state,this.camera,this.world,this.entities)){
+      }else if(!this.crashReplay && this.arena.finalSinking(state,this.camera,this.world,this.entities)){
         this.sinkingTime=3.2;
         (this.landPlane?.root??this.aircraft.root).visible=false;
         this.touch?.reset();
@@ -275,6 +281,7 @@ export class GameEngine {
     this.arena.state=state;
   }
   private showArenaTracer(shot:number[]){
+    if(this.arena?.state.winner)return;
     this.entities.spawnPlayerProjectile(new THREE.Vector3().fromArray(shot),new THREE.Vector3().fromArray(shot,3),250,0,0,true);
   }
   get betaBattleFinished(){return !!this.arena?.state.winner && this.arena.state.betaSeconds===0;}
@@ -376,6 +383,7 @@ export class GameEngine {
 
   private readonly waistTouch:BlisterTouch;
   private touchWaist=false;
+  private readonly rearThreat=new RearThreat();
   private waistActive=false;
   private waistBlocked=false;
   private readonly waist=new BlisterAim();
@@ -1021,7 +1029,7 @@ export class GameEngine {
       this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0);
     if(this.crashReplay && !this.crashReplay.done){
       this.crashReplay.update(frameTime,this.camera);
-      if(!this.arena){
+      if(!this.arena || this.arena.state.winner){
         this.entities.updateEffects(rawDt);
         this.postFX.updateEffects(rawDt,1,this.weatherSystem.getState().rainIntensity,this.simTime);
       }
@@ -1173,6 +1181,7 @@ export class GameEngine {
           this.sound.playExplosion(true);
           this.postFX.triggerDamageFlash(.5);
         });
+        this.entities.updateArenaProjectiles(dt,this.simTime,weather);
         this.entities.updateEffects(dt);
         this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
         this.sound.stopContinuous();
@@ -2010,6 +2019,7 @@ export class GameEngine {
         }:undefined,
         breakwater:patrol,
         arena:this.arena?.hud,
+        rearThreat:this.arena ? this.rearThreat.update(this.arena,this.flight.position,this.flight.getHeadingRad()) : undefined,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
         bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),

@@ -73,6 +73,18 @@ export interface Projectile {
 
 export type SoftEffect = CombatEffect;
 
+// Visuals only. crossedHull remains the hit authority. Once it accepts a
+// segment, rewind to the first contact with the moving collision sphere.
+const impact=new THREE.Vector3(),relative=new THREE.Vector3(),drift=new THREE.Vector3();
+const sprayVelocity=new THREE.Vector3();
+function hullImpact(shot:Projectile,dt:number,centre:THREE.Vector3,motion:THREE.Vector3,radius:number){
+  relative.subVectors(shot.velocity,motion);
+  impact.subVectors(centre,shot.position);
+  const a=relative.lengthSq(), b=impact.dot(relative), c=impact.lengthSq()-radius*radius;
+  const time=a ? THREE.MathUtils.clamp((b-Math.sqrt(Math.max(0,b*b-a*c)))/a,-dt,0) : 0;
+  return impact.copy(shot.position).addScaledVector(shot.velocity,time);
+}
+
 function createBillowingSmokeTexture(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -907,6 +919,40 @@ export class MissionEntities {
     });
   }
 
+  private roundImpact(shot:Projectile,dt:number,time:number,seaState:number,waveY:number){
+    const {position:end,velocity:v}=shot;
+    // Only sample the previous wave on impact. A shot can advance over
+    // twelve metres per tick, so its endpoint is a poor splash location.
+    impact.copy(end).addScaledVector(v,-dt);
+    const before=impact.y-this.sampleWaveHeight(impact.x,impact.z,time-dt,seaState);
+    const after=end.y-waveY;
+    if(before>0 && after<0){
+      const rewind=-dt*after/(before-after);
+      impact.copy(end).addScaledVector(v,-rewind);
+      impact.y=this.sampleWaveHeight(impact.x,impact.z,time-rewind,seaState);
+    }else{
+      // The existing 30 cm contact allowance also catches near-surface
+      // rounds which don't bracket the waterline during this step.
+      impact.set(end.x,waveY,end.z);
+    }
+    if(shot.splashRadius>0){
+      this.spawnWaterSplash(impact,1.5);
+      return;
+    }
+    // A short jet carries a little of the shot's horizontal momentum. The
+    // second particle stays on the water, leaving a brief line of foam.
+    impact.y+=.12;
+    this.spawnEffect({
+      pos:impact,tex:this.waterSprayTex,colorHex:0xf6fcff,
+      startScale:.88,endScale:2.4,opacity:.94,life:.37,gravity:27,drag:.95,
+      vel:sprayVelocity.set(v.x*.012,9+Math.random()*2,v.z*.012),
+    });
+    this.spawnEffect({
+      pos:impact,tex:this.waterSprayTex,colorHex:0xd1edf7,
+      startScale:1.1,endScale:3.8,opacity:.76,life:.48,
+    });
+  }
+
   public spawnWaterSplash(pos: THREE.Vector3, size = 1.0): void {
     // Tall dramatic vertical white ocean water-splash geyser + foaming base
     const basePos = new THREE.Vector3(pos.x, pos.y + 0.6, pos.z);
@@ -998,6 +1044,43 @@ export class MissionEntities {
         rotSpeed: (Math.random() - 0.5) * 1.2,
       });
     }
+  }
+
+  // Shared visual integration. Return true when the shot is spent.
+  private advanceRound(p:Projectile,dt:number,time:number,seaState:number){
+    p.life-=dt;
+    p.position.addScaledVector(p.velocity,dt);
+    const waveY=this.sampleWaveHeight(p.position.x,p.position.z,time,seaState);
+    if(p.position.y<=waveY+.3){
+      this.roundImpact(p,dt,time,seaState,waveY);
+      return true;
+    }
+    p.contrailTimer+=dt;
+    if(p.contrailTimer>.042){
+      p.contrailTimer=0;
+      // Reserve the last part of the plume pool for hits, smoke and fires.
+      if(!this.arenaRounds || this.effects.length<250)this.spawnEffect({
+        pos:p.position,tex:this.billowSmokeTex,vel:drift,
+        colorHex:p.fromPlayer ? 0xf5efe0 : 0xe8d8d0,
+        startScale:p.splashRadius>0 ? .9 : .55,
+        endScale:p.splashRadius>0 ? 3.2 : 1.8,
+        life:.36,opacity:.26,
+      });
+    }
+    if(p.life>0)return false;
+    if(p.splashRadius>0)this.spawnFlakBurst(p.position,1);
+    return true;
+  }
+
+  /** Keep referee-owned rounds moving during respawn without running AI,
+   * scoring, hit callbacks or firing. Effects are advanced by the caller. */
+  public updateArenaProjectiles(dt:number,time:number,weather?:WeatherState){
+    if(!this.arenaRounds)return;
+    drift.set((weather?.windX??5.4)*.15,.4,(weather?.windZ??-2.4)*.15);
+    for(let i=this.projectiles.length-1;i>=0;i--){
+      if(this.advanceRound(this.projectiles[i],dt,time,weather?.seaState??1))this.projectiles.splice(i,1);
+    }
+    this.tracers?.sync(this.projectiles);
   }
 
   public update(
@@ -1235,39 +1318,10 @@ export class MissionEntities {
     }
 
     // 3. Update projectiles, tracer smoke contrails, water splashes & AA flak bursts
+    drift.set(windX*.15,.4,windZ*.15);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      p.life -= dt;
-      p.position.addScaledVector(p.velocity, dt);
-
-      // Subtle golden/white smoke contrails trailing behind tracers (matches gameplay & FPV images!)
-      p.contrailTimer += dt;
-      if (p.contrailTimer > 0.042) {
-        p.contrailTimer = 0;
-        this.spawnEffect({
-          pos: p.position.clone(),
-          tex: this.billowSmokeTex,
-          colorHex: p.fromPlayer ? 0xf5efe0 : 0xe8d8d0,
-          startScale: p.splashRadius > 0 ? 0.9 : 0.55,
-          endScale: p.splashRadius > 0 ? 3.2 : 1.8,
-          life: 0.36,
-          opacity: 0.26,
-          vel: new THREE.Vector3(windX * 0.15, 0.4, windZ * 0.15),
-        });
-      }
-
-      const waveY = this.sampleWaveHeight(p.position.x, p.position.z, time, seaState);
-      let remove = false;
-
-      if (p.position.y <= waveY + 0.3) {
-        this.spawnWaterSplash(new THREE.Vector3(p.position.x, waveY, p.position.z), p.splashRadius > 0 ? 1.5 : 0.95);
-        remove = true;
-      } else if (p.life <= 0) {
-        if (p.splashRadius > 0) {
-          this.spawnFlakBurst(p.position, 1.0);
-        }
-        remove = true;
-      }
+      let remove=this.advanceRound(p,dt,time,seaState);
 
       const radar=this.world.coastalDefence;
       if(!remove && p.fromPlayer && radar?.hitsRadar(p.position,p.velocity,dt)){
@@ -1302,10 +1356,11 @@ export class MissionEntities {
               enemy.hp -= p.damage;
               this.onFighterHit?.(enemy.id,p.shooter,enemy.hp<=0);
             }
+            const point=hullImpact(p,dt,enemy.position,enemy.velocity,hitRadius);
             if (p.splashRadius > 0) {
-              this.spawnFlakBurst(p.position, 1.15);
+              this.spawnFlakBurst(point, 1.15);
             } else {
-              this.spawnExplosion(p.position, 0xffe066, 5, 3.2);
+              this.spawnExplosion(point, 0xffe066, 5, 3.2);
             }
             remove = true;
             if (enemy.hp <= 0) {
@@ -1323,7 +1378,7 @@ export class MissionEntities {
           remove=true;
         } else if (crossedHull(p.position,p.velocity,dt,playerPos,playerVel,10.5)) {
           if(!shared && p.damage>0)onPlayerHit(p.damage);
-          this.spawnExplosion(p.position, 0xff4d4d, 5, 3.4);
+          this.spawnExplosion(hullImpact(p,dt,playerPos,playerVel,10.5), 0xff4d4d, 5, 3.4);
           remove = true;
         }
       }

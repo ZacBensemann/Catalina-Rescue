@@ -231,6 +231,8 @@ export interface HudSnapshot {
   standings?:{rejoin?:number,rows:import('./game/FlightScores').FlightScore[],pilot:string|null,lead:boolean};
   duel?:{damage?:string,series?:{kills:number,own:number,other:number,round:number,seconds:number,complete:boolean},hits:number,opponent:string,hull:number,lead:boolean,result?:'draw'|'cancelled'|'forfeit'};
   arena?:import('./game/Arena').Arena['hud'];
+  /** Clock relative to the pilot's nose. Positive altitude means above the pilot, in metres. */
+  rearThreat?:{id:string,slot:number,clock:number,altitude:number,distance:number};
   allies?: {x:number,z:number,integrity:number,slot?:number,friendly?:boolean}[];
   bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number};
   flightGear?:string;

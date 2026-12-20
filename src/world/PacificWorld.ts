@@ -422,7 +422,8 @@ export class PacificWorld {
       // Drawn after land, so leave equal-depth shoreline pixels to the terrain.
       depthFunc: THREE.LessDepth,
       defines: this.tasman ? { TASMAN: 1 } : this.map==='coral' ? { CORAL: 1 } : {},
-      uniforms: { ...this.oceanUniforms, uDay: this.lightLevel, uLattice:{value:oceanLattice} },
+      uniforms: { ...this.oceanUniforms, uDay: this.lightLevel, uLattice:{value:oceanLattice},
+        uTender:{value:this.tenderPosition} },
       vertexShader: `
         uniform float uTime;
         uniform float uSeaState;
@@ -504,6 +505,7 @@ export class PacificWorld {
         uniform vec4 uWake[19];
         uniform vec4 uWakeBounds;
         uniform vec4 uIslands[8];
+        uniform vec3 uTender;
         uniform float uDay;
 
         varying vec3 vWorldPos;
@@ -648,6 +650,22 @@ export class PacificWorld {
           float caps=(whitecap*(0.08+filaments)+0.20*spindrift*detailFade)
             * mix(0.41,1.05,windFoam);
           float totalFoam = clamp(caps*(0.28+0.72*fine)*swell+breaker,0.0,0.94);
+
+          #ifndef TASMAN
+          // The tender is moored. Swell laps against the waterline box,
+          // reaching the raised, tapered prow only on a high wave.
+          vec2 hull = p-uTender.xz;
+          if (abs(hull.x)<16.0 && hull.y>-80.0 && hull.y<53.0 && fine>0.0) {
+            float side = abs(hull.x);
+            float edge = max(side-11.5,abs(hull.y)-49.0);
+            float bow = max(abs(hull.y+62.0)-14.0,(side*2.36-hull.y-76.0)*0.39);
+            float width = 0.52+foamNoise*1.14+windFoam*0.72;
+            float wash = (1.0-smoothstep(0.0,width,abs(edge)))*smoothstep(-1.12,-0.65,vWorldPos.y);
+            wash = max(wash,(1.0-smoothstep(0.0,width,abs(bow)))*smoothstep(0.9,1.25,vWorldPos.y));
+            float lap = smoothstep(0.20,0.87,crest+0.24*(foamStreak-0.5));
+            totalFoam = max(totalFoam,wash*fine*lap*(0.15+0.59*filaments));
+          }
+          #endif
 
           // Project the current airframe onto the displaced wave, in units of
           // half-span and half-length. Skip silhouette work above the haze.
@@ -1172,18 +1190,6 @@ export class PacificWorld {
     bake(this.tenderRadarDish,'Search radar');
     unit.dispose();
     ship.add(this.tenderRadarDish);
-
-    // Bow & stern wake foam decals
-    const wakeMat = new THREE.MeshBasicMaterial({
-      map: this.textures.wakeFoamTexture,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-    });
-    const sternWake = new THREE.Mesh(new THREE.PlaneGeometry(34, 75), wakeMat);
-    sternWake.rotation.x = -Math.PI / 2;
-    sternWake.position.set(0, 0.9, 78);
-    ship.add(sternWake);
 
     const ringGeo = new THREE.RingGeometry(this.tenderRadius - 3.5, this.tenderRadius, 56);
     ringGeo.rotateX(-Math.PI / 2);

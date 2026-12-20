@@ -1,3 +1,12 @@
+/* Reuse the guide strip so a rear contact never adds another panel. */
+#hud-root #run-guide.rear-threat {
+  background:#391b20ed;
+  color:#fff4d7;
+  box-shadow:inset 3px 0 #ff786b;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.02em;
+  text-wrap:balance;
+}
 /* Leave the reticle clear and dock opposite the movable flight map. */
 #arena-panel {
   position: absolute;
