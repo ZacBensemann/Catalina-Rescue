@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v54](https://mayday-pacific.fly.dev/) at `c8a4f73`. Public accounts off. The local account server at http://127.0.0.1:8098 uses this build.
+**Current build** · [Fly v55](https://mayday-pacific.fly.dev/) at `fba99b3`. Public accounts off. Local-only profile server refreshed on port 8098.
+
+- Retest Multiplayer with two physical devices. Join voice on both. Check Mic signal detected on the sender, Play crew audio on the listener and Reconnect voice if needed. The connection trace used synthetic microphones on one computer, so the original device pair remains unverified.
+- Next · Investigate any remaining reports using input activity, playback status and device information. No TURN server provisioned.
+
+## Earlier handoffs
+
+> [Fly v54](https://mayday-pacific.fly.dev/) at `c8a4f73`. Public accounts off. The local account server at http://127.0.0.1:8098 uses this build.
 
 - Try Solo vs bots or Island Hop with the map off. Watch for CHECK 6 and the final fighter explosion. Flight comparison in `screenshots/compare.html`, instructions in README. Example replay in `screenshots/pass30-rear-threat-phone-final.png`.
 - Next · Track isolated long frames and first cockpit switches, profile on real phone hardware and extend team paint to remote fighters. Verify between two internet connections.
-
-## Earlier handoffs
 
 > [Fly v53](https://mayday-pacific.fly.dev/) at `1268557`. Public accounts off. Local account tests on port 8098.
 

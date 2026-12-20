@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Stop the multiplayer lobby jumping to the top on each camera refresh.~~ *(Implemented 2026-12-20 by Codex — `fba99b3`: Reset scrolling only on a real expanded-view transition. Reserve the latency line before the first reading.)*
+- [x] ~~Recover blocked or paused crew audio and show outgoing microphone activity.~~ *(Implemented 2026-12-20 by Codex — `fba99b3`: Retry playback on user interaction, report signal when browsers expose it and reconnect muted without leaving the room.)*
 - [x] ~~Compare matched cockpit and chase captures with per-frame rendering counts.~~ *(Implemented 2026-12-20 by Codex — `8b53a28`: The local gallery validates PNG dimensions, sample lengths and scene names before generating an interactive split view.)*
 - [x] ~~Show a model-specific replay to spectators when a remote fighter takes the final fatal hit.~~ *(Implemented 2026-12-20 by Codex — `c8a4f73`: Use the matching aircraft and final pose. Leave bailouts and late joiners out of the destruction sequence.)*
 - [x] ~~Keep a rear bearing beside zone guidance with the map off and widen remote Catalina team markings.~~ *(Implemented 2026-12-20 by Codex — `c8a4f73`: Protect climb and descent orders. Reuse existing wing and fin surfaces. Add a bright white spray jet and blue foam at water impacts.)*

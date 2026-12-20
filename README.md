@@ -271,6 +271,8 @@ If the host leaves a free-for-all, the longest-connected ready wingman takes ove
 
 Choose **Voice → Join voice** and allow microphone access. Hold **Y** or hold the talk button to transmit. If Y is bound to another control, use the button. **Open mic** transmits continuously. Tap a player to mute them locally or use **Leave voice** to stop capture.
 
+If connected but silent, both pilots should open Voice and turn off **Team transmit only** for a room-wide test. While one holds the mic button and speaks, supported browsers show **Mic signal detected** on the sender. If it stays silent, check the microphone selected in browser settings. On the listener, choose **Play crew audio** if prompted and check that the speaker is unmuted in the player list. **Reconnect voice** rebuilds the audio connection without leaving the game. It starts muted and keeps your audience and player mute choices.
+
 **Room** is the default. Everyone in voice can hear you, including opponents. In **Team Deathmatch**, check **Team transmit only** in the Voice panel to send your microphone audio only to teammates. You still hear Room calls from either side. Switching audiences turns off the mic until you press to talk or enable open mic again. If teams become unavailable, Team stays checked and transmission pauses. Uncheck it to speak to the whole room again. See [voice hosting and privacy](VOICE.md).
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.

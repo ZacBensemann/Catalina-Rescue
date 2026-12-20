@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v55 · `fba99b3` · Multiplayer lobby and microphone recovery
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers the lobby refresh and radio changes. Changed `CrewLink.ts`, `crew-link.css`, `RoomVoice.ts`, `VoiceChat.ts`, `tests/hosted.py`, `tests/crew_scroll.py` and `tests/voice.py`. No change to hosting or voice audience defaults.
+- Reproduced a 92 px reset and a separate 26 px phone shift. After the fix, the desktop host and emulated phone guest had zero drift through periodic camera refreshes and remote roster changes. Unsubmitted callsign edits kept focus.
+- All 799 automated tests and the build passed with the existing bundle warning. Local Edge tests verified decoded synthetic speech in both directions, sender signal indication, recovery from blocked and paused playback, muted reconnect, per-player mute, team isolation and capture cleanup. A locked room on Fly v55 verified stable scrolling, signal detection, audio decoding and active playback both ways using two separate Edge contexts on one machine.
+
 ### Codex · Fly v54 · `c8a4f73` · Final fighter replay
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers the winning hit on a remote fighter, map-off zone warning, broader team bands and water impact color. Changed `Arena.ts`, `GameEngine.ts`, `HudUI.ts`, `ArenaCatalina.ts`, `MissionEntities.ts`, `package.json`, `final-fighter.mjs`, `rear_threat.py` and `impact_gallery.py`. No protocol change.
