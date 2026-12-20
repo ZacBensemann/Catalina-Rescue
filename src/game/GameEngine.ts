@@ -1,3 +1,4 @@
+import {GearContact} from '../graphics/GearContact.ts';
 import {BlisterTouch} from '../input/BlisterTouch';
 import {BlisterAim} from './BlisterAim';
 import { BattleScars } from '../graphics/BattleScars';
@@ -102,6 +103,7 @@ export class GameEngine {
   }
   private crewCamera=new CrewCamera();
   private tasman?: Tasman;
+  private gearContact?:GearContact;
   private landPlane?: LandPlane|Mitchell;
   private dorsalReady=0;
   private destination=0;
@@ -654,7 +656,9 @@ export class GameEngine {
     this.stationHealth=100;
     this.stationSmoke=0;
     this.world = new PacificWorld(this.scene,nz,config.pacificMap);
-    this.tasman = nz ? new Tasman(this.scene) : undefined;
+    this.tasman = nz ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
+    this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
+    if(this.gearContact)this.scene.add(this.gearContact.mesh);
     this.bombs=!nz && config.sortie==='free'?new BombRack(this.scene):undefined;
     this.bombReady=0;
     this.bombHeld=false;
@@ -959,6 +963,7 @@ export class GameEngine {
       }
     }
     if(this.breakup && !this.breakup.done){
+      if(this.gearContact)this.gearContact.mesh.visible=false;
       const weather=this.weatherSystem.getState();
       this.breakup.update(Math.min(.15,frameTime),this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
         this.sound.playExplosion(true);
@@ -1349,6 +1354,7 @@ export class GameEngine {
 
     if(this.tasman){
       const f=this.flight;
+      this.gearContact?.update(this.config.model??'cessna',f.position,f.quaternion,f.gearExtension);
       this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime);
       this.world.update(this.simTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);

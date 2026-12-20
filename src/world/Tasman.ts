@@ -1,3 +1,10 @@
+import {coastalHeights} from './CoastalHeights.ts';
+import {paintTasmanFields} from '../graphics/TasmanFields.ts';
+import {createAirfieldBuildings} from '../graphics/AirfieldBuildings.ts';
+import {createApronTexture,createRunwayTexture} from '../graphics/RunwayPaint.ts';
+import {createAirfieldVerge} from '../graphics/AirfieldVerge.ts';
+import {createTasmanHomes,siteTasmanHomes} from '../graphics/TasmanHomes.ts';
+import {tasmanPine,tasmanTreeColor} from '../graphics/TasmanTrees.ts';
 import { createRunwayLights } from '../graphics/RunwayLights.ts';
 import { tasmanWindows } from '../graphics/TasmanWindows.ts';
 import { SceneryContacts } from './SceneryContacts.ts';
@@ -15,7 +22,7 @@ export async function loadTerrain(){
   if(!r.ok)throw Error('Terrain unavailable');
   const buf=await r.arrayBuffer();
   if(buf.byteLength!==601*801*2)throw Error('Invalid elevation grid');
-  data=new Int16Array(buf);
+  data=coastalHeights(new Int16Array(buf),601);
 }
 const c=Math.cos(course),s=Math.sin(course);
 export function strip(x:number,z:number){
@@ -56,7 +63,7 @@ export class Tasman {
   private grid=new Float32Array(601*801);
   private lights=new T.Group();
   readonly chart=document.createElement('canvas');
-  constructor(scene:T.Scene){
+  constructor(scene:T.Scene,detailed=false){
     const chart=this.chart;
     chart.width=601;chart.height=801;
     const ctx=chart.getContext('2d')!;
@@ -102,55 +109,10 @@ export class Tasman {
     // Orchard blocks and shelterbelts are illustrative. The actual ridgelines
     // and coastline come from the height raster.
     const plots=document.createElement('canvas');
-    plots.width=plots.height=1024;
+    plots.width=plots.height=detailed?2048:1024;
     const pen=plots.getContext('2d')!;
-    // One 8 km sheet, centred on Motueka. Vary block widths and let some
-    // paddocks span two plots instead of repeating a kilometre-wide grid.
-    const orchard=['#46633b','#638144','#576548','#365637'];
-    const paddock=['#91994c','#b1a365','#6c914f','#bc854f','#b8bd75','#7a9e62','#c5a967','#845839'];
-    pen.fillStyle='#a89d6b';pen.fillRect(0,0,1024,1024);
-    for(let x=0;x<1024;){
-      const w=19+Math.floor(rand()*33);
-      // Neighbouring blocks follow the same drainage line for a few hundred metres.
-      const skew=.35*Math.sin(x*.016)+.12*Math.cos(x*.037);
-      pen.setTransform(1,skew,0,1,0,-x*skew);
-      for(let y=-28;y<1052;){
-        const rows=rand()<.36;
-        const h=14+Math.floor(rand()*(rows?26:58));
-        const palette=rows?orchard:paddock;
-        pen.fillStyle=palette[Math.floor(rand()*palette.length)];
-        pen.fillRect(x,y,w-.5,h-.5);
-        const across=rand()<.5;
-        pen.fillStyle=rows?'#c8d58745':'#fff0a518';
-        for(let d=2;d<(across?h:w)-2;d+=rows?2.2:6){
-          if(across)pen.fillRect(x+2,y+d,w-4,rows ? .95 : 3);
-          else pen.fillRect(x+d,y+2,rows ? .95 : 3,h-4);
-        }
-        // A broken hedgerow, with a gate and a shadow on its shaded side.
-        if(rand()<.65){
-          pen.fillStyle='#18261765';pen.fillRect(x,y,2.8,h-3);
-          for(let d=0;d<h-3;d+=1.3){
-            pen.fillStyle=d%3<1?'#36472b':'#1c381f';
-            pen.fillRect(x-.4,y+d,.8+rand(),1.7);
-          }
-        }
-        if(rand()<.28){pen.fillStyle='#283d24bc';pen.fillRect(x+2,y,w-5,1.1);}
-        y+=h;
-      }
-      x+=w;
-    }
-    pen.resetTransform();
-    // Willow-lined gravel beds cut across the orchard rows. Keep these
-    // shallow drainage features clear of the airstrip and both approaches.
-    for(const [width,tint] of [[13,'#23452ab3'],[8,'#aba67a'],[4,'#647d68'],[2,'#356564']] as const){
-      pen.lineWidth=width;pen.strokeStyle=tint;pen.beginPath();
-      pen.moveTo(0,609);pen.bezierCurveTo(134,605,93,504,211,497);
-      pen.bezierCurveTo(314,490,240,372,393,315);
-      pen.bezierCurveTo(457,289,410,246,532,198);
-      pen.bezierCurveTo(584,166,626,213,699,161);
-      pen.bezierCurveTo(731,128,786,165,855,118);
-      pen.stroke();
-    }
+    if(detailed)pen.scale(2,2);
+    paintTasmanFields(pen);
     // Keep the obstacle stream independent of the number of painted fields.
     // This is the original LCG state at the start of the airport build.
     seed=1161528252;
@@ -228,64 +190,16 @@ export class Tasman {
     const grassStrip=box(30,.03,733,-32,.027,0,0x909655);
     grassStrip.material.map=turfMap;
     const apron=box(55,.05,280,43,.023,45,0x888784);
-    const slabs=document.createElement('canvas');slabs.width=128;slabs.height=512;
-    const concrete=slabs.getContext('2d')!;
-    concrete.fillStyle='#737475';concrete.fillRect(0,0,128,512);
-    for(let x=0;x<128;x+=16)for(let y=0;y<512;y+=14){
-      concrete.fillStyle=['#d0cfbf','#e4e0d3','#c7c9bc','#d9d9cc'][Math.floor(wear()*4)];
-      concrete.fillRect(x,y,15.5,13.5);
-    }
-    // Worn yellow taxi line, pale gravel and grass encroaching from the west.
-    concrete.fillStyle='#fab932b5';concrete.fillRect(25,0,.86,512);
-    concrete.fillStyle='#beb78b';concrete.fillRect(0,0,4,512);
-    for(let y=0;y<512;y++){
-      concrete.fillStyle=y%3?'#a4ac55':'#888d46';
-      concrete.fillRect(0,y,1+wear()*3,1);
-    }
-    for(let i=0;i<2800;i++){
-      concrete.fillStyle=i%3?'#514e4625':'#fffde92c';
-      concrete.fillRect(wear()*128,wear()*512,1,1+wear()*3);
-    }
-    apron.material.map=new T.CanvasTexture(slabs);
-    const canvas=document.createElement('canvas');canvas.width=128;canvas.height=8192;
-    const paint=canvas.getContext('2d')!;
-    paint.fillStyle='#434448';paint.fillRect(0,0,128,8192);
-    for(let i=0;i<70000;i++){
-      paint.fillStyle=rand()>.5?'#ffffff11':'#00000017';
-      paint.fillRect(rand()*128,rand()*8192,2,4);
-    }
-    // Irregular aggregate along the seal and rubber at both touchdown zones.
-    for(let y=0;y<8192;y+=4){
-      paint.fillStyle=y%12?'#928563af':'#756f52b0';
-      paint.fillRect(0,y,1+wear()*4,4);
-      paint.fillRect(128,y,-1-wear()*4,4);
-    }
-    paint.fillStyle='#17181b24';
-    for(let i=0;i<320;i++){
-      const y=410+wear()*1240;
-      paint.fillRect(64+(i%2?1:-1)*(8+wear()*14),i%4<2?y:8192-y,1+wear()*2,12+wear()*95);
-    }
-    paint.fillStyle='#f3f1d9';
-    for(let i=350;i<7500;i+=300)paint.fillRect(62,i,4,145);
-    for(const end of [0,1]){
-      paint.save();
-      if(end){paint.translate(128,7890);paint.rotate(Math.PI);}
-      for(let j=0;j<6;j++)paint.fillRect(9+j*19,8,13,99);
-      paint.font='bold 72px Arial';paint.textAlign='center';
-      paint.translate(64,235);paint.rotate(Math.PI);paint.fillText(end?'02':'20',0,0);
-      paint.restore();
-    }
-    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+    apron.material.map=createApronTexture(wear);
+    const tex=createRunwayTexture(rand,wear);
     const asphalt=new T.Mesh(new T.PlaneGeometry(12,811),new T.MeshStandardMaterial({map:tex}));
     asphalt.receiveShadow=true;
     asphalt.rotation.x=-Math.PI/2;asphalt.position.set(0,.069,15);airport.add(asphalt);
     for(let i=0;i<7;i++){
       const z=i*42-118;
       this.contacts.add('Hangar collision', runwayPosition(85,-z,14.65),34,7.3,32,course);
-      box(32,7,31,85,3.5,z,i%2?0xc8c7b7:0x868e8c);
-      box(34,.55,32,85,7,z,0x606e77);
-      box(.4,5,23,68.9,2.6,z,0x323e45);
     }
+    airport.add(createAirfieldBuildings());
     // A lightweight windsock anchored on the grass west of the apron.
     box(.17,7,.17,-63,3.5,-102,0xf3efe0);
     this.contacts.add('Windsock strike', runwayPosition(-63,102,14.5),.17,7,.17);
@@ -297,7 +211,7 @@ export class Tasman {
     }
     airport.add(this.sock);
     this.lights.add(createRunwayLights());
-    const houses=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1800);
+    const houses=createTasmanHomes();
     const dummy=new T.Object3D();
     let n=0;
     for(let i=0;i<1800;i++){
@@ -305,26 +219,11 @@ export class Tasman {
       const h=this.height(x,z);
       if(h===null || h<2)continue;
       dummy.position.set(x,h+1.9,z);dummy.scale.set(10+rand()*10,4+rand()*3,13+rand()*9);dummy.updateMatrix();
-      this.contacts.add('Building collision',dummy.position,dummy.scale.x,dummy.scale.y,dummy.scale.z);
       houses.setMatrixAt(n,dummy.matrix);houses.setColorAt(n++,color.setHex([0xc6c3b5,0x727878,0xab7661,0x999b88][i%4]));
     }
     houses.count=n;scene.add(houses);
-    this.lights.add(tasmanWindows(houses,(x,z)=>this.height(x,z),runwayPosition));
     // Single indexed silhouette with layered, uneven branch skirts and dark undersides.
-    const pine=new T.BufferGeometry(), branches:number[]=[], shades:number[]=[], faces:number[]=[];
-    for(const [layer,[y,r,light]] of [[-.5,.55,.23],[1,.55,.32],[2.5,3.8,.51],[5,3.3,.8],[6.6,3.5,.76],[10,2.2,1.04],[12,0,1.35]].entries()){
-      for(let j=0;j<5;j++){
-        const angle=j*Math.PI*.4+layer*.14;
-        const k=layer*5+j,next=layer*5+(j+1)%5;
-        const spread=r*(1+.15*Math.cos(j*3+layer));
-        branches.push(spread*Math.sin(angle),y+rand()*r*.55,spread*Math.cos(angle));
-        shades.push(light,light,light*.94);
-        if(layer>0)faces.push(k-5,next-5,k,k,next-5,next);
-      }
-    }
-    pine.setAttribute('position',new T.Float32BufferAttribute(branches,3));
-    pine.setAttribute('color',new T.Float32BufferAttribute(shades,3));
-    pine.setIndex(faces);pine.computeVertexNormals();
+    const pine=tasmanPine(rand);
     const needles=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
     this.wind.bind(pine,needles,y=>1.65*(y/13)**2);
     const trees=new T.InstancedMesh(pine,needles,8000);
@@ -348,7 +247,7 @@ export class Tasman {
       if(!h || h<2)continue;
       dummy.position.set(x,h-.4,z);dummy.rotation.y=rand()*6.28;
       dummy.scale.setScalar(.65+rand()*.8);dummy.updateMatrix();
-      trees.setColorAt(n,color.setHex([0x476c39,0x365d39,0x335446,0x5b7033][i%4]));
+      trees.setColorAt(n,tasmanTreeColor(i,color));
       const size=dummy.scale.x;
       const u=(x*.128+1536)%1024,v=(z*.128+1536)%1024;
       pen.drawImage(patch,u-1.7*size,v-1.4*size,3.8*size,3.6*size);
@@ -360,24 +259,9 @@ export class Tasman {
       trees.setMatrixAt(n++,dummy.matrix);
     }
     trees.count=n;scene.add(trees);
-    // Narrow bands of rough grass between the strips and along the apron.
-    const tuft=new T.BufferGeometry(), blades:number[]=[];
-    for(let j=0;j<7;j++){
-      const a=j*2.4,x=Math.cos(a),z=Math.sin(a);
-      blades.push(.19*x-.04*z,0,.19*z+.04*x,.19*x+.04*z,0,.19*z-.04*x,
-        .36*x,.18+rand()*.24,.36*z);
-    }
-    tuft.setAttribute('position',new T.Float32BufferAttribute(blades,3));tuft.computeVertexNormals();
-    const straw=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:1});
-    this.wind.bind(tuft,straw,y=>y*.83);
-    const fringe=new T.InstancedMesh(tuft,straw,4600);
-    for(let i=0;i<fringe.count;i++){
-      dummy.position.copy(runwayPosition((i%2?1:-1)*(8+rand()*6),rand()*830-415,11.018));
-      dummy.rotation.y=rand()*6.28;dummy.scale.setScalar(.48+rand()*.82);dummy.updateMatrix();
-      fringe.setMatrixAt(i,dummy.matrix);
-      fringe.setColorAt(i,color.setHex(i%4?0x8e993e:0xb6ae61));
-    }
-    scene.add(fringe);
+    siteTasmanHomes(houses,trees,(x,z)=>this.height(x,z),strip,this.contacts);
+    this.lights.add(tasmanWindows(houses,(x,z)=>this.height(x,z),runwayPosition));
+    scene.add(createAirfieldVerge(this.wind,runwayPosition));
   }
   private sock=new T.Group();
   update(night:boolean,windX:number,windZ:number,t:number){
