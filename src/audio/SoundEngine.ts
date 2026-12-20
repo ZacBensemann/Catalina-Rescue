@@ -51,6 +51,8 @@ export class SoundEngine {
   private sinking?: { wash: AudioBufferSourceNode; hull: OscillatorNode; mix: GainNode };
   private fire?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; next: number };
   private muted = false;
+  private volume = 1;
+  public onMuteChange?: (muted: boolean) => void;
   private initialized = false;
   private dogfight = false;
   private musicEnabled = true;
@@ -85,9 +87,9 @@ export class SoundEngine {
   }
 
   updateRadio(event?:RadioEvent){
-    if(this.muted || !this.dogfight || !this.ctx || !this.masterGain)return;
+    if(this.muted || !this.volume || !this.dogfight || !this.ctx || !this.masterGain)return;
     this.radio??=new RadioChatter(this.ctx,this.masterGain);
-    this.radio.update(event);
+    this.radio.update(event,this.volume);
   }
 
   stopRadio(){this.radio?.stop();}
@@ -110,7 +112,7 @@ export class SoundEngine {
 
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.38;
+    this.masterGain.gain.value = this.masterLevel;
     this.masterGain.connect(this.ctx.destination);
 
     // Precompute a 2.5s pink-ish/white noise buffer reused across wind, water, buffet, rain & impacts
@@ -372,7 +374,25 @@ export class SoundEngine {
     this.winchOsc.start();
   }
 
+  private get masterLevel(): number {
+    return this.muted ? 0 : 0.38 * this.volume;
+  }
+
+  private applyLevel(): void {
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.masterLevel, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  public setVolume(percent: number): void {
+    if (!Number.isFinite(percent)) return;
+    this.volume = Math.max(0, Math.min(100, percent)) / 100;
+    if (!this.volume) this.stopRadio();
+    this.applyLevel();
+  }
+
   public setMuted(m: boolean): void {
+    if (this.muted === m) return;
     this.muted = m;
     if (m) {
       this.stopRadio();
@@ -381,9 +401,8 @@ export class SoundEngine {
       this.stopSinking();
       this.score?.stop();
     }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(m ? 0 : 0.38, this.ctx.currentTime, 0.04);
-    }
+    this.applyLevel();
+    this.onMuteChange?.(m);
   }
 
   public isMuted(): boolean {

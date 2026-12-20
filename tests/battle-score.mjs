@@ -48,6 +48,48 @@ function rig(){
   return {engine,ctx,master,active,waves,tick};
 }
 
+test('game volume defaults to full and saved volume applies before the first user gesture',()=>{
+  const previous=globalThis.window;
+  try {
+    globalThis.window={AudioContext:class {
+      sampleRate=8000;
+      createBuffer(){return {getChannelData:()=>new Float32Array(0)};}
+      createGain(){return {gain:{},connect(){}};}
+    }};
+    for(const [volume,muted,expected] of [[undefined,false,.38],[50,false,.19],[25,true,0],[0,false,0]]){
+      const engine=new SoundEngine();
+      for(const setup of ['setupTwinRadialEngines','setupWindAndBuffet','setupStallWarningHorn',
+        'setupTropicalRain','setupWaterPlaning','setupWinchHum'])engine[setup]=()=>{};
+      if(volume!==undefined)engine.setVolume(volume);
+      if(muted)engine.setMuted(true);
+      engine.init();
+      assert.equal(engine.masterGain.gain.value,expected);
+    }
+  } finally {
+    if(previous===undefined)delete globalThis.window;
+    else globalThis.window=previous;
+  }
+});
+
+test('mute reports only changes and restores the latest selected game volume',()=>{
+  const {engine,master}=rig(),changes=[];
+  engine.onMuteChange=muted=>changes.push(muted);
+  engine.setMuted(false);
+  engine.setVolume(50);
+  assert.equal(master.gain.target,.19);
+  engine.setMuted(true);
+  engine.setMuted(true);
+  engine.setVolume(25);
+  assert.equal(master.gain.target,0);
+  engine.toggleMute();
+  assert.equal(master.gain.target,.095);
+  engine.setVolume(0);
+  assert.equal(master.gain.target,0);
+  engine.setVolume(100);
+  assert.equal(master.gain.target,.38);
+  assert.deepEqual(changes,[true,false]);
+});
+
 test('music is lazy and only active for an enabled, audible dogfight',()=>{
   const {engine,ctx,tick,waves,active}=rig();
   engine.init();tick();

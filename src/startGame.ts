@@ -130,6 +130,12 @@ export function startGame(crew: CrewLink) {
   },settings.graphics);
   let launching=false;
   const audio=engine.audio;
+  settings.previewAudio=(enabled,volume)=>{
+    audio.setVolume(volume);
+    audio.setMuted(!enabled);
+  };
+  settings.previewAudio(settings.gameAudio,settings.gameVolume);
+  audio.onMuteChange=muted=>settings.syncGameAudio(!muted);
   // Browsers unlock sound on a real user gesture, including a touch release.
   const unlock=()=>audio.unlock();
   for(const event of ['pointerup','keydown','click'])window.addEventListener(event,unlock,true);
@@ -301,6 +307,7 @@ export function startGame(crew: CrewLink) {
     if(resumeAfterSettings)engine.setPaused(true);
   });
   window.addEventListener('settings-close',()=>{
+    settings.previewAudio?.(settings.gameAudio,settings.gameVolume);
     engine.setGraphics(settings.graphics);
     if(settings.applied){
       engine.fighterPullLimiter=settings.fighterPullLimiter;

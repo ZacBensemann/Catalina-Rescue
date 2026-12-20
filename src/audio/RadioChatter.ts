@@ -41,7 +41,7 @@ export class RadioChatter {
     this.output = output;
   }
 
-  update(event?: RadioEvent) {
+  update(event?: RadioEvent, volume = 1) {
     const synth = this.synth;
     if (!synth || this.ctx.state !== 'running' || document.hidden) return;
     const now = this.ctx.currentTime;
@@ -74,7 +74,7 @@ export class RadioChatter {
     message.lang = message.voice.lang;
     message.pitch = [.89, 1, .95, 1.04][pilot % 4];
     message.rate = call === 'six' || call === 'hit' ? 1.16 : 1.05;
-    message.volume = call === 'patrol' ? .26 : .41;
+    message.volume = (call === 'patrol' ? .26 : .41) * volume;
     this.ready[call] = now + spacing[call];
     this.patrol = now + 16 + Math.random() * 15;
     this.active = message;

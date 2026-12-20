@@ -44,6 +44,20 @@ export class FlightSettings {
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
   public fighterPullLimiter = false;
+  public gameAudio = true;
+  public gameVolume = 100;
+  public previewAudio?:(enabled:boolean, volume:number)=>void;
+
+  // The HUD button and mute binding share the saved switch. Ignore form previews.
+  public syncGameAudio(enabled:boolean){
+    if(this.panel.open || this.gameAudio===enabled)return;
+    this.gameAudio=enabled;
+    try{
+      const saved=JSON.parse(localStorage.getItem(key)??'{}');
+      localStorage.setItem(key,JSON.stringify({...saved,gameAudio:enabled}));
+    }catch{ /* Session only. */ }
+  }
+
   public lobbyMusic = true;
   public battleMusic = true;
   public radioChatter = true;
@@ -69,6 +83,8 @@ export class FlightSettings {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
       if(modes.includes(saved.controls))this.controls=saved.controls;
+      this.gameAudio = saved.gameAudio !== false;
+      if(inRange(saved.gameVolume,0,100))this.gameVolume=saved.gameVolume;
       this.lobbyMusic = saved.lobbyMusic !== false;
       this.battleMusic = saved.battleMusic !== false;
       this.radioChatter = saved.radioChatter !== false;
@@ -104,6 +120,7 @@ export class FlightSettings {
       <form>
         <header>
           <h2 id="flight-settings-title">Flight settings</h2>
+          <button type="button" id="fs-audio" aria-controls="fs-sound">Audio</button>
           <button type="button" id="fs-close" aria-label="Cancel changes">&times;</button>
         </header>
         <fieldset id="fs-pilot">
@@ -152,7 +169,11 @@ export class FlightSettings {
           <p>Connected crew take priority. When they leave, these settings resume. With AI off, use your assigned controls or the mouse to fire, F to assist and R to repair.</p>
         </fieldset>
         <fieldset id="fs-sound">
-          <legend>Sound</legend>
+          <legend>Audio</legend>
+          <label class="fs-toggle"><input type="checkbox" name="gameAudio"> Game audio <output id="fs-audio-state"></output></label>
+          <label>Master volume <output id="fs-volume"></output>
+            <input type="range" name="gameVolume" min="0" max="100" step="1">
+          </label>
           <label class="fs-toggle"><input type="checkbox" name="lobbyMusic"> Lobby music</label>
           <label class="fs-toggle"><input type="checkbox" name="battleMusic"> Dogfight music</label>
           <label class="fs-toggle"><input type="checkbox" name="radioChatter" aria-describedby="fs-radio-help"> Pilot radio chatter</label>
@@ -235,6 +256,10 @@ export class FlightSettings {
     document.body.append(button, panel);
 
     window.setInterval(()=>{if(panel.open)this.deviceHint();},500);
+    panel.querySelector<HTMLButtonElement>('#fs-audio')!.onclick=()=>{
+      panel.querySelector<HTMLInputElement>('[name=gameAudio]')!.focus({preventScroll:true});
+      panel.querySelector('#fs-sound')!.scrollIntoView({block:'start'});
+    };
     panel.onkeydown = e => e.stopPropagation();
     panel.onclose = () => window.dispatchEvent(new Event('settings-close'));
     panel.querySelector<HTMLButtonElement>('#fs-close')!.onclick = () => panel.close();
@@ -246,6 +271,8 @@ export class FlightSettings {
       this.liveView=undefined;
       this.controls='auto';
       this.fighterPullLimiter = false;
+      this.gameAudio = true;
+      this.gameVolume = 100;
       this.lobbyMusic = true;
       this.battleMusic = true;
       this.radioChatter = true;
@@ -261,6 +288,10 @@ export class FlightSettings {
     const form = panel.querySelector('form')!;
     form.oninput = event => {
       const field=event.target as HTMLInputElement;
+      if(field.name==='gameAudio' || field.name==='gameVolume'){
+        const values=new FormData(form);
+        this.previewAudio?.(values.has('gameAudio'),Number(values.get('gameVolume')));
+      }
       if(field.closest('#fs-weather')) this.weatherChanged=true;
       if(field.closest('#fs-graphics')){
         if(field.name==='preset'){
@@ -286,6 +317,8 @@ export class FlightSettings {
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
+      this.gameAudio = values.has('gameAudio');
+      this.gameVolume = Number(values.get('gameVolume'));
       this.lobbyMusic = values.has('lobbyMusic');
       this.battleMusic = values.has('battleMusic');
       this.radioChatter = values.has('radioChatter');
@@ -299,8 +332,8 @@ export class FlightSettings {
       }
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
-      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, lobbyMusic, battleMusic, radioChatter } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
+      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -323,9 +356,9 @@ export class FlightSettings {
     keep.hidden=this.liveView!=='blister_gunner' && this.liveView!=='winch_cam';
     keep.disabled=keep.hidden;
     if(!keep.hidden)keep.textContent=this.liveView==='blister_gunner'?'Keep blister view':'Keep winch view';
-    const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
+    const fields = { ...c, gameVolume:this.gameVolume, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
     const form = this.panel.querySelector('form')!;
-    for (const name of ['lobbyMusic','battleMusic','radioChatter'] as const) {
+    for (const name of ['gameAudio','lobbyMusic','battleMusic','radioChatter'] as const) {
       form.querySelector<HTMLInputElement>(`[name=${name}]`)!.checked = this[name];
     }
     form.querySelector<HTMLInputElement>('[name=fighterPullLimiter]')!.checked = this.fighterPullLimiter;
@@ -358,6 +391,9 @@ export class FlightSettings {
   private readouts(): void {
     this.deviceHint();
     const values = new FormData(this.panel.querySelector('form')!);
+    const volume=Number(values.get('gameVolume'));
+    this.panel.querySelector('#fs-volume')!.textContent=volume+'%';
+    this.panel.querySelector('#fs-audio-state')!.textContent=!values.has('gameAudio')?'Muted':volume?'On':'Silent';
     const ratio=Math.min(devicePixelRatio,Number(values.get('detail')));
     this.panel.querySelector('#fs-preview')!.textContent =
       (values.get('resolution')==='auto'?'Up to ':'')+Math.floor(viewport.width*ratio)+' × '+Math.floor(viewport.height*ratio)+' px · HUD stays sharp'+

@@ -82,3 +82,11 @@ body:has(#lobby-root:not(.hidden)) #flight-settings-open { display: block; }
   html #hud-root .hud-actions:has(:is(#btn-hud-bomb,#btn-hud-gear):not([hidden])){gap:2px}
   html #hud-root .hud-actions:has(:is(#btn-hud-bomb,#btn-hud-gear):not([hidden])) .hud-btn{padding-inline:4px;font-size:9px;white-space:nowrap}
 }
+
+#flight-settings #fs-audio { margin-left:auto; padding-inline:10px }
+#flight-settings #fs-sound { scroll-margin-top:12px; background:#0e2939; border:1px solid #345061; border-radius:8px; padding:0 14px 12px }
+#flight-settings #fs-sound legend { padding:0 6px }
+#flight-settings #fs-audio-state { margin-left:auto }
+#flight-settings #fs-sound [name=gameVolume] { min-height:32px }
+#flight-settings #fs-radio-help { margin:6px 0 0 }
+@media(max-width:380px){ #flight-settings h2 { font-size:18px } }

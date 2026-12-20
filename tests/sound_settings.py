@@ -1,4 +1,4 @@
-"""Exercise independent lobby, battle and radio controls on a phone-sized viewport."""
+"""Exercise master audio, volume and independent sound switches on a phone-sized viewport."""
 import os
 import re
 
@@ -14,20 +14,41 @@ with sync_playwright() as driver:
     page.goto(url)
     page.evaluate("""localStorage.setItem('mayday.flightSettings.v1', '{"battleMusic":false}')""")
 
-    def check_options(lobby, battle, radio):
-        page.reload()
+    volume = page.locator('#fs-sound input[type=range][name=gameVolume]')
+    master = page.locator('#fs-sound input[type=checkbox][name=gameAudio]')
+
+    def check_options(lobby, battle, radio, audio=True, level=100, reload=True):
+        if reload:
+            page.reload()
         page.tap('#flight-settings-open')
+        expect(master).to_be_checked(checked=audio)
+        expect(volume).to_have_attribute('min', '0')
+        expect(volume).to_have_attribute('max', '100')
+        expect(volume).to_have_value(str(level))
         for name, enabled in [('lobbyMusic', lobby), ('battleMusic', battle), ('radioChatter', radio)]:
             expect(page.locator(f'#fs-sound [name={name}]')).to_be_checked(checked=enabled)
 
     check_options(True, False, True)
+    volume.fill('35')
+    master.tap()
+    page.tap('#fs-close')
+    check_options(True, False, True, reload=False)
     for name in ['lobbyMusic', 'battleMusic', 'radioChatter']:
         page.tap(f'#fs-sound [name={name}]')
+    volume.fill('40')
+    master.tap()
     page.tap('#flight-settings button[type=submit]')
-    check_options(False, True, False)
+    check_options(False, True, False, audio=False, level=40)
+    master.tap()
     page.tap('#fs-sound [name=radioChatter]')
     page.tap('#flight-settings button[type=submit]')
-    check_options(False, True, True)
+    check_options(False, True, True, level=40)
+    volume.fill('0')
+    page.tap('#flight-settings button[type=submit]')
+    check_options(False, True, True, level=0)
+    master.tap()
+    page.tap('#flight-settings button[type=submit]')
+    check_options(False, True, True, audio=False, level=0)
     page.tap('#fs-reset')
     check_options(True, True, True)
     browser.close()
