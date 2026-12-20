@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v53 · `1268557` · Watching your six
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers rear threat cues, section damage and water effects. Updated `Arena`, `GameEngine`, `RearThreat`, `DamageContact`, `types`, `FlightMap`, `HudUI`, `arena-scores.css`, `ArenaCatalina`, `Catalina`, `MissionEntities`, `EnvironmentTextures`, `PacificWorld`, `package.json` and related tests. No new network messages. The flash identifies a confirmed section at its displayed position.
+- 796 tests passed, production build passed with a bundle size warning. Edge desktop and emulated phone checked high, low, level, friendly, forward and destroyed targets. Two local pilots verified wreck persistence and loadout changes. Both the target and lead marker moved on 48/48 intermediate frames with simulated jitter. Water and ground crash replays lasted just over three seconds before retry.
+- Edge D3D11 on AMD Radeon averaged 59.89 FPS at 1080p in a 60-second 15-bot squall, 16.8 ms p95 with no resize. Island Fury Catalina cockpit averaged 175.2 draw calls versus 319.13 in v44 across matched 30-frame samples at 720p. Fly health passed in Singapore. Verified public Hangar, 15 offline bots after loading, blister fire, PNG export and seat restoration.
+
 ### Codex · Fly v52 · `3c68fcf` and `db8ecfa` · Motueka and Photo mode
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers the Tasman scenery, solo photo camera and PNG save. Changed Tasman, CoastalHeights, airfield and gear graphics, LandPlane, Mitchell, GameEngine, startGame, InputManager, photo and menu UI, tests and package scripts.

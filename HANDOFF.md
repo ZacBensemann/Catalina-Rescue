@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v52](https://mayday-pacific.fly.dev/) at `db8ecfa`. Public accounts off. Local test accounts stay on port 8098.
+**Current build** · [Fly v53](https://mayday-pacific.fly.dev/) at `1268557`. Public accounts off. Local account tests on port 8098.
+
+- Try Solo vs bots with a Corsair and 15 enemies. A ring marks the pursuer and CHECK 6 means directly behind. Switch to a Catalina for the blister, then pause for Photo mode. Local comparison in `screenshots/compare.html` has eight matched scenes.
+- Next · Spectator view of a final fighter loss, first-view frame pacing on phone hardware, then team markings for the fighter fleet.
+
+## Earlier handoffs
+
+> [Fly v52](https://mayday-pacific.fly.dev/) at `db8ecfa`. Public accounts off. Local test accounts stay on port 8098.
 
 - Solo pause → Photo mode → Save PNG. Try Motueka on approach and the new hangar buildings. The airport geography uses the existing raster with six extreme single-cell coastal spikes filtered at load. Farm and village details are illustrative.
 - Next · Improve contact visibility, pursuit awareness, impact placement and boat wake.
-
-## Earlier handoffs
 
 > [Fly v51](https://mayday-pacific.fly.dev/) at `d0e68fb`. Public accounts off. Local test accounts stay on port 8098.
 

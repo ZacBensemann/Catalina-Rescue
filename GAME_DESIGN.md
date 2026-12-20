@@ -364,6 +364,8 @@
 
 ## Game Feel
 
+- [x] ~~Warn pilots about enemies lining up behind them and mark the contact on the map.~~ *(Implemented 2026-12-20 by Codex — `1268557`: Clock bearing, height and distance follow the rendered opponent. Flight warnings and objectives take priority.)*
+- [x] ~~Show Catalina team markings, section hit sparks and more convincing water contact.~~ *(Implemented 2026-12-20 by Codex — `1268557`: Remote Catalina bands, aligned smoke, gun splash, float spray, roundels, tender wash and clean final replay effects.)*
 - [x] ~~Refine Motueka Airport and the Tasman approaches.~~ *(Implemented 2026-12-20 by Codex — `3c68fcf`: Detailed hangars, grass, road and orchard maps, 1,743 distinct homes and wheel contact. A conservative terrain filter corrects six isolated spikes before chart, collision and rendering.)*
 - [x] ~~Export a clean aircraft photo from paused solo flight.~~ *(Implemented 2026-12-20 by Codex — `db8ecfa`: Separate camera and drag, pinch, roll, zoom or right-stick controls. Save PNG temporarily increases resolution up to a 1080p pixel budget and restores the flight buffer immediately.)*
 - [x] ~~Aim the Catalina waist guns from their real swivel on desktop and touch.~~ *(Implemented 2026-12-20 by Codex — `d0e68fb`: Project lead and shots from the same axis, exclude the hull and reduce close-range flash. Drag to aim, hold Fire and double-tap to recenter. Remote gunner sights are clearer.)*

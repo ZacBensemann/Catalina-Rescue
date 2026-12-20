@@ -14,6 +14,8 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
 
+In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. Urgent flight warnings and zone guidance take priority over the text.
+
 In the Catalina, switch to **BLISTER** to aim the right waist guns when no remote gunner is assigned. Drag on the view to aim, hold **Fire** separately and double-tap the view to recenter. **ARC LIMIT** means the airframe blocks the shot.
 
 **Photo mode** is available from the pause menu on a live solo flight, including local bot matches. Drag or use the right stick to orbit. Pinch, scroll or use the zoom buttons to frame the aircraft. Q and E roll the camera. R resets it. **Save PNG** exports the view without controls or HUD and restores your flight resolution. Closing the camera leaves the game paused. Online matches keep running and do not offer Photo mode.
