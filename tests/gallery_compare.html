@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Flight comparison · Mayday Pacific</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f8f4e7;--muted:#afc5cc;--gold:#ffcf79;--stroke:#34505c;--navy:#102731;--split:50%}
+body{margin:0;background:radial-gradient(100% 65% at 27% 0%,#143342,transparent),#07151e;color:var(--ink);font:15px/1.45 system-ui,sans-serif;min-height:100vh}
+main{width:min(96%,1280px,max(840px,calc((100svh - 250px)*1.77778)));margin:auto;padding:22px 0}
+header,.row,.picker,.modes,footer{display:flex;gap:10px;align-items:center}
+header,.row,footer{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(20px,3vw,30px);line-height:1.15;margin:4px 0 0;letter-spacing:-.04em}
+.brand,small,.counter{font:700 11px/1.3 Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
+.brand{color:var(--gold);display:flex;align-items:center;gap:9px}
+.brand:before,.brand:after{content:"";width:24px;height:7px;border-block:2px solid currentColor;transform:skew(-33deg)}
+.picker{gap:5px;max-width:100%}
+button,select,.file{line-height:1.3;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;color:inherit;border:1px solid var(--stroke);background:var(--navy);border-radius:7px;min-height:42px;padding:0 12px}
+select{max-width:100%;min-width:0}
+.picker button{font-size:21px;min-width:42px}
+button:is(:hover,:focus-visible),select:is(:hover,:focus-visible),.file:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{background:var(--gold);color:#162533;border-color:var(--gold)}
+figure{margin:16px 0 12px;border-radius:10px;background:#06121b;box-shadow:0 8px 30px #0004,0 0 0 1px var(--stroke);position:relative;aspect-ratio:16/9;overflow:hidden}
+figure:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
+img,.split{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.divider{position:absolute;top:0;bottom:0;left:var(--split);transform:translateX(-50%);width:2px;background:var(--gold);box-shadow:0 0 4px #000}
+.divider:before{content:"‹  ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:36px;width:36px;font:700 21px/34px system-ui;text-align:center;color:var(--gold);background:#0b2432;border:2px solid var(--gold);border-radius:50%;box-shadow:0 2px 6px #0005;white-space:pre}
+.split{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y pinch-zoom;appearance:none}
+.split::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.split::-moz-range-thumb{width:1px;border:0}
+figure[data-full] .divider{display:none}
+#notice{position:absolute;inset:0;background:var(--navy);display:grid;place-items:center;padding:10px;text-align:center}
+#notice:empty,[hidden]{display:none!important}
+.counter{color:var(--muted);font-variant-numeric:tabular-nums}
+.modes{gap:4px}
+.modes button{font-size:13px}
+.hint,footer{color:var(--muted);font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:15px}
+article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--stroke);padding:10px 0;gap:4px 16px;font-variant-numeric:tabular-nums}
+small{color:var(--muted)}
+strong{font-size:clamp(15px,1.5vw,20px)}
+.delta{font:600 14px Consolas,monospace;color:#90e4ca}
+.delta.up{color:var(--gold)}
+footer{border-top:1px solid var(--stroke);padding-top:10px}
+a{color:var(--gold);text-underline-offset:3px}
+@media(max-width:780px){main{width:94%;padding-top:15px}.picker{width:100%}select{flex:1}.metrics{grid-template-columns:1fr;gap:0}.row{gap:7px}.hint{order:3;width:100%}article{gap:3px;font-size:12px}small{letter-spacing:.03em}button,select{padding:0 7px}.divider:before{width:29px;height:29px;font-size:18px;line-height:26px}.counter{letter-spacing:0}}
+@media(max-width:420px){.counter{display:none}.modes{width:100%}.modes button{flex:1;white-space:nowrap;padding:0 3px}.picker button{min-width:36px}select{font-size:12px}article small{width:100%}}
+@media(orientation:landscape) and (max-height:560px){main{padding-top:6px}.brand{display:none}figure{margin:6px auto;width:min(100%,calc((100svh - 108px)*1.77778))}.picker{width:auto}h1{font-size:18px}.hint{display:none}}
+</style>
+<main>
+<header>
+ <div><div class="brand">Mayday Pacific</div><h1>Flight comparison</h1></div>
+ <div class="picker">
+  <button id="prev" aria-label="Previous scene">‹</button>
+  <select id="scene" aria-label="Aircraft, map and camera"></select>
+  <button id="next" aria-label="Next scene">›</button>
+ </div>
+</header>
+<figure id="stage">
+ <img id="after" alt="" draggable="false">
+ <img id="before" alt="" draggable="false">
+ <div class="divider" aria-hidden="true"></div>
+ <input class="split" type="range" id="split" value="50" min="0" max="100" step="1" aria-label="Comparison divider" aria-describedby="hint">
+ <div id="notice" role="status">Loading views…</div>
+</figure>
+<div class="row">
+ <div class="modes" aria-label="View">
+  <button data-split="100">Before · __BASE__</button>
+  <button data-split="50">Split</button>
+  <button data-split="0" id="newView"></button>
+ </div>
+ <span class="hint" id="hint">Drag across the image or use ← → to move the divider.</span>
+ <span class="counter" id="counter"></span>
+</div>
+<section class="metrics" id="metrics" aria-label="Rendering work per frame">
+ <article><small>Draw calls</small><strong id="calls"></strong><span class="delta" id="dc"></span></article>
+ <article><small>Triangles</small><strong id="tris"></strong><span class="delta" id="dt"></span></article>
+</section>
+<footer>
+ <span id="note" role="status"></span>
+ <span><a id="oldLink" target="_blank" rel="noopener">Original PNG</a> &nbsp; <a id="newLink" target="_blank" rel="noopener">Updated PNG</a></span>
+</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const query=new URLSearchParams(location.search);
+const {version,release,scenes,samples}=__GALLERY_DATA__;
+const picker=$('scene'),split=$('split'),stage=$('stage');
+for(const [id,name] of scenes)picker.add(new Option(name,id));
+if(scenes.some(([id])=>id===query.get('scene')))picker.value=query.get('scene');
+$('newView').textContent='After · '+release;
+function divide(){
+ const n=Number(split.value);
+ stage.style.setProperty('--split',n+'%');
+ stage.toggleAttribute('data-full',n===0||n===100);
+ split.setAttribute('aria-valuetext',n+'% __BASE__ on left, '+(100-n)+'% '+release+' on right');
+ for(const button of document.querySelectorAll('[data-split]')){
+   const selected=n===0||n===100?n:50;
+   button.setAttribute('aria-pressed',Number(button.dataset.split)===selected);
+ }
+}
+split.oninput=divide;
+for(const button of document.querySelectorAll('[data-split]')){
+ button.onclick=()=>{split.value=button.dataset.split;divide()};
+}
+function measurement(valueId,deltaId,a,b,decimals){
+ const format=new Intl.NumberFormat('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+ $(valueId).textContent=format.format(a)+' → '+format.format(b);
+ const change=(b/a-1)*100;
+ $(deltaId).textContent=(change>0?'+':'')+change.toFixed(1)+'%';
+ $(deltaId).classList.toggle('up',change>0);
+}
+function stats(){
+ const a=samples[0][picker.value],b=samples[1][picker.value];
+ $('note').textContent='WebGL · 1280 × 720 · 30-frame averages · __BASE__ → '+release;
+ measurement('calls','dc',a[0],b[0],2);
+ measurement('tris','dt',a[1],b[1],0);
+}
+let serial=0;
+async function show(){
+ const ticket=++serial;
+ const [id,name]=scenes[picker.selectedIndex];
+ $('counter').textContent=String(picker.selectedIndex+1).padStart(2,'0')+' / '+String(scenes.length).padStart(2,'0');
+ $('notice').textContent='Loading views…';
+ $('before').alt='__BASE__ · '+name;
+ $('after').alt=release+' · '+name;
+ $('before').src=$('oldLink').href='__BASE__-'+id+'.png';
+ $('after').src=$('newLink').href=version+'-'+id+'.png';
+ stats();
+ try{
+   await Promise.all([$('before').decode(),$('after').decode()]);
+   if(ticket!==serial)return;
+   if(['before','after'].some(k=>$(k).naturalWidth!==1280||$(k).naturalHeight!==720))throw Error();
+   $('notice').textContent='';
+ }catch{
+   if(ticket===serial)$('notice').textContent='Expected a 1280 × 720 pair for '+name+' · __BASE__ and '+version+'. Try another scene.';
+ }
+}
+$('prev').onclick=()=>{picker.selectedIndex=(picker.selectedIndex+scenes.length-1)%scenes.length;show()};
+$('next').onclick=()=>{picker.selectedIndex=(picker.selectedIndex+1)%scenes.length;show()};
+picker.onchange=show;
+divide();
+show();
+</script>
+</html>
