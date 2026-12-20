@@ -686,6 +686,7 @@ export class GameEngine {
     this.cameraRig.eye=undefined;
     this.cameraRig.compact=false;
     this.flight = new FlightDynamics(new THREE.Vector3(0, 36, 130), 0);
+    this.flight.dogfight=config.sortie==='dogfight' || !!config.arena || !!config.duel;
     if (config.rescueRun) this.flight.configureApproach(this.weatherSystem.getWindAt(this.flight.position, 0, this.world.islands));
     this.aircraft = new CatalinaAircraft(this.scene, this.config.loadout, this.stats, livery);
     this.cameraRig.setMode(this.view);

@@ -4,9 +4,9 @@ const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
 const skills={
   // Beginners lead by three quarters. Allow a shot before the long, shallow
   // turning pass closes, while retaining their slow reaction and short bursts.
-  cadet:  {reserve:62,turn:.29,lead:.75,error:.038,range:470,delay:800,interval:210,burst:4,pause:1100,commit:1200},
-  veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650,commit:700},
-  ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440,commit:250}
+  cadet:  {reserve:62,turn:.29,lead:.75,error:.038,range:470,delay:800,interval:210,burst:4,pause:1100,commit:1450,pass:7000},
+  veteran:{reserve:64,turn:.39,lead:.91,error:.023,range:570,delay:460,interval:130,burst:6,pause:650,commit:1000,pass:9000},
+  ace:    {reserve:67,turn:.48,lead:1,  error:.012,range:720,delay:250,interval:90, burst:9,pause:440,commit:400,pass:11500}
 };
 const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
 const {sin,cos,atan2,hypot}=Math;
@@ -51,7 +51,7 @@ function committedPass(s,p,target,distance,now,delay){
   }
   if(now<s.commitUntil)return true;
   const q=target.pose;
-  if(distance>240 || !onTail(p,q) || (s.commitUntil!==undefined && now<s.commitUntil+1800)){
+  if(distance>(target.bot?240:320) || !onTail(p,q) || (s.commitUntil!==undefined && now<s.commitUntil+1800)){
     s.trackAt=undefined;
     return false;
   }
@@ -84,13 +84,18 @@ function gatherAllies(bot,rows,now){
     if(ally.team!==bot.team || ally.id===bot.id || !ally.hp ||
        !ally.pose || now-ally.at>750)continue;
     if(ally.bot && ally.flight && !(ally.flight.breakUntil>now))focuses.push(ally.flight.focus);
-    if(!(ally.shield>now) && ally.hp<=70)wounded.push(ally);
+    if(bot.team && !(ally.shield>now) && ally.hp<=70)wounded.push(ally);
   }
 }
 
+function pressure(id){
+  let committed=0;
+  for(let i=0;i<focuses.length;i++)if(focuses[i]===id)committed++;
+  return Math.min(3,Math.max(0,committed-1));
+}
+
 function teamCost(row,baseCost,ace,d2){
-  let committed=0,cover=1;
-  for(let i=0;i<focuses.length;i++)if(focuses[i]===row.id)committed++;
+  let cover=1;
   if(d2<=(ace?950:750)**2){
     for(let i=0;i<wounded.length;i++){
       const ally=wounded[i];
@@ -101,8 +106,8 @@ function teamCost(row,baseCost,ace,d2){
     }
   }
   // Allow pairs to attack together, but steer a third pilot toward open targets.
-  const crowd=Math.min(3,Math.max(0,committed-1));
-  return baseCost*cover*(1+crowd*(ace ? .65 : .45));
+  const crowd=pressure(row.id);
+  return baseCost*cover*(1+crowd*(ace ? 3.5 : 3));
 }
 
 export function targetCost(bot,row,rows,baseCost,now){
@@ -129,7 +134,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   let target,best=Infinity,threat,closest=Infinity;
   let intercept,soonest=Infinity;
   const ace=bot.skill==='ace',teamwork=bot.team && (ace || bot.skill==='veteran');
-  if(teamwork)gatherAllies(bot,rows,now);
+  gatherAllies(bot,rows,now);
   for(const row of rows.values()){
     const q=row.pose;
     if(row.id===bot.id || !row.hp || !q || now-row.at>750)continue;
@@ -158,15 +163,17 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     // Prefer a slightly more distant target in front, and finish a pass
     // rather than oscillating between nearby pilots.
     const forward=(x*p[7]+y*p[8]+z*p[9])/(s.speed*Math.sqrt(d2+1));
-    const base=d2*(2-forward)*(row.id===s.focus ? .52:1)+(row.shield>now?1e12:0);
+    const base=d2*(2-forward)*(row.id===s.focus ? .65:1)+(row.shield>now?1e12:0);
     // Even the strongest rescue bonus cannot beat this score. Keep ties
     // in roster order, and always evaluate collision threats above.
     const coordinated=teamwork && !(row.shield>now);
     if(base>=0 && base*(coordinated && wounded.length ? (ace ? .34 : .52) : 1)>=best)continue;
-    const cost=coordinated ? teamCost(row,base,ace,d2) : base;
+    // In free-for-all, other attackers are also fair targets. Prefer
+    // an open pass, regardless of whether a person or AI is at the controls.
+    const cost=coordinated ? teamCost(row,base,ace,d2) : base*(1+2*pressure(row.id));
     if(cost<best){best=cost;target=row;}
   }
-  if(teamwork)wounded.length=0; // Don't retain player rows between calls.
+  wounded.length=0; // Don't retain player rows between calls.
   if(target?.id!==s.focus){
     s.focus=target?.id;
     s.trackAt=s.commitUntil=undefined;
@@ -204,7 +211,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   else if(s.speed<=57-14*loss || (target && climb>.23 && s.speed<=k.reserve-20*loss))s.recovering=true;
   // Equal-speed opponents can get stuck circling together. Extend on a
   // tangent, staggering the break so both pilots do not mirror each other.
-  if(target && now-s.pursuit>11000+(bot.slot%5)*1100){
+  const passTime=target && !target.bot && onTail(p,target.pose) ? k.pass+(bot.slot%5)*750 : 11000+(bot.slot%5)*1100;
+  if(target && now-s.pursuit>passTime){
     s.breakUntil=now+3400;
     s.pursuit=s.breakUntil;
   }
@@ -224,7 +232,9 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
     s.evadePitch=bot.slot<intercept.slot ? .28 : -.28;
   }
   const evading=collisions && now<s.evadeUntil;
-  const committed=target && committedPass(s,p,target,distance,now,k.commit);
+  // Keep AI duels decisive. Give a player who breaks hard a wider reversal window.
+  const delay=target?.bot ? (ace?250:bot.skill==='cadet'?1200:700) : k.commit;
+  const committed=target && committedPass(s,p,target,distance,now,delay);
   if(evading){
     turn=-1;
     climb=s.evadePitch;
@@ -256,7 +266,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // Allow a climbing chase outside control modes. Ease down with the target
   // rather than pitching into a dive whenever we catch up to its altitude.
   const ceiling=!zone && target && !extending && !s.returning
-    ? clamp(target.pose[1],1390,2500) : 1390;
+    ? clamp(target.pose[1],1390,5000) : 1390;
   if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
   const turnLimit=k.turn*authority*(1-.65*loss);
@@ -281,6 +291,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   const a=sin(s.pitch/2),b=cos(s.pitch/2),c=sin(s.yaw/2),d=cos(s.yaw/2),e=sin(s.roll/2),f=cos(s.roll/2);
   p[3]=a*d*f+b*c*e;p[4]=b*c*f-a*d*e;p[5]=b*d*e-a*c*f;p[6]=b*d*f+a*c*e;
 
+  // A pilot can steer again before the guns have settled on a new lead.
+  if(target && !target.bot && (now<s.commitUntil+k.delay || (s.breakUntil>0 && now<s.breakUntil+k.delay)))return;
   if(!target || committed || evading || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
   const aim=hypot(x,y,z);
   if(!aim || (dx*x+dy*y+dz*z)<.996*aim)return;

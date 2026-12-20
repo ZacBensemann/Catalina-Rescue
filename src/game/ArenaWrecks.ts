@@ -14,7 +14,7 @@ export class ArenaWrecks {
   constructor(scene:Scene){this.scene=scene;}
 
   add(slot:number,pose:number[],surfaces:number[]|undefined){
-    if(pose.length!==10 || !pose.every(Number.isFinite) || Math.abs(pose[1])>11000 ||
+    if(pose.length!==10 || !pose.every(Number.isFinite) || Math.abs(pose[1])>21000 ||
       Math.abs(pose[0])>100000 || Math.abs(pose[2])>100000)return;
     const damage=new SurfaceDamage();
     damage.sync(surfaces);

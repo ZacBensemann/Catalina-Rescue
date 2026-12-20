@@ -56,6 +56,12 @@ test('A sharp break to either side gives a larger opening against less experienc
   }
 });
 
+test('A defensive break at 280 m disrupts both cadet and veteran pursuit',()=>{
+  const cadet=reaction(chase('cadet',{distance:280}));
+  const veteran=reaction(chase('veteran',{distance:280}));
+  assert.ok(cadet>veteran,'the veteran should recover sooner');
+});
+
 test('A braking target interrupts the burst but cannot keep the pursuer from re-engaging',()=>{
   for(const skill of skills){
     const path=chase(skill,{turn:0,brake:14});
@@ -104,6 +110,8 @@ test('Open combat can chase above patrol altitude while control pilots stay low'
   }
   assert.ok(altitude(1550)>1550);
   assert.ok(altitude(2450)>2450);
-  assert.ok(altitude(2550)<2550);
+  assert.ok(altitude(2550)>2550);
+  assert.ok(altitude(4950)>4950);
+  assert.ok(altitude(5050)<5050);
   assert.ok(altitude(1550,zone)<1550);
 });

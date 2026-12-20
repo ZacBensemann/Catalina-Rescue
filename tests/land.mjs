@@ -206,6 +206,21 @@ test('Corsair sweeps its low gull knees and wider tips against Pacific terrain a
   assert.equal(trees.check(p,q,'corsair'),'Tree');
 });
 
+test('dogfight climbs through the 10 km free-flight limit and caps at 20 km',()=>{
+  for(const model of ['mustang','catalina']){
+    const climb=(ceiling,dogfight)=>{
+      const {f,run}=prepare(model,'air',ceiling-.1);
+      if(dogfight)f.dogfight=true;
+      f.velocity.y=20;
+      assert.equal(run(1/60),0);
+      return f.position.y;
+    };
+    assert.equal(climb(10000,false),10000);
+    assert.ok(climb(10000,true)>10000);
+    assert.equal(climb(20000,true),20000);
+  }
+});
+
 test('Pilot, crew and AI share one armament rule across missions',()=>{
   const rescue={rescueRun:true,enemyFighters:0,enemyGunboats:0};
   assert.equal(gunsEnabled(rescue),false);

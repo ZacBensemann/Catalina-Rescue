@@ -124,7 +124,7 @@ export class Breakup {
     for(const row of rows.slice(0,2)){
       if(!Array.isArray(row)||row.length!==12||!row.every(Number.isFinite)||![-1,1,2].includes(row[1]))continue;
       // Bound work even if a corrupt pose arrives over the relay.
-      if(Math.abs(row[3])>11000 || Math.abs(row[2])>100000 || Math.abs(row[4])>100000)continue;
+      if(Math.abs(row[3])>21000 || Math.abs(row[2])>100000 || Math.abs(row[4])>100000)continue;
       const f=new FallingAircraft(row,scene);
       this.aircraft.push(f);
       this.rate=Math.max(this.rate,f.fallRate);

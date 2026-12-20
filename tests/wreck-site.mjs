@@ -50,7 +50,7 @@ for(const [label,flight,terrain] of [
 
 test('Malformed wreck records are rejected before sampling terrain',()=>{
   for(const input of [[],record.slice(1),record.with(1,-1),record.with(2,0),
-    record.with(3,3),record.with(5,12000),record.with(12,NaN),record.with(7,Infinity)]){
+    record.with(3,3),record.with(5,22000),record.with(12,NaN),record.with(7,Infinity)]){
     assert.equal(locateWreck(input,()=>assert.fail('invalid record sampled terrain')),undefined);
   }
 });

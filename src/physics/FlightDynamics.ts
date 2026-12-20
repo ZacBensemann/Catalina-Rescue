@@ -92,6 +92,7 @@ export class FlightDynamics {
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
   public pitchLimiter = false;
+  public dogfight = false;
   public limitingPitch = false;
   public preStall = 0;
   public stallRatio = 0;
@@ -856,7 +857,7 @@ export class FlightDynamics {
     }
 
     // 15. High-altitude flight and gradual turnback beyond the 12 km Pacific radius.
-    const ceiling = 10000;
+    const ceiling = this.dogfight ? 20000 : 10000;
     if (this.position.y > ceiling) {
       this.position.y = ceiling;
       if (this.velocity.y > 0) this.velocity.y *= 0.85;

@@ -9,7 +9,7 @@ export function locateWreck(record:number[],terrain:(x:number,z:number)=>number)
   const [,age,section,falling,startX,startY,startZ,qx,qy,qz,qw]=record;
   let x=startX,y=startY,z=startZ;
   if(age<0 || (section!==-1 && section!==1 && section!==2) ||
-    (falling!==0 && falling!==1) || Math.abs(y)>11000 || Math.abs(x)>100000 || Math.abs(z)>100000)return;
+    (falling!==0 && falling!==1) || Math.abs(y)>21000 || Math.abs(x)>100000 || Math.abs(z)>100000)return;
   let vx=record[11],vy=record[12],vz=record[13];
   const scale=220/Math.max(220,Math.hypot(vx,vy,vz));
   vx*=scale;vy*=scale;vz*=scale;
