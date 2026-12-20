@@ -36,6 +36,7 @@ import {
   fighters, isFighter,
 } from '../types';
 import { SoundEngine } from '../audio/SoundEngine';
+import { RadioEvents } from './RadioEvents';
 import { InputManager } from '../input/InputManager';
 import { PacificWorld } from '../world/PacificWorld';
 import { CatalinaAircraft } from '../entities/Catalina';
@@ -122,6 +123,19 @@ export class GameEngine {
   private cameraRig = new CameraRig();
   private environmentTarget: THREE.WebGLRenderTarget;
   private sound: SoundEngine;
+  get audio(){return this.sound;}
+  private radioChatter=true;
+  private radioEvents?:RadioEvents;
+  private readonly radioForward=new THREE.Vector3();
+  setRadioChatter(enabled:boolean){
+    this.radioChatter=enabled;
+    if(!enabled)this.stopRadio();
+  }
+  private stopRadio(){
+    if(!this.radioEvents)return;
+    this.radioEvents=undefined;
+    this.sound.stopRadio();
+  }
   private input: InputManager;
   private crewAI = new CrewAI();
 
@@ -507,6 +521,7 @@ export class GameEngine {
     this.postFX = new PostFX(this.renderer, this.scene, this.camera);
     this.setGraphics(graphics);
     this.sound = new SoundEngine();
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stopRadio();});
 
     this.input = new InputManager({
       onLandAction: action=>{
@@ -614,6 +629,7 @@ export class GameEngine {
     this.careerOwner=activeProfile().id;
     this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
+    this.stopRadio();
     this.sound.init(config.sortie==='dogfight' || !!config.arena || !!config.duel);
     this.clearCrash();
     this.arena?.dispose();
@@ -873,6 +889,7 @@ export class GameEngine {
     if(!p && this.paused)this.input.suppressMenuButtons();
     if(p)this.kitPanel.update(false,'catalina','fifty_cal',0);
     this.paused = p;
+    if(p)this.stopRadio();
     if(p)this.endInspection();
     this.announceFlight();
     if(p){this.touch?.reset();this.waistTouch.setActive(false);}
@@ -977,6 +994,7 @@ export class GameEngine {
 
   public toggleMute(): void {
     this.sound.toggleMute();
+    if(this.sound.isMuted())this.stopRadio();
   }
 
   private loop = (ts: number): void => {
@@ -1007,7 +1025,7 @@ export class GameEngine {
       }
     }
     if(!this.canResume() || this.waitingForLead() || this.crashReplay || this.breakup)this.endInspection();
-    if (this.paused || this.waitingForLead()) return;
+    if (this.paused || this.waitingForLead()){this.stopRadio();return;}
     if(series && multiplayer.isHost && !duel?.interruption && this.missionState!=='playing'){
       const ready=multiplayer.players.every(p=>p.ready && p.seat!=='none') &&
         multiplayer.players.filter(p=>p.seat==='wingman').length===1;
@@ -2000,7 +2018,18 @@ export class GameEngine {
     this.formation?.publish(this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities,{
       state:this.missionState,missionTime:this.simTime,score:this.score,rescued:0,defused:0,enemiesDestroyed:this.enemiesDestroyed
     },this.weatherSystem);
-    if(falling)return;
+    if(falling){this.stopRadio();return;}
+    const rearThreat=this.arena ? this.rearThreat.update(this.arena,this.flight.position,this.flight.getHeadingRad()) : undefined;
+    const voice=multiplayer.inRoom ? document.getElementById('voice-chat')?.classList : undefined;
+    if(this.radioChatter && this.flight.dogfight && !document.hidden && !this.sound.isMuted() &&
+       !this.paused && this.missionState==='playing' && !this.arena?.state.winner &&
+       (this.arena ? this.arena.own?.hp && !this.arena.own.bailed : this.aircraft.hull>0) &&
+       !voice?.contains('live') && !voice?.contains('receiving')){
+      this.radioEvents??=new RadioEvents();
+      const kills=formation?.scores?.rows.find(r=>r.id===this.logScoreId)?.kills??this.entities.personalKills;
+      this.sound.updateRadio(this.radioEvents.update(this.arena,this.aircraft.hull,kills,!!rearThreat,
+        enemies,this.flight.position,this.flight.getForwardVector(this.radioForward)));
+    }else this.stopRadio();
     this.saveFlight(rescued);
     this.fate.textContent='';
     if(camMode==='fpv'){
@@ -2030,7 +2059,7 @@ export class GameEngine {
         }:undefined,
         breakwater:patrol,
         arena:this.arena?.hud,
-        rearThreat:this.arena ? this.rearThreat.update(this.arena,this.flight.position,this.flight.getHeadingRad()) : undefined,
+        rearThreat,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
         bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),

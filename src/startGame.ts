@@ -69,6 +69,7 @@ export function startGame(crew: CrewLink) {
   const settings = FlightSettings.shared(c=>engine.setConditions(c));
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
     if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free'),cfg.duel))return;
+    if(launching)return;
     if(cfg.region==='tasman'){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
       button.disabled=true;button.textContent='Loading Tasman...';
@@ -79,6 +80,26 @@ export function startGame(crew: CrewLink) {
     if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaStop');
     cfg.conditions=settings.conditions;
     if(cfg.conditions)cfg.weather=cfg.conditions.weather;
+    // Only offline flights can wait for ignition. Network snapshots must be
+    // applied immediately so nobody loses control while the room is running.
+    if(!net.inRoom && !net.joiningRoom && !engine.audio.isMuted()){
+      launching=true;
+      lobbyRoot.inert=true;
+      const curtain=document.createElement('div');
+      curtain.style.cssText='position:fixed;inset:0;background:#030608;z-index:2147483647';
+      document.body.append(curtain);
+      try{
+        engine.audio.leaveLobby(true);
+        curtain.animate([{opacity:0},{opacity:1}],{duration:1100,easing:'ease-in'});
+        await new Promise(resolve=>setTimeout(resolve,1380));
+      }finally{
+        curtain.remove();
+        lobbyRoot.inert=false;
+        launching=false;
+      }
+      if(net.inRoom || net.joiningRoom || !lobby.isVisible())return;
+      engine.audio.holdIdle();
+    }else engine.audio.leaveLobby(true);
     lastConfig = cfg;
     lobby.hide();
     hud.show();
@@ -94,6 +115,7 @@ export function startGame(crew: CrewLink) {
     },
     onGamepadPoll: (pads) => lobby.updateGamepads(pads),
     onPauseRequest: () => {
+      if(launching)return;
       if (!engine.canReturnToMatch() || document.querySelector('dialog[open],#btn-photo[aria-busy=true],#btn-hangar[aria-busy=true]')) return;
       if (lobby.isVisible()) {
         lobby.hide();
@@ -106,6 +128,27 @@ export function startGame(crew: CrewLink) {
       }
     },
   },settings.graphics);
+  let launching=false;
+  const audio=engine.audio;
+  // Browsers unlock sound on a real user gesture, including a touch release.
+  const unlock=()=>audio.unlock();
+  for(const event of ['pointerup','keydown','click'])window.addEventListener(event,unlock,true);
+  let menuTimer:number|undefined;
+  function syncMenuAudio(){
+    if(!launching && lobby.isVisible() && settings.lobbyMusic && !document.hidden){
+      if(menuTimer===undefined)menuTimer=window.setInterval(()=>{
+        if(!launching)audio.lobbyTick();
+      },100);
+    }else{
+      clearInterval(menuTimer);
+      menuTimer=undefined;
+      if(!launching)audio.leaveLobby();
+    }
+    if(document.hidden)audio.stopRadio();
+  }
+  new MutationObserver(syncMenuAudio).observe(lobbyRoot,{attributes:true,attributeFilter:['class']});
+  document.addEventListener('visibilitychange',syncMenuAudio);
+  syncMenuAudio();
   lobby.canPhotograph=()=>engine.canPhotograph();
   lobbyRoot.addEventListener('keydown',event=>{
     if(event.repeat && event.key==='Enter' && event.target instanceof Element &&
@@ -126,6 +169,7 @@ export function startGame(crew: CrewLink) {
   });
   engine.fighterPullLimiter=settings.fighterPullLimiter;
   engine.setBattleMusic(settings.battleMusic);
+  engine.setRadioChatter(settings.radioChatter);
   engine.setControls(settings.controls,settings.view);
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
@@ -177,6 +221,7 @@ export function startGame(crew: CrewLink) {
     cfg.model='catalina';
     lastConfig=cfg;
     joined=undefined;
+    engine.audio.leaveLobby(true);
     crew.enterFlight();
     lobby.hide();
     hud.show();
@@ -212,6 +257,7 @@ export function startGame(crew: CrewLink) {
     cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     cfg.conditions=settings.conditions;
     lastConfig=cfg;
+    engine.audio.leaveLobby(true);
     crew.enterFlight();
     lobby.hide();
     hud.show();
@@ -259,6 +305,8 @@ export function startGame(crew: CrewLink) {
     if(settings.applied){
       engine.fighterPullLimiter=settings.fighterPullLimiter;
       engine.setBattleMusic(settings.battleMusic);
+      engine.setRadioChatter(settings.radioChatter);
+      syncMenuAudio();
       engine.setControls(settings.controls,settings.appliedView);
     }
     if(resumeAfterSettings)engine.setPaused(false);

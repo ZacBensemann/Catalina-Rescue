@@ -1,3 +1,6 @@
+import {LobbyScore} from './LobbyScore.ts';
+import {startEngine} from './EngineStart.ts';
+import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
 import {BattleScore} from './BattleScore.ts';
 
 export class SoundEngine {
@@ -53,7 +56,44 @@ export class SoundEngine {
   private musicEnabled = true;
   private score?:BattleScore;
 
+  private lobbyScore?:LobbyScore;
+  private radio?:RadioChatter;
+  private cancelStarter?:()=>void;
+
+  unlock(){
+    if(!this.initialized)this.init();
+    else if(this.ctx?.state==='suspended')void this.ctx.resume();
+  }
+
+  lobbyTick(){
+    if(!this.ctx || !this.masterGain || this.muted || this.ctx.state!=='running')return;
+    this.lobbyScore??=new LobbyScore(this.ctx,this.masterGain);
+    this.lobbyScore.update();
+  }
+
+  leaveLobby(launch=false){
+    this.lobbyScore?.stop(launch ? 1.45 : .25);
+    if(launch && this.ctx && this.masterGain && !this.muted){
+      this.cancelStarter?.();
+      this.cancelStarter=startEngine(this.ctx,this.masterGain);
+    }
+  }
+
+  // Bridge slow first-flight shader compilation with the live radial bed.
+  holdIdle(){
+    if(this.ctx && !this.muted)this.propGain?.gain.setTargetAtTime(.12,this.ctx.currentTime,.09);
+  }
+
+  updateRadio(event?:RadioEvent){
+    if(this.muted || !this.dogfight || !this.ctx || !this.masterGain)return;
+    this.radio??=new RadioChatter(this.ctx,this.masterGain);
+    this.radio.update(event);
+  }
+
+  stopRadio(){this.radio?.stop();}
+
   public init(dogfight=false): void {
+    this.stopRadio();
     this.score?.stop(true);
     this.dogfight=dogfight;
     this.stopSinking();
@@ -335,6 +375,9 @@ export class SoundEngine {
   public setMuted(m: boolean): void {
     this.muted = m;
     if (m) {
+      this.stopRadio();
+      this.cancelStarter?.();
+      this.leaveLobby();
       this.stopSinking();
       this.score?.stop();
     }
@@ -481,6 +524,8 @@ export class SoundEngine {
   }
 
   public stopContinuous(): void {
+    this.stopRadio();
+    this.cancelStarter?.();
     this.score?.stop();
     this.setEngineFire(false);
     if (!this.initialized || !this.ctx) return;

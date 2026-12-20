@@ -181,6 +181,7 @@ export class VoiceChat {
       'Only teammates hear you. You still hear room voice.';
     if (audience.textContent !== route) audience.textContent = route;
     this.root.classList.toggle('live',live);
+    this.root.classList.toggle('receiving',!!speaking);
     this.button('toggle').textContent = v.blocked && !live ? 'Play audio' : failed && !connected && !live ? 'Retry !' : team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
       live ? (v.openMic?'Mic on':'Talking') :
       v.error || v.blocked ? 'Voice !' : v.enabled ? speaking || 'Voice · '+connected : 'Voice';

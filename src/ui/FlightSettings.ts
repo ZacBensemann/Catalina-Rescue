@@ -44,7 +44,9 @@ export class FlightSettings {
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
   public fighterPullLimiter = false;
+  public lobbyMusic = true;
   public battleMusic = true;
+  public radioChatter = true;
   public applied=false;
   public liveView?:CameraMode;
   public appliedView?:StartView;
@@ -67,7 +69,9 @@ export class FlightSettings {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
       if(modes.includes(saved.controls))this.controls=saved.controls;
+      this.lobbyMusic = saved.lobbyMusic !== false;
       this.battleMusic = saved.battleMusic !== false;
+      this.radioChatter = saved.radioChatter !== false;
       this.fighterPullLimiter = saved.fighterPullLimiter === true;
       if(views.includes(saved.view))this.view=saved.view;
       assistance.gunner=readAssistance(saved.assistance?.gunner);
@@ -149,8 +153,10 @@ export class FlightSettings {
         </fieldset>
         <fieldset id="fs-sound">
           <legend>Sound</legend>
+          <label class="fs-toggle"><input type="checkbox" name="lobbyMusic"> Lobby music</label>
           <label class="fs-toggle"><input type="checkbox" name="battleMusic"> Dogfight music</label>
-          <p>Play a quiet instrumental score during combat. Radio and engine volume stay the same.</p>
+          <label class="fs-toggle"><input type="checkbox" name="radioChatter" aria-describedby="fs-radio-help"> Pilot radio chatter</label>
+          <p id="fs-radio-help">Pilot calls require an English voice installed on your device. Crew voice chat is separate.</p>
         </fieldset>
         <fieldset id="fs-graphics">
           <legend>Rendering</legend>
@@ -240,7 +246,9 @@ export class FlightSettings {
       this.liveView=undefined;
       this.controls='auto';
       this.fighterPullLimiter = false;
+      this.lobbyMusic = true;
       this.battleMusic = true;
+      this.radioChatter = true;
       assistance.gunner=assistance.ops='mission';
       this.graphics = defaultGraphics();
       this.scale = 100;
@@ -278,7 +286,9 @@ export class FlightSettings {
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
+      this.lobbyMusic = values.has('lobbyMusic');
       this.battleMusic = values.has('battleMusic');
+      this.radioChatter = values.has('radioChatter');
       this.fighterPullLimiter = values.has('fighterPullLimiter');
       const camera=values.get('view');
       // Crew stations are temporary and cannot become another aircraft's launch view.
@@ -289,8 +299,8 @@ export class FlightSettings {
       }
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
-      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, battleMusic } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, battleMusic })); } catch { /* Session only. */ }
+      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, lobbyMusic, battleMusic, radioChatter } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -315,7 +325,9 @@ export class FlightSettings {
     if(!keep.hidden)keep.textContent=this.liveView==='blister_gunner'?'Keep blister view':'Keep winch view';
     const fields = { ...c, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
     const form = this.panel.querySelector('form')!;
-    form.querySelector<HTMLInputElement>('[name=battleMusic]')!.checked = this.battleMusic;
+    for (const name of ['lobbyMusic','battleMusic','radioChatter'] as const) {
+      form.querySelector<HTMLInputElement>(`[name=${name}]`)!.checked = this[name];
+    }
     form.querySelector<HTMLInputElement>('[name=fighterPullLimiter]')!.checked = this.fighterPullLimiter;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);

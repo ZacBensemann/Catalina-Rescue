@@ -58,7 +58,7 @@ test('music is lazy and only active for an enabled, audible dogfight',()=>{
   ctx.state='suspended';tick();
   assert.equal(waves.length,0);
   ctx.state='running';engine.setMuted(false);tick();
-  assert.equal(waves.length,3);
+  assert.equal(waves.length,4);
   assert.ok(active.size>0);
   engine.setMusicEnabled(false);tick(.2);
   assert.ok(!engine.isMuted() && !active.size);
@@ -66,6 +66,16 @@ test('music is lazy and only active for an enabled, audible dogfight',()=>{
   assert.ok(active.size);
   engine.init(false);tick(.2);
   assert.equal(active.size,0);
+});
+
+test('the horn quotes First Light over the first two bars',()=>{
+  const {engine,tick,active,waves}=rig();
+  engine.init(true);tick();
+  const call=()=>[...active].filter(v=>v.wave===waves[1])
+    .map(v=>Math.round(69+12*Math.log2(v.frequency.initial/(440*.994))));
+  assert.deepEqual(call(),[57,62]);
+  tick(1.875);
+  assert.deepEqual(call().slice(-2),[65,64]);
 });
 
 test('a full loop stays bounded, schedules against audio time and ducks under the stall horn',()=>{
@@ -87,8 +97,8 @@ test('a full loop stays bounded, schedules against audio time and ducks under th
       assert.ok(osc.frequency.initial>0 && osc.end>osc.at);
     }
   }
-  assert.equal(heard.size,3);
-  assert.equal(waves.length,3);
+  assert.equal(heard.size,4);
+  assert.equal(waves.length,4);
   assert.ok([...active].some(osc=>osc.frequency.initial===first.frequency.initial &&
     Math.abs(osc.at-first.at-60)<1e-6));
   tick(15);
@@ -110,4 +120,43 @@ test('pause and mute cancel future notes without old callbacks interrupting a re
   engine.toggleMute();tick(.2);
   assert.equal(resumed.output,null);
   assert.equal(active.size,0);
+});
+
+import {RadioEvents} from '../src/game/RadioEvents.ts';
+import {startEngine} from '../src/audio/EngineStart.ts';
+
+test('Radio calls track confirmed events, ignore enemy losses and do not repeat steady threats',()=>{
+  const events=new RadioEvents(), pos={x:0,y:0,z:0}, fwd={...pos,z:1};
+  const own={team:1,id:'pilot',hp:100,kills:0}, ally={team:1,id:'ally',deaths:0}, enemy={team:2,id:'enemy',deaths:0};
+  const arena={own,state:{rows:[own,ally,enemy]}};
+  const tick=(rear=false,targets=[])=>events.update(arena,0,0,rear,targets,pos,fwd);
+  assert.equal(tick(),undefined);
+  enemy.deaths++;
+  assert.equal(tick(),undefined);
+  own.hp--;
+  assert.equal(tick(),'hit');
+  assert.equal(tick(true),'six');
+  assert.equal(tick(true),undefined);
+  ally.deaths++;
+  assert.equal(tick(),'loss');
+  own.kills++;
+  assert.equal(tick(),'kill');
+  const target={...pos,z:200,distance:200,hpRatio:1,inFront:true,kind:'fighter'};
+  assert.equal(tick(false,[target]),'tracking');
+  assert.equal(tick(false,[target]),undefined);
+});
+
+test('Starter cue lasts 1.8 seconds, has headroom and releases once on cancellation',()=>{
+  let released=0;
+  const source={connect(){},start(){},stop(){},disconnect(){released++;}};
+  const ctx={createBuffer:(_,n,rate)=>({samples:new Float32Array(n),rate,getChannelData(){return this.samples;}}),
+    createBufferSource:()=>source};
+  const cancel=startEngine(ctx,{});
+  const {samples,rate}=source.buffer;
+  assert.equal(samples.length/rate,1.8);
+  const peak=samples.reduce((p,s)=>Math.max(p,Math.abs(s)),0);
+  assert.ok(peak>.1 && peak<1);
+  cancel();
+  cancel();
+  assert.equal(released,1);
 });
