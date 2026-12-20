@@ -16,6 +16,8 @@ On a keyboard, press **Tab** until a flight mode has focus. The arrow keys selec
 
 In the Catalina, switch to **BLISTER** to aim the right waist guns when no remote gunner is assigned. Drag on the view to aim, hold **Fire** separately and double-tap the view to recenter. **ARC LIMIT** means the airframe blocks the shot.
 
+**Photo mode** is available from the pause menu on a live solo flight, including local bot matches. Drag or use the right stick to orbit. Pinch, scroll or use the zoom buttons to frame the aircraft. Q and E roll the camera. R resets it. **Save PNG** exports the view without controls or HUD and restores your flight resolution. Closing the camera leaves the game paused. Online matches keep running and do not offer Photo mode.
+
 Open **Hangar** to inspect the selected aircraft. Switch between **Exterior** and **Cockpit**, drag to look around and scroll or pinch to zoom. The aircraft arrows only change the preview. Use the paint name to cycle through finishes and **Apply** to equip an unlocked colour for your next solo flight. Closing the hangar restores your flight plan.
 
 Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or click the arrows to browse every paint scheme, including locked ones. Your saved paint stays marked **Selected** until you choose an unlocked swatch for your next solo flight.

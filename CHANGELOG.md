@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v52 · `3c68fcf` and `db8ecfa` · Motueka and Photo mode
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers the Tasman scenery, solo photo camera and PNG save. Changed Tasman, CoastalHeights, airfield and gear graphics, LandPlane, Mitchell, GameEngine, startGame, InputManager, photo and menu UI, tests and package scripts.
+- 776 tests passed, production build passed with existing size warning. Verified 17 kt taxi turns with no crash, gear, hangars, day and night approaches on desktop and emulated phone. The 1280×720 C172 final averaged 59.91 FPS over 600 frames. Camera tests verified orbit, roll, drag, controller, failed-save recovery, 1920×1080 desktop and 2295×903 phone PNGs, and identical paused Island Hop clocks. The first test taxi turned off the runway at 42 kt and correctly crashed. Its replacement asserts a live aircraft on every capture.
+- Fly v52 healthy. Live hangar, offline bot match, gunner trigger, photo download and return to BLISTER passed.
+
 ### Codex · Fly v51 · `d0e68fb` · Waist guns and storm flight
 
 - [Game feel](GAME_DESIGN.md#game-feel) tracks the moving waist barrels, outboard arc, touch aiming, remote sight, wind-driven rain and cockpit preparation. Changed Catalina, MissionEntities, GameEngine, BlisterAim, BlisterTouch, BlisterGuns, PostFX, PrepareCockpit, RainField, PacificWorld, HUD and CrewLink styles, types, package and associated tests.

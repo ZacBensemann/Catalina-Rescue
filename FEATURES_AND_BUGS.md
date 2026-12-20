@@ -52,6 +52,9 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Refine Motueka Airport and the Tasman approaches.~~ *(Completed 2026-12-20 by Codex — `3c68fcf`: Detailed hangars, grass, road and orchard maps, 1,743 distinct homes and wheel contact. A conservative terrain filter corrects six isolated spikes before chart, collision and rendering.)*
+- [x] ~~Export a clean aircraft photo from paused solo flight.~~ *(Completed 2026-12-20 by Codex — `db8ecfa`: Separate camera and drag, pinch, roll, zoom or right-stick controls. Save PNG temporarily increases resolution up to a 1080p pixel budget and restores the flight buffer immediately.)*
+- [ ] Check photo saving and graphics memory pressure in a physical mobile browser.
 - [x] ~~Aim the Catalina waist guns from their real swivel on desktop and touch.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: Project lead and shots from the same axis, exclude the hull and reduce close-range flash. Drag to aim, hold Fire and double-tap to recenter. Remote gunner sights are clearer.)*
 - [x] ~~Add wind-relative rain and layered storm skies while protecting instrument readability.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: Rain animates from a static buffer, with one draw and a cockpit mask on the existing lens effect.)*
 - [x] ~~Prepare cockpit vertex bindings before first use and recheck storm timing.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: One scissored draw initializes a new seat. Measured a new Corsair and a replacement Mustang in a local arena.)*

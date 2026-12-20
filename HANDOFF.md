@@ -6,12 +6,17 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v51](https://mayday-pacific.fly.dev/) at `d0e68fb`. Public accounts off. Local test accounts stay on port 8098.
+**Current build** · [Fly v52](https://mayday-pacific.fly.dev/) at `db8ecfa`. Public accounts off. Local test accounts stay on port 8098.
+
+- Solo pause → Photo mode → Save PNG. Try Motueka on approach and the new hangar buildings. The airport geography uses the existing raster with six extreme single-cell coastal spikes filtered at load. Farm and village details are illustrative.
+- Next · Improve contact visibility, pursuit awareness, impact placement and boat wake.
+
+## Earlier handoffs
+
+> [Fly v51](https://mayday-pacific.fly.dev/) at `d0e68fb`. Public accounts off. Local test accounts stay on port 8098.
 
 - Free Flight → Catalina → BLISTER. Drag on the glass, hold Fire separately and double-tap to recenter.
 - Next · Improve Motueka scenery and remove isolated coastal elevation spikes. Test slow taxi and confirm no crash overlay during captures.
-
-## Earlier handoffs
 
 > [Fly v50](https://mayday-pacific.fly.dev/) at `e27ff99`. Public accounts off. Local test accounts stay on port 8098.
 
