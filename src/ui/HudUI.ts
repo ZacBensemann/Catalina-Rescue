@@ -125,6 +125,7 @@ export class HudUI {
   private leadId?:string;
   private leadMarker?:HTMLElement;
   private reticleEl!: HTMLElement;
+  private blisterHintUntil?:number;
   private radarSweepRad = 0;
   private climbSample?: {time:number, knots:number};
   private arenaPanel!: HTMLElement;
@@ -201,6 +202,8 @@ export class HudUI {
 
   public hide(): void {
     this.gunHit.update(undefined);
+    this.blisterHintUntil=undefined;
+    this.readouts.get('#blister-hint')!.hidden=true;
     this.container.classList.add('hidden');
   }
 
@@ -246,6 +249,7 @@ export class HudUI {
           </footer>
         </div>
       </section>
+      <div id="blister-hint" role="status" hidden>Drag to aim · Hold Fire<br>Double-tap to recenter</div>
       <div id="hud-markers" class="hud-markers"></div>
 
       <svg id="hud-lead-svg" class="hud-lead-svg" aria-hidden="true">
@@ -267,8 +271,14 @@ export class HudUI {
           <line x1="4" y1="28" x2="15" y2="28" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
           <line x1="41" y1="28" x2="52" y2="28" stroke="rgba(16,24,28,0.65)" stroke-width="3.2" stroke-linecap="round"/>
           <line x1="41" y1="28" x2="52" y2="28" stroke="#f7d36b" stroke-width="1.6" stroke-linecap="round"/>
+          <g class="arc-stop" fill="none" stroke-linecap="round">
+            <path d="M14 42l10-10m8-8 10-10" stroke="#651321" stroke-width="6"/>
+            <path d="M14 42l10-10m8-8 10-10" stroke="#ff574b" stroke-width="4"/>
+            <path d="M14 42l10-10m8-8 10-10" stroke="white" stroke-width="1.6"/>
+          </g>
           <circle cx="28" cy="28" r="2.1" fill="#fff2b2" stroke="rgba(16,24,28,0.75)" stroke-width="0.9"/>
         </svg>
+        <span id="hud-arc-limit" role="status">ARC LIMIT</span>
       </div>
 
       <!-- Top-Left: Crisp MAYDAY: PACIFIC Naval Emblem + FPS & Objective Count -->
@@ -742,6 +752,10 @@ export class HudUI {
       showCareer(q('#end-career'),snap.arena?undefined:snap.careerChange);
     }
     const guide=q('#run-guide');
+    // Only the free-flight location strip duplicates the instruments.
+    // Keep orders, objectives and damage warnings visible in the turret.
+    guide.classList.toggle('blister-passive',snap.cameraMode==='blister_gunner' &&
+      snap.sortie==='free' && !operation && !snap.arena && !snap.duel && !snap.airfield && !snap.rescueRun);
     guide.classList.toggle('collision-warning',!!snap.arena?.traffic);
     if(snap.arena){
       const a=snap.arena;
@@ -971,8 +985,24 @@ export class HudUI {
     this.reticleEl.hidden=!snap.armed || !!snap.inspection || snap.reticleX<0 || snap.reticleX>1 || snap.reticleY<0 || snap.reticleY>1;
     const sight = !this.reticleEl.hidden && !snap.rescueRun && snap.missionState==='playing' &&
       !snap.arena?.seconds && !snap.arena?.winner && snap.cameraMode!=='winch_cam';
+    const blocked=sight && snap.cameraMode==='blister_gunner' && !!snap.gunBlocked;
+    if(snap.cameraMode==='blister_gunner' && snap.touchWaist && sight){
+      this.blisterHintUntil??=snap.missionTime+3;
+      if(snap.gunFiring || blocked || Math.abs(snap.reticleX-.5)>.001 || Math.abs(snap.reticleY-.5)>.001)
+        this.blisterHintUntil=0;
+    }else this.blisterHintUntil=undefined;
+    const hint=q('#blister-hint');
+    const showHint=(this.blisterHintUntil??0)>snap.missionTime;
+    if(hint.hidden===showHint)hint.hidden=!showHint;
     this.reticleEl.classList.toggle('combat-sight',sight);
-    this.reticleEl.classList.toggle('is-firing',sight && !!snap.gunFiring);
+    this.reticleEl.classList.toggle('is-blocked',blocked);
+    this.reticleEl.classList.toggle('is-firing',sight && !blocked && !!snap.gunFiring);
+    if(blocked){
+      // Tuck only the label in from the edges. The bore stays on the aim ray.
+      this.reticleEl.classList.toggle('arc-above',snap.reticleY>.72);
+      this.reticleEl.classList.toggle('arc-left',snap.reticleX>.8);
+      this.reticleEl.classList.toggle('arc-right',snap.reticleX<.2);
+    }
     this.reticleEl.style.left = `${snap.reticleX * 100}%`;
     this.reticleEl.style.top = `${snap.reticleY * 100}%`;
 
@@ -994,7 +1024,7 @@ export class HudUI {
         marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
       }
       if (
-        sight && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
+        sight && !blocked && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
         en.screenX>=0 && en.screenX<=1 && en.screenY>=0 && en.screenY<=1 &&
         en.leadScreenX >= 0.04 &&
         en.leadScreenX <= 0.96 &&

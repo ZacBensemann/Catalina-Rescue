@@ -22,6 +22,7 @@ export const CinematicGradeShader = {
     uGForce: { value: 1 },
     uDamageFlash: { value: 0 },
     uWetness: { value: 0 },
+    uGlassLine: { value: -1 },
     uGradeStrength: { value: 1 },
   },
   vertexShader: /* glsl */ `
@@ -39,6 +40,7 @@ export const CinematicGradeShader = {
     uniform float uGForce;
     uniform float uDamageFlash;
     uniform float uWetness;
+    uniform float uGlassLine;
     uniform float uGradeStrength;
     varying vec2 vUv;
 
@@ -93,11 +95,14 @@ export const CinematicGradeShader = {
       vec2 duv = vec2(0.0);
       float sheen = 0.0;
       float wet = clamp(uWetness, 0.0, 1.0);
-      if (wet > 0.01 && r > 0.26) {
+      if (wet > 0.01 && r > 0.26 && uv.y > uGlassLine) {
         // Keep the sight picture clear. Scale the displacement in the
         // same units as the droplets, even on ultrawide displays.
         float aspect = uResolution.x / uResolution.y;
         float wmask = smoothstep(0.26, 0.78, r);
+        // Fade into the windscreen above the coaming. Both the displaced
+        // sample and its highlight must vanish over the dry instruments.
+        wmask *= smoothstep(uGlassLine, uGlassLine + 0.15, uv.y);
 
         // Wetness changes coverage, never speed times elapsed flight time.
         vec2 g = uv * vec2(aspect, 1.0) * 13.0;
@@ -263,6 +268,12 @@ export class PostFX {
   /** Update the camera used by the render pass (e.g. if the camera object is swapped). */
   public setCamera(camera: THREE.PerspectiveCamera): void {
     this.renderPass.camera = camera;
+  }
+
+  /** UV height from the bottom of the screen. Looking down brings the
+   * panel higher. An exterior camera gets the entire wet lens immediately. */
+  public setCockpit(active: boolean, inspecting = false): void {
+    this.gradePass.uniforms.uGlassLine.value = active ? (inspecting ? .77 : .47) : -1;
   }
 
   /** Crimson rim flash when hit. intensity 0..1 (e.g. 0.4 light hit, 1.0 heavy hit). */

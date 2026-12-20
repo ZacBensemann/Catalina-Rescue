@@ -1,3 +1,5 @@
+import {BlisterTouch} from '../input/BlisterTouch';
+import {BlisterAim} from './BlisterAim';
 import { BattleScars } from '../graphics/BattleScars';
 import { buildMarineEnvironment } from '../graphics/MarineEnvironment';
 import { PositionLights } from '../graphics/PositionLights';
@@ -370,6 +372,11 @@ export class GameEngine {
   private score = 0;
   private missionState: 'playing' | 'victory' | 'defeat' = 'playing';
 
+  private readonly waistTouch:BlisterTouch;
+  private touchWaist=false;
+  private waistActive=false;
+  private waistBlocked=false;
+  private readonly waist=new BlisterAim();
   private reticleNormX = 0.5;
   private reticleNormY = 0.5;
   private opsStatusText = 'STANDBY';
@@ -451,6 +458,7 @@ export class GameEngine {
     this.graphics=graphics;
     this.budget=new FrameBudget(Math.min(window.devicePixelRatio,Number(graphics.detail)),viewport.width*viewport.height);
     this.budget.configure(graphics.resolution==='auto');
+    this.waistTouch=new BlisterTouch(canvas);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.budget.ratio);
     this.renderer.setSize(viewport.width, viewport.height);
@@ -581,6 +589,8 @@ export class GameEngine {
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
     this.logged=false;
     this.careerChange=undefined;
+    this.waistTouch.setActive(false);
+    this.touchWaist=this.waistActive=this.waistBlocked=false;
     this.careerOwner=activeProfile().id;
     this.logPilot=multiplayer.inRoom ? multiplayer.playerId??undefined : undefined;
     this.logScoreId=this.logPilot && multiplayer.scoreId(this.logPilot);
@@ -842,7 +852,7 @@ export class GameEngine {
     this.paused = p;
     if(p)this.endInspection();
     this.announceFlight();
-    if(p)this.touch?.reset();
+    if(p){this.touch?.reset();this.waistTouch.setActive(false);}
     if (p) this.sound.stopContinuous();
   }
 
@@ -961,6 +971,8 @@ export class GameEngine {
     this.crewCamera.bombTarget=this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
       this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined);
+    this.postFX.setCockpit(this.cameraRig.getMode()==='fpv' && !this.breakup && !this.crashReplay &&
+      !this.sinkingTime && !(this.arena && !this.aircraft.hull),this.inspecting);
     this.postFX.render();
   };
 
@@ -1304,8 +1316,14 @@ export class GameEngine {
     const twin=this.landPlane instanceof Mitchell;
     const trainer=this.config.model==='cessna';
     const localGunner = localSeat(this.config.seats.gunner);
+    this.waistBlocked=false;
+    const wasAtWaist=this.waistActive;
+    this.waistActive=view==='blister_gunner' && !this.landPlane && !crewSeats?.gunner && !this.tasman;
+    if(wasAtWaist && !this.waistActive)this.aircraft.setWaistAim(null);
+    const touchWaist=this.touchWaist=this.waistActive && this.showTouch && localGunner.control!=='gamepad';
+    this.waistTouch.setActive(touchWaist);
     const localAim = crewSeats?.gunner || this.tasman ? null : this.input.getGunnerInput(
-      this.activeKeyboardRole==='gunner' && localGunner.control==='ai'
+      (this.waistActive || this.activeKeyboardRole==='gunner') && localGunner.control==='ai'
         ? {...localGunner,control:'keyboard'} : localGunner);
     this.cameraRig.update(this.camera, dt, {
       terrain: this.tasman,
@@ -1321,8 +1339,8 @@ export class GameEngine {
       isStalling: this.flight.telemetry.isStalling,
       stallMargin: this.flight.telemetry.stallMargin,
       turbulence: weather.turbulence,
-      aimX: localAim?.aimX ?? this.lastAimX,
-      aimY: localAim?.aimY ?? this.lastAimY,
+      aimX: touchWaist ? this.waistTouch.x : localAim?.aimX ?? this.lastAimX,
+      aimY: touchWaist ? this.waistTouch.y : localAim?.aimY ?? this.lastAimY,
       freeLookX: inspecting ? (!this.landPlane ? .124 : twin ? .146 : trainer ? .118 : 0) : freeLook.x,
       freeLookY: inspecting ? (!this.landPlane ? -.501 : twin ? -.34 : trainer ? -.36 : -.418) : freeLook.y,
       winchTarget: winchState.active ? winchState.basketPos : null,
@@ -1383,6 +1401,18 @@ export class GameEngine {
         }else turret.yaw=turret.pitch=0;
         this.landPlane.aim(turret.yaw,turret.pitch);
       }
+    } else if(this.waistActive){
+      // In this seat the trigger belongs to the waist guns. The touch
+      // trigger is a button, so its screen position must not steer the guns.
+      this.lastAimX=touchWaist?this.waistTouch.x:localAim?.aimX??0;
+      this.lastAimY=touchWaist?this.waistTouch.y:localAim?.aimY??0;
+      this.reticleNormX=THREE.MathUtils.clamp(.5+.5*this.lastAimX,.05,.95);
+      this.reticleNormY=THREE.MathUtils.clamp(.5-.5*this.lastAimY,.05,.95);
+      this.waist.update(this.camera,this.flight.position,this.flight.quaternion,this.reticleNormX,this.reticleNormY);
+      this.waistBlocked=this.waist.blocked;
+      this.aircraft.setWaistAim(this.waist.local);
+      if(!this.waistBlocked)fireDir=this.waist.direction;
+      wantsFire=!this.waistBlocked && (!!forwardFire || !!localAim?.fire || this.input.pilotFireKey());
     } else if(!crewSeats?.gunner && localGunner.control!=='gamepad' &&
         (forwardFire || (this.showTouch && localGunner.control==='keyboard'))){
       // A pilot can steer and fire with opposite thumbs. Project the bore at 250 m.
@@ -1439,13 +1469,14 @@ export class GameEngine {
         // Multiple gun banks converge on the HUD sight.
         fireDir.multiplyScalar(250).sub(muzzlePos).normalize();
         muzzlePos.add(this.flight.position);
-      }else muzzlePos=remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
+      }else if(this.waistActive)muzzlePos=this.waist.muzzle.clone();
+      else muzzlePos=remoteRay?.origin ?? this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
       this.entities.spawnPlayerProjectile(
         muzzlePos,
         fireDir,
         this.stats.bulletSpeed,
         this.stats.bulletDamage,
-        this.stats.splashRadius
+        this.stats.splashRadius,false,false,undefined,this.waistActive
       );
       const gun=this.arena?.own?.weapon??this.config.loadout.turret;
       this.cameraRig.addRecoil(gun==='fifty_cal' ? .05 : .11);
@@ -1766,12 +1797,13 @@ export class GameEngine {
       inFront: tenderProj.inFront,
     });
 
-    const gunOrigin=this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
+    const gunOrigin=this.waistActive ? this.waist.pivot : this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
     const enemies: EnemyHudTarget[] = this.entities.enemies.map((e) => {
       const dist = this.flight.position.distanceTo(e.position);
       const proj = this.projectToScreen(e.position);
       const intercept=interceptSeconds(gunOrigin,e.position,e.velocity,this.stats.bulletSpeed,this.stats.splashRadius>0?1.75:2.3);
-      const leadProj=intercept===undefined?undefined:this.projectToScreen(e.position.clone().addScaledVector(e.velocity,intercept));
+      const hit=intercept===undefined?undefined:e.position.clone().addScaledVector(e.velocity,intercept);
+      const leadProj=hit && (!this.waistActive || this.waist.allows(hit,this.flight.quaternion)) ? this.projectToScreen(this.waistActive ? interceptCue(this.camera.position,gunOrigin,hit) : hit) : undefined;
       return {
         id: e.id,
         kind: e.kind,
@@ -1808,8 +1840,8 @@ export class GameEngine {
         const proj=this.projectToScreen(target);
         if(!proj.inFront)continue;
         const intercept=arenaIntercept(gunOrigin,target,motion.velocity,rtt,solution);
-        const lead=intercept && this.projectToScreen(this.landPlane ? intercept :
-          interceptCue(this.camera.position,gunOrigin,intercept));
+        const lead=intercept && (!this.waistActive || this.waist.allows(intercept,this.flight.quaternion)) ? this.projectToScreen(this.landPlane ? intercept :
+          interceptCue(this.camera.position,gunOrigin,intercept)) : undefined;
         enemies.push({id:row.id,kind:'fighter',x:target.x,y:target.y,z:target.z,hpRatio:row.hp/100,
           distance,screenX:proj.x,screenY:proj.y,inFront:true,leadScreenX:lead?.inFront?lead.x:-1,leadScreenY:lead?.inFront?lead.y:-1});
       }
@@ -1976,6 +2008,8 @@ export class GameEngine {
         gunHits:this.arena ? this.arena.own?.gunHits : this.formation?.duel
           ? (multiplayer.isHost?this.formation.duel.hits.lead:this.formation.duel.hits.rival)
           : this.entities.gunHits,
+        touchWaist:this.touchWaist,
+        gunBlocked:this.waistBlocked,
         gunFiring:this.fireCooldown>0 && this.aircraft.hull>0,
         reticleY: this.reticleNormY,
         muted: this.sound.isMuted(),

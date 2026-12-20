@@ -13,6 +13,11 @@ import { computeAircraftStats, type HudSnapshot } from '../types';
 
 type Station = 'gunner' | 'ops' | 'wingman';
 
+// Repeat the exact strokes behind the sight for contrast against sky and sea.
+const sightMarks=`
+  <circle r="18" stroke-dasharray="19.27 9" stroke-dashoffset="-4.5"/>
+  <path class="outer-ticks" d="M-30 0h21 M30 0H9 M0-30v20 M0 30V10 M-22-4v8 M22-4v8 M-4 22h8"/>`;
+
 export class CrewLink {
   private panel = document.createElement('dialog');
   private toggle = document.createElement('button');
@@ -164,10 +169,10 @@ export class CrewLink {
               <div id="gun-limit" hidden aria-hidden="true"></div>
               <output id="gun-status" hidden></output>
               <i hidden aria-hidden="true">
-                <svg viewBox="-32 -32 64 64" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <circle r="18" stroke-dasharray="19.27 9" stroke-dashoffset="-4.5"/>
-                  <path class="outer-ticks" d="M-30 0h21 M30 0H9 M0-30v20 M0 30V10 M-22-4v8 M22-4v8 M-4 22h8"/>
-                  <circle r="2" stroke="none" fill="currentColor"/>
+                <svg viewBox="-32 -32 64 64" fill="none" stroke-linecap="round">
+                  <g class="sight-edge" stroke="#041521">${sightMarks}</g>
+                  <g class="sight-face" stroke="currentColor">${sightMarks}</g>
+                  <circle r="2" fill="currentColor" stroke="#041521" stroke-width="2" paint-order="stroke fill" vector-effect="non-scaling-stroke"/>
                 </svg>
               </i>
             </div>
@@ -521,7 +526,7 @@ export class CrewLink {
     sight.setAttribute('aria-label',canAim?'Drag or use arrow keys to aim. Home centres. Hold Space or Enter to fire.':fixed?'Fixed forward guns':'Aircraft camera');
     this.field('#link-mouse').textContent=fixed?(view.value==='nose' || view.value==='off'?'Pilot aims · Hold to fire forward':'Observation only · Switch to nose to fire')
       :this.bomber && role==='gunner' && view.value==='below'?'Observation only · Switch to nose or rear to fire'
-      :this.bomber && role==='gunner'?'Dorsal turret · Fire above the line in nose or rear view'
+      :this.bomber && role==='gunner' && view.value==='off'?'Dorsal turret · Fire above the line'
       :this.bombStation && role==='ops'?'Bombsight · Centre marks sea-level impact'
       :observer?'Observer · Guns safe':role!=='gunner'?'Hold Assist for hoist or defusal'
       :matchMedia('(pointer:coarse)').matches?'Drag to aim · Hold Fire':'Mouse or arrows to aim · Hold left click or Space to fire';
@@ -915,9 +920,13 @@ export class CrewLink {
     const sight=this.field('#link-pad i');
     sight.style.left=(1+this.aim.aimX)*50+'%';
     sight.style.top=(1-this.aim.aimY)*50+'%';
-    const right=this.aim.aimX<0 && this.aim.aimY>.35;
+    // Keep the badge opposite the sight in the upper half of the feed.
+    // Preserve its last side near centre and below it to avoid flicker.
     const pad=this.field('#link-pad');
-    if(right!==(pad.dataset.statusSide==='right'))pad.dataset.statusSide=right?'right':'left';
+    if(this.aim.aimY>=0 && Math.abs(this.aim.aimX)>.04){
+      const side=this.aim.aimX<0?'right':'left';
+      if(pad.dataset.statusSide!==side)pad.dataset.statusSide=side;
+    }
   }
 
   private bindTouches() {
@@ -1033,7 +1042,7 @@ export class CrewLink {
     const state=safe?'safe':blocked?'blocked':trigger?'firing':'ready';
     const pad=this.field('#link-pad');
     const status=this.field('#gun-status');
-    const label=waiting?'SAFE · WAITING':state==='blocked'?'BLOCKED · AIM HIGHER':this.fixedGuns && !safe?state.toUpperCase()+' · FIXED':state.toUpperCase();
+    const label=waiting?'SAFE · WAITING':this.fixedGuns && !safe?state.toUpperCase()+' · FIXED':state.toUpperCase();
     if(pad.dataset.gun!==state || status.textContent!==label){
       if(safe)this.gunHit.update(undefined);
       pad.dataset.gun=status.dataset.state=state;
@@ -1042,7 +1051,7 @@ export class CrewLink {
       this.field('#link-pad i').hidden=safe;
       const fire=this.field<HTMLButtonElement>('[data-action=fire]');
       fire.disabled=safe;
-      fire.textContent=waiting?'Waiting for view':safe?'Observation only':blocked?'Aim above line':trigger?'Firing':'Hold to fire';
+      fire.textContent=waiting?'Waiting for view':safe?'Observation only':blocked?'Aim higher':trigger?'Firing':'Hold to fire';
     }
     const limit=this.field('#gun-limit');
     const showLimit=this.bomber && !safe && view==='off';

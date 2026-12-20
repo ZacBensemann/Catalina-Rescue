@@ -77,32 +77,29 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   background:linear-gradient(#5e97b128 1px,transparent 1px), linear-gradient(90deg,#5e97b128 1px,transparent 1px),#041521;
   background-size:10% 10%; height:clamp(130px,30dvh,280px);
 }
-#link-pad { --sight:#ffce72; }
+#link-pad { --sight:#ffda87; }
 #link-pad[data-gun=firing] { --sight:#84ffcf; }
 #link-pad[data-gun=blocked] { --sight:#ff9d89; }
 #link-pad[data-gun=safe] { --sight:#dae6eb; }
 #link-pad i {
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-  width:clamp(45px,7.5vmin,68px); aspect-ratio:1; color:var(--sight);
-  filter:drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #081016);
+  width:clamp(32px,10%,56px); aspect-ratio:1; color:var(--sight);
   pointer-events:none;
 }
 #link-pad:focus-visible { outline:2px solid #ffcf77; outline-offset:2px; }
 #link-pad i svg { width:100%; height:100%; display:block; overflow:visible; }
 /* Keep the bore dot and range ring fixed for the whole burst. */
-#link-pad i circle:last-child {
-  stroke:#041521; stroke-width:2px; paint-order:stroke fill; vector-effect:non-scaling-stroke;
-}
-#link-pad i .outer-ticks { stroke-linecap:round; stroke-width:2.3; }
-#link-pad[data-gun=firing] i .outer-ticks {
-  stroke:#e4fff7; stroke-width:3.6; filter:drop-shadow(0 0 2px #16fca8);
-}
+#link-pad i .sight-edge { stroke-width:4.3; }
+#link-pad i .sight-face { stroke-width:2; }
+#link-pad i .sight-face .outer-ticks { stroke-width:2.3; }
+#link-pad[data-gun=firing] i .sight-edge .outer-ticks { stroke-width:5.5; }
+#link-pad[data-gun=firing] i .sight-face .outer-ticks { stroke:#e4fff7; stroke-width:3.5; }
 #gun-status {
   position:absolute; top:8px; left:8px; pointer-events:none;
   color:var(--sight); background:#03121eeb; border-left:3px solid;
   font:700 12px/1.2 ui-monospace,monospace; letter-spacing:.05em;
   padding:5px 7px; border-radius:3px;
-  max-width:calc(50% - 34px); text-wrap:balance;
+  max-width:calc(50% - 38px); text-wrap:balance;
 }
 #link-pad[data-status-side=right] #gun-status { left:auto; right:8px; }
 #gun-limit {

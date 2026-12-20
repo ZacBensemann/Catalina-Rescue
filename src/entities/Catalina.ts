@@ -1,3 +1,4 @@
+import {createBlisterGuns} from '../graphics/BlisterGuns.ts';
 import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
 import {createCatalinaDeck} from '../graphics/CatalinaTrim.ts';
 import {createFlyingBoatHull} from '../graphics/FlyingBoatHull.ts';
@@ -32,6 +33,11 @@ export class CatalinaAircraft {
   public readonly exteriorGroup = new THREE.Group();
   public readonly fuselageOnlyGroup = new THREE.Group();
   public readonly cockpitGroup = new THREE.Group();
+  private starboard?:ReturnType<typeof createBlisterGuns>;
+
+  public setWaistAim(direction:THREE.Vector3|null):void {
+    this.starboard?.setAim(direction);
+  }
 
   public position = new THREE.Vector3(0, 36, 130);
   public velocity = new THREE.Vector3(0, 0, -44);
@@ -516,19 +522,9 @@ export class CatalinaAircraft {
       gunnerTorso.position.set(-side * 0.15, -0.15, -0.18);
       blisterGroup.add(gunnerTorso);
 
-      // Twin .50-cal MGs with cooling jackets protruding from blister
-      for (const gz of [-0.14, 0.14]) {
-        const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.72, 8), darkMetal);
-        jacket.rotation.z = side * (Math.PI / 2 - 0.14);
-        jacket.position.set(side * 0.65, 0.08, gz);
-        blisterGroup.add(jacket);
-
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 1.65, 8), darkMetal);
-        barrel.rotation.z = side * (Math.PI / 2 - 0.14);
-        barrel.position.set(side * 1.15, 0.14, gz);
-        blisterGroup.add(barrel);
-      }
-
+      const guns=createBlisterGuns(side);
+      if(side===1)this.starboard=guns;
+      blisterGroup.add(guns);
       this.exteriorGroup.add(blisterGroup);
     }
   }

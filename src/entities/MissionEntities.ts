@@ -810,21 +810,24 @@ export class MissionEntities {
     speed: number,
     damage: number,
     splashRadius: number,
-    replay=false, rival=false, shooter?:string
+    replay=false, rival=false, shooter?:string, nearCamera=false
   ): void {
     if(!replay)this.onShot?.(origin,direction,speed,splashRadius>0?2:1);
     const isFlak = splashRadius > 0;
 
-    // Bright starburst muzzle flash + tiny gunsmoke wisp
-    this.spawnFireFlash(origin, isFlak ? 0xffae42 : 0xffe880, isFlak ? 4.4 : 3.1, 0.085);
+    // The local blister muzzle sits only 75 cm from the eye. Keep its
+    // flash brief and translucent without moving the shot off the reticle.
+    const flashSize = (isFlak ? 4.4 : 3.1) * (nearCamera ? .03 : 1);
+    this.spawnFireFlash(origin, isFlak ? 0xffae42 : 0xffe880, flashSize,
+      nearCamera ? .045 : .085, nearCamera ? .5 : .96);
     this.spawnEffect({
       pos: origin.clone().addScaledVector(direction, 1.5),
       tex: this.billowSmokeTex,
       colorHex: 0xdfe6eb,
-      startScale: 1.0,
-      endScale: 3.4,
-      life: 0.28,
-      opacity: 0.34,
+      startScale: nearCamera ? .18 : 1.0,
+      endScale: nearCamera ? .64 : 3.4,
+      life: nearCamera ? .15 : .28,
+      opacity: nearCamera ? .12 : .34,
       vel: direction.clone().multiplyScalar(12).add(new THREE.Vector3(0, 1.8, 0)),
       rotSpeed: (Math.random() - 0.5) * 2.0,
     });
@@ -867,7 +870,7 @@ export class MissionEntities {
       endScale:scale*.6,life:.32,opacity:.98,additive:true,rotSpeed:2,drag:.6});
   }
 
-  public spawnFireFlash(pos: THREE.Vector3, colorHex: number, scale: number, life: number): void {
+  public spawnFireFlash(pos: THREE.Vector3, colorHex: number, scale: number, life: number, opacity = .96): void {
     this.spawnEffect({
       pos,
       tex: this.glowCoreTex,
@@ -875,7 +878,7 @@ export class MissionEntities {
       startScale: scale,
       endScale: scale * 1.65,
       life,
-      opacity: 0.96,
+      opacity,
       additive: true,
       rotSpeed: (Math.random() - 0.5) * 3.0,
     });

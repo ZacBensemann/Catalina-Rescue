@@ -285,6 +285,8 @@ export interface HudSnapshot {
   shipHeadingRad: number;
   reticleX: number;
   gunFiring?: boolean;
+  gunBlocked?: boolean;
+  touchWaist?: boolean;
   reticleY: number;
   muted: boolean;
 }

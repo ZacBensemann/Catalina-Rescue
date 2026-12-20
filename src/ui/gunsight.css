@@ -37,6 +37,61 @@
 }
 #hud-reticle.combat-sight [stroke-width="3.2"] { stroke: #07141ceb }
 #hud-reticle.combat-sight.on-lead { --sight-ink: #85ffda }
+#hud-reticle .arc-stop, #hud-arc-limit { display:none }
+#hud-reticle.is-blocked { --sight-ink:#fff5ef }
+#hud-reticle.is-blocked .arc-stop { display:inline }
+#hud-reticle.is-blocked #hud-arc-limit {
+  display:block;
+  position:absolute;
+  top:calc(100% + 2px);
+  left:50%;
+  transform:translateX(-50%);
+  padding:3px 6px;
+  border:1px solid #ff8f7a;
+  border-radius:3px;
+  background:#451822ee;
+  color:#fff8e9;
+  font:800 11px/1.2 'Segoe UI',system-ui,sans-serif;
+  letter-spacing:.07em;
+  white-space:nowrap;
+}
+#hud-reticle.is-blocked.arc-above #hud-arc-limit { top:auto; bottom:calc(100% + 2px) }
+#hud-reticle.arc-left #hud-arc-limit { transform:translateX(calc(-100% - 5px)) }
+#hud-reticle.arc-right #hud-arc-limit { transform:translateX(5px) }
+#hud-root #run-guide.blister-passive { display:none!important }
+#blister-hint {
+  position:absolute;
+  top:64px;
+  left:50%;
+  transform:translateX(-50%);
+  padding:5px 8px;
+  border-left:2px solid #ffc36b;
+  border-radius:3px;
+  background:#061c2ae8;
+  color:#fff3d8;
+  font:650 11px/1.35 system-ui,sans-serif;
+  pointer-events:none;
+  white-space:nowrap;
+}
+/* On short screens use the edge opposite the map when free of scores. */
+@media (min-width:561px) {
+  .short-screen #arena-panel[hidden] ~ #blister-hint {
+    top:48px;
+    left:max(10px,env(safe-area-inset-left));
+    transform:none;
+  }
+  html[data-map-side=left] .short-screen #arena-panel[hidden] ~ #blister-hint {
+    left:auto;
+    right:max(10px,env(safe-area-inset-right));
+  }
+}
+@media (max-width:560px) {
+  #blister-hint { left:auto; right:10px; transform:none; top:60px }
+}
+@media (min-width:561px) and (max-width:820px) and (min-height:370px) {
+  #blister-hint { top:86px }
+}
+:is(#stall-cue,#climb-cue):not([hidden]) ~ #blister-hint { display:none }
 /* The tracking diamond hides at alignment. A single contracting ring
    acknowledges the handoff without scaling the bore or the firing arcs. */
 @media (prefers-reduced-motion: no-preference) {

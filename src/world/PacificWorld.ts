@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Twilight } from '../graphics/Twilight';
+import { RainField } from '../graphics/RainField.ts';
 import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
 import {pacificMaps,type PacificMap} from './PacificMaps';
@@ -108,11 +109,8 @@ export class PacificWorld {
   };
   private tenderBeaconRing!: THREE.Mesh;
   private tenderRadarDish!: THREE.Group;
-  private valleyMists: Array<{ sprite: THREE.Sprite; baseX: number; phase: number }> = [];
-  private rainLines!: THREE.LineSegments;
-  private rainMat!: THREE.LineBasicMaterial;
-  private rainPositions!: Float32Array;
-  private rainCount = 420;
+  private valleyMists: Array<{ sprite: THREE.Sprite; baseX: number; baseZ: number; phase: number }> = [];
+  private readonly rain:RainField;
 
   constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon') {
     this.scene = scene;
@@ -127,7 +125,8 @@ export class PacificWorld {
       this.buildVolcanicIslands();
       this.buildSeaplaneTender();
     }
-    this.buildRainSystem();
+    this.rain=new RainField();
+    this.group.add(this.rain.lines);
     scene.add(this.group);
   }
 
@@ -213,6 +212,8 @@ export class PacificWorld {
 
           float sunDot = max(dot(d, sunDir), 0.0);
           float sunVis = 1.0 - uStorminess * 0.86;
+          float squall = smoothstep(0.18,0.83,uStorminess);
+          float stormCover = 0.0;
           float warm = uTwilight*sunVis;
           float facing = smoothstep(-0.65,0.97,dot(d,sunDir));
           // Violet in the earth shadow, copper along the solar horizon.
@@ -238,6 +239,7 @@ export class PacificWorld {
               float tufts = vnoise(point * 5.9 + detail*1.41);
               float height = 0.042 + 0.139*towers*towers + 0.163*(detail-0.43)
                 + 0.034*(tufts-0.50);
+              height += squall*0.054*towers*(1.0-smoothstep(0.22,0.30,d.y));
               float cap = height - d.y;
               float cloud = smoothstep(-0.012,0.014,cap) *
                 smoothstep(0.024,0.069,d.y) * smoothstep(0.29,0.68,towers+detail*0.21);
@@ -256,13 +258,20 @@ export class PacificWorld {
             float mass = fbm(q);
             float billow = fbm(q * 3.8 + drift * 0.44 + mass * 0.85);
             float shape = mass * 0.74 + billow * 0.32;
-            float thresh = mix(0.765, 0.39, uCloudCover);
+            float thresh = mix(0.765, 0.39, uCloudCover) - 0.045*squall;
             float density = smoothstep(thresh - 0.027, thresh + 0.045, shape);
             float occlusion = fbm(q + wind);
             float edge = smoothstep(-0.10, 0.15, mass - occlusion + (billow - 0.5) * 0.26);
             // Deep undersides below the sunward lobes and a thin scattering rim.
             float relief = smoothstep(0.28,0.72,billow) - smoothstep(0.42,0.78,occlusion);
             float lit = clamp(0.48 + edge * 0.66 - density * 0.40 + relief*0.36, 0.0, 1.0);
+            // Reuse both cloud layers to shade the low, rain-bearing shelf.
+            // Leave gaps around its bright edges and keep the horizon clear.
+            float shelf = squall*smoothstep(0.07,0.20,d.y);
+            float bank = smoothstep(0.29,0.74,high*0.64+occlusion*0.36);
+            stormCover = shelf*max(density,bank);
+            col = mix(col,vec3(0.067,0.112,0.17),shelf*bank*0.78);
+            lit *= 1.0-shelf*(0.28+bank*0.43);
             vec3 cloudDark = mix(vec3(0.22,0.30,0.43), vec3(0.045,0.072,0.105), uStorminess);
             vec3 cloudLit = mix(vec3(1.15,1.04,0.86),vec3(0.54,0.61,0.68), uStorminess);
             vec3 cloudCol = mix(cloudDark*(1.0-0.6*warm), cloudLit*scatter, lit);
@@ -291,7 +300,7 @@ export class PacificWorld {
             vec3 night = mix(vec3(0.022,0.044,0.091),vec3(0.0009,0.0027,0.013),smoothstep(0.0,0.48,y));
             // Spherical star field anchored in world space. Moonlight illuminates the same
             // cloud shapes that obscure the stars as a front passes overhead.
-            float overcast = smoothstep(0.4,0.85,col.r) * smoothstep(0.04,0.23,y);
+            float overcast = max(stormCover,smoothstep(0.4,0.85,col.r) * smoothstep(0.04,0.23,y));
             vec2 lattice = d.xz / (1.0 + y) * 310.0;
             float seed = hash(floor(lattice));
             float star = 1.0 - smoothstep(0.02,0.19,length(fract(lattice)-vec2(0.5)));
@@ -943,7 +952,7 @@ export class PacificWorld {
         const mx = d.x + (m === 0 ? -d.r * 0.25 : d.r * 0.28);
         sp.position.set(mx, d.h * 0.48, d.z + (m === 0 ? 22 : -28));
         sp.scale.set(d.r * 1.15, d.h * 0.42, 1);
-        this.valleyMists.push({ sprite: sp, baseX: mx, phase: d.seed + m * 2.1 });
+        this.valleyMists.push({ sprite: sp, baseX: mx, baseZ: sp.position.z, phase: d.seed + m * 2.1 });
         this.group.add(sp);
       }
     }
@@ -1191,28 +1200,6 @@ export class PacificWorld {
     this.group.add(ship);
   }
 
-  private buildRainSystem(): void {
-    const geo = new THREE.BufferGeometry();
-    this.rainPositions = new Float32Array(this.rainCount * 6);
-    for (let i = 0; i < this.rainCount; i++) {
-      const rx = (Math.random() - 0.5) * 140;
-      const ry = (Math.random() - 0.5) * 90;
-      const rz = (Math.random() - 0.5) * 140;
-      const idx = i * 6;
-      this.rainPositions[idx] = rx;
-      this.rainPositions[idx + 1] = ry;
-      this.rainPositions[idx + 2] = rz;
-      this.rainPositions[idx + 3] = rx - 0.6;
-      this.rainPositions[idx + 4] = ry - 4.2;
-      this.rainPositions[idx + 5] = rz + 0.4;
-    }
-    geo.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
-    this.rainMat = new THREE.LineBasicMaterial({ color: 0xcbe8f5, transparent: true, opacity: 0 });
-    this.rainLines = new THREE.LineSegments(geo, this.rainMat);
-    this.rainLines.visible = false;
-    this.group.add(this.rainLines);
-  }
-
   public getIslandCollisionHeight(x: number, z: number): number {
     let maxH = this.coastalDefence?.radarHeight(x,z) ?? -10;
     // Sample the same two triangles per cell as PlaneGeometry, including coastal inlets.
@@ -1346,33 +1333,19 @@ export class PacificWorld {
     // Rotate tender radar dish
     if (!this.tasman) this.tenderRadarDish.rotation.y += dt * 1.4;
 
-    // Drift mountain valley mist wisps gently
+    // Drift downwind in squalls, keeping each wisp anchored near its ridge.
+    const squall=THREE.MathUtils.smoothstep(storminess,.18,.83);
+    const windX=weather?.windX??0,windZ=weather?.windZ??0;
+    const drift=squall/Math.max(12,Math.hypot(windX,windZ));
     for (const m of this.valleyMists) {
       m.sprite.material.color.copy(this.horizonFog.value).lerp(whiteMist,0.65*this.lightLevel.value);
       m.sprite.material.opacity=(0.12+0.18*storminess)*(0.25+0.75*this.lightLevel.value);
-      m.sprite.position.x = m.baseX + Math.sin(time * 0.25 + m.phase) * 18;
+      const sway=Math.sin(time*.25+m.phase)*18;
+      m.sprite.position.x=m.baseX+sway*(1-squall)+windX*drift*(24+sway);
+      m.sprite.position.z=m.baseZ+windZ*drift*(24+sway);
     }
 
-    // 3D tropical squall rain curtain around the aircraft
-    if (rain > 0.08 && focusTarget) {
-      this.rainLines.visible = true;
-      this.rainMat.opacity = Math.min(0.45, rain * 0.52);
-      this.rainLines.position.copy(focusTarget);
-      const posAttr = this.rainLines.geometry.attributes.position as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      for (let i = 0; i < this.rainCount; i++) {
-        const idx = i * 6;
-        arr[idx + 1] -= dt * 78;
-        arr[idx + 4] -= dt * 78;
-        if (arr[idx + 1] < -45) {
-          arr[idx + 1] += 90;
-          arr[idx + 4] += 90;
-        }
-      }
-      posAttr.needsUpdate = true;
-    } else {
-      this.rainLines.visible = false;
-    }
+    this.rain.update(dt,focusTarget,rain,windX,windZ,this.lightLevel.value);
 
     if (this.tasman) return;
     const mat = this.tenderBeaconRing.material as THREE.MeshBasicMaterial;

@@ -60,6 +60,27 @@ test('Spray and negative G recover in the existing grade pass without extra rend
   }finally{fx.dispose();}
 });
 
+test('Cockpit and panel glance protect the dials without resetting exterior wetness',()=>{
+  const {fx,targets}=setup();
+  try{
+    const original=targets(), passes=fx.composer.passes.slice();
+    const {uWetness,uGlassLine}=fx.gradePass.uniforms;
+    for(let i=0;i<120;i++)fx.updateEffects(1/60,1,1,i/60);
+    const wet=uWetness.value;
+    assert.ok(wet>.95);
+    assert.ok(uGlassLine.value<0);
+    fx.setCockpit(true);
+    assert.ok(uGlassLine.value>=.44 && uGlassLine.value<=.5);
+    fx.setCockpit(true,true);
+    assert.ok(uGlassLine.value>=.73 && uGlassLine.value<=.8);
+    fx.setCockpit(false,true);
+    assert.ok(uGlassLine.value<0);
+    assert.equal(uWetness.value,wet);
+    assert.deepEqual(fx.composer.passes,passes);
+    targets().forEach((target,i)=>assert.equal(target,original[i]));
+  }finally{fx.dispose();}
+});
+
 test('Switching cameras and effects reuses the full image and bloom targets',()=>{
   const {fx,targets}=setup();
   const initial=targets();
