@@ -16,6 +16,12 @@
 
 ## 2026-12-20
 
+### Codex · Fly v51 · `d0e68fb` · Waist guns and storm flight
+
+- [Game feel](GAME_DESIGN.md#game-feel) tracks the moving waist barrels, outboard arc, touch aiming, remote sight, wind-driven rain and cockpit preparation. Changed Catalina, MissionEntities, GameEngine, BlisterAim, BlisterTouch, BlisterGuns, PostFX, PrepareCockpit, RainField, PacificWorld, HUD and CrewLink styles, types, package and associated tests.
+- 762 tests passed and production build passed with the existing size warning. Desktop and emulated phone firing, blocked arc, simultaneous aim and touch fire, release and recenter passed. Stations, Mitchell, camera touch, arena aim and solo kit also passed. 60 s 1080p squall with 15 bots averaged 59.91 FPS, 16.8 ms p95 and no buffer resizes. One first Corsair switch fell from 44 to 15.3 ms, but a later browser frame still took 66.7 ms. Catalina first entry still took 35 ms.
+- Fly v51 healthy. Verified live gunner fire, hangar and offline dogfight resume.
+
 ### Codex · Fly v50 · `e27ff99` · Catalina and hangar paint
 
 - [Game feel](GAME_DESIGN.md#game-feel) tracks the new hull, canopy, deck, cockpit batching and pilot paint. Changed Catalina, GameEngine, Hangar, HangarPaint, HangarModel, HangarView, PrepareCockpit, associated graphics, CSS, test scripts and package.json.

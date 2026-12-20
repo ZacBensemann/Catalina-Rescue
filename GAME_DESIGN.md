@@ -364,6 +364,9 @@
 
 ## Game Feel
 
+- [x] ~~Aim the Catalina waist guns from their real swivel on desktop and touch.~~ *(Implemented 2026-12-20 by Codex — `d0e68fb`: Project lead and shots from the same axis, exclude the hull and reduce close-range flash. Drag to aim, hold Fire and double-tap to recenter. Remote gunner sights are clearer.)*
+- [x] ~~Add wind-relative rain and layered storm skies while protecting instrument readability.~~ *(Implemented 2026-12-20 by Codex — `d0e68fb`: Rain animates from a static buffer, with one draw and a cockpit mask on the existing lens effect.)*
+- [x] ~~Prepare cockpit vertex bindings before first use and recheck storm timing.~~ *(Implemented 2026-12-20 by Codex — `d0e68fb`: One scissored draw initializes a new seat. Measured a new Corsair and a replacement Mustang in a local arena.)*
 - [x] ~~Preview paint on the selected aircraft in addition to the Catalina.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: The hangar previews locked finishes on all seven models. Apply saves unlocked paint to this pilot for solo play.)*
 - [x] ~~Rebuild the Catalina flying-boat keel, greenhouse and pilot side panels.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: The stepped hull flows into the bow, both crew are behind glass and the cockpit has recessed controls.)*
 - [x] ~~Batch Catalina cockpit hardware and measure camera entry for new arena fighters.~~ *(Implemented 2026-12-20 by Codex — `e27ff99`: Reduced forward interior submissions from 50 to 31 and delayed radar work until a visible panel update. First view latency remains variable.)*

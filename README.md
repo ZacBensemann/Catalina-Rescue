@@ -14,6 +14,8 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
 
+In the Catalina, switch to **BLISTER** to aim the right waist guns when no remote gunner is assigned. Drag on the view to aim, hold **Fire** separately and double-tap the view to recenter. **ARC LIMIT** means the airframe blocks the shot.
+
 Open **Hangar** to inspect the selected aircraft. Switch between **Exterior** and **Cockpit**, drag to look around and scroll or pinch to zoom. The aircraft arrows only change the preview. Use the paint name to cycle through finishes and **Apply** to equip an unlocked colour for your next solo flight. Closing the hangar restores your flight plan.
 
 Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or click the arrows to browse every paint scheme, including locked ones. Your saved paint stays marked **Selected** until you choose an unlocked swatch for your next solo flight.

@@ -52,6 +52,10 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Aim the Catalina waist guns from their real swivel on desktop and touch.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: Project lead and shots from the same axis, exclude the hull and reduce close-range flash. Drag to aim, hold Fire and double-tap to recenter. Remote gunner sights are clearer.)*
+- [x] ~~Add wind-relative rain and layered storm skies while protecting instrument readability.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: Rain animates from a static buffer, with one draw and a cockpit mask on the existing lens effect.)*
+- [x] ~~Prepare cockpit vertex bindings before first use and recheck storm timing.~~ *(Completed 2026-12-20 by Codex — `d0e68fb`: One scissored draw initializes a new seat. Measured a new Corsair and a replacement Mustang in a local arena.)*
+- [ ] Measure Catalina first instrument upload and startup duration separately after cockpit preparation.
 - [x] ~~Preview paint on the selected aircraft in addition to the Catalina.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: The hangar previews locked finishes on all seven models. Apply saves unlocked paint to this pilot for solo play.)*
 - [x] ~~Rebuild the Catalina flying-boat keel, greenhouse and pilot side panels.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: The stepped hull flows into the bow, both crew are behind glass and the cockpit has recessed controls.)*
 - [x] ~~Batch Catalina cockpit hardware and measure camera entry for new arena fighters.~~ *(Completed 2026-12-20 by Codex — `e27ff99`: Reduced forward interior submissions from 50 to 31 and delayed radar work until a visible panel update. First view latency remains variable.)*
@@ -60,7 +64,6 @@
 - [x] ~~Reduce unnecessary quality changes after stable flight and recheck storm frame times.~~ *(Completed 2026-12-20 by Codex — `6c61519`: Automatic resolution confirms brief dips before changing quality. Sustained slow frames still trigger adjustment.)*
 - [x] ~~Inspect all seven aircraft from outside and inside before launch.~~ *(Completed 2026-12-20 by Codex — `5abde7c`: Hangar renders on demand. Touch, keyboard, mouse and controller browsing preserves the selected flight.)*
 - [x] ~~Give fighters distinct windscreens, detailed blades and a working Catalina compass.~~ *(Completed 2026-12-20 by Codex — `5abde7c`: The Mitchell and Cessna gain cabin details, solo arena retains paint through respawn and ocean fog depth matches land.)*
-- [ ] Repeat 1080p storm timing on an idle desktop and compare first cockpit entry in an arena with a new fighter.
 - [x] ~~Keep enemy ranges and the lead guide clear of cockpit instruments.~~ *(Completed 2026-12-20 by Codex — `36b1d80`: An aircraft-specific projection accounts for camera turns. Six desktop and six emulated Galaxy cockpit captures had no estimated dial overlaps.)*
 - [x] ~~Measure camera tap response on emulated Galaxy landscape.~~ *(Completed 2026-12-20 by Codex — `36b1d80`: Under 39 ms worst frame gap over two cycles each. First tap to GPU-fence observations 85–86 ms include scheduling.)*
 - [x] ~~Refresh reflected sky and ocean highlights, improve Catalina gauges and make the touch map usable with 15 bots.~~ *(Completed 2026-12-20 by Codex — `62c0242`: One prefiltered marine reflection capture. Fixed duplicate contacts and the expanded map covering Fire and Flaps.)*
