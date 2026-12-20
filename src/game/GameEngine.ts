@@ -263,7 +263,16 @@ export class GameEngine {
     if(state.winner && !this.arena.state.winner && !this.crashReplay){
       const ownLost=this.landPlane && this.arena.own?.hp && state.rows.some(r=>r.id===this.logPilot && !r.hp && !r.bailed);
       if(ownLost)this.showCrash();
-      else this.breakup=this.arena.finalLoss(state);
+      else {
+        this.crashReplay=this.arena.finalFighter(state,this.world,this.simTime,this.weatherSystem.getState().seaState);
+        if(this.crashReplay){
+          (this.landPlane?.root??this.aircraft.root).visible=false;
+          this.touch?.reset();
+          this.sound.stopContinuous();
+          if(!this.paused)this.sound.playExplosion(true);
+          this.fate.textContent='FINAL KILL  /  '+this.crashReplay.label;
+        }else this.breakup=this.arena.finalLoss(state);
+      }
       if(this.breakup){
         (this.landPlane?.root??this.aircraft.root).visible=false;
         this.touch?.reset();

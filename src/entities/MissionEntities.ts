@@ -943,13 +943,14 @@ export class MissionEntities {
     // second particle stays on the water, leaving a brief line of foam.
     impact.y+=.12;
     this.spawnEffect({
-      pos:impact,tex:this.waterSprayTex,colorHex:0xf6fcff,
-      startScale:.88,endScale:2.4,opacity:.94,life:.37,gravity:27,drag:.95,
+      pos:impact,tex:this.waterSprayTex,colorHex:0xffffff,
+      startScale:1.12,endScale:2.85,opacity:1,life:.37,gravity:27,drag:.95,
       vel:sprayVelocity.set(v.x*.012,9+Math.random()*2,v.z*.012),
     });
     this.spawnEffect({
-      pos:impact,tex:this.waterSprayTex,colorHex:0xd1edf7,
-      startScale:1.1,endScale:3.8,opacity:.76,life:.48,
+      // A cooler foot separates the white jet from sunlit wave crests.
+      pos:impact,tex:this.waterSprayTex,colorHex:0x83c9df,
+      startScale:1.35,endScale:3.8,opacity:.8,life:.48,
     });
   }
 

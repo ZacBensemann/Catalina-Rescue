@@ -15,6 +15,7 @@ import {SettledWrecks} from './SettledWrecks';
 import {ArenaWrecks} from './ArenaWrecks';
 import {Bailout} from './Bailout';
 import {Breakup} from './Breakup';
+import {CrashReplay} from './CrashReplay';
 import type {PacificWorld} from '../world/PacificWorld';
 import {SurfaceDamage} from './Duel';
 import {arenaPosition} from './JoinPosition';
@@ -277,18 +278,32 @@ export class Arena {
   }
   // Only transition into a replay on the winning update. Late arrivals go
   // directly to results, and a pilot who bailed out is never shown dying.
-  finalLoss(next:ArenaState){
-    if(this.state.winner || !next.winner)return;
-    const lost=next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
+  private finalCasualty(next:ArenaState){
+    if(this.state.id!==next.id || this.state.winner || !next.winner)return;
+    return next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
       this.state.rows.some(old=>old.id===r.id && old.hp>0 && old.life===r.life));
-    if(!lost?.pose)return;
-    // Breakup and ArenaWrecks use the Catalina's hull and detachable wings.
-    // The pilot's own fighter uses GameEngine's model-specific crash replay.
-    if(lost.model && lost.model!=='catalina'){
-      const model=this.models.get(lost.id);
-      if(model)model.root.visible=false;
-      return;
-    }
+  }
+  finalFighter(next:ArenaState,world:PacificWorld,time=0,sea=1):CrashReplay|undefined{
+    const lost=this.finalCasualty(next);
+    if(!lost?.pose || lost.id===this.playerId || !lost.model || lost.model==='catalina')return;
+    // The last snapshot may arrive before a new airframe has been rendered.
+    const model=this.models.get(lost.id);
+    const source=model?.kind===lost.model ? model.root : this.fighterExterior(lost.model);
+    const position=new Vector3().fromArray(lost.pose);
+    const rotation=new Quaternion().fromArray(lost.pose,3).normalize();
+    const velocity=new Vector3().fromArray(lost.pose,7);
+    const wave=(x:number,z:number)=>world.getWaveHeight(x,z,time,sea);
+    const ground=(x:number,z:number)=>world.getIslandCollisionHeight(x,z);
+    const replay=new CrashReplay(this.scene,source,position,rotation,velocity,
+      (x,z)=>Math.max(ground(x,z),wave(x,z)),wave(position.x,position.z)>=ground(position.x,position.z));
+    this.disposeReplay();
+    for(const plane of this.models.values())plane.root.visible=false;
+    return replay;
+  }
+  finalLoss(next:ArenaState){
+    const lost=this.finalCasualty(next);
+    // Only the Catalina uses the detachable wings and hull in Breakup.
+    if(!lost?.pose || (lost.model && lost.model!=='catalina'))return;
     const parts=lost.surfaces;
     const section=parts && parts[2]>Math.max(parts[0],parts[1]) ? 2 :
       parts && parts[1]>parts[0] ? 1 : -1;

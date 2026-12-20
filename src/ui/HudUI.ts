@@ -90,25 +90,27 @@ function rearGuide({clock,altitude,distance}:NonNullable<HudSnapshot['rearThreat
   return 'CHECK '+clock+' · '+height+' · '+Math.max(10,Math.round(distance/10)*10)+'m';
 }
 
-function controlGuide(snap: HudSnapshot) {
+function controlGuide(snap: HudSnapshot, clock?:number) {
   const zone = snap.arena?.zone;
   if (!zone) return '';
   const distance = Math.hypot(zone.x - snap.shipX, zone.z - snap.shipZ);
   const status = zone.status.toUpperCase();
+  const check=clock ? ' / CHECK '+clock : '';
   // Preview the handoff without losing an altitude correction over the ring.
   if(zone.rotating && zone.sector && zone.remaining!=null && zone.remaining<=8 &&
      zone.nextX!=null && zone.nextZ!=null){
     const next=String(Math.round(bearingToPointDeg(snap.shipX,snap.shipZ,zone.nextX,zone.nextZ))%360).padStart(3,'0');
     const action=distance>zone.radius ? status : snap.altitudeMeters<10 ? 'CLIMB ABOVE 10 M'
       : snap.altitudeMeters>zone.ceiling ? 'DESCEND BELOW '+zone.ceiling+' M' : status+' · IN ZONE';
-    return action+' / NEXT '+(zone.sector%3+1)+' · '+next+'°';
+    return action+' / NEXT '+(zone.sector%3+1)+' · '+next+'°'+check;
   }
   const course = String(Math.round(bearingToPointDeg(snap.shipX, snap.shipZ, zone.x, zone.z)) % 360).padStart(3, '0');
   if (distance > zone.radius) {
-    return `${status} / ${course}° · ${(distance / 1000).toFixed(1)} KM · BELOW ${zone.ceiling} M`;
+    return `${status} / ${course}° · ${(distance / 1000).toFixed(1)} KM · BELOW ${zone.ceiling} M`+check;
   }
   if (snap.altitudeMeters < 10) return status+' / CLIMB ABOVE 10 M';
   if (snap.altitudeMeters > zone.ceiling) return `${status} / DESCEND BELOW ${zone.ceiling} M`;
+  if(check)return status+' / IN ZONE'+check;
   return `${status} / IN ZONE · ${Math.floor(zone.radius - distance)} M TO EDGE`;
 }
 
@@ -766,6 +768,7 @@ export class HudUI {
     let showingThreat=false;
     if(snap.arena){
       const a=snap.arena;
+      const zone=snap.hullRatio>=.35 ? a.zone : undefined;
       // Keep immediate hazards and mission orders ahead of rear traffic.
       const priority=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
@@ -776,15 +779,20 @@ export class HudUI {
           a.engineWarning.endsWith('OUT')?'  /  '+(a.engineWarning.startsWith('LEFT')?'RIGHT':'LEFT')+' RUDDER':'')
         : leaking && a.flood>0 ? 'FLOODING '+Math.ceil(a.flood)+'%  /  DRAINING'
         : leaking && snap.altitudeMeters<80 ? 'HULL LEAK  /  IDLE 8 S AFTER SPLASHDOWN'
-        : a.zone && snap.hullRatio>=.35 ? controlGuide(snap)
-        : snap.hullRatio<1 && (a.damage || snap.hullRatio<.35 || snap.altitudeMeters<80)
+        : !zone && snap.hullRatio<1 && (a.damage || snap.hullRatio<.35 || snap.altitudeMeters<80)
           ? (a.damage || 'HULL '+Math.round(snap.hullRatio*100)+'%')+
           (snap.altitudeMeters<80?'  /  LAND ON WATER TO REPAIR':a.damage?'  /  HULL '+Math.round(snap.hullRatio*100)+'%':'')
         : '');
-      const threat=!priority && !a.winner && !a.clock?.overtime && a.signal!=='lost' &&
+      // With the map hidden there is no ring around a pursuer. Share the
+      // zone strip, except when the pilot needs a climb or descent order.
+      const allowCheck=!zone || (document.documentElement.dataset.mapSide==='off' &&
+        (Math.hypot(zone.x-snap.shipX,zone.z-snap.shipZ)>zone.radius ||
+          (snap.altitudeMeters>=10 && snap.altitudeMeters<=zone.ceiling)));
+      const threat=!priority && allowCheck && !a.winner && !a.clock?.overtime && a.signal!=='lost' &&
         snap.missionState==='playing' ? snap.rearThreat : undefined;
       showingThreat=!!threat;
-      const cue=priority || (threat ? rearGuide(threat)
+      const cue=priority || (zone ? controlGuide(snap,threat?.clock)
+        : threat ? rearGuide(threat)
         : snap.hullRatio<1 ? 'HULL '+Math.round(snap.hullRatio*100)+'%'
         : a.clock?.overtime ? 'OVERTIME  /  NEXT KILL WINS'
         : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS');

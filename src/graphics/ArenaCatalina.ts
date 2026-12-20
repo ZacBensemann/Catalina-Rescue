@@ -53,19 +53,27 @@ function fittings(){
 function fleet(original:BufferGeometry){
   const neutral=mergeGeometries([original,fittings()]);
   neutral.computeBoundingSphere();
-  // Use the existing recognition bands on both sides of the wings, the fin
-  // cap and the engine rims. Navigation lights and national insignia keep
+  // Use the existing recognition bands on both sides of the wings, the upper
+  // fin and the engine rims. Navigation lights and national insignia keep
   // their own colours. Never write to the shared formation or wreck skin.
   function teamPaint(hex:number){
     const shape=neutral.clone();
     const {position,color}=shape.attributes;
     const tint=new Color(hex);
+    // Move both copies of the inboard ring along FormationPlane's linear
+    // wing taper, leaving a gap beyond the roundel bars at 10.70 metres.
+    const inner=10.95;
+    const taper=(span:number)=>1-.36*(span-6.75)/(13.14-6.75);
+    const ratio=taper(inner)/taper(11.9);
     for(let i=0;i<original.attributes.position.count;i++){
       const x=Math.abs(position.getX(i)),y=position.getY(i),z=position.getZ(i);
+      if(Math.abs(x-11.9)<.001){
+        position.setXYZ(i,Math.sign(position.getX(i))*inner,3.34+(y-3.34)*ratio,-1.1+(z+1.1)*ratio);
+      }
       const band=x>11.8 && x<12.6;
-      const fin=z>6 && y>4.85;
+      const fin=z>6 && y>3.7 && x<.3;
       const ring=x>2.9 && x<4.9 && z<-3.88 && z>-4.22;
-      if(!(band||fin||ring) || color.getX(i)<=color.getY(i))continue;
+      if(!fin && (!(band||ring) || color.getX(i)<=color.getY(i)))continue;
       const light=band && y<3.3 ? .8 : 1;
       color.setXYZ(i,tint.r*light,tint.g*light,tint.b*light);
     }

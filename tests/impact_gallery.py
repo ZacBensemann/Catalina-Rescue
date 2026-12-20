@@ -37,9 +37,12 @@ observe = """(() => {
                 let spray=0;
                 if(data)for(let i=0;i<n*9;i+=9){
                     const r=data[i+4],g=data[i+5],b=data[i+6];
+                    // Linear RGB for the white jet and 0x83c9df foam base.
+                    const jet=r===1 && g===1 && b===1;
+                    const foam=Math.abs(r-.227)<.005 && Math.abs(g-.584)<.005 && Math.abs(b-.738)<.005;
                     // The pilot fires to port. Exclude return fire aimed at the flight path.
                     if(data[i]<-12 && data[i]>-160 && Math.abs(data[i+1])<5 &&
-                       r<g && g<b && b>.85 && data[i+7]>0)spray++;
+                       (jet || foam) && data[i+7]>0)spray++;
                 }
                 probe.count=Math.max(probe.count,spray);
             }
@@ -88,6 +91,20 @@ start = """() => {
 }"""
 
 
+def plume_height(rgb):
+    """Strongest narrow, pale-blue vertical feature in the port impact area."""
+    best = 0
+    for x in range(6, len(rgb[0])-6):
+        column = []
+        for row in rgb:
+            r, g, b = row[x][:3]
+            # Compare with both shoulders to reject broad wave reflections.
+            contrast = r - max(row[x-6][0], row[x+6][0])
+            column.append(r > 95 and g > r+4 and b > r+16 and contrast > 34)
+            best = max(best, sum(column[-12:]))
+    return best
+
+
 def check(page, url, prefix):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -125,9 +142,25 @@ def check(page, url, prefix):
         page.mouse.up()
         page.evaluate('spray.released=true')
     page.wait_for_function('!!spray.frames.calm', timeout=6000)
+    heights = {}
     for key in ['idle', 'contact', 'burst', 'trailing', 'calm']:
         data = page.evaluate("key=>spray.frames[key].toDataURL().split(',')[1]", key)
         Path(f'{prefix}-{key}.png').write_bytes(b64decode(data))
+        # The fixed 1280×720 chase camera sees impacts below and to port of
+        # the aim point as the pilot overtakes the rounds. Read only this crop,
+        # after the timed sequence. Waves and dispersion vary between runs.
+        patch = page.evaluate("""key=>{
+            const ctx=spray.frames[key].getContext('2d');
+            const bytes=ctx.getImageData(304,480,86,50).data;
+            return Array.from({length:50},(_,y)=>Array.from({length:86},(_,x)=>{
+                const i=(y*86+x)*4;
+                return [bytes[i],bytes[i+1],bytes[i+2]];
+            }));
+        }""", key)
+        heights[key] = plume_height(patch)
+    gain = max(heights['burst'], heights['trailing']) - max(heights['idle'], heights['calm'])
+    print('Spray pixel evidence (out of 12 vertical pixels)', heights, 'gain', gain,
+          'review contrast against wave crests' if gain < 2 else '', flush=True)
     samples = page.evaluate('spray.samples')
     peak = max(s['count'] for s in samples)
     first = next(s for s in samples if s['count'])
