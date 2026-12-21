@@ -180,6 +180,8 @@
 
 ## Geometry & Detail
 
+- [x] ~~Bring the six other aircraft closer to the Catalina in close views.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Added model-specific cockpit hardware, surface markings and mechanical parts. Distant aircraft keep the cheaper geometry.)*
+
 - [ ] Level of Detail (LOD)
 - [ ] HLOD (Hierarchical LOD)
 - [ ] Virtual Geometry (Nanite-style)
@@ -363,6 +365,9 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Show where moving gunboats will be on bomb impact.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Pilot and B-25 crew sights share patrol and fall-time predictions. A saved display toggle leaves the original cross in place.)*
+- [x] ~~Show live movement and buttons while binding a joystick.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Test inputs suspends menu navigation. Device selection isolates axis and button capture.)*
 
 - [x] ~~Direct AI squadron mates during team battles.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Cover, Attack, Regroup, Defend and Free hunt share a team cooldown. The server validates leaders and targets.)*
 - [x] ~~Optionally launch from Pacific carriers.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Map-specific launches from CV-47 in Free Flight and opposing decks in Team battle. One lane per team, airborne overflow and launch protection.)*
@@ -599,6 +604,8 @@
 - [ ] Follow-Through
 
 ## Audio
+
+- [x] ~~Replace electronic mission chimes and synthetic music fallbacks.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Removed the success arpeggio. First Light leads into a three-track orchestral battle rotation with sampled strings, brass, winds and percussion.)*
 
 - [ ] Spatial Audio
 - [ ] HRTF

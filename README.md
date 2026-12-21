@@ -26,6 +26,8 @@ Open **Hangar** to inspect the selected aircraft. Switch between **Exterior** an
 
 Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or click the arrows to browse every paint scheme, including locked ones. Your saved paint stays marked **Selected** until you choose an unlocked swatch for your next solo flight.
 
+To check a new stick, open **Controls & Keybinds**, choose the device and press **Test inputs**. Move the stick, twist the rudder and sweep the throttle. Check that the dot moves in the expected direction and each button lights up. Press **Esc** or **Done testing**, then choose **Bind Axis** or a button action. Selecting a device keeps other controllers from taking the binding.
+
 Open **Settings → Pilot → Controls & key bindings** in the lobby or during flight. In flight, press **O** or tap the settings cog. Bindings save immediately. Choose **Done** to return to your pending flight settings, then **Apply settings** to save those changes. You can also open **Controls & Keybinds** directly from the lobby. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
 
 ### Carrier takeoffs
@@ -169,6 +171,8 @@ This test server accepts connections only from this computer. For transfers to a
 
 ### Operation Breakwater
 
+For moving ships, line up the gold impact cross with the diamond at the end of the ship’s course line. The number is the bomb’s fall time. Green means the bomb is ready and the predicted miss is under 24 metres. The guide assumes the boat follows its patrol and the bomb reaches sea level. Switch **Moving ship bomb guide** off in Settings to keep only the impact cross.
+
 A gunboat destroyed by bombs or gunfire leaves a broken hull, foam and an oil slick. Smoke fades as the wreck settles. Wingmen joining later can still see where the boat went down.
 
 Choose **Free Flight → Naval targets → Operation Breakwater**. Try the B-25 and hold your initial course. At the **DROP NOW** cue, tap Bomb or press Z. The cue predicts where a moving patrol will be when the bomb reaches sea level. Check for land in the flight path.
@@ -187,7 +191,7 @@ Host Pacific Free Flight and choose B-25 Mitchell. Select three gunboats for a b
 
 - The pilot flies both engines on one throttle and fires the nose guns.
 - The gunner selects nose or tail view and aims above the dashed line. The dorsal turret fires independently of the pilot. Downward view is for observation.
-- Operations selects Bombsight. The cross predicts impact at sea level. Line it up with a ship and tap **Drop bomb** or press A on a connected Xbox controller. The pilot and bombardier share the five-second reload. Hills can intercept a bomb before it reaches the cross.
+- Operations selects Bombsight. The cross predicts impact at sea level. Line it up with the projected ship diamond and tap **Drop bomb** or press A on a connected Xbox controller. The pilot and bombardier share the five-second reload. Hills can intercept a bomb before it reaches the cross.
 
 The Mitchell also flies in Co-op Dogfight and on the Tasman map. Bombs are available in Pacific Free Flight.
 
@@ -238,7 +242,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 Open **Settings → Audio**. Preview **Master volume** from 0 to 100% or switch **Game audio** off. Choose **Apply settings** to remember your preferences. **M** and the in-flight audio button share the same mute switch. Crew voice chat has separate controls.
 
 - **Lobby music** plays the orchestral theme *First Light* after your first interaction. Listen for the engines as you launch.
-- **Dogfight music** plays *Soundings*, a related orchestral score for combat.
+- **Dogfight music** cycles through *Soundings*, *Pursuit* and *Squall*. The next track loads near the end of the current one.
 - **Pilot radio chatter** enables generated pilot voices for contact reports, hits, kills and squadron replies. The pilots give way to live crew voice chat.
 
 ### Squadron orders

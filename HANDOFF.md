@@ -2,17 +2,19 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-21 · **Last Agent:** Neon · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-21 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
-> **Latest local/GitHub input update (post-v59):** Added **Thrustmaster TCA Sidestick Airbus (`044f:0405`, `T.A320 Pilot`)** driver, declarative `ControllerDriverSpec` registry + unlisted-joystick auto-detection + `tools/inspect-usb-controllers.ps1`, sister TCA/Turtle Beach/WinWing/Virpil profiles, and seamless dual-stick active switching (`src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`). Verified 51/51 targeted controller/input tests (including `menu-gate.mjs`) and `npm run build` (0 errors). Pairs with Astra's `JoystickMonitor.ts` visual I/O feedback work.
+> **Controller support in v60:** Added **Thrustmaster TCA Sidestick Airbus (`044f:0405`, `T.A320 Pilot`)** driver, declarative `ControllerDriverSpec` registry + unlisted-joystick auto-detection + `tools/inspect-usb-controllers.ps1`, sister TCA/Turtle Beach/WinWing/Virpil profiles, and seamless dual-stick active switching (`src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`). Verified 51/51 targeted controller/input tests (including `menu-gate.mjs`) and `npm run build` (0 errors). Pairs with Astra's `JoystickMonitor.ts` visual I/O feedback work.
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v59](https://mayday-pacific.fly.dev/) at `1f2d512` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v60](https://mayday-pacific.fly.dev/) at `30e78c3` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- Use Controls & Keybinds → Test inputs with one device selected. Try Settings → Moving ship bomb guide during Operation Breakwater. Match the gold cross to the ship diamond. Inspect the improved aircraft in Hangar. Lobby and dogfight now use four stereo orchestral tracks with no synthesized fallback.
+- Verified 929 tests, production build, Edge checks of joystick, sights, cockpit and music. Fly passed health and DNS checks. Try both physical sticks together and check pilot feedback on orchestral balance.
 - Choose Dogfight → Team battle → Team carriers with allied bots. Advance to 90% power. Use Orders for Cover, Attack, Regroup, Defend or Free hunt. Free flight also has optional CV-47 starts.
 - Use Settings → Audio for the orchestral score and generated radio clips. See tools/audio/README.md for offline rendering. Use Settings → Pilot for pitch assist. Existing manual settings remain manual.
-- Verified 912 tests and build, two local carrier launches and orders, simulated touch, live Breakwater gunboat and radar strike, public carrier flight, audio assets and key bindings. Next test sustained 16-pilot rounds across physical devices and different networks.
+- Previous v59 checks included 912 tests and build, two local carrier launches and orders, simulated touch, live Breakwater gunboat and radar strike, public carrier flight, audio assets and key bindings. Next test sustained 16-pilot rounds across physical devices and different networks.
 
 ## Earlier handoffs
 

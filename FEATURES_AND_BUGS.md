@@ -53,6 +53,11 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Show where moving gunboats will be on bomb impact.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
+- [x] ~~Show live movement and buttons while binding a joystick.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
+- [x] ~~Bring the six other aircraft closer to the Catalina in close views.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
+- [x] ~~Replace electronic mission chimes and synthetic music fallbacks.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
+
 - [x] ~~Direct AI squadron mates during team battles.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Cover, Attack, Regroup, Defend and Free hunt share a team cooldown. The server validates leaders and targets.)*
 - [x] ~~Optionally launch from Pacific carriers.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Map-specific launches from CV-47 in Free Flight and opposing decks in Team battle. One lane per team, airborne overflow and launch protection.)*
 - [x] ~~Smooth remote aircraft and reduce crowded match costs.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Bounded pose prediction, queue pressure checks and distant fighter models.)*

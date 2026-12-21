@@ -16,6 +16,13 @@
 
 ## 2026-12-21
 
+### Codex · 30e78c3 · Joystick testing, moving targets, aircraft and orchestra
+
+- [Game feel](GAME_DESIGN.md#game-feel) · Added stick movement, axis readings, button lights and device-specific capture to ControlRemapper and JoystickMonitor. NavalLead, BombLead, BombRack, Breakwater, GameEngine, CrewCamera, HudUI, FlightSettings, types and startGame share optional moving-ship guidance.
+- [Geometry](GAME_DESIGN.md#geometry--detail) · LandPlane, CockpitDetails and Mitchell add instrument surrounds, individual controls, markings and engine detail across six airframes.
+- [Audio](GAME_DESIGN.md#audio) · SoundEngine, SampledScore, BattlePlaylist, src/assets/audio and tools/audio replace the synthesized fallback and chime. First Light, Soundings, Pursuit and Squall use 118 CC0 recordings. Combat prepares one successor at a time.
+- Checked package.json and tests with 929 passing tests and a successful production build. Edge passed a moving gunboat strike, saved guide toggle, simulated controller selection, rebinding, reconnect, all seven hangar and cockpit views, music transitions, radio, mute and pause. Phone views used emulation.
+
 ### Neon · Thrustmaster TCA Sidestick Airbus (`044f:0405`), Generalized Driver Registry & Dual-Stick Switching
 - **Agent:** Neon
 - **Changes:**
