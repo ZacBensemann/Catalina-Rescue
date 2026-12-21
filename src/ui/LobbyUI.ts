@@ -183,7 +183,8 @@ export class LobbyUI {
       else if(teams)parts.push('Team Deathmatch',label('team-limit'));
       else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
       if(arena){
-        const timing=arenaTimePlan(teams,select('team-minutes').value,beta);
+        if(!teams)parts.push(label('ffa-limit'));
+        const timing=arenaTimePlan(arena,select('team-minutes').value,beta);
         if(timing)parts.push(timing);
       }
       if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
@@ -408,6 +409,20 @@ export class LobbyUI {
           <div id="escort-options" hidden>
             <label class="battle-rule">Rules
               <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+            </label>
+            <label class="battle-rule" hidden>Round ends by
+              <select id="round-end">
+                <option value="open">No limit</option>
+                <option value="score">Score</option>
+                <option value="time">Time</option>
+                <option value="both">Score or time</option>
+              </select>
+            </label>
+            <label class="battle-rule" hidden>Score target
+              <select id="ffa-limit">
+                <option value="0">No score limit</option>
+                ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">${limit},000 points</option>`).join('')}
+              </select>
             </label>
             <label class="battle-rule" hidden>Team victory
               <select id="team-limit">
@@ -752,6 +767,9 @@ export class LobbyUI {
     preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
+    const roundEnd=this.container.querySelector<HTMLSelectElement>('#round-end')!;
+    const ffaLimit=this.container.querySelector<HTMLSelectElement>('#ffa-limit')!;
+    const target=()=>rules.value==='teams'?teamLimit:ffaLimit;
     const teamMinutes=this.container.querySelector<HTMLSelectElement>('#team-minutes')!;
     const collisions=this.container.querySelector<HTMLSelectElement>('#arena-collisions')!;
     const fighters=this.container.querySelector<HTMLSelectElement>('#fighter-count')!;
@@ -843,9 +861,14 @@ export class LobbyUI {
     };
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
-    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,teamLimit.value,teamMinutes.value,
+    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,target().value,teamMinutes.value,
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
     const showFightBrief=()=>{
+      const timed=teamMinutes.value!=='0';
+      const scoring=target().value!=='0';
+      const objective=['rotating','control'].includes(target().value);
+      roundEnd.parentElement!.hidden=!isArena() || objective;
+      roundEnd.value=scoring?(timed?'both':'score'):(timed?'time':'open');
       fightOptions.toggleAttribute('data-solo-bots',soloBots());
       if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
     };
@@ -853,7 +876,8 @@ export class LobbyUI {
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
       teamLimit.parentElement!.hidden=!teams;
-      teamMinutes.parentElement!.hidden=!teams;
+      ffaLimit.parentElement!.hidden=rules.value!=='arena';
+      teamMinutes.parentElement!.hidden=!isArena();
       collisions.parentElement!.hidden=!isArena();
       fighters.disabled=isArena();
       fighters.parentElement!.hidden=isArena();
@@ -871,7 +895,15 @@ export class LobbyUI {
       showFightBrief();
     };
     rules.onchange=applyRules;
-    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=showFightBrief;
+    // The preset suggests defaults. Editing individual values always updates
+    // that selector, so the brief and the battle payload use the same fields.
+    roundEnd.onchange=()=>{
+      const choice=roundEnd.value, goal=target();
+      goal.value=choice==='score' || choice==='both' ? (goal.value==='0'?'5':goal.value) : '0';
+      teamMinutes.value=choice==='time' || choice==='both' ? (teamMinutes.value==='0'?'3':teamMinutes.value) : '0';
+      showFightBrief();
+    };
+    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=ffaLimit.onchange=showFightBrief;
     // Offline, the pilot takes one aircraft and at least one opponent must fly.
     // In a room human pilots can fill both sides, and the relay assigns bot slots.
     const syncRoster=()=>{
@@ -981,8 +1013,9 @@ export class LobbyUI {
           const {enemies,allies,models}=syncRoster();
           const rotating=teams && teamLimit.value==='rotating';
           const control=rotating || (teams && teamLimit.value==='control');
-          const battle={map:this.map,teams,control,rotating,carrierStart:teams && launch.value==='carrier',killLimit:teams && !control?Number(teamLimit.value):0,
-            minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,...models,
+          const battle={map:this.map,teams,control,rotating,manualRespawn:true,ffaLimits:!teams,
+            carrierStart:teams && launch.value==='carrier',killLimit:control?0:Number(target().value),
+            minutes:Number(teamMinutes.value),collisions:collisions.value==='on',enemies,allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
           if(!net.inRoom){
             const model=isFighter(plane.value) && plane.value!=='mitchell'?plane.value:'catalina';

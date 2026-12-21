@@ -178,6 +178,10 @@ export class GameEngine {
     if(!row || row.hp || this.paused || this.arena?.state.winner)return;
     this.kitChoice={model,weapon};
     this.arena?.selectKit(model,weapon);
+  },(model,weapon)=>{
+    if(this.paused || !this.arena || this.arena.state.winner || this.arena.respawnPending)return;
+    this.input.suppressMenuButtons();
+    this.arena.respawn(model,weapon);
   });
   private readonly scarLayers=new WeakMap<THREE.Object3D,BattleScars>();
   private scars?:BattleScars;
@@ -494,6 +498,10 @@ export class GameEngine {
     this.renderer.setPixelRatio(this.budget.ratio);
     this.postFX.setSize(viewport.width, viewport.height);
   }
+  private pointerRear=false;
+  private peeking=false;
+  private readonly resetTarget:()=>void;
+  setRearPeek(held:boolean){ this.pointerRear=held && !this.paused; }
   private lastFrameTs = 0;
   private readonly cockpitProjection=new THREE.Matrix4();
   private onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
@@ -502,12 +510,15 @@ export class GameEngine {
   constructor(
     canvas: HTMLCanvasElement,
     callbacks: {
+      onTargetLock:()=>void;
+      onResetTarget:()=>void;
       onHudUpdate: (snapshot: HudSnapshot, islands: PacificWorld['islands']) => void;
       onGamepadPoll: (pads: ReturnType<InputManager['getConnectedGamepads']>) => void;
       onPauseRequest: () => void;
     },
     graphics:Graphics
   ) {
+    this.resetTarget=callbacks.onResetTarget;
     this.onHudUpdate = callbacks.onHudUpdate;
     this.onGamepadPoll = callbacks.onGamepadPoll;
 
@@ -553,6 +564,9 @@ export class GameEngine {
         if(action==='parking') this.parkingBrake=!this.parkingBrake;
       },
       onToggleGear: down => this.toggleGear(down),
+      onTargetLock: () => {
+        if(!this.paused && this.missionState==='playing' && !this.peeking && this.aircraft.hull>0)callbacks.onTargetLock();
+      },
       onToggleCamera: () => this.toggleCameraMode(),
       onHotSwapRole: (role) => {
         this.activeKeyboardRole = role;
@@ -638,6 +652,8 @@ export class GameEngine {
   };
 
   public startMission(config: MissionConfig, continuing?:DuelSeries): void {
+    this.resetTarget();
+    this.pointerRear=this.peeking=false;
     this.endInspection();
     if(this.arena)this.saveFlight(0,true);
     if(!continuing && !(config.series && this.formation?.series && !this.logged && this.missionState!=='playing')){
@@ -921,6 +937,7 @@ export class GameEngine {
   }
 
   public setPaused(p: boolean): void {
+    if(p)this.pointerRear=this.peeking=false;
     if(p)this.sound.stopSinking();
     if(p && this.arena){
       this.arena.pointerBail=false;
@@ -1095,7 +1112,7 @@ export class GameEngine {
     const own=this.arena?.own;
     this.kitPanel.update(!!own && !own.hp && !this.arena?.state.winner,
       this.kitChoice?.model??own?.nextModel??own?.model??'catalina',
-      this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0);
+      this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0,!!this.arena?.respawnPending,!!this.arena?.state.manualRespawn);
     if(this.crashReplay && !this.crashReplay.done){
       this.crashReplay.update(frameTime,this.camera);
       if(!this.arena || this.arena.state.winner){
@@ -1471,7 +1488,11 @@ export class GameEngine {
     const localAim = crewSeats?.gunner || this.tasman ? null : this.input.getGunnerInput(
       (this.waistActive || this.activeKeyboardRole==='gunner') && localGunner.control==='ai'
         ? {...localGunner,control:'keyboard'} : localGunner);
+    const modeForPeek=this.cameraRig.getMode();
+    this.peeking=!inspecting && (modeForPeek==='chase' || modeForPeek==='locked' || modeForPeek==='fpv') &&
+      (this.pointerRear || this.input.rearPeekHeld());
     this.cameraRig.update(this.camera, dt, {
+      peekBehind:this.peeking,
       terrain: this.tasman,
       position: this.flight.position,
       quaternion: this.flight.quaternion,
@@ -1993,14 +2014,13 @@ export class GameEngine {
         if(!motion)continue;
         const target=motion.position;
         const distance=gunOrigin.distanceTo(target);
-        if(distance>900)continue;
+        if(distance>3000)continue;
         const proj=this.projectToScreen(target);
-        if(!proj.inFront)continue;
-        const intercept=arenaIntercept(gunOrigin,target,motion.velocity,rtt,solution);
+        const intercept=proj.inFront && distance<=900 ? arenaIntercept(gunOrigin,target,motion.velocity,rtt,solution) : undefined;
         const lead=intercept && (!this.waistActive || this.waist.allows(intercept,this.flight.quaternion)) ? this.projectToScreen(this.landPlane ? intercept :
           interceptCue(this.camera.position,gunOrigin,intercept)) : undefined;
         enemies.push({id:row.id,kind:'fighter',x:target.x,y:target.y,z:target.z,hpRatio:row.hp/100,
-          distance,screenX:proj.x,screenY:proj.y,inFront:true,leadScreenX:lead?.inFront?lead.x:-1,leadScreenY:lead?.inFront?lead.y:-1});
+          distance,screenX:proj.x,screenY:proj.y,inFront:proj.inFront,leadScreenX:lead?.inFront?lead.x:-1,leadScreenY:lead?.inFront?lead.y:-1});
       }
     }
     const stickLabel = this.input.getActiveStickLabel();
@@ -2094,6 +2114,7 @@ export class GameEngine {
     }
     this.onHudUpdate(
       {
+        peekBehind:this.peeking && this.aircraft.hull>0 && !this.arena?.state.winner,
         standings:this.formation && (this.formation.scores || (patrol && multiplayer.inRoom)) ? {
           rejoin:this.formation.recovery.seconds, rows:this.formation.scores?.rows??[], pilot:multiplayer.playerId && multiplayer.scoreId(multiplayer.playerId), lead:multiplayer.isHost
         }:undefined,

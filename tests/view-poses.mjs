@@ -63,3 +63,27 @@ for (const [mode, side] of [['fpv', 1], ['blister_gunner', 1], ['blister_gunner'
     });
   }
 }
+
+for (const mode of ['chase','locked','fpv','blister_gunner','winch_cam']) {
+  test(mode+' tracks manoeuvres under an instant rear peek and releases on the same frame',()=>{
+    const active=station(mode,60,1), normal=station(mode,60,1);
+    const pilot=['chase','locked','fpv'].includes(mode);
+    for(let i=0;i<65;i++){
+      const held=i>=3 && i<63;
+      active.ctx.peekBehind=held;
+      active.ctx.quaternion.setFromAxisAngle(new Vector3(1,0,0),i*Math.PI/60);
+      normal.ctx.quaternion.copy(active.ctx.quaternion);
+      active.step(Math.sin(i*.05));normal.step(Math.sin(i*.05));
+      assert.equal(active.rig.getMode(),mode);
+      if(held && pilot){
+        const aft=new Vector3(0,0,1).applyQuaternion(active.ctx.quaternion);
+        assert.ok(active.camera.getWorldDirection(new Vector3()).dot(aft)>.99999);
+        assert.ok(active.camera.position.clone().sub(active.ctx.position).dot(aft)>10);
+      }else{
+        assert.ok(active.camera.position.distanceTo(normal.camera.position)<1e-8);
+        assert.ok(active.camera.quaternion.angleTo(normal.camera.quaternion)<1e-6);
+        assert.equal(active.camera.fov,normal.camera.fov);
+      }
+    }
+  });
+}

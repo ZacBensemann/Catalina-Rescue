@@ -1,3 +1,5 @@
+import {TargetLock,leadCost} from './TargetLock';
+import './target-lock.css';
 import {NavalLead} from './NavalLead';
 import {GunHit} from './GunHit';
 import {CockpitSight} from './CockpitSight';
@@ -135,7 +137,18 @@ export class HudUI {
   private leadPip!: HTMLElement;
   private leadLine!: SVGLineElement;
   private leadId?:string;
+  private readonly lock=new TargetLock();
+  private lockHint='';
+  private releasePeek?:()=>void;
+  public get lockedTargetId(){return this.lock.id;}
+  public toggleTargetLock(){this.lock.toggle();}
+  public resetTargetLock(){
+    this.lock.reset();
+    this.leadId=undefined;
+    this.releasePeek?.();
+  }
   private leadMarker?:HTMLElement;
+  private markedMarker?:HTMLElement;
   private reticleEl!: HTMLElement;
   private blisterHintUntil?:number;
   private radarSweepRad = 0;
@@ -165,6 +178,7 @@ export class HudUI {
       onBailHeld: (held:boolean) => void;
       onToggleGear: () => void;
       onToggleCam: () => void;
+      onRearPeek: (held:boolean)=>void;
       onOpenLobby: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
@@ -179,11 +193,36 @@ export class HudUI {
     this.gunHit=new GunHit(this.container);
     this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
     this.cameraButton.update('chase');
+    const mark=this.readouts.get('#btn-hud-lock')!;
+    const rear=this.readouts.get('#btn-hud-rear')!;
+    mark.onclick=()=>this.toggleTargetLock();
+    mark.onpointerdown=e=>e.stopPropagation();
+    let pointer:number|undefined;
+    const release=this.releasePeek=()=>{
+      if(pointer===undefined)return;
+      pointer=undefined;
+      callbacks.onRearPeek(false);
+    };
+    rear.onpointerdown=e=>{
+      if(e.button!==0 || pointer!==undefined)return;
+      e.preventDefault();
+      e.stopPropagation();
+      pointer=e.pointerId;
+      rear.setPointerCapture(pointer);
+      callbacks.onRearPeek(true);
+    };
+    rear.onpointerup=rear.onpointercancel=rear.onlostpointercapture=e=>{
+      if(e.pointerId===pointer)release();
+    };
+    window.addEventListener('blur',release);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
     const refreshKeys=()=>{
       const key=briefingKeys();
       const suffix=(label:string)=>label==='Unbound'?'':' ('+label+')';
       const assist=key('assist'), pause=key('pause');
       this.assistHint=assist==='Unbound'?'':' ['+assist+']';
+      this.lockHint=suffix(key('targetLock'));
+      setReadout(rear,'REAR'+suffix(key('rearPeek')));
       this.muteHint=suffix(key('mute'));
       this.gearHint=suffix(key('gear'));
       const mute=this.readouts.get('#btn-hud-mute')!;
@@ -233,6 +272,7 @@ export class HudUI {
   }
 
   public hide(): void {
+    this.releasePeek?.();
     this.gunHit.update(undefined);
     this.blisterHintUntil=undefined;
     this.readouts.get('#blister-hint')!.hidden=true;
@@ -253,7 +293,7 @@ export class HudUI {
         <div id="arena-beta-clock" role="timer" hidden></div>
         <div id="arena-signal" role="status" aria-atomic="true"></div>
         <div id="arena-team-score" hidden aria-label="Team kills">
-          <span data-team="red"></span> · <span data-team="blue"></span>
+          <span data-team="red"></span><span id="team-divider"> · </span><span data-team="blue"></span>
           <span id="arena-goal" hidden></span>
           <span id="arena-sector" role="timer" hidden></span>
           <span id="arena-clock" role="timer" hidden></span>
@@ -282,6 +322,11 @@ export class HudUI {
         </div>
       </section>
       <div id="blister-hint" role="status" hidden>Drag to aim · Hold Fire<br>Double-tap to recenter</div>
+      <div id="target-actions" hidden>
+        <button type="button" class="hud-btn" id="btn-hud-lock" aria-pressed="false" title="Mark the aircraft nearest your sight">LOCK</button>
+        <button type="button" class="hud-btn" id="btn-hud-rear" aria-pressed="false" title="Hold to look behind">REAR</button>
+        <span id="target-bearing" hidden></span>
+      </div>
       <div id="hud-markers" class="hud-markers"></div>
 
       <svg id="hud-lead-svg" class="hud-lead-svg" aria-hidden="true">
@@ -570,9 +615,9 @@ export class HudUI {
     const last = previous?.ranks;
     // A new aircraft can spawn without changing the standings.
     if(!previous || arena.model!==previous.model || arena.weapon!==previous.weapon ||
-       arena.boost!==previous.boost || !!arena.seconds!==!!previous.seconds || winner!==previous.winner){
+       arena.boost!==previous.boost || arena.waitingForRespawn!==previous.waitingForRespawn || winner!==previous.winner){
       const kit=this.arenaPanel.querySelector<HTMLElement>('#arena-kit-current')!;
-      kit.hidden=!!winner || !!arena.seconds;
+      kit.hidden=!!winner || arena.waitingForRespawn;
       kit.textContent=arenaKitLabel(arena.model,arena.weapon)+(arena.boost?' · +15%':'');
       kit.title=arena.boost?'Pilot upgrade · 15% more weapon damage in solo battles':'Current aircraft and weapon';
     }
@@ -629,9 +674,10 @@ export class HudUI {
     this.arenaPanel.hidden = false;
     if (winner || previous?.winner) this.showArenaResults(winner);
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
-    strip.hidden = !teams;
-    strip.setAttribute('aria-label',zone?'Team control time':'Team kills');
-    const reachedGoal = (winner==='red' || winner==='blue') &&
+    strip.hidden = !teams && !killLimit && !clock;
+    for(const el of strip.querySelectorAll<HTMLElement>('[data-team],#team-divider'))el.hidden=!teams;
+    strip.setAttribute('aria-label',zone?'Team control time':teams?'Team kills':'Free-for-all score and time');
+    const reachedGoal = winner==='ffa' ? !!killLimit && ranks[0]?.points>=killLimit*1000 : (winner==='red' || winner==='blue') &&
       (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
     const outcome = betaEnded ? 'Final standings' : clock?.overtime ? 'Overtime win' :
       clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
@@ -640,8 +686,8 @@ export class HudUI {
     this.arenaResults.querySelector('.arena-kicker')!.textContent =
       (arena.local?'Solo vs bots · ':'')+(zone?.rotating?'Island Hop':zone?'Hold the Sky':teams?'Team deathmatch':'Free-for-all')+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
-    goal.hidden = !teams || (!killLimit && !zone);
-    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : 'First to '+killLimit;
+    goal.hidden = !killLimit && !zone;
+    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : teams ? 'First to '+killLimit : 'First to '+killLimit*1000+' pts';
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
@@ -728,7 +774,7 @@ export class HudUI {
     if (snap.sortie === 'dogfight') pill = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
     if (snap.sortie === 'free') pill = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
-    const leaking=!!snap.arena?.leak && !snap.arena.seconds && !snap.arena.winner;
+    const leaking=!!snap.arena?.leak && !snap.arena.waitingForRespawn && !snap.arena.winner;
     if(snap.arena){
       const a=snap.arena;
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
@@ -736,8 +782,8 @@ export class HudUI {
       if(a.zone) pill=(a.zone.rotating?'ISLAND HOP':'HOLD THE SKY')+'  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
       if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
-      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
-      else if(a.collisions && !a.seconds)pill+='  /  CONTACT ON';
+      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':a.teams?'MOST KILLS':'MOST POINTS')+' WINS';
+      else if(a.collisions && !a.waitingForRespawn)pill+='  /  CONTACT ON';
       if(a.local && !a.collision)pill='SOLO · '+pill;
       if(leaking && !a.collision)pill='HULL LEAK  /  '+pill;
     }
@@ -767,7 +813,7 @@ export class HudUI {
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
       if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),snap.launchHint || cue);
     }
-    this.container.classList.toggle('arena-respawning',!!snap.arena?.seconds);
+    this.container.classList.toggle('arena-respawning',!!snap.arena?.waitingForRespawn);
     const bail=q('#arena-bail');
     bail.hidden=!snap.arena?.canBail;
     if(snap.arena?.canBail){
@@ -795,7 +841,8 @@ export class HudUI {
       const a=snap.arena;
       const zone=snap.hullRatio>=.35 ? a.zone : undefined;
       // Keep immediate hazards and mission orders ahead of rear traffic.
-      const priority=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+      const priority=a.waitingForRespawn?(a.view?a.view+'  /  ':'')+(a.seconds?'RESPAWN IN '+a.seconds+' S'
+        : a.respawnPending?'LAUNCHING':a.manualRespawn?'READY TO RESPAWN':'RESPAWNING')
         : snap.launchHint ? snap.launchHint
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
         : a.traffic || (a.repair?a.repair
@@ -820,8 +867,8 @@ export class HudUI {
       const cue=priority || (zone ? controlGuide(snap,threat?.clock)
         : threat ? rearGuide(threat)
         : snap.hullRatio<1 ? 'HULL '+Math.round(snap.hullRatio*100)+'%'
-        : a.clock?.overtime ? 'OVERTIME  /  NEXT KILL WINS'
-        : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+' KILLS');
+        : a.clock?.overtime ? (a.teams?'OVERTIME  /  NEXT KILL WINS':'OVERTIME  /  NEXT LEAD WINS')
+        : a.feed || 'LEADER  /  '+a.leader+' · '+(!a.teams && (a.killLimit || a.clock)?(a.ranks[0]?.points??0)+' PTS':a.best+' KILLS'));
       setReadout(guide,cue);
     }
     guide.classList.toggle('rear-threat',showingThreat);
@@ -910,7 +957,7 @@ export class HudUI {
     setReadout(q('#hud-speed'),String(Math.round(snap.speedKnots)));
     setReadout(q('#hud-alt'),Math.max(0, Math.round(snap.altitudeMeters))+'m');
     const dogfight=snap.sortie==='dogfight' && snap.missionState==='playing' && snap.hullRatio>0 &&
-      !snap.arena?.seconds && !snap.arena?.winner && !snap.isOnWater && !snap.airfield?.grounded;
+      !snap.arena?.waitingForRespawn && !snap.arena?.winner && !snap.isOnWater && !snap.airfield?.grounded;
     const vsi=q('#hud-vsi');
     if(vsi.hidden===dogfight)vsi.hidden=!dogfight;
     if(dogfight){
@@ -968,7 +1015,7 @@ export class HudUI {
     const stall=q('#stall-cue');
     const previous=stall.dataset.level;
     const threshold=previous==='critical' || previous==='caution' ? .76 : .82;
-    const level=snap.missionState!=='playing' || snap.hullRatio<=0 || snap.arena?.seconds ||
+    const level=snap.missionState!=='playing' || snap.hullRatio<=0 || snap.arena?.waitingForRespawn ||
       snap.arena?.winner || snap.isOnWater || snap.airfield?.grounded ? undefined
       : snap.isStalling ? 'critical' : snap.limitingPitch ? 'limit'
       : (snap.stallRatio??0)>=threshold ? 'caution' : undefined;
@@ -1038,9 +1085,9 @@ export class HudUI {
     }
 
     // Reticle position
-    this.reticleEl.hidden=!snap.armed || !!snap.inspection || snap.reticleX<0 || snap.reticleX>1 || snap.reticleY<0 || snap.reticleY>1;
+    this.reticleEl.hidden=!!snap.peekBehind || !!snap.arena?.waitingForRespawn || !snap.armed || !!snap.inspection || snap.reticleX<0 || snap.reticleX>1 || snap.reticleY<0 || snap.reticleY>1;
     const sight = !this.reticleEl.hidden && !snap.rescueRun && snap.missionState==='playing' &&
-      !snap.arena?.seconds && !snap.arena?.winner && snap.cameraMode!=='winch_cam';
+      !snap.arena?.waitingForRespawn && !snap.arena?.winner && snap.cameraMode!=='winch_cam';
     const blocked=sight && snap.cameraMode==='blister_gunner' && !!snap.gunBlocked;
     if(snap.cameraMode==='blister_gunner' && snap.touchWaist && sight){
       this.blisterHintUntil??=snap.missionTime+3;
@@ -1073,14 +1120,29 @@ export class HudUI {
     const panel=this.cockpitSight;
     panel.update(snap.pilotModel,isFpv ? snap.pilotView : undefined,width,height);
 
+    const combat=!!(snap.sortie==='dogfight' || snap.arena || snap.duel) && snap.missionState==='playing' &&
+      !snap.arena?.waitingForRespawn && !snap.arena?.winner && !snap.inspection && snap.hullRatio>0;
+    const tools=q('#target-actions');
+    if(tools.hidden===combat)tools.hidden=!combat;
+    if(!combat)this.resetTargetLock();
+    this.lock.begin();
+    let markedMarker:HTMLElement|undefined;
     for (const en of snap.enemies) {
+      if(combat)this.lock.track(en);
       if (!en.inFront || panel.hidesMarker(en.screenX*width,en.screenY*height)) continue;
       let marker:HTMLElement|undefined;
-      if (en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
+      const locked=en.id===this.lock.id;
+      if(combat && !snap.peekBehind && en.screenX>=.03 && en.screenX<=.97 && en.screenY>=.06 && en.screenY<=.94)
+        this.lock.consider(en,(en.screenX-snap.reticleX)*width,(en.screenY-snap.reticleY)*height);
+      if ((locked || !snap.arena || en.distance<=900) && en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
         marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
+        if(locked){
+          markedMarker=marker;
+          if(marker.dataset.targetId!==en.id)marker.dataset.targetId=en.id;
+        }
       }
       if (
-        sight && !blocked && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
+        sight && !blocked && (!this.lock.id || locked) && en.hpRatio>0 && en.distance < (snap.arena ? 900 : 520) &&
         en.screenX>=0 && en.screenX<=1 && en.screenY>=0 && en.screenY<=1 &&
         en.leadScreenX >= 0.04 &&
         en.leadScreenX <= 0.96 &&
@@ -1090,13 +1152,39 @@ export class HudUI {
       ) {
         const dist = Math.hypot((en.leadScreenX-snap.reticleX)*width,(en.leadScreenY-snap.reticleY)*height);
         // Avoid flickering between crossing aircraft.
-        const cost=dist*(en.id===this.leadId ? .82 : 1);
+        const cost=leadCost(dist,en.id===this.leadId);
         if (cost < bestCost) {
           bestLead=en;
           bestMarker=marker;
           bestCost=cost;
           aimError=dist;
         }
+      }
+    }
+    this.lock.finish(combat?bestLead:undefined);
+    if(this.markedMarker!==markedMarker){
+      this.markedMarker?.classList.remove('locked-target');
+      if(this.markedMarker)delete this.markedMarker.dataset.targetId;
+      markedMarker?.classList.add('locked-target');
+      this.markedMarker=markedMarker;
+    }
+    if(combat){
+      const marked=this.lock.marked,button=q('#btn-hud-lock'),rear=q('#btn-hud-rear');
+      const aftAvailable=snap.cameraMode==='chase' || snap.cameraMode==='locked' || snap.cameraMode==='fpv';
+      if(rear.hidden===aftAvailable){
+        rear.hidden=!aftAvailable;
+        if(!aftAvailable)this.releasePeek?.();
+      }
+      setReadout(button,(marked?'UNLOCK':'LOCK')+this.lockHint);
+      if(button.getAttribute('aria-pressed')!==String(!!marked))button.setAttribute('aria-pressed',String(!!marked));
+      if(rear.getAttribute('aria-pressed')!==String(!!snap.peekBehind))rear.setAttribute('aria-pressed',String(!!snap.peekBehind));
+      const bearing=q('#target-bearing');
+      if(bearing.hidden===!!marked)bearing.hidden=!marked;
+      if(marked){
+        const azimuth=Math.atan2(marked.x-snap.shipX,snap.shipZ-marked.z)*180/Math.PI;
+        const clock=Math.round((azimuth-snap.headingDeg+720)/30)%12 || 12;
+        const distance=marked.distance>=1000?(marked.distance/1000).toFixed(1)+' km':Math.round(marked.distance/5)*5+' m';
+        setReadout(bearing,clock+' O’CLOCK · '+distance);
       }
     }
     const radar=operation?.radar;

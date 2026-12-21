@@ -109,9 +109,12 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const carrierStart=teams && data.carrierStart===true;
       const control=teams && data.control===true;
       const rotating=control && data.rotating===true;
-      const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      const minutes=teams && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
+      // Legacy free-for-all clients submitted hidden team form values.
+      const limits=teams || data.ffaLimits===true;
+      const killLimit=limits && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
+      const minutes=limits && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
       openArena(room,client,{map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
+        manualRespawn:data.manualRespawn===true,
         model:room.local===true?(isArenaModelId(data.model)?data.model:'catalina'):carrierStart?'corsair':'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
@@ -122,11 +125,17 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   }
   const a=room.arena,r=a?.rows.get(client.id);
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
-  if(kind==='arenaKit'){
-    if(!r.bot && !r.hp && now<r.back && isArenaModelId(data.model) && isArenaWeaponId(data.weapon)){
-      r.nextModel=data.model;
-      r.nextWeapon=data.weapon;
-    }
+  if(kind==='arenaKit' || kind==='arenaRespawn'){
+    // A draft is never consent to launch. Accept a single, complete kit for
+    // this life after the replay, then apply it atomically at the next tick.
+    if(r.bot || r.hp || r.launch || !r.deaths ||
+       !isArenaModelId(data.model) || !isArenaWeaponId(data.weapon))return true;
+    if(kind==='arenaRespawn'){
+      if(!a.settings.manualRespawn || now<r.back)return true;
+      r.launch=true;
+    }else if(!a.settings.manualRespawn && now>=r.back)return true;
+    r.nextModel=data.model;
+    r.nextWeapon=data.weapon;
     return true;
   }
   if(!r.hp)return true;
@@ -251,7 +260,7 @@ function down(a,r,killer,now){
       fighter:!!r.model && r.model!=='catalina'});
     a.wreckDue=now;
   }
-  r.hp=0;r.deaths++;r.back=now+5000;
+  r.hp=0;r.deaths++;r.back=now+(a.settings.manualRespawn && !r.bot?3000:5000);
   if(killer){
     killer.kills++;
     if(a.teams){
@@ -332,6 +341,9 @@ export function tickArena(room,now=Date.now()){
       model:row.model,weapon:row.weapon,nextModel:row.nextModel,nextWeapon:row.nextWeapon,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
+    // Retain the dead life and its draft, but never carry an unconsumed
+    // launch request to a replacement socket.
+    if(a.settings.manualRespawn && !row.hp)record.life=row.life;
     if(a.winner || row.shotDown || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
       bailed:row.bailed,shotDown:row.shotDown,killerId:row.killerId,collision:row.collision,sunk:row.sunk});
     // Returning pilots resume airborne, never inherit launch protection.
@@ -407,7 +419,7 @@ export function tickArena(room,now=Date.now()){
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
-  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
+  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
     collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
@@ -508,6 +520,8 @@ function assignDeck(a,r){
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
+      if(a.settings.manualRespawn && !r.bot && r.deaths && !r.launch)continue;
+      r.launch=undefined;
       r.model=r.nextModel??r.model??'catalina';
       r.weapon=r.nextWeapon??r.weapon??'fifty_cal';
       r.nextModel=r.nextWeapon=undefined;

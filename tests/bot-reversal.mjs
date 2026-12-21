@@ -112,6 +112,8 @@ test('Open combat can chase above patrol altitude while control pilots stay low'
   assert.ok(altitude(2450)>2450);
   assert.ok(altitude(2550)>2550);
   assert.ok(altitude(4950)>4950);
-  assert.ok(altitude(5050)<5050);
+  assert.ok(altitude(5050)>5050);
+  assert.ok(altitude(9950)>9950);
+  assert.ok(altitude(10050)<10050);
   assert.ok(altitude(1550,zone)<1550);
 });

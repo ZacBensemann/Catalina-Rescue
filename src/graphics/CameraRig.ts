@@ -13,6 +13,8 @@ const MODE_ORDER: ExtendedCameraMode[] = ['chase', 'fpv', 'blister_gunner', 'win
 
 /** Per-frame data the rig needs from the game. Only position/quaternion/speed are required. */
 export interface CameraUpdateContext {
+  /** Momentary aft view. Keep the active station's springs moving underneath. */
+  peekBehind?: boolean;
   terrain?: { height(x: number, z: number): number | null };
   /** Aircraft world position (aircraft.position / root.position). */
   position: THREE.Vector3;
@@ -285,6 +287,22 @@ export class CameraRig {
       this._targetQuat.multiply(this._q1);
       this._v3.set(0, 0, 1).applyQuaternion(this._targetQuat).multiplyScalar(this.recoil * (fpvLike ? 0.02 : 0.18));
       this._targetPos.add(this._v3);
+    }
+
+    // Override only the rendered pose. The chase frame and cockpit springs
+    // have already tracked the manoeuvre so release needs no interpolation.
+    if(ctx.peekBehind && (this.mode==='fpv' || this.mode==='chase' || this.mode==='locked')){
+      const aft=this._v1.set(0,0,1).applyQuaternion(ctx.quaternion);
+      const up=this._v2.set(0,1,0).applyQuaternion(ctx.quaternion);
+      // Place the eye beyond the tail so the actual cockpit, aft bulkhead and
+      // vertical stabilisers can remain in their usual visibility groups.
+      this._targetPos.copy(ctx.position).addScaledVector(aft,this.compact ? 6.5 : 11).addScaledVector(up,.7);
+      const p=this._targetPos;
+      p.y=Math.max(p.y,(ctx.terrain?.height(p.x,p.z)??0)+1.2);
+      const horizon=this.mode==='chase' && Math.abs(this.chaseUp.dot(aft))<.96 ? this.chaseUp : up;
+      this._m.lookAt(p,this._v3.copy(p).add(aft),horizon);
+      this._targetQuat.setFromRotationMatrix(this._m);
+      fov=Math.max(fov,camera.aspect<1 ? 94 : 76);
     }
 
     // ---- Commit to camera

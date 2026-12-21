@@ -328,7 +328,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   // Allow a climbing chase outside control modes. Ease down with the target
   // rather than pitching into a dive whenever we catch up to its altitude.
   const ceiling=Math.max(floor,(!zone || escort || mode==='attack') && (target || escort) && !extending && !s.returning
-    ? clamp(target?.pose[1]??stationY+160,1390,5000) : 1390);
+    ? clamp(target?.pose[1]??stationY+160,1390,10000) : 1390);
   if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
   if(carrierStart && p[1]<300 && !evading && !threat){

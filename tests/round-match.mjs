@@ -90,3 +90,39 @@ test('Hold the Sky resolves overtime from zone occupation without requiring a ki
   assert.equal(wing.state.winner,'blue');
   assert.equal(wing.state.teams.blue,0);
 });
+
+test('Free-for-all score, time and combined rounds declare a named pilot and retain settings on rematch',()=>{
+  for(const [minutes,killLimit] of [[0,1],[1,0],[3,1]]){
+    const {room,host,wing,score,send}=battle({teams:false,ffaLimits:true,minutes,killLimit});
+    const {id}=host.state;
+    assert.equal(host.state.clock?.seconds,minutes?minutes*60:undefined);
+    assert.equal(host.state.killLimit,killLimit);
+    score(4000);
+    if(!killLimit){
+      assert.equal(host.state.winner,undefined);
+      tickArena(room,61000);
+    }
+    for(const pilot of [host,wing]){
+      assert.equal(pilot.state.winner,'ffa');
+      assert.equal(pilot.state.winnerId,'wing');
+      assert.equal(pilot.state.winnerName,'wing');
+      if(killLimit && minutes)assert.ok(pilot.state.clock.seconds>0);
+    }
+    send(host,'arenaRematch',65000);
+    assert.notEqual(wing.state.id,id);
+    assert.equal(wing.state.winner,undefined);
+    assert.equal(wing.state.clock?.seconds,minutes?minutes*60:undefined);
+    assert.equal(wing.state.killLimit,killLimit);
+  }
+});
+
+test('Free-for-all overtime needs a unique score lead, even if deaths differ',()=>{
+  const {room,host,wing,score}=battle({teams:false,ffaLimits:true});
+  room.arena.rows.get('host').deaths=1;
+  tickArena(room,61000);
+  assert.equal(host.state.winner,undefined);
+  assert.deepEqual(wing.state.clock,{seconds:0,overtime:true});
+  score(62000);
+  assert.equal(host.state.winnerId,'wing');
+  assert.equal(host.state.winner,'ffa');
+});

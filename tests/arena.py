@@ -6,6 +6,25 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
     raise ValueError('Arena tests require a local hosted listener')
 expect.set_options(timeout=30000)
 
+def respawn(page, change_weapon=False):
+    page.bring_to_front()
+    kit=page.locator('#respawn-kit')
+    launch=page.locator('#kit-respawn')
+    expect(kit).to_be_visible()
+    expect(launch).to_be_enabled()
+    if change_weapon:
+        # Wait beyond the old automatic respawn even on a slow first frame.
+        page.wait_for_timeout(5500)
+        expect(kit).to_be_visible()
+        expect(launch).to_be_enabled()
+        expect(page.locator('#respawn-weapon')).to_have_text('Twin .50')
+        page.click('[data-kit=weapon-next]')
+        expect(page.locator('#respawn-weapon')).to_have_text('20 mm')
+    launch.click()
+    expect(kit).to_be_hidden()
+    if change_weapon:
+        expect(page.locator('#arena-kit-current')).to_contain_text('20 mm')
+
 def standings(page,count,kills=0,deaths=0):
     rows=page.locator('#arena-scores tbody tr')
     expect(rows).to_have_count(count)
@@ -97,6 +116,7 @@ with sync_playwright() as p:
     errors=[]
     def player(role):
         page=browser.new_page(viewport=dict(width=1024,height=720))
+        page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(url+'/?'+role)
         return page
@@ -208,9 +228,9 @@ with sync_playwright() as p:
     wing.keyboard.up('Space')
     host.wait_for_function("Array.from(window.damageWarnings).some(line=>line.includes('L WING DAMAGED'))")
     expect(host.locator('#run-guide')).to_contain_text('LEFT WING LOST')
-    expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
     host.wait_for_function("Array.from(window.damageWarnings).some(line=>line.includes('IMPACT'))")
     expect(late.locator('#hud-end-modal')).to_be_hidden()
+    respawn(host, change_weapon=True)
     expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
     expect(host.locator('#hud-mission-pill')).to_contain_text('1 D')
     expect(host.locator('#run-guide')).not_to_contain_text('DAMAGED')
@@ -249,6 +269,7 @@ with sync_playwright() as p:
     host.screenshot(path='screenshots/arena-bailout.jpg')
     standings(wing,3,kills=2)
     standings(host,3,deaths=2)
+    respawn(host)
     expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
     expect(bail).to_be_hidden()
     expect(host.locator('.hud-bottom-left')).to_be_visible()
@@ -277,7 +298,7 @@ with sync_playwright() as p:
     print('Team battle started after free flight and balanced a late pilot')
     host.evaluate('window.forceCrash=true')
     expect(host.locator('#run-guide')).to_contain_text('WATCHING')
-    expect(host.locator('#run-guide')).to_contain_text('RESPAWN')
+    respawn(host)
     expect(host.locator('#run-guide')).not_to_contain_text('RESPAWN')
     expect(host.locator('#run-guide')).not_to_contain_text('WATCHING')
     print('Surviving teammate camera returned to pilot after crash respawn')

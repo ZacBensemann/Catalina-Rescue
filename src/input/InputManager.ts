@@ -89,6 +89,7 @@ export class InputManager {
   private mouseDownRight = false;
   private prevGearBtn = false;
   private onToggleGear?: (down?: boolean) => void;
+  private onTargetLock?: () => void;
   private onToggleCamera?: () => void;
   private onHotSwapRole?: (role: CrewRole) => void;
   private onPauseToggle?: () => void;
@@ -174,6 +175,7 @@ export class InputManager {
   constructor(callbacks?: {
     onLandAction?: (action:'engine'|'parking'|'destination')=>void;
     onToggleGear?: (down?: boolean) => void;
+    onTargetLock?: () => void;
     onToggleCamera?: () => void;
     onHotSwapRole?: (role: CrewRole) => void;
     onPauseToggle?: () => void;
@@ -181,6 +183,7 @@ export class InputManager {
   }) {
     this.onLandAction = callbacks?.onLandAction;
     this.onToggleGear = callbacks?.onToggleGear;
+    this.onTargetLock = callbacks?.onTargetLock;
     this.onToggleCamera = callbacks?.onToggleCamera;
     this.onHotSwapRole = callbacks?.onHotSwapRole;
     this.onPauseToggle = callbacks?.onPauseToggle;
@@ -325,6 +328,10 @@ export class InputManager {
     return this.pilotStickFire;
   }
 
+  public rearPeekHeld(){
+    return this.keys.has(this.keyCode('rearPeek')) || this.isCustomButtonPressed('rearPeek');
+  }
+
   public pilotFireKey(){
     return this.keys.has(this.keyCode('fire'));
   }
@@ -401,6 +408,7 @@ export class InputManager {
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
     if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();
+    if (e.code === this.keyCode('targetLock') && isFirstPress && !e.repeat) this.onTargetLock?.();
     if (e.code === this.keyCode('camera') && isFirstPress && !e.repeat) this.onToggleCamera?.();
     if(isFirstPress && !e.repeat){
       for(const action of ['engine','parking','destination'] as const){
@@ -857,6 +865,7 @@ export class InputManager {
         case 'trimUp': if (pressed) extraTrimDir += 1; break;
         case 'trimDown': if (pressed) extraTrimDir -= 1; break;
         case 'assist': if (rising) this.approachAssist = !this.approachAssist; break;
+        case 'targetLock': if (rising) this.onTargetLock?.(); break;
         case 'camera': if (rising) this.onToggleCamera?.(); break;
         case 'flapsDown': if (rising) this.stepFlaps(1); break;
         case 'flapsUp': if (rising) this.stepFlaps(-1); break;

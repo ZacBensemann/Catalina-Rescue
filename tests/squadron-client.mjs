@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {registerHooks,stripTypeScriptTypes} from 'node:module';
 import test from 'node:test';
-import {Scene,Vector3,Quaternion} from 'three';
+import {Scene,Vector3,Quaternion,PerspectiveCamera} from 'three';
 import {LocalArena} from '../src/game/LocalArena.ts';
 
 // As in final-fighter, import the actual browser class with Vite-style paths.
@@ -50,6 +50,67 @@ test('solo squad orders round-trip through the referee before changing the HUD',
     assert.equal(after.target,mode==='attack'?enemy.name:undefined);
     for(let i=0;i<10;i++)step();
   }
+});
+
+test('manual respawn waits for a complete confirmed kit even after the replay expires',t=>{
+  const {arena,step}=match(t,{manualRespawn:true});
+  const life=arena.own.life;
+  const launch=()=>arena.respawn('corsair','autocannon');
+  assert.equal(launch(),false);
+  arena.crash();
+  step();
+  assert.ok(arena.hud.waitingForRespawn);
+  assert.equal(launch(),false);
+  arena.selectKit('zero','fifty_cal');
+  for(let i=0;i<130;i++)step();
+  assert.equal(arena.own.life,life);
+  assert.equal(arena.own.nextModel,'zero');
+  assert.equal(arena.own.seconds,0);
+  assert.ok(arena.hud.waitingForRespawn);
+  assert.ok(launch());
+  assert.equal(arena.respawn('mustang','fifty_cal'),false);
+  arena.selectKit('spitfire','fifty_cal');
+  assert.ok(arena.hud.respawnPending);
+  step();
+  assert.ok(!arena.respawnPending && !arena.hud.waitingForRespawn);
+  assert.notEqual(arena.own.life,life);
+  assert.equal(arena.own.model,'corsair');
+  assert.equal(arena.own.weapon,'autocannon');
+});
+
+test('only a live snapshot for the same lost life can retry an unconfirmed launch',t=>{
+  const {arena,step}=match(t,{manualRespawn:true});
+  arena.crash();
+  for(let i=0;i<61;i++)step();
+  const packets=[];
+  arena.local.send=(kind,data)=>packets.push({kind,data});
+  assert.ok(arena.respawn('corsair','autocannon'));
+  step();
+  assert.equal(packets.filter(p=>p.kind==='arenaRespawn').length,1);
+  arena.pendingLaunch.retryAt=0;
+  step();
+  const launches=packets.filter(p=>p.kind==='arenaRespawn');
+  assert.equal(launches.length,2);
+  assert.deepEqual(launches[0],launches[1]);
+  arena.state={...arena.state,winner:'red'};
+  assert.equal(arena.respawnPending,false);
+  assert.equal(arena.respawn('zero','fifty_cal'),false);
+});
+
+test('manual camera still follows the attacker after the launch button becomes available',t=>{
+  const {arena}=match(t,{manualRespawn:true,model:'corsair'});
+  const pilot=arena.own,killer=arena.state.rows.find(r=>r.team!==pilot.team);
+  Object.assign(pilot,{hp:0,shotDown:true,seconds:3,killerId:killer.id,deaths:1});
+  const camera=new PerspectiveCamera(),world={getIslandCollisionHeight:()=>0};
+  const flight={position:new Vector3(),telemetry:{}};
+  for(let i=0;i<210;i++){
+    pilot.seconds=Math.max(0,3-Math.floor(i/20));
+    arena.update(.05,flight,{});
+    if(i>=64)arena.lossCamera(.05,camera,world,{},i/20,1,()=>{});
+  }
+  assert.equal(arena.hud.view,'KILL CAM · '+killer.name);
+  assert.equal(arena.hud.seconds,0);
+  assert.ok(arena.hud.waitingForRespawn);
 });
 
 test('no controls or outgoing orders for solo opposition, free-for-all or unavailable pilots',t=>{

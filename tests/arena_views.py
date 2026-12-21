@@ -71,18 +71,29 @@ def swap(page):
                 page.keyboard.up('w')
                 held = False
         else:
-            raise AssertionError('No respawn after dive')
+            raise AssertionError('Loadout did not open after dive')
     finally:
         page.keyboard.up('w')
+    launch = page.locator('#kit-respawn')
+    expect(launch).to_be_enabled()
+    # Late aircraft changes must still be accepted after the old five-second
+    # automatic respawn would have put us back in the air.
+    page.wait_for_timeout(5500)
+    expect(page.locator('#respawn-kit')).to_be_visible()
+    expect(launch).to_be_enabled()
     page.keyboard.press('7')
     expect(page.locator('#respawn-model')).to_have_text('Mustang')
+    page.screenshot(path='screenshots/manual-respawn.png')
+    launch.click()
     expect(page.locator('#respawn-kit')).to_be_hidden()
+    expect(page.locator('#arena-kit-current')).to_have_text('Mustang · Twin .50')
 
 
 def run(page, url, respawn, output):
     failures = []
     page.on('pageerror', lambda error: failures.append(str(error)))
     page.on('websocket', lambda socket: failures.append(socket.url))
+    page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
     page.add_init_script(probe)
     page.goto(url)
     settings(page)
@@ -92,7 +103,17 @@ def run(page, url, respawn, output):
                         ('bot-enemies','15'), ('enemy-skill','cadet')]:
         page.select_option('#'+name, value)
     expect(page.locator('#dispatch-ready')).to_contain_text('16/16')
+    if respawn:
+        for mode,score,minutes in [('score','5','0'),('time','0','3'),('open','0','0'),('both','5','3')]:
+            page.select_option('#round-end',mode)
+            expect(page.locator('#ffa-limit')).to_have_value(score)
+            expect(page.locator('#team-minutes')).to_have_value(minutes)
+        page.select_option('#team-minutes','15')
     page.click('#btn-run')
+    if respawn:
+        expect(page.locator('#arena-goal')).to_contain_text('5000')
+        expect(page.locator('#arena-clock')).to_be_visible()
+        print('Combined FFA points and clock',page.locator('#arena-clock').text_content())
     expect(page.locator('#btn-hud-cam')).to_be_visible()
     page.mouse.move(640, 360)
     renderer = page.evaluate('hitches.arm()')

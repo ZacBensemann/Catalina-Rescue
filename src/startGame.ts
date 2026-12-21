@@ -42,6 +42,7 @@ export function startGame(crew: CrewLink) {
   let lastConfig = structuredClone(defaultConfig);
 
   const hud = new HudUI(hudRoot, {
+    onRearPeek: held => engine.setRearPeek(held),
     onDropBomb: () => engine.dropBomb(),
     onBailHeld: held => engine.setBailHeld(held),
     onToggleGear: () => engine.toggleGear(),
@@ -115,6 +116,8 @@ export function startGame(crew: CrewLink) {
   });
 
   const engine = new GameEngine(canvas, {
+    onTargetLock: () => hud.toggleTargetLock(),
+    onResetTarget: () => hud.resetTargetLock(),
     onHudUpdate: (snap, islands) => {
       settings.liveView=snap.missionState==='playing' ? snap.cameraMode : undefined;
       hud.update(snap,islands);

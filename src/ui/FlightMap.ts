@@ -75,7 +75,7 @@ export class FlightMap {
     const c=this.ctx, cx=w/2, cy=h/2;
     const compact=w<160 || h<96;
     const gap=compact ? 7 : 9;
-    const threatSlot=snap.arena && !snap.arena.seconds && !snap.arena.winner &&
+    const threatSlot=snap.arena && !snap.arena.waitingForRespawn && !snap.arena.seconds && !snap.arena.winner &&
       snap.arena.signal!=='lost' ? snap.rearThreat?.slot : undefined;
     let threat:Traffic|undefined;
     let used=0;
@@ -281,7 +281,7 @@ export class FlightMap {
     }
     this.time = snap.missionTime;
     // A respawn starts a new trail. Do not show live contacts while down.
-    const down = (snap.arena?.seconds ?? 0) > 0;
+    const down = snap.arena?.waitingForRespawn || (snap.arena?.seconds ?? 0) > 0;
     if(down) this.track.length = 0;
     const hidden=snap.missionState !== 'playing' || down;
     if(this.panel.hidden!==hidden){

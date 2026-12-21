@@ -21,6 +21,44 @@
   user-select: none;
 }
 #respawn-kit:not([hidden]) { display: grid }
+#respawn-kit .kit-role { display:none }
+#respawn-kit.manual {
+  --kit-width:468px;
+  background:linear-gradient(110deg,#081c2bf7,#0c2c3af7);
+  border-radius:12px;
+  box-shadow:0 6px 22px #0006;
+}
+#respawn-kit.manual .kit-role { display:block; color:#a3cdd8; font:500 11px/1.3 system-ui }
+#respawn-kit.manual .kit-picker { padding:3px; border:1px solid #a5dafa26 }
+#respawn-kit.manual header [role=timer] { display:block; color:#91ebd6; letter-spacing:.02em }
+#respawn-kit.manual button:disabled { cursor:default; opacity:.65 }
+#respawn-kit #kit-respawn:not([hidden]) {
+  grid-column:1/-1;
+  height:42px;
+  background:#ffc36b;
+  border-color:#ffe0a8;
+  color:#081e29;
+  text-transform:uppercase;
+  font:800 13px/1 system-ui;
+  letter-spacing:.1em;
+}
+#respawn-kit #kit-respawn:enabled:hover { background:#ffe0a8 }
+#respawn-kit #kit-respawn:disabled {
+  background:#102b38;
+  border-color:#35556a;
+  color:#cae2e9;
+  opacity:1;
+}
+#respawn-kit #kit-respawn kbd:not([hidden]):not(:empty) {
+  padding:2px 6px;
+  margin-left:10px;
+  border:1px solid #49362170;
+  border-radius:4px;
+  color:#493621;
+  font:700 11px/1 system-ui;
+  letter-spacing:.05em;
+}
+html #hud-root:has(#respawn-kit.manual:not([hidden])) #touch-pilot { display:none!important }
 /* A loss replay suppresses the flight instruments but the server clock runs on. */
 #hud-root:has(#duel-fate:not(:empty)) > #respawn-kit:not([hidden]) { display: grid !important }
 /* In spectator view the guide already pairs the countdown with the callsign.
@@ -96,4 +134,36 @@ html #hud-root:has(#respawn-kit:not([hidden])) #run-guide {
 @media (max-width: 350px) {
   #respawn-kit small { font-size: 9px; letter-spacing: 0 }
   #respawn-kit .kit-picker { grid-template-columns: 40px minmax(0,1fr) 40px }
+}
+html #hud-root:has(#respawn-kit.manual:not([hidden])) :is(#duel-fate:not(:empty),#run-guide) {
+  bottom:calc(166px + env(safe-area-inset-bottom));
+}
+@media(max-height:520px),(max-width:740px) {
+  #respawn-kit.manual {
+    --kit-width:394px;
+    --kit-bottom:max(6px,env(safe-area-inset-bottom));
+    font-size:12px;
+    gap:4px;
+    padding:5px;
+  }
+  #respawn-kit.manual .kit-picker { padding:0 }
+  #respawn-kit.manual .kit-role { display:none }
+  #respawn-kit.manual header { font-size:10px }
+  html #hud-root:has(#respawn-kit.manual:not([hidden])) :is(#duel-fate:not(:empty),#run-guide) {
+    bottom:calc(138px + env(safe-area-inset-bottom));
+    max-width:94%;
+  }
+  html #hud-root:has(#respawn-kit.manual:not([hidden])) > #arena-panel:not([hidden]):has(#arena-list:not([hidden])) {
+    max-height:calc(100% - 244px);
+    display:flex;
+    flex-direction:column;
+  }
+}
+@media(max-width:560px) and (min-height:441px){
+  html #hud-root:has(#respawn-kit.manual:not([hidden])) > #arena-panel:not([hidden]):has(#arena-list:not([hidden])) {
+    max-height:calc(100% - 324px);
+  }
+}
+@media(max-width:360px){
+  #respawn-kit.manual .kit-picker { grid-template-columns:36px minmax(0,1fr) 36px }
 }

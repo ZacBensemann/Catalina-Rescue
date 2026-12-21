@@ -37,6 +37,7 @@ type Row={
 type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina,seen?:number};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
+  manualRespawn?:true,
   carrierStart?:boolean,
   orders?:Partial<Record<Team,ActiveOrder>>,
   clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
@@ -181,6 +182,7 @@ export class Arena {
   private get playerId(){return this.local?.playerId ?? net.playerId;}
   get aimRttMs(){return this.local ? 0 : net.aimRttMs;}
   private snapshot:ArenaState;
+  private pendingLaunch?:{id:string,pilot:string,life:number,model:ArenaModelId,weapon:ArenaWeaponId,retryAt:number};
   private receivedAt=performance.now();
   private lastFrame=this.receivedAt;
   private contactsExpired=false;
@@ -188,6 +190,19 @@ export class Arena {
   set state(state:ArenaState){
     this.snapshot=state;
     this.receivedAt=performance.now();
+    const pending=this.pendingLaunch;
+    if(pending){
+      const row=this.own;
+      if(!state.manualRespawn || state.winner || state.id!==pending.id ||
+         !row || row.id!==pending.pilot || row.hp || row.life!==pending.life){
+        this.pendingLaunch=undefined;
+      }else if(this.receivedAt>=pending.retryAt && !row.seconds){
+        // Retry only after a fresh snapshot confirms the same pilot is still
+        // waiting. The referee rejects duplicate requests for a previous life.
+        pending.retryAt=this.receivedAt+1500;
+        this.send('arenaRespawn',{life:pending.life,model:pending.model,weapon:pending.weapon});
+      }
+    }
   }
   constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena){
     this.snapshot=state;
@@ -244,14 +259,15 @@ export class Arena {
     const rows=this.state.rows;
     const attacker=this.attacker;
     const killer=attacker && rows.find(r=>r.id===attacker.id && r.life===attacker.life);
-    // Reserve the final 1.5 s of the five-second respawn for a live chase
-    // view. Only accelerate the Catalina's fall, never skip its impact.
-    if(this.replay?.focus && !this.replay.done && !(killer && this.lossTime>=3.5 && this.replay.focus.impacted)){
+    // A manual respawn can wait on the attacker until the pilot is ready.
+    // Older matches reserve their final 1.5 s. Never skip a Catalina impact.
+    const chaseAt=this.state.manualRespawn?3:3.5;
+    if(this.replay?.focus && !this.replay.done && !(killer && this.lossTime>=chaseAt && this.replay.focus.impacted)){
       this.replay.update(killer && !this.replay.focus.impacted ? dt*1.6 : dt,camera,world,fx,time,sea,impact,true);
       this.view=this.replay.label;
       return;
     }
-    if(killer && this.lossTime<3.5){
+    if(killer && this.lossTime<chaseAt){
       // Fighter destruction ends at 3.2 s. Hold that last shot briefly
       // instead of flashing a teammate on screen before the attacker.
       this.view=this.replay?.label??'SHOT DOWN';
@@ -424,17 +440,32 @@ export class Arena {
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
+      manualRespawn:!!this.state.manualRespawn,respawnPending:this.respawnPending,
+      waitingForRespawn:!!own && !own.hp && !winner,
       model:own?.model,weapon:own?.weapon,nextModel:own?.nextModel,nextWeapon:own?.nextWeapon,boost:!!this.local?.boost,
       signal,betaSeconds,betaEnded,winner,winnerId,winnerName,squadron:this.squadron,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){
     const payload={id:this.state.id,life:this.life,...data};
-    if(this.local)this.local.send(kind,payload);
-    else net.sendGameEvent(kind,payload);
+    if(!this.local)return net.sendGameEvent(kind,payload);
+    this.local.send(kind,payload);
+    return true;
   }
   selectKit(model:ArenaModelId,weapon:ArenaWeaponId){
-    this.send('arenaKit',{model,weapon});
+    const row=this.own;
+    if(row && !row.hp && !this.pendingLaunch && !this.state.winner)
+      this.send('arenaKit',{life:row.life,model,weapon});
+  }
+  get respawnPending(){return !!this.pendingLaunch;}
+  respawn(model:ArenaModelId,weapon:ArenaWeaponId):boolean{
+    const row=this.own;
+    if(!this.state.manualRespawn || this.state.winner || this.pendingLaunch || this.contactsExpired ||
+      !row || row.bot || row.hp || !row.deaths || row.seconds>0)return false;
+    const life=row.life;
+    if(!this.send('arenaRespawn',{life,model,weapon}))return false;
+    this.pendingLaunch={id:this.state.id,pilot:row.id,life,model,weapon,retryAt:performance.now()+1500};
+    return true;
   }
   crash(){
     this.crashed=true;
@@ -550,11 +581,12 @@ export class Arena {
     }
     // Count through the fighter replay too, while GameEngine owns the
     // camera. Bind the attacker to this life, never their next aircraft.
-    if(!own.hp && own.seconds>0 && !own.bailed && !own.sunk && !own.collision && own.killerId){
+    const manual=this.state.manualRespawn;
+    if(!own.hp && (manual || own.seconds>0) && !own.bailed && !own.sunk && !own.collision && own.killerId){
       const killer=this.state.rows.find(r=>r.id===own.killerId);
       if(!this.lossTime && killer)this.attacker={id:killer.id,life:killer.life};
-      this.lossTime=Math.max(this.lossTime+dt,5-own.seconds);
-      if(this.lossTime>=5 || !killer?.hp || killer.id===own.id || killer.id!==this.attacker?.id ||
+      this.lossTime=Math.max(this.lossTime+dt,(manual?3:5)-own.seconds);
+      if((!manual && this.lossTime>=5) || !killer?.hp || killer.id===own.id || killer.id!==this.attacker?.id ||
           killer.life!==this.attacker.life || (own.team && own.team===killer.team) || !killer.pose ||
           killer.bailed || !this.models.get(killer.id)?.root.visible)this.attacker=undefined;
     }else this.attacker=undefined;

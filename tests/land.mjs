@@ -206,7 +206,7 @@ test('Corsair sweeps its low gull knees and wider tips against Pacific terrain a
   assert.equal(trees.check(p,q,'corsair'),'Tree');
 });
 
-test('dogfight climbs through the 10 km free-flight limit and caps at 20 km',()=>{
+test('free flight caps at 20 km and dogfight climbs through to a 40 km ceiling',()=>{
   for(const model of ['mustang','catalina']){
     const climb=(ceiling,dogfight)=>{
       const {f,run}=prepare(model,'air',ceiling-.1);
@@ -215,9 +215,10 @@ test('dogfight climbs through the 10 km free-flight limit and caps at 20 km',()=
       assert.equal(run(1/60),0);
       return f.position.y;
     };
-    assert.equal(climb(10000,false),10000);
-    assert.ok(climb(10000,true)>10000);
-    assert.equal(climb(20000,true),20000);
+    assert.ok(climb(10000,false)>10000);
+    assert.equal(climb(20000,false),20000);
+    assert.ok(climb(20000,true)>20000);
+    assert.equal(climb(40000,true),40000);
   }
 });
 

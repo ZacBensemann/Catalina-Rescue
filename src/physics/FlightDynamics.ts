@@ -27,6 +27,15 @@ function cruiseAlpha(model: LandModel, height: number) {
   return (cl * Math.exp(Math.max(0, height) / 8500) / 1.12 - 0.28) / 5.15;
 }
 
+// Dogfight is an arcade envelope. Keep real pressure through 5 km, then
+// gradually compress the remaining altitude into 1.5 km of thinner air.
+// Use this for both trim and forces, never for scenery or instrumentation.
+function pressureHeight(metres:number,dogfight:boolean){
+  if(!dogfight || metres<=5000)return metres;
+  const above=metres-5000;
+  return 5000+1500*above/(1500+above);
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -216,7 +225,7 @@ export class FlightDynamics {
     this.onRunway = start === 'runway';
     this.groundHeight = this.grounded ? position.y - 1.5 : null;
     const speed = this.grounded ? 0 : landProfiles[model].cruiseSpeed;
-    const angle = this.grounded ? 0 : cruiseAlpha(model, position.y);
+    const angle = this.grounded ? 0 : cruiseAlpha(model, pressureHeight(position.y,this.dogfight));
     this.quaternion.setFromAxisAngle(this.tmpVec1.set(0,1,0), headingRad);
     this.velocity.copy(this.getForwardVector(this.bodyFwd)).multiplyScalar(speed);
     this.quaternion.multiply(this.deltaQuat.setFromAxisAngle(this.tmpVec1.set(1,0,0), angle));
@@ -458,7 +467,7 @@ export class FlightDynamics {
     }
 
     // 3. Atmospheric density & dynamic pressure
-    const altMeters = Math.max(0, this.position.y - waveHeight);
+    const altMeters = pressureHeight(Math.max(0, this.position.y - waveHeight),this.dogfight);
     const rho = 1.225 * Math.exp(-altMeters / 8500);
     const qDyn = 0.5 * rho * airspeed * airspeed;
 
@@ -864,7 +873,7 @@ export class FlightDynamics {
     }
 
     // 15. High-altitude flight and gradual turnback beyond the 12 km Pacific radius.
-    const ceiling = this.dogfight ? 20000 : 10000;
+    const ceiling = this.dogfight ? 40000 : 20000;
     if (this.position.y > ceiling) {
       this.position.y = ceiling;
       if (this.velocity.y > 0) this.velocity.y *= 0.85;

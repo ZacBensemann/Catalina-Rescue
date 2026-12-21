@@ -215,6 +215,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  peekBehind?:boolean;
   carrier?:{x:number,z:number};
   teamCarriers?:ReturnType<typeof import('./game/CarrierLaunch').teamCarrierSites>;
   launchHint?:string;

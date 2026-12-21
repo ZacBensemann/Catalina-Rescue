@@ -5,12 +5,12 @@ type Brief = [title: string, orders: string, action: string];
 
 // Guest plans are sent on selection changes, never every second. The live
 // countdown stays in the guest's room panel alongside this limit.
-export function arenaTimePlan(teams:boolean, minutes:string, betaSeconds?:number):string {
+export function arenaTimePlan(hasLimits:boolean, minutes:string, betaSeconds?:number):string {
   if(betaSeconds===0)return 'Beta ended';
-  const timed=teams && minutes!=='0';
+  const timed=hasLimits && minutes!=='0';
   const limit=minutes+(minutes==='1'?' minute':' minutes');
   if(betaSeconds!==undefined)return timed ? limit+' + overtime until beta ends' : 'Until beta ends';
-  return timed ? limit+' + overtime' : teams ? 'No time limit' : '';
+  return timed ? limit+' + overtime' : hasLimits ? 'No time limit' : '';
 }
 
 function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string, offline: boolean, beta=false) {
@@ -30,11 +30,15 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
   } else {
     orders.push(offline ? 'Every bot is an opponent. Score as many kills as you can.'
       : 'Every other pilot is a target. Join as Wingman.');
-    if(beta)orders.push('The beta clock ends play.');
+    if(Number(limit)>0)orders.push('First to '+limit+',000 points wins. Each kill earns 1,000.');
+    if(minutes!=='0' && limit!=='control' && limit!=='rotating'){
+      orders.push('At '+minutes+(minutes==='1'?' minute':' minutes')+', highest score wins. Tied? Next lead wins overtime.');
+    }
+    if(beta)orders.push('The beta clock ends play even in a tie.');
   }
   if (contact) orders.push('Enemy collisions damage both aircraft. Slow wingtip grazes can be survived. No kill credit.');
-  orders.push(offline ? 'Respawn in 5 seconds. Pause to end the battle and log your flight.'
-    : `Respawn in 5 seconds. Change aircraft and guns during the countdown. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
+  orders.push(offline ? 'Choose Respawn after 3 seconds. Pause to end the battle and log your flight.'
+    : `Choose Respawn after 3 seconds. Change aircraft and guns before returning. Pilots replace bots at ${MAX_ROOM_PLAYERS} seats.`);
   return orders.join(' ');
 }
 

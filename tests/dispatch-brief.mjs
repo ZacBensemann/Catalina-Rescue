@@ -30,7 +30,7 @@ test('Non-team modes ignore stale team settings and only arenas use collision ru
     assert.doesNotMatch(orders,/overtime|zone|Red/);
     assert.equal(orders.includes('collisions'),mode==='arena');
   }
-  assert.match(fight('arena'),new RegExp('Respawn in 5 seconds.*'+MAX_ROOM_PLAYERS+' seats'));
+  assert.match(fight('arena'),new RegExp('Respawn after 3 seconds.*'+MAX_ROOM_PLAYERS+' seats'));
   assert.match(fight('teams','1'),/1 kill wins.*No time limit/);
   assert.match(fight('teams','20','3','on'),/20 kills.*3 minutes.*collisions.*No kill credit/);
   assert.match(fight('teams'),/No kill limit.*No time limit/);
@@ -53,7 +53,7 @@ test('Hosted arena briefs name the beta cutoff without changing the requested ru
   for(const minutes of ['0','1','15']){
     for(const rule of ['teams','arena']){
       const text=dispatchBrief('dogfight',rule,'0','off','rotating',minutes,false,false,true)[1];
-      assert.match(text,/beta clock.*Respawn in 5 seconds.*Change aircraft and guns/);
+      assert.match(text,/beta clock.*Respawn after 3 seconds.*Change aircraft and guns/);
       assert.doesNotMatch(text,/No time limit/);
       const timed=rule==='teams' && minutes!=='0';
       assert.equal(text.includes('overtime'),timed);
@@ -115,4 +115,12 @@ test('Briefed time limits and overtime use control time or kills as the relay do
     roundClock(match,minutes*60000+100);
     assert.equal(match.winner,'blue');
   }
+});
+
+test('Free-for-all can stop at a score, a time, or whichever arrives first',()=>{
+  const score=fight('arena','3');
+  assert.match(score,/3,000 points.*1,000/);
+  assert.doesNotMatch(score,/overtime/);
+  assert.match(fight('arena','0','1'),/At 1 minute, highest score wins.*overtime/);
+  assert.match(fight('arena','10','3'),/10,000 points.*3 minutes.*overtime/);
 });
