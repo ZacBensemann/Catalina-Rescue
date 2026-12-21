@@ -65,11 +65,19 @@ You start at **800 m** in Solo vs bots. For a first sortie, try one Veteran wing
 
 ### Dogfight controls
 
+Open **All modes** to browse Solo challenges, Free flight and Multiplayer. Pick **Free flight → Tasman** for New Zealand. Choose **Multiplayer room** to host or join friends. Selecting a preset opens its setup before takeoff.
+
+Find **Quick Play** in **All modes → Multiplayer** or **Dogfight → Rules**. Fly solo with bots or host a room with ready pilots. The playlist opens with a five-minute free-for-all on the selected map. After the replay, choose one of three cards within 15 seconds. You can change your vote. The first tied card wins, and no votes picks the first card. The next round starts automatically. Use **Main menu** in solo or **Leave room** online to exit.
+
+Quick Play rotates Free-for-all, Team battle, Carrier launch, Hold the Sky and Island Hop. The last two can finish early when a team meets the control objective. Ties at five minutes are draws. Regular timed matches retain overtime.
+
 Aim toward an enemy and tap **Lock** or **comma**. Red brackets identify the selected aircraft. The clock bearing and distance stay visible while it moves off screen. The gun sight still shows lead and alignment within range. Unlock manually or let the mark clear on destruction or beyond 3 km.
 
 Hold **Rear** or **period** to check your six in chase, locked or cockpit view. Release to return immediately. Bind either action to a joystick in **Controls & Keybinds**.
 
-In dogfights, the altitude cap is 40 km and the air thins more slowly above 5 km. The cap elsewhere is 20 km. Individual aircraft can run out of climb performance below those limits.
+**Climbing** works on every map. From cruise speed, retract gear and flaps, hold Shift for full throttle, release back pressure and tap U twice for +3% trim. Ease the nose down if you lose airspeed. Press H to reset trim as you level out. These are default keyboard bindings. The 1,500 m control-zone threshold only affects scoring.
+
+The game approximates climb performance for each airframe. Excess power fades near service height, and a fast aircraft can trade speed for a brief climb above it. Reference variants used for tuning include the [Skyhawk](https://cessna.txtav.com/en/piston/cessna-skyhawk) at 4,267 m, [PBY-5](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/p/pby-5-catalina.html) at 5,517 m, [Mitchell](https://www.nationalmuseum.af.mil/Portals/7/documents/other/doolittle_raiders_infographic.pdf) at 7,376 m, [Zero](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/a/a6m2-zero0.html) at 10,000 m, [Spitfire](https://www.wwiiaircraftperformance.com/org/spitcom/mk5/spitmkVb_W3134.html) at 11,430 m, [Corsair](https://masseyaero.org/projects/corsair/) at 11,521 m and [Mustang](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196263/AFmuseum/north-american-p-51d-mustang/) at 12,771 m. These are game tuning targets. Load, drag, damage and pilot technique affect the attainable altitude.
 
 ### Offline battles with respawns
 

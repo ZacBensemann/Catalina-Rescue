@@ -16,6 +16,17 @@
 
 ## 2026-12-22
 
+### Codex · 7b91344 and dd098ce · All modes
+
+- [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI.ts, ModeLibrary.ts, DispatchPreview.ts, mode-library.css, dispatch.css and dispatch-preview.css group 18 shortcuts, separate scene metadata from button selection and keep launch visible on small phones.
+- All 973 automated tests and the production build passed. Edge covered desktop and touch choices, six layouts, simulated joystick and 3D previews in tests/mode_library.py, menu_landing.py, menu_joystick.py and dispatch_scene.py.
+
+### Codex · 500c4da · 3D dispatch, Quick Play and altitude
+
+- [Geometry](GAME_DESIGN.md#geometry--detail) · DispatchPreview, DispatchScene, DispatchLandscape, DispatchProps, HangarModel, LobbyUI and styles stage the current sortie. The preview renders at a reduced cadence, pauses behind dialogs and releases its renderer before flight.
+- [Game feel](GAME_DESIGN.md#game-feel) · server/arena and playlist, Docker packaging, Arena, LocalArena, GameEngine, startGame, DispatchBrief, QuickVote, HudUI and MenuNavigation add rotating matches and 15-second votes. FlightDynamics and FlightSettings address sustained climbs and the Pacific turnback.
+- Validation covered package.json, 973 automated checks and the production build. Edge verified desktop and phone-sized preview changes, launch and pause. Accelerated first rounds in isolated solo and two-client sessions retained the 15-second vote and started the chosen second round. Eight flight profiles climbed through 3,000 m in calm-air simulations.
+
 ### Codex · Fly v63 · c3fbcaf
 
 Deployed Neon’s input, landing contact, winch, mine and menu fixes on 2026-12-22 local time. See the files in the audit below and [Game feel](GAME_DESIGN.md#game-feel). All 959 tests and the public build passed. Fly health and DNS passed. In Edge, simulated TCA throttle moved from 50% to 10% at zero rudder. Twist then moved rudder to +0.61 without changing throttle.

@@ -55,6 +55,14 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Group flights into solo challenges, free flight including Tasman, and multiplayer.~~ *(Completed 2026-12-22 by Codex — `7b91344`)*
+- [x] ~~Keep launch visible on short portrait phones.~~ *(Completed 2026-12-22 by Codex — `dd098ce`)*
+
+- [x] ~~Show a live 3D scene for the selected map and sortie.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
+- [x] ~~Run a Quick Play playlist with votes between rounds.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
+- [x] ~~Enable sustained climbs through 3,000 metres and model aircraft service ceilings.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
+- [ ] Check menu frame pacing on a physical phone and compare climbs at different loads and in weather. Test several full Quick Play rounds across separate internet connections.
+
 - [x] ~~Choose either a kill race or a timed match.~~ *(Completed 2026-12-21 by Codex — `1151d26` — 10, 15, 20 or 30 kills or 5, 7, 10 or 15 minutes. Ties go to overtime.)*
 
 - [x] ~~Wait for the pilot to confirm the next aircraft and guns.~~ *(Completed 2026-12-21 by Codex — `f5174d7`)*

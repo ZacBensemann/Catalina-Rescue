@@ -180,6 +180,8 @@
 
 ## Geometry & Detail
 
+- [x] ~~Show a live 3D scene for the selected map and sortie.~~ *(Implemented 2026-12-22 by Codex — `500c4da` — The menu uses a dedicated camera, animated water, aircraft, island profiles, runway and carrier staging. Tasman uses approximate mountain ranges to avoid the terrain download.)*
+
 - [x] ~~Bring the six other aircraft closer to the Catalina in close views.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Added model-specific cockpit hardware, surface markings and mechanical parts. Distant aircraft keep the cheaper geometry.)*
 
 - [ ] Level of Detail (LOD)
@@ -365,6 +367,12 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Make each flight type discoverable from home.~~ *(Implemented 2026-12-22 by Codex — `7b91344` — All modes groups 18 shortcuts by intent. Tasman sits alongside Pacific under Free flight.)*
+- [x] ~~Keep launch within reach on small phones.~~ *(Implemented 2026-12-22 by Codex — `dd098ce` — Scale the preview gap for short portrait screens.)*
+
+- [x] ~~Run a Quick Play playlist with votes between rounds.~~ *(Implemented 2026-12-22 by Codex — `500c4da` — Solo and hosted dogfights share one referee. Choose between three cards for 15 seconds, then rotate into the selected round.)*
+- [x] ~~Enable sustained climbs through 3,000 metres and model aircraft service ceilings.~~ *(Implemented 2026-12-22 by Codex — `500c4da` — Altitude reduces available power rather than clipping position. The Pacific boundary turn preserves airspeed.)*
 
 - [x] ~~Keep throttle and rudder independent on the four-axis TCA stick.~~ *(Implemented 2026-12-21 by Neon — `c3fbcaf` — Verified on Fly v63 with a simulated controller.)*
 

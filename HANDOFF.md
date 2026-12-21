@@ -8,9 +8,12 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v63](https://mayday-pacific.fly.dev/) at `c3fbcaf` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v65](https://mayday-pacific.fly.dev/) at `dd098ce` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
-- v63 includes the input and mechanics fixes. 959 tests and public build passed. Live TCA input isolation passed with simulated hardware. Quick Play and end-of-round voting remain planned.
+- v65 groups 18 presets and actions in All modes. See tests/mode_library.py and tests/menu_landing.py.
+- v64 shipped 3D dispatch, Quick Play and individual climb profiles. Dogfight → Rules → Quick Play opens on the selected map with a five-minute timer. Three votes are offered after replay. See tests/quick_play.py, tests/quick_room.py and tests/dispatch_scene.py. All 973 automated checks and production build passed. Weekly stop is 55% remaining for this batch.
+- For sustained climbing use full power, neutral pitch and two taps of trim up from a clean cruise. Service-height references are in README.md. Further work includes physical phone testing and full-length playlist sessions over real networks.
+- v63 includes the input and mechanics fixes. 959 tests and public build passed. Live TCA input isolation passed with simulated hardware. Quick Play and end-of-round voting shipped in v64.
 - Dogfight now offers kill races or timed rounds, manual respawn after three seconds, comma to lock and period to check six. See f5174d7 and 1151d26. 952 automated checks and build passed. Prioritize short rounds with varied maps and objectives. Physical joystick input and real-network frame timing remain to verify.
 - Use Controls & Keybinds → Test inputs with one device selected. Try Settings → Moving ship bomb guide during Operation Breakwater. Match the gold cross to the ship diamond. Inspect the improved aircraft in Hangar. Lobby and dogfight now use four stereo orchestral tracks with no synthesized fallback.
 - Verified 929 tests, production build, Edge checks of joystick, sights, cockpit and music. Fly passed health and DNS checks. Try both physical sticks together and check pilot feedback on orchestral balance.
