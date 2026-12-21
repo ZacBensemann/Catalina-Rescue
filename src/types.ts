@@ -238,7 +238,7 @@ export interface HudSnapshot {
   /** Clock relative to the pilot's nose. Positive altitude means above the pilot, in metres. */
   rearThreat?:{id:string,slot:number,clock:number,altitude:number,distance:number};
   allies?: {x:number,z:number,integrity:number,slot?:number,friendly?:boolean}[];
-  bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number};
+  bombs?:{x:number;y:number;inFront:boolean;reload:number;boats:number;leads?:import('./ui/NavalLead').NavalCue[]};
   flightGear?:string;
   airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;

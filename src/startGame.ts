@@ -186,6 +186,7 @@ export function startGame(crew: CrewLink) {
   engine.fighterPullLimiter=settings.fighterPullLimiter;
   engine.setBattleMusic(settings.battleMusic);
   engine.setRadioChatter(settings.radioChatter);
+  engine.bombLead=settings.bombLead;
   engine.setControls(settings.controls,settings.view);
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
@@ -324,6 +325,7 @@ export function startGame(crew: CrewLink) {
       engine.fighterPullLimiter=settings.fighterPullLimiter;
       engine.setBattleMusic(settings.battleMusic);
       engine.setRadioChatter(settings.radioChatter);
+      engine.bombLead=settings.bombLead;
       syncMenuAudio();
       engine.setControls(settings.controls,settings.appliedView);
     }

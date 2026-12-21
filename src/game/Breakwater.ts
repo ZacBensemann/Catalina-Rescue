@@ -1,3 +1,5 @@
+import {bombFallTime,bombRange} from './BombLead.ts';
+
 type Point = {x:number, z:number};
 type Pilot = Point & {y:number};
 type Boat = {id:string, position:Point};
@@ -18,14 +20,7 @@ const tender={x:0,z:260};
 // Match the circular patrol in MissionEntities. Predict the release window
 // at sea level, leaving the pilot responsible for intervening terrain.
 export function onBombRun(p:Pilot,v:Pilot,boats:readonly (Boat & {yaw:number})[]){
-  const t=(v.y+Math.sqrt(v.y*v.y+19.62*Math.max(0,p.y)))/9.81;
-  for(const boat of boats){
-    const a=boat.yaw,b=a+.14*t;
-    const dx=p.x+v.x*t-boat.position.x-11/.14*(Math.cos(b)-Math.cos(a));
-    const dz=p.z+v.z*t-boat.position.z+11/.14*(Math.sin(b)-Math.sin(a));
-    if(dx*dx+dz*dz<24**2)return true;
-  }
-  return false;
+  return boats.some(boat=>bombRange(p,v,boat)<24);
 }
 
 function overflight(pilots:readonly Pilot[], target:Point, radius:number){
@@ -77,7 +72,7 @@ export class Breakwater {
 
   radarRun(p:Pilot,v:Pilot){
     if(!this.state.radarHp)return false;
-    const t=(v.y+Math.sqrt(v.y*v.y+19.62*Math.max(0,p.y-radarSite.y)))/9.81;
+    const t=bombFallTime(p,v,radarSite.y);
     return (p.x+t*v.x-radarSite.x)**2+(p.z+t*v.z-radarSite.z)**2<21**2;
   }
 

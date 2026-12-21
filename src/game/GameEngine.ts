@@ -73,6 +73,8 @@ import {getLivery,type Livery} from './Livery';
 import {aircraftLabel,modeLabel} from './FlightLabels';
 import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from './GunSight';
 import {DuelSeries} from './Duel';
+import {bombFallTime,predictBoat} from './BombLead';
+import type {NavalCue} from '../ui/NavalLead';
 import {BombRack,seaImpact} from './BombRack';
 
 export class GameEngine {
@@ -88,6 +90,7 @@ export class GameEngine {
   private radarNoticeUntil=0;
   private stationHealth=100;
   private stationSmoke=0;
+  bombLead=true;
   private bombs?:BombRack;
   private bombReady=0;
   private bombHeld=false;
@@ -847,7 +850,6 @@ export class GameEngine {
           obj.completed = true;
           obj.progress = 1;
           this.score += Math.round((500 + bonus) * this.coopCrew.getSynergy().scoreMultiplier);
-          this.sound.playSuccessChime();
           this.entities.spawnExplosion(obj.position, 0x38f2a6, 8, 3.2);
           this.coopCrew.onWinchComplete();
           if (mode === 'water_rescue') {
@@ -868,7 +870,6 @@ export class GameEngine {
 
     this.mineDefusal = new SeaMineDefusal(this.scene, {
       onStageComplete: (stage, mineId) => {
-        this.sound.playSuccessChime();
         if (stage >= 3) {
           const obj = this.entities.objectives.find((o) => o.id === mineId);
           if (obj && !obj.completed) {
@@ -1225,7 +1226,6 @@ export class GameEngine {
         this.director=new MissionDirector(this.coopCrew);
       }
       if(state.scrape)this.sound.playWingStrike();
-      if(state.repaired)this.sound.playSuccessChime();
       if(this.aircraft.hull>hull+.001)this.postFX.triggerDamageFlash(.6);
       this.aircraft.hull=hull;
       if(hull<=0){
@@ -1324,7 +1324,7 @@ export class GameEngine {
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
       if(!this.flight.grounded && this.flight.telemetry.altitudeMeters>10){this.hasFlown=true;this.landing='';}
       if(wasGrounded===false && this.hasFlown && this.flight.grounded && !this.impactReason && this.flight.onRunway){
-        this.hasFlown=false;this.score+=500;this.landing='LANDED +500';this.sound.playSuccessChime();
+        this.hasFlown=false;this.score+=500;this.landing='LANDED +500';
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
@@ -1395,7 +1395,6 @@ export class GameEngine {
     if (!this.arena && !this.config.duel && opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
       this.aircraft.hull = Math.min(this.aircraft.maxHull, this.aircraft.hull + this.aircraft.maxHull * 0.28);
       this.repairCooldown = 12;
-      this.sound.playSuccessChime();
       this.coopCrew.onRepair();
     }
 
@@ -1718,7 +1717,6 @@ export class GameEngine {
       if (distTender < this.world.tenderRadius && this.flight.position.y < 65) {
         this.missionState = 'victory';
         this.score += 1000;
-        this.sound.playSuccessChime();
       }
     }
 
@@ -1786,10 +1784,7 @@ export class GameEngine {
       const op=this.formation.breakwater;
       const previous=op.state.stage;
       this.score+=this.formation.advancePatrol(this.simTime,this.entities);
-      if(previous!==op.state.stage){
-        this.sound.playSuccessChime();
-        if(op.state.stage==='complete')this.missionState='victory';
-      }
+      if(previous!==op.state.stage && op.state.stage==='complete')this.missionState='victory';
     }
     const duel=this.formation?.duel;
     if(duel){
@@ -1805,7 +1800,6 @@ export class GameEngine {
         const won=!duel.draw && (lead?remaining>0:shared?.mission.state==='defeat');
         this.missionState=won?'victory':'defeat';
         this.score=won?1000:0;
-        if(won)this.sound.playSuccessChime();
       }else this.score=Math.round(100-opponent);
     }else if(shared){
       this.score=shared.mission.score;
@@ -1814,7 +1808,6 @@ export class GameEngine {
     } else if (!this.arena && this.config.sortie === 'dogfight' && !this.entities.enemies.length && this.aircraft.hull > 0) {
       this.missionState = 'victory';
       this.score += 1000;
-      this.sound.playSuccessChime();
     }
 
     // Only arena and duel simulations report actual wing and tail hits.
@@ -1825,7 +1818,6 @@ export class GameEngine {
       const points = this.circuit.advance(this.flight.position);
       if (points) {
         this.score += points;
-        this.sound.playSuccessChime();
         if (this.circuit.index === this.circuit.gates.length) this.missionState = 'victory';
       }
     }
@@ -1947,9 +1939,25 @@ export class GameEngine {
     });
 
     const gunOrigin=this.waistActive ? this.waist.pivot : this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
+    const impact=this.bombs?seaImpact(this.flight.position,this.flight.velocity):undefined;
+    const seconds=impact && this.bombLead && this.missionState==='playing' && !this.flight.telemetry.isOnWater &&
+      !this.breakup && !this.crashReplay ? bombFallTime(this.flight.position,this.flight.velocity) : 0;
+    const leads:NavalCue[]|undefined=seconds?[]:undefined;
+    const crewLeads=seconds && this.crewCamera.bomber && this.crewCamera.requestedBelow() ?
+      [] as {from:THREE.Vector3,to:THREE.Vector3,miss:number,seconds:number}[] : undefined;
+    this.crewCamera.bombLeads=crewLeads;
+    this.crewCamera.bombReady=this.simTime>=this.bombReady;
     const enemies: EnemyHudTarget[] = this.entities.enemies.map((e) => {
       const dist = this.flight.position.distanceTo(e.position);
       const proj = this.projectToScreen(e.position);
+      if(leads && impact && e.kind==='gunboat' && e.hp>0){
+        const future=predictBoat(e,seconds);
+        const to=new THREE.Vector3(future.x,0,future.z);
+        const miss=impact.distanceTo(to);
+        crewLeads?.push({from:e.position,to,miss,seconds});
+        const aim=this.projectToScreen(to);
+        if(proj.inFront && aim.inFront)leads.push({id:e.id,x:aim.x,y:aim.y,fromX:proj.x,fromY:proj.y,seconds,miss});
+      }
       const intercept=interceptSeconds(gunOrigin,e.position,e.velocity,this.stats.bulletSpeed,this.stats.splashRadius>0?1.75:2.3);
       const hit=intercept===undefined?undefined:e.position.clone().addScaledVector(e.velocity,intercept);
       const leadProj=hit && (!this.waistActive || this.waist.allows(hit,this.flight.quaternion)) ? this.projectToScreen(this.waistActive ? interceptCue(this.camera.position,gunOrigin,hit) : hit) : undefined;
@@ -2109,7 +2117,7 @@ export class GameEngine {
         rearThreat,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
-        bombs:this.bombs?{...this.projectToScreen(seaImpact(this.flight.position,this.flight.velocity)),
+        bombs:impact?{...this.projectToScreen(impact),leads,
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
         flightGear:this.flight.gearState,
         airfield: this.tasman ? this.fieldStatus() : undefined,

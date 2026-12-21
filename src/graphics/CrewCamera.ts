@@ -17,6 +17,58 @@ export class CrewCamera {
   private last=0;
   bomber=false;
   bombTarget?:Vector3;
+  bombReady=false;
+  bombLeads?:readonly {from:Vector3,to:Vector3,miss:number,seconds:number}[];
+  private readonly leadStart=new Vector3();
+  private readonly leadEnd=new Vector3();
+
+  // The pilot may be looking away from the ships. Project both ends through
+  // the exact downward camera which produced this frame, before JPEG encoding.
+  private drawBombLeads(ctx:CanvasRenderingContext2D){
+    if(!this.bombLeads?.length)return;
+    const w=ctx.canvas.width/2,h=ctx.canvas.height/2;
+    const r=w<200 ? 9 : 13;
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.lineWidth=2;
+    ctx.lineJoin='round';
+    for(const lead of this.bombLeads){
+      const end=this.leadEnd.copy(lead.to).project(this.camera);
+      if(!(Math.abs(end.z)<=1 && Math.abs(end.x)<1 && Math.abs(end.y)<1))continue;
+      const x=end.x*w,y=-end.y*h;
+      const drop=this.bombReady && lead.miss<24;
+      ctx.fillStyle=ctx.strokeStyle=drop ? '#7bffab' : '#ffcb62';
+      const start=this.leadStart.copy(lead.from).project(this.camera);
+      if(Math.abs(start.z)<=1){
+        const dx=start.x*w-x,dy=-start.y*h-y;
+        const distance=Math.hypot(dx,dy);
+        if(distance>r+8){
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(Math.atan2(dy,dx));
+          ctx.setLineDash([4,4]);
+          ctx.beginPath();
+          ctx.moveTo(r+3,0);
+          ctx.lineTo(distance,0);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(r+9,-4);ctx.lineTo(r+2,0);ctx.lineTo(r+9,4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.beginPath();
+      ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);
+      ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);
+      ctx.closePath();ctx.stroke();
+      // Leave the centre of the reticle open for spotting the ship.
+      const labelY=y+r+15>h-23 ? y-r-6 : y+r+12;
+      ctx.fillText(drop?'DROP':'FALL '+lead.seconds.toFixed(1)+'s',
+        Math.max(35-w,Math.min(w-35,x)),labelY);
+    }
+    ctx.restore();
+  }
   requestedBelow(){
     if(!this.feeds.size)return false;
     for(const feed of this.feeds.values())if(feed.view==='below' && performance.now()<feed.until)return true;
@@ -163,6 +215,7 @@ export class CrewCamera {
           ctx.moveTo(0,-28);ctx.lineTo(0,28);
           ctx.stroke();
           ctx.fillText('SEA LEVEL IMPACT',10-width/2,height/2-10);
+          this.drawBombLeads(ctx);
         }else if(due.view!=='below'){
           ctx.setLineDash([6,5]);
           ctx.beginPath();ctx.moveTo(-width/2,0);ctx.lineTo(width/2,0);ctx.stroke();

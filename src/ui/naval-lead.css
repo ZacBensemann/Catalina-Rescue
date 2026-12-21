@@ -1,0 +1,30 @@
+#naval-lead {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  pointer-events:none;
+}
+#naval-lead[hidden], #naval-lead .naval-cue:not([data-id]),
+#naval-lead .naval-cue:not(.has-vector) :is(.naval-vector,.naval-arrow) { display:none }
+#naval-lead .naval-cue { color:#ffcb62 }
+#naval-lead .is-ready { color:#7bffab }
+#naval-lead path {
+  stroke:currentColor;
+  fill:none;
+  stroke-width:1.7;
+  stroke-linejoin:round;
+  stroke-linecap:round;
+  filter:drop-shadow(0 1px 1px #04121d);
+}
+#naval-lead .naval-vector { stroke-width:1.25; stroke-dasharray:4 4 }
+#naval-lead .naval-time {
+  fill:currentColor;
+  stroke:#071621dd;
+  stroke-width:3px;
+  stroke-linejoin:round;
+  paint-order:stroke fill;
+  font:750 11px/1 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}

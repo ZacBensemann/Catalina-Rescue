@@ -113,6 +113,8 @@ export class InputManager {
   private prevStickInvert = false;
   private prevStickPause = false;
   private prevStickTrimReset = false;
+  private prevStickGear = false;
+  private lastActiveStickIndex: number | null = null;
   private menuButtons = new Map<number, {id:string; mapping:string; held:Map<number,'menu'|'fire'>; povAxis?:number}>();
 
   // Honeycomb Bravo multi-lever & switch state
@@ -160,6 +162,8 @@ export class InputManager {
   private pilotStickInteract = false;
   private pilotStickRepair = false;
   private pilotStickFlare = false;
+  private pilotStickBomb = false;
+  private pilotStickBail = false;
   private pilotFreeLookX = 0;
   private pilotFreeLookY = 0;
   public mode:PilotMode='auto';
@@ -353,6 +357,8 @@ export class InputManager {
     this.pilotStickInteract = false;
     this.pilotStickRepair = false;
     this.pilotStickFlare = false;
+    this.pilotStickBomb = false;
+    this.pilotStickBail = false;
   };
 
   public resetControls(onFinal = false): void {
@@ -372,6 +378,8 @@ export class InputManager {
     this.prevBravoGearDown = false;
     this.prevBravoFlapDown = false;
     this.prevBravoFlapUp = false;
+    this.prevStickGear = false;
+    this.lastActiveStickIndex = null;
     this.pedalDeviceKey = '';
     this.pedalBaselineL = null;
     this.pedalBaselineR = null;
@@ -500,17 +508,53 @@ export class InputManager {
   }
 
   /**
-   * Finds the primary plugged-in flight stick or yoke (Honeycomb Alpha, Logitech Extreme 3D Pro,
-   * Thrustmaster, VKB, etc.) excluding standalone throttle quadrants and rudder pedals.
+   * Finds the primary plugged-in flight stick or yoke (Honeycomb Alpha, Thrustmaster TCA Airbus,
+   * Logitech Extreme 3D Pro, VKB, unlisted sticks, etc.) excluding standalone throttle quadrants
+   * and rudder pedals. Supports seamless dual-stick switching: moving or clicking a second stick
+   * promotes it to the active pilot stick without unplugging the first.
    */
   public findPrimaryFlightStick(): Gamepad | null {
-    let fallback: Gamepad | null = null;
-    for (const { pad: gp, profile } of connectedDrivers()) {
-      if (profile.role !== 'yoke' && profile.role !== 'stick') continue;
-      if (profile.id === 'honeycomb_alpha' || profile.id === 'logitech_e3d') return gp;
-      if (!fallback || profile.role === 'yoke') fallback = gp;
+    const candidates = connectedDrivers().filter(
+      ({ profile }) => profile.role === 'yoke' || profile.role === 'stick'
+    );
+    if (candidates.length === 0) {
+      this.lastActiveStickIndex = null;
+      return null;
     }
-    return fallback;
+
+    // 1. Prefer any stick/yoke currently deflected by the pilot
+    for (const { pad: gp } of candidates) {
+      if (Math.abs(gp.axes[0] ?? 0) > 0.12 || Math.abs(gp.axes[1] ?? 0) > 0.12) {
+        this.lastActiveStickIndex = gp.index;
+        return gp;
+      }
+    }
+
+    // 2. Otherwise promote a stick/yoke with an active momentary button (first 12 buttons, skipping latched toggles)
+    for (const { pad: gp } of candidates) {
+      const limit = Math.min(12, gp.buttons.length);
+      for (let i = 0; i < limit; i++) {
+        if (gp.buttons[i]?.pressed && !this.menuButtons.get(gp.index)?.held.has(i)) {
+          this.lastActiveStickIndex = gp.index;
+          return gp;
+        }
+      }
+    }
+
+    // 3. Keep the last active stick while still connected
+    if (this.lastActiveStickIndex !== null) {
+      const sticky = candidates.find(({ pad }) => pad.index === this.lastActiveStickIndex);
+      if (sticky) return sticky.pad;
+    }
+
+    // 4. Deterministic initial priority: Honeycomb Alpha > named yokes/sticks > generic unlisted stick
+    const alpha = candidates.find(({ profile }) => profile.id === 'honeycomb_alpha');
+    if (alpha) return alpha.pad;
+    const namedYoke = candidates.find(({ profile }) => profile.role === 'yoke' && !profile.isGenericFallback);
+    if (namedYoke) return namedYoke.pad;
+    const namedStick = candidates.find(({ profile }) => profile.role === 'stick' && !profile.isGenericFallback);
+    if (namedStick) return namedStick.pad;
+    return candidates[0].pad;
   }
 
   private findThrottleQuadrant(): { pad: Gamepad; profile: ControllerProfile } | null {
@@ -731,11 +775,11 @@ export class InputManager {
   }
 
   public dropBombPressed():boolean {
-    return this.keys.has(this.keyCode('dropBomb')) || this.isCustomButtonPressed('dropBomb');
+    return this.keys.has(this.keyCode('dropBomb')) || this.pilotStickBomb || this.isCustomButtonPressed('dropBomb');
   }
 
   public bailHeld():boolean {
-    return this.keys.has(this.keyCode('bail')) || this.isCustomButtonPressed('bail');
+    return this.keys.has(this.keyCode('bail')) || this.pilotStickBail || this.isCustomButtonPressed('bail');
   }
 
   public keyLabel(action:KeyAction):string {
@@ -879,9 +923,11 @@ export class InputManager {
     this.pilotStickInteract = false;
     this.pilotStickRepair = false;
     this.pilotStickFlare = false;
+    this.pilotStickBomb = false;
+    this.pilotStickBail = false;
 
     if (isStick) {
-      const s = sampleFlightStick(gp);
+      const s = sampleFlightStick(gp, profile);
       roll = applyFlightExpo(applyDeadzone(s.roll, 0.055));
       // Pulling flight stick back (+1 on Y axis) pitches nose UP (invertible with I / Btn 9)
       pitch = applyFlightExpo(applyDeadzone(s.pitch, 0.055)) * pitchSign;
@@ -889,12 +935,17 @@ export class InputManager {
       stickThrottle = s.throttle;
 
       // POV Hat Switch: Up/Down = Elevator Trim, Left/Right = Cockpit Free-Look
-      const hatActive = !!gp.axes[9] && this.menuButtons.get(gp.index)?.povAxis === undefined;
+      // Treat exact 0 on the hat axis as neutral (some Logitech/HID drivers emit 0 instead of 3.2857 at rest).
+      const hatAxisIdx = profile.axisLayout
+        ? (gp.axes.length >= 7 ? profile.axisLayout.rawInput?.hat : profile.axisLayout.packed?.hat)
+        : (gp.axes.length > 9 ? 9 : gp.axes.length === 5 ? 4 : undefined);
+      const hatRaw = hatAxisIdx !== undefined ? gp.axes[hatAxisIdx] : undefined;
+      const hatActive = !!hatRaw && (s.hatX !== 0 || s.hatY !== 0) && this.menuButtons.get(gp.index)?.povAxis === undefined;
       if (hatActive) gpTrimDir += s.hatY;
       this.pilotFreeLookX = moveToward(this.pilotFreeLookX, hatActive ? s.hatX * 0.85 : 0, dt * 5.5);
       this.pilotFreeLookY = moveToward(this.pilotFreeLookY, 0, dt * 5.5);
 
-      // Logitech Extreme 3D Pro / Standard 12-button Flight Stick layout:
+      // Logitech Extreme 3D Pro / Thrustmaster TCA / Standard 12+ button Flight Stick layout:
       if (this.isAutoBtn('fire')) this.pilotStickFire = this.triggerPressed(gp,0);
       if (this.isAutoBtn('interact')) this.pilotStickInteract = this.autoPressed(gp,1);
       if (this.isAutoBtn('flapsUp')) gpFlapUp = this.autoPressed(gp,2);
@@ -920,6 +971,25 @@ export class InputManager {
 
       if (this.isAutoBtn('trimDown') && this.autoPressed(gp,10)) gpTrimDir -= 1;
       if (this.isAutoBtn('trimUp') && this.autoPressed(gp,11)) gpTrimDir += 1;
+
+      const sb = profile.stickButtons;
+      if (sb) {
+        if (sb.dropBomb !== undefined && this.isAutoBtn('dropBomb') && this.autoPressed(gp, sb.dropBomb)) {
+          this.pilotStickBomb = true;
+        }
+        if (sb.bail !== undefined && this.isAutoBtn('bail') && this.autoPressed(gp, sb.bail)) {
+          this.pilotStickBail = true;
+        }
+        const gearBtn = sb.gear !== undefined && this.isAutoBtn('gear') && this.autoPressed(gp, sb.gear);
+        if (gearBtn && !this.prevStickGear) this.onToggleGear?.();
+        this.prevStickGear = gearBtn;
+        if (this.isAutoBtn('groundBrake')) {
+          if (sb.groundBrake !== undefined && this.autoPressed(gp, sb.groundBrake)) this.padGround = true;
+          if (sb.reverseDetentBrake !== undefined && this.autoPressed(gp, sb.reverseDetentBrake)) this.padGround = true;
+        }
+      } else {
+        this.prevStickGear = false;
+      }
     } else if (isYoke) {
       roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.055));
       pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.055)) * pitchSign;
@@ -1189,6 +1259,8 @@ export class InputManager {
       this.pilotStickFire = false;
       this.pilotStickInteract = false;
       this.pilotStickRepair = false;
+      this.pilotStickBomb = false;
+      this.pilotStickBail = false;
       this.activeStickLabel = null;
       return null;
     }
@@ -1225,6 +1297,8 @@ export class InputManager {
     this.pilotStickInteract = false;
     this.pilotStickRepair = false;
     this.pilotStickFlare = false;
+    this.pilotStickBomb = false;
+    this.pilotStickBail = false;
     this.pilotFreeLookX = 0;
     this.pilotFreeLookY = 0;
     this.activeStickLabel = null;

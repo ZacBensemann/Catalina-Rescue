@@ -1,14 +1,20 @@
 import type { ConnectedGamepadInfo } from '../types';
 
+export const CUSTOM_DRIVERS_KEY = 'mayday.customDrivers.v1';
+
 export type ControllerRole = 'yoke' | 'stick' | 'throttle' | 'pedals' | 'gamepad';
 
-export type ControllerDriverId =
+export type BuiltinControllerDriverId =
   | 'honeycomb_alpha'
   | 'honeycomb_bravo'
   | 'honeycomb_charlie'
   | 'xbox_standard'
   | 'playstation_standard'
   | 'logitech_e3d'
+  | 'thrustmaster_tca_airbus'
+  | 'thrustmaster_tca_quadrant'
+  | 'thrustmaster_tca_boeing_yoke'
+  | 'thrustmaster_tca_boeing_quadrant'
   | 'thrustmaster_t16000m'
   | 'thrustmaster_twcs'
   | 'thrustmaster_tfrp'
@@ -17,12 +23,61 @@ export type ControllerDriverId =
   | 'saitek_quadrant'
   | 'saitek_pedals'
   | 'saitek_x52'
+  | 'turtlebeach_velocityone_yoke'
+  | 'turtlebeach_velocityone_stick'
+  | 'winwing_throttle'
+  | 'winwing_stick'
+  | 'virpil_pedals'
+  | 'virpil_throttle'
+  | 'virpil_stick'
   | 'vkb_gladiator'
   | 'vkb_rudder'
   | 'ch_yoke'
   | 'ch_pedals'
   | 'generic_stick'
   | 'generic_gamepad';
+
+export type ControllerDriverId = BuiltinControllerDriverId | (string & {});
+
+export interface StickAxisMap {
+  roll: number;
+  pitch: number;
+  yaw?: number;
+  throttle?: number;
+  hat?: number;
+}
+
+export interface StickAxisLayout {
+  /** Windows Chromium RawInput layout (typically 7+ axes, usage - 0x30). */
+  rawInput?: StickAxisMap;
+  /** Compact packed HID / DirectInput / macOS / Linux layout (< 7 axes). */
+  packed?: StickAxisMap;
+}
+
+export interface StickButtonLayout {
+  dropBomb?: number;
+  gear?: number;
+  groundBrake?: number;
+  bail?: number;
+  reverseDetentBrake?: number;
+}
+
+export interface ControllerDriverSpec {
+  id: string;
+  name: string;
+  shortName: string;
+  role: ControllerRole;
+  isFlightHardware: boolean;
+  controlsHint: string;
+  /** Lowercase or uppercase "vid:pid" entries (e.g. "044f:0405"). */
+  vidPids?: string[];
+  /** Lowercase or uppercase 4-hex vendor IDs (e.g. "3344"). */
+  vids?: string[];
+  /** Case-insensitive regex source matched against Gamepad.id. */
+  namePattern?: string;
+  axisLayout?: StickAxisLayout;
+  stickButtons?: StickButtonLayout;
+}
 
 export interface ControllerProfile {
   id: ControllerDriverId;
@@ -31,6 +86,9 @@ export interface ControllerProfile {
   role: ControllerRole;
   isFlightHardware: boolean;
   controlsHint: string;
+  axisLayout?: StickAxisLayout;
+  stickButtons?: StickButtonLayout;
+  isGenericFallback?: boolean;
   matches: (id: string, mapping: string, axesLength: number, buttonsLength: number) => boolean;
 }
 
@@ -97,6 +155,10 @@ const FLIGHT_ID_KEYWORDS = [
   'hotas',
   'saitek',
   'thrustmaster',
+  't.a320',
+  'ta320',
+  'tca ',
+  'sidestick',
   'logitech',
   'extreme 3d',
   'c215',
@@ -104,6 +166,10 @@ const FLIGHT_ID_KEYWORDS = [
   'sidewinder',
   'vkb',
   'virpil',
+  'vpc ',
+  'winwing',
+  'ursa minor',
+  'velocityone',
   't.16000',
   't16000',
   'twcs',
@@ -113,7 +179,160 @@ const FLIGHT_ID_KEYWORDS = [
   'ch products',
 ];
 
-const FLIGHT_VENDORS = new Set(['294b', '044f', '06a3', '0738', '231d', '3344', '068e']);
+const FLIGHT_VENDORS = new Set(['294b', '044f', '06a3', '0738', '231d', '3344', '068e', '4098']);
+const CONSOLE_GAMEPAD_VENDORS = new Set(['045e', '054c', '057e']);
+
+function isConsoleGamepadLike(id: string, mapping: string): boolean {
+  const vp = extractVidPid(id);
+  if (vp && CONSOLE_GAMEPAD_VENDORS.has(vp.vid)) return true;
+  if (/xbox|xinput|playstation|dualsense|dualshock|nintendo|switch|pro controller/i.test(id)) return true;
+  return mapping === 'standard';
+}
+
+function compileDriverSpec(spec: ControllerDriverSpec): ControllerProfile {
+  const vidPidSet = new Set((spec.vidPids ?? []).map((s) => s.toLowerCase()));
+  const vidSet = new Set((spec.vids ?? []).map((s) => s.toLowerCase()));
+  let regex: RegExp | null = null;
+  if (spec.namePattern) {
+    try {
+      regex = new RegExp(spec.namePattern, 'i');
+    } catch {
+      regex = null;
+    }
+  }
+  return {
+    id: spec.id,
+    name: spec.name,
+    shortName: spec.shortName,
+    role: spec.role,
+    isFlightHardware: spec.isFlightHardware,
+    controlsHint: spec.controlsHint,
+    axisLayout: spec.axisLayout,
+    stickButtons: spec.stickButtons,
+    matches: (id) => {
+      const vp = extractVidPid(id);
+      if (vp) {
+        if (vidPidSet.has(`${vp.vid}:${vp.pid}`)) return true;
+        if (vidSet.has(vp.vid)) return true;
+      }
+      return regex ? regex.test(id) : false;
+    },
+  };
+}
+
+const customProfiles: ControllerProfile[] = [];
+let customLoaded = false;
+
+function ensureCustomProfilesLoaded(): void {
+  if (customLoaded) return;
+  customLoaded = true;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(CUSTOM_DRIVERS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    for (const item of parsed) {
+      if (item && typeof item.id === 'string' && typeof item.shortName === 'string' && typeof item.role === 'string') {
+        customProfiles.push(compileDriverSpec(item as ControllerDriverSpec));
+      }
+    }
+  } catch {
+    // Storage is optional (private mode / headless Node).
+  }
+}
+
+export function loadCustomDriverProfiles(): ControllerProfile[] {
+  ensureCustomProfilesLoaded();
+  return [...customProfiles];
+}
+
+export function registerControllerDriver(spec: ControllerDriverSpec): ControllerProfile {
+  ensureCustomProfilesLoaded();
+  const profile = compileDriverSpec(spec);
+  const existingIdx = customProfiles.findIndex((p) => p.id === profile.id);
+  if (existingIdx >= 0) customProfiles[existingIdx] = profile;
+  else customProfiles.unshift(profile);
+  return profile;
+}
+
+export function unregisterControllerDriver(id: string): void {
+  ensureCustomProfilesLoaded();
+  const idx = customProfiles.findIndex((p) => p.id === id);
+  if (idx >= 0) customProfiles.splice(idx, 1);
+}
+
+export function saveCustomDriverProfile(spec: ControllerDriverSpec): ControllerProfile {
+  const profile = registerControllerDriver(spec);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(CUSTOM_DRIVERS_KEY);
+      const list: ControllerDriverSpec[] = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(list) ? list.filter((d) => d?.id !== spec.id) : [];
+      next.unshift(spec);
+      localStorage.setItem(CUSTOM_DRIVERS_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Storage is optional.
+  }
+  return profile;
+}
+
+export function exportDriverSpecSnippet(
+  gp: Pick<Gamepad, 'id' | 'mapping' | 'axes' | 'buttons'>
+): ControllerDriverSpec {
+  const rawName = (gp.id ?? '').split('(')[0].trim() || 'USB Flight Stick';
+  const vp = extractVidPid(gp.id ?? '');
+  const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'custom_stick';
+  const axesLen = gp.axes?.length ?? 0;
+  const isThrottleLike = /throttle|quadrant|twcs/i.test(rawName);
+  const isPedalLike = /pedal|rudder|tfrp/i.test(rawName);
+  const isYokeLike = /yoke/i.test(rawName);
+  const role: ControllerRole = isPedalLike
+    ? 'pedals'
+    : isThrottleLike
+    ? 'throttle'
+    : isYokeLike
+    ? 'yoke'
+    : isConsoleGamepadLike(gp.id ?? '', gp.mapping ?? '')
+    ? 'gamepad'
+    : 'stick';
+
+  const spec: ControllerDriverSpec = {
+    id: vp ? `custom_${vp.vid}_${vp.pid}` : `custom_${slug}`,
+    name: rawName,
+    shortName: rawName.slice(0, 28),
+    role,
+    isFlightHardware: role !== 'gamepad',
+    controlsHint:
+      role === 'stick'
+        ? 'Stick: Roll/Pitch · Twist: Rudder · Slider: Throttle · Trigger: Fire · Hat: Trim/Look'
+        : role === 'yoke'
+        ? 'Yoke: Roll/Pitch · Trigger: Fire · Hat: Trim/Look'
+        : role === 'throttle'
+        ? 'Levers: Throttle / Flaps'
+        : role === 'pedals'
+        ? 'Pedals: Rudder · Toe Brakes: Ground Braking'
+        : 'Standard Gamepad',
+    vidPids: vp ? [`${vp.vid}:${vp.pid}`] : undefined,
+    namePattern: rawName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+  };
+
+  if (role === 'stick') {
+    spec.axisLayout = {
+      rawInput: { roll: 0, pitch: 1, yaw: axesLen > 5 ? 5 : 2, throttle: axesLen > 6 ? 6 : 3, hat: axesLen > 9 ? 9 : undefined },
+      packed:
+        axesLen >= 5
+          ? { roll: 0, pitch: 1, throttle: 2, yaw: 3, hat: 4 }
+          : axesLen === 4
+          ? { roll: 0, pitch: 1, yaw: 2, throttle: 3 }
+          : axesLen === 3
+          ? { roll: 0, pitch: 1, throttle: 2 }
+          : { roll: 0, pitch: 1 },
+    };
+  }
+  return spec;
+}
 
 export const CONTROLLER_PROFILES: readonly ControllerProfile[] = [
   // --- Honeycomb Aeronautical (VID 294B) ---
@@ -174,6 +393,60 @@ export const CONTROLLER_PROFILES: readonly ControllerProfile[] = [
   },
 
   // --- Thrustmaster Flight Hardware (VID 044F) ---
+  {
+    id: 'thrustmaster_tca_airbus',
+    name: 'Thrustmaster TCA Sidestick Airbus Edition',
+    shortName: 'TCA Airbus Sidestick',
+    role: 'stick',
+    isFlightHardware: true,
+    axisLayout: {
+      rawInput: { roll: 0, pitch: 1, yaw: 5, throttle: 6, hat: 9 },
+      packed: { roll: 0, pitch: 1, throttle: 2, yaw: 3, hat: 4 },
+    },
+    stickButtons: {
+      dropBomb: 12,
+      gear: 13,
+      groundBrake: 14,
+      bail: 15,
+      reverseDetentBrake: 16,
+    },
+    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Slider: Throttle (Rev Detent: Brake) · Trigger: Fire · Thumb: Winch · 3/4: Flaps · 5: Assist · 6: Cam · 13: Bomb · 14: Gear · Hat: Trim/Look',
+    matches: (id) => {
+      const vp = extractVidPid(id);
+      if (vp?.vid === '044f' && vp.pid === '0405') return true;
+      return /t\.?a320|tca.*(sidestick|pilot|airbus.*stick)/i.test(id);
+    },
+  },
+  compileDriverSpec({
+    id: 'thrustmaster_tca_boeing_quadrant',
+    name: 'Thrustmaster TCA Quadrant Boeing Edition',
+    shortName: 'TCA Boeing Quadrant',
+    role: 'throttle',
+    isFlightHardware: true,
+    vidPids: ['044f:040a'],
+    namePattern: 'tca.*quadrant.*boeing',
+    controlsHint: 'Levers: Throttle / Flaps / Gear',
+  }),
+  compileDriverSpec({
+    id: 'thrustmaster_tca_quadrant',
+    name: 'Thrustmaster TCA Quadrant Airbus Edition',
+    shortName: 'TCA Airbus Quadrant',
+    role: 'throttle',
+    isFlightHardware: true,
+    vidPids: ['044f:0407', '044f:0408'],
+    namePattern: 'tca.*quadrant|q-eng',
+    controlsHint: 'Levers: Twin Throttle · Switches: Flaps / Gear / Engine',
+  }),
+  compileDriverSpec({
+    id: 'thrustmaster_tca_boeing_yoke',
+    name: 'Thrustmaster TCA Yoke Boeing Edition',
+    shortName: 'TCA Boeing Yoke',
+    role: 'yoke',
+    isFlightHardware: true,
+    vidPids: ['044f:0409'],
+    namePattern: 'tca.*yoke.*boeing',
+    controlsHint: 'Yoke: Roll/Pitch · Trigger: Fire · Hat: Trim/Look',
+  }),
   {
     id: 'thrustmaster_t16000m',
     name: 'Thrustmaster T.16000M FCS',
@@ -282,6 +555,91 @@ export const CONTROLLER_PROFILES: readonly ControllerProfile[] = [
     },
   },
 
+  // --- Turtle Beach VelocityOne (VID 10F5) ---
+  compileDriverSpec({
+    id: 'turtlebeach_velocityone_stick',
+    name: 'Turtle Beach VelocityOne Flightstick',
+    shortName: 'VelocityOne Stick',
+    role: 'stick',
+    isFlightHardware: true,
+    vidPids: ['10f5:7009'],
+    namePattern: 'velocityone.*stick',
+    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Lever: Throttle · Trigger: Fire · Hat: Trim/Look',
+  }),
+  compileDriverSpec({
+    id: 'turtlebeach_velocityone_yoke',
+    name: 'Turtle Beach VelocityOne Flight Yoke',
+    shortName: 'VelocityOne Yoke',
+    role: 'yoke',
+    isFlightHardware: true,
+    vidPids: ['10f5:7005'],
+    namePattern: 'velocityone.*(flight\\b|yoke)',
+    controlsHint: 'Yoke: Roll/Pitch · Trigger: Fire · Hat: Trim/Look',
+  }),
+
+  // --- WinWing (VID 4098) ---
+  {
+    id: 'winwing_throttle',
+    name: 'WinWing Orion / SkyWalker Throttle',
+    shortName: 'WinWing Throttle',
+    role: 'throttle',
+    isFlightHardware: true,
+    controlsHint: 'Levers: Throttle · Switches: Flaps / Gear / Trim',
+    matches: (id) => {
+      const vp = extractVidPid(id);
+      const isWinwing = vp?.vid === '4098' || /winwing/i.test(id);
+      return isWinwing && /throttle|orion.*throttle/i.test(id);
+    },
+  },
+  compileDriverSpec({
+    id: 'winwing_stick',
+    name: 'WinWing Ursa Minor / Orion Stick',
+    shortName: 'WinWing Stick',
+    role: 'stick',
+    isFlightHardware: true,
+    vids: ['4098'],
+    namePattern: 'winwing|ursa minor',
+    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Slider: Throttle · Trigger: Fire · Hat: Trim/Look',
+  }),
+
+  // --- Virpil Controls (VID 3344) ---
+  {
+    id: 'virpil_pedals',
+    name: 'Virpil ACE Rudder Pedals',
+    shortName: 'Virpil Pedals',
+    role: 'pedals',
+    isFlightHardware: true,
+    controlsHint: 'Pedals: Rudder · Toe Brakes: Ground Braking',
+    matches: (id) => {
+      const vp = extractVidPid(id);
+      const isVirpil = vp?.vid === '3344' || /virpil|\bvpc\b/i.test(id);
+      return isVirpil && /pedal|rudder|\bace\b/i.test(id);
+    },
+  },
+  {
+    id: 'virpil_throttle',
+    name: 'Virpil MongoosT / CDT Throttle',
+    shortName: 'Virpil Throttle',
+    role: 'throttle',
+    isFlightHardware: true,
+    controlsHint: 'Levers: Throttle · Switches: Flaps / Gear / Trim',
+    matches: (id) => {
+      const vp = extractVidPid(id);
+      const isVirpil = vp?.vid === '3344' || /virpil|\bvpc\b/i.test(id);
+      return isVirpil && /throttle|cm[23]|cdt/i.test(id);
+    },
+  },
+  compileDriverSpec({
+    id: 'virpil_stick',
+    name: 'Virpil VPC Flight Stick',
+    shortName: 'Virpil Stick',
+    role: 'stick',
+    isFlightHardware: true,
+    vids: ['3344'],
+    namePattern: 'virpil|\\bvpc\\b',
+    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Trigger: Fire · Hat: Trim/Look',
+  }),
+
   // --- VKB Sim (VID 231D) ---
   {
     id: 'vkb_rudder',
@@ -345,8 +703,11 @@ export const CONTROLLER_PROFILES: readonly ControllerProfile[] = [
     shortName: 'USB Flight Stick',
     role: 'stick',
     isFlightHardware: true,
-    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Slider: Throttle · Trigger: Fire · Hat: Trim/Look',
-    matches: (id) => isFlightControllerId(id),
+    isGenericFallback: true,
+    controlsHint: 'Stick: Roll/Pitch · Twist: Rudder · Slider: Throttle · Trigger: Fire · Hat: Trim/Look (use Remap to customize unlisted axes)',
+    matches: (id, mapping, axesLength) =>
+      isFlightControllerId(id) ||
+      (mapping !== 'standard' && axesLength >= 2 && !isConsoleGamepadLike(id, mapping)),
   },
 
   // --- Xbox & PlayStation Standard Gamepads ---
@@ -407,12 +768,21 @@ export function isLogitechExtreme3D(id: string): boolean {
 export function identifyController(
   gp: Pick<Gamepad, 'id' | 'mapping' | 'axes' | 'buttons'>
 ): ControllerProfile {
+  ensureCustomProfilesLoaded();
   const axesLength = gp.axes?.length ?? 0;
   const buttonsLength = gp.buttons?.length ?? 0;
+  const id = gp.id ?? '';
+  const mapping = gp.mapping ?? '';
+
+  for (const profile of customProfiles) {
+    if (profile.matches(id, mapping, axesLength, buttonsLength)) {
+      return profile;
+    }
+  }
   for (const profile of CONTROLLER_PROFILES) {
-    if (profile.matches(gp.id ?? '', gp.mapping ?? '', axesLength, buttonsLength)) {
+    if (profile.matches(id, mapping, axesLength, buttonsLength)) {
       if (profile.id === 'generic_stick') {
-        const customShort = (gp.id ?? '').split('(')[0].trim().slice(0, 28) || profile.shortName;
+        const customShort = id.split('(')[0].trim().slice(0, 28) || profile.shortName;
         return { ...profile, shortName: customShort, name: customShort };
       }
       return profile;
@@ -444,11 +814,37 @@ export function decodePovHat(raw: number | undefined): { x: number; y: number } 
 
 /**
  * Reads primary Roll, Pitch, Twist Rudder, Throttle Slider, and POV Hat
- * across Windows DirectInput 10-axis sticks (Logitech Extreme 3D Pro:
- * X=0, Y=1, Rz=5, Slider=6, Hat=9) and 4-axis sticks (X=0, Y=1, Rz=2, Slider=3).
+ * honoring declarative `profile.axisLayout` (both Windows Chromium RawInput
+ * and compact packed HID layouts) with smart fallback for unlisted sticks.
  */
-export function sampleFlightStick(gp: Pick<Gamepad, 'id' | 'axes'>): FlightStickSample {
+export function sampleFlightStick(
+  gp: Pick<Gamepad, 'id' | 'axes'> & Partial<Pick<Gamepad, 'mapping' | 'buttons'>>,
+  profile?: ControllerProfile
+): FlightStickSample {
   const axes = gp.axes ?? [];
+  const resolved = profile ?? identifyController({
+    id: gp.id ?? '',
+    mapping: gp.mapping ?? '',
+    axes: gp.axes ?? [],
+    buttons: gp.buttons ?? [],
+  });
+
+  if (resolved.axisLayout) {
+    const map =
+      axes.length >= 7
+        ? (resolved.axisLayout.rawInput ?? resolved.axisLayout.packed)
+        : (resolved.axisLayout.packed ?? resolved.axisLayout.rawInput);
+    if (map) {
+      const roll = axes[map.roll] ?? 0;
+      const pitch = axes[map.pitch] ?? 0;
+      const rawYaw = map.yaw !== undefined ? (axes[map.yaw] ?? 0) : 0;
+      const rawThrottle = map.throttle !== undefined && axes.length > map.throttle ? axes[map.throttle] : null;
+      const hat = map.hat !== undefined && axes.length > map.hat ? decodePovHat(axes[map.hat]) : { x: 0, y: 0 };
+      const throttle = rawThrottle !== null ? clamp((1 - rawThrottle) * 0.5, 0, 1) : null;
+      return { roll, pitch, yaw: rawYaw, throttle, hatX: hat.x, hatY: hat.y };
+    }
+  }
+
   const roll = axes[0] ?? 0;
   const pitch = axes[1] ?? 0;
 
@@ -467,6 +863,17 @@ export function sampleFlightStick(gp: Pick<Gamepad, 'id' | 'axes'>): FlightStick
     }
     if (axes.length > 9) {
       hat = decodePovHat(axes[9]);
+    }
+  } else if (axes.length === 5) {
+    // Common 5-axis packed HID stick: [X, Y, Slider, Rz, Hat] when axis 4 holds a hat sentinel (>1.15)
+    if (Math.abs(axes[4] ?? 0) > 1.15) {
+      rawThrottle = axes[2] ?? null;
+      rawYaw = axes[3] ?? 0;
+      hat = decodePovHat(axes[4]);
+    } else {
+      rawYaw = axes[2] ?? 0;
+      rawThrottle = axes[3] ?? null;
+      hat = decodePovHat(axes[4]);
     }
   } else if (axes.length >= 4) {
     rawYaw = axes[2] ?? 0;
@@ -562,7 +969,7 @@ export function formatControllerTelemetry(
     return `L(${lx},${ly}) · R(${rx},${ry}) · LT ${lt}% / RT ${rt}% | Btns: ${pressed}`;
   }
 
-  const s = sampleFlightStick(gp);
+  const s = sampleFlightStick(gp, profile);
   const thrPct = s.throttle !== null ? Math.round(s.throttle * 100) : 0;
   return `Roll ${s.roll.toFixed(2)} · Pitch ${s.pitch.toFixed(2)} · Rudder ${s.yaw.toFixed(2)} · Thr ${thrPct}% | Btns: ${pressed}`;
 }

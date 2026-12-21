@@ -17,7 +17,8 @@ import {
   type GamepadCaptureSnapshot,
   type KeyAction,
 } from '../input/ControlBindings';
-import { identifyController, roleBadge } from '../input/ControllerDrivers';
+import { identifyController } from '../input/ControllerDrivers';
+import { JoystickMonitor } from './JoystickMonitor';
 import { pads as availablePads } from '../input/Devices';
 
 type CaptureMode =
@@ -38,6 +39,14 @@ export class ControlRemapper {
   private lastHwSig = '';
   private returnTo?:HTMLElement;
   private captureFocus?:string;
+  private readonly monitor:JoystickMonitor;
+  private readonly device:HTMLSelectElement;
+  private readonly activity:HTMLElement;
+  private readonly test:HTMLButtonElement;
+  private testing=false;
+  private exitHeld=0;
+  private selected=-1;
+  private previous=new Map<number,{id:string,axes:number[],buttons:boolean[]}>();
 
   constructor() {
     this.panel.id = 'control-remapper';
@@ -57,9 +66,18 @@ export class ControlRemapper {
         </div>
         <div class="remap-body">
           <section class="remap-section">
-            <h3>1. Connected controllers</h3>
-            <p class="remap-hint">Move a yoke, throttle lever, pedal, or press a button to confirm live axes before binding.</p>
-            <div class="remap-hw-list" id="remap-hw"></div>
+            <h3>1. Joystick tester</h3>
+            <div class="remap-tools">
+              <select id="remap-device" aria-label="Controller to test and bind"></select>
+              <button type="button" class="remap-btn" id="remap-test" aria-pressed="false">Test inputs</button>
+            </div>
+            <p class="remap-hint">Select a controller to bind only its inputs. Test inputs pauses menu navigation while you move the controls.</p>
+            <div id="remap-monitor"></div>
+            <div class="remap-tools">
+              <output id="remap-activity" aria-live="off"></output>
+              <button type="button" class="remap-btn" data-jump="axes">Axes ↓</button>
+              <button type="button" class="remap-btn" data-jump="actions">Buttons ↓</button>
+            </div>
           </section>
           <section class="remap-section">
             <h3>2. Flight Axes (Yoke, Stick, Throttle Levers &amp; Pedals)</h3>
@@ -79,10 +97,32 @@ export class ControlRemapper {
       </div>
     `;
     document.body.appendChild(this.panel);
+    this.monitor=new JoystickMonitor(this.panel.querySelector<HTMLElement>('#remap-monitor')!);
+    this.device=this.panel.querySelector<HTMLSelectElement>('#remap-device')!;
+    this.activity=this.panel.querySelector<HTMLElement>('#remap-activity')!;
+    this.test=this.panel.querySelector<HTMLButtonElement>('#remap-test')!;
+    this.test.onclick=()=>this.testMode(!this.testing);
+    this.device.onchange=()=>{
+      this.activity.textContent='Move an axis or press a button';
+      this.selected=this.device.value==='auto'?-1:Number(this.device.value);
+      if(this.capture){
+        this.capture=null;
+        this.renderControls();
+      }
+    };
+    for(const jump of this.panel.querySelectorAll<HTMLButtonElement>('[data-jump]')){
+      jump.onclick=()=>{
+        this.testMode(false);
+        const section=this.panel.querySelector<HTMLElement>('#remap-'+jump.dataset.jump)!;
+        section.parentElement!.scrollIntoView({block:'start'});
+        section.querySelector('button')?.focus({preventScroll:true});
+      };
+    }
 
     this.panel.querySelector<HTMLButtonElement>('#remap-close')!.onclick = () => this.close();
     this.panel.querySelector<HTMLButtonElement>('#remap-done')!.onclick = () => this.close();
     this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.onclick = () => {
+      if(this.testing){this.testMode(false);return;}
       this.capture = null;
       this.renderControls();
     };
@@ -110,6 +150,7 @@ export class ControlRemapper {
     };
 
     this.panel.oncancel=e=>{
+      if(this.testing){e.preventDefault();this.testMode(false);return;}
       if(!this.capture)return;
       e.preventDefault();
       this.capture=null;
@@ -117,6 +158,11 @@ export class ControlRemapper {
     };
     this.panel.onkeydown = (e) => {
       e.stopPropagation();
+      if(this.testing && e.code==='Escape'){
+        e.preventDefault();
+        this.testMode(false);
+        return;
+      }
       if(e.isComposing || e.repeat && (this.capture || e.code==='Escape')){
         e.preventDefault();
         return;
@@ -148,8 +194,11 @@ export class ControlRemapper {
     this.state = loadControlBindings();
     this.capture = null;
     this.lastHwSig = '';
+    this.testMode(false);
+    this.previous.clear();
+    this.selected=-1;
     this.renderControls();
-    this.renderHardware(true);
+    this.renderHardware(availablePads(),true);
     this.panel.showModal();
     this.panel.querySelector<HTMLElement>('.remap-body')!.scrollTop=0;
     if (!this.rafId) {
@@ -168,8 +217,10 @@ export class ControlRemapper {
       return;
     }
     const pads = availablePads();
+    this.renderHardware(pads);
+    const inputs=this.capture?this.capturePads(pads):pads;
     if (this.capture?.kind === 'axis') {
-      const hit = detectMovedAxis(pads, this.capture.baseline, 0.32);
+      const hit = detectMovedAxis(inputs, this.capture.baseline, 0.32);
       if (hit) {
         const meta = AXIS_META.find((m) => m.action === this.capture!.action)!;
         this.state.axes[this.capture.action] = {
@@ -187,7 +238,7 @@ export class ControlRemapper {
     } else if (this.capture?.kind === 'button') {
       const capture=this.capture;
       const first=capture.first;
-      const candidates=first ? pads.filter(gp=>gp?.connected && deviceKeyForGamepad(gp)===first.deviceKey && gp.buttons[first.buttonIndex]?.pressed) : pads;
+      const candidates=first ? inputs.filter(gp=>gp?.connected && deviceKeyForGamepad(gp)===first.deviceKey && gp.buttons[first.buttonIndex]?.pressed) : inputs;
       const hit = detectNewButtonPress(candidates, capture.baseline);
       if (hit) {
         if(capture.combo && !first){
@@ -215,71 +266,98 @@ export class ControlRemapper {
         this.renderControls();
       }
     }
-    this.renderHardware(false);
     this.updateLiveAxisOutputs(pads);
     this.rafId = requestAnimationFrame(this.tick);
   };
 
-  private renderHardware(force: boolean): void {
-    const hwEl = this.panel.querySelector<HTMLElement>('#remap-hw')!;
-    const active = availablePads().filter((p): p is Gamepad => Boolean(p?.connected));
-    const sig = active.map((p) => `${p.index}:${p.id}:${p.axes.length}:${p.buttons.length}`).join('|');
+  private testMode(active:boolean){
+    if(this.capture && active)return;
+    this.testing=active;
+    this.exitHeld=0;
+    this.test.textContent=active?'Stop testing':'Test inputs';
+    this.test.setAttribute('aria-pressed',String(active));
+    const banner=this.panel.querySelector<HTMLElement>('#remap-banner')!;
+    const cancel=this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!;
+    cancel.textContent=active?'Done testing':'Cancel';
+    if(!this.capture)banner.hidden=!active;
+    if(active){
+      this.panel.querySelector<HTMLElement>('#remap-banner-text')!.textContent=
+        'Testing inputs · Esc or hold buttons 0 + 1 for one second to finish.';
+    }
+  }
 
-    if (force || sig !== this.lastHwSig) {
-      this.lastHwSig = sig;
-      if (active.length === 0) {
-        hwEl.innerHTML = `<div class="remap-hw-card"><div class="remap-hw-meta">No USB controllers awake yet — move your Honeycomb Alpha/Bravo/Charlie rig or press a button on your Xbox controller to wake it.</div></div>`;
-        return;
+  private capturePads(pads:(Gamepad|null)[]){
+    return this.device.value==='auto'?pads:pads.filter(p=>p?.index===Number(this.device.value));
+  }
+
+  private renderHardware(pads:(Gamepad|null)[],force=false){
+    const active=pads.filter((p):p is Gamepad=>!!p?.connected);
+    const sig=active.map(p=>p.index+':'+p.id+':'+p.axes.length+':'+p.buttons.length).join('|');
+    if(force || sig!==this.lastHwSig){
+      this.lastHwSig=sig;
+      const locked=!force && this.device.value!=='auto';
+      const present=active.some(p=>p.index===this.selected && this.previous.get(p.index)?.id===p.id);
+      this.device.replaceChildren(new Option('Auto · Follow last input','auto'));
+      for(const pad of active){
+        this.device.add(new Option('#'+pad.index+' · '+identifyController(pad).shortName,String(pad.index)));
       }
-      hwEl.innerHTML = active
-        .map((gp) => {
-          const profile = identifyController(gp);
-          const meters = Array.from(gp.axes)
-            .map(
-              (_, i) => `
-              <div class="remap-axis-meter" data-hw-pad="${gp.index}" data-hw-axis="${i}">
-                <div class="remap-axis-meter-top"><span>Axis ${i}</span><span class="hw-val">0.00</span></div>
-                <div class="remap-meter-track"><div class="remap-meter-fill" style="width:50%"></div></div>
-              </div>`
-            )
-            .join('');
-          return `
-            <div class="remap-hw-card" data-hw-card="${gp.index}">
-              <div class="remap-hw-title">
-                <span>${profile.shortName}</span>
-                <span class="remap-badge">${roleBadge(profile.role)} #${gp.index}</span>
-              </div>
-              <div class="remap-hw-meta">${gp.axes.length} axes · ${gp.buttons.length} buttons · ${deviceKeyForGamepad(gp)}</div>
-              <div class="remap-axes-bars">${meters}</div>
-              <div class="remap-hw-btns" data-hw-btns="${gp.index}">Pressed buttons: none</div>
-            </div>
-          `;
-        })
-        .join('');
+      if(locked && present)this.device.value=String(this.selected);
+      else if(!present){
+        this.selected=active[0]?.index??-1;
+        if(locked && this.capture){
+          this.capture=null;
+          this.renderControls();
+        }
+      }
+      this.previous.clear();
+      this.activity.textContent=locked && !present?'Controller disconnected':
+        active.length?'Move an axis or press a button':'Connect a controller and press a button';
     }
 
-    for (const gp of active) {
-      gp.axes.forEach((raw, i) => {
-        const box = hwEl.querySelector<HTMLElement>(`[data-hw-pad="${gp.index}"][data-hw-axis="${i}"]`);
-        if (!box) return;
-        const valEl = box.querySelector<HTMLElement>('.hw-val')!;
-        const fillEl = box.querySelector<HTMLElement>('.remap-meter-fill')!;
-        const outOfRange = Math.abs(raw) > 1.15;
-        valEl.textContent = outOfRange ? 'Hat 0' : raw.toFixed(2);
-        const pct = outOfRange ? 0 : Math.max(0, Math.min(100, (raw + 1) * 50));
-        fillEl.style.width = `${pct}%`;
-      });
-      const pressed: number[] = [];
-      gp.buttons.forEach((b, idx) => {
-        if (b?.pressed) pressed.push(idx);
-      });
-      const btnEl = hwEl.querySelector<HTMLElement>(`[data-hw-btns="${gp.index}"]`);
-      if (btnEl) {
-        btnEl.textContent = pressed.length
-          ? `Pressed buttons: ${pressed.map((n) => `Btn ${n}`).join(', ')}`
-          : 'Pressed buttons: none';
+    // Keep our own samples. Some browsers update a Gamepad object in place.
+    // Accumulate slow movement from the last threshold crossing, ignoring jitter.
+    let moved=-1, label='', strength=.08;
+    for(const pad of active){
+      if(this.device.value!=='auto' && pad.index!==this.selected)continue;
+      const prev=this.previous.get(pad.index);
+      if(!prev){
+        this.previous.set(pad.index,{id:pad.id,axes:Array.from(pad.axes),buttons:Array.from(pad.buttons,b=>b.pressed)});
+        continue;
+      }
+      for(let i=0;i<pad.axes.length;i++){
+        const diff=Math.abs(pad.axes[i]-prev.axes[i]);
+        if(diff<=.08)continue;
+        prev.axes[i]=pad.axes[i];
+        if(diff>strength){
+          moved=pad.index;
+          label='Axis '+i;
+          strength=diff;
+        }
+      }
+      for(let i=0;i<pad.buttons.length;i++){
+        const down=pad.buttons[i].pressed;
+        if(down && !prev.buttons[i]){
+          moved=pad.index;
+          label='Btn '+i;
+          strength=Infinity;
+        }
+        prev.buttons[i]=down;
       }
     }
+    if(moved>=0){
+      this.selected=moved;
+      const message='#'+moved+' · '+label;
+      if(this.activity.textContent!==message)this.activity.textContent=message;
+    }
+    const pad=active.find(p=>p.index===this.selected);
+    if(this.testing){
+      if(pad?.buttons[0]?.pressed && pad.buttons[1]?.pressed){
+        const now=performance.now();
+        this.exitHeld ||= now;
+        if(now-this.exitHeld>=1000)this.testMode(false);
+      }else this.exitHeld=0;
+    }
+    this.monitor.update(pad);
   }
 
   private updateLiveAxisOutputs(pads: readonly (Gamepad | null)[]): void {
@@ -308,6 +386,7 @@ export class ControlRemapper {
   }
 
   private renderControls(): void {
+    if(this.testing)this.testMode(false);
     const banner = this.panel.querySelector<HTMLElement>('#remap-banner')!;
     const bannerText = this.panel.querySelector<HTMLElement>('#remap-banner-text')!;
     if (this.capture) {
@@ -415,7 +494,7 @@ export class ControlRemapper {
     axesEl.querySelectorAll<HTMLButtonElement>('[data-bind-axis]').forEach((btn) => {
       btn.onclick = () => {
         const action = btn.dataset.bindAxis as AxisAction;
-        this.capture = { kind: 'axis', action, baseline: snapshotGamepadState(availablePads()) };
+        this.capture = { kind: 'axis', action, baseline: snapshotGamepadState(this.capturePads(availablePads())) };
         this.renderControls();
       };
     });
@@ -467,7 +546,7 @@ export class ControlRemapper {
           kind: 'button',
           action: (btn.dataset.bindBtn ?? btn.dataset.bindCombo) as ButtonAction,
           combo: !!btn.dataset.bindCombo,
-          baseline: snapshotGamepadState(availablePads()),
+          baseline: snapshotGamepadState(this.capturePads(availablePads())),
         };
         this.renderControls();
       };

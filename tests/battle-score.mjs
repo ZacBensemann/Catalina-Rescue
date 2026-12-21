@@ -2,50 +2,64 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {SoundEngine} from '../src/audio/SoundEngine.ts';
 
+import {BattlePlaylist} from '../src/audio/BattlePlaylist.ts';
+
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
 function rig(){
-  const engine=new SoundEngine(),active=new Set(),waves=[];
-  const param=()=>({
-    setTargetAtTime(value){this.target=value;},
-    setValueAtTime(value,time){this.initial=value;this.last=time;},
-    linearRampToValueAtTime(value,time){
-      assert.ok(Number.isFinite(value) && time>this.last);
-      this.last=time;
-    },
-    exponentialRampToValueAtTime(value,time){
-      assert.ok(value>0);
-      this.linearRampToValueAtTime(value,time);
-    },
+  const engine=new SoundEngine(), active=new Set(), starts=[], levels=[];
+  const gain=()=>({
+    value:1,
+    setTargetAtTime(value,time){this.target=value;levels.push({value,time});},
+    cancelAndHoldAtTime(){},
+    cancelScheduledValues(){},
+    setValueAtTime(value){this.value=value;},
+    linearRampToValueAtTime(value,time){this.ramp=[value,time];},
   });
   const node=()=>({
-    gain:param(),frequency:param(),
+    gain:gain(),
     connect(out){this.output=out;return out;},
-    disconnect(){this.output=null;},
-    setPeriodicWave(wave){this.wave=wave;},
-    start(at){assert.ok(at>=ctx.currentTime);this.at=at;active.add(this);},
-    stop(end){this.end=end;},
+    disconnect(){this.output=null;active.delete(this);},
   });
   const ctx={
-    state:'running',currentTime:0,createGain:node,createOscillator:node,
-    createPeriodicWave(real,imag){
-      assert.equal(real.length,imag.length);
-      assert.equal(imag[0],0);
-      waves.push(imag);
-      return imag;
+    state:'running',currentTime:0,createGain:node,
+    createOscillator(){assert.fail('Unexpected synthesized music');},
+    createPeriodicWave(){assert.fail('Unexpected fallback wave');},
+    createBufferSource(){
+      return {
+        ...node(),
+        start(at=ctx.currentTime,offset=0){
+          this.offset=offset;
+          assert.ok(this.buffer);
+          this.at=at||ctx.currentTime;
+          this.end=this.loop?Infinity:this.at+this.buffer.length/this.buffer.sampleRate;
+          active.add(this);
+          starts.push(this);
+        },
+        stop(at=ctx.currentTime){this.end=at;},
+      };
+    },
+    async decodeAudioData(bytes){
+      const id=new Uint8Array(bytes)[0];
+      if(id===255)throw Error('unsupported audio');
+      const pcm=new Float32Array(24000).fill(.5);
+      return {id,length:pcm.length,sampleRate:1000,duration:24,numberOfChannels:1,getChannelData:()=>pcm};
     },
   };
   const master=node();
   Object.assign(engine,{ctx,masterGain:master,initialized:true});
-  const tick=(dt=0,stall=false)=>{
+  const advance=(dt=0)=>{
     ctx.currentTime+=dt;
-    for(const osc of active)if(osc.end<=ctx.currentTime){
-      const gain=osc.output;
-      osc.onended();
-      assert.ok(!osc.output && !gain.output);
-      active.delete(osc);
+    for(const source of active)if(source.end<=ctx.currentTime){
+      source.onended?.();
+      assert.equal(source.output,null,'a finished voice must disconnect');
     }
+  };
+  const tick=(dt=0,stall=false)=>{
+    advance(dt);
     engine.updateContinuous(.85,false,.7,0,false,stall);
   };
-  return {engine,ctx,master,active,waves,tick};
+  return {engine,ctx,master,active,starts,levels,tick,advance};
 }
 
 test('game volume defaults to full and saved volume applies before the first user gesture',()=>{
@@ -90,78 +104,106 @@ test('mute reports only changes and restores the latest selected game volume',()
   assert.deepEqual(changes,[true,false]);
 });
 
-test('music is lazy and only active for an enabled, audible dogfight',()=>{
-  const {engine,ctx,tick,waves,active}=rig();
+test('Music is lazy and mute, settings and pause stop the real battle playlist',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>new Response(Uint8Array.of(1)));
+  const {engine,ctx,tick,active,advance,starts}=rig();
   engine.init();tick();
   engine.setMusicEnabled(false);
   engine.init(true);tick();
   engine.setMuted(true);
   engine.setMusicEnabled(true);tick();
   ctx.state='suspended';tick();
-  assert.equal(waves.length,0);
+  await flush();
+  assert.equal(fetch.mock.callCount(),0);
   ctx.state='running';engine.setMuted(false);tick();
-  assert.equal(waves.length,4);
-  assert.ok(active.size>0);
-  engine.setMusicEnabled(false);tick(.2);
-  assert.ok(!engine.isMuted() && !active.size);
-  engine.setMusicEnabled(true);tick();
-  assert.ok(active.size);
-  engine.init(false);tick(.2);
-  assert.equal(active.size,0);
-});
-
-test('the horn quotes First Light over the first two bars',()=>{
-  const {engine,tick,active,waves}=rig();
-  engine.init(true);tick();
-  const call=()=>[...active].filter(v=>v.wave===waves[1])
-    .map(v=>Math.round(69+12*Math.log2(v.frequency.initial/(440*.994))));
-  assert.deepEqual(call(),[57,62]);
-  tick(1.875);
-  assert.deepEqual(call().slice(-2),[65,64]);
-});
-
-test('a full loop stays bounded, schedules against audio time and ducks under the stall horn',()=>{
-  const {engine,tick,active,waves,master}=rig();
-  engine.init(true);tick();
-  const first=[...active][0],bus=first.output.output;
-  assert.equal(bus.output,master);
-  assert.equal(bus.gain.target,1);
-  tick(0,true);
-  assert.ok(bus.gain.target>0 && bus.gain.target<=.25);
+  await flush();
   tick();
-  assert.equal(bus.gain.target,1);
-  const heard=new Set();
-  for(let i=0;i<3600;i++){
-    tick(1/60);
-    assert.ok(active.size>0 && active.size<=13);
-    for(const osc of active){
-      heard.add(osc.wave);
-      assert.ok(osc.frequency.initial>0 && osc.end>osc.at);
-    }
+  assert.equal(active.size,1);
+  for(const stop of [()=>engine.stopContinuous(),()=>engine.setMuted(true),()=>engine.setMusicEnabled(false)]){
+    stop();
+    advance(.25);
+    assert.equal(active.size,0);
+    engine.setMuted(false);
+    engine.setMusicEnabled(true);
+    tick();
+    await flush();
+    tick();
+    assert.equal(active.size,1);
   }
-  assert.equal(heard.size,4);
-  assert.equal(waves.length,4);
-  assert.ok([...active].some(osc=>osc.frequency.initial===first.frequency.initial &&
-    Math.abs(osc.at-first.at-60)<1e-6));
-  tick(15);
-  assert.ok(active.size<=8);
+  engine.init(false);tick(.25);
+  assert.equal(active.size,0);
+  assert.equal(starts.length,4);
 });
 
-test('pause and mute cancel future notes without old callbacks interrupting a resumed flight',()=>{
-  const {engine,tick,active}=rig();
-  engine.init(true);tick();
-  const old=[...active],bus=old[0].output.output;
+test('Stall warning ducks the sampled music and pause resumes at the stored position',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>new Response(Uint8Array.of(2)));
+  const {engine,tick,levels,starts,advance}=rig();
+  engine.init(true);
+  tick();
+  await flush();
+  tick();
+  tick(2,true);
+  tick(1,true);
+  tick(1,false);
+  assert.deepEqual(levels.map(p=>p.value),[.2,.048,.2]);
   engine.stopContinuous();
-  assert.equal(bus.gain.target,0);
-  assert.ok(old.every(osc=>osc.end<=.13));
-  tick(.03);
-  const resumed=[...active].find(note=>!old.includes(note)).output.output;
-  tick(.13);
-  assert.equal(bus.output,null);
-  assert.ok(resumed.output && active.size>0);
-  engine.toggleMute();tick(.2);
-  assert.equal(resumed.output,null);
+  advance(30);
+  tick();
+  assert.equal(starts.length,2);
+  assert.equal(starts[1].offset,4);
+  engine.init(true);
+  tick();
+  await flush();
+  tick();
+  assert.equal(starts.at(-1).offset,0);
+});
+
+test('Unavailable music stays silent in the actual lobby and dogfight without a synth fallback',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>new Response(Uint8Array.of(255)));
+  const {ctx,engine,tick,starts}=rig();
+  let failures=0;
+  ctx.decodeAudioData=async()=>{failures++;throw Error('unsupported codec');};
+  for(let i=0;i<6;i++){engine.lobbyTick();await flush();}
+  engine.leaveLobby();
+  engine.init(true);
+  for(let i=0;i<20;i++){tick();await flush();}
+  assert.equal(failures,4,'one unavailable lobby and three unavailable battle tracks');
+  assert.equal(starts.length,0);
+});
+
+test('Three sampled tracks rotate in order, overlap briefly and prefetch late',async t=>{
+  const urls=['alpha.mp3','bravo.mp3','charlie.mp3'];
+  const fetch=t.mock.method(globalThis,'fetch',async url=>new Response(Uint8Array.of(urls.indexOf(url)+1)));
+  const {ctx,master,advance,active,starts}=rig();
+  const playlist=new BattlePlaylist(ctx,master,urls);
+  let overlap=false;
+  for(let i=0;i<=73*8;i++){
+    if(i)advance(.125);
+    playlist.update(false);
+    await flush();
+    if(i===80)assert.equal(fetch.mock.callCount(),1,'avoid early decompression of later tracks');
+    assert.ok(active.size<=2,'at most two sources during transitions');
+    if(active.size===2)overlap=true;
+  }
+  assert.ok(overlap);
+  assert.deepEqual(starts.map(track=>track.buffer.id),[1,2,3,1]);
+  assert.equal(fetch.mock.callCount(),3);
+  playlist.stop(true);
   assert.equal(active.size,0);
+});
+
+test('Broken tracks skip and total failure is silent without synthesizing replacements',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async url=>url.endsWith('404.mp3')?
+    new Response(null,{status:404}):new Response(Uint8Array.of(url.endsWith('bad.mp3')?255:3)));
+  const {ctx,master,active,starts}=rig();
+  const playlist=new BattlePlaylist(ctx,master,['404.mp3','bad.mp3','valid.mp3']);
+  for(let i=0;i<10;i++){playlist.update(false);await flush();}
+  assert.deepEqual(starts.map(s=>s.buffer.id),[3]);
+  playlist.stop(true);
+  const failed=new BattlePlaylist(ctx,master,['fail404.mp3','failbad.mp3']);
+  for(let i=0;i<60;i++){failed.update(false);await flush();}
+  assert.equal(active.size,0);
+  assert.equal(fetch.mock.callCount(),5);
 });
 
 import {RadioEvents} from '../src/game/RadioEvents.ts';

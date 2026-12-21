@@ -108,85 +108,41 @@
   color: #98bacb;
 }
 
-.remap-hw-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 10px;
+.remap-tools {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:8px 0;
 }
-
-.remap-hw-card {
-  border: 1px solid #214458;
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: #092534;
+#remap-device {
+  flex:1;
+  min-width:0;
+  min-height:36px;
+  color:#e9f8ff;
+  background:#0e3247;
+  border:1px solid #38627a;
+  border-radius:6px;
+  padding:5px 8px;
+  font:600 13px system-ui;
 }
-
-.remap-hw-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 4px;
+#remap-test[aria-pressed=true] {
+  background:#18483d;
+  border-color:#6ee7b7;
+  color:#abffdf;
 }
-
-.remap-badge {
-  font-size: 10px;
-  letter-spacing: 0.8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #123c52;
-  color: #8ce9ff;
+#remap-activity {
+  flex:1;
+  min-width:0;
+  font:600 12px system-ui;
+  font-variant-numeric:tabular-nums;
+  color:#ffcf83;
 }
-
-.remap-hw-meta {
-  font-size: 11px;
-  color: #84a7b8;
-  margin-bottom: 8px;
+@media(max-width:420px) {
+  .remap-tools { flex-wrap:wrap }
+  #remap-activity { flex-basis:100% }
 }
-
-.remap-axes-bars {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 6px;
-}
-
-.remap-axis-meter {
-  background: #051620;
-  border: 1px solid #1a3748;
-  border-radius: 5px;
-  padding: 4px 6px;
-  font-size: 11px;
-}
-
-.remap-axis-meter-top {
-  display: flex;
-  justify-content: space-between;
-  color: #b7d3e0;
-  margin-bottom: 3px;
-}
-
-.remap-meter-track {
-  position: relative;
-  height: 5px;
-  border-radius: 3px;
-  background: #0f2c3c;
-  overflow: hidden;
-}
-
-.remap-meter-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: #6ee7b7;
-}
-
-.remap-hw-btns {
-  margin-top: 8px;
-  font-size: 11px;
-  color: #ffd38c;
+@media(pointer:coarse) {
+  #remap-device { min-height:44px }
 }
 
 .remap-grid {

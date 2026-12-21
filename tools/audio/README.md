@@ -15,7 +15,7 @@ $python = "screenshots/audio-env/Scripts/python.exe"
 
 ## Orchestral music
 
-`overture.py` contains **First Light** for the lobby. `action.py` contains **Soundings** for combat. Both scores sequence notes using quarter beats, MIDI pitch and velocity. The renderer layers the instruments and wraps the room reflections around each loop.
+`overture.py` contains **First Light** for the lobby. `action.py` contains **Soundings** for combat. Dogfights cycle through *Soundings*, *Pursuit* and *Squall*. The scores sequence notes using quarter beats, MIDI pitch and velocity. The renderer layers the instruments and wraps the room reflections around each loop.
 
 ```powershell
 & $python tools/audio/samples.py
@@ -23,7 +23,7 @@ $python = "screenshots/audio-env/Scripts/python.exe"
 & $python tools/audio/encode.py
 ```
 
-The first command caches 38 WAV files and a pitch manifest in `screenshots/orchestra/`. The renderer writes `screenshots/FirstLight.wav` and `screenshots/Soundings.wav`. To revise just one score, pass `overture` or `action` to `render.py`. The encoder expects both masters and replaces `first-light.mp3` and `soundings.mp3` under `src/assets/audio/`.
+The first command caches 118 WAV files and a pitch manifest in `screenshots/orchestra/`. The renderer writes `screenshots/FirstLight.wav`, `screenshots/Soundings.wav`, `screenshots/Pursuit.wav` and `screenshots/Squall.wav`. To revise just one score, pass `overture`, `action`, `pursuit` or `squall` to `render.py`. The encoder expects all four masters and replaces the four stereo music MP3s at 160 kbps under `src/assets/audio/`.
 
 The instrument recordings come from Versilian Studios and contributors, [VSCO 2 Community Edition at revision 4403009](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 

@@ -1,8 +1,7 @@
 import {SampledScore} from './SampledScore.ts';
-import {LobbyScore} from './LobbyScore.ts';
+import {BattlePlaylist} from './BattlePlaylist.ts';
 import {startEngine} from './EngineStart.ts';
 import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
-import {BattleScore} from './BattleScore.ts';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -57,11 +56,9 @@ export class SoundEngine {
   private initialized = false;
   private dogfight = false;
   private musicEnabled = true;
-  private score?:BattleScore;
   private overture?:SampledScore;
-  private action?:SampledScore;
+  private action?:BattlePlaylist;
 
-  private lobbyScore?:LobbyScore;
   private radio?:RadioChatter;
   private cancelStarter?:()=>void;
 
@@ -73,14 +70,12 @@ export class SoundEngine {
   lobbyTick(){
     if(!this.ctx || !this.masterGain || this.muted || this.ctx.state!=='running')return;
     this.overture??=new SampledScore(this.ctx,this.masterGain,new URL('../assets/audio/first-light.mp3',import.meta.url).href);
-    if(this.overture.update() || !this.overture.failed)return;
-    this.lobbyScore??=new LobbyScore(this.ctx,this.masterGain);
-    this.lobbyScore.update();
+    this.overture.update();
   }
 
   leaveLobby(launch=false){
     this.overture?.stop(launch ? 1.45 : .25);
-    this.lobbyScore?.stop(launch ? 1.45 : .25);
+    if(this.overture?.failed)this.overture=undefined;
     if(launch && this.ctx && this.masterGain && !this.muted){
       this.cancelStarter?.();
       this.cancelStarter=startEngine(this.ctx,this.masterGain);
@@ -102,8 +97,7 @@ export class SoundEngine {
 
   public init(dogfight=false): void {
     this.stopRadio();
-    this.action?.stop(0);
-    this.score?.stop(true);
+    this.action?.stop(true);
     this.dogfight=dogfight;
     this.stopSinking();
     if (this.initialized) {
@@ -407,7 +401,6 @@ export class SoundEngine {
       this.leaveLobby();
       this.stopSinking();
       this.action?.stop();
-      this.score?.stop();
     }
     this.applyLevel();
     this.onMuteChange?.(m);
@@ -419,7 +412,7 @@ export class SoundEngine {
 
   public setMusicEnabled(enabled:boolean):void {
     this.musicEnabled=enabled;
-    if(!enabled){this.action?.stop();this.score?.stop();}
+    if(!enabled)this.action?.stop();
   }
 
   public toggleMute(): boolean {
@@ -444,11 +437,12 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     if(this.dogfight && this.musicEnabled && !this.muted && this.masterGain && this.ctx.state==='running'){
       const duck=isStalling || preStall>.5;
-      this.action??=new SampledScore(this.ctx,this.masterGain,new URL('../assets/audio/soundings.mp3',import.meta.url).href);
-      if(!this.action.update(duck) && this.action.failed){
-        this.score??=new BattleScore(this.ctx,this.masterGain);
-        this.score.update(duck);
-      }
+      this.action??=new BattlePlaylist(this.ctx,this.masterGain,[
+        new URL('../assets/audio/soundings.mp3',import.meta.url).href,
+        new URL('../assets/audio/pursuit.mp3',import.meta.url).href,
+        new URL('../assets/audio/squall.mp3',import.meta.url).href,
+      ]);
+      this.action.update(duck);
     }
     const clampedThr = Math.max(0, Math.min(1, throttle));
     const clampedSpd = Math.max(0, Math.min(1.5, speedRatio));
@@ -558,7 +552,6 @@ export class SoundEngine {
     this.stopRadio();
     this.cancelStarter?.();
     this.action?.stop();
-    this.score?.stop();
     this.setEngineFire(false);
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -750,26 +743,6 @@ export class SoundEngine {
     filter.connect(gain);
     gain.connect(this.masterGain);
     src.start(now);
-  }
-
-  public playSuccessChime(): void {
-    if (!this.initialized || !this.ctx || !this.masterGain || this.muted) return;
-    const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, idx) => {
-      if (!this.ctx || !this.masterGain) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      const t = now + idx * 0.075;
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.16, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(t);
-      osc.stop(t + 0.32);
-    });
   }
 
   public playHitWarning(): void {

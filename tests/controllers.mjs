@@ -40,6 +40,10 @@ const {
   identifyController,
   extractVidPid,
   summarizeFlightRig,
+  sampleFlightStick,
+  registerControllerDriver,
+  unregisterControllerDriver,
+  exportDriverSpecSnippet,
 } = await import('../src/input/ControllerDrivers.ts');
 const {
   deviceKeyForGamepad,
@@ -597,4 +601,160 @@ test('Storage failure keeps isolated live bindings and allows reset to the defau
   assert.equal(loadControlBindings().keys.engine,'KeyN');
   resetControlBindings();
   assert.equal(input.keyLabel('engine'),'K');
+});
+
+test('Thrustmaster TCA Sidestick Airbus (044f:0405) supports RawInput, packed 5-axis HID, and 17-button bindings', (t) => {
+  resetControlBindings();
+  let gearToggles = 0;
+  const input = new InputManager({ onToggleGear: () => { gearToggles++; } });
+  t.after(() => { input.dispose(); resetControlBindings(); });
+  const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
+
+  // 10-axis Chromium RawInput layout
+  const tcaRaw = makePad({
+    index: 0,
+    id: 'T.A320 Pilot (Vendor: 044f Product: 0405)',
+    mapping: '',
+    axes: [0.5, -0.4, 0, 0, 0, 0.35, -0.6, 0, 0, 3.2857],
+    buttonCount: 17,
+  });
+  const profile = identifyController(tcaRaw);
+  assert.equal(profile.id, 'thrustmaster_tca_airbus');
+  assert.equal(profile.role, 'stick');
+  assert.equal(profile.isFlightHardware, true);
+  assert.equal(isStandard(tcaRaw), false);
+
+  mockPads = [tcaRaw];
+  setBtn(tcaRaw, 12, true); // dropBomb
+  setBtn(tcaRaw, 13, true); // gear
+  setBtn(tcaRaw, 14, true); // groundBrake
+  setBtn(tcaRaw, 15, true); // bail
+  let out = input.getPilotInput(seat, true);
+  assert.ok(out.roll > 0.2);
+  assert.ok(out.pitch < -0.15);
+  assert.ok(out.yaw > 0.1);
+  assert.equal(out.useAbsoluteThrottle, true);
+  assert.ok(Math.abs(out.throttle - 0.8) < 1e-6);
+  assert.equal(input.dropBombPressed(), true);
+  assert.equal(gearToggles, 1);
+  assert.equal(input.padGround, true);
+  assert.equal(input.bailHeld(), true);
+
+  // Gear is edge-triggered while reverse detent (btn 16) also brakes
+  setBtn(tcaRaw, 14, false);
+  setBtn(tcaRaw, 16, true);
+  input.getPilotInput(seat, true);
+  assert.equal(gearToggles, 1);
+  assert.equal(input.padGround, true);
+
+  // 5-axis packed HID layout: [X=0, Y=1, Slider=2, Rz=3, Hat=4]
+  const tcaPacked = makePad({
+    index: 1,
+    id: 'T.A320 Pilot (Vendor: 044f Product: 0405)',
+    mapping: '',
+    axes: [0.3, 0.2, -0.8, -0.5, -0.43], // throttle 90%, rudder -0.5, hat right
+    buttonCount: 17,
+  });
+  const packed = sampleFlightStick(tcaPacked, profile);
+  assert.ok(Math.abs(packed.throttle - 0.9) < 1e-6);
+  assert.equal(packed.yaw, -0.5);
+  assert.equal(packed.hatX, 1);
+});
+
+test('Auto-detects sister TCA, Turtle Beach, WinWing, and Virpil flight controllers', () => {
+  const cases = [
+    ['TCA Q-Eng 1&2 (Vendor: 044f Product: 0407)', '', 'thrustmaster_tca_quadrant', 'throttle'],
+    ['TCA Yoke Boeing (Vendor: 044f Product: 0409)', '', 'thrustmaster_tca_boeing_yoke', 'yoke'],
+    ['TCA Quadrant Boeing (Vendor: 044f Product: 040a)', '', 'thrustmaster_tca_boeing_quadrant', 'throttle'],
+    ['VelocityOne Flight (Vendor: 10f5 Product: 7005)', '', 'turtlebeach_velocityone_yoke', 'yoke'],
+    ['VelocityOne Flightstick (Vendor: 10f5 Product: 7009)', '', 'turtlebeach_velocityone_stick', 'stick'],
+    ['WinWing Orion Throttle (Vendor: 4098 Product: be62)', '', 'winwing_throttle', 'throttle'],
+    ['WinWing Ursa Minor (Vendor: 4098 Product: bc27)', '', 'winwing_stick', 'stick'],
+    ['VPC ACE Rudder Pedals (Vendor: 3344 Product: 01f8)', '', 'virpil_pedals', 'pedals'],
+    ['VPC MongoosT-50CM3 Throttle (Vendor: 3344 Product: 0194)', '', 'virpil_throttle', 'throttle'],
+    ['VPC Constellation Alpha (Vendor: 3344 Product: 40cc)', '', 'virpil_stick', 'stick'],
+  ];
+
+  for (const [id, mapping, expectedId, expectedRole] of cases) {
+    const pad = makePad({ id, mapping });
+    const profile = identifyController(pad);
+    assert.equal(profile.id, expectedId, id);
+    assert.equal(profile.role, expectedRole, id);
+    assert.equal(profile.isFlightHardware, true, id);
+  }
+});
+
+test('Dual-stick active switching promotes whichever stick the pilot moves', (t) => {
+  resetControlBindings();
+  const input = new InputManager();
+  t.after(() => { input.dispose(); resetControlBindings(); });
+
+  const logi = makePad({
+    index: 0,
+    id: 'Logitech Extreme 3D (Vendor: 046d Product: c215)',
+    axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.2857],
+    buttonCount: 12,
+  });
+  const tca = makePad({
+    index: 1,
+    id: 'T.A320 Pilot (Vendor: 044f Product: 0405)',
+    axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.2857],
+    buttonCount: 17,
+  });
+
+  mockPads = [logi, tca];
+  // At rest, picks first named stick (index 0)
+  assert.equal(input.findPrimaryFlightStick()?.index, 0);
+
+  // Moving TCA promotes it immediately and keeps it sticky when returned to center
+  tca.axes[0] = 0.65;
+  assert.equal(input.findPrimaryFlightStick()?.index, 1);
+  tca.axes[0] = 0;
+  assert.equal(input.findPrimaryFlightStick()?.index, 1);
+});
+
+test('Unlisted non-standard USB joystick auto-classifies as flight stick and supports custom registration', (t) => {
+  resetControlBindings();
+  const input = new InputManager();
+  t.after(() => {
+    unregisterControllerDriver('custom_1234_5678');
+    input.dispose();
+    resetControlBindings();
+  });
+
+  const unknownStick = makePad({
+    index: 0,
+    id: 'SkyHawk Mark II (Vendor: 1234 Product: 5678)',
+    mapping: '',
+    axes: [0.5, -0.2, 0.4, -0.6],
+    buttonCount: 12,
+  });
+  mockPads = [unknownStick];
+
+  // Auto-fallback recognizes unknown non-standard device as a flight stick (not generic_gamepad)
+  const fallback = identifyController(unknownStick);
+  assert.equal(fallback.id, 'generic_stick');
+  assert.equal(fallback.role, 'stick');
+  assert.equal(fallback.isFlightHardware, true);
+  assert.equal(fallback.shortName, 'SkyHawk Mark II');
+  assert.equal(isStandard(unknownStick), false);
+
+  const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
+  const out = input.getPilotInput(seat, true);
+  assert.ok(out.roll > 0.2);
+  assert.ok(Math.abs(out.throttle - 0.8) < 1e-6);
+
+  // Export snippet & register custom driver profile
+  const snippet = exportDriverSpecSnippet(unknownStick);
+  assert.equal(snippet.id, 'custom_1234_5678');
+  assert.equal(snippet.role, 'stick');
+  assert.deepEqual(snippet.vidPids, ['1234:5678']);
+
+  registerControllerDriver({ ...snippet, shortName: 'SkyHawk MkII Pro' });
+  const custom = identifyController(unknownStick);
+  assert.equal(custom.id, 'custom_1234_5678');
+  assert.equal(custom.shortName, 'SkyHawk MkII Pro');
+
+  unregisterControllerDriver('custom_1234_5678');
+  assert.equal(identifyController(unknownStick).id, 'generic_stick');
 });

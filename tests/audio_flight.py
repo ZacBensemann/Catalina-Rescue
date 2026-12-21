@@ -47,17 +47,18 @@ with sync_playwright() as driver:
     page = browser.new_page(viewport=dict(width=1280, height=720))
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
     page.add_init_script(probe)
     try:
         page.goto(url)
         page.click('[data-sortie=dogfight]')
-        page.wait_for_function('playing(80)===1')
+        page.wait_for_function('playing(101.05)===1')
         for field, value in [('fight-rules', 'teams'), ('bot-allies', '2'), ('bot-enemies', '1'),
                              ('enemy-skill', 'cadet'), ('pacific-map', 'lagoon'), ('pacific-start', 'carrier')]:
             page.select_option('#' + field, value)
         page.click('#btn-run')
         expect(page.locator('#run-guide')).to_contain_text('DECK READY')
-        page.wait_for_function("""playing(80)===0 && playing(72)===1 &&
+        page.wait_for_function("""playing(101.05)===0 && playing(72)===1 &&
           audioTest.events.some(e=>!e.loop && Math.abs(e.duration-1.8)<.001)""")
         page.click('#squad-toggle')
         mark = page.evaluate('audioTest.events.length')
@@ -79,7 +80,7 @@ with sync_playwright() as driver:
         expect(page.locator('.resume-note')).to_be_visible()
         page.wait_for_function('playing(72)===0')
         page.click('.resume-note')
-        page.wait_for_function('playing(72)===1 && playing(80)===0')
+        page.wait_for_function('playing(72)===1 && playing(101.05)===0')
         assert page.evaluate('audioTest.events.filter(e=>!e.loop && Math.abs(e.duration-1.8)<.001).length') == 1
         assert not errors, errors
         print('First Light, ignition, Soundings, Cover clip, mute and pause passed')

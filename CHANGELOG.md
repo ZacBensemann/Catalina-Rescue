@@ -16,6 +16,20 @@
 
 ## 2026-12-21
 
+### Neon · Thrustmaster TCA Sidestick Airbus (`044f:0405`), Generalized Driver Registry & Dual-Stick Switching
+- **Agent:** Neon
+- **Changes:**
+  - Read live Windows USB HID descriptors for the newly plugged-in **Thrustmaster TCA Sidestick Airbus Edition** (`VID_044F:PID_0405`, `Prod='T.A320 Pilot'`, 17 buttons, `Y`/`X`/`Slider`/`Rz`/`HatSwitch`) alongside the **Logitech Extreme 3D Pro** (`VID_046D:PID_C215`).
+  - Added declarative `ControllerDriverSpec` schema, runtime custom driver registration (`registerControllerDriver`, `unregisterControllerDriver`, `saveCustomDriverProfile`, `loadCustomDriverProfiles`), and `exportDriverSpecSnippet()` in [`src/input/ControllerDrivers.ts`](./src/input/ControllerDrivers.ts).
+  - Added built-in driver for **Thrustmaster TCA Sidestick Airbus Edition** (`044f:0405`) supporting both 10-axis Chromium RawInput and packed 5-axis HID (`[X, Y, Slider, Rz, Hat]`) plus 17-button mappings (`dropBomb` btn 12, `gear` btn 13, `groundBrake` btn 14 / reverse detent btn 16, `bail` btn 15).
+  - Added sister profiles for **TCA Airbus/Boeing Quadrants & Yoke**, **Turtle Beach VelocityOne**, **WinWing**, and **Virpil** (with specific-before-general ordering), and generalized `generic_stick` fallback so any unlisted non-standard USB joystick auto-registers as a flight stick rather than a console gamepad.
+  - Updated [`src/input/InputManager.ts`](./src/input/InputManager.ts) for seamless **dual-stick active switching** (moving or clicking a second stick promotes it automatically), declarative `stickButtons` wiring, and packed 5-axis hat handling while preserving exact-zero neutral hat safety (verified by `tests/menu-gate.mjs`).
+  - Added read-only Windows HID scanner [`tools/inspect-usb-controllers.ps1`](./tools/inspect-usb-controllers.ps1) that prints exact VID:PID/axes/buttons and emits paste-ready `ControllerDriverSpec` JSON blocks.
+  - Expanded [`tests/controllers.mjs`](./tests/controllers.mjs) with TCA RawInput/packed 5-axis/17-button tests, sister hardware detection tests, dual-stick active switching, and unlisted-joystick fallback + runtime registration tests.
+  - **Coordination Note (Astra):** Pairs cleanly with your live `JoystickMonitor.ts` visual input/output feedback UI in `ControlRemapper.ts` (left uncommitted WIP files untouched).
+- **Files:** `src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`, `tools/inspect-usb-controllers.ps1`, `FEATURES_AND_BUGS.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Verification:** `node --test tests/menu-gate.mjs tests/controllers.mjs tests/menu-pad.mjs tests/control-hints.mjs tests/cockpit-controls.mjs tests/camera-input.mjs` (51/51 passing); full `npm test` (928/929 passing before the exact-zero hat fix that fixed the lone `tests/menu-gate.mjs` case); `npm run build` (`tsc && vite build`, 0 errors).
+
 ### Codex · Fly v59 · `1f2d512` · Carrier launches, squadron orders and longer matches
 
 - [Game feel](GAME_DESIGN.md#game-feel) covers CV-47 and CV-48, team commands, pitch assist and the new radio and score. Flight settings and the pause menu now open live control remapping.

@@ -1,6 +1,6 @@
-"""Render the two game cues with NumPy, SciPy and a local VSCO sample bank.
+"""Render the four game cues with NumPy, SciPy and a local VSCO sample bank.
 
-Run python tools/audio/render.py [overture|action] from the repository root.
+Run python tools/audio/render.py [overture|action|pursuit|squall] from the repository root.
 events() yields (part, quarter beat, duration in beats, MIDI pitch or None,
 MIDI velocity, optional pan from -1 to 1). Reverb and note tails wrap to zero.
 """
@@ -17,15 +17,20 @@ from scipy.io import wavfile
 RATE = 44100
 OUT = Path(__file__).resolve().parents[2] / "screenshots"
 BANK = OUT / "orchestra"
-TITLES = {"overture": "FirstLight", "action": "Soundings"}
+TITLES = {"overture": "FirstLight", "action": "Soundings",
+          "pursuit": "Pursuit", "squall": "Squall"}
 # Relative section balance and stage placement.
 SECTIONS = {
     "strings": (.76, -.30), "short": (.77, -.15),
     "horn": (1.16, -.20), "trumpet": (.92, .24),
-    "bass": (1.04, .27), "drum": (1.48, .05),
-    "snare": (.72, .15), "cymbal": (.45, -.28),
+    "bass": (1.12, .22), "drum": (1.63, .05),
+    "snare": (.73, .15), "cymbal": (.45, -.28),
+    "cello": (.92, .29), "viola": (.81, .11),
+    "flute": (.75, -.13), "clarinet": (.83, .18), "oboe": (.79, .08),
+    "trombone": (.99, .32), "timpani": (1.29, -.11),
 }
-DRUMS = {"drum", "snare", "cymbal"}
+DRUMS = {"drum", "snare", "cymbal", "timpani"}
+BOWED = {"strings", "viola", "cello", "bass"}
 
 
 def rolloff(wave, hz, kind="lowpass"):
@@ -39,94 +44,133 @@ def read_sample(path):
     x = raw.astype("f")
     if raw.dtype == np.uint8:
         x -= 128
-    if x.ndim > 1:
-        x = x.mean(axis=1)
+    # Preserve the players' natural stereo spread within each sampled desk.
+    if x.ndim == 1:
+        x = np.column_stack((x, x))
+    else:
+        x = x[:, :2]
+    if x.shape[1] == 1:
+        x = np.repeat(x, 2, axis=1)
     if sr != RATE:
         x = signal.resample_poly(x, RATE, sr)
     x = rolloff(x, 30, "highpass")
     # Trim leading silence but keep the bow noise and brass breath.
-    onset = np.flatnonzero(np.abs(x) > .012 * np.max(np.abs(x)))[0]
+    onset = np.flatnonzero(np.max(np.abs(x), axis=1) > .012 * np.max(np.abs(x)))[0]
     x = x[max(0, onset - 350):].copy()
     # Equalise the loudest 100 ms so long decays do not skew drum levels.
-    blocks = x[:len(x)//4410*4410].reshape(-1, 4410)
+    blocks = x[:len(x)//4410*4410].reshape(-1, 8820)
     rms = np.sqrt(np.max(np.mean(blocks**2, axis=1))) if len(blocks) else x.std()
     x /= max(rms, 1e-9)
-    return x, np.argmax(np.abs(x) > .2*np.max(np.abs(x))) / RATE
+    return x, np.argmax(np.max(np.abs(x), axis=1) > .2*np.max(np.abs(x))) / RATE
 
 
 def sustain(x, length):
-    """Extend the stable middle of a held note with equal-power crossfades."""
+    """Keep the recorded attack and as much of its natural sustain as possible."""
     if len(x) >= length:
-        return x[:length].copy()
-    a, b = int(len(x)*.22), int(len(x)*.73)
-    n = min(6000, (b-a)//3)
-    fade = np.linspace(0, np.pi/2, n, dtype="f")
-    loop = np.concatenate((x[a+n:b-n], x[b-n:b]*np.cos(fade)+x[a:a+n]*np.sin(fade)))
-    return np.concatenate((x[:a+n], np.resize(loop, length-a-n)))
+        return x
+    # Alternate crossfade lengths to avoid a repeating pulse in long notes.
+    end = int(len(x)*.78)
+    pieces = [x[:end]]
+    count = end
+    while count < length:
+        start = int(len(x)*(.25 if len(pieces)%2 else .36))
+        n = min(7400, (end-start)//3)
+        fade = np.linspace(0, np.pi/2, n, dtype="f")[:, None]
+        pieces[-1] = np.concatenate((pieces[-1][:-n],
+                                     x[end-n:end]*np.cos(fade)+x[start:start+n]*np.sin(fade)))
+        pieces.append(x[start+n:end])
+        count += len(pieces[-1])
+    return np.concatenate(pieces)
 
 
-def mix_wrapped(track, x, start, pan):
+def mix_wrapped(track, x, start, pan, width):
     left, right = np.sqrt([(1-pan)/2, (1+pan)/2])
+    mid, side = .5*(x[:, 0]+x[:, 1]), .5*width*(x[:, 0]-x[:, 1])
+    x[:, 0], x[:, 1] = (mid+side)*left, (mid-side)*right
     start %= len(track)
     while len(x):
         size = min(len(x), len(track)-start)
-        track[start:start+size, 0] += x[:size]*left
-        track[start:start+size, 1] += x[:size]*right
+        track[start:start+size] += x[:size]
         start, x = 0, x[size:]
 
 
-def voice(track, part, source, start, duration, pitch, velocity, pan, gain, cents):
+def voice(track, part, source, start, duration, pitch, velocity, pan, gain, cents,
+          legato=False, swell=.15):
     x, onset = read_sample(source["file"])
     ratio = 2**(((pitch-source["midi"]) if pitch is not None else 0)/12+cents/1200)
-    # Align each take's attack, especially bowed strings with slow onsets.
-    advance = min(.26, onset/ratio)
+    held = part not in DRUMS and part != "short"
+    # Tied pitches overlap with an already sounding bow or breath. Skip the
+    # second initial consonant but preserve the attack on a new phrase.
+    if legato:
+        offset = min(int((onset+.085)*RATE), len(x)//4)
+        x = x[offset:]
+        onset = .042
+    advance = min(.24, onset/ratio)
     start -= advance
     duration += advance
-    held = part not in DRUMS and part != "short"
-    release = min(.22, duration*.32)
+    release = min(.18 if part in BOWED else .125, duration*.36)
     length = round(RATE*(duration+release))
     if ratio > 1.15:
         x = rolloff(x, 18500/ratio)
     if held:
         x = sustain(x, int(length*ratio)+2)
-    # Read the sample at a fractional rate, including tiny tuning differences
-    # within a section. Never truncate the natural release of percussion.
-    samples = np.arange(0, len(x)-1, ratio)
-    if held:
-        samples = samples[:length]
     elif part == "short":
-        samples = samples[:round(RATE * min(.70, duration+.18))]
+        length = round(RATE*min(.75, duration+.19))
+    end = len(x)-1 if part in DRUMS else min(len(x)-1, length*ratio)
+    samples = np.arange(0, end, ratio)
     idx = samples.astype(np.int32)
-    y = x[idx]+(x[idx+1]-x[idx])*(samples-idx).astype("f")
-    attack = min(len(y), round(RATE*(.025 if held else .002)))
-    y[:attack] *= np.linspace(0, 1, attack, dtype="f")
+    y = x[idx]+(x[idx+1]-x[idx])*(samples-idx).astype("f")[:, None]
+    ramp = .084 if legato else .016 if held else .001
+    attack = min(len(y), round(RATE*ramp))
+    y[:attack] *= np.linspace(0, 1, attack, dtype="f")[:, None]
     if held:
-        # A small mid-note lift and breath before the next downbeat.
-        y *= 1+.19*np.sin(np.linspace(0, np.pi, len(y), dtype="f"))
-    tail = min(len(y), round(RATE*(release if held else .06)))
-    y[-tail:] *= np.linspace(1, 0, tail, dtype="f")**1.5
+        # A phrase breathes into its central tone, easing into the release.
+        arc = np.linspace(0, np.pi, len(y), dtype="f")
+        y *= (1+swell*np.sin(arc)-.045*np.sin(2*arc))[:, None]
+    tail = min(len(y), round(RATE*(release if held else .055)))
+    y[-tail:] *= np.linspace(1, 0, tail, dtype="f")[:, None]**1.4
     if part not in DRUMS:
-        y = rolloff(y, 1400+10500*(velocity/127)**2)
-    y *= gain*(velocity/100)**1.55
-    mix_wrapped(track, y, round(start*RATE), np.clip(pan, -1, 1))
+        # Darker soft attacks, more upper partials as the section digs in.
+        cutoff = (1800 if part in BOWED else 2200) + 10500*(velocity/127)**2
+        y = rolloff(y, cutoff)
+    elif part == "snare":
+        y = rolloff(y, 3800+11000*(velocity/127))
+    y *= gain*(velocity/100)**1.39
+    width = .93 if part in BOWED or part == "short" else .58 if part in DRUMS else .39
+    mix_wrapped(track, y, round(start*RATE), np.clip(pan, -1, 1), width)
 
 
 def hall(track, rng):
-    # Independent left/right reflections, shared early energy. The tail loses
-    # high frequencies faster than low frequencies as in a scoring stage.
-    t = np.arange(round(2.8*RATE), dtype="f")/RATE
-    send = rolloff(track.mean(axis=1), 135, "highpass")
+    # Stage reflections preserve some source direction, while the diffuse
+    # tail is fed from the whole ensemble. Only the dry sound carries sub-bass.
+    t = np.arange(round(3.2*RATE), dtype="f")/RATE
+    dry = rolloff(np.concatenate((track[-8192:], track)), 120, "highpass")[-len(track):]
     for channel in range(2):
         noise = rng.standard_normal(len(t)).astype("f")
-        impulse = rolloff(noise, 2900)*np.exp(-3.3*t)+.32*noise*np.exp(-6.1*t)
-        impulse *= np.clip((t-.033)*28, 0, 1)
-        impulse *= .26/np.linalg.norm(impulse)
-        for delay, gain in [(.019,.15),(.035,-.11),(.047,.11),(.069,.09),(.084,-.06)]:
+        impulse = rolloff(noise, 3500)*np.exp(-2.84*t)+.24*noise*np.exp(-5.7*t)
+        impulse *= np.clip((t-.041)*24, 0, 1)
+        impulse *= .31/np.linalg.norm(impulse)
+        for delay, gain in [(.016,.14),(.032,-.105),(.046,.10),(.063,.08),(.091,-.055),(.118,.041)]:
             impulse[round((delay+rng.uniform(-.003,.003))*RATE)] += gain
+        send = .65*dry[:, channel]+.35*dry[:, 1-channel]
         wet = signal.oaconvolve(send, impulse)
         for i in range(0, len(wet), len(track)):
             block = wet[i:i+len(track)]
             track[:len(block), channel] += block
+
+
+def choose(sources, pitch, last, rng):
+    """Rotate real takes first, then neighbouring samples on repeated strokes."""
+    if pitch is not None:
+        nearest = min(abs(s["midi"]-pitch) for s in sources)
+        candidates = [s for s in sources if abs(s["midi"]-pitch)==nearest]
+        if len(candidates)==1 and candidates[0]["file"]==last:
+            candidates += [s for s in sources if abs(s["midi"]-pitch)<=3]
+    else:
+        candidates = sources
+    alternate = [s for s in candidates if s["file"]!=last]
+    pool = alternate or candidates
+    return pool[rng.integers(len(pool))]
 
 
 def render(name, bank):
@@ -134,25 +178,44 @@ def render(name, bank):
     beat = 60/score.BPM
     track = np.zeros((round(RATE*score.BEATS*beat), 2), dtype="f")
     rng = np.random.default_rng(1951)
-    for event in score.events():
+    previous, phrases = {}, {}
+    for event in sorted(score.events(),key=lambda note:note[1]):
         part, at, beats, pitch, velocity, *placement = event
         if not beats or velocity <= 0:
             continue
         gain, pan = SECTIONS[part]
         pan = placement[0] if placement and placement[0] is not None else pan
         start = at*beat+rng.normal(0, .004 if part in DRUMS else .009)
-        velocity = min(127, velocity*rng.uniform(.964, 1.036))
-        sources = bank[part]
-        if pitch is not None:
-            distance = min(abs(s["midi"]-pitch) for s in sources)
-            sources = [s for s in sources if abs(s["midi"]-pitch)==distance]
-        source = sources[rng.integers(len(sources))]
-        doubled = part == "strings"
-        for side in (-1, 1) if doubled else (0,):
-            voice(track, part, source, start+.008*side, beats*beat, pitch, velocity,
-                  pan+.32*side+rng.uniform(-.04,.04), gain*(.69 if doubled else 1),
-                  side*4+rng.normal(0, 2 if part != "snare" else 13))
+        velocity = min(127, velocity*rng.uniform(.955, 1.045))
+        # Use the lower desk for notes below the violin recording range.
+        desk = "viola" if part=="strings" and pitch<55 and bank.get("viola") else part
+        lane = part, round(pan, 1)
+        connected = False
+        if part not in DRUMS and part != "short":
+            if lane in phrases:
+                stop, last_pitch = phrases[lane]
+                connected = -.16 <= (at-stop)*beat <= .08 and 0<abs(pitch-last_pitch)<=7
+            phrases[lane] = at+beats, pitch
+        key = desk, pitch
+        source = choose(bank[desk],pitch,previous.get(key),rng)
+        previous[key] = source["file"]
+        # The recorded strings are already a section. For broad tuttis,
+        # spread a quieter second take across the stage, never an exact clone.
+        desks = [(source,0,1)]
+        if part in ("strings","viola") and velocity>=60:
+            partner = choose(bank[desk],pitch,source["file"],rng)
+            if partner["file"] != source["file"]:
+                desks = [(source,-.17,.81),(partner,.29,.49)]
+        for take, side, weight in desks:
+            cents = rng.normal(0, 22 if part=="snare" else 13 if part=="drum" else 2.8)
+            voice(track, part, take, start+side*.034, beats*beat, pitch, velocity,
+                  pan+side+rng.uniform(-.035,.035), gain*weight, cents+side*9,
+                  connected, rng.uniform(.10,.27))
     hall(track, rng)
+    # Prime the mastering filters from the loop end to avoid a seam.
+    track = rolloff(np.concatenate((track[-8192:], track)), 28, "highpass")
+    track += .19*rolloff(track, 132)
+    track = track[8192:]
     # Smooth crest control avoids a single snare reducing the entire cue.
     rms = np.sqrt(np.mean(track**2))
     assert rms > 0 and np.isfinite(rms)

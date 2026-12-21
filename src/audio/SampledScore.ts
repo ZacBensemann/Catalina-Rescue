@@ -1,4 +1,4 @@
-// The two bundled MP3s are small enough to retain when the network goes
+// The bundled MP3s are small enough to retain when the network goes
 // away. Cache in-flight requests too, including a launch during lobby warmup.
 const compressed=new Map<string,Promise<ArrayBuffer | null>>();
 
@@ -46,32 +46,47 @@ async function decode(ctx:AudioContext,url:string){
   return buffer;
 }
 
-// Each track keeps its decoded buffer between sorties. The existing lobby and
-// flight ticks request playback, so a late download cannot start after a mute.
+// Lobby and flight ticks request playback, so a late download cannot start after a mute.
 type Playback = { source:AudioBufferSourceNode, bus:GainNode, ducked:boolean };
 
 export class SampledScore {
   private readonly ctx:AudioContext;
   private readonly output:GainNode;
   private readonly url:string;
+  private readonly retain:boolean;
   private buffer?:AudioBuffer;
   private requested=false;
   private unavailable=false;
   private playing?:Playback;
   private fading?:Playback;
 
-  constructor(ctx:AudioContext, output:GainNode, url:string){
+  constructor(ctx:AudioContext, output:GainNode, url:string, retain=true){
     this.ctx=ctx;
     this.output=output;
     this.url=url;
+    this.retain=retain;
     this.unavailable=!url || typeof fetch!=='function' ||
       typeof ctx.decodeAudioData!=='function' || typeof ctx.createBufferSource!=='function';
   }
 
   get failed(){return this.unavailable;}
   get ready(){return !!this.buffer;}
+  get duration(){return this.buffer ? this.buffer.length/this.buffer.sampleRate : 0;}
+
+  prepare(){
+    if(this.requested || this.unavailable)return;
+    this.requested=true;
+    void this.load();
+  }
 
   private async load(){
+    // The playlist owns its own two slots. Do not retain those decoded
+    // buffers in the context cache after their crossfade finishes.
+    if(!this.retain){
+      try{this.buffer=await decode(this.ctx,this.url);}
+      catch{this.unavailable=true;}
+      return;
+    }
     let tracks=decoded.get(this.ctx);
     if(!tracks){
       tracks=new Map();
@@ -85,7 +100,7 @@ export class SampledScore {
     try{
       this.buffer=await loading;
     }catch{
-      // Avoid retrying every frame. SoundEngine can use its procedural score.
+      // Avoid retrying every frame.
       tracks.delete(this.url);
       this.unavailable=true;
     }
@@ -100,13 +115,10 @@ export class SampledScore {
   }
 
   /** Returns true only once playback starts. Call on the ordinary sound tick. */
-  update(ducked=false):boolean {
+  update(ducked=false,offset=0):boolean {
     const ctx=this.ctx;
     if(this.unavailable || ctx.state!=='running')return false;
-    if(!this.requested){
-      this.requested=true;
-      void this.load();
-    }
+    this.prepare();
     if(!this.buffer)return false;
     const level=ducked ? .048 : .2;
     if(this.playing){
@@ -131,12 +143,16 @@ export class SampledScore {
     source.onended=()=>this.release(track);
     bus.gain.value=0;
     bus.gain.setTargetAtTime(level,ctx.currentTime,.15);
-    source.start();
+    source.start(0,offset);
     this.playing=track;
     return true;
   }
 
   stop(fadeSeconds=.18){
+    if(this.fading && fadeSeconds===0){
+      this.fading.source.stop();
+      this.release(this.fading);
+    }
     const track=this.playing;
     if(!track)return;
     this.playing=undefined;

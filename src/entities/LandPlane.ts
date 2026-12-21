@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FlightPanel } from './FlightPanel.ts';
+import { addCockpitDetails } from './CockpitDetails.ts';
 import { propellerBlades, propellerTexture } from '../graphics/Propeller.ts';
 import type { Livery } from '../game/Livery';
 
@@ -349,7 +350,140 @@ function trainerSkin(c:CanvasRenderingContext2D,isWing:boolean,accent:string){
   c.restore();
 }
 
-function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false,coat?:Coats) {
+// These markings live in the existing atlases. A parked or local airframe
+// gets a second detail pass; remote aircraft use the original skin verbatim.
+function servicePaint(ctx:CanvasRenderingContext2D,model:Model,wing:boolean,coat?:Coats){
+  const trainer=model==='cessna', naval=model==='corsair', aluminium=model==='mustang';
+  const ink=coat?.ink??(trainer||aluminium?'#172836':'#eee8cf');
+  const seam='#081523a6', edge='#fff9e572';
+  const rect=(color:string,x:number,y:number,w:number,h:number)=>{
+    ctx.fillStyle=color;
+    ctx.fillRect(x,y,w,h);
+  };
+  const disc=(color:string,x:number,y:number,r:number)=>{
+    ctx.fillStyle=color;
+    ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
+  };
+  const hatch=(x:number,y:number,w:number,h:number)=>{
+    rect(edge,x+1,y+1,w,h);
+    rect(seam,x,y,w,h);
+    rect('#86908b',x+2,y+2,w-4,h-4);
+    for(const dx of [4,w-4])for(const dy of [4,h-4])disc('#202b31',x+dx,y+dy,1.5);
+  };
+  ctx.save();
+  if(wing){
+    // Folded sheet over the leading edge, then control hinges and ribs
+    // visible in raking light on the trailing quarter of the wing.
+    const shade=ctx.createLinearGradient(0,0,0,512);
+    for(const [y,tone] of [[0,'#fff7d700'],[.14,'#fff7d70d'],[.2,'#fff7d745'],
+      [.26,'#151b2533'],[.74,'#151b2520'],[.86,'#151b2538'],[.89,'#fff7d72b'],[1,'#fff7d700']] as const){
+      shade.addColorStop(y,tone);
+    }
+    ctx.fillStyle=shade;ctx.fillRect(0,0,1024,512);
+    for(let x=100;x<960;x+=28){
+      rect('#15293739',x,391,2,56);
+      rect('#fff1d339',x+2,391,3,56);
+    }
+    for(const x of [164,318,486,602,823,927]){
+      rect(seam,x,441,17,13);rect(edge,x+2,443,13,3);
+    }
+    // A narrow non-slip walkway, with a broken border and fasteners.
+    const walk=naval?136:105;
+    rect('#13202ccc',walk,453,48,102);
+    rect('#13202ccc',walk,0,48,43);
+    for(const y of [0,453]){
+      for(let dy=0;dy<(y?59:43);dy+=5)rect('#ccbca655',walk+4,y+dy,40,1);
+      for(let dy=1;dy<(y?59:43);dy+=11)rect('#eee6ba',walk+46,y+dy,3,7);
+    }
+    // Split access lids at the shared UV seam, over the actual armament.
+    const station=naval?476:model==='zero'?423:aluminium?470:426;
+    if(!trainer){
+      for(const y of [0,512]){
+        for(let i=0;i<(model==='zero'?1:3);i++){
+          const x=station-19+i*39;
+          const w=model==='zero'?52:37;
+          rect(seam,x,y-37,w,74);
+          rect(edge,x+1,y-36,w-2,72);
+          ctx.fillStyle=coat?.primary??(aluminium?'#bdc6cd':naval?'#254462':model==='zero'?'#274d41':'#546456');
+          ctx.fillRect(x+2,y-35,w-4,70);
+          for(const dy of [-30,30]){
+            disc('#121e29',x+6,y+dy,1.5);
+            disc('#121e29',x+w-6,y+dy,1.5);
+          }
+          // The ejection port sits on the lower face only.
+          if(!y){
+            rect(seam,x+9,240,17,36);
+            rect('#090f14',x+12,242,11,30);
+          }
+        }
+      }
+      for(const y of [0,512]){
+        for(const [r,color] of [[12,seam],[10,'#a1a097'],[8,'#82322c']] as const)disc(color,241,y+19,r);
+        rect(edge,235,y+18,12,2);
+      }
+      if(naval){
+        for(const x of [341,345])rect(seam,x,0,2,512);
+        for(const y of [16,154,257,467])hatch(331,y,25,16);
+      }
+    }else{
+      for(let x=343;x<837;x+=128)hatch(x,241,21,30);
+      for(const y of [0,512]){
+        for(const x of [158,281])rect(seam,x,y-42,2,84);
+        rect(seam,158,y+41,125,2);
+        rect(seam,158,y-42,125,2);
+      }
+    }
+  }else{
+    // Port is inverted in V; starboard wraps over the texture edge.
+    for(const y of [0,256,512]){
+      ctx.save();
+      ctx.translate(0,y);
+      if(y===256)ctx.scale(1,-1);
+      const engine=trainer?194:aluminium?306:naval?240:model==='zero'?62:267;
+      for(let i=0;i<6;i++){
+        rect(seam,engine+6*i,16,4,15);
+        rect(edge,engine+6*i+3,16,1,15);
+      }
+      // Fast-release catches at the edge of the cowling.
+      for(let dy=-44;dy<=45;dy+=22)hatch(engine-21,dy,14,9);
+      const label=(x:number,dy:number,size:number,text:string)=>{
+        ctx.save();ctx.translate(x,dy);
+        if(y!==256)ctx.scale(-1,1);
+        ctx.fillStyle=ink;
+        ctx.font='bold '+size+'px Arial';
+        ctx.textAlign='center';
+        ctx.fillText(text,0,0);
+        ctx.restore();
+      };
+      if(trainer){
+        label(730,56,39,'ZK–172');
+        label(127,-10,12,'SKY 172');
+      }else{
+        const tag={spitfire:'MK IX   74',mustang:'P–51   51',corsair:'F4U   27',zero:'A6M   12'}[model];
+        label(873,11,13,tag);
+        const aft=naval||aluminium?551:522;
+        if(naval||aluminium){
+          ctx.save();
+          ctx.translate(aft,4);ctx.scale(.87,1);
+          rect('#0d2441',-72,-16,144,32);
+          rect('#f1ecdb',-69,-12,138,24);
+          disc('#0d2441',0,0,36);
+          ctx.beginPath();
+          for(let i=0;i<10;i++){
+            const a=i*Math.PI/5-Math.PI/2,r=i%2?12:32;
+            ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+          }
+          ctx.fillStyle='#f1ecdb';ctx.closePath();ctx.fill();
+          ctx.restore();
+        }else label(aft,13,35,model==='spitfire'?'QJ':'12');
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false,coat?:Coats,detail?:Model) {
   const {texture,ctx:c} = canvasMap(1024,512);
   c.fillStyle = coat?.primary??(cessna ? '#ede9dd' : '#68716a');
   c.fillRect(0,0,1024,512);
@@ -394,6 +528,7 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
     c.fillRect(80,448,910,3);
     c.fillRect(80,61,910,3);
   }
+  if(detail)servicePaint(c,detail,isWing,coat);
   return new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
 }
 
@@ -529,7 +664,8 @@ export class LandPlane {
     this.prop.add(this.blades);
     const custom=detailed && livery?.id!=='stock'?livery:undefined;
     const coat=custom && colours(custom);
-    const skin = paint(c,false,f,zero,m,coat), foil = paint(c,true,f,zero,m,coat);
+    const detail=detailed?model:undefined;
+    const skin = paint(c,false,f,zero,m,coat,detail), foil = paint(c,true,f,zero,m,coat,detail);
     const color = finish(custom?.primary??(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d));
     const accent = finish(custom?.accent??(m?0xb01a27:zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528));
     const glass = new THREE.MeshPhysicalMaterial({color:0x86adbd,transparent:true,opacity:0.38,
@@ -708,6 +844,10 @@ export class LandPlane {
     this.part(new THREE.SphereGeometry(.052,8,6),this.glow,[0,m?1.92:zero?1.713:f?2:1.86,zero?4.8:f?5.3:4.69]);
     const frame=m?this.trim:color;
     this.buildCabin(frame,glass);
+    if(detailed){
+      this.exterior(model,color);
+      addCockpitDetails(this.cockpitGroup,model);
+    }
     this.buildProp(zero?this.alloy:accent);
     this.beam.position.set(0,.2,-3.7);
     this.beam.target.position.set(0,-1.5,-38);
@@ -715,6 +855,90 @@ export class LandPlane {
     for (const group of [this.root,this.gear,this.cabin,this.blades,this.pilot,this.yoke,this.cockpitGroup]) this.batch(group);
     if(detailed && !c)this.shadeCanopy(frame);
     scene.add(this.root);
+  }
+
+  // Local model only. Reuse existing finishes so fittings are merged with
+  // the airframe, wheel or pilot they move with.
+  private exterior(model:Model,paint:THREE.Material){
+    const {trim,alloy,rubber}=this;
+    const c=this.cessna,f=this.corsair,m=this.mustang;
+    const {x,y,z}=this.eye;
+    for(const side of [-1,1]){
+      // Headset, chin strap, webbing and buckle. Keep these on the pilot
+      // object so changing to first person never puts them across the lens.
+      this.rod([x+side*.119,y,z],[x+side*.169,y,z],.067,rubber,this.pilot);
+      this.rod([x+side*.165,y,z],[x+side*.18,y,z],.047,trim,this.pilot);
+      this.rod([x+side*.139,y-.041,z],[x+side*.063,y-.143,z-.062],.012,rubber,this.pilot);
+      this.rod([x+side*.109,y-.12,z+.087],[x+side*.104,.69,z+.15],.031,alloy,this.pilot);
+      this.box([.071,.047,.028],[x+side*.104,.71,z+.15],trim,this.pilot);
+      if(c){
+        // Cabin access tread and its two brackets, sill latch and cowling vents.
+        this.box([.18,.027,.45],[side*.747,-.665,.31],trim);
+        for(const dz of [-.13,.13]){
+          this.rod([side*.424,-.138,.31+dz],[side*.721,-.659,.31+dz],.017,alloy);
+        }
+        this.box([.026,.034,.16],[side*.566,.523,.254],alloy);
+        this.box([.058,.041,.032],[side*.558,.515,.188],trim);
+        const intake=this.part(new THREE.SphereGeometry(1,12,6),rubber,[side*.256,.151,-2.51]);
+        intake.scale.set(.097,.071,.042);
+        this.rod([side*.191,.15,-2.55],[side*.321,.15,-2.55],.009,alloy);
+        this.rod([side*.231,-.208,-2.02],[side*.275,-.444,-1.86],.054,trim);
+        // Radiused fairing where the strut meets the high wing.
+        const fairing=this.part(new THREE.SphereGeometry(1,10,6),paint,[side*3.51,1.205,-.03]);
+        fairing.scale.set(.168,.066,.22);
+      }else if(m){
+        // Individual exhaust lips and soot-dark bores.
+        for(let i=0;i<6;i++){
+          const a=side*(.478+i*.009),b=-3.013+i*.205;
+          this.rod([a,.208,b],[a+side*.024,.205,b+.045],.062,alloy);
+          this.rod([a+side*.024,.205,b+.045],[a+side*.027,.205,b+.051],.044,rubber);
+        }
+        for(let i=1;i<6;i++)this.box([.009,.14,.024],[side*i*.047,-.715,.218],trim);
+      }else if(f){
+        // Split intake lip, drain and hinge blocks at the gull-wing fold.
+        for(const dy of [-.076,.076]){
+          this.rod([side*.834,-.282+dy,-1.811],[side*1.71,-.518+dy,-1.811],.015,alloy);
+        }
+        for(const dz of [-1.24,-.5,.17]){
+          this.rod([side*2.014,-.413,dz],[side*2.014,-.413,dz+.162],.041,trim);
+          this.rod([side*2.014,-.413,dz+.043],[side*2.014,-.413,dz+.12],.047,alloy);
+        }
+      }else if(model==='zero'){
+        // Paired raised gun trough shoulders on the radial cowl.
+        this.rod([side*.279,.717,-3.115],[side*.279,.73,-2.276],.029,paint);
+        this.rod([side*.556,.032,-2.18],[side*.71,-.018,-1.847],.071,trim);
+        this.rod([side*.71,-.018,-1.847],[side*.719,-.021,-1.815],.052,rubber);
+      }else{
+        // Radiator cores and outlet shutters below the elliptical wing.
+        for(let i=-3;i<=3;i++)this.box([.016,.108,.019],[side*2+i*.066,-.224,-.677],alloy);
+        this.box([.607,.025,.303],[side*2,-.331,.608],trim).rotation.x=.17;
+        for(let j=0;j<6;j++){
+          const b=-2.50+j*.235;
+          this.rod([side*.558,.31,b],[side*.564,.308,b+.023],.041,rubber);
+        }
+      }
+    }
+    if(c){
+      this.rod([0,1.372,.28],[0,1.837,.491],.019,trim);
+      this.rod([0,.51,2.261],[0,1.054,2.52],.021,paint);
+      this.rod([0,1.054,2.52],[0,1.87,4.71],.005,trim);
+    }else if(model==='spitfire'){
+      this.rod([0,.638,2.416],[0,1.758,2.643],.025,paint);
+      this.rod([0,1.758,2.643],[0,1.732,4.75],.005,trim);
+      this.box([.344,.145,.43],[0,-.437,-2.296],paint);
+      this.box([.293,.098,.034],[0,-.439,-2.514],rubber);
+    }else if(m){
+      this.rod([0,1.252,2.653],[0,1.873,4.723],.005,trim);
+    }
+    // Pitot stalk, polished tip and bracket below the port leading edge.
+    const pitot:Record<Model,XYZ>={
+      cessna:[-3.9,1.237,-.237],mustang:[-4.43,.063,-1.042],
+      corsair:[-5.067,-.113,-.91],zero:[-4.934,.016,-.851],spitfire:[-4.21,.025,-.81]
+    };
+    const [px,py,pz]=pitot[model];
+    this.rod([px,py+.11,pz],[px,py-.144,pz-.07],.025,trim);
+    this.rod([px,py-.144,pz-.07],[px,py-.144,pz-.691],.019,alloy);
+    this.rod([px,py-.144,pz-.69],[px,py-.144,pz-.83],.011,trim);
   }
 
   private zeroEngine(color:THREE.Material){
@@ -803,6 +1027,14 @@ export class LandPlane {
       tire.rotation.y = Math.PI/2;
       this.rod([x-r*.3,y,z],[x+r*.3,y,z],r*.46,this.alloy,assembly);
       this.rod([x-r*.33,y,z],[x+r*.33,y,z],r*.23,this.trim,assembly);
+      if(this.dash && x!==0){
+        const outer=x+side*r*.32;
+        for(let i=0;i<6;i++){
+          const angle=tau*i/6;
+          this.box([.018,.021,.021],[outer,y+r*.344*Math.cos(angle),z+r*.344*Math.sin(angle)],this.trim,assembly);
+        }
+        this.rod([outer,y,z],[outer+side*.023,y,z],r*.131,this.alloy,assembly);
+      }
     };
     const tailWheel=(z:number,r:number)=>{
       const pivot=this.tailPivot=new THREE.Group();

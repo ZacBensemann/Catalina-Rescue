@@ -21,12 +21,23 @@ def pitches(pattern, notes):
 
 percussion = "VSCO 1 Percussion/"
 samples = {
-    "strings": pitches("Strings/Violin Section/susVib/VlnEns_susVib_{}_v2.wav", "A2 D3 F#3 A3 C4 E4 B4"),
-    "short": {**pitches("Strings/Cello Section/spic/spic_{}_v2_RR1.wav", "C1 G1 D2 A2"),
-              **pitches("Strings/Violin Section/Spic/VlnEns_Spic_{}_v2_rr1.wav", "D3 F#3 A3 C4 E4")},
-    "bass": pitches("Strings/Cello Section/susvib/susvib_{}_v3_1.wav", "C1 E1 G1 B1 D2 F2 A2 C3"),
-    "horn": pitches("Brass/F Horn/sus/MOHorn_sus_{}_v2_1.wav", "A#1 D2 F2 A2 C3"),
-    "trumpet": pitches("Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_{}_v2_rr1.wav", "A2 C3 F3 A#3 D4 A4"),
+    "strings": pitches("Strings/Violin Section/susVib/VlnEns_susVib_{}_v2.wav", "G2 A2 B2 D3 F#3 A3 C4 E4 G4 B4 D5"),
+    "short": {**pitches("Strings/Cello Section/spic/spic_{}_v2_RR1.wav", "C1 E1 G1 B1 D2 F2 A2"),
+              **pitches("Strings/Violin Section/Spic/VlnEns_Spic_{}_v2_rr1.wav", "B2 D3 F#3 A3 C4 E4 G4")},
+    "bass": {**pitches("Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{}_v3_rr1.wav", "F#0 G0 A#0"),
+             **pitches("Strings/Cello Section/susvib/susvib_{}_v3_1.wav", "C1 E1 G1 B1 D2 F2 A2 C3")},
+    "cello": pitches("Strings/Cello Section/susvib/susvib_{}_v1_1.wav", "C1 E1 G1 B1 D2 F2 A2 C3 E3 G3"),
+    "viola": pitches("Strings/Viola Section/susvib/ViolaEns_susvib_{}_v2_1.wav", "C2 D2 E2 G2 B2 D3 F3 A3 C4 E4 G4"),
+    "horn": pitches("Brass/F Horn/sus/MOHorn_sus_{}_v2_1.wav", "C1 D#1 G1 A#1 D2 F2 A2 C3"),
+    "trumpet": pitches("Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_{}_v2_rr1.wav", "F2 A2 C3 D#3 F3 G3 A#3 D4 F4 A4 C5"),
+    "trombone": pitches("Brass/Tenor Trombone/sus/tenortbn_sus_{}_v2_1.wav", "A#0 C#1 D#1 F1 A#1 D2 F2 C3 C#3 D#3 F3"),
+    "clarinet": pitches("Woodwinds/Clarinet/susLong/DCClar_susLong_{}_v2_rr1_sum.wav", "D2 F2 A#2 D3 F3 A#3 D4 F4 A#4"),
+    "flute": pitches("Woodwinds/Flute/susvib/LDFlute_susvib_{}_v1_1.wav", "C3 E3 A3 C4 E4 A4 C5"),
+    "oboe": pitches("Woodwinds/Oboe/Sus/Oboe_Sus_{}_v1_Main.wav", "A#2 D3 F3 A#3 D4 F4 A#4"),
+    # The kettle filenames carry no pitch. Use the measured main resonance,
+    # a fifth below the bright overtone, retaining fractional MIDI tuning.
+    "timpani": {pitch: f"Percussion/Timpani/Timpani{i}_Hit_v3_rr1_Sum.wav"
+                for i,pitch in enumerate((41.4,46.9,49.5,52.4,54.6),1)},
     "drum": {60: percussion + "drums/bass/bdrum_ff_1.wav"},
     "snare": {60: percussion + "drums/snare/drum3_marching/snare3_f_1.wav"},
     "cymbal": {60: percussion + "varMetal/Cymbals/susp/susp_hit_softmall_f.wav"},

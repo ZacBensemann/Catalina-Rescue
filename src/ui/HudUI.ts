@@ -1,3 +1,4 @@
+import {NavalLead} from './NavalLead';
 import {GunHit} from './GunHit';
 import {CockpitSight} from './CockpitSight';
 import {localBoostXp} from '../../server/weapons.mjs';
@@ -117,6 +118,7 @@ function controlGuide(snap: HudSnapshot, clock?:number) {
 }
 
 export class HudUI {
+  private navalLead!:NavalLead;
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
@@ -243,7 +245,7 @@ export class HudUI {
 
     this.container.innerHTML = `
       <!-- Projected enemy brackets & lead pips -->
-      <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
+      <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-13px);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
       <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
       <div id="climb-cue" role="status" hidden>ADD POWER · EASE CLIMB</div>
@@ -442,6 +444,7 @@ export class HudUI {
 
     // Only index the persistent shell, never pooled targets or changing rows.
     for(const el of this.container.querySelectorAll<HTMLElement>('[id]'))this.readouts.set('#'+el.id,el);
+    this.navalLead=new NavalLead(this.container);
     this.arenaPanel = this.container.querySelector('#arena-panel')!;
     this.arenaResults = this.container.querySelector('#arena-results')!;
     const toggle = this.arenaPanel.querySelector('button')!;
@@ -837,6 +840,7 @@ export class HudUI {
         marker.style.top=b.y*100+'%';
       }
     }
+    this.navalLead.update(b?.leads,b?.reload??0);
     const state = snap.flightGear ?? snap.airfield?.gear;
     gear.hidden = !state;
     if (state) {

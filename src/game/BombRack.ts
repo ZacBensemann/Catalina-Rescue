@@ -3,10 +3,10 @@ import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
 
 import {radarSite} from './Breakwater.ts';
+import {bombFallTime,bombGravity as gravity} from './BombLead.ts';
 
-const gravity=9.81;
 export function seaImpact(p:Vector3,v:Vector3){
-  const seconds=(v.y+Math.sqrt(v.y*v.y+2*gravity*Math.max(0,p.y)))/gravity;
+  const seconds=bombFallTime(p,v);
   return new Vector3(p.x+seconds*v.x,0,p.z+seconds*v.z);
 }
 

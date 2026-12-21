@@ -113,7 +113,7 @@ test('Repeated quick restarts retire old voices, duck once per change and discon
   assert.equal(active.size,0);
 });
 
-test('Warmup retries at launch, while permanent fetch and decode failures permit fallback without retry loops',async t=>{
+test('Warmup retries at launch, while permanent fetch and decode failures stay silent without retry loops',async t=>{
   const fetch=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:404}));
   assert.equal(await prepareScore('retry.mp3'),false);
   const {ctx}=rig();

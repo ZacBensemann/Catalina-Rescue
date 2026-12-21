@@ -1,0 +1,58 @@
+.joystick-monitor:not([hidden]) {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:16px;
+  align-items:center;
+  margin-top:10px;
+  padding:12px;
+  background:#041721;
+  border:1px solid #27495c;
+  border-radius:8px;
+  font:12px/1.4 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:#bad7e6;
+  text-align:left;
+}
+.jm-readout { display:flex; align-items:center; gap:12px }
+.jm-stick {
+  position:relative;
+  width:96px;
+  aspect-ratio:1;
+  flex:none;
+  border-radius:8px;
+  border:1px solid #386174;
+  background:
+    linear-gradient(transparent 49.5%,#507483 49.5% 50.5%,transparent 50.5%),
+    linear-gradient(90deg,transparent 49.5%,#507483 49.5% 50.5%,transparent 50.5%),
+    repeating-radial-gradient(circle closest-side,#0c2d3e 0 21%,#275164 22% 23%);
+}
+.jm-dot {
+  position:absolute;
+  width:9px;
+  height:9px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:#ffc365;
+  box-shadow:0 0 0 3px #ffb44336,0 0 10px #ffb44399;
+}
+.jm-neutral .jm-dot { background:#70f2cf; box-shadow:0 0 0 4px #5dddb744 }
+.jm-no-stick .jm-stick, .jm-values span:empty { display:none }
+.jm-values { display:grid; gap:3px; min-width:131px; white-space:pre }
+.jm-values strong { color:#ffc365; font-size:12px; letter-spacing:.05em }
+.jm-neutral .jm-values strong { color:#70f2cf }
+.jm-signals { min-width:0 }
+.jm-axes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr)); gap:4px 16px }
+.jm-axes [data-axis] { display:grid; align-items:center; gap:7px; grid-template-columns:42px 1fr 37px }
+.jm-axes span { height:6px; background:#204153; position:relative; border-radius:3px; overflow:hidden }
+.jm-axes span::after { content:''; position:absolute; inset:0 auto 0 50%; width:1px; background:#b0deed }
+.jm-axes i { position:absolute; top:0; height:100%; background:#69e9c4 }
+.jm-axes output { text-align:right; color:#edf8ff }
+.jm-buttons { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 4px }
+.jm-buttons span { min-width:23px; line-height:21px; text-align:center; border-radius:5px; background:#102e3e; border:1px solid #25495b; font-weight:600 }
+.jm-buttons span.pressed { color:#071f2d; background:#ffbe5f; border-color:#ffde9b }
+.jm-held { font-size:11px; color:#a6c9d9 }
+@media(max-width:640px){
+  .joystick-monitor:not([hidden]) { grid-template-columns:minmax(0,1fr); gap:8px; padding:8px }
+  .jm-stick { width:74px }
+  .jm-readout { justify-content:center }
+}

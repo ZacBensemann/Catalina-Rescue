@@ -17,9 +17,9 @@ const vec=(p:Point)=>new T.Vector3(...p);
 const sheets={wing:[16,16,992,264],tail:[16,304,432,192],fin:[480,304,352,192]};
 function panelPaint(){
   const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=512;
+  canvas.width=1024;canvas.height=1024;
   const c=canvas.getContext('2d')!;
-  c.fillStyle='#fff';c.fillRect(0,0,1024,512);
+  c.fillStyle='#fff';c.fillRect(0,0,1024,1024);
   for(const [part,[x,y,w,h]] of Object.entries(sheets)){
     c.save();c.translate(x,y);
     const wing=part==='wing',fin=part==='fin';
@@ -60,6 +60,54 @@ function panelPaint(){
     const tab=wing?659:fin?73:120, width=wing?132:103;
     c.fillStyle='#555';c.fillRect(tab,h-30,width,30);
     c.fillStyle='#eee';c.fillRect(tab+4,h-26,width-8,26);
+    if(wing){
+      // Fuel filler covers with a recessed latch, walkway and anti-slip tread.
+      for(const u of [176,464,514]){
+        for(const [radius,ink] of [[11,'#444'],[9,'#999'],[6,'#555']] as const){
+          c.fillStyle=ink;c.beginPath();c.arc(u,87,radius,0,tau);c.fill();
+        }
+        c.fillStyle='#ddd';c.fillRect(u-4,86,8,2);
+      }
+      c.fillStyle='#6c6c6c';c.fillRect(121,103,34,84);
+      for(let v=105;v<186;v+=5){c.fillStyle='#4c4c4c';c.fillRect(123,v,30,2);}
+      c.font='bold 11px sans-serif';c.fillStyle='#393939';
+      for(const u of [433,638,815])c.fillText('NO STEP',u,177);
+    }
+    c.restore();
+  }
+  // The bottom half packs a repeating fuselage seam sheet, fin stencils
+  // and engraved cockpit placards into the same material as the airframe.
+  for(let x=16;x<1009;x+=62){
+    c.fillStyle='#999';c.fillRect(x,528,1,240);
+    c.fillStyle='#aaa';
+    for(let y=529;y<768;y+=6)c.fillRect(x+3,y,1.5,1.5);
+  }
+  for(let y=528;y<=768;y+=40){
+    c.fillStyle='#aaa';c.fillRect(16,y,992,1.5);
+    for(let x=18;x<1008;x+=7)c.fillRect(x,y+4,1.5,1.5);
+  }
+  for(const x of [103,390,511,879]){
+    c.strokeStyle='#949494';c.lineWidth=2;c.strokeRect(x,660,29,22);
+    c.fillStyle='#777';c.fillRect(x+20,668,5,3);
+  }
+  c.fillStyle='#1c1c1c';c.fillRect(16,792,992,216);
+  c.textAlign='center';c.fillStyle='#fafafa';c.font='bold 91px monospace';
+  c.fillText('3271',144,878);
+  for(const [i,title] of ['B-25','FUEL','MIXTURE','GENERATOR'].entries()){
+    const x=288+i*180;
+    c.strokeStyle='#aaa';c.strokeRect(x+4,797,172,58);
+    c.font='bold 25px monospace';c.fillText(title,x+90,835);
+  }
+  c.font='bold 19px monospace';
+  for(const [i,title] of ['RADIO','TUNING','GAIN','LIGHTS','VOL','COMM'].entries()){
+    const x=352+i*116;
+    c.fillText(title,x,994);
+    c.save();c.translate(x,919);
+    c.lineWidth=4;c.beginPath();c.arc(0,0,48,0,tau);c.stroke();
+    c.rotate(-2.15);
+    for(let j=0;j<21;j++){
+      c.fillRect(-1,-42,2,j%5===0?10:5);c.rotate(.215);
+    }
     c.restore();
   }
   const texture=new T.CanvasTexture(canvas);
@@ -81,7 +129,7 @@ function loft(rows:Ring[],top:number,bottom=top,sheet?:keyof typeof sheets,side=
         const [x,y,width,height]=sheets[sheet];
         const span=(z-rows[0][0])/(rows[rows.length-1][0]-rows[0][0]);
         const chord=.5+.5*(sheet==='fin'?s:-Math.cos(a)*side);
-        uv.push((x+span*width)/1024,(y+chord*height)/512);
+        uv.push((x+span*width)/1024,(y+chord*height)/1024);
       }
     }
   }
@@ -101,9 +149,20 @@ function loft(rows:Ring[],top:number,bottom=top,sheet?:keyof typeof sheets,side=
 // Colour the existing triangles after smooth normals have been computed.
 // Adjacent sheets can have different finishes without adding seams to the
 // silhouette, a texture lookup, or another draw in either cockpit view.
-function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1){
+function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1,paintBody=false){
   const mesh=g.toNonIndexed(), colors=mesh.attributes.color;
   const c=new T.Color();
+  if(paintBody){
+    const uv=new Float32Array(colors.count*2);
+    for(let i=0;i<colors.count;i++){
+      // Unwrap each side from the spine to the keel. Use actual station
+      // distance so the close-set windshield rings do not stretch rivets.
+      const angle=(g.index!.getX(i)%ringSteps)*tau/ringSteps;
+      uv[i*2]=(16+(mesh.attributes.position.getZ(i)+6.47)*992/14.53)/1024;
+      uv[i*2+1]=(528+240*Math.acos(Math.sin(angle))/Math.PI)/1024;
+    }
+    mesh.setAttribute('panelUV',new T.BufferAttribute(uv,2));
+  }
   for(let i=0;i<colors.count;i+=6){
     // Each pair of triangles is one strip between the two loft stations.
     const strip=i/6, bay=Math.floor(strip/ringSteps), arc=strip%ringSteps;
@@ -155,6 +214,14 @@ class Parts {
     this.pieces.push(g.index?g.toNonIndexed():g);
   }
   box(p:Point,size:Point,c:number){this.add(new T.BoxGeometry(...size),c,p);}
+  placard(p:Point,w:number,h:number,rect:[number,number,number,number],color:number,yaw=0){
+    const g=new T.PlaneGeometry(w,h).rotateY(yaw);
+    const [x,y,a,b]=rect;
+    const uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(x+a*uv.getX(i))/1024,(y+b*(1-uv.getY(i)))/1024);
+    g.setAttribute('panelUV',uv);
+    this.add(g,color,p);
+  }
   rod(a:Point,b:Point,r:number,c:number,n=8){
     const d=vec(b).sub(vec(a));
     const g=new T.CylinderGeometry(r,r,d.length(),n);
@@ -196,7 +263,7 @@ export class Mitchell {
     skin.mapped=detailed;
     const glass=0x77b4d3;
     skin.add(weatherSkin(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
-      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body'));
+      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body',1,detailed));
     windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
     skin.add(loft([[-6.55,.79,.69,-.13],[-6.4,.8,.7,-.13]],moss));
     skin.add(loft([[-7.45,.68,.6,-.15],[-7.39,.69,.61,-.15]],moss));
@@ -224,6 +291,44 @@ export class Mitchell {
       guns.rod([s*.18,0,-1.4],[s*.18,0,-1.56],.054,0x526063);
       skin.rod([s*.5,0,-6.66],[s*.5,0,-8.35],.048,black);
       if(detailed){
+        // Separate glazing ribs over the bombardier's station. Keep the
+        // framing on the canopy surface so it casts shadows onto the floor.
+        for(const a of [.72,1.57,-.78]){
+          const u=s*Math.cos(a),v=Math.sin(a);
+          if(a===1.57 && s<0)continue;
+          const front:Point=[.41*u,-.18+.39*v,-8];
+          const mid:Point=[.687*u,-.15+.606*v,-7.4];
+          skin.rod([0,-.18,-8.18],front,.022,moss,6);
+          skin.rod(front,mid,.023,moss,6);
+          skin.rod(mid,[.79*u,-.13+.69*v,-6.47],.025,moss,6);
+        }
+        // Engine intake lips and bolt-on face plates on the reduction gear.
+        const nacelle=s*3.45;
+        skin.box([nacelle,1.045,-2.9],[.44,.22,.92],primary);
+        skin.box([nacelle,1.065,-3.367],[.352,.13,.024],black);
+        skin.box([nacelle,1.06,-3.381],[.016,.13,.012],alloy);
+        skin.rod([nacelle,.14,-4.21],[nacelle,.14,-4.24],.172,black,14);
+        skin.rod([nacelle,.14,-4.24],[nacelle,.14,-4.29],.103,alloy,10);
+        for(let i=0;i<7;i++){
+          const a=i*tau/7,x=nacelle+.136*Math.cos(a),y=.14+.136*Math.sin(a);
+          skin.rod([x,y,-4.239],[x,y,-4.25],.018,alloy,6);
+        }
+        // Opposed navigation lamps and a registration on each outer fin.
+        skin.placard([s*3.535,1.706,7.07],.93,.35,[16,792,256,100],accent,s*Math.PI/2);
+        skin.box([s*3.4,2.49,7.54],[.11,.064,.16],s<0?0xd13f35:0x449c83);
+        for(const z of [1.8,2.53,3.26]){
+          const x=s*(1.09-z*.079);
+          skin.box([x,.45,z],[.03,.472,.505],moss);
+          skin.box([x+s*.02,.45,z],[.028,.36,.396],0x34556a);
+          skin.box([x+s*.038,.555,z],[.008,.035,.392],0x6595a6);
+        }
+        // Webbing, headsets and oxygen lines belong to the exterior pilots
+        // group so there is no pilot head inside the cockpit camera.
+        for(const t of [-1,1]){
+          pilots.rod([s*.4+t*.14,1.17,-3.307],[s*.4+t*.064,.81,-3.319],.028,0xab9566,6);
+          pilots.rod([s*.4+t*.14,1.323,-3.2],[s*.4+t*.193,1.323,-3.2],.076,black,10);
+        }
+        pilots.rod([s*.4,1.253,-3.371],[s*.485,.927,-3.45],.029,black);
         // Recoil sleeves, worn collars and dark bores on the existing axes.
         guns.rod([s*.18,0,-.49],[s*.18,0,-.82],.061,0x394345);
         guns.rod([s*.18,0,-.8],[s*.18,0,-.84],.065,alloy);
@@ -297,15 +402,16 @@ export class Mitchell {
     windows.flush(this.pilots,new T.MeshStandardMaterial({vertexColors:true,roughness:.18,transparent:true,opacity:.39,depthWrite:false,side:T.DoubleSide}));
     if(detailed){
       this.instruments=new FlightPanel('mitchell');
-      this.buildCabin(this.instruments.texture);
+      this.buildCabin(this.instruments.texture,outerPaint.map!);
       this.cockpitGroup.visible=false;
       this.root.add(this.cockpitGroup);
     }
     scene.add(this.root);
   }
 
-  private buildCabin(texture:T.Texture){
+  private buildCabin(texture:T.Texture,atlas:T.Texture){
     const fixed=new Parts(), handles=new Parts(), shafts=new Parts(), cabin=this.cockpitGroup;
+    fixed.mapped=true;
     const floorY=.5435, columnZ=-3.756, pedalZ=-4.025;
     this.columns.position.set(0,floorY+.029,columnZ);
     // Keep the interior on existing world lights, with a little warm fill
@@ -462,7 +568,32 @@ export class Mitchell {
     this.throttles.position.set(0,.626,-3.789);
     handles.flush(this.throttles,trim);
     cabin.add(this.throttles);
-    fixed.flush(cabin,trim);
+    // Knurled radio selectors, etched plates and overhead check rails. Use
+    // the exterior sheet's white texel for all plain interior metalwork.
+    fixed.box([0,.607,-4.114],[.934,.138,.126],black);
+    fixed.box([0,.607,-4.044],[.916,.128,.016],steel);
+    for(let i=0;i<6;i++){
+      const x=(i-2.5)*.147;
+      fixed.rod([x,.619,-4.033],[x,.619,-4.018],.031,black,12);
+      fixed.rod([x,.619,-4.018],[x,.619,-4.013],.021,steel,10);
+      fixed.box([x,.631,-4.01],[.004,.016,.005],cream);
+    }
+    for(const s of [-1,1]){
+      fixed.rod([s*.39,1.523,-3.695],[s*.39,1.523,-3.142],.014,leather);
+      for(const z of [-3.695,-3.142])fixed.rod([s*.39,1.523,z],[s*.39,1.612,z],.012,steel);
+      fixed.rod([s*.646,1.206,-3.926],[s*.721,1.075,-4.096],.009,black);
+      fixed.rod([s*.721,1.075,-4.096],[s*.46,1.075,-4.096],.009,black);
+    }
+    // Bind the shared atlas before adding the printed faces, retaining a
+    // single static interior draw including the controls added above.
+    fixed.placard([0,.606,-4.034],.883,.123,[294,864,696,139],cream);
+    for(const s of [-1,1]){
+      fixed.placard([s*.255,1.574,-3.706],.17,.045,[s<0?288:828,792,180,68],cream);
+      fixed.placard([s*.131,.70,-3.48],.05,.021,[s<0?468:648,792,180,68],cream);
+    }
+    const fascia=trim.clone();
+    fascia.map=atlas;
+    fixed.flush(cabin,fascia);
     cabin.traverse(obj=>{if(obj instanceof T.Mesh)obj.castShadow=false;});
   }
 
@@ -541,10 +672,12 @@ export class Mitchell {
       }
     });
     for(const geo of geometries)geo.dispose();
+    const maps=new Set<T.Texture>();
     for(const mat of materials){
-      if(mat instanceof T.MeshStandardMaterial)mat.map?.dispose();
+      if(mat instanceof T.MeshStandardMaterial && mat.map)maps.add(mat.map);
       mat.dispose();
     }
+    for(const map of maps)map.dispose();
     this.propMap.dispose();
     this.instruments?.texture.dispose();
     this.root.removeFromParent();

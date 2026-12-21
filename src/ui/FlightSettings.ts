@@ -45,6 +45,7 @@ export class FlightSettings {
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
   public fighterPullLimiter = true;
+  public bombLead = true;
   public gameAudio = true;
   public gameVolume = 100;
   public previewAudio?:(enabled:boolean, volume:number)=>void;
@@ -90,6 +91,7 @@ export class FlightSettings {
       this.battleMusic = saved.battleMusic !== false;
       this.radioChatter = saved.radioChatter !== false;
       this.fighterPullLimiter = saved.fighterPullLimiter !== false;
+      this.bombLead = saved.bombLead !== false;
       if(views.includes(saved.view))this.view=saved.view;
       assistance.gunner=readAssistance(saved.assistance?.gunner);
       assistance.ops=readAssistance(saved.assistance?.ops);
@@ -250,6 +252,11 @@ export class FlightSettings {
               </select>
             </label>
           </div>
+          <label class="fs-toggle">
+            <input type="checkbox" name="bombLead" aria-describedby="fs-bomb-hint">
+            Moving ship bomb guide
+          </label>
+          <p id="fs-bomb-hint">Match the ship’s predicted position (diamond) to the impact cross before releasing. The guide assumes sea level.</p>
         </fieldset>
         <p>Apply saves these conditions for future flights. Reset restores mission presets.</p>
         <footer>
@@ -278,6 +285,7 @@ export class FlightSettings {
       this.liveView=undefined;
       this.controls='auto';
       this.fighterPullLimiter = true;
+      this.bombLead = true;
       this.gameAudio = true;
       this.gameVolume = 100;
       this.lobbyMusic = true;
@@ -330,6 +338,7 @@ export class FlightSettings {
       this.battleMusic = values.has('battleMusic');
       this.radioChatter = values.has('radioChatter');
       this.fighterPullLimiter = values.has('fighterPullLimiter');
+      this.bombLead = values.has('bombLead');
       const camera=values.get('view');
       // Crew stations are temporary and cannot become another aircraft's launch view.
       this.appliedView=camera==='keep' ? undefined : camera as StartView;
@@ -339,8 +348,8 @@ export class FlightSettings {
       }
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
-      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
+      const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, bombLead, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter } = this;
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, bombLead, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -369,6 +378,7 @@ export class FlightSettings {
       form.querySelector<HTMLInputElement>(`[name=${name}]`)!.checked = this[name];
     }
     form.querySelector<HTMLInputElement>('[name=fighterPullLimiter]')!.checked = this.fighterPullLimiter;
+    form.querySelector<HTMLInputElement>('[name=bombLead]')!.checked = this.bombLead;
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name);
       if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = String(value);
