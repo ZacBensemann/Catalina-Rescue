@@ -16,6 +16,8 @@
 
 ## 2026-12-22
 
+- **Codex · `f227d24` · Solo Play** — [Game feel](GAME_DESIGN.md#game-feel). Kept modes on the left and flight settings on the right around the live aircraft preview. Added keyboard and controller navigation and a stacked phone layout. Updated src/ui/{LobbyUI,DispatchPreview,ModeLibrary,MenuNavigation,SortieKeys}.ts, room-dock.css, solo-setup.css, tests/{beta_cutoff,flight_menu,menu_gamepad,menu_joystick,menu_landing,menu_navigation,mode_library}.py and tests/sortie-keys.mjs. All 978 tests and the production build passed. Browser checks covered 23 choices, phone and desktop layouts, simulated joystick and gamepad, scene changes, launch, pause, two-player room controls and the second solo Quick Play round.
+
 ### Codex · b2af9d4 · Multiplayer home
 
 - [Game feel](GAME_DESIGN.md#game-feel) · CrewLink, LobbyUI, ModeLibrary, MenuNavigation, startGame, DispatchPreview, DispatchScene, room-dock.css and dispatch-tools.css integrate room controls with flight selection. Cleaned up room plan labels. Updated README and multiplayer_home, menu_landing, menu_navigation and mode_library tests.

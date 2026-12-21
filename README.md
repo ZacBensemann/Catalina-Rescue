@@ -12,13 +12,15 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Your first flight
 
-[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Solo Play → Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Solo Play → Circuit**. The gold line on the chart traces the course.
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Solo Play → Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see the plane in 3D, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Solo Play → Circuit**. The gold line on the chart traces the course.
 
-The home screen has two dropdowns, **Solo Play** and **Multiplayer**. Both offer **Free flight** over the Pacific. For New Zealand, choose **Solo Play → Tasman**.
+In both **Solo Play** and **Multiplayer**, the mode list stays open on the left while you adjust flight settings on the right. The 3D aircraft preview sits between them. On narrow phones, the controls stack vertically.
+
+Both menus offer **Free flight** over the Pacific. For New Zealand, choose **Solo Play → Tasman**. **Solo Play → Custom mission** opens the full mission editor.
 
 On a keyboard, **Tab** to a category and use **Left / Right** to move between categories. Press **Enter** to open one, **Up / Down** to browse and **Enter** to select. **Home** and **End** go to the first and last choices. **Escape** closes the list without changing your flight.
 
-Open **Multiplayer** to see room controls alongside the flight modes. On phones they stack vertically. **Host / Join** opens the room controls directly.
+Open **Multiplayer** to see room controls alongside the flight modes. **Host / Join** opens the room controls directly.
 
 Hosts can share the invitation QR code and select **Choose flight** to set up the match. Guests pick a role and select **Ready up**. Check everyone's status in **Squadron** or open **Voice** to join the conversation.
 
