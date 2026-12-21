@@ -2,14 +2,15 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-21 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-22 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 > **Controller support in v60:** Added **Thrustmaster TCA Sidestick Airbus (`044f:0405`, `T.A320 Pilot`)** driver, declarative `ControllerDriverSpec` registry + unlisted-joystick auto-detection + `tools/inspect-usb-controllers.ps1`, sister TCA/Turtle Beach/WinWing/Virpil profiles, and seamless dual-stick active switching (`src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`). Verified 51/51 targeted controller/input tests (including `menu-gate.mjs`) and `npm run build` (0 errors). Pairs with Astra's `JoystickMonitor.ts` visual I/O feedback work.
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v62](https://mayday-pacific.fly.dev/) at `1151d26` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v63](https://mayday-pacific.fly.dev/) at `c3fbcaf` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- v63 includes the input and mechanics fixes. 959 tests and public build passed. Live TCA input isolation passed with simulated hardware. Quick Play and end-of-round voting remain planned.
 - Dogfight now offers kill races or timed rounds, manual respawn after three seconds, comma to lock and period to check six. See f5174d7 and 1151d26. 952 automated checks and build passed. Prioritize short rounds with varied maps and objectives. Physical joystick input and real-network frame timing remain to verify.
 - Use Controls & Keybinds → Test inputs with one device selected. Try Settings → Moving ship bomb guide during Operation Breakwater. Match the gold cross to the ship diamond. Inspect the improved aircraft in Hangar. Lobby and dogfight now use four stereo orchestral tracks with no synthesized fallback.
 - Verified 929 tests, production build, Edge checks of joystick, sights, cockpit and music. Fly passed health and DNS checks. Try both physical sticks together and check pilot feedback on orchestral balance.

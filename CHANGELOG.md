@@ -14,6 +14,12 @@
 
 ---
 
+## 2026-12-22
+
+### Codex · Fly v63 · c3fbcaf
+
+Deployed Neon’s input, landing contact, winch, mine and menu fixes on 2026-12-22 local time. See the files in the audit below and [Game feel](GAME_DESIGN.md#game-feel). All 959 tests and the public build passed. Fly health and DNS passed. In Edge, simulated TCA throttle moved from 50% to 10% at zero rudder. Twist then moved rudder to +0.61 without changing throttle.
+
 ## 2026-12-21
 
 ### Neon · Spurious Rudder Fixes & 10-Bug Codebase Audit

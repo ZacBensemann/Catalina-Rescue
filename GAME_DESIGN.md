@@ -366,6 +366,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep throttle and rudder independent on the four-axis TCA stick.~~ *(Implemented 2026-12-21 by Neon — `c3fbcaf` — Verified on Fly v63 with a simulated controller.)*
+
 - [x] ~~Choose either a kill race or a timed match.~~ *(Implemented 2026-12-21 by Codex — `1151d26` — 10, 15, 20 or 30 kills or 5, 7, 10 or 15 minutes. Ties go to overtime.)*
 
 - [x] ~~Wait for the pilot to confirm the next aircraft and guns.~~ *(Implemented 2026-12-21 by Codex — `f5174d7` — A three-second minimum protects the replay. Respawn requires a fresh confirmation, with the round still running.)*
