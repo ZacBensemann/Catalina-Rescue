@@ -117,10 +117,16 @@ test('Briefed time limits and overtime use control time or kills as the relay do
   }
 });
 
-test('Free-for-all can stop at a score, a time, or whichever arrives first',()=>{
-  const score=fight('arena','3');
-  assert.match(score,/3,000 points.*1,000/);
-  assert.doesNotMatch(score,/overtime/);
-  assert.match(fight('arena','0','1'),/At 1 minute, highest score wins.*overtime/);
-  assert.match(fight('arena','10','3'),/10,000 points.*3 minutes.*overtime/);
+test('Free-for-all briefs the selected kill target or clock without a stale second limit',()=>{
+  for(const limit of ['10','15','20','30']){
+    const kills=fight('arena',limit,'7');
+    assert.ok(kills.includes('First to '+limit+' kills'));
+    assert.doesNotMatch(kills,/overtime|minutes|points/);
+  }
+  for(const minutes of ['5','7','10','15']){
+    const time=fight('arena','0',minutes);
+    assert.ok(time.includes('At '+minutes+' minutes'));
+    assert.match(time,/most kills wins.*overtime/);
+    assert.doesNotMatch(time,/First to/);
+  }
 });

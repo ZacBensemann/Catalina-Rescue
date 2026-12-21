@@ -1,11 +1,10 @@
-const durations=new Set([1,3,5,10,15]);
-const points=row=>row.kills*1000+(row.assists??0)*250;
+const durations=new Set([1,3,5,7,10,15]);
 
 // Deaths and seat order break display ties only, never a match tie.
 export function soloLeader(a){
   let best=-1,leader;
   for(const row of a.rows.values()){
-    const score=points(row);
+    const score=row.kills;
     if(score>best){best=score;leader=row;}
     else if(score===best)leader=undefined;
   }
@@ -22,7 +21,7 @@ export function roundClock(a,now){
   let overtime=!!a.clock?.overtime;
   if(!a.teams && !a.winner && (a.killLimit || remaining===0)){
     const leader=soloLeader(a);
-    if(leader && (remaining===0 || points(leader)>=a.killLimit*1000)){
+    if(leader && (remaining===0 || leader.kills>=a.killLimit)){
       a.winner='ffa';
       a.winnerId=leader.id;
       a.winnerName=leader.name;

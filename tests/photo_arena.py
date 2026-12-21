@@ -13,7 +13,7 @@ from photo_mode import difference, flight, sample
 def standings(page):
     return page.evaluate("""() => {
         const read=id=>document.getElementById(id).textContent;
-        return {clock:read('arena-clock'),sector:read('arena-sector'),kit:read('arena-kit-current'),
+        return {sector:read('arena-sector'),kit:read('arena-kit-current'),
             teams:[...document.querySelectorAll('#arena-team-score [data-team]')].map(el=>el.textContent),
             rows:[...document.querySelectorAll('#arena-scores tbody tr')]
                 .map(row=>[row.dataset.team,row.getAttribute('aria-current'),row.textContent])};
@@ -26,7 +26,7 @@ def logbook(page):
 
 def launch(page, model):
     page.click('[data-sortie=dogfight]')
-    for key, value in [('fight-rules','teams'), ('team-limit','rotating'), ('team-minutes','3'),
+    for key, value in [('fight-rules','teams'), ('round-end','kills'), ('team-limit','rotating'),
                        ('bot-enemies','2'), ('bot-allies','1'), ('enemy-skill','cadet'),
                        ('ally-skill','cadet'), ('pacific-plane',model), ('arena-collisions','off')]:
         page.select_option('#'+key, value)
@@ -35,7 +35,6 @@ def launch(page, model):
     expect(page.locator('#arena-kit-current')).to_contain_text(model.title())
     expect(page.locator('#arena-scores tr[data-bot=cadet]')).to_have_count(3)
     expect(page.locator('#arena-scores tr[aria-current=true]')).to_have_count(1)
-    expect(page.locator('#arena-clock')).to_be_visible()
     expect(page.locator('#arena-sector')).to_contain_text('Sector 1')
     expect(page.locator('#btn-hud-cam')).to_contain_text('CHASE')
 
@@ -46,14 +45,14 @@ def check(page, url, prefix):
     page.on('websocket', lambda ws: errors.append(ws.url))
     page.goto(url)
     launch(page, 'corsair')
-    clock = page.locator('#arena-clock')
+    clock = page.locator('#arena-sector')
     camera = page.locator('#btn-hud-cam')
     resume = page.locator('.resume-note')
     dialog = page.locator('dialog#photo-mode')
     page.keyboard.press('v')
     expect(camera).to_contain_text('FPV')
-    # Pause after a real tick, so a reset to the initial clocks also fails.
-    expect(clock).to_have_text(re.compile('02:5[0-9]'))
+    # Pause after a real tick, so a reset to the initial sector clock also fails.
+    expect(clock).to_have_text(re.compile(r'Sector 1 · 2[0-9]s'))
     page.click('#btn-hud-lobby')
     expect(resume).to_be_visible()
     frozen, plane = standings(page), flight(page)
@@ -64,7 +63,7 @@ def check(page, url, prefix):
     original = sample(page, page.screenshot())
     drag(page, dialog.locator('#photo-stage'), False)
     page.click('#photo-roll-right')
-    # Both the round and the sector should have ticked twice if unpaused.
+    # The sector clock should have ticked twice if unpaused.
     page.wait_for_timeout(2200)
     expect(dialog).to_be_visible()
     moved = sample(page, page.screenshot(path=f'{prefix}-orbit.png'))
@@ -84,12 +83,9 @@ def check(page, url, prefix):
     for field in ('kit','teams','rows'):
         assert live[field] == frozen[field], (field, live, frozen)
     assert abs(flight(page)['alt']-plane['alt']) < 5
-    def clocks(state):
-        minutes, seconds = map(int, state['clock'].split(':'))
-        return minutes*60+seconds, int(re.search(r'Sector 1 · (\d+)s', state['sector'])[1])
-    for before, after in zip(clocks(frozen), clocks(live)):
-        assert 0 <= before-after <= 1, (frozen, live)
-    expect(clock).not_to_have_text(live['clock'])
+    def seconds(state):
+        return int(re.search(r'Sector 1 · (\d+)s', state['sector'])[1])
+    assert 0 <= seconds(frozen)-seconds(live) <= 1, (frozen, live)
     expect(page.locator('#arena-sector')).not_to_have_text(live['sector'])
     page.keyboard.press('v')
     expect(camera).to_contain_text('LOCKED')
@@ -109,7 +105,7 @@ def check(page, url, prefix):
     expect(clock).not_to_have_text(clock.text_content())
     assert logbook(page) == saved
     assert not errors, errors
-    print('Island Hop pause/resume', frozen['clock'], live['clock'], frozen['sector'], live['sector'],
+    print('Island Hop pause/resume', frozen['sector'], live['sector'],
           'one logged battle, fresh Zero launch', flush=True)
 
 

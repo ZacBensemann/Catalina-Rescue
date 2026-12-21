@@ -104,16 +104,15 @@ def run(page, url, respawn, output):
         page.select_option('#'+name, value)
     expect(page.locator('#dispatch-ready')).to_contain_text('16/16')
     if respawn:
-        for mode,score,minutes in [('score','5','0'),('time','0','3'),('open','0','0'),('both','5','3')]:
-            page.select_option('#round-end',mode)
-            expect(page.locator('#ffa-limit')).to_have_value(score)
-            expect(page.locator('#team-minutes')).to_have_value(minutes)
-        page.select_option('#team-minutes','15')
+        page.select_option('#round-end','kills')
+        page.select_option('#ffa-limit','15')
+        page.select_option('#round-end','time')
+        page.select_option('#team-minutes','7')
     page.click('#btn-run')
     if respawn:
-        expect(page.locator('#arena-goal')).to_contain_text('5000')
         expect(page.locator('#arena-clock')).to_be_visible()
-        print('Combined FFA points and clock',page.locator('#arena-clock').text_content())
+        expect(page.locator('#arena-goal')).to_be_hidden()
+        print('Timed FFA',page.locator('#arena-clock').text_content())
     expect(page.locator('#btn-hud-cam')).to_be_visible()
     page.mouse.move(640, 360)
     renderer = page.evaluate('hitches.arm()')

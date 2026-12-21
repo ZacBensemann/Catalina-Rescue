@@ -12,7 +12,7 @@ parser.add_argument('--mobile-guest', action='store_true', help='Emulate a lands
 parser.add_argument('--teams', action='store_true')
 parser.add_argument('--bots', action='store_true')
 parser.add_argument('--soak', action='store_true', help='Run a three-minute, 16-aircraft team battle')
-parser.add_argument('--debrief', action='store_true', help='Play to one kill with 14 bots, then rematch')
+parser.add_argument('--debrief', action='store_true', help='Play to ten kills with 14 bots, then rematch')
 args = parser.parse_args()
 if args.soak and args.debrief:
     parser.error('Choose an unlimited soak or a scored debrief')
@@ -99,7 +99,7 @@ with sync_playwright() as driver:
             expect(guest.locator('#link-names')).not_to_contain_text('Gunship')
             print('Wingman preset synchronized and competitive default restored')
         if args.debrief:
-            host.select_option('#team-limit','1')
+            host.select_option('#team-limit','10')
         if args.bots:
             host.select_option('#bot-enemies',str(enemies))
             host.select_option('#enemy-skill','cadet')
@@ -134,7 +134,7 @@ with sync_playwright() as driver:
             expect(channel).not_to_be_checked()
             channel.check()
             guest.click('#voice-toggle')
-            expect(host.locator('#arena-results')).to_be_visible(timeout=90000)
+            expect(host.locator('#arena-results')).to_be_visible(timeout=240000)
             expect(guest.locator('#arena-results')).to_be_visible()
             for selector in ('#arena-winner','#arena-team-score'):
                 expect(guest.locator(selector)).to_have_text(host.locator(selector).text_content())
@@ -146,7 +146,7 @@ with sync_playwright() as driver:
             host.click('#arena-rematch')
             for page in (host, guest):
                 expect(page.locator('#arena-results')).to_be_hidden()
-                expect(page.locator('#arena-goal')).to_contain_text('First to 1')
+                expect(page.locator('#arena-goal')).to_contain_text('First to 10')
                 expect(page.locator('#arena-scores tbody tr')).to_have_count(count)
             guest.click('#voice-toggle')
             expect(channel).to_be_checked()

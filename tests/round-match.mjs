@@ -34,7 +34,7 @@ test('Timed matches require a supported numeric team duration',()=>{
   for(const minutes of [0,-1,2,1.5,16,'1',null,undefined])
     assert.equal(battle({minutes}).wing.state.clock,undefined);
   assert.equal(battle({teams:false}).host.state.clock,undefined);
-  for(const minutes of [1,3,5,10,15])
+  for(const minutes of [1,3,5,7,10,15])
     assert.deepEqual(battle({minutes}).wing.state.clock,{seconds:minutes*60,overtime:false});
 });
 
@@ -116,7 +116,7 @@ test('Free-for-all score, time and combined rounds declare a named pilot and ret
   }
 });
 
-test('Free-for-all overtime needs a unique score lead, even if deaths differ',()=>{
+test('Free-for-all overtime needs a unique kill lead, even if deaths differ',()=>{
   const {room,host,wing,score}=battle({teams:false,ffaLimits:true});
   room.arena.rows.get('host').deaths=1;
   tickArena(room,61000);
@@ -125,4 +125,35 @@ test('Free-for-all overtime needs a unique score lead, even if deaths differ',()
   score(62000);
   assert.equal(host.state.winnerId,'wing');
   assert.equal(host.state.winner,'ffa');
+});
+
+test('Kill targets ignore assists even when displayed points pass the goal',()=>{
+  for(const killLimit of [10,15,20,30]){
+    const {room,host}=battle({teams:false,ffaLimits:true,minutes:0,killLimit});
+    assert.equal(host.state.killLimit,killLimit);
+    Object.assign(room.arena.rows.get('host'),{kills:killLimit-1,assists:8});
+    tickArena(room,2000);
+    assert.equal(host.state.winner,undefined);
+    room.arena.rows.get('wing').kills=killLimit;
+    tickArena(room,2050);
+    assert.equal(host.state.winnerId,'wing');
+  }
+});
+
+test('Seven-minute team and solo rounds count only kills through overtime',()=>{
+  for(const teams of [false,true]){
+    const {room,host}=battle({teams,ffaLimits:!teams,minutes:7,killLimit:0});
+    assert.equal(host.state.clock.seconds,420);
+    room.arena.rows.get('host').assists=12;
+    tickArena(room,420999);
+    assert.equal(host.state.clock.seconds,1);
+    tickArena(room,421000);
+    assert.equal(host.state.clock.overtime,true);
+    assert.equal(host.state.winner,undefined);
+    room.arena.rows.get('wing').kills++;
+    if(teams)room.arena.teams.blue++;
+    tickArena(room,421050);
+    assert.equal(host.state.winner,teams?'blue':'ffa');
+    if(!teams)assert.equal(host.state.winnerId,'wing');
+  }
 });

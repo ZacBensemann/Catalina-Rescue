@@ -38,9 +38,9 @@ def local_relay(socket):
                     if args.final:
                         winner = 'blue' if pilot['team'] == 'red' else 'red'
                         enemy = next(row for row in state['rows'] if row['team'] == winner)
-                        enemy.update(kills=1)
+                        enemy.update(kills=10)
                         pilot.update(deaths=1, seconds=0, shotDown=False, bailed=False)
-                        state['teams'][winner] = 1
+                        state['teams'][winner] = 10
                         state['winner'] = winner
                 elif stage == 'draining':
                     pilot.update(leak=True, flood=64, hp=86)
@@ -69,7 +69,7 @@ with sync_playwright() as driver:
         page.click('[data-sortie=dogfight]')
         page.select_option('#fight-rules', 'teams' if args.final else 'arena')
         if args.final:
-            page.select_option('#team-limit', '1')
+            page.select_option('#team-limit', '10')
             page.select_option('#bot-allies', '0')
         page.select_option('#bot-enemies', '1')
         page.select_option('#enemy-skill', 'cadet')

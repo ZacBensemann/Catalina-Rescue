@@ -676,8 +676,8 @@ export class HudUI {
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams && !killLimit && !clock;
     for(const el of strip.querySelectorAll<HTMLElement>('[data-team],#team-divider'))el.hidden=!teams;
-    strip.setAttribute('aria-label',zone?'Team control time':teams?'Team kills':'Free-for-all score and time');
-    const reachedGoal = winner==='ffa' ? !!killLimit && ranks[0]?.points>=killLimit*1000 : (winner==='red' || winner==='blue') &&
+    strip.setAttribute('aria-label',zone?'Team control time':teams?'Team kills':'Free-for-all kills and time');
+    const reachedGoal = winner==='ffa' ? !!killLimit && ranks[0]?.kills>=killLimit : (winner==='red' || winner==='blue') &&
       (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
     const outcome = betaEnded ? 'Final standings' : clock?.overtime ? 'Overtime win' :
       clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
@@ -687,7 +687,7 @@ export class HudUI {
       (arena.local?'Solo vs bots · ':'')+(zone?.rotating?'Island Hop':zone?'Hold the Sky':teams?'Team deathmatch':'Free-for-all')+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
     goal.hidden = !killLimit && !zone;
-    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : teams ? 'First to '+killLimit : 'First to '+killLimit*1000+' pts';
+    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : teams ? 'First to '+killLimit : 'First to '+killLimit+(killLimit===1?' kill':' kills');
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
@@ -782,7 +782,7 @@ export class HudUI {
       if(a.zone) pill=(a.zone.rotating?'ISLAND HOP':'HOLD THE SKY')+'  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
       if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
-      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':a.teams?'MOST KILLS':'MOST POINTS')+' WINS';
+      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.waitingForRespawn)pill+='  /  CONTACT ON';
       if(a.local && !a.collision)pill='SOLO · '+pill;
       if(leaking && !a.collision)pill='HULL LEAK  /  '+pill;
@@ -868,7 +868,7 @@ export class HudUI {
         : threat ? rearGuide(threat)
         : snap.hullRatio<1 ? 'HULL '+Math.round(snap.hullRatio*100)+'%'
         : a.clock?.overtime ? (a.teams?'OVERTIME  /  NEXT KILL WINS':'OVERTIME  /  NEXT LEAD WINS')
-        : a.feed || 'LEADER  /  '+a.leader+' · '+(!a.teams && (a.killLimit || a.clock)?(a.ranks[0]?.points??0)+' PTS':a.best+' KILLS'));
+        : a.feed || 'LEADER  /  '+a.leader+' · '+a.best+(a.best===1?' KILL':' KILLS'));
       setReadout(guide,cue);
     }
     guide.classList.toggle('rear-threat',showingThreat);

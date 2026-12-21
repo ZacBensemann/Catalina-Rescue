@@ -161,6 +161,8 @@ def check(page):
 
     # A genuine bot exchange supplies the first kill. No injected scores,
     # forced positions or fixed winner. The human stays on the Red team.
+    # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
+    page.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     page.select_option('#team-limit', '1')
     page.select_option('#ally-skill', 'ace')
     launch(6)

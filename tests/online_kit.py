@@ -99,6 +99,8 @@ def check(browser):
     host.click('#link-back')
     host.click('[data-sortie=dogfight]')
     host.select_option('#fight-rules','teams')
+    # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
+    host.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     host.select_option('#team-limit','1')
     host.select_option('#bot-enemies','0')
     host.select_option('#bot-allies','0')
@@ -119,6 +121,8 @@ def check(browser):
     for page in [host,wing]:
         page.wait_for_function("""kitHistory.some(r=>!r.alive && r.nextModel==='corsair' &&
             r.nextWeapon==='autocannon' && r.model==='catalina' && r.weapon==='fifty_cal')""")
+    host.click('#kit-respawn')
+    for page in [host,wing]:
         page.wait_for_function("""kitHistory.some(r=>r.alive && r.posed && r.model==='corsair' &&
             r.weapon==='autocannon' && r.life!==kitHistory[0].life && r.deaths===1)""")
     assert host.evaluate('kitHistory[0].id') == wing.evaluate('kitHistory[0].id')

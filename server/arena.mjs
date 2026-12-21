@@ -111,10 +111,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const rotating=control && data.rotating===true;
       // Legacy free-for-all clients submitted hidden team form values.
       const limits=teams || data.ffaLimits===true;
-      const killLimit=limits && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      const minutes=limits && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
+      const killLimit=limits && !control && [1,3,5,10,15,20,30,50].includes(data.killLimit)?data.killLimit:0;
+      const minutes=limits && [1,3,5,7,10,15].includes(data.minutes)?data.minutes:0;
       openArena(room,client,{map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
-        manualRespawn:data.manualRespawn===true,
+        manualRespawn:data.manualRespawn===true,ffaLimits:data.ffaLimits===true,
         model:room.local===true?(isArenaModelId(data.model)?data.model:'catalina'):carrierStart?'corsair':'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
@@ -288,11 +288,10 @@ function finishTrial(a){
     a.winner=score.red===score.blue?'draw':score.red>score.blue?'red':'blue';
     return;
   }
-  // Use displayed points alone. Standings sort ties by deaths for display,
-  // but a tied score at the hard stop is still a draw.
+  // Only legacy trial rooms without FFA rules used assist points at cutoff.
   let best=-1,winner;
   for(const r of a.rows.values()){
-    const points=r.kills*1000+r.assists*250;
+    const points=a.settings.ffaLimits?r.kills:r.kills*1000+r.assists*250;
     if(points>best){
       best=points;
       winner=r;

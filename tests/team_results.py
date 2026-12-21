@@ -89,6 +89,8 @@ with sync_playwright() as p:
     host.click('#link-back')
     host.click('[data-sortie=dogfight]')
     host.select_option('#fight-rules', 'teams')
+    # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
+    host.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     host.select_option('#team-limit', '1')
     host.click('#btn-run')
 

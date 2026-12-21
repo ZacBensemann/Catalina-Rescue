@@ -40,22 +40,22 @@ with sync_playwright() as driver:
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
         host.select_option('#fight-rules', 'teams')
-        host.select_option('#team-limit', '0')
-        host.select_option('#team-minutes', '1')
+        host.select_option('#round-end', 'time')
+        host.select_option('#team-minutes', '5')
         host.select_option('#bot-enemies', '0')
         host.select_option('#bot-allies', '0')
         host.click('#btn-run')
         clocks = [page.locator('#arena-clock') for page in (host, guest)]
         for page, clock in zip((host, guest), clocks):
             expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
-            expect(clock).to_have_text(re.compile(r'^(01:00|00:[0-5]\d)$'))
+            expect(clock).to_have_text(re.compile(r'^(05:00|0[0-4]:[0-5]\d)$'))
             expect(clock).to_be_in_viewport(ratio=.99)
         first = [read_seconds(clock) for clock in clocks]
         host.wait_for_timeout(2500)
         second = [read_seconds(clock) for clock in clocks]
         for pair in (first, second):
             assert abs(pair[0] - pair[1]) <= 1, pair
-        assert all(0 < end < start <= 60 for start, end in zip(first, second)), (first, second)
+        assert all(0 < end < start <= 300 for start, end in zip(first, second)), (first, second)
         guest.screenshot(path=str(screenshots / 'timed-battle-mobile.jpg'))
         print('Team clocks synchronized', first, second, flush=True)
         if args.overtime:
@@ -68,7 +68,7 @@ with sync_playwright() as driver:
               requestAnimationFrame(frame)
             }''')
             for clock in clocks:
-                expect(clock).to_have_text('OVERTIME', timeout=75000)
+                expect(clock).to_have_text('OVERTIME', timeout=315000)
                 expect(clock).to_be_in_viewport(ratio=.99)
             expect(guest.locator('#run-guide')).to_contain_text('NEXT KILL WINS')
             guest.screenshot(path=str(screenshots / 'timed-overtime-mobile.jpg'))

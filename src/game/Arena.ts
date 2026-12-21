@@ -409,11 +409,14 @@ export class Arena {
     // The referee chooses the target and confirms changes through snapshots.
     if(this.squadron)this.send('arenaOrder',{order});
   }
-  private rankCache?:{roster:ReturnType<Arena['makeRank']>[],sorted:ReturnType<Arena['makeRank']>[]};
+  private rankCache?:{byKills:boolean,roster:ReturnType<Arena['makeRank']>[],sorted:ReturnType<Arena['makeRank']>[]};
   private standings(){
     // Network poses change at 20 Hz. Scores, seats and callsigns change much less often.
     const rows=this.state.rows,cache=this.rankCache,playerId=this.playerId;
-    if(cache && rows.length===cache.roster.length){
+    // Limited free-for-all is decided by kills. Assists remain in the points
+    // column but cannot displace a pilot with more kills.
+    const byKills=!this.state.teams && !!(this.state.killLimit || this.state.clock);
+    if(cache && cache.byKills===byKills && rows.length===cache.roster.length){
       let i=0;
       for(;i<rows.length;i++){
         const row=rows[i],old=cache.roster[i];
@@ -424,8 +427,8 @@ export class Arena {
       if(i===rows.length)return cache.sorted;
     }
     const roster=rows.map(row=>this.makeRank(row));
-    const sorted=roster.slice().sort((a,b)=>b.points-a.points || a.deaths-b.deaths || a.slot-b.slot);
-    this.rankCache={roster,sorted};
+    const sorted=roster.slice().sort((a,b)=>(byKills?b.kills-a.kills:b.points-a.points) || a.deaths-b.deaths || a.slot-b.slot);
+    this.rankCache={byKills,roster,sorted};
     return sorted;
   }
   get hud(){

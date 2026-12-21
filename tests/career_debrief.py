@@ -51,6 +51,8 @@ def check(page):
     page.reload()
     check_log(page, 29, 1)
     page.tap('[data-sortie=dogfight]')
+    # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
+    page.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     for name, value in [('fight-rules','teams'), ('team-limit','1'), ('bot-enemies','3'),
                         ('bot-allies','2'), ('enemy-skill','ace'), ('ally-skill','ace')]:
         page.select_option('#'+name, value)

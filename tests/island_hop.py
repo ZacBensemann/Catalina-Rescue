@@ -77,7 +77,7 @@ def battle(browser, rotating):
         host.select_option('#pacific-map', 'coral')
         host.select_option('#bot-enemies', '0')
         host.select_option('#bot-allies', '3')
-        host.select_option('#team-minutes', '0')
+        host.select_option('#round-end', 'kills')
         host.select_option('#team-limit', 'rotating')
         orders = host.locator('.dispatch-copy p')
         expect(orders).to_contain_text(re.compile(r'Island Hop.*30 seconds.*60 seconds total'))

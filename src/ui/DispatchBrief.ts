@@ -30,9 +30,9 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
   } else {
     orders.push(offline ? 'Every bot is an opponent. Score as many kills as you can.'
       : 'Every other pilot is a target. Join as Wingman.');
-    if(Number(limit)>0)orders.push('First to '+limit+',000 points wins. Each kill earns 1,000.');
-    if(minutes!=='0' && limit!=='control' && limit!=='rotating'){
-      orders.push('At '+minutes+(minutes==='1'?' minute':' minutes')+', highest score wins. Tied? Next lead wins overtime.');
+    if(Number(limit)>0)orders.push('First to '+limit+' kills wins.');
+    else if(minutes!=='0' && limit==='0'){
+      orders.push('At '+minutes+(minutes==='1'?' minute':' minutes')+', most kills wins. Tied? Next lead wins overtime.');
     }
     if(beta)orders.push('The beta clock ends play even in a tie.');
   }

@@ -170,6 +170,8 @@ with sync_playwright() as driver:
     expect(page.locator('#link-room-code')).to_be_visible()
     page.tap('#link-back')
     page.tap('[data-sortie=dogfight]')
+    # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
+    page.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     for selector, value in {**fields, '#team-limit': '1'}.items():
         reachable(page, selector).select_option(value)
     reachable(page, '#btn-run').tap()

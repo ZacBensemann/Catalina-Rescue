@@ -76,7 +76,8 @@ with sync_playwright() as driver:
         host.click('#link-back')
         host.click('[data-sortie=dogfight]')
         host.select_option('#fight-rules', 'teams')
-        host.select_option('#team-limit', '0')
+        host.select_option('#round-end', 'kills')
+        host.select_option('#team-limit', '10')
         host.click('#btn-run')
         for page, team in ((host, 'red'), (enemy, 'blue'), (ally, 'red')):
             expect(page.locator('#arena-scores tr[aria-current=true]')).to_have_attribute('data-team', team)

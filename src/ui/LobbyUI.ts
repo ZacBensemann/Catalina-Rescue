@@ -178,13 +178,15 @@ export class LobbyUI {
     if(mode==='dogfight'){
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
-      if(teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
-      else if(teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
-      else if(teams)parts.push('Team Deathmatch',label('team-limit'));
+      const timed=arena && select('round-end').value==='time';
+      if(!timed && teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
+      else if(!timed && teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
+      else if(teams)parts.push('Team Deathmatch');
       else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
       if(arena){
-        if(!teams)parts.push(label('ffa-limit'));
-        const timing=arenaTimePlan(arena,select('team-minutes').value,beta);
+        const goal=teams?'team-limit':'ffa-limit';
+        if(!timed && Number(select(goal).value))parts.push(label(goal));
+        const timing=arenaTimePlan(arena,timed?select('team-minutes').value:'0',beta);
         if(timing)parts.push(timing);
       }
       if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
@@ -412,30 +414,25 @@ export class LobbyUI {
             </label>
             <label class="battle-rule" hidden>Round ends by
               <select id="round-end">
-                <option value="open">No limit</option>
-                <option value="score">Score</option>
+                <option value="kills">Kills</option>
                 <option value="time">Time</option>
-                <option value="both">Score or time</option>
               </select>
             </label>
-            <label class="battle-rule" hidden>Score target
+            <label class="battle-rule" hidden>Kill target
               <select id="ffa-limit">
-                <option value="0">No score limit</option>
-                ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">${limit},000 points</option>`).join('')}
+                ${[10,15,20,30].map(limit=>`<option value="${limit}">First to ${limit} kills</option>`).join('')}
               </select>
             </label>
             <label class="battle-rule" hidden>Team victory
               <select id="team-limit">
-                <option value="0">Unlimited</option>
+                ${[10,15,20,30].map(limit=>`<option value="${limit}">First to ${limit} kills</option>`).join('')}
                 <option value="control">Hold the Sky</option>
                 <option value="rotating">Island Hop</option>
-                ${[1,3,5,10,20,30,50].map(limit=>`<option value="${limit}">First to ${limit} ${limit===1?'kill':'kills'}</option>`).join('')}
               </select>
             </label>
             <label class="battle-rule" hidden>Time limit
               <select id="team-minutes">
-                <option value="0">Unlimited</option>
-                ${[1,3,5,10,15].map(minutes=>`<option value="${minutes}">${minutes} ${minutes===1?'minute':'minutes'}</option>`).join('')}
+                ${[5,7,10,15].map(minutes=>`<option value="${minutes}">${minutes} minutes</option>`).join('')}
               </select>
             </label>
             <label hidden>Midair collisions
@@ -861,23 +858,24 @@ export class LobbyUI {
     };
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
-    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,target().value,teamMinutes.value,
+    const goal=()=>roundEnd.value==='time'?'0':target().value;
+    const minutes=()=>roundEnd.value==='time'?teamMinutes.value:'0';
+    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
     const showFightBrief=()=>{
-      const timed=teamMinutes.value!=='0';
-      const scoring=target().value!=='0';
-      const objective=['rotating','control'].includes(target().value);
+      const timed=roundEnd.value==='time';
+      const objective=['rotating','control'].includes(goal());
       roundEnd.parentElement!.hidden=!isArena() || objective;
-      roundEnd.value=scoring?(timed?'both':'score'):(timed?'time':'open');
+      teamLimit.parentElement!.hidden=rules.value!=='teams' || timed;
+      ffaLimit.parentElement!.hidden=rules.value!=='arena' || timed;
+      teamMinutes.parentElement!.hidden=!isArena() || !timed;
       fightOptions.toggleAttribute('data-solo-bots',soloBots());
       if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
     };
     const applyRules=()=>{
+      if(rules.value==='arena')teamLimit.value=ffaLimit.value;
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
-      teamLimit.parentElement!.hidden=!teams;
-      ffaLimit.parentElement!.hidden=rules.value!=='arena';
-      teamMinutes.parentElement!.hidden=!isArena();
       collisions.parentElement!.hidden=!isArena();
       fighters.disabled=isArena();
       fighters.parentElement!.hidden=isArena();
@@ -895,15 +893,13 @@ export class LobbyUI {
       showFightBrief();
     };
     rules.onchange=applyRules;
-    // The preset suggests defaults. Editing individual values always updates
-    // that selector, so the brief and the battle payload use the same fields.
-    roundEnd.onchange=()=>{
-      const choice=roundEnd.value, goal=target();
-      goal.value=choice==='score' || choice==='both' ? (goal.value==='0'?'5':goal.value) : '0';
-      teamMinutes.value=choice==='time' || choice==='both' ? (teamMinutes.value==='0'?'3':teamMinutes.value) : '0';
+    // Share the last kill target between battle types, never the objective.
+    teamLimit.onchange=()=>{
+      if(Number(teamLimit.value))ffaLimit.value=teamLimit.value;
       showFightBrief();
     };
-    collisions.onchange=teamMinutes.onchange=teamLimit.onchange=ffaLimit.onchange=showFightBrief;
+    ffaLimit.onchange=()=>{teamLimit.value=ffaLimit.value;showFightBrief();};
+    collisions.onchange=teamMinutes.onchange=roundEnd.onchange=showFightBrief;
     // Offline, the pilot takes one aircraft and at least one opponent must fly.
     // In a room human pilots can fill both sides, and the relay assigns bot slots.
     const syncRoster=()=>{
@@ -1011,11 +1007,11 @@ export class LobbyUI {
         if(sortie==='dogfight' && isArena()){
           const teams=rules.value==='teams';
           const {enemies,allies,models}=syncRoster();
-          const rotating=teams && teamLimit.value==='rotating';
-          const control=rotating || (teams && teamLimit.value==='control');
+          const rotating=teams && goal()==='rotating';
+          const control=rotating || (teams && goal()==='control');
           const battle={map:this.map,teams,control,rotating,manualRespawn:true,ffaLimits:!teams,
-            carrierStart:teams && launch.value==='carrier',killLimit:control?0:Number(target().value),
-            minutes:Number(teamMinutes.value),collisions:collisions.value==='on',enemies,allies,...models,
+            carrierStart:teams && launch.value==='carrier',killLimit:control?0:Number(goal()),
+            minutes:Number(minutes()),collisions:collisions.value==='on',enemies,allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
           if(!net.inRoom){
             const model=isFighter(plane.value) && plane.value!=='mitchell'?plane.value:'catalina';
