@@ -267,3 +267,17 @@
     #btn-run { padding:8px }
   }
 }
+
+.dispatch nav.sorties{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dispatch .sorties>span{
+  grid-column:span 3;text-align:center;padding:4px 0;color:#c3d9df;
+  font:700 9px/1.1 'Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase;background:#28455399
+}
+.dispatch .sorties>span+span{grid-column:span 2;background:#25605e99}
+.dispatch nav.sorties button{padding-inline:1px;letter-spacing:0}
+.dispatch #browse-modes{grid-column:6;grid-row:1/3;background:#f8ba61;color:#102630}
+.dispatch #browse-modes:hover{background:#ffd69a}
+@media(max-width:500px),(max-height:500px){
+  .dispatch nav.sorties button{font-size:clamp(8px,2.2vw,9px)}
+  .dispatch .sorties>span{font-size:8px}
+}

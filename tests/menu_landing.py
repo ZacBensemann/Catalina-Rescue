@@ -163,7 +163,7 @@ def check(browser, name, width, height, mobile):
             page.mouse.click(box['x'] + box['width']/2, box['y'] + box['height']/2)
             expect(dogfight).to_have_attribute('aria-pressed', 'true')
             expect(dogfight).to_be_focused()
-            for key, mode in (('ArrowRight', 'free'), ('End', 'tasman'),
+            for key, mode in (('ArrowRight', 'circuit'), ('ArrowRight', 'free'), ('End', 'tasman'),
                               ('ArrowRight', 'run'), ('ArrowLeft', 'tasman'), ('Home', 'run')):
                 page.keyboard.press(key)
                 active = page.locator(f'[data-sortie="{mode}"]')

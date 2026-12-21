@@ -59,6 +59,8 @@ with sync_playwright() as driver:
         expect(run).to_be_focused()
         tap(page, x=1)
         expect(page.locator('[data-sortie=dogfight]')).to_be_focused()
+        tap(page, x=1)
+        expect(page.locator('[data-sortie=circuit]')).to_be_focused()
         tap(page, hat=-.43)
         expect(free).to_be_focused()
         tap(page, button=0)

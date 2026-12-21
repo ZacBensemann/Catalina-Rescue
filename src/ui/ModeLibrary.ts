@@ -1,0 +1,75 @@
+import './mode-library.css';
+
+type Category={
+  id:string;
+  title:string;
+  symbol:string;
+  modes:[id:string,title:string,description:string,symbol:string][];
+};
+
+const groups:Category[]=[
+  {id:'solo',title:'Solo challenges',symbol:'M8 3h8v7a4 4 0 0 1-8 0ZM8 5H3q0 6 5 6m8-6h5q0 6-5 6m-4 3v6m-5 1h10',modes:[
+    ['run','Rescue','Lift survivors from the sea','M2 19q3-3 5 0t5 0t5 0t5 0M12 2v13m-6-5 6 5 6-5M5 4h14'],
+    ['circuit','Circuit','Race the clock through gates','M12 5a8 8 0 1 0 .1 0M9 2h6m-3 0v3m0 8 4-4'],
+    ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
+    ['breakwater','Operation Breakwater','Destroy radar and patrol boats','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
+    ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
+  ]},
+  {id:'free',title:'Free flight',symbol:'M12 2a10 10 0 1 0 .1 0M16 8l-3 5-5 3 3-5Z',modes:[
+    ['free','Pacific islands','Explore at your own pace','M2 17h20M3 13h3a6 6 0 0 1 12 0h3M12 2v2M4 5l2 2m14-2-2 2M6 21h12'],
+    ['tasman','Tasman','Fly from Motueka, New Zealand','M2 19 11 4l5 9 2-4 4 10ZM7 11l3 1 2-2 3 2'],
+    ['deck','Carrier takeoff','Launch from the flight deck','M3 20 7 8h10l4 12ZM12 15V2m-4 4 4-4 4 4'],
+    ['naval','Naval patrol','Hunt three gunboats','M2 12h20l-4 5H6ZM7 12V8h9v4m-5-4V3h5v2h-5M3 21q2-2 5 0t5 0t5 0'],
+  ]},
+  {id:'multi',title:'Multiplayer',symbol:'M8 4a4 4 0 1 0 .1 0M2 20v-2q0-4 6-4t6 4v2m1-16a4 4 0 0 1 0 8m2 2q5 0 5 5',modes:[
+    ['room','Multiplayer room','Host or join with a room code','M3 4h13v16H3ZM9 12h13m-4-4 4 4-4 4'],
+    ['quick','Quick Play','Five minutes, then vote','M14 2 4 14h7l-1 8 10-13h-7Z'],
+    ['arena','Free-for-all','Every pilot for themselves','M12 2v5m0 10v5M2 12h5m10 0h5M7 7l10 10m0-10L7 17'],
+    ['teams','Team battle','Fight for your squadron','M2 6l6-3 4 2 4-2 6 3v6l-6 7-4-3-4 3-6-7ZM12 5v11'],
+    ['control','Hold the Sky','Hold one zone for 60 seconds','M6 22V3l12 3-12 6m-3 8h10'],
+    ['hop','Island Hop','Follow the moving capture zone','M4 16a2 2 0 1 0 .1 0M6 18h11a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h12m-3-3 3 3-3 3'],
+    ['duel','Duel','One pilot against one rival','M3 3l6 2 11 13-2 2L5 9ZM21 3l-6 2-2 3m3 3 3-2ZM9 14l-5 5m-1-5 6 6m6 0 6-6'],
+    ['series','First to 3','Win three duels to take the series','M5 5v14m7-14v14m7-14v14'],
+    ['coop','Co-op','Fly together against AI fighters','M2 14l5-7 5 7 5-7 5 7M3 19l4-5 4 5m2 0 4-5 4 5'],
+  ]},
+];
+
+function icon(path:string){
+  return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
+export function installModeLibrary(root:HTMLElement,open:HTMLButtonElement,select:(id:string)=>void){
+  const dialog=document.createElement('dialog');
+  dialog.id='mode-library';
+  dialog.setAttribute('aria-labelledby','mode-library-title');
+  dialog.setAttribute('aria-describedby','mode-library-intro');
+  dialog.innerHTML=`<header><div><small class="mode-kicker">Pacific Rescue Squadron</small>
+    <h2 id="mode-library-title">Choose a flight</h2></div>
+    <button type="button" id="mode-close" aria-label="Close flight selection">×</button></header>
+    <p class="mode-intro" id="mode-library-intro">Host or join a room to fly with friends. Quick Play, Free-for-all, Team battle, Hold the Sky and Island Hop also work solo with bots.</p>
+    <div class="mode-columns">${groups.map(group=>`<section class="mode-group" data-category="${group.id}" aria-labelledby="mode-${group.id}">
+      <h3 id="mode-${group.id}">${icon(group.symbol)}${group.title}</h3>
+      ${group.modes.map(([id,title,detail,symbol])=>`<button class="mode-choice" type="button" data-mode-choice="${id}">
+        ${icon(symbol)}<span><strong>${title}</strong><small>${detail}</small></span><span aria-hidden="true" class="mode-arrow">›</span>
+      </button>`).join('')}
+    </section>`).join('')}</div>`;
+  root.append(dialog);
+  open.setAttribute('aria-haspopup','dialog');
+  open.setAttribute('aria-controls',dialog.id);
+  open.onclick=()=>{
+    if(dialog.open)return;
+    dialog.showModal();
+    dialog.scrollTop=0;
+    dialog.querySelector<HTMLButtonElement>('[data-mode-choice]')!.focus({preventScroll:true});
+  };
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  dialog.addEventListener('click',event=>{
+    event.stopPropagation();
+    const button=event.target instanceof Element && event.target.closest('button');
+    if(!button)return;
+    const id=button.dataset.modeChoice;
+    dialog.close();
+    if(id)select(id);
+    else open.focus({preventScroll:true});
+  });
+}

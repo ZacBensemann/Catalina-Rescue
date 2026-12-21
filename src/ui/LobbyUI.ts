@@ -10,6 +10,7 @@ import {bindSortieKeys} from './SortieKeys';
 import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
+import { installModeLibrary } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
@@ -128,6 +129,7 @@ export class LobbyUI {
   }
 
   public hide(): void {
+    this.container.querySelector<HTMLDialogElement>('#mode-library[open]')?.close();
     document.querySelector<HTMLDialogElement>('#photo-mode[open]')?.close();
     document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
     document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
@@ -410,8 +412,10 @@ export class LobbyUI {
           <div class="squadron">${squadronMark}<span>Pacific Rescue Squadron</span></div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
           <nav class="sorties" aria-label="Flight mode">
-            ${[['run','Rescue'],['dogfight','Dogfight'],['free','Free flight'],['circuit','Circuit'],['tasman','Tasman']].map(([id,label])=>
+            <span>Solo &amp; challenges</span><span>Free flight</span>
+            ${[['run','Rescue'],['dogfight','Dogfight'],['circuit','Circuit'],['free','Pacific'],['tasman','Tasman']].map(([id,label])=>
               `<button data-sortie="${id}" aria-pressed="${id==='run'}">${sortieIcon(id)}${label}</button>`).join('')}
+            <button id="browse-modes" type="button"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>All modes</button>
           </nav>
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
@@ -1013,6 +1017,32 @@ export class LobbyUI {
         : restore?.dataset.sortie ? selected : null;
       target?.focus({preventScroll:true});
     }
+    installModeLibrary(this.container,this.container.querySelector<HTMLButtonElement>('#browse-modes')!,id=>{
+      const room=()=>document.getElementById('crew-link-open')?.click();
+      if(id==='room')return room();
+      if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
+      const pick=(mode:string)=>this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!.click();
+      if(['run','circuit','tasman'].includes(id))pick(id);
+      else if(['free','deck','naval','breakwater'].includes(id)){
+        naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
+        if(id==='deck')starts.add(this.map);
+        else starts.delete(this.map);
+        if(naval.value!=='0')plane.value='mitchell';
+        pick('free');
+      }else{
+        pick('dogfight');
+        const objective=id==='control'||id==='hop';
+        rules.value=id==='bots'?'coop':objective?'teams':id;
+        roundEnd.value='kills';
+        teamLimit.value=id==='control'?'control':id==='hop'?'rotating':'10';
+        ffaLimit.value='10';
+        rules.dispatchEvent(new Event('change',{bubbles:true}));
+        if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
+      }
+      title.tabIndex=-1;
+      title.focus({preventScroll:true});
+      title.scrollIntoView({block:'nearest'});
+    });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);
       cfg.pacificMap=maps.hidden ? undefined : this.map;

@@ -16,7 +16,7 @@ with sync_playwright() as driver:
     page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
     scene=page.locator('#dispatch-scene')
     def shot(name,sortie,**attrs):
-        for k,v in dict(sortie=sortie,**attrs).items():
+        for k,v in {'preview-sortie':sortie,**attrs}.items():
             expect(scene).to_have_attribute('data-'+k,v,timeout=18000)
         expect(page.locator('#lobby-root.scene-ready')).to_be_visible()
         page.wait_for_timeout(380)
