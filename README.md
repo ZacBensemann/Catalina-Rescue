@@ -8,9 +8,11 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ## Play online
 
+**v59** · `1f2d512` · [Carrier takeoffs](#carrier-takeoffs) · [Squadron orders](#squadron-orders) · [Audio controls](#audio-controls)
+
 ### Your first flight
 
-[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres. For a marked route, try **Circuit**. The gold line on the chart traces the course.
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Circuit**. The gold line on the chart traces the course.
 
 On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
 
@@ -24,7 +26,15 @@ Open **Hangar** to inspect the selected aircraft. Switch between **Exterior** an
 
 Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or click the arrows to browse every paint scheme, including locked ones. Your saved paint stays marked **Selected** until you choose an unlocked swatch for your next solo flight.
 
-Open **Controls & Keybinds** to remap inputs. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
+Open **Settings → Pilot → Controls & key bindings** in the lobby or during flight. In flight, press **O** or tap the settings cog. Bindings save immediately. Choose **Done** to return to your pending flight settings, then **Apply settings** to save those changes. You can also open **Controls & Keybinds** directly from the lobby. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
+
+### Carrier takeoffs
+
+1. Choose **Free flight**, pick a Pacific map and set **Start → Carrier · CV-47**. Use a Corsair, Mustang, Spitfire or Zero. Choosing a carrier with an incompatible aircraft selects the Corsair. The chart shows the carrier position. Breakwater uses an airborne start.
+2. Advance the throttle to **90%** with **Shift**, your throttle lever or the touch power control. The catapult releases automatically. Hold power through the launch, climb clear of the bow and press **G** or tap the gear control to retract the wheels.
+3. To start in the air again, select **Start → Airborne**. Each map remembers its own choice while the lobby stays loaded. In co-op the lead launches from the deck and wingmen join airborne.
+
+In **Dogfight → Team battle**, choose **Start → Team carriers** for a carrier on each side. The host sets this for the room. Hosted pilots start with Corsairs. Each side has one launch lane. An eligible fighter can take the deck at spawn or respawn if the lane is free. Other pilots, Catalina crews and bots start airborne. Deck protection keeps your guns safe for up to ten seconds and ends sooner when you clear the launch area.
 
 ### Navigate menus with a controller
 
@@ -59,7 +69,7 @@ Load the game and open **Dogfight** before disconnecting. Keep that tab open. Ba
 2. For teams, set **Team victory** to a kill target, **Unlimited**, **Hold the Sky** or **Island Hop**. The last two require 60 seconds of uncontested control in total. Island Hop moves the zone every 30 seconds. **Time limit** adds a separate team clock. A tied round continues until one side takes the lead.
 3. Pick **Aircraft** and **Weapon**, check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
 
-Offline free-for-all and team battles scored by kills start and respawn you at **800 m**, including **Unlimited**. Hold the Sky, Island Hop and all hosted arenas keep their **550 m** starts.
+For **Airborne** starts and respawns, offline free-for-all and team battles scored by kills use **800 m**, including **Unlimited**. Hold the Sky, Island Hop and hosted arenas use **550 m**.
 
 Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight** to continue or **End battle & log** to save the unfinished match as **Departed**. A completed battle records one result across all lives. **Rematch** starts a fresh score and log entry.
 
@@ -67,7 +77,7 @@ On screens up to 768 pixels tall, offline battles with seven or more aircraft st
 
 ### Battle aircraft and weapons
 
-Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots in a Catalina with **Twin .50** guns. In both, the **Next loadout** panel opens during the five-second respawn countdown. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
+Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots with **Twin .50** guns in a Catalina, or in a Corsair when **Team carriers** is enabled. In both, the **Next loadout** panel opens during the five-second respawn countdown. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
 
 | Weapon | Base damage per hit | Rounds per minute | Best use |
 | --- | ---: | ---: | --- |
@@ -195,13 +205,13 @@ Choose the Corsair in Pacific Free Flight or Co-op Dogfight. Joining wingmen fly
 
 ### Tight turns and stall recovery
 
-**Manual control is the default.** Pulling too hard in a turn can stall the wings even at cruise speed. On a keyboard, try short taps to tighten the turn gradually.
+**Fighter pitch assist is on by default.** If you previously saved a manual setting, the game keeps it. Pulling too hard in a turn can stall the wings even at cruise speed. On a keyboard, try short taps to tighten the turn gradually.
 
-For help, open **Settings → Pilot → Fighter pull limiter**, tick the box and choose **Apply settings**. The limiter works on the Mustang, Spitfire, Corsair, Zero and B-25 Mitchell. It leaves the Cessna and Catalina unchanged. When you fly by hand, it softens nose-up input near a stall while leaving roll and nose-down control fully available. Approach assist uses its own controls. You can still stall, especially at low speed.
+Open **Settings → Pilot → Fighter pitch assist** and choose **Apply settings**. The assist eases hard pulls and pushes near a stall on the Mustang, Spitfire, Corsair, Zero and B-25 Mitchell. Roll remains manual. The Cessna and Catalina are unchanged. Approach assist uses its own controls. You can still stall at low speed. Clear the checkbox to fly with manual pitch control. **Reset** restores pitch assist.
 
 Watch for these cues in any camera view.
 
-- **PITCH LIMIT** means the limiter is reducing your pull.
+- **PITCH LIMIT** means the assist is reducing your pitch input.
 - **EASE STICK** and a growing rumble warn that the wings are close to stalling. Ease off until the warning clears.
 - **STALL · EASE STICK** and the warning horn mean the wings have stalled. Release the pull, let the nose drop and rebuild speed before pulling up gently.
 
@@ -222,7 +232,28 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 - **Fjord Run** follows a north–south channel into narrow coves below peaks up to 1,550 m. **Rift Valley** runs east–west between ridges and branching gullies up to 1,580 m. Both have a 14-gate circuit. Use the 8 km chart to plan a crossing.
 - In Dogfight, choose a free-for-all or team battle and add bots. Expand **Bot aircraft** to set each slot or choose **Mix**. Team hosts pick each side separately. Try two Zeros for tight turns with a Mustang for high-speed pursuit. Catalina, Spitfire and Corsair are also available. Bot weapons remain Twin .50.
 - When shot down, the last part of the respawn countdown follows the surviving attacker live. The camera stays with you when you score a kill. If the attacker cannot be tracked, the normal spectator view remains.
-- **Flight settings → Sound → Dogfight music** controls *Soundings*, an original 32-bar score. The music softens during stall warnings. This switch leaves radio and aircraft audio alone.
+
+### Audio controls
+
+Open **Settings → Audio**. Preview **Master volume** from 0 to 100% or switch **Game audio** off. Choose **Apply settings** to remember your preferences. **M** and the in-flight audio button share the same mute switch. Crew voice chat has separate controls.
+
+- **Lobby music** plays the orchestral theme *First Light* after your first interaction. Listen for the engines as you launch.
+- **Dogfight music** plays *Soundings*, a related orchestral score for combat.
+- **Pilot radio chatter** enables generated pilot voices for contact reports, hits, kills and squadron replies. The pilots give way to live crew voice chat.
+
+### Squadron orders
+
+Choose **Dogfight → Team battle** and add at least one allied bot. In flight, tap **Orders** or press the backtick key to open the menu. Tap a command or use its number while the menu is open. A custom flight binding takes priority over that shortcut.
+
+| Key | Order | What your AI wingmen do |
+|---|---|---|
+| 1 | Cover me | Intercept threats near the pilot giving the order. |
+| 2 | Attack | Engage an enemy ahead or the nearest enemy if the nose is clear. |
+| 3 | Regroup | Form up on the pilot giving the order. |
+| 4 | Defend | Guard the control zone or team spawn. |
+| 5 | Free hunt | Return to independent target selection. |
+
+The active order and countdown appear on the HUD. Orders last up to 30 seconds. A teammate can replace an order, and losing the issuing pilot or the assigned attack target ends it early. Human teammates keep flying their own aircraft.
 
 ### Team Deathmatch, free-for-all and voice
 
@@ -230,7 +261,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 **Breaking a pursuit** works best within 320 m. Bank hard across an attacker’s line, then reverse as they pass. A Cadet takes longer to recover than an Ace. Bot pilots prefer another open target when two are already attacking one aircraft. Dogfight flight limits are 20,000 m for players and 5,000 m for AI pursuit in open combat. Aircraft performance still limits sustained climbs. Control points still require flight below 1,500 m.
 
-**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. The separate **Fly beta countdown** still ends play at zero, even during overtime.
+**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. Hosted rounds have no separate server countdown, including during overtime.
 
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Hard impacts destroy both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
 
@@ -240,7 +271,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 **Hold the Sky** is a team objective battle. Host a multiplayer Dogfight, select **Team battle** and set **Team victory** to **Hold the Sky**. Invite a wingman or add an enemy bot.
 
-Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second spawn shield you cannot score or fire.
+Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second airborne spawn shield you cannot score or fire. [Deck launches](#carrier-takeoffs) have a separate launch shield.
 
 **Island Hop** uses the same scoring rules. Choose **Dogfight → Team battle → Team victory → Island Hop**. The active zone cycles through three sectors every 30 seconds. Your team keeps its banked time across moves. Watch the **Sector** countdown. In the last eight seconds, **NEXT** gives the bearing to the upcoming sector. Send a wingman ahead while you hold the current zone until the switch.
 
@@ -286,9 +317,7 @@ If connected but silent, both pilots should open Voice and turn off **Team trans
 
 [Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
-**Fly beta countdown** · Check **Beta server · arena matches end in** in the room. Hosts also see **Beta** beside the launch status, and pilots see it during battle. Everyone shares 4 minutes 30 seconds from server startup. Opening a room, joining late or starting a rematch uses the time left.
-
-At zero, hosted arena matches end and the host can no longer launch another arena. Teams compare kills or banked control time, and free-for-all compares points. A tie is a draw, even during overtime. Co-op flights can continue past zero but may disconnect when the server shuts down. To keep flying on your device, leave the room or choose **Main menu** after the battle and start an [offline battle](#offline-battles-with-respawns).
+**Room duration.** The public server has no fixed beta cutoff. Choose a match time limit or **Unlimited**. Tied timed matches continue into overtime. For play without a server connection, use an [offline battle](#offline-battles-with-respawns).
 
 Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins, choose an aircraft first and then tap the role to transfer. **Crew & seats** brings back the roster from the expanded view. Press **F** for fullscreen and **G** or **O** for an open Gunner or Operations seat on your current aircraft.
 
@@ -402,7 +431,7 @@ Then open `http://localhost:5173` in Chrome or Edge.
 
 ## Flight modes
 
-Choose **Rescue**, **Dogfight** or **Free flight** at dispatch. Dogfight starts over the lagoon against three AI aircraft. Free flight starts at 320 m with no objectives. Both start with manual control. In manual flight, hold A or D to roll, S to pull up, W to push over. Full rudder with Q or E coordinates a banked turn when the wings are clean. Release back pressure if stalled, regain airspeed and ease back to level flight.
+Choose **Rescue**, **Dogfight** or **Free flight** at dispatch. Dogfight starts over the lagoon against three AI aircraft. Free flight defaults to an airborne start at 320 m with no objectives. You can also choose a carrier takeoff. Both modes start with you flying the aircraft. In manual flight, hold A or D to roll, S to pull up, W to push over. Full rudder with Q or E coordinates a banked turn when the wings are clean. Release back pressure if stalled, regain airspeed and ease back to level flight.
 
 V cycles chase, cockpit, waist and winch cameras. Each new flight starts in chase. Terrain contact, striking the tender, a submerged wing, midair contact and severe water impacts can end the sortie.
 

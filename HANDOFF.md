@@ -6,14 +6,15 @@
 
 ## Resume prompt for a new chat
 
-**Local audio build** · `2c6d08b` at http://127.0.0.1:8099/ during testing. Fly remains v58. Use Settings → Audio to preview master volume and mute. Click a lobby control to unlock audio, then start a solo dogfight. Test pilot radio with installed English voices and real crew chat.
+**Current build** · [Fly v59](https://mayday-pacific.fly.dev/) at `1f2d512` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
-**Current build** · [Fly v58](https://mayday-pacific.fly.dev/) at `b03f220`. Account testing stays local on port 8098. Hosted beta retains its 270-second limit.
-
-- Choose Dogfight → Bot aircraft → Mix or set individual slots. Flight settings → Sound controls the score.
-- Next, test mixed squadrons on physical phones across separate networks.
+- Choose Dogfight → Team battle → Team carriers with allied bots. Advance to 90% power. Use Orders for Cover, Attack, Regroup, Defend or Free hunt. Free flight also has optional CV-47 starts.
+- Use Settings → Audio for the orchestral score and generated radio clips. See tools/audio/README.md for offline rendering. Use Settings → Pilot for pitch assist. Existing manual settings remain manual.
+- Verified 912 tests and build, two local carrier launches and orders, simulated touch, live Breakwater gunboat and radar strike, public carrier flight, audio assets and key bindings. Next test sustained 16-pilot rounds across physical devices and different networks.
 
 ## Earlier handoffs
+
+> [Fly v58](https://mayday-pacific.fly.dev/) at `b03f220` was followed by local sound work in `da3f176` and `2c6d08b`. Both are included in v59.
 
 > [Fly v57](https://mayday-pacific.fly.dev/) at `86b9676`. Offline 15-bot Corsair and gunner smoke passed. Local accounts on port 8098 only. Watch squad targeting and workload via tests/arena-cost.mjs. Next · expanded mountain regions.
 

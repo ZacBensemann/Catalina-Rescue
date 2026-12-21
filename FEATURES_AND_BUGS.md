@@ -52,12 +52,20 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Direct AI squadron mates during team battles.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Cover, Attack, Regroup, Defend and Free hunt share a team cooldown. The server validates leaders and targets.)*
+- [x] ~~Optionally launch from Pacific carriers.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Map-specific launches from CV-47 in Free Flight and opposing decks in Team battle. One lane per team, airborne overflow and launch protection.)*
+- [x] ~~Smooth remote aircraft and reduce crowded match costs.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Bounded pose prediction, queue pressure checks and distant fighter models.)*
+- [x] ~~Play recorded orchestral instruments and generated English radio calls.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Two original orchestral loops, 47 short pilot clips including command replies and crew chat priority.)*
+- [x] ~~Adjust live controls in Settings and during pause.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Remaps update input and HUD prompts without restarting.)*
+- [x] ~~Limit excessive forward and back stick pressure with optional pitch assist.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Defaults on for new settings. Manual pilots retain both positive and negative stalls with directional cues.)*
+- [x] ~~Remove the shared beta uptime cutoff on Fly.~~ *(Completed 2026-12-21 by Codex — `1f2d512`: Timed team rounds keep the selected duration and overtime. The server still stops when idle.)*
+- [ ] Test carrier starts with several physical controllers on separate networks, including deck handoff after a disconnect.
 - [x] ~~Add master audio controls to Flight settings.~~ *(Completed 2026-12-21 by Codex — `2c6d08b`: Preview volume and mute, save across flights and sync the HUD and mute key. Crew chat stays independent.)*
 
 - [x] ~~Fade an original lobby theme into the sound of radial engines starting.~~ *(Completed 2026-12-20 by Codex — `da3f176`: First Light carries into a 1.8-second ignition cue. Solo flights cut in after 1.38 seconds. Online controls remain live.)*
 - [x] ~~Carry the lobby horn motif into battle.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Soundings adds rhythmic cello and snare with independent music switches.)*
 - [x] ~~Add situational dogfight radio calls.~~ *(Completed 2026-12-20 by Codex — `da3f176`: Local English voices respond to damage, kills, threats and allied losses. Live crew voices take priority.)*
-- [ ] Listen for pilot call balance on mobile and across two live crew devices. Check behavior with no installed English voice.
+- [ ] Listen for pilot call balance on mobile and across two live crew devices. Compare pilot clarity during live chat and engine noise.
 - [x] ~~Fly Fjord Run and Rift Valley.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Two mountain maps with water corridors, shared collision heights, bot clearance and 14 gates each.)*
 - [x] ~~Choose individual allied and enemy bot aircraft.~~ *(Completed 2026-12-20 by Codex — `b03f220`: Mix or select each slot and retain choices across respawns.)*
 - [x] ~~Follow the attacker after death.~~ *(Completed 2026-12-20 by Codex — `b03f220`: The existing camera briefly follows a surviving shooter during respawn.)*

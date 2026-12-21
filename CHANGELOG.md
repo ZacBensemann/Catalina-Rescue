@@ -16,6 +16,17 @@
 
 ## 2026-12-21
 
+### Codex · Fly v59 · `1f2d512` · Carrier launches, squadron orders and longer matches
+
+- [Game feel](GAME_DESIGN.md#game-feel) covers CV-47 and CV-48, team commands, pitch assist and the new radio and score. Flight settings and the pause menu now open live control remapping.
+- Updated fly.toml, Dockerfile, .dockerignore, package.json, server arena, bots, carrier-sites, hosted, relay and orders. The public app uses the selected round clock. The optional beta test environment remains available locally.
+- Updated GameEngine, Arena, Formation, LocalArena, RemoteMotion, FighterLOD, CarrierLaunch, Carrier, FlightDynamics, MultiplayerClient, startGame, types, input controls, HUD, charts, lobby, SquadronPanel, settings, remapper, related styles, audio engine, RadioChatter, SampledScore, audio assets, tools/audio and regression tests.
+- All 912 automated tests and production build passed with the existing bundle warning. The desktop 720p Edge firing sample with 15 mixed bots on Fjord Run averaged 59.91 FPS over 360 frames. Two local clients launched from opposite decks. Simulated intermittent delivery cleared and restored remote contacts.
+- Verified manual and assisted cues on keyboard and emulated touch. Remapped mute and Tasman engine start during local browser tests. On Fly, the carrier pilot issued Cover and a two-browser Breakwater sortie sank a gunboat and destroyed the radar.
+
+
+- A live 15-minute test remained in the same match for 330 seconds, with 570 seconds still available and 6,605 snapshots received. No server beta deadline appeared.
+
 ### Codex · `2c6d08b` · Audio panel
 - [Game feel](GAME_DESIGN.md#game-feel) covers master mute and volume, live preview and saved HUD controls. Updated FlightSettings.ts, flight-settings.css, startGame.ts, SoundEngine.ts, RadioChatter.ts, battle-score.mjs and sound_settings.py.
 - All 841 tests and the production build passed with the existing chunk size warning. Desktop Edge verified the mute key, HUD button and volume after reload. Emulated phone verified legacy preferences, cancellation and reset.

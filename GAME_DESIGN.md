@@ -364,6 +364,13 @@
 
 ## Game Feel
 
+- [x] ~~Direct AI squadron mates during team battles.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Cover, Attack, Regroup, Defend and Free hunt share a team cooldown. The server validates leaders and targets.)*
+- [x] ~~Optionally launch from Pacific carriers.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Map-specific launches from CV-47 in Free Flight and opposing decks in Team battle. One lane per team, airborne overflow and launch protection.)*
+- [x] ~~Smooth remote aircraft and reduce crowded match costs.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Bounded pose prediction, queue pressure checks and distant fighter models.)*
+- [x] ~~Play recorded orchestral instruments and generated English radio calls.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Two original orchestral loops, 47 short pilot clips including command replies and crew chat priority.)*
+- [x] ~~Adjust live controls in Settings and during pause.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Remaps update input and HUD prompts without restarting.)*
+- [x] ~~Limit excessive forward and back stick pressure with optional pitch assist.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Defaults on for new settings. Manual pilots retain both positive and negative stalls with directional cues.)*
+- [x] ~~Remove the shared beta uptime cutoff on Fly.~~ *(Implemented 2026-12-21 by Codex — `1f2d512`: Timed team rounds keep the selected duration and overtime. The server still stops when idle.)*
 - [x] ~~Add master audio controls to Flight settings.~~ *(Implemented 2026-12-21 by Codex — `2c6d08b`: Preview volume and mute, save across flights and sync the HUD and mute key. Crew chat stays independent.)*
 
 - [x] ~~Fade an original lobby theme into the sound of radial engines starting.~~ *(Implemented 2026-12-20 by Codex — `da3f176`: First Light carries into a 1.8-second ignition cue. Solo flights cut in after 1.38 seconds. Online controls remain live.)*

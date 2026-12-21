@@ -8,12 +8,12 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 
 **Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
 
-## Playable roadmap · 20 December 2026
+## Playable roadmap · 21 December 2026 · Fly v59
 
 | Milestone | What you can play | What would complete the next step |
 |---|---|---|
-| 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room | Verify full rooms on home and mobile networks and secure enough server time for long rounds |
-| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
+| 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room. Hosted team rounds can now run for 15 minutes or without a timer | Verify full rooms on home and mobile networks through sustained 20–40 minute sessions |
+| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
@@ -21,7 +21,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
-| 10 · World of Flight | Free flight and circuits | Civilian routes, skydiving and a mission editor |
+| 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Civilian routes, skydiving and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
 
@@ -33,9 +33,19 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 **Where to fight.** In **Hold the Sky**, defend one zone. In **Island Hop**, chase the active zone across three sectors. It moves every 30 seconds and shows the next bearing eight seconds before the switch. Both modes bank 60 seconds of uncontested control for victory. The next step is to make each captured site change where a team can spawn or resupply.
 
-**What to change between lives.** The current build lets offline pilots choose an aircraft and weapon before takeoff. Hosted pilots start with the Catalina and Twin .50. During a respawn, use the arrows or **7** and **8** to choose an aircraft and weapon for the next life. Twin .50 fires fastest, the 20 mm balances rate and damage, and Heavy rewards accurate bursts. Scores carry over. The game remembers each pilot’s last offline launch kit. At 30 XP the pilot earns a 15% damage bonus for offline arenas only. See the [loadout guide](README.md#battle-aircraft-and-weapons).
+**Launch from a carrier.** Select a Pacific map and choose **Start → Team carriers** in Team battle. Hosted pilots start in Corsairs. The first eligible human fighter on each side takes the deck. Apply at least 90% power to release the aircraft. Guns stay safe during launch protection, which ends on clearance or after ten seconds of active flight simulation. Other pilots spawn airborne if the deck is busy. AI and Catalinas always start in the air.
 
-**What the Fly beta can sustain.** The shared server clock starts when the relay starts. Arena results settle after 270 seconds at the latest, ahead of the trial machine’s five-minute stop. A late join or a rematch inherits the remaining time. At the deadline, teams compare kills or control time and free-for-all compares points. Ties end in a draw. The planned 20–40 minute Air Superiority match needs longer-lived hosting.
+**Direct your wingmen.** In a team battle with friendly AI, open squadron orders with the backquote key or the on-screen button. Choose **1 Cover me**, **2 Attack**, **3 Regroup**, **4 Defend** or **5 Free hunt**. Defend guards the current zone or spawn. The team shares orders for up to 30 seconds. Free hunt releases the wingmen immediately.
+
+**Control a dive.** Fighter pitch assist eases forward and backward stick pressure near a stall. It defaults on for new pilots. Release pressure to reduce the angle of attack, then pull out while you still have altitude. Switch it off in Flight settings for manual control.
+
+**Listen for the launch.** The lobby theme *First Light* fades into the engine start. *Soundings* carries the same horn call into combat. **Settings → Audio** controls game volume, lobby music, dogfight music and pilot radio calls. Crew voice chat stays separate.
+
+**What to change between lives.** The current build lets offline pilots choose an aircraft and weapon before takeoff. Hosted pilots start with Twin .50 guns on a Catalina or, in team carrier battles, a Corsair. During a respawn, use the arrows or **7** and **8** to choose an aircraft and weapon for the next life. Twin .50 fires fastest, the 20 mm balances rate and damage, and Heavy rewards accurate bursts. Scores carry over. The game remembers each pilot’s last offline launch kit. At 30 XP the pilot earns a 15% damage bonus for offline arenas only. See the [loadout guide](README.md#battle-aircraft-and-weapons).
+
+**How long to fly.** Fly v59 has no shared beta cutoff. In **Team battle → Time limit**, choose Unlimited or 1, 3, 5, 10 or 15 minutes. A tied timed round enters overtime. A late join shares the current round clock and a rematch starts a fresh one. Test the planned 20–40 minute Air Superiority session with a full room.
+
+**Earlier beta and optional deadline tests.** With the previous trial configuration, the shared server clock starts when the relay starts. Arena results settle after 270 seconds at the latest, ahead of the trial machine’s five-minute stop. A late join or a rematch inherits the remaining time. At the deadline, teams compare kills or control time and free-for-all compares points. Ties end in a draw. That trial deadline no longer applies on Fly.
 
 **Local match checks · 20 December.** In a [two-pilot battle](tests/online_kit.py), both browsers saw a queued Corsair and 20 mm cannon appear on respawn. The pilot kept the recorded death, the cannon dealt standard online damage and both logbooks recorded the result. A [shortened relay clock](tests/beta_cutoff.py) settled a tied free-for-all as a draw, kept the standings and one log entry after disconnect, and blocked another hosted launch while leaving Free Flight available.
 
@@ -50,7 +60,7 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 | Rank | Feature | Priority /100 | Engagement /10 | Effort | Playable outcome |
 |---:|---|---:|---:|---|---|
-1|Persistent multiplayer battles|99|10|High|Independent respawns and scoring. Join mid-flight. Continue through host death, then host departure.|
+1|Persistent multiplayer battles|99|10|High|Independent respawns and scoring. Join mid-flight. Continue through host death, then host departure. Fly v59 removes the 270-second cutoff and supports timed or unlimited team rounds.|
 2|Physical destruction and component damage|98|10|High|Hits affect controls before breakup. Players can recover, bail out or ditch.|
 3|Lobby and matchmaking|98|10|Medium|Join or host in one screen, see seats and loadouts, ready up, vote and rematch.|
 4|Playable combat aircraft|97|10|High|Six distinct polished aircraft before broadening the roster.|
@@ -58,17 +68,17 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 6|Combined air, land and naval warfare|96|10|Very high|Damage to infrastructure changes the tactical options of both sides.|
 7|Explosions, fire, smoke and debris|96|10|Medium|Readable hit types, persistent wrecks and pooled effects.|
 8|Progression and unlocks|95|10|Medium|Career, cosmetics and equal competitive access.|
-9|Tactical AI|95|10|High|Distinct skill and tactics, terrain avoidance, energy management and disengagement.|
-10|Team and free-for-all dogfights|95|10|High|Human and AI opponents, assists, score cap and team balance.|
+9|Tactical AI|95|10|High|Distinct skill and tactics, terrain avoidance, energy management and disengagement. Wingmen can cover, attack, regroup, defend or resume free hunting.|
+10|Team and free-for-all dogfights|95|10|High|Human and AI opponents, assists, score cap and team balance. Team battles support per-map carrier starts.|
 11|Large open worlds|94|9|High|Stream detail around aircraft without seams or distant jitter.|
 12|Interactive interiors and crew|94|10|High|Working instruments and distinct jobs aboard one aircraft.|
-13|Flight physics|94|10|High|Aircraft-specific lift, drag, stalls and engine failures.|
+13|Flight physics|94|10|High|Aircraft-specific lift, drag, stalls and engine failures. Switchable fighter pitch assist now covers both pulls and pushes.|
 14|Independent crew rendering|93|10|High|Local camera from synchronized state with low-bandwidth video fallback.|
-15|Spatial audio and radio|93|10|Medium|Hear bearing, range, cockpit attenuation and distance delay.|
+15|Spatial audio and radio|93|10|Medium|Hear bearing, range, cockpit attenuation and distance delay. The lobby and battle scores share a motif. Pilot calls react to combat and yield to crew voices.|
 16|Bombing, torpedoes and ground attack|93|9|Medium|Pilot or bombardier can select weapons, sight and attack defended targets.|
 17|Weather and volumetric clouds|92|9|High|Moving fronts, turbulence and visibility affect navigation and tactics.|
 18|Bailout, parachutes and rescue|92|10|High|Human recovery links combat, survival and rescue.|
-19|Carriers and moving decks|91|9|High|Launch, catch a wire, rearm and depart on moving platforms.|
+19|Carriers and moving decks|91|9|High|Launch, catch a wire, rearm and depart on moving platforms. Fixed carrier launches are playable in Pacific free flight and team battles.|
 20|Replays and spectator mode|91|9|Medium|Review the decisive hit or follow survivors while waiting.|
 21|Liveries and squadron markings|90|9|Medium|Preview, save and replicate markings.|
 22|Controller remapping and chords|90|9|Medium|Bind keyboard, axes, buttons and modifiers per device and role.|
