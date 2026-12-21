@@ -281,11 +281,14 @@ export function createEmptyBindings(): ControlBindingsState {
   return { version: 1, axes: {}, buttons: {}, keys: {} };
 }
 
+// Keep this session's mapping available to live listeners if browser storage
+// is blocked or full. Use a serialized copy so UI edits stay isolated.
+let sessionBindings:string|undefined;
+
 export function loadControlBindings(): ControlBindingsState {
   const fallback = createEmptyBindings();
   try {
-    if (typeof localStorage === 'undefined') return fallback;
-    const raw = localStorage.getItem(CONTROL_BINDINGS_KEY);
+    const raw = sessionBindings ?? (typeof localStorage === 'undefined' ? null : localStorage.getItem(CONTROL_BINDINGS_KEY));
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<ControlBindingsState>;
     if (!parsed || parsed.version !== 1) return fallback;
@@ -302,8 +305,10 @@ export function loadControlBindings(): ControlBindingsState {
 
 export function saveControlBindings(state: ControlBindingsState): void {
   try {
+    sessionBindings=JSON.stringify(state);
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(CONTROL_BINDINGS_KEY, JSON.stringify(state));
+      localStorage.setItem(CONTROL_BINDINGS_KEY, sessionBindings);
+      sessionBindings=undefined;
     }
   } catch {
     // Storage is optional (e.g. private mode or Node tests).
@@ -319,9 +324,11 @@ export function saveControlBindings(state: ControlBindingsState): void {
 
 export function resetControlBindings(): ControlBindingsState {
   const empty = createEmptyBindings();
+  sessionBindings=JSON.stringify(empty);
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(CONTROL_BINDINGS_KEY);
+      sessionBindings=undefined;
     }
   } catch {
     // Storage is optional.

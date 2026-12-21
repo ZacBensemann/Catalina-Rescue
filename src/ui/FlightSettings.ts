@@ -5,6 +5,7 @@ import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics
 import type { CameraMode, Conditions, SeatConfig } from '../types';
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
 import {briefingKeys} from './ControlHints';
+import {openControlRemapper} from './ControlRemapper';
 
 const key = 'mayday.flightSettings.v1';
 const defaults: Conditions = { hour: 16.5, timeRate: 1, windSpeed: 10, windFrom: 68, weather: 'golden_clear' };
@@ -43,7 +44,7 @@ export class FlightSettings {
   public conditions?: Conditions;
   private panel = document.createElement('dialog');
   public controls:PilotMode='auto';
-  public fighterPullLimiter = false;
+  public fighterPullLimiter = true;
   public gameAudio = true;
   public gameVolume = 100;
   public previewAudio?:(enabled:boolean, volume:number)=>void;
@@ -88,7 +89,7 @@ export class FlightSettings {
       this.lobbyMusic = saved.lobbyMusic !== false;
       this.battleMusic = saved.battleMusic !== false;
       this.radioChatter = saved.radioChatter !== false;
-      this.fighterPullLimiter = saved.fighterPullLimiter === true;
+      this.fighterPullLimiter = saved.fighterPullLimiter !== false;
       if(views.includes(saved.view))this.view=saved.view;
       assistance.gunner=readAssistance(saved.assistance?.gunner);
       assistance.ops=readAssistance(saved.assistance?.ops);
@@ -125,6 +126,9 @@ export class FlightSettings {
         </header>
         <fieldset id="fs-pilot">
           <legend>Pilot</legend>
+          <button type="button" id="fs-bindings" aria-haspopup="dialog" aria-controls="control-remapper">
+            Controls &amp; key bindings
+          </button>
           <div class="fs-pair">
             <label>Controls
               <select name="controls">
@@ -144,9 +148,9 @@ export class FlightSettings {
           <p id="fs-pad" role="status"></p>
           <label class="fs-toggle">
             <input type="checkbox" name="fighterPullLimiter" aria-describedby="fs-pull-hint">
-            Fighter pull limiter
+            Fighter pitch assist
           </label>
-          <p id="fs-pull-hint">Softens hard pulls in fighters to reduce the risk of stalling in tight turns. You can still stall at low speed.</p>
+          <p id="fs-pull-hint">Eases hard pulls and pushes near a stall. Switch off for manual pitch control. You can still stall at low speed.</p>
         </fieldset>
         <fieldset id="fs-crew">
           <legend>My aircraft · crew assistance</legend>
@@ -177,7 +181,7 @@ export class FlightSettings {
           <label class="fs-toggle"><input type="checkbox" name="lobbyMusic"> Lobby music</label>
           <label class="fs-toggle"><input type="checkbox" name="battleMusic"> Dogfight music</label>
           <label class="fs-toggle"><input type="checkbox" name="radioChatter" aria-describedby="fs-radio-help"> Pilot radio chatter</label>
-          <p id="fs-radio-help">Pilot calls require an English voice installed on your device. Crew voice chat is separate.</p>
+          <p id="fs-radio-help">Pilot calls and squadron replies pause during crew voice chat.</p>
         </fieldset>
         <fieldset id="fs-graphics">
           <legend>Rendering</legend>
@@ -260,6 +264,9 @@ export class FlightSettings {
       panel.querySelector<HTMLInputElement>('[name=gameAudio]')!.focus({preventScroll:true});
       panel.querySelector('#fs-sound')!.scrollIntoView({block:'start'});
     };
+    // Stack the bindings dialog over this form. Only closing Flight settings
+    // restores flight input, and pending edits survive a remapping session.
+    panel.querySelector<HTMLButtonElement>('#fs-bindings')!.onclick = openControlRemapper;
     panel.onkeydown = e => e.stopPropagation();
     panel.onclose = () => window.dispatchEvent(new Event('settings-close'));
     panel.querySelector<HTMLButtonElement>('#fs-close')!.onclick = () => panel.close();
@@ -270,7 +277,7 @@ export class FlightSettings {
       this.appliedView=this.view='chase';
       this.liveView=undefined;
       this.controls='auto';
-      this.fighterPullLimiter = false;
+      this.fighterPullLimiter = true;
       this.gameAudio = true;
       this.gameVolume = 100;
       this.lobbyMusic = true;

@@ -1,3 +1,4 @@
+import {SampledScore} from './SampledScore.ts';
 import {LobbyScore} from './LobbyScore.ts';
 import {startEngine} from './EngineStart.ts';
 import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
@@ -57,6 +58,8 @@ export class SoundEngine {
   private dogfight = false;
   private musicEnabled = true;
   private score?:BattleScore;
+  private overture?:SampledScore;
+  private action?:SampledScore;
 
   private lobbyScore?:LobbyScore;
   private radio?:RadioChatter;
@@ -69,11 +72,14 @@ export class SoundEngine {
 
   lobbyTick(){
     if(!this.ctx || !this.masterGain || this.muted || this.ctx.state!=='running')return;
+    this.overture??=new SampledScore(this.ctx,this.masterGain,new URL('../assets/audio/first-light.mp3',import.meta.url).href);
+    if(this.overture.update() || !this.overture.failed)return;
     this.lobbyScore??=new LobbyScore(this.ctx,this.masterGain);
     this.lobbyScore.update();
   }
 
   leaveLobby(launch=false){
+    this.overture?.stop(launch ? 1.45 : .25);
     this.lobbyScore?.stop(launch ? 1.45 : .25);
     if(launch && this.ctx && this.masterGain && !this.muted){
       this.cancelStarter?.();
@@ -96,6 +102,7 @@ export class SoundEngine {
 
   public init(dogfight=false): void {
     this.stopRadio();
+    this.action?.stop(0);
     this.score?.stop(true);
     this.dogfight=dogfight;
     this.stopSinking();
@@ -399,6 +406,7 @@ export class SoundEngine {
       this.cancelStarter?.();
       this.leaveLobby();
       this.stopSinking();
+      this.action?.stop();
       this.score?.stop();
     }
     this.applyLevel();
@@ -411,7 +419,7 @@ export class SoundEngine {
 
   public setMusicEnabled(enabled:boolean):void {
     this.musicEnabled=enabled;
-    if(!enabled)this.score?.stop();
+    if(!enabled){this.action?.stop();this.score?.stop();}
   }
 
   public toggleMute(): boolean {
@@ -435,8 +443,12 @@ export class SoundEngine {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
     if(this.dogfight && this.musicEnabled && !this.muted && this.masterGain && this.ctx.state==='running'){
-      this.score??=new BattleScore(this.ctx,this.masterGain);
-      this.score.update(isStalling || preStall>.5);
+      const duck=isStalling || preStall>.5;
+      this.action??=new SampledScore(this.ctx,this.masterGain,new URL('../assets/audio/soundings.mp3',import.meta.url).href);
+      if(!this.action.update(duck) && this.action.failed){
+        this.score??=new BattleScore(this.ctx,this.masterGain);
+        this.score.update(duck);
+      }
     }
     const clampedThr = Math.max(0, Math.min(1, throttle));
     const clampedSpd = Math.max(0, Math.min(1.5, speedRatio));
@@ -545,6 +557,7 @@ export class SoundEngine {
   public stopContinuous(): void {
     this.stopRadio();
     this.cancelStarter?.();
+    this.action?.stop();
     this.score?.stop();
     this.setEngineFire(false);
     if (!this.initialized || !this.ctx) return;

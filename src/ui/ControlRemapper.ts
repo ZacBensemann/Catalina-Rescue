@@ -36,6 +36,8 @@ export class ControlRemapper {
   private capture: CaptureMode | null = null;
   private rafId = 0;
   private lastHwSig = '';
+  private returnTo?:HTMLElement;
+  private captureFocus?:string;
 
   constructor() {
     this.panel.id = 'control-remapper';
@@ -45,12 +47,12 @@ export class ControlRemapper {
         <header class="remap-header">
           <div>
             <h2 id="remap-title">Controls, Axes &amp; Keybindings</h2>
-            <small>Customize keyboard keys, USB flight axes (Honeycomb Alpha/Bravo/Charlie, Joystick), and controller buttons — saved automatically.</small>
+            <small>Keyboard, joystick and gamepad changes save immediately.</small>
           </div>
           <button type="button" class="remap-close" id="remap-close" aria-label="Close controls">&times;</button>
         </header>
         <div class="remap-banner" id="remap-banner" hidden>
-          <span id="remap-banner-text"></span>
+          <span id="remap-banner-text" role="status"></span>
           <button type="button" class="remap-btn" id="remap-cancel-capture">Cancel</button>
         </div>
         <div class="remap-body">
@@ -91,23 +93,43 @@ export class ControlRemapper {
     };
 
     this.panel.onclose = () => {
+      if(this.panel.open)return;
       this.capture = null;
+      this.captureFocus=undefined;
+      // MenuNavigation can close the modal directly with the pad's Back button.
+      // Only restore the opener while the original settings dialog is still up.
+      const opener=this.returnTo;
+      this.returnTo=undefined;
+      if(opener?.closest('#flight-settings[open]') && !document.querySelector('dialog[open]:not(#flight-settings)')){
+        opener.focus({preventScroll:true});
+      }
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = 0;
       }
     };
 
+    this.panel.oncancel=e=>{
+      if(!this.capture)return;
+      e.preventDefault();
+      this.capture=null;
+      this.renderControls();
+    };
     this.panel.onkeydown = (e) => {
       e.stopPropagation();
+      if(e.isComposing || e.repeat && (this.capture || e.code==='Escape')){
+        e.preventDefault();
+        return;
+      }
+      if(e.code==='Escape' && this.capture && !(this.capture.kind==='key' && this.capture.action==='pause')){
+        e.preventDefault();
+        this.capture=null;
+        this.renderControls();
+        return;
+      }
       if (this.capture?.kind === 'key') {
         e.preventDefault();
         const action = this.capture.action;
-        if (e.code === 'Escape' && action !== 'pause') {
-          this.capture = null;
-          this.renderControls();
-          return;
-        }
         for(const other of ACTION_META){
           if(this.state.keys[other.action]===e.code)delete this.state.keys[other.action];
         }
@@ -120,12 +142,16 @@ export class ControlRemapper {
   }
 
   public open(): void {
+    if(this.panel.open)return;
+    this.returnTo=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
+    this.captureFocus=undefined;
     this.state = loadControlBindings();
     this.capture = null;
     this.lastHwSig = '';
     this.renderControls();
     this.renderHardware(true);
-    if (!this.panel.open) this.panel.showModal();
+    this.panel.showModal();
+    this.panel.querySelector<HTMLElement>('.remap-body')!.scrollTop=0;
     if (!this.rafId) {
       this.rafId = requestAnimationFrame(this.tick);
     }
@@ -296,7 +322,9 @@ export class ControlRemapper {
           : `Listening for controller button for "${label}" — press a button or flip a switch now…`;
       } else {
         const label = ACTION_META.find((a) => a.action === this.capture!.action)?.label ?? this.capture.action;
-        bannerText.textContent = `Listening for keyboard key for "${label}" — press any key now (Esc to cancel)…`;
+        bannerText.textContent = this.capture.action==='pause'
+          ? 'Press a key for Pause, including Esc. Use Cancel to stop.'
+          : `Press a key for ${label}. Esc cancels.`;
       }
     } else {
       banner.hidden = true;
@@ -370,7 +398,18 @@ export class ControlRemapper {
       `;
     }).join('');
 
-    if(this.capture?.kind==='key')this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.focus({preventScroll:true});
+    // Rebuilding a focused binding row otherwise sends focus to <body>. With
+    // two open dialogs that routes the next pad press to the wrong menu.
+    if(this.capture){
+      const kind=this.capture.kind==='button' ? this.capture.combo?'combo':'btn' : this.capture.kind;
+      this.captureFocus=`[data-bind-${kind}="${this.capture.action}"]`;
+      this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.focus({preventScroll:true});
+    }else if(this.captureFocus){
+      const button=this.panel.querySelector<HTMLButtonElement>(this.captureFocus);
+      this.captureFocus=undefined;
+      button?.focus({preventScroll:true});
+      button?.scrollIntoView({block:'nearest'});
+    }
 
     // Wire axis actions
     axesEl.querySelectorAll<HTMLButtonElement>('[data-bind-axis]').forEach((btn) => {
@@ -382,6 +421,7 @@ export class ControlRemapper {
     });
     axesEl.querySelectorAll<HTMLButtonElement>('[data-clear-axis]').forEach((btn) => {
       btn.onclick = () => {
+        this.captureFocus=`[data-bind-axis="${btn.dataset.clearAxis}"]`;
         delete this.state.axes[btn.dataset.clearAxis as AxisAction];
         saveControlBindings(this.state);
         this.renderControls();
@@ -415,6 +455,7 @@ export class ControlRemapper {
     });
     actionsEl.querySelectorAll<HTMLButtonElement>('[data-clear-key]').forEach((btn) => {
       btn.onclick = () => {
+        this.captureFocus=`[data-bind-key="${btn.dataset.clearKey}"]`;
         delete this.state.keys[btn.dataset.clearKey as KeyAction];
         saveControlBindings(this.state);
         this.renderControls();
@@ -433,6 +474,7 @@ export class ControlRemapper {
     });
     actionsEl.querySelectorAll<HTMLButtonElement>('[data-clear-btn]').forEach((btn) => {
       btn.onclick = () => {
+        this.captureFocus=`[data-bind-btn="${btn.dataset.clearBtn}"]`;
         delete this.state.buttons[btn.dataset.clearBtn as ButtonAction];
         saveControlBindings(this.state);
         this.renderControls();

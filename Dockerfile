@@ -12,7 +12,7 @@ RUN VITE_PUBLIC_BUILD=true npm run build
 FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY server/weapons.mjs server/hosted.mjs server/relay.mjs server/arena.mjs server/control.mjs server/fire.mjs server/contacts.mjs server/round-clock.mjs server/flood.mjs server/bots.mjs server/voice.mjs ./server/
+COPY server/weapons.mjs server/hosted.mjs server/relay.mjs server/arena.mjs server/orders.mjs server/carrier-sites.mjs server/highlands.mjs server/control.mjs server/fire.mjs server/contacts.mjs server/round-clock.mjs server/flood.mjs server/bots.mjs server/voice.mjs ./server/
 USER node
 ENV PORT=8080
 EXPOSE 8080

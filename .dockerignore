@@ -24,3 +24,8 @@
 !server/flood.mjs
 !server/bots.mjs
 !server/voice.mjs
+!server/orders.mjs
+!server/carrier-sites.mjs
+!server/carrier-sites.d.mts
+!server/highlands.mjs
+!server/highlands.d.mts

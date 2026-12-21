@@ -38,6 +38,7 @@ export function isFighter(model:unknown):model is Fighter {
 }
 
 export interface MissionConfig {
+  carrierStart?:boolean;
   breakwater?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
@@ -214,6 +215,9 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  carrier?:{x:number,z:number};
+  teamCarriers?:ReturnType<typeof import('./game/CarrierLaunch').teamCarrierSites>;
+  launchHint?:string;
   careerChange?:import('./game/Career').CareerChange;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   armed:boolean;

@@ -1,0 +1,259 @@
+{
+  "hit": [
+    {
+      "text": "I've been hit!",
+      "voice": "lead",
+      "speed": 1.17
+    },
+    {
+      "text": "I'm taking fire!",
+      "voice": "lead",
+      "speed": 1.18
+    },
+    {
+      "text": "They've got my range!",
+      "voice": "lead",
+      "speed": 1.16
+    },
+    {
+      "text": "I'm hit! Still flying.",
+      "voice": "lead",
+      "speed": 1.18
+    },
+    {
+      "text": "That one got me!",
+      "voice": "lead",
+      "speed": 1.15
+    }
+  ],
+  "kill": [
+    {
+      "text": "Kill confirmed.",
+      "voice": "control",
+      "speed": 1.08
+    },
+    {
+      "text": "You got him, skipper!",
+      "voice": "wing",
+      "speed": 1.14
+    },
+    {
+      "text": "He's going down!",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Confirmed. One down.",
+      "voice": "control",
+      "speed": 1.12
+    },
+    {
+      "text": "Nice shooting, lead!",
+      "voice": "wing",
+      "speed": 1.1
+    }
+  ],
+  "six": [
+    {
+      "text": "Bogey on your six!",
+      "voice": "wing",
+      "speed": 1.19
+    },
+    {
+      "text": "Break! He's on your tail!",
+      "voice": "wing",
+      "speed": 1.22
+    },
+    {
+      "text": "Leader, check six!",
+      "voice": "control",
+      "speed": 1.16
+    },
+    {
+      "text": "Behind you! Break away!",
+      "voice": "wing",
+      "speed": 1.2
+    },
+    {
+      "text": "Bandit, six o'clock!",
+      "voice": "control",
+      "speed": 1.18
+    }
+  ],
+  "tracking": [
+    {
+      "text": "Tracking one ahead.",
+      "voice": "lead",
+      "speed": 1.11
+    },
+    {
+      "text": "Tally ho! Dead ahead.",
+      "voice": "lead",
+      "speed": 1.17
+    },
+    {
+      "text": "I've got him in sight.",
+      "voice": "lead",
+      "speed": 1.12
+    },
+    {
+      "text": "Bandit at twelve o'clock.",
+      "voice": "lead",
+      "speed": 1.15
+    },
+    {
+      "text": "There's one, straight ahead!",
+      "voice": "lead",
+      "speed": 1.14
+    }
+  ],
+  "loss": [
+    {
+      "text": "Mayday! I'm going down!",
+      "voice": "ace",
+      "speed": 1.2
+    },
+    {
+      "text": "We've lost one, skipper.",
+      "voice": "wing",
+      "speed": 1.1
+    },
+    {
+      "text": "I'm hit! Bailing out!",
+      "voice": "wing",
+      "speed": 1.21
+    },
+    {
+      "text": "One of ours is down.",
+      "voice": "control",
+      "speed": 1.09
+    },
+    {
+      "text": "I can't hold her!",
+      "voice": "ace",
+      "speed": 1.19
+    }
+  ],
+  "patrol": [
+    {
+      "text": "Able Two, radio check.",
+      "voice": "control",
+      "speed": 1.1
+    },
+    {
+      "text": "Reading you loud and clear.",
+      "voice": "wing",
+      "speed": 1.08
+    },
+    {
+      "text": "Watch the sun, boys.",
+      "voice": "ace",
+      "speed": 1.06
+    },
+    {
+      "text": "Keep scanning high.",
+      "voice": "lead",
+      "speed": 1.08
+    },
+    {
+      "text": "Baker flight, report in.",
+      "voice": "control",
+      "speed": 1.1
+    },
+    {
+      "text": "Say again, tower.",
+      "voice": "ace",
+      "speed": 1.06
+    },
+    {
+      "text": "Two here. Go ahead.",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Keep an eye on your fuel.",
+      "voice": "lead",
+      "speed": 1.12
+    },
+    {
+      "text": "Easy on the chatter, boys.",
+      "voice": "control",
+      "speed": 1.11
+    },
+    {
+      "text": "Roger that, skipper.",
+      "voice": "wing",
+      "speed": 1.07
+    },
+    {
+      "text": "Check your bearings, Able.",
+      "voice": "control",
+      "speed": 1.09
+    },
+    {
+      "text": "Three to leader. Over.",
+      "voice": "ace",
+      "speed": 1.12
+    }
+  ],
+  "cover": [
+    {
+      "text": "I've got your six.",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "On your wing. You're covered.",
+      "voice": "ace",
+      "speed": 1.13
+    }
+  ],
+  "attack": [
+    {
+      "text": "Tally one. Going in!",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Roger, breaking to attack.",
+      "voice": "ace",
+      "speed": 1.13
+    }
+  ],
+  "regroup": [
+    {
+      "text": "Forming up on you.",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Copy, coming around.",
+      "voice": "ace",
+      "speed": 1.13
+    }
+  ],
+  "defend": [
+    {
+      "text": "We'll hold here.",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Roger. Guarding the sector.",
+      "voice": "ace",
+      "speed": 1.13
+    }
+  ],
+  "auto": [
+    {
+      "text": "Roger, weapons free.",
+      "voice": "wing",
+      "speed": 1.13
+    },
+    {
+      "text": "Copy. Back on patrol.",
+      "voice": "ace",
+      "speed": 1.13
+    }
+  ]
+}

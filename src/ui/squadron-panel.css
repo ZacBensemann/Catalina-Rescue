@@ -1,0 +1,75 @@
+#squad-strip:has(#squad-toggle:not([hidden])) {
+  display:flex;
+  align-items:stretch;
+}
+#squad-strip:has(#squad-toggle:not([hidden])) #arena-toggle {
+  padding-inline:7px;
+  font-size:10px;
+  letter-spacing:.04em;
+}
+#squad-toggle {
+  flex:none;
+  min-width:94px;
+  padding:6px;
+  border:0;
+  border-left:1px solid #91ddff38;
+  background:#1e4656;
+  color:#adf3e7;
+  cursor:pointer;
+  pointer-events:auto;
+  font:700 11px/1.2 system-ui;
+  font-variant-numeric:tabular-nums;
+}
+#squad-toggle.assigned { background:#215850; color:white }
+#squad-toggle:has(small) { padding-block:2px }
+#squad-toggle small { display:block; max-width:81px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; color:#b4f5de }
+#squad-toggle:is(:hover,:focus-visible,[aria-expanded=true]) { background:#317470 }
+#squad-orders {
+  position:absolute;
+  top:84px;
+  right:max(20px,env(safe-area-inset-right));
+  width:224px;
+  max-height:calc(100% - 100px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  pointer-events:auto;
+  z-index:25;
+  background:#071e2bf7;
+  border:1px solid #9ee9e378;
+  border-radius:10px;
+  box-shadow:0 6px 24px #00121bb3;
+  padding:5px;
+  color:#f0faff;
+  font:600 13px/1.2 system-ui;
+}
+html[data-map-side=right] #squad-orders { left:max(20px,env(safe-area-inset-left)); right:auto }
+#squad-orders header { display:flex; align-items:center; justify-content:space-between }
+#squad-orders strong { padding-left:9px; color:#ffc878; text-transform:uppercase; letter-spacing:.11em; font-size:11px }
+#squad-orders > span { display:block; padding:0 9px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#b5dce5; font-size:11px }
+#squad-orders > span:empty { display:none }
+#squad-orders #squad-leader { color:#99f7da }
+#squad-orders #squad-notice { color:#ffc878 }
+#squad-orders button {
+  border:none;
+  background:none;
+  color:inherit;
+  pointer-events:auto;
+  cursor:pointer;
+  font:inherit;
+  min-height:44px;
+  border-radius:5px;
+}
+#squad-orders header button { width:44px; font-size:21px }
+#squad-orders [data-order] { width:100%; text-align:left; padding:5px 9px; border-top:1px solid #acd8dd29 }
+#squad-orders small { display:block; margin-top:2px; color:#b5d1dc; font-weight:500 }
+#squad-orders kbd { float:right; padding:3px 6px; border:1px solid #acd8dd52; border-radius:4px; font-size:11px }
+#squad-orders [aria-pressed=true] { color:#99f7da; background:#20524f }
+#squad-orders button:is(:hover,:focus-visible) { background:#22536a }
+@media(max-height:520px),(max-width:560px) {
+  #squad-orders { top:48px; max-height:calc(100% - 66px); width:196px }
+  #squad-orders kbd { display:none }
+  #squad-strip:has(#squad-toggle:not([hidden])) #arena-toggle::after { margin-left:2px }
+}
+@media(max-height:370px) {
+  #squad-orders small { display:none }
+}

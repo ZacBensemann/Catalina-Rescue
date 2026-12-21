@@ -1,5 +1,7 @@
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
+import {teamCarrierSites} from './carrier-sites.mjs';
+import {issueOrder,activeOrder,orderSnapshot} from './orders.mjs';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
 import {ignite,advanceFire} from './fire.mjs';
@@ -77,6 +79,7 @@ function openArena(room,client,settings,now){
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:matchId(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
+    carriers:settings.carrierStart?teamCarrierSites(settings.map):undefined,
     zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
@@ -103,12 +106,13 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     }else if(isArenaMap(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
       const teams=data.teams===true;
+      const carrierStart=teams && data.carrierStart===true;
       const control=teams && data.control===true;
       const rotating=control && data.rotating===true;
       const killLimit=teams && !control && [1,3,5,10,20,30,50].includes(data.killLimit)?data.killLimit:0;
       const minutes=teams && [1,3,5,10,15].includes(data.minutes)?data.minutes:0;
-      openArena(room,client,{map:data.map,teams,killLimit,minutes,control,rotating,collisions:data.collisions===true,
-        model:room.local===true && isArenaModelId(data.model)?data.model:'catalina',
+      openArena(room,client,{map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
+        model:room.local===true?(isArenaModelId(data.model)?data.model:'catalina'):carrierStart?'corsair':'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
         enemyModels:botModels(data.enemyModels),allyModels:teams?botModels(data.allyModels):[],
@@ -126,6 +130,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     return true;
   }
   if(!r.hp)return true;
+  if(kind==='arenaOrder'){
+    issueOrder(a,r,data.order,now);
+    return true;
+  }
   if(kind==='arenaPose' && finite(data.pose,10) && now-r.at>=25){
     const p=data.pose;
     if(r.hp<100){
@@ -137,6 +145,15 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
     r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
     r.pose=data.pose;r.at=now;
+    // Launch clearance is latched for the rest of this life, even on a low pass.
+    if(r.onDeck){
+      const site=a.carriers[r.team];
+      if(!Number.isFinite(r.shield))r.shield=now+10000;
+      if(p[1]>60 || Math.abs(p[0]-site.x)>50 || Math.abs(p[2]-site.z)>215){
+        r.onDeck=false;
+        r.shield=Math.min(r.shield,now);
+      }
+    }
   }
   if(kind==='arenaCrash')down(a,r,null,now);
   if(kind==='arenaBail' && !r.bot && r.hp<100 && now>=r.shield &&
@@ -174,7 +191,7 @@ function repairStatus(r,now){
 }
 
 function shoot(room,r,shot,now){
-  if((room.arena.zone && now<r.shield) || !r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
+  if(((room.arena.zone || r.deck) && now<r.shield) || !r.pose || now-r.at>=600 || now<r.next || !finite(shot,6))return;
   const [x,y,z,u,v,w]=shot;
   if(Math.hypot(x-r.pose[0],y-r.pose[1],z-r.pose[2])>65 || Math.abs(Math.hypot(u,v,w)-1)>.01)return;
   const weapon=arenaWeapon(r.weapon,room.local===true && room.localBoost===true && !r.bot);
@@ -317,6 +334,8 @@ export function tickArena(room,now=Date.now()){
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
     if(a.winner || row.shotDown || row.bailed || row.collision || row.sunk)Object.assign(record,{life:row.life,pose:row.pose,at:row.at,
       bailed:row.bailed,shotDown:row.shotDown,killerId:row.killerId,collision:row.collision,sunk:row.sunk});
+    // Returning pilots resume airborne, never inherit launch protection.
+    if(row.onDeck)record.shield=Math.min(row.shield,now);
     a.returns.set(row.scoreId,record);
     if(a.returns.size>80)a.returns.delete(a.returns.keys().next().value); // 64 tickets + 16 seated
     a.rows.delete(id);
@@ -374,7 +393,12 @@ export function tickArena(room,now=Date.now()){
   }
   const rows=Array.from(a.rows.values(),r=>({
     repair:a.winner?undefined:repairStatus(r,now),
-    id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,assists:r.assists,deaths:r.deaths,gunHits:r.gunHits,
+    deck:r.deck,deckProtected:r.deck && r.hp>0 && now<r.shield || undefined,
+    id:r.id,slot:r.slot,team:r.team,life:r.life,hp:r.hp,kills:r.kills,deaths:r.deaths,
+    // Human hit markers need a zero baseline. Bot counters can stay sparse
+    // until they score, with no delta history needed after a dropped packet.
+    assists:r.bot && r.assists===0 ? undefined : r.assists,
+    gunHits:r.bot && r.gunHits===0 ? undefined : r.gunHits,
     model:r.model,weapon:r.weapon,nextModel:r.nextModel,nextWeapon:r.nextWeapon,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     killerId:r.killerId,
@@ -383,7 +407,7 @@ export function tickArena(room,now=Date.now()){
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
-  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,killLimit:a.killLimit,clock:a.clock,
+  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
     collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
@@ -470,6 +494,17 @@ function wingGraze(a,r,part,now){
   r.grazeUntil=now+2000;
 }
 
+// The deck belongs to the first fighter spawning on this side. No timeout
+// frees an occupied rail. Later spawns launch in the air until the pilot
+// climbs clear, dies or leaves the active roster.
+function assignDeck(a,r){
+  r.deck=r.onDeck=undefined;
+  if(r.model==='catalina')return;
+  for(const other of a.rows.values())if(other.team===r.team && other.onDeck && other.hp)return;
+  r.deck=r.onDeck=true;
+  r.shield=Infinity; // The timer begins with the first pose, after scene loading.
+}
+
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
     if(!r.hp && !(r.back>now)){
@@ -481,16 +516,18 @@ function simulate(room,a,activeBots,now){
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.leak=r.flood=r.sunk=r.onWater=undefined;
       r.throttle=1;
+      if(a.settings.carrierStart && !r.bot)assignDeck(a,r);
     }
   }
   const elapsed=Math.max(0,(now-a.time)/1000);
   const dt=Math.min(.1,elapsed);
   a.time=now;
+  const red=a.orders && activeOrder(a,'red',now),blue=a.orders && activeOrder(a,'blue',now);
   for(let i=0;i<activeBots;i++){
     const bot=a.bots[i];
     if(!bot.hp)continue;
     bot.throttle=bot.fire?.age>=5?0:1;
-    const shot=flyBot(bot,a.rows,dt,now,a.zone,a.settings.collisions);
+    const shot=flyBot(bot,a.rows,dt,now,a.zone,a.settings.collisions,bot.team==='red'?red:blue,a.settings.carrierStart);
     bot.at=now;
     if(bot.pose[1]<=2 && bot.engines?.[0]===100 && bot.engines[1]===100){
       down(a,bot,scorer(a,bot.lastHitBy),now);

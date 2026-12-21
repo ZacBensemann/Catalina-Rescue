@@ -31,6 +31,14 @@
   font-size: 12px;
   letter-spacing: .04em;
 }
+#stall-cue {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 94%;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
 #stall-cue[data-level="critical"] {
   background: #a02414;
   color: #fff7df;

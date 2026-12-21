@@ -138,7 +138,10 @@ test('Only the host can rematch a completed battle using the same map, limits an
   assert.equal(lead.state.winner, undefined);
   assert.deepEqual(roster(), before);
   assert.deepEqual(lead.state.teams, {red:0, blue:0});
-  for (const r of lead.state.rows) assert.deepEqual([r.hp,r.kills,r.deaths,r.assists], [100,0,0,0]);
+  for (const r of lead.state.rows) {
+    assert.equal(room.arena.rows.get(r.id).assists,0);
+    assert.deepEqual([r.hp,r.kills,r.deaths,r.assists], [100,0,0,r.bot ? undefined : 0]);
+  }
 });
 
 test('A rematch without any remaining opponents keeps the final result', () => {

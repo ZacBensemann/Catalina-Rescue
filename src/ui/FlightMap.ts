@@ -457,6 +457,41 @@ export class FlightMap {
       }
       c.restore();
     };
+    const drawShip=({x,z,reverse=false}:{x:number,z:number,reverse?:boolean},id:string,color:string)=>{
+      const u=X(x), v=Y(z);
+      const half=Math.max(4,19*px), length=Math.max(16,135*px);
+      if(u+half<0 || u-half>w || v+length<0 || v-length>h){
+        marker(x,z,color,'carrier');
+      }else{
+        // Preserve the deck footprint at approach scale. The pointed bow
+        // shows the launch direction even when the ownship covers the centre.
+        c.save();
+        c.fillStyle='#163e4d';
+        c.strokeStyle=color;
+        c.lineWidth=1.5;
+        c.beginPath();
+        const dir=reverse ? -1 : 1;
+        c.moveTo(u,v-length*dir);
+        c.lineTo(u+half,v-(length-half)*dir);
+        c.lineTo(u+half,v+length*dir);
+        c.lineTo(u-half,v+length*dir);
+        c.lineTo(u-half,v-(length-half)*dir);
+        c.closePath();c.fill();c.stroke();
+        line(u,v-length+4,u,v+length-3);
+        const right=u+half+5,left=u-half-45;
+        const labelX=right+40<w && (u>=w/2 || left<0) ? right : left;
+        const labelY=Math.max(10,Math.min(h-10,v));
+        c.fillStyle='#041d29ed';c.fillRect(labelX,labelY-8,40,16);
+        c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+        c.font='bold 10px "Segoe UI",sans-serif';
+        c.fillText(id,labelX+20,labelY);
+        c.restore();
+      }
+    };
+    if(snap.teamCarriers){
+      drawShip(snap.teamCarriers.red,'CV-47','#ff8080');
+      drawShip(snap.teamCarriers.blue,'CV-48','#6cdcff');
+    }else if(snap.carrier)drawShip(snap.carrier,'CV-47','#89f1dc');
     if(hop)marker(nextX,nextZ,previewTint,'gate');
     if(zone)marker(zone.x,zone.z,tint,'gate');
     if(chart) {

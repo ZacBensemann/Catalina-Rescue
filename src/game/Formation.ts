@@ -107,6 +107,7 @@ export class Formation {
   private cadence = new Map<string,WingCadence>();
   private used = 0;
   readonly flightId=Date.now();
+  public carrierStart=false;
   joinedId?:number;
 
   join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number){
@@ -128,6 +129,8 @@ export class Formation {
     if(Array.isArray(escorts))for(const row of escorts.slice(0,3)){
       if(Array.isArray(row)&&row.length===7&&row.every(Number.isFinite))traffic.push(new Vector3().fromArray(row));
     }
+    // A chocked lead still supplies a heading. Wingmen stay airborne in
+    // echelon (at least 63 m abeam and 75 m ASL), clear of the catapult.
     const spawn=joinPosition(world.ship,slot,terrain,traffic);
     if(this.fighter)f.configureLand(this.fighter,'air',spawn.pos,spawn.heading);
     else f.reset(spawn.pos,spawn.heading);
@@ -324,7 +327,8 @@ export class Formation {
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp,
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
-      extra:{sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
+      extra:{carrierStart:this.carrierStart || undefined,
+        sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
         sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
   }

@@ -1,3 +1,5 @@
+import {teamCarrierSites} from './carrier-sites.mjs';
+
 // Server-side arena pilots. Distances in metres, dt in seconds, timers in ms.
 // Match all sixteen client starts (JoinPosition.ts).
 const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
@@ -138,7 +140,16 @@ function spawn(bot){
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
-export function flyBot(bot,rows,dt,now,zone,collisions=false){
+// Healthy bots maintain a 395 m floor. A powerless glide can cross a deck,
+// so look ahead along the nose and break away from the ship and launch lane.
+function clearDeck(site,p,dx,dz){
+  const x=site.x-p[0],z=site.z+(site.reverse?100:-100)-p[2];
+  const along=x*dx+z*dz,side=x*dz-z*dx;
+  if(along<=0 || along>850 || Math.abs(side)>300)return 0;
+  return side<0 ? 1 : -1;
+}
+
+export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStart=false){
   if(!bot.hp)return;
   if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot);
   const s=bot.flight,p=bot.pose,k=skills[bot.skill]??skills.veteran;
@@ -147,6 +158,11 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   let target,best=Infinity,threat,closest=Infinity;
   let intercept,soonest=Infinity;
   const ace=bot.skill==='ace',teamwork=bot.team && (ace || bot.skill==='veteran');
+  const mode=command?.order;
+  const lead=command?.pilot.pose;
+  const escort=mode==='cover' || mode==='regroup';
+  const stationX=escort?lead[0]:zone?.x??0,stationZ=escort?lead[2]:zone?.z??0;
+  const stationY=escort?lead[1]:550;
   gatherAllies(bot,rows,now);
   for(const row of rows.values()){
     const q=row.pose;
@@ -170,13 +186,21 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
       }
     }
     if(bot.team && row.team===bot.team)continue;
+    if(carrierStart && row.onDeck && row.shield>now)continue;
     // Defend against close passes, but don't chase distant bait off station.
-    if(zone && d2>k.range**2 && ((q[0]-zone.x)**2+(q[2]-zone.z)**2>zone.radius**2 ||
+    if(command){
+      // Orders never bypass protective manoeuvres, collision checks, or gun safety.
+      if(mode==='regroup')continue;
+      if(mode==='attack' && row.id!==command.target)continue;
+      if(mode==='defend' && (q[0]-stationX)**2+(q[2]-stationZ)**2>(zone?.radius??950)**2)continue;
+      if(mode==='cover' && (q[0]-stationX)**2+(q[1]-stationY)**2+(q[2]-stationZ)**2>900**2)continue;
+    }else if(zone && d2>k.range**2 && ((q[0]-zone.x)**2+(q[2]-zone.z)**2>zone.radius**2 ||
       q[1]>zone.ceiling))continue;
     // Prefer a slightly more distant target in front, and finish a pass
     // rather than oscillating between nearby pilots.
     const forward=(x*p[7]+y*p[8]+z*p[9])/(s.speed*Math.sqrt(d2+1));
-    const base=d2*(2-forward)*(row.id===s.focus ? .65:1)+(row.shield>now?1e12:0);
+    const priority=mode==='cover' && onTail(q,lead) ? .04 : 1;
+    const base=priority*d2*(2-forward)*(row.id===s.focus ? .65:1)+(row.shield>now?1e12:0);
     // Even the strongest rescue bonus cannot beat this score. Keep ties
     // in roster order, and always evaluate collision threats above.
     const coordinated=teamwork && !(row.shield>now);
@@ -200,6 +224,15 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // back to spawn. Other modes keep the original circuit around the origin.
   let x=(zone?.x??0)+520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],
     z=(zone?.z??0)+520*cos(phase*.14)-p[2];
+  if(escort && !target){
+    // Stagger wing stations behind the leader, independent of the view camera.
+    const side=(bot.slot%2 ? -1:1)*(90+12*bot.slot);
+    const trail=100+18*bot.slot;
+    const speed=Math.max(1,hypot(lead[7],lead[9]));
+    x=stationX-(lead[7]*trail+lead[9]*side)/speed-p[0];
+    z=stationZ+(lead[7]*side-lead[9]*trail)/speed-p[2];
+    y=stationY+35+8*bot.slot-p[1];
+  }
   let distance=Infinity;
   if(target){
     const q=target.pose;
@@ -237,7 +270,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   // draw a pursuer away from the centre.
   const radius=hypot(p[0],p[2]);
   const highland=bot.map==='fjord' || bot.map==='rift';
-  if(zone){
+  if(command && mode!=='defend')s.returning=false;
+  else if(zone){
     const range=hypot(p[0]-zone.x,p[2]-zone.z);
     if(range<zone.radius*.6 && p[1]<zone.ceiling)s.returning=false;
     else if(range>zone.radius || p[1]>zone.ceiling)s.returning=true;
@@ -293,10 +327,15 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false){
   }else if(p[1]<395)climb=Math.max(climb,(395-p[1])*.014);
   // Allow a climbing chase outside control modes. Ease down with the target
   // rather than pitching into a dive whenever we catch up to its altitude.
-  const ceiling=Math.max(floor,!zone && target && !extending && !s.returning
-    ? clamp(target.pose[1],1390,5000) : 1390);
+  const ceiling=Math.max(floor,(!zone || escort || mode==='attack') && (target || escort) && !extending && !s.returning
+    ? clamp(target?.pose[1]??stationY+160,1390,5000) : 1390);
   if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
+  if(carrierStart && p[1]<300 && !evading && !threat){
+    const sites=s.sites??=teamCarrierSites(bot.map);
+    const dx=-sin(s.yaw),dz=-cos(s.yaw);
+    turn=clearDeck(sites.red,p,dx,dz) || clearDeck(sites.blue,p,dx,dz) || turn;
+  }
   const turnLimit=k.turn*plane.turn*authority*(1-.65*loss);
   const rate=clamp(turn*2,-turnLimit,turnLimit);
   const rollStep=dt*1.8*authority;

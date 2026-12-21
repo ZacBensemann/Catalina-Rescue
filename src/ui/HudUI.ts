@@ -4,6 +4,8 @@ import {localBoostXp} from '../../server/weapons.mjs';
 import type {CareerChange} from '../game/Career';
 import {arenaKitLabel} from './RespawnKit';
 import {CameraButton} from './CameraButton';
+import {briefingKeys} from './ControlHints';
+import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {courses} from '../game/LagoonCircuit';
 import {recordBest} from '../game/PersonalBests';
 import {pacificMaps} from '../world/PacificMaps';
@@ -147,6 +149,9 @@ export class HudUI {
 
   private gunHit:GunHit;
   private cameraButton:CameraButton;
+  private muteHint='';
+  private assistHint='';
+  private gearHint='';
   private onOpenLobby: () => void;
   private onToggleMute: () => void;
   private onRestart: () => void;
@@ -171,6 +176,23 @@ export class HudUI {
     this.buildDom();
     this.gunHit=new GunHit(this.container);
     this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
+    this.cameraButton.update('chase');
+    const refreshKeys=()=>{
+      const key=briefingKeys();
+      const suffix=(label:string)=>label==='Unbound'?'':' ('+label+')';
+      const assist=key('assist'), pause=key('pause');
+      this.assistHint=assist==='Unbound'?'':' ['+assist+']';
+      this.muteHint=suffix(key('mute'));
+      this.gearHint=suffix(key('gear'));
+      const mute=this.readouts.get('#btn-hud-mute')!;
+      setReadout(mute,(mute.textContent?.startsWith('MUTED')?'MUTED':'AUDIO')+this.muteHint);
+      setReadout(this.readouts.get('#btn-hud-lobby')!,'LOBBY'+suffix(pause==='Esc'?'ESC':pause));
+      this.readouts.get('#btn-hud-bomb')!.title='Drop bomb'+suffix(key('dropBomb'));
+      // Refresh even if the gear position is unchanged after rebinding.
+      delete this.readouts.get('#btn-hud-gear')!.dataset.state;
+    };
+    refreshKeys();
+    window.addEventListener(CONTROL_BINDINGS_EVENT,refreshKeys);
     const bail=this.container.querySelector<HTMLButtonElement>('#arena-bail')!;
     bail.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -322,12 +344,12 @@ export class HudUI {
 
       <!-- Top-Right: Discreet Utility Buttons -->
       <div class="hud-actions">
-        <button id="btn-hud-bomb" hidden title="Drop bomb · Z by default" class="hud-btn"></button>
+        <button id="btn-hud-bomb" hidden title="Drop bomb" class="hud-btn"></button>
         <button id="btn-hud-gear" hidden class="hud-btn"></button>
-        <button id="btn-hud-cam" class="hud-btn">CHASE (V)</button>
+        <button id="btn-hud-cam" class="hud-btn">CHASE</button>
         <button id="btn-hud-settings" aria-label="Flight settings" class="hud-btn">⚙</button>
-        <button id="btn-hud-mute" class="hud-btn">AUDIO (M)</button>
-        <button id="btn-hud-lobby" class="hud-btn">LOBBY (ESC)</button>
+        <button id="btn-hud-mute" class="hud-btn">AUDIO</button>
+        <button id="btn-hud-lobby" class="hud-btn">LOBBY</button>
       </div>
 
       <!-- Center Ops Action Banner (when winching/defusing) -->
@@ -694,7 +716,7 @@ export class HudUI {
     this.container.classList.toggle('fpv-mode', isFpv);
 
     // Top-Left Brand Meta
-    setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+' [B]');
+    setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+this.assistHint);
     const missionPill = q('#hud-mission-pill');
     const operation=snap.breakwater;
     let pill = snap.extractionReady
@@ -740,7 +762,7 @@ export class HudUI {
       const cue = snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
         : (area??'OPEN PACIFIC')+'  /  ' + Math.round(snap.altitudeMeters) + ' M  /  ' + Math.round(snap.speedKnots) + ' KT';
-      if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),cue);
+      if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),snap.launchHint || cue);
     }
     this.container.classList.toggle('arena-respawning',!!snap.arena?.seconds);
     const bail=q('#arena-bail');
@@ -771,6 +793,7 @@ export class HudUI {
       const zone=snap.hullRatio>=.35 ? a.zone : undefined;
       // Keep immediate hazards and mission orders ahead of rear traffic.
       const priority=a.seconds?(a.view?a.view+'  /  ':'')+'RESPAWN IN '+a.seconds+' S'
+        : snap.launchHint ? snap.launchHint
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
         : a.traffic || (a.repair?a.repair
         : a.fire?.mask ? fireGuide(a.fire)
@@ -821,7 +844,7 @@ export class HudUI {
       if (gear.dataset.state !== state) {
         gear.dataset.state = state;
         gear.textContent = 'GEAR ' + (state === 'LOWERING' ? '↓…' : state === 'RAISING' ? '↑…' : state);
-        gear.title = 'Landing gear ' + state.toLowerCase() + ' · Tap or click right stick to toggle';
+        gear.title = 'Landing gear ' + state.toLowerCase() + this.gearHint + ' · Tap to toggle';
         gear.setAttribute('aria-label', 'Landing gear ' + state.toLowerCase());
       }
     }
@@ -873,7 +896,7 @@ export class HudUI {
     // Top-Right Utility Buttons
     this.cameraButton.update(snap.cameraMode);
     this.gunHit.update(snap.armed && !snap.inspection ? snap.gunHits : undefined);
-    setReadout(q('#btn-hud-mute'),snap.muted ? 'MUTED (M)' : 'AUDIO (M)');
+    setReadout(q('#btn-hud-mute'),(snap.muted ? 'MUTED' : 'AUDIO')+this.muteHint);
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
     this.drawCompassTape(snap.headingDeg);
@@ -900,7 +923,8 @@ export class HudUI {
     const aoa = snap.aoaDeg ?? 0;
     const aoaEl = q('#hud-aoa');
     setReadout(aoaEl,aoa.toFixed(0)+'°');
-    aoaEl.classList.toggle('warn', Math.abs(aoa) > 13 || snap.isStalling);
+    aoaEl.classList.toggle('warn', snap.isStalling || (!snap.limitingPitch &&
+      (snap.stallRatio===undefined ? Math.abs(aoa)>13 : snap.stallRatio>=.82)));
 
     const gForce = snap.gForce ?? 1;
     const gEl = q('#hud-g');
@@ -942,14 +966,18 @@ export class HudUI {
     const threshold=previous==='critical' || previous==='caution' ? .76 : .82;
     const level=snap.missionState!=='playing' || snap.hullRatio<=0 || snap.arena?.seconds ||
       snap.arena?.winner || snap.isOnWater || snap.airfield?.grounded ? undefined
-      : snap.isStalling ? 'critical' : (snap.stallRatio??0)>=threshold ? 'caution'
-      : snap.limitingPitch ? 'limit' : undefined;
+      : snap.isStalling ? 'critical' : snap.limitingPitch ? 'limit'
+      : (snap.stallRatio??0)>=threshold ? 'caution' : undefined;
     if(level!==previous){
       stall.hidden=!level;
       if(level)stall.dataset.level=level;
       else delete stall.dataset.level;
-      stall.textContent=level==='critical'?'STALL · EASE STICK':level==='caution'?'EASE STICK':level?'PITCH LIMIT':'';
     }
+    // A negative angle of attack calls for releasing forward pressure, even
+    // when upright. A reversal can change that advice within the same level.
+    const ease=aoa<0 ? 'EASE FORWARD PRESSURE' : 'EASE BACK PRESSURE';
+    setReadout(stall,level==='critical' ? 'STALL · '+ease : level==='caution' ? ease
+      : level==='limit' ? (aoa<0 ? 'PUSH LIMIT' : 'PULL LIMIT') : '');
     // A pull can trade speed for height deliberately. Coach only sustained
     // speed loss at low power, and yield immediately to safety warnings.
     const climb=q('#climb-cue');

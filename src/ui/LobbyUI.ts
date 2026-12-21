@@ -1,3 +1,4 @@
+import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
@@ -200,7 +201,9 @@ export class LobbyUI {
         if(teams || !duel)parts.push(allies+(teams?' Red AI':' friendly AI')+(allies?' ('+label('ally-skill')+')':''));
       }
     }
-    if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
+    const carrier=select('pacific-start').value==='carrier' && !select('pacific-start').parentElement!.hidden;
+    if(carrier)parts.push(teams?'Carrier launch · Corsair':'CV-47 · '+label('pacific-plane'));
+    else if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
@@ -322,6 +325,7 @@ export class LobbyUI {
       .join('');
   }
 
+  private readonly carrierMaps=new Set<PacificMap>();
   private map:PacificMap='lagoon';
   private render(gamepads: ConnectedGamepadInfo[]): void {
     // A controller change or loadout edit rebuilds the lobby. Preserve the
@@ -370,6 +374,7 @@ export class LobbyUI {
         <div class="dispatch-copy">
           <div class="paused-actions">
             <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button>
+            <button type="button" id="btn-paused-controls" aria-haspopup="dialog">Key bindings</button>
             <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
             <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>Finish flight &amp; log</button>
           </div>
@@ -390,6 +395,9 @@ export class LobbyUI {
           </div>
           <div id="aircraft-options" hidden>
             <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
+            <label hidden>Start<select id="pacific-start">
+              <option value="air">Airborne</option><option value="carrier">Carrier · CV-47</option>
+            </select></label>
             <label hidden>Weapon<select id="arena-weapon" aria-describedby="arena-boost">
               ${Object.values(arenaWeapons).map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}
             </select></label>
@@ -685,6 +693,7 @@ export class LobbyUI {
     this.container.querySelector('#btn-pilot-log')?.addEventListener('click',()=>{
       openPilotLog(()=>net.inRoom || net.joiningRoom || net.status==='connecting' || this.container.classList.contains('paused'));
     });
+    this.container.querySelector('#btn-paused-controls')?.addEventListener('click',()=>this.remapper.open());
     this.container.querySelector('#btn-controls')?.addEventListener('click', () => {
       this.remapper.open();
     });
@@ -740,7 +749,6 @@ export class LobbyUI {
         maps.querySelector('#map-brief')!.textContent=course.points.length+' gates · '+region.description;
       }
     };
-    picker.onchange=preview;
     preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
@@ -750,12 +758,50 @@ export class LobbyUI {
     const escort=this.container.querySelector<HTMLSelectElement>('#escort-count')!;
     const plane=this.container.querySelector<HTMLSelectElement>('#pacific-plane')!;
     const tip=this.container.querySelector<HTMLElement>('#aircraft-brief')!;
+    const launch=this.container.querySelector<HTMLSelectElement>('#pacific-start')!;
+    const starts=this.carrierMaps;
+    const canLaunch=()=>isFighter(plane.value) && plane.value!=='mitchell';
+    const syncStart=(mode?:string)=>{
+      const teams=mode==='dogfight' && rules.value==='teams';
+      const free=mode==='free' && naval.value!=='breakwater';
+      const available=(teams || free) && (!net.inRoom || net.isHost);
+      launch.parentElement!.hidden=!available;
+      launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
+      const deck=available && starts.has(this.map);
+      launch.value=deck?'carrier':'air';
+      if(deck && !canLaunch()){
+        plane.value='corsair';
+        showHandling();
+      }
+      if(deck){
+        tip.hidden=false;
+        tip.textContent=teams?'One launch lane per side. Other pilots and bots start airborne.':
+          'CV-47 · Keep power up through launch. Climb away and retract the gear.';
+      }
+      if(free){
+        briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':brief('free')[1];
+      }
+      drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
+        deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map):undefined);
+    };
+    launch.onchange=()=>{
+      if(launch.value==='carrier')starts.add(this.map);
+      else starts.delete(this.map);
+      showHandling();
+      syncStart(sortie);
+      this.updatePlan();
+    };
     const showHandling=()=>{
       updatePlate();
       tip.hidden=!isFighter(plane.value);
       tip.textContent=isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
     };
-    plane.addEventListener('change',showHandling);
+    plane.addEventListener('change',()=>{
+      if(!canLaunch() && !launch.parentElement!.hidden)starts.delete(this.map);
+      showHandling();
+      syncStart(sortie);
+    });
+    picker.onchange=()=>{preview();showHandling();syncStart(sortie);};
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
     const botEnemies=this.container.querySelector<HTMLSelectElement>('#bot-enemies')!;
     const botAllies=this.container.querySelector<HTMLSelectElement>('#bot-allies')!;
@@ -776,6 +822,7 @@ export class LobbyUI {
       this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',local);
       this.showWeapon();
       showHandling();
+      syncStart(mode);
     };
     // Restore only on entry or a pilot change. Opening the pause menu,
     // renaming a pilot and rebuilding controls must preserve unsaved edits.
@@ -887,6 +934,7 @@ export class LobbyUI {
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent,briefing.textContent,run.textContent]=brief(mode);
       preview();
+      syncStart(mode);
     };
     naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie="free"]')!);
     choices.forEach(button=>button.onclick=()=>choose(button));
@@ -933,7 +981,7 @@ export class LobbyUI {
           const {enemies,allies,models}=syncRoster();
           const rotating=teams && teamLimit.value==='rotating';
           const control=rotating || (teams && teamLimit.value==='control');
-          const battle={map:this.map,teams,control,rotating,killLimit:teams && !control?Number(teamLimit.value):0,
+          const battle={map:this.map,teams,control,rotating,carrierStart:teams && launch.value==='carrier',killLimit:teams && !control?Number(teamLimit.value):0,
             minutes:teams?Number(teamMinutes.value):0,collisions:collisions.value==='on',enemies,allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
           if(!net.inRoom){
@@ -962,6 +1010,7 @@ export class LobbyUI {
         const model=sortie!=='circuit' && !duel && isFighter(plane.value)?plane.value:'catalina';
         if(sortie==='dogfight' && soloBots())savePilotKit(model);
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
+          carrierStart:sortie==='free' && naval.value!=='breakwater' && canLaunch() && launch.value==='carrier',
           breakwater:sortie==='free' && naval.value==='breakwater',
           enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});

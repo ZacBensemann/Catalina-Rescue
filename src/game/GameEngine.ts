@@ -1,3 +1,6 @@
+import {CarrierLaunch,carrierSite,teamCarrierSites} from './CarrierLaunch';
+import {createCarrier} from '../world/Carrier';
+import type {SquadOrder} from './Arena';
 import {RearThreat} from './RearThreat';
 import {GearContact} from '../graphics/GearContact.ts';
 import {BlisterTouch} from '../input/BlisterTouch';
@@ -126,6 +129,7 @@ export class GameEngine {
   get audio(){return this.sound;}
   private radioChatter=true;
   private radioEvents?:RadioEvents;
+  private heardOrder?:SquadOrder;
   private readonly radioForward=new THREE.Vector3();
   setRadioChatter(enabled:boolean){
     this.radioChatter=enabled;
@@ -133,6 +137,7 @@ export class GameEngine {
   }
   private stopRadio(){
     if(!this.radioEvents)return;
+    this.heardOrder=undefined;
     this.radioEvents=undefined;
     this.sound.stopRadio();
   }
@@ -156,6 +161,12 @@ export class GameEngine {
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
   private formation?: Formation;
+  private carrierLaunch?:CarrierLaunch;
+  private carrier?:{x:number,z:number};
+  private teamCarriers?:ReturnType<typeof teamCarrierSites>;
+  issueOrder(order:SquadOrder){
+    if(!this.paused && this.missionState==='playing')this.arena?.issueOrder(order);
+  }
   private arena?:Arena;
   private localArena?:LocalArena;
   private kitChoice?:{model:ArenaModelId,weapon:ArenaWeaponId};
@@ -210,6 +221,14 @@ export class GameEngine {
       this.landPlane=plane;
       plane.root.visible=true;
       if(['blister_gunner','winch_cam'].includes(this.cameraRig.getMode()))this.cameraRig.setMode('chase');
+    }
+    if(this.teamCarriers && row.team){
+      const base=this.teamCarriers[row.team];
+      const other=this.teamCarriers[row.team==='blue'?'red':'blue'];
+      this.carrierLaunch=row.deck && model!=='catalina'
+        ? new CarrierLaunch(this.flight,model,base.x,base.z,false,base.reverse)
+        : new CarrierLaunch(this.flight,model,base.x,base.z,true,base.reverse);
+      this.carrierLaunch.watchOther(other);
     }
     this.stats={...this.stats,fireRate:1000/weapon.intervalMs,bulletDamage:weapon.damage,bulletSpeed:weapon.speed,splashRadius:0};
     this.gunPort=0;
@@ -689,6 +708,17 @@ export class GameEngine {
     this.station=undefined;
     this.stationHealth=100;
     this.stationSmoke=0;
+    this.carrierLaunch=undefined;
+    this.carrier=undefined;
+    this.teamCarriers=config.arena?.carrierStart ? teamCarrierSites(config.pacificMap) : undefined;
+    if(this.teamCarriers){
+      for(const base of Object.values(this.teamCarriers)){
+        const ship=createCarrier(base.reverse?48:47);
+        ship.position.set(base.x,0,base.z);
+        if(base.reverse)ship.rotation.y=Math.PI;
+        this.scene.add(ship);
+      }
+    }
     this.world = new PacificWorld(this.scene,nz,config.pacificMap);
     this.tasman = nz ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
@@ -755,7 +785,15 @@ export class GameEngine {
       this.flight.throttle = 0.86;
       if(isFighter(config.model) && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
-        this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
+        if(config.carrierStart && config.model!=='mitchell' && config.sortie==='free' && !config.arena && !config.breakwater){
+          this.carrier=carrierSite(config.pacificMap);
+          const {x,z}=this.carrier;
+          const ship=createCarrier();
+          ship.position.set(x,0,z);
+          this.scene.add(ship);
+          const wing=multiplayer.inRoom && multiplayer.mySeat==='wingman';
+          this.carrierLaunch=new CarrierLaunch(this.flight,config.model,x,z,wing);
+        }else this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         if(solo)this.flight.throttle=Math.max(.82,this.flight.throttle);
         this.aircraft.root.visible=false;
         this.landPlane=config.model==='mitchell'?new Mitchell(this.scene,true,livery):new LandPlane(this.scene,config.model,true,livery);
@@ -777,6 +815,7 @@ export class GameEngine {
       : undefined;
     if(this.formation){
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
+      this.formation.carrierStart=!!this.carrier;
       this.formation.airframe=config.loadout.airframe;
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
@@ -1276,7 +1315,7 @@ export class GameEngine {
     this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
     const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
-    const physHit = this.flight.step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    const physHit = (this.carrierLaunch ?? this.flight).step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
     if(this.tasman){
       const {x,y,z}=this.flight.position;
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
@@ -1289,6 +1328,7 @@ export class GameEngine {
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
+    if(this.carrierLaunch)this.impactReason ||= this.carrierLaunch.impactReason ?? '';
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
       if(this.arena){
@@ -1560,6 +1600,7 @@ export class GameEngine {
       fireDir = aiGun.worldTargetDir ?? null;
     }
 
+    if(this.arena?.own?.deckProtected)wantsFire=false;
     if (wantsFire && fireDir && this.fireCooldown <= 0) {
       const spread = (this.landPlane?.root ? .004 : 0.012) * synergy.turretDispersionScale;
       fireDir.x += (Math.random() - 0.5) * spread;
@@ -1857,7 +1898,7 @@ export class GameEngine {
     const model=this.config.model==='cessna'?'C172':isFighter(this.config.model)?fighters[this.config.model].label.toUpperCase():'PBY';
     const clock=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
     const [destination,x,z]=landmarks[this.destination];
-    const hint=!f.engineRunning?'ENGINE OFF / K TO START':this.parkingBrake?'PARKING BRAKE / P TO RELEASE':
+    const hint=!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
       f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':'RWY 02 / SHIFT POWER / S ROTATE':
       f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
       destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
@@ -2027,8 +2068,12 @@ export class GameEngine {
        !voice?.contains('live') && !voice?.contains('receiving')){
       this.radioEvents??=new RadioEvents();
       const kills=formation?.scores?.rows.find(r=>r.id===this.logScoreId)?.kills??this.entities.personalKills;
-      this.sound.updateRadio(this.radioEvents.update(this.arena,this.aircraft.hull,kills,!!rearThreat,
-        enemies,this.flight.position,this.flight.getForwardVector(this.radioForward)));
+      const call=this.radioEvents.update(this.arena,this.aircraft.hull,kills,!!rearThreat,
+        enemies,this.flight.position,this.flight.getForwardVector(this.radioForward));
+      const order=this.arena?.squadron?.order;
+      const reply=this.heardOrder && this.heardOrder!==order?order:undefined;
+      this.heardOrder=order;
+      this.sound.updateRadio(call==='tracking' && reply ? reply : call??reply);
     }else this.stopRadio();
     this.saveFlight(rescued);
     this.fate.textContent='';
@@ -2059,6 +2104,8 @@ export class GameEngine {
         }:undefined,
         breakwater:patrol,
         arena:this.arena?.hud,
+        carrier:this.carrier,teamCarriers:this.teamCarriers,
+        launchHint:this.carrierLaunch?.hint || (this.arena?.own?.deckProtected?'LAUNCH SHIELD / GUNS SAFE':undefined),
         rearThreat,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
@@ -2068,7 +2115,7 @@ export class GameEngine {
         airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
-        altitudeMeters: this.flight.telemetry.altitudeMeters,
+        altitudeMeters: this.carrierLaunch && this.flight.groundHeight!==null ? Math.max(0,this.flight.position.y-1.5) : this.flight.telemetry.altitudeMeters,
         verticalSpeedMs: this.flight.telemetry.verticalSpeedMs,
         headingDeg: this.flight.telemetry.headingDeg,
         throttlePct: this.flight.throttle * 100,

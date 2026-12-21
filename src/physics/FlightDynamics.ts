@@ -538,15 +538,22 @@ export class FlightDynamics {
     this.stallRatio = airborne ? liftEval.stallRatio : 0;
     this.preStall = airspeed > 8 ? smoothstep(.82, 1, this.stallRatio) : 0;
 
-    // Allow for elevator travel and pitch inertia as the wing approaches
-    // buffet. Only cap back pressure, leaving recovery and roll fully manual.
+    // Predict the wing load one actuator response ahead. Restrict only
+    // commands driving farther from zero AoA, never recovery or a release.
     let elevator = cmdElevator;
-    if (this.pitchLimiter && this.retractable && airborne && airspeed > 8 && alpha > 0 && cmdElevator > 0) {
+    if (this.pitchLimiter && this.retractable && airborne && airspeed > 8 && alpha * cmdElevator > 0) {
       const rise = previousRatio > 0 ? clamp((this.stallRatio - previousRatio) / dt, 0, 3) : 0;
       const predicted = this.stallRatio + .16 * rise;
-      elevator = Math.min(cmdElevator, 1 - smoothstep(.60, .96, predicted));
+      const direction = Math.sign(cmdElevator);
+      const critical = Math.abs(direction > 0 ? liftEval.alphaCritPos : liftEval.alphaCritNeg);
+      const projectedCL = direction * liftEval.cl + 5.15 * 1.12 * critical * .16 * rise;
+      const projectedG = qDyn * wingArea * projectedCL / (mass * gravity);
+      const loadLimit = direction > 0 ? 7.5 : 4;
+      const resistance = Math.max(smoothstep(.60, .96, predicted),
+        smoothstep(.64, 1, projectedG / loadLimit));
+      elevator = direction * Math.min(Math.abs(cmdElevator), 1 - resistance);
     }
-    this.limitingPitch = elevator < cmdElevator;
+    this.limitingPitch = elevator !== cmdElevator;
     this.elevatorDeflection = lerp(this.elevatorDeflection, elevator, Math.min(1, dt * 11.5));
 
     const qNorm = clamp(qDyn / 1450, 0, 2.5);

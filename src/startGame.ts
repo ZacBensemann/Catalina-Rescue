@@ -1,3 +1,7 @@
+import {prepareScore} from './audio/SampledScore';
+import {prepareRadio} from './audio/RadioChatter';
+import pilots from './assets/audio/pilots.json';
+import {SquadronPanel} from './ui/SquadronPanel';
 import {multiplayer as net} from './net/MultiplayerClient';
 import { MissionConfig, isFighter } from './types';
 import { GameEngine } from './game/GameEngine';
@@ -14,6 +18,7 @@ import {readPacificMap} from './world/PacificMaps';
 import {wingKit} from './game/WingKits';
 
 export function startGame(crew: CrewLink) {
+  void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
   const defaultConfig: MissionConfig = {
     seats: {
       pilot: { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' },
@@ -47,6 +52,7 @@ export function startGame(crew: CrewLink) {
         exitArena();
         return;
       }
+      squadron.update(undefined);
       engine.setPaused(true);
       hud.hide();
       lobby.show(engine.canReturnToMatch(),engine.canFinishFreeFlight(),!!lastConfig.localArena);
@@ -65,8 +71,10 @@ export function startGame(crew: CrewLink) {
     },
   });
 
+  const squadron=new SquadronPanel(hudRoot,order=>engine.issueOrder(order));
   const flightMap = new FlightMap(hudRoot);
   const settings = FlightSettings.shared(c=>engine.setConditions(c));
+  if(settings.battleMusic)void prepareScore(new URL('./assets/audio/soundings.mp3',import.meta.url).href);
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
     if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free'),cfg.duel))return;
     if(launching)return;
@@ -110,6 +118,7 @@ export function startGame(crew: CrewLink) {
     onHudUpdate: (snap, islands) => {
       settings.liveView=snap.missionState==='playing' ? snap.cameraMode : undefined;
       hud.update(snap,islands);
+      squadron.update(snap.missionState==='playing' && !engine.isPaused ? snap.arena?.squadron : undefined);
       flightMap.update(snap,islands,engine.chart);
       crew.update(snap);
     },
@@ -122,6 +131,7 @@ export function startGame(crew: CrewLink) {
         hud.show();
         engine.setPaused(false);
       } else {
+        squadron.update(undefined);
         engine.setPaused(true);
         hud.hide();
         lobby.show(true,engine.canFinishFreeFlight(),!!lastConfig.localArena);
@@ -245,6 +255,7 @@ export function startGame(crew: CrewLink) {
       !net.players.find(p=>p.id===net.playerId)?.ready || (mode!=='dogfight'&&mode!=='free'))return;
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
+    cfg.carrierStart=mode==='free' && world.extra?.carrierStart===true;
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;

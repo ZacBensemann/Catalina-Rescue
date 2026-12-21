@@ -95,8 +95,25 @@ export class RemoteMotion {
     }
     if(!this.coasting && !this.settling)return this;
     this.target.fromArray(this.sample);
-    if(this.coasting)this.target.addScaledVector(this.velocity,Math.min(this.age,this.predictionLimit));
-    this.position.lerp(this.target,1-Math.exp(-(this.settling?20:32)*dt));
+    // Integrate most of the reported speed directly. Leave a small reserve
+    // for smoothing packet jitter, rather than filtering all forward motion.
+    // Limit prediction along the latest track, even on a late render frame.
+    if(this.coasting){
+      const v=this.velocity, p=this.position, t=this.target;
+      const radiusSq=v.lengthSq()*this.predictionLimit*this.predictionLimit;
+      const before=p.distanceToSquared(t);
+      const advance=dt*.85;
+      p.addScaledVector(v,advance);
+      // Bound the whole coast vector during turns. Outside the sphere after
+      // packet loss, only accept motion that closes the gap. Never snap back.
+      const after=p.distanceToSquared(t);
+      if(after>radiusSq && after>before){
+        if(before>radiusSq)p.addScaledVector(v,-advance);
+        else p.lerp(t,1-Math.sqrt(radiusSq/after));
+      }
+      t.addScaledVector(v,Math.min(this.age,this.predictionLimit));
+    }
+    this.position.lerp(this.target,1-Math.exp(-(this.settling ? 20 : 13)*dt));
     this.quaternion.slerp(this.rotation,1-Math.exp(-23*dt));
     return this;
   }

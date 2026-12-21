@@ -62,23 +62,26 @@ for (const model of models) {
     }
   }
 
-  test(model + ' gives immediate full recovery authority with the limiter engaged', () => {
+  for (const sign of [1,-1]) test(model + ' releases immediately to recover from ' + (sign>0?'pull':'push'), () => {
     const a = prepare(model, 60, 1, true);
     const b = prepare(model, 60, 1, true);
     for (let i = 0; i < 60; i++) {
-      a.step(1);
-      b.step(1);
+      a.step(sign);
+      b.step(sign);
     }
     assert.equal(a.f.limitingPitch, true);
-    // Start from identical elevator travel and angular velocity.
+    // The pilot has full authority until crossing into the opposite AoA.
     b.f.pitchLimiter = false;
+    let recovering = 0;
     for (let i = 0; i < 60; i++) {
-      a.step(-1);
-      b.step(-1);
+      a.step(-sign);
+      b.step(-sign);
+      if (a.f.telemetry.aoaDeg * sign <= 0) break;
+      recovering++;
       assert.equal(a.f.limitingPitch, false);
       assert.deepEqual(a.f.telemetry, b.f.telemetry);
     }
-    assert.ok(a.f.telemetry.pitchDeg < 0);
+    assert.ok(recovering > 0 && recovering < 60);
   });
 }
 
@@ -95,8 +98,8 @@ for (const model of ['cessna', 'catalina']) {
   });
 }
 
-test('a sustained push can still cause a negative stall and receives advance warning', () => {
-  const {f, step} = prepare('mustang', 60, 0.75, true);
+test('a manual sustained push can still cause a negative stall and receives advance warning', () => {
+  const {f, step} = prepare('mustang', 60, 0.75, false);
   let warned = false;
   for (let i = 0; i < 60; i++) {
     step(-1);

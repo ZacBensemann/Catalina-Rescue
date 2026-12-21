@@ -541,3 +541,60 @@ test('Xbox throttle and combo bindings suppress conflicting defaults and work af
   input.dispose();
   resetControlBindings();
 });
+
+test('Live remap consumes held inputs until release and preserves engine bindings on resume', t=>{
+  resetControlBindings();
+  const actions=[];
+  const input=new InputManager({onLandAction:action=>actions.push(action)});
+  const pad=makePad({id:'Xbox Wireless Controller',mapping:'standard',axes:[0,.9,0,0]});
+  mockPads=[pad];
+  globalThis.document={querySelector:selector=>selector==='#control-remapper[open]'};
+  t.after(()=>{input.dispose();delete globalThis.document;mockPads=[];resetControlBindings();});
+  const seat={role:'pilot',control:'keyboard',gamepadIndex:-1,label:'KB'};
+  const poll=()=>input.getPilotInput(seat,true);
+  const down=(code,repeat=false)=>[...windowListeners.get('keydown')].at(-1)({code,repeat});
+  const up=code=>[...windowListeners.get('keyup')].at(-1)({code});
+  const device={deviceName:pad.id,deviceKey:deviceKeyForGamepad(pad)};
+  down('Space');
+  setBtn(pad,3,true);
+  saveControlBindings({version:1,keys:{engine:'KeyN'},
+    axes:{pitch:{...device,axisIndex:1,inverted:false,deadzone:.06,expo:0}},
+    buttons:{engine:{...device,buttonIndex:3}}});
+  delete globalThis.document;
+  assert.equal(input.pilotFireKey(),false);
+  input.suppressMenuButtons();
+  assert.equal(input.keyLabel('engine'),'N');
+  down('KeyN',true);
+  down('KeyK');
+  up('KeyK');
+  assert.equal(poll().pitch,0);
+  assert.deepEqual(actions,[]);
+  setBtn(pad,3,false);
+  pad.axes[1]=0;
+  poll();
+  setBtn(pad,3,true);
+  pad.axes[1]=.9;
+  assert.ok(poll().pitch>.7);
+  poll();
+  up('KeyN');
+  down('KeyN');
+  down('KeyN',true);
+  up('KeyN');
+  assert.deepEqual(actions,['engine','engine']);
+});
+
+test('Storage failure keeps isolated live bindings and allows reset to the default engine key',t=>{
+  resetControlBindings();
+  const storage=globalThis.localStorage;
+  const input=new InputManager();
+  t.after(()=>{input.dispose();globalThis.localStorage=storage;resetControlBindings();});
+  const state=loadControlBindings();
+  globalThis.localStorage={...storage,setItem(){throw Error('quota');},removeItem(){throw Error('blocked');}};
+  state.keys.engine='KeyN';
+  saveControlBindings(state);
+  state.keys.engine='KeyX';
+  assert.equal(input.keyLabel('engine'),'N');
+  assert.equal(loadControlBindings().keys.engine,'KeyN');
+  resetControlBindings();
+  assert.equal(input.keyLabel('engine'),'K');
+});

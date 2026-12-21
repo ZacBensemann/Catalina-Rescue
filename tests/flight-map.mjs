@@ -120,3 +120,12 @@ test('Compact chart gives an obscured threat a bearing cue and retires it when t
   assert.equal(display(0,220,0).length,0);
   assert.equal(display(0,600).length,0);
 });
+
+test('Team flight map labels are colored by carrier and retire after the sortie',t=>{
+  const {draw,labels}=setup(t);
+  draw('dogfight','lagoon',[],{teamCarriers:{
+    red:{x:0,z:450,reverse:false},blue:{x:0,z:-250,reverse:true}}});
+  assert.deepEqual(labels.filter(([,id])=>id.startsWith('CV-')),[['#ff8080','CV-47'],['#6cdcff','CV-48']]);
+  draw('free','lagoon');
+  assert.ok(!labels.some(([,id])=>id.startsWith('CV-')));
+});

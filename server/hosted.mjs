@@ -17,7 +17,7 @@ if(local && process.argv.includes('--local-accounts')){
 }
 
 const root = new URL('../dist/',import.meta.url);
-const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
+const types = {'.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.bin':'application/octet-stream'};
 const files = new Map();
 // Only serve build outputs registered here. Request paths never reach the filesystem.
@@ -29,7 +29,7 @@ function register(path,immutable){
     const meta=accounts?'<meta name="local-pilot-accounts" content="1">':'';
     data=Buffer.from(data.toString().replace('<head>','<head><meta name="crew-same-origin" content="1">'+meta));
   }
-  const gzip = type==='image/jpeg' ? null : gzipSync(data);
+  const gzip = type==='image/jpeg' || type==='audio/mpeg' ? null : gzipSync(data);
   files.set('/'+path,{data,gzip,type,immutable});
 }
 register('index.html',false);

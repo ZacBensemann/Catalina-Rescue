@@ -139,8 +139,20 @@ export class InputManager {
   public bindings: ControlBindingsState = loadControlBindings();
   private prevCustomBtn: Partial<Record<ButtonAction, boolean>> = {};
   private customBrakeBaselines: Partial<Record<'leftBrake' | 'rightBrake', { key: string; rest: number }>> = {};
+  private waitingForCentre = new Set<AxisAction>();
   private handleBindingsChanged = (): void => {
     this.reloadBindings();
+    this.releaseControls();
+    if(typeof document==='undefined' || !document.querySelector?.('#control-remapper[open]'))return;
+    // A captured button may now operate an engine, gear or another switch.
+    // Require release even if the remapper closes with the button held.
+    this.suppressMenuButtons(true);
+    for(const action of ['pitch','roll','yaw'] as const){
+      const binding=this.bindings.axes[action];
+      if(!binding)continue;
+      const raw=this.findConnectedByDeviceKey(binding.deviceKey)?.axes[binding.axisIndex]??0;
+      if(Math.abs(raw)>.25)this.waitingForCentre.add(action);
+    }
   };
 
   // Exposed pilot-stick hotkeys for solo stick gameplay (Fire, Winch/Defuse, Repair, Free-look)
@@ -193,12 +205,14 @@ export class InputManager {
 
   public reloadBindings(): void {
     this.bindings = loadControlBindings();
+    this.waitingForCentre.clear();
     this.heldChord.clear();
     this.prevCustomBtn = {};
     this.customBrakeBaselines = {};
   }
 
   public setBindings(next: ControlBindingsState): void {
+    this.waitingForCentre.clear();
     this.bindings = {
       version: 1,
       axes: { ...next.axes },
@@ -226,7 +240,9 @@ export class InputManager {
   }
 
   /** A menu press belongs to the menu until that particular button comes up. */
-  public suppressMenuButtons(): void {
+  public suppressMenuButtons(capturing=false): void {
+    this.releaseMenuButtons();
+    const prior=new Map(this.menuButtons);
     this.menuButtons.clear();
     this.pilotStickFire = this.pilotStickInteract = this.padGround = false;
     this.mouseDownLeft = this.mouseDownRight = false;
@@ -240,7 +256,10 @@ export class InputManager {
       // only its weapons use: e.g. a held RT must still operate throttle.
       const held = new Map<number,'menu'|'fire'>();
       for(let i=0;i<pad.buttons.length;i++){
-        if(menuButtonDown(pad,i))held.set(i,buttons.includes(i)?'menu':'fire');
+        if(menuButtonDown(pad,i)){
+          const gated=capturing || buttons.includes(i) || prior.get(pad.index)?.held.get(i)==='menu';
+          held.set(i,gated?'menu':'fire');
+        }
       }
       const axis = role === 'yoke' && pad.axes.length === 3 ? 2 : 9;
       const povAxis = role && role !== 'pad' && povHeld(pad.axes[axis]) ? axis : undefined;
@@ -679,6 +698,10 @@ export class InputManager {
     if (!gp) return null;
     const raw = gp.axes?.[binding.axisIndex];
     if (raw === undefined || !Number.isFinite(raw)) return null;
+    if(this.waitingForCentre.has(action)){
+      if(Math.abs(raw)>Math.max(.12,binding.deadzone))return 0;
+      this.waitingForCentre.delete(action);
+    }
 
     if (unipolar) {
       if (action === 'leftBrake' || action === 'rightBrake') {
@@ -715,8 +738,12 @@ export class InputManager {
     return this.keys.has(this.keyCode('bail')) || this.isCustomButtonPressed('bail');
   }
 
+  public keyLabel(action:KeyAction):string {
+    return formatKeyCode(this.keyCode(action));
+  }
+
   public bailKeyLabel():string {
-    return formatKeyCode(this.keyCode('bail'));
+    return this.keyLabel('bail');
   }
 
   // Reserve modifiers so that pressing the first button never toggles its

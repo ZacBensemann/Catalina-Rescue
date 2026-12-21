@@ -1,6 +1,7 @@
 import {Scene,Vector3,Quaternion,Group,Mesh,BufferAttribute,MeshStandardMaterial,type BufferGeometry,type PerspectiveCamera} from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ArenaCatalina} from '../graphics/ArenaCatalina.ts';
+import {fighterDetail,fighterLOD} from './FighterLOD';
 import {DamageContact,damagePoint} from './DamageContact.ts';
 import {LandPlane} from '../entities/LandPlane';
 import {RemoteMotion,remoteStreamExpired} from './RemoteMotion';
@@ -23,14 +24,21 @@ import type {LocalArena} from './LocalArena';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
+export type SquadOrder='cover'|'attack'|'regroup'|'defend'|'auto';
+export type SquadStatus={order:SquadOrder,seconds:number,count:number,target?:string,leader?:string};
+type ActiveOrder={order:Exclude<SquadOrder,'auto'>,leader:string,seconds:number,target?:string};
 type Row={
+  // A deck spawn lasts for one life. Launch protection ends separately.
+  deck?:boolean,deckProtected?:boolean,
   killerId?:string,
   model?:ArenaModelId,weapon?:ArenaWeaponId,nextModel?:ArenaModelId,nextWeapon?:ArenaWeaponId,
   gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty
 };
-type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina};
+type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina,seen?:number};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
+  carrierStart?:boolean,
+  orders?:Partial<Record<Team,ActiveOrder>>,
   clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
   id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,
   betaSeconds?:number,betaEnded?:boolean,winner?:Team|'draw'|'ffa',winnerId?:string,winnerName?:string
@@ -72,6 +80,7 @@ function fighterTemplate(scene:Scene,kind:Exclude<ArenaModelId,'catalina'>):Grou
 
 export class Arena {
   private models=new Map<string,RemotePlane>();
+  private modelFrame=0;
   private templates=new Map<ArenaModelId,Group>();
   private target=new Vector3();
   private last=0;
@@ -267,7 +276,13 @@ export class Arena {
     camera.updateMatrixWorld();
     this.view=(killer?'KILL CAM · ':'WATCHING ')+this.pilotName(target);
   }
-  get own(){return this.state.rows.find(r=>r.id===this.playerId);}
+  private ownIndex=-1;
+  get own(){
+    const rows=this.state.rows,id=this.playerId;
+    if(!id)return;
+    if(rows[this.ownIndex]?.id!==id)this.ownIndex=rows.findIndex(r=>r.id===id);
+    return rows[this.ownIndex];
+  }
   motionFor(id:string):RemoteMotion|undefined {
     const model=this.models.get(id);
     return model?.root.visible ? model.motion : undefined;
@@ -278,7 +293,7 @@ export class Arena {
       const catalina=new ArenaCatalina();
       return {kind,catalina,root:catalina.root,motion,damage:new DamageContact()};
     }
-    return {kind,root:this.fighterExterior(kind).clone(),motion,damage:new DamageContact()};
+    return {kind,root:fighterLOD(this.fighterExterior(kind)),motion,damage:new DamageContact()};
   }
   private fighterExterior(kind:Exclude<ArenaModelId,'catalina'>):Group {
     // Late joins can introduce fighters to an initially bot-only match.
@@ -302,7 +317,7 @@ export class Arena {
     if(!lost?.pose || lost.id===this.playerId || !lost.model || lost.model==='catalina')return;
     // The last snapshot may arrive before a new airframe has been rendered.
     const model=this.models.get(lost.id);
-    const source=model?.kind===lost.model ? model.root : this.fighterExterior(lost.model);
+    const source=model?.kind===lost.model ? fighterDetail(model.root) : this.fighterExterior(lost.model);
     const position=new Vector3().fromArray(lost.pose);
     const rotation=new Quaternion().fromArray(lost.pose,3).normalize();
     const velocity=new Vector3().fromArray(lost.pose,7);
@@ -335,24 +350,58 @@ export class Arena {
     if(left===right)return left?'BOTH ENGINES DAMAGED':'';
     return (left>right?'LEFT':'RIGHT')+' ENGINE '+(Math.max(left,right)>=100?'OUT':'DAMAGED');
   }
+  private readonly playerIndices=new Int8Array(16).fill(-1);
   private pilotName(row:Row){
-    return row.bot ? row.name || 'AI '+(row.slot+1) : this.local ? row.name || 'You' :
-      net.players.find(p=>p.id===row.id)?.name || 'Pilot '+(row.slot+1);
+    if(row.bot)return row.name || 'AI '+(row.slot+1);
+    if(this.local)return row.name || 'You';
+    // Cache only an index, never the player or callsign. The room may mutate
+    // or reorder its players while the arena slot remains occupied.
+    const players=net.players;
+    let index=this.playerIndices[row.slot];
+    if(players[index]?.id!==row.id){
+      index=players.findIndex(p=>p.id===row.id);
+      this.playerIndices[row.slot]=index;
+    }
+    return players[index]?.name || 'Pilot '+(row.slot+1);
   }
   private makeRank(row:Row){
     const {id,slot,kills,assists=0,deaths,team,bot,skill}=row;
     return {id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),
       mine:id===this.playerId,name:this.pilotName(row)};
   }
+  private squadCache?:SquadStatus;
+  get squadron():SquadStatus|undefined{
+    const state=this.state;
+    if(!state.teams || state.winner || state.betaEnded || this.crashed || this.contactsExpired)return;
+    const own=this.own;
+    if(!own?.team || !own.hp || own.bailed || own.life!==this.life)return;
+    const active=state.orders?.[own.team];
+    // Check live rows, including wingmen waiting for their next life.
+    let count=0,target:string|undefined,leader:string|undefined;
+    for(const row of state.rows){
+      if(row.team===own.team && row.bot)count++;
+      if(active?.target===row.id)target=this.pilotName(row);
+      if(active?.leader===row.id && row.team===own.team)leader=row===own?'You':this.pilotName(row);
+    }
+    if(!count)return;
+    const order=active?.order??'auto',seconds=Math.ceil(active?.seconds??0);
+    const old=this.squadCache;
+    if(old && old.order===order && old.seconds===seconds && old.count===count && old.target===target && old.leader===leader)return old;
+    return this.squadCache={order,seconds,count,target,leader};
+  }
+  issueOrder(order:SquadOrder):void{
+    // The referee chooses the target and confirms changes through snapshots.
+    if(this.squadron)this.send('arenaOrder',{order});
+  }
   private rankCache?:{roster:ReturnType<Arena['makeRank']>[],sorted:ReturnType<Arena['makeRank']>[]};
   private standings(){
     // Network poses change at 20 Hz. Scores, seats and callsigns change much less often.
-    const rows=this.state.rows,cache=this.rankCache;
+    const rows=this.state.rows,cache=this.rankCache,playerId=this.playerId;
     if(cache && rows.length===cache.roster.length){
       let i=0;
       for(;i<rows.length;i++){
         const row=rows[i],old=cache.roster[i];
-        if(row.id!==old.id || row.slot!==old.slot || row.team!==old.team || (row.id===this.playerId)!==old.mine ||
+        if(row.id!==old.id || row.slot!==old.slot || row.team!==old.team || (row.id===playerId)!==old.mine ||
           row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists ||
           (row.bot?row.skill:undefined)!==old.skill || this.pilotName(row)!==old.name)break;
       }
@@ -376,7 +425,7 @@ export class Arena {
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
       model:own?.model,weapon:own?.weapon,nextModel:own?.nextModel,nextWeapon:own?.nextWeapon,boost:!!this.local?.boost,
-      signal,betaSeconds,betaEnded,winner,winnerId,winnerName,
+      signal,betaSeconds,betaEnded,winner,winnerId,winnerName,squadron:this.squadron,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
   }
   private send(kind:string,data={}){
@@ -396,7 +445,8 @@ export class Arena {
     this.replay=undefined;
   }
   fire(origin:Vector3,direction:Vector3){
-    if(this.own?.hp && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
+    const own=this.own;
+    if(own?.hp && !own.deckProtected && !this.crashed)this.send('arenaShot',{shot:[...origin.toArray(),...direction.toArray()]});
   }
   update(dt:number,f:FlightDynamics,entities:MissionEntities,onSpawn?:(position:Vector3,heading:number,row:Row)=>boolean){
     // Physics caps frame time. Use real elapsed time for network silence
@@ -407,18 +457,15 @@ export class Arena {
     this.contactsExpired=!this.local && !this.state.winner && remoteStreamExpired(this.receivedAt,now);
     this.ring?.update(this.state.zone);
     const own=this.own;
-    this.contacts.length=0;
+    const frame=++this.modelFrame,playerId=this.playerId;
+    let contactCount=0,seen=0;
     // Spread emitters across four frames of the smoke clock, including in full rooms.
     const previous=Math.floor(this.smokeClock);
     this.smokeClock+=dt*24;
     const phase=Math.floor(this.smokeClock);
     const slot=phase===previous ? -1 : phase%4;
-    for(const [id,model] of this.models)if(!this.state.rows.some(r=>r.id===id)){
-      this.scene.remove(model.root);
-      this.models.delete(id);
-    }
     for(const row of this.state.rows){
-      if(row.id===this.playerId)continue;
+      if(row.id===playerId)continue;
       let model=this.models.get(row.id);
       if(!row.hp || !row.pose || this.contactsExpired){
         if(model?.root.visible && !row.hp){
@@ -430,6 +477,8 @@ export class Arena {
           }else entities.spawnExplosion(model.root.position,0xff7432,16,10);
         }
         if(model){
+          model.seen=frame;
+          seen++;
           model.root.visible=false;
           model.motion.reset();
           model.damage.reset();
@@ -443,6 +492,8 @@ export class Arena {
         this.scene.add(model.root);
         this.models.set(row.id,model);
       }
+      model.seen=frame;
+      seen++;
       const {root,motion,catalina}=model;
       motion.step(dt,row.pose,row.life,!!this.state.winner,elapsed);
       root.visible=motion.hasPose;
@@ -464,8 +515,18 @@ export class Arena {
       if(this.state.collisions)this.scrape(row,root.position,root.quaternion,entities);
       if(row.slot%4===slot && root.position.distanceToSquared(f.position)<900*900)
         this.trail(row,root.position,root.quaternion,entities);
-      this.contacts.push({x:root.position.x,z:root.position.z,integrity:row.hp,slot:row.slot,
-        friendly:!!row.team && row.team===own?.team});
+      const contact=this.contacts[contactCount++] ??= {x:0,z:0,integrity:0,slot:0,friendly:false};
+      contact.x=root.position.x;
+      contact.z=root.position.z;
+      contact.integrity=row.hp;
+      contact.slot=row.slot;
+      contact.friendly=!!row.team && row.team===own?.team;
+    }
+    this.contacts.length=contactCount;
+    // Every row has a unique pilot id. Only scan the models on a departure.
+    if(seen!==this.models.size)for(const [id,model] of this.models)if(model.seen!==frame){
+      this.scene.remove(model.root);
+      this.models.delete(id);
     }
     if(!own)return;
     const spawn=own.life!==this.life;

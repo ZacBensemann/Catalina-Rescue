@@ -227,3 +227,32 @@ test('Prediction stays within 12 m at extreme speed and recovers from invalid sa
   exact(motion.step(dt, straight(.2), 1), straight(.2));
   assert.equal(motion.hasPose,true);
 });
+
+// Prior to velocity feed-forward, 20 Hz straight snapshots with the uneven
+// arrival pattern above measured 2.59 / 2.78 / 2.80 m and 33.22 / 31.50 / 21.70
+// m/s RMS jitter. Keep headroom for changes in frame pacing and quantization.
+test('Delayed packets do not reintroduce full-speed filtering lag', t => {
+  for(const hz of [30,60,120]){
+    for(const path of [straight,turn]){
+      const [,result]=compare(hz,path,uneven,false);
+      t.diagnostic(hz+' Hz '+path.name+' mean '+result.mean.toFixed(2)+' m, jitter '+result.jitter.toFixed(2)+' m/s');
+      assert.ok(result.mean<2.25);
+      assert.ok(result.jitter<19);
+    }
+  }
+});
+
+test('A sudden transverse velocity change keeps the whole prediction inside the coast radius',()=>{
+  for(const hz of [30,60,120]){
+    const motion=new RemoteMotion();
+    motion.step(1/hz,fastFlyby(0),1);
+    const pose=fastFlyby(.05);
+    pose[7]=220;
+    pose[9]=0;
+    const anchor=new Vector3().fromArray(pose);
+    for(let frame=0;frame<hz;frame++){
+      motion.step(1/hz,pose,1);
+      assert.ok(motion.position.distanceTo(anchor)<=12+1e-6);
+    }
+  }
+});

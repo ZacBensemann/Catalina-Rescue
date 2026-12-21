@@ -1,4 +1,4 @@
-"""Hosted Edge: exercise the Mustang's stall cue and optional back-stick limiter."""
+"""Hosted Edge: exercise the Mustang's stall cue and bidirectional pitch assist."""
 import os
 from pathlib import Path
 
@@ -27,6 +27,7 @@ def check(browser, phone):
         press('[data-sortie=free]')
         page.select_option('#pacific-plane', 'mustang')
         press('#btn-run')
+        expect(camera).to_be_visible(timeout=45000)
         expect(camera).to_contain_text('CHASE')
         if phone:
             camera.tap()
@@ -77,7 +78,7 @@ def check(browser, phone):
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         states = page.evaluate('window.stallHistory')
         levels = [s['level'] for s in states]
-        labels = {'limit':'PITCH LIMIT', 'caution':'EASE STICK', 'critical':'STALL · EASE STICK'}
+        labels = {'limit':'PULL LIMIT', 'caution':'EASE BACK PRESSURE', 'critical':'STALL · EASE BACK PRESSURE'}
         assert all(s['visible'] and s['text']==labels[s['level']] for s in states), states
         if assisted:
             assert 'limit' in levels and 'critical' not in levels, states
@@ -88,9 +89,15 @@ def check(browser, phone):
     try:
         page.goto(os.environ['GAME_URL'])
         press('#flight-settings-open')
-        expect(limiter).not_to_be_checked()
-        limiter.check()
+        expect(limiter).to_be_checked()
+        limiter.uncheck()
         press('#fs-close')
+        press('#flight-settings-open')
+        expect(limiter).to_be_checked()
+        limiter.uncheck()
+        page.select_option('[name=controls]', 'touch' if phone else 'keyboard')
+        press('#flight-settings button[type=submit]')
+        page.reload()
         press('#flight-settings-open')
         expect(limiter).not_to_be_checked()
         press('#fs-close')
@@ -111,7 +118,7 @@ def check(browser, phone):
         expect(settings).to_be_hidden()
         page.reload()
         press('#flight-settings-open')
-        expect(limiter).not_to_be_checked()
+        expect(limiter).to_be_checked()
         assert not errors, errors
     finally:
         page.close()

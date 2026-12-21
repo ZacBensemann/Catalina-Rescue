@@ -59,3 +59,32 @@ for(const [id,{islands}] of Object.entries(pacificMaps)){
     }
   });
 }
+
+test('CV-47 replaces the start, aligns the first course leg and clears on airborne launch',()=>{
+  const svg={setAttribute(){}};
+  const carrier={x:1500,z:12000};
+  for(const circuit of [false,true]){
+    drawDispatchMap(svg,'lagoon',circuit,carrier);
+    const marker=svg.innerHTML.match(/aria-label="CV-47" transform="translate\(([^)]+)\)"/)[1];
+    const [u,v]=pair(marker);
+    assert.ok(Math.abs(Math.hypot(u,v)-36)<.01);
+    assert.ok(Math.abs(u/v-carrier.x/(carrier.z+240))<.001);
+    assert.doesNotMatch(svg.innerHTML,/M0 -3L2.5 2/);
+    if(circuit)assert.equal(svg.innerHTML.match(/<polyline points="([^ ]+)/)[1],marker);
+    drawDispatchMap(svg,'lagoon',circuit);
+    assert.doesNotMatch(svg.innerHTML,/CV-47/);
+  }
+});
+
+test('Team carriers replace a single CV and show opposed bow directions and colors',()=>{
+  const svg={setAttribute(){}};
+  drawDispatchMap(svg,'fjord',false,{x:0,z:0},{
+    red:{x:0,z:11000,reverse:false},blue:{x:0,z:-13000,reverse:true}});
+  const markers=[...svg.innerHTML.matchAll(/aria-label="(CV-\d+)" transform="translate\(([^)]+)\)([^"]*)"/g)];
+  assert.equal(markers.length,2);
+  assert.deepEqual(markers.map(m=>[m[1],m[3]]),[['CV-47',''],['CV-48',' rotate(180)']]);
+  assert.ok(pair(markers[0][2])[1]>0);
+  assert.ok(pair(markers[1][2])[1]<0);
+  assert.match(svg.innerHTML,/stroke="#ff8080"/);
+  assert.match(svg.innerHTML,/stroke="#6cdcff"/);
+});

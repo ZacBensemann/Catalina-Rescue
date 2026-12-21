@@ -83,9 +83,15 @@ function sendCloseFrame(socket, code = 1000, reason = '') {
 
 // A shared cache belongs to exactly one multicast, never to a client or room.
 export function writeTextFrame(socket,text,{droppable=false,queueLimit=BACKPRESSURE_LIMIT_BYTES,shared}={}){
-  if(droppable && socket.writableLength>=queueLimit)return false;
+  // Honor Node's drain signal independently for each connection. A result,
+  // room change or other reliable packet must still pass through immediately.
+  if(droppable && (socket.writableNeedDrain || socket.writableLength>=queueLimit))return false;
   const frame=shared?.frame ?? encodeFrame(OP_TEXT,Buffer.from(text,'utf8'));
   if(shared)shared.frame=frame;
+  // Count the incoming frame too. Otherwise even one byte under the budget
+  // admits another complete old snapshot. Always allow a first frame on an
+  // empty queue, including an unusually large roster or wreck update.
+  if(droppable && socket.writableLength>0 && socket.writableLength+frame.length>queueLimit)return false;
   socket.write(frame);
   return true;
 }

@@ -10,8 +10,6 @@ primary_region = 'sin'
   dockerfile = 'Dockerfile'
 
 [env]
-  # Trial instances stop after five minutes of machine uptime. Leave time for standings.
-  MAYDAY_BETA_SECONDS = '270'
   PUBLIC_ORIGIN = 'https://mayday-pacific.fly.dev'
 
 [http_service]

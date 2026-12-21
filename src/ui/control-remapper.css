@@ -84,6 +84,9 @@
 }
 
 .remap-body {
+  min-height:0;
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
   overflow-y: auto;
   padding: 16px 20px 20px;
   display: flex;
@@ -257,6 +260,11 @@
   cursor: pointer;
 }
 
+#control-remapper :focus-visible {
+  outline:2px solid #ffcc77;
+  outline-offset:2px;
+}
+
 .remap-btn:hover {
   border-color: #ffb443;
   color: #ffb443;
@@ -309,10 +317,13 @@
   background: #082332;
 }
 
-@media (max-width: 760px) {
+@media (pointer:coarse) {
+  #control-remapper button { min-height:44px; min-width:44px }
+}
+@media (max-width: 900px) {
   .remap-row,
   .remap-action-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0,1fr);
   }
 }
 

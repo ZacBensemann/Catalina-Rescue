@@ -314,6 +314,9 @@ export class MultiplayerClient {
   private lastInputBits = -1;
   private lastSnapSentAt = -Infinity;
   private lastWingSentAt = -Infinity;
+  private lastArenaPoseAt = -Infinity;
+  private lastArenaId?: unknown;
+  private lastArenaLife?: unknown;
   private snapTick = 0;
 
   private readonly worldBuffer: SnapshotBuffer<WorldSnapshot>;
@@ -467,6 +470,8 @@ export class MultiplayerClient {
 
   private resetRoomState(): void {
     this._room = null;
+    this.lastArenaPoseAt = -Infinity;
+    this.lastArenaId = this.lastArenaLife = undefined;
     this.betaDeadline = undefined;
     this.latestWorld = null;
     this.worldBuffer.reset();
@@ -702,12 +707,23 @@ export class MultiplayerClient {
   /** One-off gameplay event (e.g. wingman hit report `{kind:'hit', data:{enemyId, dmg}}`, to host id). */
   sendGameEvent(kind: string, data?: Record<string, unknown>, to?: string): boolean {
     if (!this.inRoom) return false;
-    // A pose is only a few hundred bytes. Waiting for the camera-frame
-    // budget would queue seconds of obsolete flight behind a slow uplink.
-    if(kind==='arenaPose' && this.congested(1024))return false;
-    if(kind==='stationFrame' && this.congested())return false;
+    // Never retain a pose for a later flush. The next flight tick supplies
+    // a fresher one. A trickle of other traffic must not starve the referee
+    // of positions, so allow a periodic refresh under the existing hard cap.
     const msg: GameEventMsg = { t: 'evt', kind, data };
     if (to) msg.to = to;
+    if(kind==='arenaPose'){
+      if(this.congested(1024))return false;
+      const at=now();
+      if(this.congested(0) && data?.id===this.lastArenaId && data?.life===this.lastArenaLife &&
+         at-this.lastArenaPoseAt<125)return false;
+      if(!this.send(msg))return false;
+      this.lastArenaPoseAt=at;
+      this.lastArenaId=data?.id;
+      this.lastArenaLife=data?.life;
+      return true;
+    }
+    if(kind==='stationFrame' && this.congested())return false;
     return this.send(msg);
   }
 
