@@ -397,6 +397,7 @@ export class LobbyUI {
     // advertised sortie and options so the host launches the same match.
     const focus=document.activeElement;
     const restore=focus instanceof HTMLElement && this.container.contains(focus) ? focus : null;
+    let multiplayer=this.container.querySelector('[data-mode-group][aria-current=true]')?.getAttribute('data-mode-group')==='multi';
     const previousMode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
     const rosterOpen=this.container.querySelector<HTMLDetailsElement>('#bot-roster')?.open;
     const previousOptions=Array.from(this.container.querySelectorAll<HTMLSelectElement>('.dispatch select'),
@@ -451,30 +452,11 @@ export class LobbyUI {
           ${modeLibrary()}
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
-          <div id="pacific-options">
-            <svg viewBox="-1100 -1370 2200 2200" aria-hidden="true"></svg>
-            <div>
-              <label>Map <select id="pacific-map"></select></label>
-              <div id="map-brief" aria-live="polite"></div>
-            </div>
-          </div>
-          <div id="aircraft-options" hidden>
-            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
-            <label hidden>Start<select id="pacific-start">
-              <option value="air">Airborne</option><option value="carrier">Carrier · CV-47</option>
-            </select></label>
-            <label hidden>Weapon<select id="arena-weapon" aria-describedby="arena-boost">
-              ${Object.values(arenaWeapons).map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}
-            </select></label>
-            <div id="arena-boost" aria-live="polite" hidden></div>
-            <div id="aircraft-brief" aria-live="polite"></div>
-            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
-          </div>
-          <div id="escort-options" hidden>
-            <label class="battle-rule">Rules
-              <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="quick">Quick Play · 5 min + vote</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+          <div id="battle-options" hidden>
+            <label class="battle-rule">Game mode
+              <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="quick">Quick Play</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
             </label>
-            <div id="quick-play-plan" hidden><strong>5 min · Free-for-all</strong>15s vote for the next map, rules and aircraft</div>
+            <div id="quick-play-plan" hidden><strong>5 min rounds</strong>Free-for-all first · 15s vote between rounds</div>
             <label class="battle-rule" hidden>Round ends by
               <select id="round-end">
                 <option value="kills">Kills</option>
@@ -504,6 +486,28 @@ export class LobbyUI {
                 <option value="on">On · Enemies</option>
               </select>
             </label>
+            <details id="battle-brief"><summary>How to play</summary></details>
+          </div>
+          <div id="pacific-options">
+            <svg viewBox="-1100 -1370 2200 2200" aria-hidden="true"></svg>
+            <div>
+              <label>Map <select id="pacific-map"></select></label>
+              <div id="map-brief" aria-live="polite"></div>
+            </div>
+          </div>
+          <div id="aircraft-options" hidden>
+            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
+            <label hidden>Start<select id="pacific-start">
+              <option value="air">Airborne</option><option value="carrier">Carrier · CV-47</option>
+            </select></label>
+            <label hidden>Weapon<select id="arena-weapon" aria-describedby="arena-boost">
+              ${Object.values(arenaWeapons).map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}
+            </select></label>
+            <div id="arena-boost" aria-live="polite" hidden></div>
+            <div id="aircraft-brief" aria-live="polite"></div>
+            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
+          </div>
+          <div id="escort-options" hidden>
             <label>Enemy fighters
               <select id="fighter-count"><option value="0" disabled>None</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
             </label>
@@ -921,6 +925,7 @@ export class LobbyUI {
       syncAircraft(sortie);
     };
     const soloBots=()=>!net.inRoom && rules.value==='coop';
+    const battle=this.container.querySelector<HTMLElement>('#battle-options')!;
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick()?'5':roundEnd.value==='time'?teamMinutes.value:'0';
@@ -929,7 +934,8 @@ export class LobbyUI {
     const showFightBrief=()=>{
       const timed=roundEnd.value==='time';
       const objective=['rotating','control'].includes(goal());
-      fightOptions.querySelector<HTMLElement>('#quick-play-plan')!.hidden=!quick();
+      battle.querySelector<HTMLElement>('#quick-play-plan')!.hidden=!quick();
+      battle.querySelector<HTMLElement>('#battle-brief')!.hidden=quick();
       roundEnd.parentElement!.hidden=!isArena() || quick() || objective;
       teamLimit.parentElement!.hidden=rules.value!=='teams' || timed;
       ffaLimit.parentElement!.hidden=rules.value!=='arena' || timed;
@@ -996,7 +1002,7 @@ export class LobbyUI {
     this.syncDogfight=status=>{
       if(inRoom!==net.inRoom){
         inRoom=net.inRoom;
-        if(!inRoom && sortie==='dogfight')loadKit(true);
+        if(!inRoom){multiplayer=false;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
         if(!inRoom && rules.value!=='coop'){
@@ -1026,7 +1032,9 @@ export class LobbyUI {
       syncAircraft(mode);
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
-      fightOptions.hidden=mode!=='dogfight';
+      fightOptions.hidden=battle.hidden=mode!=='dogfight';
+      if(mode==='dogfight')battle.querySelector('#battle-brief')!.append(briefing);
+      else title.after(briefing);
       this.container.querySelector<HTMLElement>('#nz-options')!.hidden = mode !== 'tasman';
       sortie = mode === 'free' || mode === 'dogfight' || mode === 'circuit' ? mode : undefined;
       [title.textContent,briefing.textContent,run.textContent]=brief(mode);
@@ -1056,26 +1064,33 @@ export class LobbyUI {
       if(mode==='free')id=naval.value==='breakwater'?'breakwater':naval.value==='3'?'naval':launch.value==='carrier'?'deck':'free';
       if(mode==='dogfight'){
         id=rules.value;
-        if(id==='coop' && !net.inRoom)id='bots';
+        if(id==='coop' && !net.inRoom && !multiplayer)id='bots';
         if(id==='teams' && goal()==='control')id='control';
         if(id==='teams' && goal()==='rotating')id='hop';
       }
+      if(id==='free' && (multiplayer || net.inRoom))id='formation';
+      if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
+      if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]'))run.textContent='Host / Join';
+      else run.textContent=brief(mode)[2];
     };
     reflectMode();
     this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
-    installModeLibrary(this.container,id=>{
+    installModeLibrary(this.container,choice=>{
+      const id=choice.replace(/^solo-/,'');
       const room=()=>document.getElementById('crew-link-open')?.click();
       if(id==='room')return room();
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
+      multiplayer=this.container.querySelector(`#list-multi [data-mode-choice="${choice}"]`)!==null;
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
       if(['run','circuit','tasman'].includes(id))pick(id);
-      else if(['free','deck','naval','breakwater'].includes(id)){
+      else if(['formation','free','deck','naval','breakwater'].includes(id)){
         naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
         if(id==='deck')starts.add(this.map);
         else starts.delete(this.map);
         if(naval.value!=='0')plane.value='mitchell';
         pick('free');
+        if(id==='formation' && !net.inRoom){reflectMode();return room();}
       }else{
         pick('dogfight');
         const objective=id==='control'||id==='hop';
@@ -1090,6 +1105,10 @@ export class LobbyUI {
       this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
+      if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]')){
+        document.getElementById('crew-link-open')?.click();
+        return;
+      }
       const cfg = structuredClone(this.config);
       cfg.pacificMap=maps.hidden ? undefined : this.map;
       cfg.seats.ops = {role:'ops', control:'ai', label:'AI', gamepadIndex:-1};

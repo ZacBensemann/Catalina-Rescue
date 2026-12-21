@@ -17,10 +17,10 @@ globalThis.getComputedStyle = nav => ({direction:nav.direction});
 
 function menu(direction = 'ltr') {
   const calls = [];
-  const buttons = Array.from({length:8}, (_, i) => {
+  const buttons = Array.from({length:7}, (_, i) => {
     const button = new FakeElement();
     button.button = button;
-    button.group = i < 5;
+    button.group = i < 2;
     button.focus = () => calls.push('focus ' + i);
     button.click = () => calls.push('click ' + i);
     return button;
@@ -68,33 +68,38 @@ function menu(direction = 'ltr') {
 
 test('Flight mode keys focus without activation, wrap, and consume navigation', () => {
   const {press, buttons} = menu();
-  press('Home', 3, 0);
-  press('End', 1, 4);
-  press('ArrowLeft', 0, 4);
-  press('ArrowRight', 4, 0);
+  press('Home', 1, 0);
+  press('End', 0, 1);
+  press('ArrowLeft', 0, 1);
+  press('ArrowRight', 1, 0);
   press('ArrowUp', 0, null);
-  press('ArrowDown', 4, 'click 4');
+  press('ArrowDown', 1, 'click 1');
   const icon = new FakeElement();
   icon.button = buttons[1];
-  press('ArrowRight', 1, 2, {target:icon});
+  press('ArrowRight', 1, 0, {target:icon});
 });
 
-test('RTL reverses horizontal motion only', () => {
+test('RTL wraps between both triggers and keeps vertical navigation', () => {
   const {press} = menu('rtl');
-  press('ArrowLeft', 4, 0);
-  press('ArrowRight', 0, 4);
+  press('ArrowLeft', 1, 0);
+  press('ArrowRight', 0, 1);
   press('ArrowDown', 5, 6);
-  press('Home', 3, 0);
+  press('Home', 1, 0);
 });
 
 test('Navigation skips modes disabled or hidden after binding', () => {
   const {press, buttons} = menu();
-  buttons[1].disabled = buttons[2].hidden = buttons[3].ariaDisabled = true;
-  press('ArrowRight', 0, 4);
-  press('ArrowLeft', 4, 0);
-  press('Home', 3, null);
+  buttons[1].disabled = true;
+  press('ArrowRight', 0, 0);
+  press('ArrowLeft', 1, null);
   buttons[1].disabled = false;
   press('ArrowRight', 0, 1);
+  buttons[3].disabled = buttons[4].hidden = buttons[5].ariaDisabled = true;
+  press('ArrowDown', 2, 6);
+  press('ArrowUp', 6, 2);
+  press('Home', 5, null);
+  buttons[3].disabled = false;
+  press('ArrowDown', 2, 3);
 });
 
 test('Native activation, Tab, modifiers, composition and other controls are untouched', () => {
@@ -112,16 +117,16 @@ test('Native activation, Tab, modifiers, composition and other controls are unto
 
 test('Open list navigation wraps vertically and Escape toggles the expanded group', () => {
   const {press, buttons} = menu();
-  buttons[2].expanded = true;
-  press('ArrowDown', 2, 5);
-  press('ArrowDown', 7, 5);
-  press('ArrowUp', 5, 7);
-  press('Home', 6, 5);
-  press('End', 6, 7);
-  for (const key of ['ArrowLeft', 'ArrowRight', 'Enter', ' ']) press(key, 6, null);
-  press('Escape', 6, 'click 2');
-  press('Escape', 3, 'click 2');
-  buttons[6].listHidden = true;
-  press('ArrowDown', 5, 7);
-  press('ArrowDown', 6, null);
+  buttons[1].expanded = true;
+  press('ArrowDown', 1, 2);
+  press('ArrowDown', 6, 2);
+  press('ArrowUp', 2, 6);
+  press('Home', 3, 2);
+  press('End', 3, 6);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Enter', ' ']) press(key, 3, null);
+  press('Escape', 3, 'click 1');
+  press('Escape', 0, 'click 1');
+  buttons[3].listHidden = true;
+  press('ArrowDown', 2, 4);
+  press('ArrowDown', 3, null);
 });

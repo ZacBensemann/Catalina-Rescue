@@ -173,12 +173,6 @@
 /* Pair each bot count with its skill even when collision rules are visible. */
 .dispatch-copy:has(#aircraft-options[data-local-arena]) {
   #escort-options:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 10px; margin-bottom:8px }
-  #escort-options label:has(:is(#team-limit,#ffa-limit,#team-minutes)) {
-    grid-column:auto; grid-template-columns:minmax(0,1fr); gap:4px;
-  }
-  #escort-options label:has(:is(#fight-rules,#round-end,#arena-collisions)) {
-    grid-column:1/-1; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px;
-  }
   #escort-options label:has(:is(#bot-enemies,#enemy-skill)) { color:#b9e2ff }
   #escort-options label:has(:is(#bot-allies,#ally-skill)) { color:#ffbba4 }
   #dispatch-ready { margin:4px 0 8px; padding:6px 9px; font-size:12px }
@@ -201,7 +195,7 @@
     grid-template-rows:max-content max-content 1fr auto auto auto;
     column-gap:clamp(12px,3vw,30px);
     width:100%; max-width:1000px; align-items:start;
-    .sorties, h2, p, #pacific-options { grid-column:1 }
+    .sorties, h2, p, #battle-options, #pacific-options { grid-column:1 }
     .sorties button { padding-inline:2px; font-size:clamp(8px,1.1vw,10px) }
     #aircraft-options { grid-area:5/1/7 }
     #escort-options { grid-area:1/2/4; padding:8px; background:#071b29ed; border-radius:5px; font-size:12px }
@@ -257,7 +251,7 @@
     column-gap:clamp(12px,3vw,30px);
     width:100%; max-width:1000px;
     h1 { font-size:31px; margin:0 }
-    .sorties, h2, p, #pacific-options, #aircraft-options { grid-column:1 }
+    .sorties, h2, p, #battle-options, #pacific-options, #aircraft-options { grid-column:1 }
     .sorties button { padding-inline:2px; font-size:clamp(8px,1.1vw,10px) }
     #escort-options { grid-area:1/2/5; align-self:start; background:#071b29df; padding:8px; border-radius:5px }
     .dispatch-actions { grid-area:5/2; align-self:start }
@@ -272,3 +266,57 @@
   #lobby-root .dispatch h1{margin-bottom:32px}
   .dispatch nav.sorties{margin-bottom:8px}
 }
+
+/* Battle setup follows reading and keyboard order, from rules to the roster. */
+#battle-options:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;
+  margin:0 0 10px;padding:10px 12px;background:#071c2ae6;border-radius:4px
+}
+#battle-options label:not([hidden]){
+  display:grid;align-items:center;gap:4px;color:#f3c884;
+  font:700 11px/1.2 system-ui;letter-spacing:.06em;text-transform:uppercase
+}
+#battle-options label:has(:is(#fight-rules,#arena-collisions)){
+  grid-column:1/-1;grid-template-columns: auto minmax(0,1fr);gap:16px
+}
+#battle-options select{width:100%;min-width:0;padding:5px 8px;border:1px solid #86a3ae66}
+#battle-options #quick-play-plan:not([hidden]){
+  padding:0;border:none;background:none;color:#c3d6df;gap:2px 8px
+}
+#lobby-root .dispatch-copy:has(#battle-options:not([hidden])){
+  .sorties{margin-bottom:12px}
+  h1{font-size:clamp(35px,6vh,74px);margin:6px 0 14px}
+  h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  p{font-size:13px;line-height:1.35;margin:5px 0 10px}
+  #pacific-options{margin-bottom:10px;padding:6px 12px;border:0;background:#071c2ae6}
+  #pacific-options svg{width:54px;height:54px}
+  #map-brief{font-size:12px}
+  #aircraft-options:not([hidden]),#escort-options:not([hidden]){
+    padding:10px 12px;background:#071c2ae6;border-radius:4px;margin-bottom:10px
+  }
+  #escort-options:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+  #escort-options:not(:has(> label:not([hidden]))){display:none}
+  #arena-boost{font-size:11px;background:none;border:0;padding:0;color:#c0d4dc}
+  #btn-custom{display:none}
+  @media(min-width:761px) and (min-height:541px){.squadron{display:none}}
+  @media(pointer:coarse){select{min-height:44px}}
+}
+#lobby-root .dispatch-copy:has(#battle-options:not([hidden]) #quick-play-plan:not([hidden])){
+  h2,p{display:none}
+}
+@media(min-width:620px) and (max-height:540px){
+  #lobby-root:not(.paused) .dispatch-copy:has(#battle-options:not([hidden])){
+    #battle-options{grid-column:1}
+    grid-template-rows:auto auto auto auto auto auto;
+    #aircraft-options{grid-area:1/2/3}
+    #escort-options{grid-area:3/2}
+    #pacific-options{grid-row:3}
+    #dispatch-ready{grid-area:4/2}
+    .dispatch-actions{grid-area:5/2}
+    .dispatch-extras{grid-area:6/2}
+  }
+}
+
+#battle-brief{grid-column:1/-1;font:600 12px/1.4 system-ui;color:#b8d6e7}
+#battle-brief summary{cursor:pointer}
+#battle-options:not(:has(label:not([hidden]) #round-end)) label:has(#team-limit){grid-column:1/-1}

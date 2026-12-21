@@ -47,11 +47,11 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
                               limit = '0', minutes = '0', touch = false, offline = false, beta = false): Brief {
   switch (mode) {
     case 'dogfight': {
-      if(rule==='quick')return ['02  /  Quick Play',
-        'Start on your selected map. Choose opponents and difficulty, then vote between rounds.'+
-        (beta && !offline?' The beta clock can cut a round or vote short.':''),
+      if(rule==='quick')return ['Quick Play',
+        beta && !offline ? 'Play five-minute rounds and vote between them until the beta ends.'
+          : 'Fly five-minute rounds and vote on the next flight.',
         'Start Quick Play'];
-      if(rule==='solo')return ['02  /  Solo dogfight',
+      if(rule==='solo')return ['Solo dogfight',
         'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
         'Fly solo'];
       if (rule === 'arena' || rule === 'teams') {
@@ -59,7 +59,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         const title = rule === 'arena' ? 'Free-for-all'
           : limit === 'rotating' ? 'Island Hop'
           : limit === 'control' ? 'Hold the Sky' : 'Team battle';
-        return ['02  /  ' + title, orders, offline ? 'Start battle' : 'Fly dogfight'];
+        return [title, orders, offline ? 'Start battle' : 'Fly dogfight'];
       }
       const orders = rule === 'series'
         ? 'Win three rounds to take the match. Draws score nothing. Both aircraft return in 5 seconds with crews aboard.'
@@ -67,34 +67,34 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         ? 'Host against one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters hunt both pilots.'
         : 'Clear the skies over the islands. Choose enemy fighters and friendly escorts, then fly solo or bring a gunner.';
       const title = rule === 'series' ? 'First to 3' : rule === 'duel' ? 'Duel' : 'Co-op';
-      return ['02  /  ' + title, orders, 'Fly dogfight'];
+      return [title, orders, 'Fly dogfight'];
     }
     case 'free': {
-      if (naval === 'breakwater') return ['03  /  Operation Breakwater',
+      if (naval === 'breakwater') return ['Operation Breakwater',
         'Sink a gunboat in 45 seconds to start the strike, or scout two patrols. Destroy radar for 350 points and shorter enemy gun range. Follow the gold ring home.',
         'Launch Breakwater'];
       const key=briefingKeys();
       const practice = naval === '3'
         ? (touch ? ' Three gunboats on patrol. Tap Bomb to attack.'
           : ` Three gunboats on patrol. Press ${key('dropBomb')} or tap Bomb to attack.`) : '';
-      return [naval === '3' ? '03  /  Naval patrol' : '03  /  Open Pacific',
+      return [naval === '3' ? 'Naval patrol' : 'Open Pacific',
         (touch ? 'Start at 320 m. Drag the right stick to turn or climb. Hold Fire for a burst.'
           : `Start at 320 m. ${key('rollLeft')} / ${key('rollRight')} to roll, ${key('pitchUp')} to loop, ${key('yawLeft')} / ${key('yawRight')} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
         'Start free flight'];
     }
     case 'circuit':
-      return ['04  /  Lagoon Circuit',
+      return ['Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
     case 'tasman': {
       const key=briefingKeys();
-      return ['05  /  Tasman Bay',
+      return ['Tasman Bay',
         touch ? 'Fly from Motueka to Abel Tasman or Māpua. Start airborne to practise the approach or choose the runway for takeoff.'
           : `Fly from Motueka to Abel Tasman or Māpua. ${key('engine')} engine · ${key('parking')} parking brake · ${key('groundBrake')} wheel brakes · ${key('throttleUp')} power · ${key('pitchUp')} rotate · ${key('destination')} destination.`,
         'Fly NZMK'];
     }
     default:
-      return ['01  /  Orange Smoke',
+      return ['Orange Smoke',
         'Follow the smoke to the downed pilot. Hold below 48 m at 75 kt or less for the winch, then return to the tender.',
         'Fly rescue run \u00a0 →'];
   }

@@ -7,8 +7,8 @@ type Category={
   modes:[id:string,title:string,description:string,symbol:string][];
 };
 
-const groups:Category[]=[
-  {id:'solo',title:'Solo challenges',symbol:'M8 3h8v7a4 4 0 0 1-8 0ZM8 5H3q0 6 5 6m8-6h5q0 6-5 6m-4 3v6m-5 1h10',modes:[
+const [solo,flight,multi]:Category[]=[
+  {id:'solo',title:'Solo Play',symbol:'M8 3h8v7a4 4 0 0 1-8 0ZM8 5H3q0 6 5 6m8-6h5q0 6-5 6m-4 3v6m-5 1h10',modes:[
     ['run','Rescue','Lift survivors from the sea','M2 19q3-3 5 0t5 0t5 0t5 0M12 2v13m-6-5 6 5 6-5M5 4h14'],
     ['circuit','Circuit','Race the clock through gates','M12 5a8 8 0 1 0 .1 0M9 2h6m-3 0v3m0 8 4-4'],
     ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
@@ -16,8 +16,8 @@ const groups:Category[]=[
     ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
   ]},
   {id:'free',title:'Free flight',symbol:'M12 2a10 10 0 1 0 .1 0M16 8l-3 5-5 3 3-5Z',modes:[
-    ['free','Pacific islands','Explore at your own pace','M2 17h20M3 13h3a6 6 0 0 1 12 0h3M12 2v2M4 5l2 2m14-2-2 2M6 21h12'],
-    ['tasman','Tasman','Fly from Motueka, New Zealand','M2 19 11 4l5 9 2-4 4 10ZM7 11l3 1 2-2 3 2'],
+    ['free','Free flight · Pacific','Explore the islands at your own pace','M2 17h20M3 13h3a6 6 0 0 1 12 0h3M12 2v2M4 5l2 2m14-2-2 2M6 21h12'],
+    ['tasman','Free flight · Tasman','Fly from Motueka, New Zealand','M2 19 11 4l5 9 2-4 4 10ZM7 11l3 1 2-2 3 2'],
     ['deck','Carrier takeoff','Launch from the flight deck','M3 20 7 8h10l4 12ZM12 15V2m-4 4 4-4 4 4'],
     ['naval','Naval patrol','Hunt three gunboats','M2 12h20l-4 5H6ZM7 12V8h9v4m-5-4V3h5v2h-5M3 21q2-2 5 0t5 0t5 0'],
   ]},
@@ -34,6 +34,12 @@ const groups:Category[]=[
   ]},
 ];
 
+const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','hop'].includes(id));
+solo.modes.push(...flight.modes);
+for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
+multi.modes.push(['formation','Free flight','Explore the Pacific with your crew',flight.symbol]);
+const groups=[solo,multi];
+
 function icon(path:string){
   return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
@@ -41,8 +47,14 @@ function icon(path:string){
 
 function sortie(id:string){
   if(['custom','room'].includes(id))return '';
-  if(['naval','breakwater','deck'].includes(id))return 'free';
+  if(['formation','naval','breakwater','deck'].includes(id))return 'free';
   return ['run','circuit','tasman','free'].includes(id)?id:'dogfight';
+}
+
+function sectionTitle(id:string){
+  const names:Record<string,string>={run:'Missions & challenges',free:'Free flight','solo-quick':'Battles with bots',
+    quick:'Battles',duel:'Duels & co-op',formation:'Free flight'};
+  return names[id]?`<div class="mode-section">${names[id]}</div>`:'';
 }
 
 export function modeLibrary(){
@@ -51,7 +63,7 @@ export function modeLibrary(){
       ${icon(group.symbol)}<span>${group.title}</span><i aria-hidden="true"></i>
     </button>`).join('')}
     ${groups.map(group=>`<div class="mode-list" id="list-${group.id}" role="group" aria-labelledby="group-${group.id}" hidden>
-      ${group.modes.map(([id,title,detail,symbol])=>`<button type="button" data-mode-choice="${id}"
+      ${group.modes.map(([id,title,detail,symbol])=>`${sectionTitle(id)}<button type="button" data-mode-choice="${id}"
           ${sortie(id)?`data-sortie="${sortie(id)}" aria-pressed="${id==='run'}"`:''}>
         ${icon(symbol)}<span><strong>${title}</strong><small>${detail}</small></span>
       </button>`).join('')}

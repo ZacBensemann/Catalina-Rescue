@@ -10,26 +10,38 @@ const fight=(rule,limit='0',minutes='0',contact='off')=>
   dispatchBrief('dogfight',rule,'0',contact,limit,minutes)[1];
 
 test('Changing sorties restores the right objectives and launch labels',()=>{
-  const [,rescue]=dispatchBrief('run');
+  const [heading,rescue]=dispatchBrief('run');
+  assert.equal(heading,'Orange Smoke');
+  assert.equal(dispatchBrief('circuit')[0],'Lagoon Circuit');
+  assert.equal(dispatchBrief('tasman')[0],'Tasman Bay');
   assert.match(rescue,/48 m.*75 kt/);
   assert.match(dispatchBrief('circuit')[1],/gold.*82 kt/);
   assert.match(dispatchBrief('tasman')[1],/Motueka.*parking brake/);
   const [patrol,practice]=dispatchBrief('free','coop','3');
-  assert.equal(patrol,'03  /  Naval patrol');
+  assert.equal(patrol,'Naval patrol');
   assert.match(practice,/320 m.*touch Fire.*tap Bomb/);
   const [title,orders,action]=dispatchBrief('free','coop','breakwater');
-  assert.match(title,/Operation Breakwater/);
+  assert.equal(title,'Operation Breakwater');
   assert.match(orders,/45 seconds.*two patrols.*350 points/);
   assert.equal(action,'Launch Breakwater');
   assert.doesNotMatch(dispatchBrief('free')[1],/gunboats|radar/);
-  assert.equal(dispatchBrief('free')[0],'03  /  Open Pacific');
+  assert.equal(dispatchBrief('free')[0],'Open Pacific');
+});
+
+test('Quick Play explains the round and vote in one sentence',()=>{
+  for(const offline of [false,true]){
+    const [,orders,action]=dispatchBrief('dogfight','quick','0','off','0','0',false,offline,true);
+    assert.match(orders,/^[^.]*five-minute rounds[^.]*vote[^.]*\.$/);
+    assert.equal(orders.includes('beta'),!offline);
+    assert.equal(action,'Start Quick Play');
+  }
 });
 
 test('Launch headings follow the selected rule and only team battles use the zone setting',()=>{
   for(const [rule,title] of Object.entries({
     quick:'Quick Play', solo:'Solo dogfight', coop:'Co-op', duel:'Duel', series:'First to 3',
   })){
-    assert.equal(dispatchBrief('dogfight',rule,'0','off','rotating')[0],'02  /  '+title);
+    assert.equal(dispatchBrief('dogfight',rule,'0','off','rotating')[0],title);
   }
   for(const offline of [true,false]){
     for(const [rule,limit,title] of [
@@ -37,7 +49,7 @@ test('Launch headings follow the selected rule and only team battles use the zon
       ['teams','10','Team battle'], ['arena','control','Free-for-all'],
     ]){
       const [heading,,action]=dispatchBrief('dogfight',rule,'0','off',limit,'0',false,offline);
-      assert.equal(heading,'02  /  '+title);
+      assert.equal(heading,title);
       assert.equal(action,offline?'Start battle':'Fly dogfight');
     }
   }

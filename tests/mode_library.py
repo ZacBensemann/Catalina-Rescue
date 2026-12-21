@@ -33,7 +33,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 5, 'free': 4, 'multi': 9}[group])
+        expect(choices).to_have_count({'solo': 14, 'multi': 10}[group])
 
     def select(group, mode):
         open_group(group)
@@ -56,7 +56,7 @@ def check(browser, mobile):
     try:
         page.goto(url)
         preview('run')
-        expect(page.locator('[data-mode-group]:visible')).to_have_count(3)
+        expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(choices).to_have_count(0)
         open_group('solo')
         page.screenshot(path=shots / f'mode-library-{name}.png')
@@ -64,22 +64,27 @@ def check(browser, mobile):
         expect(choices).to_have_count(0)
         expect(page.locator('[data-mode-group=solo]')).to_have_attribute('aria-expanded', 'false')
         expect(page.locator('[data-sortie="run"]')).to_have_attribute('aria-pressed', 'true')
-        choose('free', 'tasman', 'tasman')
+        choose('solo', 'tasman', 'tasman')
         expect(scene).to_have_attribute('data-map', 'tasman')
         expect(page.locator('#nz-start')).to_be_visible()
-        choose('free', 'free', 'free', pacific_start='air', naval_count='0')
-        choose('free', 'deck', 'free', pacific_start='carrier')
+        choose('solo', 'free', 'free', pacific_start='air', naval_count='0')
+        choose('solo', 'deck', 'free', pacific_start='carrier')
         expect(page.locator('#pacific-plane')).to_have_value(re.compile(r'^(corsair|spitfire|zero|mustang)$'))
-        choose('free', 'naval', 'free', naval_count='3', pacific_start='air')
+        choose('solo', 'naval', 'free', naval_count='3', pacific_start='air')
         choose('solo', 'breakwater', 'free', naval_count='breakwater')
         expect(page.locator('#pacific-start')).to_be_hidden()
-        choose('multi', 'quick', 'dogfight', fight_rules='quick')
-        expect(page.locator('#quick-play-plan')).to_be_visible()
-        choose('multi', 'control', 'dogfight', fight_rules='teams', team_limit='control', round_end='kills')
-        choose('multi', 'hop', 'dogfight', fight_rules='teams', team_limit='rotating', round_end='kills')
-        choose('multi', 'teams', 'dogfight', fight_rules='teams')
-        expect(page.locator('#team-limit')).to_have_value(re.compile(r'^(10|15|20|30)$'))
-        choose('multi', 'arena', 'dogfight', fight_rules='arena')
+        for group, prefix in [('solo', 'solo-'), ('multi', '')]:
+            choose(group, prefix + 'quick', 'dogfight', fight_rules='quick')
+            expect(page.locator('#quick-play-plan')).to_be_visible()
+            sections = ['battle-options', 'pacific-options', 'aircraft-options', 'escort-options']
+            controls = page.locator(', '.join('#' + section + ':visible' for section in sections))
+            expect(controls).to_have_count(len(sections))
+            assert controls.evaluate_all('nodes => nodes.map(node => node.id)') == sections
+            choose(group, prefix + 'control', 'dogfight', fight_rules='teams', team_limit='control', round_end='kills')
+            choose(group, prefix + 'hop', 'dogfight', fight_rules='teams', team_limit='rotating', round_end='kills')
+            choose(group, prefix + 'teams', 'dogfight', fight_rules='teams')
+            expect(page.locator('#team-limit')).to_have_value(re.compile(r'^(10|15|20|30)$'))
+            choose(group, prefix + 'arena', 'dogfight', fight_rules='arena')
         choose('solo', 'bots', 'dogfight', fight_rules='coop')
         choose('solo', 'run', 'run')
         expect(launch).to_contain_text('Fly rescue run')
@@ -89,15 +94,17 @@ def check(browser, mobile):
         preview('custom')
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
-        for mode in ('room', 'duel', 'series', 'coop'):
+        for mode in ('room', 'formation', 'duel', 'series', 'coop'):
             select('multi', mode)
             expect(page.locator('#crew-link')).to_be_visible()
             press('#link-close')
-            if mode != 'room':
+            if mode == 'formation':
+                preview('free')
+            elif mode != 'room':
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Escape, previews and all 18 choices passed', flush=True)
+        print(name, 'Escape, previews and all 24 choices passed', flush=True)
     finally:
         page.close()
 

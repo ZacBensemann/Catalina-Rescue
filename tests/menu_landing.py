@@ -70,8 +70,8 @@ def check(browser, name, width, height, mobile):
         expect(launch).to_be_visible()
         page.evaluate('document.fonts.ready')
         groups = page.locator('button[data-mode-group]:visible')
-        expect(groups).to_have_count(3)
-        for index, group in enumerate(('solo', 'free', 'multi')):
+        expect(groups).to_have_count(2)
+        for index, group in enumerate(('solo', 'multi')):
             expect(groups.nth(index)).to_have_attribute('data-mode-group', group)
         choices = page.locator('button[data-mode-choice]:visible')
         expect(choices).to_have_count(0)
@@ -139,23 +139,23 @@ def check(browser, name, width, height, mobile):
             expect(page.locator(dialog)).to_be_visible()
             press(close)
             expect(page.locator(dialog)).to_be_hidden()
-        def choose(group, choice):
-            press(f'[data-mode-group="{group}"]')
+        def choose_solo(choice):
+            press('[data-mode-group="solo"]')
             press(f'[data-mode-choice="{choice}"]:visible')
             expect(choices).to_have_count(0)
 
-        choose('solo', 'custom')
+        choose_solo('custom')
         expect(hangar).to_be_hidden()
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
-        for group, choice, mode, options in (
-            ('solo', 'bots', 'dogfight', '#fight-rules'),
-            ('free', 'free', 'free', '#pacific-plane'),
-            ('solo', 'circuit', 'circuit', '#pacific-map'),
-            ('free', 'tasman', 'tasman', '#nz-plane'),
-            ('solo', 'run', 'run', '#pacific-map'),
+        for choice, mode, options in (
+            ('bots', 'dogfight', '#fight-rules'),
+            ('free', 'free', '#pacific-plane'),
+            ('circuit', 'circuit', '#pacific-map'),
+            ('tasman', 'tasman', '#nz-plane'),
+            ('run', 'run', '#pacific-map'),
         ):
-            choose(group, choice)
+            choose_solo(choice)
             tab = f'[data-mode-choice="{choice}"]'
             expect(page.locator(tab)).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[data-sortie][aria-pressed=true]')).to_have_count(1)
@@ -169,13 +169,11 @@ def check(browser, name, width, height, mobile):
                 capture(mode)
         if not mobile:
             groups.first.focus()
-            for key, group in (('ArrowRight', 'free'), ('ArrowRight', 'multi'),
-                               ('ArrowRight', 'solo'), ('ArrowLeft', 'multi'),
-                               ('Home', 'solo'), ('End', 'multi')):
+            for key, group in (('ArrowRight', 'multi'), ('ArrowRight', 'solo'),
+                               ('ArrowLeft', 'multi'), ('Home', 'solo'), ('End', 'multi')):
                 page.keyboard.press(key)
                 expect(page.locator(f'[data-mode-group="{group}"]')).to_be_focused()
-            for index in range(3):
-                trigger = groups.nth(index)
+            for trigger in (groups.first, groups.last):
                 trigger.focus()
                 page.keyboard.press('Enter')
                 expect(choices.first).to_be_focused()
