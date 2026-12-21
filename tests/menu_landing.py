@@ -204,7 +204,14 @@ def check(browser, name, width, height, mobile):
                 trigger.focus()
                 page.keyboard.press('Enter')
             expect(choices.first).to_be_focused()
-            if group == 'multi':
+            panel = page.locator('#solo-setup' if group == 'solo' else '#crew-link')
+            bounds = [trigger.bounding_box()['y'], page.locator('#list-'+group).bounding_box()['y'], panel.bounding_box()['y'], panel.bounding_box()['x']]
+            if width > 700:
+                assert abs(bounds[0]-bounds[2]) <= 1, (name, group, bounds)
+            if group == 'solo':
+                solo_bounds = bounds
+            else:
+                assert all(abs(a-b) <= 1 for a,b in zip(bounds, solo_bounds)), (name, bounds, solo_bounds)
                 expect(choices.first).to_have_attribute('data-mode-choice', 'quick')
                 expect(page.locator('#crew-link.room-docked[open]')).to_be_visible()
                 fits('multiplayer')

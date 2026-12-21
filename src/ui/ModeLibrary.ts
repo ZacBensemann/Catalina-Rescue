@@ -112,7 +112,6 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
       }
       list.scrollTop=0;
       list.querySelector('button')!.focus({preventScroll:true});
-      if(group==='multi')nav.scrollIntoView({block:'nearest'});
     }else if(group)button.focus({preventScroll:true});
     else if(button.dataset.modeChoice){
       nav.querySelector<HTMLButtonElement>('#'+button.parentElement!.getAttribute('aria-labelledby'))!.focus({preventScroll:true});
