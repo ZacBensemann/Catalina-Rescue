@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import time
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -57,7 +58,7 @@ with sync_playwright() as driver:
         guest.click('[data-station=wingman]')
         expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         for field, value in [('fight-rules', 'teams'), ('pacific-map', 'lagoon'),
                              ('bot-allies', '1'), ('bot-enemies', '1'), ('pacific-start', 'carrier')]:
             host.select_option('#' + field, value)

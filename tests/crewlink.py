@@ -1,5 +1,6 @@
 """Run against Vite on 8431 and the LAN relay on 5174. Requires Edge and Python Playwright."""
 from playwright.sync_api import sync_playwright, expect
+from flight_menu import choose_sortie
 
 URL = 'http://127.0.0.1:8431'
 
@@ -38,13 +39,13 @@ with sync_playwright() as p:
     expect(tablet.locator('#link-pad')).to_be_visible()
     tablet.tap('[data-station=gunner]')
     expect(tablet.locator('[data-station=ops]')).to_be_disabled()
-    host.click('[data-sortie=run]')
+    choose_sortie(host, 'run')
     host.click('#btn-run')
     expect(phone.locator('#link-instruments')).to_contain_text(' kt',timeout=30000)
     expect(tablet.locator('#link-objective')).to_contain_text(' m')
     expect(tablet.locator('[data-action=fire]')).to_be_hidden()
     host.keyboard.press('Escape')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.click('#btn-run')
     expect(tablet.locator('[data-action=fire]')).to_be_visible()
     host.keyboard.press('Escape')

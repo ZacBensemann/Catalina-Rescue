@@ -1,5 +1,6 @@
 """Check dispatch, map-specific rendering and chart selection against a built game."""
 from pathlib import Path
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright,expect
 import os
 
@@ -14,14 +15,14 @@ with sync_playwright() as p:
     page.on('console',lambda msg:errors.append(msg.text[:350]) if 'Shader Error' in msg.text else None)
     page.goto(url)
     for mode in ('tasman',):
-        page.click('[data-sortie='+mode+']')
+        choose_sortie(page, mode)
         expect(page.locator('#pacific-options')).to_be_hidden()
     backgrounds=set()
     highlands={'fjord':'Fjord Run','rift':'Rift Valley'}
     regions=['tasman','lagoon','coral','reach','spires',*highlands]
     for region in regions:
         if region!='tasman':
-            page.click('[data-sortie=free]')
+            choose_sortie(page, 'free')
             page.select_option('#pacific-map',region)
         expect(page.locator('#lobby-root')).to_have_attribute('data-map',region)
         if region in highlands:
@@ -30,12 +31,12 @@ with sync_playwright() as p:
         backgrounds.add(page.locator('#lobby-root').evaluate('node=>getComputedStyle(node).backgroundImage'))
     assert len(backgrounds)==len(regions),backgrounds
     page.select_option('#pacific-plane','spitfire')
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     page.select_option('#fight-rules','duel')
     expect(page.locator('#pacific-plane')).to_be_disabled()
     expect(page.locator('#pacific-plane')).to_have_value('catalina')
     for mode,region in [('free','coral'),('run','spires'),('free','fjord'),('free','rift')]:
-        page.click('[data-sortie='+mode+']')
+        choose_sortie(page, mode)
         page.select_option('#pacific-map',region)
         expect(page.locator('#pacific-options circle')).to_have_count(8)
         page.click('#btn-run')
@@ -49,7 +50,7 @@ with sync_playwright() as p:
         page.screenshot(path='screenshots/map-'+region+'.jpg')
         assert not errors,errors
         page.click('#btn-hud-lobby')
-    page.click('[data-sortie=free]')
+    choose_sortie(page, 'free')
     page.select_option('#pacific-plane','spitfire')
     page.select_option('#naval-count','3')
     page.select_option('#pacific-map','reach')
@@ -63,7 +64,7 @@ with sync_playwright() as p:
     assert not errors,errors
     print('Spitfire, naval targets, keyboard bomb drop and reload passed')
     page.click('#btn-hud-lobby')
-    page.click('[data-sortie=circuit]')
+    choose_sortie(page, 'circuit')
     for region,title,count in [('reach','STORM CHASE',12),('spires','NEEDLE PASS',12),
                                ('coral','REEF RUN',14),('lagoon','LAGOON CIRCUIT',10),
                                ('fjord','NARROWS RUN',14),('rift','RIFT SLALOM',14)]:

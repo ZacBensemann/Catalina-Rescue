@@ -10,6 +10,7 @@ display scanout. Use view_switch.py --cold for the separate GPU fence test.
 import json
 import statistics
 
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright
 
 from crash_gallery import hosted
@@ -95,7 +96,7 @@ def benchmark(page, url):
         graphics:{preset:'high'},conditions:{hour:16,timeRate:0,windSpeed:0,windFrom:0,weather:'golden_clear'}
     }))""")
     page.goto(url)
-    page.click('[data-sortie=free]')
+    choose_sortie(page, 'free')
     page.select_option('#pacific-plane', 'catalina')
     page.click('#btn-run')
     page.wait_for_selector('#hud-fps')

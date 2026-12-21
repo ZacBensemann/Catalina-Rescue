@@ -1,5 +1,6 @@
 """Rescue observer and two-thumb pilot firing on the production listener."""
 import json,os
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright,expect
 
 url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
@@ -24,7 +25,7 @@ with sync_playwright() as p:
     crew.click('[data-station=gunner]')
     expect(crew.locator('#link-ready')).to_have_attribute('aria-pressed','true')
     host.click('#link-back')
-    host.click('[data-sortie=run]')
+    choose_sortie(host, 'run')
     host.click('#btn-run')
     expect(crew.locator('#link-mouse')).to_contain_text('Guns safe')
     expect(crew.locator('[data-action=fire]')).to_be_hidden()
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     host.click('#btn-hud-lobby')
     crew.click('[data-station=wingman]')
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.click('#btn-run')
     expect(crew.locator('#hud-mission-pill')).to_contain_text('FREE FLIGHT')
     host.bring_to_front()

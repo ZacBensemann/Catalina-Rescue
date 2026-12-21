@@ -1,5 +1,6 @@
 """Reproduce mobile browser chrome resizing independently of the layout viewport."""
 from pathlib import Path
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright
 Path('screenshots').mkdir(exist_ok=True)
 with sync_playwright() as p:
@@ -13,7 +14,7 @@ with sync_playwright() as p:
       vv.dispatchEvent(new Event('resize'));
     };""")
     t.goto('http://localhost:4173/')
-    t.tap('[data-sortie=free]')
+    choose_sortie(t, 'free', touch=True)
     t.tap('#btn-run')
     t.wait_for_selector('#touch-stick',state='visible')
     def check(name,width,height,top=0,scale=1):

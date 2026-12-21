@@ -57,17 +57,32 @@ def check(page):
     set_button(page, START, False)
     press(page, RIGHT)
     expect(page.locator('html')).to_have_attribute('data-menu-input', 'pad')
-    expect(page.locator('[data-sortie=run]')).to_be_focused()
+    solo = page.locator('[data-mode-group=solo]')
+    expect(solo).to_be_focused()
+    press(page, A, hold=500)
+    expect(page.locator('[data-mode-choice=run]')).to_be_focused()
+    press(page, UP)
+    expect(page.locator('[data-mode-choice=bots]')).to_be_focused()
+    press(page, START)
+    assert page.evaluate('window.launches') == 0
+    press(page, B)
+    expect(solo).to_have_attribute('aria-expanded', 'false')
+    expect(solo).to_be_focused()
     press(page, RIGHT)
-    press(page, RIGHT)
-    free = page.locator('[data-sortie=free]')
+    free = page.locator('[data-mode-group=free]')
     expect(free).to_be_focused()
     press(page, A)
-    expect(free).to_have_attribute('aria-pressed', 'true')
+    for mode in ('tasman', 'deck', 'naval', 'free'):
+        press(page, DOWN)
+        expect(page.locator(f'[data-mode-choice={mode}]')).to_be_focused()
+    press(page, A)
+    expect(free).to_have_attribute('aria-current', 'true')
     press(page, DOWN)
     expect(page.locator('#pacific-map')).to_be_focused()
     press(page, DOWN)
-    if page.locator('#naval-count').evaluate('el=>el===document.activeElement'):
+    for _ in range(2):
+        if page.locator('#pacific-plane:focus').count():
+            break
         press(page, LEFT)
     plane = page.locator('#pacific-plane')
     expect(plane).to_be_focused()
@@ -99,7 +114,9 @@ def check(page):
 
     opener = page.locator('#flight-settings-open')
     hangar = page.locator('#btn-hangar')
-    for _ in range(5):
+    for _ in range(6):
+        if page.locator('#crew-link-open:focus').count():
+            press(page, LEFT)
         if page.locator('#flight-settings-open:focus').count():
             press(page, LEFT)
         if page.locator('#btn-hangar:focus').count():
@@ -254,9 +271,9 @@ def check(page):
     page.reload()
     expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(1)
     set_button(page, START, False)
-    for key in (RIGHT, RIGHT, RIGHT, A, DOWN):
+    for key in (RIGHT, RIGHT, A, A, DOWN):
         press(page, key)
-    expect(free).to_have_attribute('aria-pressed', 'true')
+    expect(free).to_have_attribute('aria-current', 'true')
     chart = page.locator('#pacific-map')
     expect(chart).to_be_focused()
     original = chart.input_value()
@@ -268,7 +285,7 @@ def check(page):
     expect(hints).to_be_hidden()
     expect(editing).to_have_count(0)
     expect(chart).to_have_value(original)
-    expect(free).to_have_attribute('aria-pressed', 'true')
+    expect(free).to_have_attribute('aria-current', 'true')
     expect(flight).to_be_hidden()
     launch.click()
     expect(flight).to_be_visible(timeout=30000)

@@ -13,6 +13,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
+from flight_menu import choose_sortie
 
 
 @contextmanager
@@ -49,7 +50,7 @@ def launch(page, phone, approach, night=False):
     expect(panel.locator('#fs-clock')).to_have_text(clock)
     panel.locator('button[type=submit]').click()
     expect(panel).to_be_hidden()
-    page.click('[data-sortie=tasman]')
+    choose_sortie(page, 'tasman')
     page.select_option('#nz-plane', 'mitchell' if approach else 'corsair')
     page.select_option('#nz-start', 'air' if approach else 'runway')
     page.click('#btn-run')

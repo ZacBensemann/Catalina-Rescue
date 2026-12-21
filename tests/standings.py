@@ -1,5 +1,6 @@
 """Co-op fighter credit using a close-range test wing position and normal weapon input."""
 import os,json
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright, expect
 
 url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
@@ -61,7 +62,7 @@ with sync_playwright() as driver:
       };
     }""")
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fighter-count','1')
     host.select_option('#escort-count','0')
     host.click('#btn-run')

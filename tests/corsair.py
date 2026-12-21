@@ -2,6 +2,7 @@
 import argparse,json,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from flight_menu import choose_sortie
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--live',action='store_true')
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     wing.click('[data-station=wingman]')
     expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
     host.click('#link-back')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.select_option('#pacific-plane',plane)
     expect(host.locator('#aircraft-brief')).to_contain_text(tip)
     expect(wing.locator('#link-plan')).to_contain_text(label)
@@ -87,7 +88,7 @@ with sync_playwright() as p:
         wing.close()
         expect(host.locator('#link-roster')).not_to_contain_text('1 wingman')
         host.click('#btn-hud-lobby')
-        host.click('[data-sortie=tasman]')
+        choose_sortie(host, 'tasman')
         host.select_option('#nz-plane',plane)
         host.select_option('#nz-start','runway')
         host.click('#btn-run')

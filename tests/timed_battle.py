@@ -4,6 +4,7 @@ import os
 import re
 from pathlib import Path
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser()
@@ -38,7 +39,7 @@ with sync_playwright() as driver:
         guest.tap('[data-station=wingman]')
         expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         host.select_option('#fight-rules', 'teams')
         host.select_option('#round-end', 'time')
         host.select_option('#team-minutes', '5')

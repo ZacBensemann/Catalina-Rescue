@@ -3,6 +3,7 @@ import json
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -120,7 +121,7 @@ with sync_playwright() as driver:
     page.goto(url + '/?host=1')
     expect(page.locator('#link-room-code')).to_be_visible()
     page.tap('#link-back')
-    page.tap('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight', touch=True)
     fields = {'#fight-rules': 'teams', '#team-limit': '0', '#bot-enemies': '8',
               '#enemy-skill': 'cadet', '#bot-allies': '7', '#ally-skill': 'ace'}
     for selector, value in fields.items():
@@ -169,7 +170,7 @@ with sync_playwright() as driver:
     page.reload()
     expect(page.locator('#link-room-code')).to_be_visible()
     page.tap('#link-back')
-    page.tap('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight', touch=True)
     # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
     page.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     for selector, value in {**fields, '#team-limit': '1'}.items():

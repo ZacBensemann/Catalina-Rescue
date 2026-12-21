@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -29,10 +30,10 @@ with sync_playwright() as driver:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('websocket', lambda ws: sockets.append(ws.url))
         page.goto(url)
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         expect(page.locator('#fight-rules')).to_have_value('coop')
         expect(page.locator('#fight-rules option:checked')).to_have_text('Solo vs bots')
-        expect(page.locator('.dispatch h2')).to_contain_text('Solo vs bots')
+        expect(page.locator('.dispatch h2')).to_contain_text('Solo dogfight')
         choices = {
             'pacific-plane': 'catalina', 'fighter-count': '4', 'escort-count': '2',
             'enemy-skill': 'cadet', 'ally-skill': 'ace',

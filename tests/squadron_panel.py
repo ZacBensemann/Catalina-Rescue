@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -27,7 +28,7 @@ def check(browser, mobile):
     toggle, panel = page.locator('#squad-toggle'), page.locator('#squad-orders')
     try:
         page.goto(url)
-        press('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=mobile)
         for field, value in [('fight-rules', 'teams'), ('bot-enemies', '2'),
                              ('bot-allies', '2'), ('enemy-skill', 'cadet')]:
             page.select_option('#' + field, value)

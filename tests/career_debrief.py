@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -50,7 +51,7 @@ def check(page):
     }]))""")
     page.reload()
     check_log(page, 29, 1)
-    page.tap('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight', touch=True)
     # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
     page.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")
     for name, value in [('fight-rules','teams'), ('team-limit','1'), ('bot-enemies','3'),
@@ -82,7 +83,7 @@ def check(page):
 
     # A later solo crash gets its own XP summary without replaying the award.
     page.set_viewport_size(dict(width=915, height=360))
-    page.tap('[data-sortie=free]')
+    choose_sortie(page, 'free', touch=True)
     page.select_option('#pacific-plane', 'catalina')
     page.tap('#btn-run')
     expect(page.locator('#hud-alt')).to_be_visible()
@@ -106,7 +107,7 @@ def check(page):
     page.reload()
     check_log(page, xp, 3)
     assert flights(page) == later, 'Reload duplicated the crash'
-    page.tap('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight', touch=True)
     page.select_option('#fight-rules', 'arena')
     page.tap('#btn-run')
     expect(active).to_contain_text('+15%')

@@ -57,7 +57,7 @@ export class CrewLink {
 
   constructor() {
     this.toggle.id = 'crew-link-open';
-    this.toggle.textContent = 'Multiplayer';
+    this.toggle.textContent = 'Host / Join';
     this.panel.id = 'crew-link';
     this.panel.setAttribute('aria-labelledby', 'link-title');
     this.panel.innerHTML = `
@@ -789,7 +789,7 @@ export class CrewLink {
     const room = net.room;
     this.field('#link-beta').hidden=net.betaSeconds===undefined;
     this.updateBetaClock();
-    this.toggle.textContent = room ? 'Crew · ' + room.code : 'Multiplayer';
+    this.toggle.textContent = room ? 'Crew · ' + room.code : 'Host / Join';
     this.field('#link-start').hidden = !!room;
     this.field('#link-room').hidden = !room;
     this.field('#link-retry').hidden = !this.code;

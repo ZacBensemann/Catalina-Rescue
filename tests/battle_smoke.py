@@ -4,6 +4,7 @@ import os
 import json
 from time import monotonic
 from playwright.sync_api import sync_playwright, expect
+from flight_menu import choose_sortie
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
@@ -82,7 +83,7 @@ with sync_playwright() as driver:
             expect(page.locator('#voice-status')).to_contain_text('1 connected')
             page.click('#voice-toggle')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         if args.vote:
             expect(guest.locator('#link-wing-kit')).to_be_visible()
             guest.select_option('#link-wing-kit','gunship')

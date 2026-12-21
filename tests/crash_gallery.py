@@ -11,6 +11,7 @@ import socket
 import subprocess
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 @contextmanager
@@ -126,7 +127,7 @@ def capture(browser, url, mode, expected, prefix):
         panel.locator('[name=windSpeed]').press('Home')
         panel.locator('button[type=submit]').click()
         expect(panel).to_be_hidden()
-        page.click(f'[data-sortie={mode}]')
+        choose_sortie(page, mode)
         if mode == 'tasman':
             page.select_option('#nz-plane', 'cessna')
             page.select_option('#nz-start', 'air')

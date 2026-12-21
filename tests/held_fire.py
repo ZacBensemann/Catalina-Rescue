@@ -3,6 +3,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -50,7 +51,7 @@ with sync_playwright() as driver:
             Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]});
         """)
         page.goto(url)
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.context.set_offline(True)
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '15')

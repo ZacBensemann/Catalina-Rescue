@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from flight_menu import choose_sortie
 
 shots = Path("screenshots")
 shots.mkdir(exist_ok=True)
@@ -13,7 +14,7 @@ with sync_playwright() as p:
     page.on("console", lambda msg: errors.append(msg.text[:600]) if msg.type == "error" else None)
     page.goto(os.getenv("GAME_URL","http://127.0.0.1:8431"))
     for mode, label in [("run","ORANGE SMOKE"), ("dogfight","ISLAND FURY"), ("free","FREE FLIGHT"), ("circuit","LAGOON CIRCUIT")]:
-        page.click("[data-sortie=" + mode + "]")
+        choose_sortie(page, mode)
         if mode == "run":
             page.screenshot(path=shots / "modes.jpg")
         page.click("#btn-run")

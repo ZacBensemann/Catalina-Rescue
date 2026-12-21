@@ -4,6 +4,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -32,7 +33,7 @@ def standby_room(browser, errors):
     guest.click('[data-station=wingman]')
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules', 'arena')
     expect(host.locator('#dispatch-ready')).to_contain_text('Clear to launch')
     expect(host.locator('#btn-run')).to_be_enabled()
@@ -49,7 +50,7 @@ def check_expired(host, guest, sent):
     # A click already queued when the button became disabled must also be ignored.
     run.dispatch_event('click')
     expect(host.locator('#lobby-root')).to_be_visible()
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     expect(run).to_be_enabled()
     expect(guest.locator('#link-plan')).to_contain_text('Free flight')
     kinds = [json.loads(frame).get('kind') for frame in sent if isinstance(frame, str)]
@@ -91,7 +92,7 @@ with sync_playwright() as driver:
         print('Hosted lobby clock started at', first)
 
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '2')
         page.select_option('#enemy-skill', 'ace')

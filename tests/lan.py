@@ -4,6 +4,7 @@ import numpy as np
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from flight_menu import choose_sortie
 base = os.getenv('GAME_URL','http://127.0.0.1:4173')
 expect.set_options(timeout=30000)
 with sync_playwright() as p:
@@ -42,7 +43,7 @@ with sync_playwright() as p:
         phone.tap('[data-station='+role+']')
         expect(phone.locator('#link-'+role)).to_be_visible()
         clients.append(phone)
-    host.click('[data-sortie=tasman]')
+    choose_sortie(host, 'tasman')
     host.select_option('#nz-plane','catalina')
     host.select_option('#nz-start','abel')
     host.click('#btn-run')

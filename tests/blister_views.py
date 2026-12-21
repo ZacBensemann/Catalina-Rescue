@@ -12,6 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from combat_frames import settings
 from crash_gallery import hosted
+from flight_menu import choose_sortie
 
 
 # Copy the game canvas in the render callback before presentation discards it.
@@ -142,7 +143,7 @@ def check(browser, url, prefix, phone):
     try:
         page.goto(url)
         settings(page, touch=phone)
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', 'catalina')
         page.click('#btn-run')
         camera = page.locator('#btn-hud-cam')

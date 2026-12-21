@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 from combat_frames import settings
 from crash_gallery import hosted
 from view_hitches import probe, summarize
+from flight_menu import choose_sortie
 
 
 def measure(page, model, rows):
@@ -97,7 +98,7 @@ def run(page, url, respawn, output):
     page.add_init_script(probe)
     page.goto(url)
     settings(page)
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     for name, value in [('fight-rules','arena'), ('pacific-map','lagoon'), ('pacific-plane','corsair'),
                         ('arena-weapon','fifty_cal'), ('arena-collisions','off'),
                         ('bot-enemies','15'), ('enemy-skill','cadet')]:

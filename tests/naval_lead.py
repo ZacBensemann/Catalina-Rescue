@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -28,7 +29,7 @@ with sync_playwright() as driver:
     toggle = page.locator('#flight-settings [name=bombLead]')
 
     def launch():
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-map', 'lagoon')
         page.select_option('#pacific-plane', 'mitchell')
         page.select_option('#naval-count', 'breakwater')

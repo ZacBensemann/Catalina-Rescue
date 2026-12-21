@@ -1,6 +1,7 @@
 """Touch, hot-plug and standard gamepad integration using a simulated browser pad."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from flight_menu import choose_sortie
 expect.set_options(timeout=15000)
 Path("screenshots").mkdir(exist_ok=True)
 with sync_playwright() as p:
@@ -17,7 +18,7 @@ with sync_playwright() as p:
     page.select_option('[name=view]','locked')
     page.tap('#flight-settings button[type=submit]')
     page.reload()
-    page.tap('[data-sortie=free]')
+    choose_sortie(page, 'free', touch=True)
     page.tap('#btn-run')
     cam=page.locator('#btn-hud-cam')
     stick=page.locator('#touch-stick')

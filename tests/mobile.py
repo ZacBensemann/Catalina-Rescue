@@ -1,4 +1,5 @@
 """Check a touch-first browser at a high display pixel ratio."""
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 Path("screenshots").mkdir(exist_ok=True)
@@ -28,7 +29,7 @@ with sync_playwright() as p:
     mobile.select_option("[name=preset]","mobile")
     mobile.tap("#flight-settings button[type=submit]")
     mobile.set_viewport_size({"width":844,"height":390})
-    mobile.tap("[data-sortie=free]",timeout=12000)
+    choose_sortie(mobile, 'free', touch=True)
     mobile.tap("#btn-run",timeout=12000)
     expect(mobile.locator("#hud-mission-pill")).to_contain_text("FREE FLIGHT",timeout=30000)
     expect(mobile.locator("#touch-stick")).to_be_visible()

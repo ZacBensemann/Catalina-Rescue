@@ -3,6 +3,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -25,7 +26,7 @@ with sync_playwright() as driver:
         finish = page.locator('#btn-finish-flight')
         resume = page.locator('.resume-note')
         expect(finish).to_be_hidden()
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', 'catalina')
         page.select_option('#naval-count', '0')
         page.click('#btn-run')

@@ -51,20 +51,23 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         'Start on your selected map. Choose opponents and difficulty, then vote between rounds.'+
         (beta && !offline?' The beta clock can cut a round or vote short.':''),
         'Start Quick Play'];
-      if(rule==='solo')return ['02  /  Solo vs bots',
+      if(rule==='solo')return ['02  /  Solo dogfight',
         'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
         'Fly solo'];
       if (rule === 'arena' || rule === 'teams') {
         const orders = battleOrders(rule === 'teams', collisions === 'on', limit, minutes, offline, beta && !offline);
-        if (offline) return [rule === 'teams' ? '02  /  Team battle' : '02  /  Free-for-all', orders, 'Start battle'];
-        return ['02  /  Island Fury', orders, 'Fly dogfight'];
+        const title = rule === 'arena' ? 'Free-for-all'
+          : limit === 'rotating' ? 'Island Hop'
+          : limit === 'control' ? 'Hold the Sky' : 'Team battle';
+        return ['02  /  ' + title, orders, offline ? 'Start battle' : 'Fly dogfight'];
       }
       const orders = rule === 'series'
         ? 'Win three rounds to take the match. Draws score nothing. Both aircraft return in 5 seconds with crews aboard.'
         : rule === 'duel'
         ? 'Host against one wingman. Both can bring crew. First aircraft lost ends the duel. Optional AI fighters hunt both pilots.'
         : 'Clear the skies over the islands. Choose enemy fighters and friendly escorts, then fly solo or bring a gunner.';
-      return ['02  /  Island Fury', orders, 'Fly dogfight'];
+      const title = rule === 'series' ? 'First to 3' : rule === 'duel' ? 'Duel' : 'Co-op';
+      return ['02  /  ' + title, orders, 'Fly dogfight'];
     }
     case 'free': {
       if (naval === 'breakwater') return ['03  /  Operation Breakwater',
@@ -74,7 +77,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       const practice = naval === '3'
         ? (touch ? ' Three gunboats on patrol. Tap Bomb to attack.'
           : ` Three gunboats on patrol. Press ${key('dropBomb')} or tap Bomb to attack.`) : '';
-      return ['03  /  Open Pacific',
+      return [naval === '3' ? '03  /  Naval patrol' : '03  /  Open Pacific',
         (touch ? 'Start at 320 m. Drag the right stick to turn or climb. Hold Fire for a burst.'
           : `Start at 320 m. ${key('rollLeft')} / ${key('rollRight')} to roll, ${key('pitchUp')} to loop, ${key('yawLeft')} / ${key('yawRight')} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
         'Start free flight'];

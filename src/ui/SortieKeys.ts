@@ -6,21 +6,38 @@ export function bindSortieKeys(root: HTMLElement): void {
   nav.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.isComposing || !(event.target instanceof Element)) return;
-    const current = event.target.closest<HTMLButtonElement>('button[data-sortie]');
+    const group = event.target.closest<HTMLButtonElement>('button[data-mode-group]');
+    const choiceSelector = '.mode-list:not([hidden]) button[data-mode-choice]';
+    const current = group ?? event.target.closest<HTMLButtonElement>(choiceSelector);
     if (!current) return;
+    const selector = group ? 'button[data-mode-group]' : choiceSelector;
+    const available = ':enabled:not([hidden]):not([aria-disabled="true"])';
     const choices = [...nav.querySelectorAll<HTMLButtonElement>(
-      'button[data-sortie]:enabled:not([hidden]):not([aria-disabled="true"])'
+      selector + available
     )];
     const index = choices.indexOf(current);
     if (index < 0) return;
+    const expanded = nav.querySelector<HTMLButtonElement>('button[data-mode-group][aria-expanded="true"]');
+    if ((event.key === 'Escape' && expanded) || (event.key === 'ArrowDown' && group)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') expanded?.click();
+      else if (group !== expanded) group?.click();
+      else nav.querySelector<HTMLButtonElement>(choiceSelector + available)?.focus();
+      return;
+    }
     let next: number;
     switch (event.key) {
       case 'Home': next = 0; break;
       case 'End': next = choices.length - 1; break;
-      case 'ArrowUp': next = index - 1; break;
+      case 'ArrowUp':
+        if (group) return;
+        next = index - 1;
+        break;
       case 'ArrowDown': next = index + 1; break;
       case 'ArrowLeft':
       case 'ArrowRight': {
+        if (!group) return;
         const rtl = getComputedStyle(nav).direction === 'rtl';
         next = index + ((event.key === 'ArrowRight') !== rtl ? 1 : -1);
         break;
@@ -29,8 +46,6 @@ export function bindSortieKeys(root: HTMLElement): void {
     }
     event.preventDefault();
     event.stopPropagation(); // Keep these arrows out of the window flight controls.
-    const target = choices[(next + choices.length) % choices.length];
-    target.focus();
-    target.click();
+    choices[(next + choices.length) % choices.length].focus();
   });
 }

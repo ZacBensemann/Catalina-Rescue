@@ -7,6 +7,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted, pilot
+from flight_menu import choose_sortie
 
 
 def drag(page, canvas, phone):
@@ -123,14 +124,14 @@ def check(browser, url, prefix, phone):
     def close_hangar():
         press('#hangar-close')
         expect(dialog).to_be_hidden()
-        expect(page.locator('[data-sortie=free]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('[data-mode-choice=free]')).to_have_attribute('aria-pressed', 'true')
         assert selections() == original, (original, selections())
 
     try:
         if not phone:
             page.add_init_script(pilot)
         page.goto(url)
-        press('[data-sortie=free]')
+        choose_sortie(page, 'free', touch=phone)
         page.select_option('#pacific-plane', 'corsair')
         original = selections()
         open_hangar(pad=not phone)

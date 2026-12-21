@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -87,7 +88,7 @@ with sync_playwright() as p:
     firing_lane(host, 0)
     firing_lane(guest, -80)
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules', 'teams')
     # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
     host.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")

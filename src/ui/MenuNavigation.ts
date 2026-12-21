@@ -101,12 +101,15 @@ export function installMenuNavigation(){
     return targets.find(t=>t.hasAttribute('data-vote')) ??
       targets.find(t=>t.id==='hangar-next' || t.id==='photo-reset') ??
       targets.find(t=>t.matches('.resume-note')) ??
-      targets.find(t=>t.matches('[data-sortie][aria-pressed=true]')) ?? targets[0];
+      targets.find(t=>t.matches('[data-mode-group][aria-current=true]')) ?? targets[0];
   }
   function route(scope:HTMLElement,{action,kind,index}:MenuPadEvent){
     device=index;
     const wasEditing=!!edit.active || keyboard.active;
-    const choices=menuTargets(scope);
+    // Keep movement and activation inside the expanded group. Start must
+    // never launch the previous selection while browsing another mode.
+    const list=scope===lobby?scope.querySelector<HTMLElement>('.mode-list:not([hidden])'):null;
+    const choices=menuTargets(list??scope);
     const focused=document.activeElement;
     const selected=focused instanceof HTMLElement && choices.includes(focused)?focused:null;
     if(keyboard.active){
@@ -114,12 +117,16 @@ export function installMenuNavigation(){
     }else if(edit.active){
       if(action!=='start')edit.handle(action);
     }else if(action==='back'){
-      if(scope instanceof HTMLDialogElement){
+      if(list){
+        const trigger=scope.querySelector<HTMLButtonElement>('[data-mode-group][aria-expanded=true]');
+        trigger?.click();
+        if(trigger)focusMenuTarget(trigger);
+      }else if(scope instanceof HTMLDialogElement){
         const cancel=scope.querySelector<HTMLButtonElement>('#hangar-close,#photo-close,.profile-editor:not([hidden]) #profile-cancel');
         if(cancel)cancel.click();else scope.close();
       }else choices.find(t=>t.matches('#btn-back,.resume-note,#arena-lobby,#btn-end-lobby'))?.click();
     }else if(action==='start'){
-      if(scope===lobby)choices.find(t=>t.matches('.resume-note,#btn-run,#btn-launch'))?.click();
+      if(scope===lobby && !list)choices.find(t=>t.matches('.resume-note,#btn-run,#btn-launch'))?.click();
     }else if(action==='accept'){
       if(!selected){
         const target=first(choices);
@@ -129,7 +136,7 @@ export function installMenuNavigation(){
         selected.click();
       }
     }else{
-      const next=!selected ? first(choices) : moveMenuFocus(scope,selected,action);
+      const next=!selected ? first(choices) : moveMenuFocus(list??scope,selected,action);
       if(next)focusMenuTarget(next);
     }
     const next=current();

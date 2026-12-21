@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser()
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     crew.click('[data-station=gunner]')
     expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
     host.click('#link-back')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.select_option('#pacific-plane', 'mitchell')
     host.click('#btn-run')
     bomb = host.locator('#btn-hud-bomb')

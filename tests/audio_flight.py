@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 url = os.environ['GAME_URL'].rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
@@ -51,7 +52,7 @@ with sync_playwright() as driver:
     page.add_init_script(probe)
     try:
         page.goto(url)
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.wait_for_function('playing(101.05)===1')
         for field, value in [('fight-rules', 'teams'), ('bot-allies', '2'), ('bot-enemies', '1'),
                              ('enemy-skill', 'cadet'), ('pacific-map', 'lagoon'), ('pacific-start', 'carrier')]:

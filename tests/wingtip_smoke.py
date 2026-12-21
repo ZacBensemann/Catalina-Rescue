@@ -3,6 +3,7 @@ import json
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -44,7 +45,7 @@ with sync_playwright() as driver:
         page.goto(url + '/?host=1')
         expect(page.locator('#link-room-code')).to_have_text(re.compile(r'^\d{5}$'))
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '1')
         page.select_option('#enemy-skill', 'cadet')

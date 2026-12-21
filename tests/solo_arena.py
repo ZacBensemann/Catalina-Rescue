@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -23,7 +24,7 @@ def check(page):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('websocket', lambda socket: sockets.append(socket.url))
     page.goto(url)
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     # Keep the local listener available only to load the app. After that,
     # even rematches and changing team modes must work disconnected.
     page.context.set_offline(True)

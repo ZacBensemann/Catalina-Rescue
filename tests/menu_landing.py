@@ -69,16 +69,22 @@ def check(browser, name, width, height, mobile):
         launch = page.locator('#btn-run')
         expect(launch).to_be_visible()
         page.evaluate('document.fonts.ready')
+        groups = page.locator('button[data-mode-group]:visible')
+        expect(groups).to_have_count(3)
+        for index, group in enumerate(('solo', 'free', 'multi')):
+            expect(groups.nth(index)).to_have_attribute('data-mode-group', group)
+        choices = page.locator('button[data-mode-choice]:visible')
+        expect(choices).to_have_count(0)
         capture('initial')
         baseline = page.evaluate("""() => {
             const actions = [...document.querySelectorAll(
-                '[data-sortie], #btn-run, #btn-custom, #btn-controls, #btn-pilot-log, #btn-hangar, #flight-settings-open, #crew-link-open')];
+                '[data-mode-group], #btn-run, #btn-controls, #btn-pilot-log, #btn-hangar, #flight-settings-open, #crew-link-open')];
             const report = {visible: [], clipped: []};
             for (const el of actions) {
                 const b = el.getBoundingClientRect();
                 const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
                 const visible = b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && el.contains(hit);
-                report[visible ? 'visible' : 'clipped'].push(el.dataset.sortie || el.id);
+                report[visible ? 'visible' : 'clipped'].push(el.dataset.modeGroup || el.id);
                 if (el.id === 'btn-run') report.launchY = [Math.round(b.top), Math.round(b.bottom)];
             }
             return report;
@@ -133,15 +139,24 @@ def check(browser, name, width, height, mobile):
             expect(page.locator(dialog)).to_be_visible()
             press(close)
             expect(page.locator(dialog)).to_be_hidden()
-        press('#btn-custom')
+        def choose(group, choice):
+            press(f'[data-mode-group="{group}"]')
+            press(f'[data-mode-choice="{choice}"]:visible')
+            expect(choices).to_have_count(0)
+
+        choose('solo', 'custom')
         expect(hangar).to_be_hidden()
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
-        for mode, options in (('dogfight', '#fight-rules'), ('free', '#pacific-plane'),
-                              ('circuit', '#pacific-map'), ('tasman', '#nz-plane'),
-                              ('run', '#pacific-map')):
-            tab = f'[data-sortie="{mode}"]'
-            press(tab)
+        for group, choice, mode, options in (
+            ('solo', 'bots', 'dogfight', '#fight-rules'),
+            ('free', 'free', 'free', '#pacific-plane'),
+            ('solo', 'circuit', 'circuit', '#pacific-map'),
+            ('free', 'tasman', 'tasman', '#nz-plane'),
+            ('solo', 'run', 'run', '#pacific-map'),
+        ):
+            choose(group, choice)
+            tab = f'[data-mode-choice="{choice}"]'
             expect(page.locator(tab)).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[data-sortie][aria-pressed=true]')).to_have_count(1)
             expect(page.locator(options)).to_be_visible()
@@ -153,22 +168,21 @@ def check(browser, name, width, height, mobile):
                 check_tools(page, (name, mode))
                 capture(mode)
         if not mobile:
-            # Start keyboard navigation from a real click on the nested crosshair.
-            # Its parent can own hit testing on layouts with pointer-events:none.
-            dogfight = page.locator('[data-sortie=dogfight]')
-            icon = dogfight.locator('svg').first
-            expect(icon).to_be_visible()
-            icon.scroll_into_view_if_needed()
-            box = icon.bounding_box()
-            page.mouse.click(box['x'] + box['width']/2, box['y'] + box['height']/2)
-            expect(dogfight).to_have_attribute('aria-pressed', 'true')
-            expect(dogfight).to_be_focused()
-            for key, mode in (('ArrowRight', 'circuit'), ('ArrowRight', 'free'), ('End', 'tasman'),
-                              ('ArrowRight', 'run'), ('ArrowLeft', 'tasman'), ('Home', 'run')):
+            groups.first.focus()
+            for key, group in (('ArrowRight', 'free'), ('ArrowRight', 'multi'),
+                               ('ArrowRight', 'solo'), ('ArrowLeft', 'multi'),
+                               ('Home', 'solo'), ('End', 'multi')):
                 page.keyboard.press(key)
-                active = page.locator(f'[data-sortie="{mode}"]')
-                expect(active).to_be_focused()
-                expect(active).to_have_attribute('aria-pressed', 'true')
+                expect(page.locator(f'[data-mode-group="{group}"]')).to_be_focused()
+            for index in range(3):
+                trigger = groups.nth(index)
+                trigger.focus()
+                page.keyboard.press('Enter')
+                expect(choices.first).to_be_focused()
+                page.keyboard.press('Escape')
+                expect(choices).to_have_count(0)
+                expect(trigger).to_be_focused()
+            expect(page.locator('[data-sortie=run]')).to_have_attribute('aria-pressed', 'true')
         assert not errors, (name, errors)
         print(name, 'passed five sorties, launch button, custom mission and five dialogs')
     except Exception:

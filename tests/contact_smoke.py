@@ -6,6 +6,7 @@ import re
 from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
@@ -54,7 +55,7 @@ with sync_playwright() as driver:
         guest.click('[data-station=wingman]')
         expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         host.select_option('#fight-rules', 'arena')
         host.select_option('#bot-enemies', '0')
         host.select_option('#arena-collisions', 'on')

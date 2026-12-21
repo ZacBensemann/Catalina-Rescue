@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -33,7 +34,7 @@ with sync_playwright() as driver:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url)
         bind_camera(page, 'n')
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', 'catalina')
         page.click('#btn-run')
         camera = page.locator('#btn-hud-cam')

@@ -6,6 +6,7 @@ The vote, second five-minute clock and all bot/flight logic run unmodified.
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -37,7 +38,7 @@ with sync_playwright() as driver:
     expect.set_options(timeout=30000)
     try:
         page.goto(url)
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         assert patches == [1], f'Check the production roundClock expression: {patches}'
         page.select_option('#fight-rules', 'quick')
         page.select_option('#pacific-map', 'lagoon')

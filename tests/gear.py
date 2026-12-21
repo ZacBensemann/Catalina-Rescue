@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
+from flight_menu import choose_sortie
 
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory="dist")) as server, sync_playwright() as p:
     Thread(target=server.serve_forever, daemon=True).start()
@@ -11,7 +12,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"http://127.0.0.1:{server.server_port}/")
-    page.click("[data-sortie=tasman]")
+    choose_sortie(page, 'tasman')
     page.select_option("#nz-plane", "spitfire")
     page.select_option("#nz-start", "abel")
     page.click("#btn-run")

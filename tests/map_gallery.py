@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
@@ -86,7 +87,7 @@ def sortie(browser, url, prefix, side, reports):
             panel.locator(f'[name={name}]').select_option(value)
         panel.locator('button[type=submit]').tap()
         expect(page.locator('html')).to_have_attribute('data-map-side', side)
-        page.tap('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=True)
         for field, value in [('fight-rules', 'arena'), ('pacific-map', 'lagoon'),
                              ('pacific-plane', 'corsair'), ('bot-enemies', '15'),
                              ('enemy-skill', 'cadet'), ('arena-collisions', 'off')]:

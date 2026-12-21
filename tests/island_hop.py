@@ -6,6 +6,7 @@ from pathlib import Path
 from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -72,7 +73,7 @@ def battle(browser, rotating):
         guest.tap('[data-station=wingman]')
         expect(host.locator('#link-count')).to_have_text('2 / 2 READY')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         host.select_option('#fight-rules', 'teams')
         host.select_option('#pacific-map', 'coral')
         host.select_option('#bot-enemies', '0')

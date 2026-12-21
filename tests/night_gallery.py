@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 from time import monotonic
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
@@ -28,7 +29,7 @@ def midnight(page):
 
 
 def capture(page, prefix, aircraft, start, errors):
-    page.click('[data-sortie=tasman]')
+    choose_sortie(page, 'tasman')
     page.select_option('#nz-plane', aircraft)
     page.select_option('#nz-start', start)
     page.click('#btn-run')

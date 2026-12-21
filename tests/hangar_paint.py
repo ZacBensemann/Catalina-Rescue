@@ -7,6 +7,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted, pilot
+from flight_menu import choose_sortie
 
 
 def orange(page, path):
@@ -92,7 +93,7 @@ def check(browser, url, prefix, phone):
         return counts
 
     def battle(color):
-        press('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=phone)
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '1')
         page.select_option('#enemy-skill', 'cadet')

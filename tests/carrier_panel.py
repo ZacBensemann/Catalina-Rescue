@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -28,7 +29,7 @@ def check(browser, teams):
 
     try:
         page.goto(url)
-        page.click('[data-sortie=dogfight]' if teams else '[data-sortie=free]')
+        choose_sortie(page, 'dogfight' if teams else 'free')
         if teams:
             for field, value in [('fight-rules', 'teams'), ('bot-allies', '2'),
                                  ('bot-enemies', '3'), ('enemy-skill', 'cadet')]:

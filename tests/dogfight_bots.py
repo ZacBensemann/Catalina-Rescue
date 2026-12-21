@@ -3,6 +3,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -60,7 +61,7 @@ with sync_playwright() as p:
     expect(host.locator('#link-room-code')).to_be_visible()
     code = host.locator('#link-room-code').inner_text()
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     choose(host, 'fight-rules', 'coop')
     choose(host, 'fighter-count', '4')
     choose(host, 'escort-count', '2')
@@ -81,7 +82,7 @@ with sync_playwright() as p:
     print('Solo free-for-all launched against two Cadets')
 
     host.click('#btn-hud-lobby')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     choose(host, 'fight-rules', 'teams')
     choose(host, 'bot-allies', '1')
     choose(host, 'bot-enemies', '2')
@@ -101,7 +102,7 @@ with sync_playwright() as p:
 
     # Keep names, teams and counts unchanged to catch cached skill badges.
     host.click('#btn-hud-lobby')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     choose(host, 'fight-rules', 'teams')
     choose(host, 'bot-allies', '15')
     choose(host, 'bot-enemies', '15')

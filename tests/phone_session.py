@@ -2,6 +2,7 @@
 import argparse
 import json
 from time import monotonic
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser()
@@ -32,7 +33,7 @@ with sync_playwright() as driver:
         code = page.locator('#link-room-code').inner_text()
         print('Join as Wingman', url+'/?crew=1&code='+code, flush=True)
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules','teams')
         page.select_option('#round-end', 'kills')
         page.select_option('#team-limit', '10')

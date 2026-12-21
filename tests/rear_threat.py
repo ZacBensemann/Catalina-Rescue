@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
@@ -87,7 +88,7 @@ def check(browser, url, prefix, phone, island_hop=False):
             page.select_option('#flight-settings [name=side]', 'off')
             press('#flight-settings button[type=submit]')
             expect(page.locator('html')).to_have_attribute('data-map-side', 'off')
-        press('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=phone)
         for field, value in [('fight-rules', 'teams'), ('pacific-map', 'lagoon'),
                              ('bot-allies', '0'), ('bot-enemies', '2'),
                              ('enemy-skill', 'cadet'), ('arena-collisions', 'off')]:

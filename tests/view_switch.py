@@ -21,6 +21,7 @@ import socket
 import statistics
 import subprocess
 
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright
 
 
@@ -313,7 +314,7 @@ def measure(aircraft):
             assert screen['viewport'] == [915,360] and screen['dpr'] == 3.5, screen
             print('Touch emulation on host hardware', screen, flush=True)
         press = page.tap if args.mobile else page.click
-        press('[data-sortie=free]')
+        choose_sortie(page, 'free', touch=args.mobile)
         page.select_option('#pacific-plane', aircraft)
         page.evaluate("""document.querySelector('#btn-run').addEventListener('click',
             e => window.launchAt=e.timeStamp, {capture:true,once:true})""")

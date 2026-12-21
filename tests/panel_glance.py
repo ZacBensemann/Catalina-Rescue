@@ -3,6 +3,7 @@ from base64 import b64encode
 import os
 from pathlib import Path
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -30,7 +31,7 @@ def check(browser, phone):
 
     try:
         page.goto(os.environ['GAME_URL'])
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', aircraft)
         page.click('#btn-run')
         expect(camera).to_contain_text('CHASE')

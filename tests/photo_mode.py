@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
@@ -97,7 +98,7 @@ def check(browser, url, prefix, phone):
 
     try:
         page.goto(url)
-        press('[data-sortie=free]')
+        choose_sortie(page, 'free', touch=phone)
         page.select_option('#pacific-plane', 'catalina' if phone else 'corsair')
         press('#btn-run')
         expect(camera).to_contain_text('CHASE')

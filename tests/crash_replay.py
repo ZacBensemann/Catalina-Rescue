@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--live', action='store_true')
@@ -21,7 +22,7 @@ expect.set_options(timeout=30000)
 
 def crash(page, mode):
     page.goto(url)
-    page.click(f'[data-sortie={mode}]')
+    choose_sortie(page, mode)
     if mode == 'tasman':
         page.select_option('#nz-plane', 'cessna')
         page.select_option('#nz-start', 'air')
@@ -92,7 +93,7 @@ def arena_crash(page, browser):
         guest.tap('[data-station=wingman]')
         expect(page.locator('#link-count')).to_have_text('2 / 2 READY')
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'arena')
         page.click('#btn-run')
         expect(guest.locator('#touch-stick')).to_be_visible()

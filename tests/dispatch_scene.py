@@ -2,6 +2,7 @@
 import os,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from flight_menu import choose_sortie
 
 url=os.environ['GAME_URL'].rstrip('/')
 assert re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url)
@@ -23,7 +24,7 @@ with sync_playwright() as driver:
         page.screenshot(path=shots/f'menu-{name}.jpg',quality=90)
         print('Checked',name)
     def mode(name):
-        page.click(f'[data-sortie={name}]')
+        choose_sortie(page, name)
     try:
         page.goto(url)
         shot('rescue','run')

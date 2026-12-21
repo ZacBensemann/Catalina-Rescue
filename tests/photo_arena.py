@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
@@ -25,7 +26,7 @@ def logbook(page):
 
 
 def launch(page, model):
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     for key, value in [('fight-rules','teams'), ('round-end','kills'), ('team-limit','rotating'),
                        ('bot-enemies','2'), ('bot-allies','1'), ('enemy-skill','cadet'),
                        ('ally-skill','cadet'), ('pacific-plane',model), ('arena-collisions','off')]:
@@ -97,7 +98,7 @@ def check(page, url, prefix):
     assert len(saved) == 1 and saved[0]['mode'] == 'Island Hop' and saved[0]['result'] == 'Departed', saved
 
     page.reload()
-    expect(page.locator('[data-sortie=dogfight]')).to_be_visible()
+    expect(page.locator('[data-mode-group=solo]')).to_be_visible()
     expect(page.locator('#btn-photo')).to_be_hidden()
     expect(resume).to_be_hidden()
     launch(page, 'zero')

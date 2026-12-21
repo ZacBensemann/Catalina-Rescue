@@ -1,5 +1,6 @@
 """Exercise one lead, two controllers and a separate pilot in the same LAN room."""
 import json, math, os, time
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright, expect
 
 URL = os.getenv('GAME_URL','http://127.0.0.1:4173/').rstrip('/')+'/'
@@ -92,7 +93,7 @@ with sync_playwright() as p:
     host.locator('[name=minutes]').press('Home')
     host.locator('[name=windSpeed]').press('Home')
     host.click('#flight-settings button[type=submit]')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#pacific-map','coral')
     host.select_option('#fighter-count','4')
     expect(host.locator('#dispatch-ready')).to_contain_text('Waiting for')
@@ -237,7 +238,7 @@ with sync_playwright() as p:
     expect(wing.locator('#hud-mission-pill')).to_contain_text('2 ALLIED')
     print('Lead pause and touch resume passed')
     host.click('#btn-hud-lobby')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#pacific-map','spires')
     host.select_option('#escort-count','0')
     host.click('#btn-run')

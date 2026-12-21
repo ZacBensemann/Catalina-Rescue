@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -83,7 +84,7 @@ def check(browser, aircraft, phone=False):
     try:
         page.goto(url)
         tasman = aircraft == 'cessna'
-        page.click('[data-sortie=tasman]' if tasman else '[data-sortie=free]')
+        choose_sortie(page, 'tasman' if tasman else 'free')
         selector = page.locator('#nz-plane' if tasman else '#pacific-plane')
         selector.select_option(aircraft)
         expect(selector).to_have_value(aircraft)

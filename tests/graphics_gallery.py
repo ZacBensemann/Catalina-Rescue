@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -194,7 +195,7 @@ def capture(browser, plane, region, views, sky=None, tender=False):
         if tender:
             tender_run(page, errors)
             return
-        page.click('[data-sortie=dogfight]' if sky else '[data-sortie=free]')
+        choose_sortie(page, 'dogfight' if sky else 'free')
         page.select_option('#pacific-map', region)
         page.select_option('#pacific-plane', plane)
         if sky:

@@ -2,6 +2,7 @@
 import os,socket,subprocess,argparse,json
 from time import monotonic
 from playwright.sync_api import sync_playwright
+from flight_menu import choose_sortie
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--width',type=int,default=1920)
@@ -76,7 +77,7 @@ try:
             page.wait_for_function("!document.querySelector('#link-names').textContent.includes('Waiting')")
             page.bring_to_front()
             page.click('#link-back')
-        page.click('[data-sortie='+('dogfight' if args.mode=='teams' else args.mode)+']')
+        choose_sortie(page, 'dogfight' if args.mode=='teams' else args.mode)
         if args.mode in ('free','dogfight'):
             page.select_option('#pacific-plane',args.aircraft)
         if args.breakwater:

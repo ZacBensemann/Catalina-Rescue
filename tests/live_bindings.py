@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 url = os.environ['GAME_URL'].rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
@@ -32,7 +33,7 @@ with sync_playwright() as driver:
     resume = page.locator('.resume-note')
 
     def launch():
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.click('#btn-run')
         expect(mute).to_be_visible(timeout=45000)
         expect(mute).to_contain_text('AUDIO')
@@ -114,7 +115,7 @@ with sync_playwright() as driver:
         verify_mute_key()
 
         page.reload()
-        page.click('[data-sortie=tasman]')
+        choose_sortie(page, 'tasman')
         page.select_option('#nz-plane', 'cessna')
         page.select_option('#nz-start', 'cold')
         page.click('#btn-run')

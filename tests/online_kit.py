@@ -3,6 +3,7 @@ import os
 import re
 from time import monotonic
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -97,7 +98,7 @@ def check(browser):
     wing.click('[data-station=wingman]')
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules','teams')
     # Loopback only. Keep this replay fixture to one kill using the legacy relay rule.
     host.eval_on_selector('#team-limit', "s => s.add(new Option('First to 1 kill', '1'))")

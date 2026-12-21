@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -52,7 +53,8 @@ def check(browser, mobile, unlocked):
 
     try:
         page.goto(url)
-        press('[data-sortie=dogfight]')
+        reach('[data-mode-group=solo]')
+        choose_sortie(page, 'dogfight', touch=mobile)
         context.set_offline(True)
         expect(page.locator('#dispatch-rank')).to_have_text('Pilot · 30 XP' if unlocked else 'Cadet · 0 XP')
         select('#fight-rules', 'arena')

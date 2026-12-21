@@ -16,6 +16,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from crash_gallery import hosted
+from flight_menu import choose_sortie
 
 
 # Sample only the game canvas. No screenshots, pixel readback or view changes
@@ -167,7 +168,7 @@ def cockpit_gallery(browser, url, prefix):
             for index, model in enumerate(requested):
                 if index:
                     page.reload()
-                press('[data-sortie=dogfight]')
+                choose_sortie(page, 'dogfight', touch=touch)
                 # The Mitchell is disabled in the competitive arena. Use the
                 # maximum solo fighter count and label this different scenario.
                 arena = model != 'mitchell'
@@ -215,7 +216,7 @@ region = 'fjord' if mixed else 'lagoon'
 
 
 def launch(page):
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     for name, value in [('fight-rules', 'arena'), ('pacific-map', region),
                         ('pacific-plane', 'corsair'), ('arena-weapon', 'fifty_cal'),
                         ('arena-collisions', 'off'), ('bot-enemies', '15'), ('enemy-skill', 'cadet')]:

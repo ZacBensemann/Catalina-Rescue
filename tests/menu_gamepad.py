@@ -15,7 +15,7 @@ def change_inventory(page, present):
     page.evaluate('(connected) => { window.present = connected }', present)
     # Wait for the game's inventory poll, not a fixed sleep or a synthetic DOM event.
     expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(int(present))
-    expect(page.locator('[data-sortie=free]')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('[data-mode-group=free]')).to_have_attribute('aria-current', 'true')
     for selector, value in [('#pacific-plane', 'mustang'), ('#pacific-map', 'reach'), ('#naval-count', '0')]:
         field = page.locator(selector)
         expect(field).to_be_visible()
@@ -35,7 +35,8 @@ with sync_playwright() as driver:
             window.present=false;
             Object.defineProperty(navigator,'getGamepads',{value:()=>window.present?[window.fakePad]:[]});""")
         page.goto(url)
-        page.click('[data-sortie=free]')
+        page.click('[data-mode-group=free]')
+        page.click('[data-mode-choice=free]')
         page.select_option('#pacific-map', 'reach')
         page.select_option('#pacific-plane', 'mustang')
         page.select_option('#naval-count', '0')

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -110,7 +111,7 @@ def capture(browser, plane, start, measure=False):
         expect(panel.locator('#fs-clock')).to_have_text('14:00')
         panel.locator('button[type=submit]').click()
         expect(panel).to_be_hidden()
-        page.click('[data-sortie=tasman]')
+        choose_sortie(page, 'tasman')
         page.select_option('#nz-plane', plane)
         page.select_option('#nz-start', start)
         page.click('#btn-run')

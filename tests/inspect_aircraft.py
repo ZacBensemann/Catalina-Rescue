@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -36,7 +37,7 @@ def capture(browser, model):
         expect(settings.locator('#fs-clock')).to_have_text('15:30')
         settings.locator('[name=windSpeed]').press('Home')
         settings.locator('button[type=submit]').click()
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-map', 'lagoon')
         page.select_option('#pacific-plane', model)
         page.select_option('#naval-count', '0')

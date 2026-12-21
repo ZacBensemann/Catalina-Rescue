@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -74,7 +75,7 @@ with sync_playwright() as driver:
             expect(page.locator('#voice-status')).to_contain_text('2 connected')
             page.click('#voice-toggle')
         host.click('#link-back')
-        host.click('[data-sortie=dogfight]')
+        choose_sortie(host, 'dogfight')
         host.select_option('#fight-rules', 'teams')
         host.select_option('#round-end', 'kills')
         host.select_option('#team-limit', '10')

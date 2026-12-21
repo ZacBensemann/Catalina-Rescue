@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from time import monotonic
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -88,7 +89,7 @@ def check(page):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('websocket', lambda ws: sockets.append(ws.url))
     page.goto(url)
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     page.context.set_offline(True)
     page.select_option('#fight-rules', 'arena')
     page.select_option('#bot-enemies', '1')

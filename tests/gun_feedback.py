@@ -4,6 +4,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 url = os.environ['GAME_URL'].rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
@@ -50,7 +51,7 @@ with sync_playwright() as driver:
         page.goto(url + '/?host=1')
         expect(page.locator('#link-room-code')).to_have_text(re.compile(r'^\d{5}$'))
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'arena')
         page.select_option('#bot-enemies', '1')
         page.select_option('#enemy-skill', 'cadet')

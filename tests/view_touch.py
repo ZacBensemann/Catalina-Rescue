@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -26,7 +27,7 @@ with sync_playwright() as driver:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(os.environ['GAME_URL'])
-        page.tap('[data-sortie=free]')
+        choose_sortie(page, 'free', touch=True)
         page.select_option('#pacific-plane', 'catalina')
         page.tap('#btn-run')
         camera = page.locator('#btn-hud-cam')

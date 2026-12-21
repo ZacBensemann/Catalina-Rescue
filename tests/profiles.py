@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -84,7 +85,7 @@ with sync_playwright() as driver:
         page.click('#pilot-log-close')
         print('Legacy progress, creation, rename, switching and separate paints survived reload')
 
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', 'mustang')
         page.select_option('#naval-count', '0')
         page.click('#btn-run')

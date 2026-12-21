@@ -1,6 +1,7 @@
 # Isolated room only. Supply controlled outgoing poses to test projectile travel.
 from playwright.sync_api import sync_playwright,expect
 import os,re
+from flight_menu import choose_sortie
 url=os.getenv('GAME_URL','http://127.0.0.1:4173').rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
     raise ValueError('Arena tests require a local hosted listener')
@@ -83,7 +84,7 @@ def full_room(player):
     })""",code)
     assert refusal=='ROOM_FULL',refusal
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules','arena')
     host.click('#btn-run')
     expect(host.locator('#hud-mission-pill')).to_contain_text('16 PILOTS')
@@ -130,7 +131,7 @@ with sync_playwright() as p:
     wing=join()
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules','arena')
     expect(wing.locator('#link-plan')).to_contain_text('Free-for-all')
     host.click('#btn-run')
@@ -278,13 +279,13 @@ with sync_playwright() as p:
     expect(wing.locator('#hud-mission-pill')).to_contain_text('2 PILOTS')
     host=wing
     host.click('#btn-hud-lobby')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.click('#btn-run')
     for page in [wing,late]:
         expect(page.locator('#hud-mission-pill')).to_contain_text('FREE FLIGHT')
         expect(page.locator('#arena-scores')).to_be_hidden()
     host.click('#btn-hud-lobby')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules','teams')
     expect(host.locator('#fighter-count')).to_be_disabled()
     host.click('#btn-run')

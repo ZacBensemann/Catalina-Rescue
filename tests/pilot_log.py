@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -67,7 +68,7 @@ def check_flight(page):
 
 
 def crash_and_reopen(page, count):
-    page.click('[data-sortie=free]')
+    choose_sortie(page, 'free')
     page.select_option('#pacific-plane', 'catalina')
     page.click('#btn-run')
     expect(page.locator('#hud-alt')).to_be_visible()

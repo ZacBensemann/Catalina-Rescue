@@ -2,6 +2,7 @@
 import os
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -11,7 +12,7 @@ expect.set_options(timeout=30000)
 
 
 def dogfight(page, rule='arena'):
-    page.click('[data-sortie=dogfight]')
+    choose_sortie(page, 'dogfight')
     page.select_option('#fight-rules', rule)
 
 
@@ -71,8 +72,8 @@ with sync_playwright() as driver:
         expect(picker.locator('option:checked')).to_have_text('Kea')
         page.click('#pilot-log-close')
         check_kit(page, 'zero', 'autocannon')
-        page.click('[data-sortie=run]')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'run')
+        choose_sortie(page, 'dogfight')
         check_kit(page, 'corsair', 'heavy')
 
         page.click('#btn-pilot-log')

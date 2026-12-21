@@ -17,6 +17,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ.get('GAME_URL', '').rstrip('/')
@@ -223,7 +224,7 @@ with sync_playwright() as driver:
             assert graphics['resolution'] == ('full' if resolution == 'fixed' else 'auto'), graphics
         if fixed_high:
             assert graphics['detail'] == '1.75' and graphics['effects'] == 'bloom' and graphics['shadows'] == 'on'
-        press('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=mobile)
         page.select_option('#fight-rules', 'arena')
         page.select_option('#pacific-plane', model)
         page.select_option('#arena-weapon', 'fifty_cal')

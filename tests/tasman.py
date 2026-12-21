@@ -1,4 +1,5 @@
 """End-to-end Tasman flight checks using Edge and Playwright."""
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import os
@@ -16,7 +17,7 @@ with sync_playwright() as p:
         print(name,t.locator('#run-guide').text_content(),errors)
         t.screenshot(path=shots/(name+'.jpg'))
         assert not errors, errors
-    t.click('[data-sortie=tasman]')
+    choose_sortie(t, 'tasman')
     t.select_option('#nz-start','cold')
     shot('dispatch-nz')
     t.click('#btn-run')

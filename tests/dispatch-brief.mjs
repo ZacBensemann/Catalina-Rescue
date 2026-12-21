@@ -14,13 +14,33 @@ test('Changing sorties restores the right objectives and launch labels',()=>{
   assert.match(rescue,/48 m.*75 kt/);
   assert.match(dispatchBrief('circuit')[1],/gold.*82 kt/);
   assert.match(dispatchBrief('tasman')[1],/Motueka.*parking brake/);
-  const [,practice]=dispatchBrief('free','coop','3');
+  const [patrol,practice]=dispatchBrief('free','coop','3');
+  assert.equal(patrol,'03  /  Naval patrol');
   assert.match(practice,/320 m.*touch Fire.*tap Bomb/);
   const [title,orders,action]=dispatchBrief('free','coop','breakwater');
   assert.match(title,/Operation Breakwater/);
   assert.match(orders,/45 seconds.*two patrols.*350 points/);
   assert.equal(action,'Launch Breakwater');
   assert.doesNotMatch(dispatchBrief('free')[1],/gunboats|radar/);
+  assert.equal(dispatchBrief('free')[0],'03  /  Open Pacific');
+});
+
+test('Launch headings follow the selected rule and only team battles use the zone setting',()=>{
+  for(const [rule,title] of Object.entries({
+    quick:'Quick Play', solo:'Solo dogfight', coop:'Co-op', duel:'Duel', series:'First to 3',
+  })){
+    assert.equal(dispatchBrief('dogfight',rule,'0','off','rotating')[0],'02  /  '+title);
+  }
+  for(const offline of [true,false]){
+    for(const [rule,limit,title] of [
+      ['teams','rotating','Island Hop'], ['teams','control','Hold the Sky'],
+      ['teams','10','Team battle'], ['arena','control','Free-for-all'],
+    ]){
+      const [heading,,action]=dispatchBrief('dogfight',rule,'0','off',limit,'0',false,offline);
+      assert.equal(heading,'02  /  '+title);
+      assert.equal(action,offline?'Start battle':'Fly dogfight');
+    }
+  }
 });
 
 test('Non-team modes ignore stale team settings and only arenas use collision rules',()=>{

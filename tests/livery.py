@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -42,7 +43,7 @@ def open_paint(page, active):
 
 def capture(page, aircraft, paint):
     page.goto(url)
-    page.click('[data-sortie=free]')
+    choose_sortie(page, 'free')
     page.select_option('#pacific-plane', aircraft)
     page.click('#btn-run')
     expect(page.locator('#btn-hud-cam')).to_contain_text('CHASE')

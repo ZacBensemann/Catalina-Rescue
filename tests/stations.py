@@ -1,4 +1,5 @@
 """Live desktop crew controls and compact layouts against the local game."""
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 import json,os
@@ -44,7 +45,7 @@ with sync_playwright() as p:
     crew.click('[data-station=gunner]')
     expect(host.locator('#link-names')).not_to_contain_text('Waiting')
     host.click('#link-back')
-    host.click('[data-sortie=free]')
+    choose_sortie(host, 'free')
     host.click('#btn-run')
     crew.bring_to_front()
     crew.wait_for_function("document.querySelector('#link-video').naturalWidth===512")

@@ -6,6 +6,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 from crash_gallery import hosted
 from airfield_gallery import assert_live, advance
+from flight_menu import choose_sortie
 
 
 def gallery(browser, url, label, region, name):
@@ -26,7 +27,7 @@ def gallery(browser, url, label, region, name):
         panel.locator('[name=minutes]').fill('900')
         panel.locator('[name=windSpeed]').press('Home')
         panel.locator('button[type=submit]').click()
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-map', region)
         page.select_option('#pacific-plane', 'corsair')
         page.select_option('#naval-count', '0')

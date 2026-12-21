@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -108,7 +109,7 @@ with sync_playwright() as driver:
         expect(page.locator('#link-count')).to_have_text('2 / 2 READY')
         page.bring_to_front()
         page.click('#link-back')
-        page.click('[data-sortie=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-plane', 'catalina')
         page.click('#btn-run')
         sight = page.locator('#hud-reticle.combat-sight')

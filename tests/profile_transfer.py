@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -20,7 +21,7 @@ default_kit = {'model': 'catalina', 'weapon': 'fifty_cal'}
 def check_kit(page, expected, enter=False):
     page.click('#pilot-log-close')
     if enter:
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'arena')
     for field, key in [('#pacific-plane', 'model'), ('#arena-weapon', 'weapon')]:
         select = page.locator(field)

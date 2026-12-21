@@ -38,38 +38,61 @@ function icon(path:string){
   return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
 
-export function installModeLibrary(root:HTMLElement,open:HTMLButtonElement,select:(id:string)=>void){
-  const dialog=document.createElement('dialog');
-  dialog.id='mode-library';
-  dialog.setAttribute('aria-labelledby','mode-library-title');
-  dialog.setAttribute('aria-describedby','mode-library-intro');
-  dialog.innerHTML=`<header><div><small class="mode-kicker">Pacific Rescue Squadron</small>
-    <h2 id="mode-library-title">Choose a flight</h2></div>
-    <button type="button" id="mode-close" aria-label="Close flight selection">×</button></header>
-    <p class="mode-intro" id="mode-library-intro">Host or join a room to fly with friends. Quick Play, Free-for-all, Team battle, Hold the Sky and Island Hop also work solo with bots.</p>
-    <div class="mode-columns">${groups.map(group=>`<section class="mode-group" data-category="${group.id}" aria-labelledby="mode-${group.id}">
-      <h3 id="mode-${group.id}">${icon(group.symbol)}${group.title}</h3>
-      ${group.modes.map(([id,title,detail,symbol])=>`<button class="mode-choice" type="button" data-mode-choice="${id}">
-        ${icon(symbol)}<span><strong>${title}</strong><small>${detail}</small></span><span aria-hidden="true" class="mode-arrow">›</span>
+
+function sortie(id:string){
+  if(['custom','room'].includes(id))return '';
+  if(['naval','breakwater','deck'].includes(id))return 'free';
+  return ['run','circuit','tasman','free'].includes(id)?id:'dogfight';
+}
+
+export function modeLibrary(){
+  return `<nav id="mode-library" class="sorties" aria-label="Flight modes">
+    ${groups.map(group=>`<button type="button" id="group-${group.id}" data-mode-group="${group.id}" aria-expanded="false" aria-controls="list-${group.id}">
+      ${icon(group.symbol)}<span>${group.title}</span><i aria-hidden="true"></i>
+    </button>`).join('')}
+    ${groups.map(group=>`<div class="mode-list" id="list-${group.id}" role="group" aria-labelledby="group-${group.id}" hidden>
+      ${group.modes.map(([id,title,detail,symbol])=>`<button type="button" data-mode-choice="${id}"
+          ${sortie(id)?`data-sortie="${sortie(id)}" aria-pressed="${id==='run'}"`:''}>
+        ${icon(symbol)}<span><strong>${title}</strong><small>${detail}</small></span>
       </button>`).join('')}
-    </section>`).join('')}</div>`;
-  root.append(dialog);
-  open.setAttribute('aria-haspopup','dialog');
-  open.setAttribute('aria-controls',dialog.id);
-  open.onclick=()=>{
-    if(dialog.open)return;
-    dialog.showModal();
-    dialog.scrollTop=0;
-    dialog.querySelector<HTMLButtonElement>('[data-mode-choice]')!.focus({preventScroll:true});
-  };
-  dialog.addEventListener('keydown',event=>event.stopPropagation());
-  dialog.addEventListener('click',event=>{
-    event.stopPropagation();
-    const button=event.target instanceof Element && event.target.closest('button');
+    </div>`).join('')}
+  </nav>`;
+}
+
+export function closeModes(root:HTMLElement){
+  const open=root.querySelector<HTMLButtonElement>('[data-mode-group][aria-expanded=true]');
+  if(!open)return;
+  open.setAttribute('aria-expanded','false');
+  root.querySelector<HTMLElement>('#list-'+open.dataset.modeGroup)!.hidden=true;
+}
+
+export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
+  const nav=root.querySelector<HTMLElement>('#mode-library')!;
+  nav.onclick=event=>{
+    if(!(event.target instanceof Element))return;
+    const button=event.target.closest('button');
     if(!button)return;
-    const id=button.dataset.modeChoice;
-    dialog.close();
-    if(id)select(id);
-    else open.focus({preventScroll:true});
-  });
+    const group=button.dataset.modeGroup;
+    const opened=button.getAttribute('aria-expanded')==='true';
+    closeModes(root);
+    if(group && !opened){
+      const list=nav.querySelector<HTMLElement>('#list-'+group)!;
+      button.setAttribute('aria-expanded','true');
+      list.hidden=false;
+      list.scrollTop=0;
+      list.querySelector('button')!.focus({preventScroll:true});
+      nav.scrollIntoView({block:'nearest'});
+    }else if(group)button.focus({preventScroll:true});
+    else if(button.dataset.modeChoice){
+      nav.querySelector<HTMLButtonElement>('#'+button.parentElement!.getAttribute('aria-labelledby'))!.focus({preventScroll:true});
+      select(button.dataset.modeChoice);
+    }
+  };
+}
+
+export function markMode(root:HTMLElement,id:string){
+  const item=root.querySelector<HTMLButtonElement>(`[data-mode-choice="${id}"]`)!;
+  const current=item.parentElement!.getAttribute('aria-labelledby');
+  root.querySelectorAll('[data-mode-group]').forEach(el=>el.setAttribute('aria-current',String(el.id===current)));
+  root.querySelectorAll('[data-sortie]').forEach(el=>el.setAttribute('aria-pressed',String(el===item)));
 }

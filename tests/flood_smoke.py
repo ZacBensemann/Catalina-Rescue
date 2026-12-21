@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--final', action='store_true', help='Simulate the match-winning sinking in team battle')
@@ -66,7 +67,7 @@ with sync_playwright() as driver:
         page.goto(url + '/?host=1')
         expect(page.locator('#link-room-code')).to_have_text(re.compile(r'^\d{5}$'))
         page.click('#link-back')
-        page.click('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight')
         page.select_option('#fight-rules', 'teams' if args.final else 'arena')
         if args.final:
             page.select_option('#team-limit', '10')

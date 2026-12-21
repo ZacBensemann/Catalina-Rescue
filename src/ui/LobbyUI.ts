@@ -10,7 +10,7 @@ import {bindSortieKeys} from './SortieKeys';
 import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
-import { installModeLibrary } from './ModeLibrary';
+import { closeModes, installModeLibrary, markMode, modeLibrary } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
@@ -66,13 +66,18 @@ export class LobbyUI {
     };
     this.onLaunch = onLaunch;
     this.render([]);
+    const outside=(event:Event)=>{
+      if(event.target instanceof Element && !event.target.closest('#mode-library'))closeModes(this.container);
+    };
+    document.addEventListener('pointerdown',outside,true);
+    document.addEventListener('focusin',outside,true);
     window.addEventListener('mayday-profile-changed',()=>{
       this.syncPilotKit();
       this.showProfile();
     });
     window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
       const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
-      if(current?.dataset.sortie==='free'||current?.dataset.sortie==='tasman')current.click();
+      if(current?.dataset.sortie==='free'||current?.dataset.sortie==='tasman')current.dispatchEvent(new Event('refreshBrief'));
     });
     document.addEventListener('apply-map-vote',event=>{
       const id=(event as CustomEvent).detail;
@@ -105,6 +110,7 @@ export class LobbyUI {
     log.querySelector('#dispatch-next')!.textContent=next?' · '+next:'';
     log.title=next?current+' · '+next:current;
     this.showWeapon(rank.xp);
+    this.showSquad();
   }
 
   private showWeapon(currentXp?:number){
@@ -129,7 +135,7 @@ export class LobbyUI {
   }
 
   public hide(): void {
-    this.container.querySelector<HTMLDialogElement>('#mode-library[open]')?.close();
+    closeModes(this.container);
     document.querySelector<HTMLDialogElement>('#photo-mode[open]')?.close();
     document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
     document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
@@ -137,9 +143,37 @@ export class LobbyUI {
     if(net.isHost)net.sendGameEvent('flightPlan',{brief:''});
   }
 
-  // Only the host advertises a draft. Actual launch still requires a ready
-  // roster and an authoritative flight snapshot.
+  private showSquad(){
+    const panel=this.container.querySelector<HTMLElement>('#flight-squad')!;
+    const pilots=net.inRoom?net.players.map(p=>({
+      name:p.name, self:p.id===net.playerId, ready:p.ready,
+      role:(p.host?'Host · ':'')+(p.seat==='none'?'Choosing seat':p.seat)
+    })):[{name:activeProfile().name,self:true,ready:true,role:'Solo pilot'}];
+    const key=JSON.stringify(pilots);
+    if(panel.dataset.roster===key)return;
+    panel.dataset.roster=key;
+    panel.classList.toggle('online',net.inRoom);
+    panel.querySelector('summary span')!.textContent=net.inRoom?`${pilots.length} / ${MAX_ROOM_PLAYERS}`:'Solo';
+    panel.querySelector('ul')!.replaceChildren(...pilots.map(p=>{
+      const row=document.createElement('li');
+      const badge=document.createElement('b');
+      badge.textContent=Array.from(p.name)[0]?.toUpperCase()||'✦';
+      const label=document.createElement('div');
+      label.textContent=p.name+(p.self?' · You':'');
+      const role=document.createElement('small');
+      role.textContent=p.role;
+      label.append(role);
+      const state=document.createElement('em');
+      state.textContent=p.ready?'Ready':'Waiting';
+      state.classList.toggle('ready',p.ready);
+      row.append(badge,label,state);
+      return row;
+    }));
+  }
+
+  // Only the host advertises the draft. Launch still requires a ready roster.
   private updatePlan(){
+    this.showSquad();
     const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
     this.container.querySelector<HTMLButtonElement>('#btn-photo')!.hidden=!this.canPhotograph();
     finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
@@ -411,12 +445,10 @@ export class LobbyUI {
           </div>
           <div class="squadron">${squadronMark}<span>Pacific Rescue Squadron</span></div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
-          <nav class="sorties" aria-label="Flight mode">
-            <span>Solo &amp; challenges</span><span>Free flight</span>
-            ${[['run','Rescue'],['dogfight','Dogfight'],['circuit','Circuit'],['free','Pacific'],['tasman','Tasman']].map(([id,label])=>
-              `<button data-sortie="${id}" aria-pressed="${id==='run'}">${sortieIcon(id)}${label}</button>`).join('')}
-            <button id="browse-modes" type="button"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>All modes</button>
-          </nav>
+          <details id="flight-squad" ${matchMedia('(min-width:961px) and (min-height:601px)').matches?'open':''}>
+            <summary>Squadron <span></span></summary><ul></ul>
+          </details>
+          ${modeLibrary()}
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
           <div id="pacific-options">
@@ -974,6 +1006,7 @@ export class LobbyUI {
           syncAircraft(sortie);
           showFightBrief();
         }
+        reflectMode();
       }
       const {enemies,allies}=syncRoster();
       if(inRoom || sortie!=='dogfight' || !isArena())return;
@@ -1000,8 +1033,8 @@ export class LobbyUI {
       preview();
       syncStart(mode);
     };
-    naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie="free"]')!);
-    choices.forEach(button=>button.onclick=()=>choose(button));
+    naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=free]')!);
+    choices.forEach(button=>button.addEventListener('refreshBrief',()=>choose(button)));
     if(previousMode){
       for(const {id,value} of previousOptions){
         const field=this.container.querySelector<HTMLSelectElement>('#'+id)!;
@@ -1017,11 +1050,25 @@ export class LobbyUI {
         : restore?.dataset.sortie ? selected : null;
       target?.focus({preventScroll:true});
     }
-    installModeLibrary(this.container,this.container.querySelector<HTMLButtonElement>('#browse-modes')!,id=>{
+    const reflectMode=()=>{
+      const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')!.dataset.sortie!;
+      let id=mode;
+      if(mode==='free')id=naval.value==='breakwater'?'breakwater':naval.value==='3'?'naval':launch.value==='carrier'?'deck':'free';
+      if(mode==='dogfight'){
+        id=rules.value;
+        if(id==='coop' && !net.inRoom)id='bots';
+        if(id==='teams' && goal()==='control')id='control';
+        if(id==='teams' && goal()==='rotating')id='hop';
+      }
+      markMode(this.container,id);
+    };
+    reflectMode();
+    this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
+    installModeLibrary(this.container,id=>{
       const room=()=>document.getElementById('crew-link-open')?.click();
       if(id==='room')return room();
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
-      const pick=(mode:string)=>this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!.click();
+      const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
       if(['run','circuit','tasman'].includes(id))pick(id);
       else if(['free','deck','naval','breakwater'].includes(id)){
         naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
@@ -1039,9 +1086,8 @@ export class LobbyUI {
         rules.dispatchEvent(new Event('change',{bubbles:true}));
         if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
       }
-      title.tabIndex=-1;
-      title.focus({preventScroll:true});
-      title.scrollIntoView({block:'nearest'});
+      reflectMode();
+      this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       const cfg = structuredClone(this.config);

@@ -5,6 +5,7 @@ import re
 import secrets
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -24,7 +25,7 @@ def seed_kit(page, kit):
 def expect_phone_kit(page, kit, enter=False):
     page.tap('#pilot-log-close')
     if enter:
-        page.tap('[data-sortie=dogfight]')
+        choose_sortie(page, 'dogfight', touch=True)
         page.select_option('#fight-rules', 'arena')
     for selector, key in (('#pacific-plane', 'model'), ('#arena-weapon', 'weapon')):
         field = page.locator(selector)

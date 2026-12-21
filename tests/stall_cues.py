@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -24,7 +25,7 @@ def check(browser, phone):
     press = page.tap if phone else page.click
 
     def fly(assisted):
-        press('[data-sortie=free]')
+        choose_sortie(page, 'free', touch=phone)
         page.select_option('#pacific-plane', 'mustang')
         press('#btn-run')
         expect(camera).to_be_visible(timeout=45000)

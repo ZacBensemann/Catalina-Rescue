@@ -1,6 +1,7 @@
 """Local browser duel. Place the remote test aircraft in the pilot's sight line."""
 import os,re
 from playwright.sync_api import sync_playwright, expect
+from flight_menu import choose_sortie
 
 url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
@@ -19,7 +20,7 @@ with sync_playwright() as driver:
     wing.click('[data-station=wingman]')
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
     host.click('#link-back')
-    host.click('[data-sortie=dogfight]')
+    choose_sortie(host, 'dogfight')
     host.select_option('#fight-rules','duel')
     expect(host.locator('#fighter-count')).to_have_value('0')
     expect(host.locator('#escort-count')).to_be_disabled()
