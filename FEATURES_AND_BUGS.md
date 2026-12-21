@@ -53,6 +53,14 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Choose either a kill race or a timed match.~~ *(Completed 2026-12-21 by Codex — `1151d26` — 10, 15, 20 or 30 kills or 5, 7, 10 or 15 minutes. Ties go to overtime.)*
+
+- [x] ~~Wait for the pilot to confirm the next aircraft and guns.~~ *(Completed 2026-12-21 by Codex — `f5174d7`)*
+- [x] ~~Offer round limits for free-for-all and team matches.~~ *(Completed 2026-12-21 by Codex — `f5174d7`)*
+- [x] ~~Keep a selected enemy marked through crossing turns.~~ *(Completed 2026-12-21 by Codex — `f5174d7`)*
+- [x] ~~Double the flight ceiling and give dogfights room for vertical turns.~~ *(Completed 2026-12-21 by Codex — `f5174d7`)*
+- [ ] Measure frame timing during fast crossing passes over real internet connections. Simulated crossing confirmed stable selection, while some first cockpit transitions still showed long frames locally.
+
 - [x] ~~Show where moving gunboats will be on bomb impact.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
 - [x] ~~Show live movement and buttons while binding a joystick.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*
 - [x] ~~Bring the six other aircraft closer to the Catalina in close views.~~ *(Completed 2026-12-21 by Codex — `30e78c3`)*

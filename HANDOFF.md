@@ -8,8 +8,9 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v60](https://mayday-pacific.fly.dev/) at `30e78c3` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v62](https://mayday-pacific.fly.dev/) at `1151d26` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- Dogfight now offers kill races or timed rounds, manual respawn after three seconds, comma to lock and period to check six. See f5174d7 and 1151d26. 952 automated checks and build passed. Prioritize short rounds with varied maps and objectives. Physical joystick input and real-network frame timing remain to verify.
 - Use Controls & Keybinds → Test inputs with one device selected. Try Settings → Moving ship bomb guide during Operation Breakwater. Match the gold cross to the ship diamond. Inspect the improved aircraft in Hangar. Lobby and dogfight now use four stereo orchestral tracks with no synthesized fallback.
 - Verified 929 tests, production build, Edge checks of joystick, sights, cockpit and music. Fly passed health and DNS checks. Try both physical sticks together and check pilot feedback on orchestral balance.
 - Choose Dogfight → Team battle → Team carriers with allied bots. Advance to 90% power. Use Orders for Cover, Attack, Regroup, Defend or Free hunt. Free flight also has optional CV-47 starts.

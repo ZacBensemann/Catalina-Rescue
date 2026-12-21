@@ -63,12 +63,20 @@ Choose **Done** to put the draft in the field, or cancel to keep the previous te
 
 You start at **800 m** in Solo vs bots. For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
 
+### Dogfight controls
+
+Aim toward an enemy and tap **Lock** or **comma**. Red brackets identify the selected aircraft. The clock bearing and distance stay visible while it moves off screen. The gun sight still shows lead and alignment within range. Unlock manually or let the mark clear on destruction or beyond 3 km.
+
+Hold **Rear** or **period** to check your six in chase, locked or cockpit view. Release to return immediately. Bind either action to a joystick in **Controls & Keybinds**.
+
+In dogfights, the altitude cap is 40 km and the air thins more slowly above 5 km. The cap elsewhere is 20 km. Individual aircraft can run out of climb performance below those limits.
+
 ### Offline battles with respawns
 
 Load the game and open **Dogfight** before disconnecting. Keep that tab open. Battles, bot pilots, scoring and rematches run on your device with zero network traffic for gameplay. Reloading the page may require a connection.
 
-1. Outside a room, open **Rules**. In **Free-for-all · bots**, every bot is an opponent and you can keep flying until you end the battle. In **Team battle · bots**, you fly for Red. Choose the number and skill of Blue enemies and Red allies. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
-2. For teams, set **Team victory** to a kill target, **Unlimited**, **Hold the Sky** or **Island Hop**. The last two require 60 seconds of uncontested control in total. Island Hop moves the zone every 30 seconds. **Time limit** adds a separate team clock. A tied round continues until one side takes the lead.
+1. Outside a room, open **Rules**. In **Free-for-all · bots**, every bot is an opponent. In **Team battle · bots**, you fly for Red. Choose the number and skill of Blue enemies and Red allies. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
+2. Choose **Round ends by → Kills** for first to 10, 15, 20 or 30 kills, or **Time** for 5, 7, 10 or 15 minutes. Only one limit applies. Most kills wins a timed match. A tie continues until a pilot or team takes the lead. Assists earn points without counting as kills. For team objectives, **Hold the Sky** and **Island Hop** require 60 seconds of uncontested control. Island Hop moves the zone every 30 seconds.
 3. Pick **Aircraft** and **Weapon**, check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
 
 For **Airborne** starts and respawns, offline free-for-all and team battles scored by kills use **800 m**, including **Unlimited**. Hold the Sky, Island Hop and hosted arenas use **550 m**.
@@ -79,7 +87,7 @@ On screens up to 768 pixels tall, offline battles with seven or more aircraft st
 
 ### Battle aircraft and weapons
 
-Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots with **Twin .50** guns in a Catalina, or in a Corsair when **Team carriers** is enabled. In both, the **Next loadout** panel opens during the five-second respawn countdown. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
+Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots with **Twin .50** guns in a Catalina, or in a Corsair when **Team carriers** is enabled. In both, the **Next loadout** panel opens when you go down. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
 
 | Weapon | Base damage per hit | Rounds per minute | Best use |
 | --- | ---: | ---: | --- |
@@ -87,7 +95,7 @@ Offline free-for-all and team battles let you pick your first aircraft and weapo
 | 20 mm | 25 | 267 | Land four solid hits against a fresh 100-point hull. |
 | Heavy | 34 | 171 | Make short firing windows count. A miss costs the longest wait between shots. |
 
-Tap the arrows or press **7** to cycle aircraft and **8** to cycle weapons. Hold **Shift** with either key to go backwards. If a digit is bound to another action, use the arrows. Pick before the timer expires, allowing time for the server to receive your choice online. Changes take effect on your next life and preserve your points, kills, assists and deaths. Leave the selections alone to fly the same kit again.
+Tap the arrows or press **7** to cycle aircraft and **8** to cycle weapons. Hold **Shift** with either key to go backwards. If a digit is bound to another action, use the arrows. After three seconds, press **Respawn**, **Enter**, or the displayed controller button when ready. Take as long as you need while the match continues. Changes take effect on your next life and preserve your points, kills, assists and deaths. Leave the selections alone to fly the same kit again.
 
 **Pilot upgrade** activates at 30 career XP for the selected pilot. It adds 15% to your weapon damage when you start an offline free-for-all or team battle. Look for **+15%** beside the active loadout. Bot damage and multiplayer weapons stay unchanged.
 
@@ -105,7 +113,7 @@ Choose a starting camera in **Settings → Pilot**. If you open settings from a 
 
 In Pacific or Tasman Free Flight, dive into the sea or ground to try the impact camera. The aircraft breaks into sections, with spray over water or dust over land. You get about three seconds to see the wreck before the result. Retry starts with a fresh aircraft. A controlled Catalina water landing still lets you float and repair in arena combat.
 
-In multiplayer, crashes leave the other pilots flying. The five-second arena respawn clock runs during the replay. A shot that wins Team Deathmatch triggers a final kill replay before standings. Bailouts retain their parachute view during regular play.
+In multiplayer, crashes leave the other pilots flying. You can choose your next aircraft during the replay. A shot that wins Team Deathmatch triggers a final kill replay before standings. Bailouts retain their parachute view during regular play.
 
 Veteran and Ace AI pilots can break away to cover a damaged teammate or avoid crowding the same target. They gain speed in dives and ease out of steep climbs to recover airspeed. Friendly pilots hold fire when a wingman is about to cross their burst.
 
@@ -235,7 +243,7 @@ The host can apply the leading map with **Use** or choose any Pacific map at dis
 
 - **Fjord Run** follows a north–south channel into narrow coves below peaks up to 1,550 m. **Rift Valley** runs east–west between ridges and branching gullies up to 1,580 m. Both have a 14-gate circuit. Use the 8 km chart to plan a crossing.
 - In Dogfight, choose a free-for-all or team battle and add bots. Expand **Bot aircraft** to set each slot or choose **Mix**. Team hosts pick each side separately. Try two Zeros for tight turns with a Mustang for high-speed pursuit. Catalina, Spitfire and Corsair are also available. Bot weapons remain Twin .50.
-- When shot down, the last part of the respawn countdown follows the surviving attacker live. The camera stays with you when you score a kill. If the attacker cannot be tracked, the normal spectator view remains.
+- When shot down, the camera can follow the surviving attacker while you choose a loadout. The camera stays with you when you score a kill. If the attacker cannot be tracked, the normal spectator view remains.
 
 ### Audio controls
 

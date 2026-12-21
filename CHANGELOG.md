@@ -16,6 +16,17 @@
 
 ## 2026-12-21
 
+### Codex · 1151d26 · Kill races or timed dogfights
+
+- [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI and DispatchBrief offer one goal at a time. Arena, HudUI, server/arena and round-clock resolve timed free-for-all and team results by kills. Assists still earn personal points.
+- Updated package.json, ranking, timer, briefing and browser tests. All 952 automated checks and the build passed. The earlier combined score and clock test below describes the previous build.
+
+### Codex · f5174d7 · Dogfight respawn, scoring, target lock and rear view
+
+- [Game feel](GAME_DESIGN.md#game-feel) · server/arena, round-clock, Arena, LocalArena, LobbyUI, DispatchBrief, RespawnKit and styles now support manual respawns and round limits. Bots retain automatic launch.
+- GameEngine, CameraRig, input bindings, startGame, types, HudUI, TargetLock, FlightMap and styles add a persistent enemy marker and a momentary rear view. FlightDynamics and server/bots expand the vertical envelope.
+- package.json and tests · 949 checks and production build passed. Edge passed delayed hosted rearming, a solo 15-bot aircraft change, a combined 15-minute and 5,000-point rule, a 16-connection relay check, crossing lock, release on destruction or range and rear-view return. The 720p Radeon view test measured a 16.7 ms median browser frame with occasional longer gaps.
+
 ### Codex · 30e78c3 · Joystick testing, moving targets, aircraft and orchestra
 
 - [Game feel](GAME_DESIGN.md#game-feel) · Added stick movement, axis readings, button lights and device-specific capture to ControlRemapper and JoystickMonitor. NavalLead, BombLead, BombRack, Breakwater, GameEngine, CrewCamera, HudUI, FlightSettings, types and startGame share optional moving-ship guidance.

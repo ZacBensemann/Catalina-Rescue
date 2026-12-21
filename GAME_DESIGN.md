@@ -366,6 +366,13 @@
 
 ## Game Feel
 
+- [x] ~~Choose either a kill race or a timed match.~~ *(Implemented 2026-12-21 by Codex — `1151d26` — 10, 15, 20 or 30 kills or 5, 7, 10 or 15 minutes. Ties go to overtime.)*
+
+- [x] ~~Wait for the pilot to confirm the next aircraft and guns.~~ *(Implemented 2026-12-21 by Codex — `f5174d7` — A three-second minimum protects the replay. Respawn requires a fresh confirmation, with the round still running.)*
+- [x] ~~Offer round limits for free-for-all and team matches.~~ *(Implemented 2026-12-21 by Codex — `f5174d7` — Initial score and clock controls were superseded by kill races or timed rounds in `1151d26`.)*
+- [x] ~~Keep a selected enemy marked through crossing turns.~~ *(Implemented 2026-12-21 by Codex — `f5174d7` — Red brackets and a clock bearing persist to 3 km. Comma toggles lock and period checks behind while held.)*
+- [x] ~~Double the flight ceiling and give dogfights room for vertical turns.~~ *(Implemented 2026-12-21 by Codex — `f5174d7` — 40 km dogfight cap, 20 km elsewhere. Gentler air thinning above 5 km in combat only. Bots pursue to 10 km outside control missions.)*
+
 - [x] ~~Show where moving gunboats will be on bomb impact.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Pilot and B-25 crew sights share patrol and fall-time predictions. A saved display toggle leaves the original cross in place.)*
 - [x] ~~Show live movement and buttons while binding a joystick.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Test inputs suspends menu navigation. Device selection isolates axis and button capture.)*
 
