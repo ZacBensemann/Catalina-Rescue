@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep the top edges of both menu columns level across mode changes.~~ *(Implemented 2026-12-22 by Codex — `55761eb` — The logo sits above the buttons. Narrow phones stack settings below the modes.)*
+
 - [x] ~~Keep Solo Play modes visible while pilots configure their flight.~~ *(Implemented 2026-12-22 by Codex — `f227d24` — One live preview between the mode list and flight setup. Narrow screens stack the panels and Custom mission opens the full editor.)*
 
 - [x] ~~Browse modes and manage the room in the same Multiplayer view.~~ *(Implemented 2026-12-22 by Codex — `b2af9d4` — Reframe the aircraft between mode and room controls. Stack the form and modes on narrow screens.)*

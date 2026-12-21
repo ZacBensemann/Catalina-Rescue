@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Align both mode selectors with the top of the settings panel.~~ (Codex, 2026-12-22, `55761eb`)
+
 - [x] ~~Give Solo Play the same persistent list and right-hand settings layout as Multiplayer.~~ (Codex, 2026-12-22, `f227d24`)
 
 - [x] ~~Show hosting, joining and the active room alongside the main Multiplayer menu.~~ *(Completed 2026-12-22 by Codex — `b2af9d4`)*
