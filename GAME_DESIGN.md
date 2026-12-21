@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Show the current flight behind a dedicated pause menu.~~ *(Implemented 2026-12-22 by Codex — `251275d` — Resume is primary. Online play has a separate warning. Setup requires an explicit action.)*
+
 - [x] ~~Guide pilots through battle setup in order.~~ *(Implemented 2026-12-22 by Codex — `3a66e11` — Solo Play and Multiplayer both offer free flight. Battle rules appear ahead of the map, aircraft and bot setup. Quick Play displays its fixed timer and vote once.)*
 
 - [x] ~~Keep the aircraft in sight while browsing flights and checking squad readiness.~~ *(Implemented 2026-12-22 by Codex — `c54e748` — Three inline category menus replace the full-screen chooser. A collapsible roster displays role and readiness.)*
