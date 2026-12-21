@@ -22,7 +22,6 @@ const [solo,flight,multi]:Category[]=[
     ['naval','Naval patrol','Hunt three gunboats','M2 12h20l-4 5H6ZM7 12V8h9v4m-5-4V3h5v2h-5M3 21q2-2 5 0t5 0t5 0'],
   ]},
   {id:'multi',title:'Multiplayer',symbol:'M8 4a4 4 0 1 0 .1 0M2 20v-2q0-4 6-4t6 4v2m1-16a4 4 0 0 1 0 8m2 2q5 0 5 5',modes:[
-    ['room','Multiplayer room','Host or join with a room code','M3 4h13v16H3ZM9 12h13m-4-4 4 4-4 4'],
     ['quick','Quick Play','Five minutes, then vote','M14 2 4 14h7l-1 8 10-13h-7Z'],
     ['arena','Free-for-all','Every pilot for themselves','M12 2v5m0 10v5M2 12h5m10 0h5M7 7l10 10m0-10L7 17'],
     ['teams','Team battle','Fight for your squadron','M2 6l6-3 4 2 4-2 6 3v6l-6 7-4-3-4 3-6-7ZM12 5v11'],
@@ -46,7 +45,7 @@ function icon(path:string){
 
 
 function sortie(id:string){
-  if(['custom','room'].includes(id))return '';
+  if(id==='custom')return '';
   if(['formation','naval','breakwater','deck'].includes(id))return 'free';
   return ['run','circuit','tasman','free'].includes(id)?id:'dogfight';
 }
@@ -75,6 +74,7 @@ export function closeModes(root:HTMLElement){
   const open=root.querySelector<HTMLButtonElement>('[data-mode-group][aria-expanded=true]');
   if(!open)return;
   open.setAttribute('aria-expanded','false');
+  if(open.dataset.modeGroup==='multi')root.dispatchEvent(new Event('room-dismiss'));
   root.querySelector<HTMLElement>('#list-'+open.dataset.modeGroup)!.hidden=true;
 }
 
@@ -91,6 +91,7 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
       const list=nav.querySelector<HTMLElement>('#list-'+group)!;
       button.setAttribute('aria-expanded','true');
       list.hidden=false;
+      if(group==='multi')root.dispatchEvent(new Event('room-browse'));
       list.scrollTop=0;
       list.querySelector('button')!.focus({preventScroll:true});
       nav.scrollIntoView({block:'nearest'});

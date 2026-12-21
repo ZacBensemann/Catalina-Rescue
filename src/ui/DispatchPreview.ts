@@ -18,14 +18,14 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
   }
   async function refresh(ticket:number){
     if(!lobby.isVisible() || root.classList.contains('pause-only')){release();return;}
-    if(document.hidden || document.querySelector('dialog[open]')){
+    if(document.hidden || document.querySelector('dialog[open]:not(.room-docked)')){
       scene?.setVisible(false);
       return;
     }
     try{
       const {DispatchScene}=await import('../graphics/DispatchScene');
       if(ticket!==requested || !lobby.isVisible())return;
-      const selected=lobby.previewSelection();
+      const selected={...lobby.previewSelection(),roomDock:!!root.querySelector('#crew-link.room-docked')};
       if(!scene){
         canvas=document.createElement('canvas');
         canvas.id='dispatch-scene';

@@ -20,6 +20,8 @@ def check(browser, mobile):
     page.on('pageerror', lambda error: errors.append(str(error)))
     press = page.tap if mobile else page.click
     choices = page.locator('[data-mode-choice]:visible')
+    room = page.locator('#crew-link')
+    dock = page.locator('#crew-link.room-docked[open]')
     scene = page.locator('#dispatch-scene')
     page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
     launch = page.locator('#btn-run')
@@ -33,15 +35,22 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 14, 'multi': 10}[group])
+        expect(choices).to_have_count({'solo': 14, 'multi': 9}[group])
+        if group == 'multi':
+            expect(dock).to_be_visible()
+            expect(page.locator('[data-mode-choice=quick]')).to_be_focused()
+        else:
+            expect(room).to_be_hidden()
 
     def select(group, mode):
         open_group(group)
         press(f'[data-mode-choice="{mode}"]')
         expect(choices).to_have_count(0)
+        expect(dock).to_have_count(0)
 
     def choose(group, mode, sortie, **fields):
         select(group, mode)
+        expect(room).to_be_hidden()
         preview(sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
@@ -63,6 +72,15 @@ def check(browser, mobile):
         page.keyboard.press('Escape')
         expect(choices).to_have_count(0)
         expect(page.locator('[data-mode-group=solo]')).to_have_attribute('aria-expanded', 'false')
+        open_group('multi')
+        expect(page.locator('[data-mode-choice=room]')).to_have_count(0)
+        for control in ('#link-host', '#link-code', '#link-join'):
+            expect(dock.locator(control)).to_be_visible()
+        page.screenshot(path=shots / f'mode-multiplayer-{name}.png')
+        page.keyboard.press('Escape')
+        expect(choices).to_have_count(0)
+        expect(room).to_be_hidden()
+        expect(page.locator('[data-mode-group=multi]')).to_have_attribute('aria-expanded', 'false')
         expect(page.locator('[data-sortie="run"]')).to_have_attribute('aria-pressed', 'true')
         choose('solo', 'tasman', 'tasman')
         expect(scene).to_have_attribute('data-map', 'tasman')
@@ -94,17 +112,18 @@ def check(browser, mobile):
         preview('custom')
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
-        for mode in ('room', 'formation', 'duel', 'series', 'coop'):
+        for mode in ('formation', 'duel', 'series', 'coop'):
             select('multi', mode)
-            expect(page.locator('#crew-link')).to_be_visible()
+            expect(page.locator('#crew-link:modal')).to_be_visible()
             press('#link-close')
+            expect(room).to_be_hidden()
             if mode == 'formation':
                 preview('free')
-            elif mode != 'room':
+            else:
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Escape, previews and all 24 choices passed', flush=True)
+        print(name, 'Room dock, Escape, previews and all 23 choices passed', flush=True)
     finally:
         page.close()
 

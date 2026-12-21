@@ -15,6 +15,7 @@ export type DispatchOptions={
   carrier:boolean;
   weather:WeatherPreset;
   livery?:Livery;
+  roomDock?:boolean;
 };
 
 function stance(options:DispatchOptions){
@@ -167,9 +168,9 @@ export class DispatchScene {
     const nearSide=Math.min(.63,Math.max(.4,((h<=540?458:480+w*.058)/w)));
     const split=w>=620 && h<=540 && opts.sortie==='dogfight' &&
       (opts.rules==='quick'||opts.rules==='teams'||opts.rules==='arena'||opts.rules==='coop');
-    const x=split ? .255 : tall ? .52 : (1+nearSide)/2-(air ? .026 : 0);
-    const y=split ? 231/h : tall ? Math.min(222/h,.37) : air ? .516 : .56;
-    const width=split ? Math.min(.29,235/w) : tall ? Math.min(.78,345/w) : Math.max(.32,(1-nearSide)*.90);
+    let x=split ? .255 : tall ? .52 : (1+nearSide)/2-(air ? .026 : 0);
+    let y=split ? 231/h : tall ? Math.min(222/h,.37) : air ? .516 : .56;
+    let width=split ? Math.min(.29,235/w) : tall ? Math.min(.78,345/w) : Math.max(.32,(1-nearSide)*.90);
     // Show the port quarter on deck, with the island visible above the
     // aircraft. The starboard view in flight keeps escorts on the horizon.
     const yaw=(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
@@ -182,6 +183,19 @@ export class DispatchScene {
     // the horizon or moving the aircraft off the carrier's centre line.
     const aspect=w/h;
     const shape=air ? (opts.model==='catalina'?1.62:1.82) : 2.13;
+    // Frame the aircraft in the gap left by the mode list and room controls.
+    if(opts.roomDock && w>700){
+      const gutter=w<=1060 || h<=620?16:Math.min(80,w*.04);
+      const left=gutter+T.MathUtils.clamp(.31*w,280,360);
+      const right=w-gutter-T.MathUtils.clamp(.33*w,330,412);
+      x=(left+right)/(2*w);
+      y=.48;
+      width=T.MathUtils.clamp((right-left)*.94/w,.15,.54);
+    }else if(opts.roomDock && h>=650){
+      x=.5;
+      y=(66+Math.min(.075*h,72))/h;
+      width=Math.min(.69,.30*h/w);
+    }
     const horizontalSpan=r*shape/width;
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(horizontalSpan/(2*distance*aspect)));
     camera.setViewOffset(w,h,w*(.5-x),h*(.5-y),w,h);

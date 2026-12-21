@@ -68,7 +68,10 @@ export class LobbyUI {
     this.onLaunch = onLaunch;
     this.render([]);
     const outside=(event:Event)=>{
-      if(event.target instanceof Element && !event.target.closest('#mode-library'))closeModes(this.container);
+      if(!(event.target instanceof Element) || event.target.closest('#mode-library,dialog'))return;
+      // Browsing a room is a full menu state. Scrolling the background must not dismiss it.
+      if(this.container.querySelector('.room-docked') && !event.target.closest('#btn-hangar,#crew-link-open,#flight-settings-open'))return;
+      closeModes(this.container);
     };
     document.addEventListener('pointerdown',outside,true);
     document.addEventListener('focusin',outside,true);
@@ -218,9 +221,14 @@ export class LobbyUI {
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
     status.classList.toggle('waiting',!!reason);
+    // The detailed rule follows the map. Keep card descriptions out of the room plan.
+    const sortieName=mode==='dogfight'?'Dogfight'
+      : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
+      : mode==='free'?'Free flight'
+      : mode==='circuit'?'Circuit':'Rescue';
     const parts=mode==='custom'?['Custom mission']
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
-      : [choice.textContent!,label('pacific-map')];
+      : [sortieName,label('pacific-map')];
     if(mode==='dogfight'){
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
@@ -346,6 +354,8 @@ export class LobbyUI {
     }
 
     const sig = gamepads.map((g) => `${g.index}:${g.shortName}`).join('|');
+    // Keep the live room form and keyboard focus intact until the browser closes.
+    if(this.container.querySelector('#crew-link.room-docked'))return;
     if (sig !== this.lastGamepadSig) {
       this.lastGamepadSig = sig;
       this.render(gamepads);
@@ -1105,7 +1115,6 @@ export class LobbyUI {
     installModeLibrary(this.container,choice=>{
       const id=choice.replace(/^solo-/,'');
       const room=()=>document.getElementById('crew-link-open')?.click();
-      if(id==='room')return room();
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
       multiplayer=this.container.querySelector(`#list-multi [data-mode-choice="${choice}"]`)!==null;
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);

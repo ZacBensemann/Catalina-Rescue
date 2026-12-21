@@ -6,6 +6,7 @@ import {dogfightTitle,renderStandings} from './FlightResults';
 import {GunHit} from './GunHit';
 import {standardPad} from '../input/Devices';
 import './crew-link.css';
+import './room-dock.css';
 import { landmarks } from '../world/landmarks';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
@@ -258,14 +259,27 @@ export class CrewLink {
     };
     this.field('#link-url').style.userSelect='all';
     this.field('#link-ready').onclick=()=>net.setReady(!net.players.find(p=>p.id===net.playerId)?.ready);
-    this.field('#link-close').onclick = this.field('#link-back').onclick = () => this.panel.close();
+    this.field('#link-close').onclick=()=>this.closeBrowser();
+    this.field('#link-back').onclick=()=>{
+      if(!this.docked){this.panel.close();return;}
+      this.dismissMenu();
+      document.querySelector<HTMLButtonElement>('#list-multi [data-mode-choice]')?.focus();
+    };
     this.panel.onclose = () => {
+      // Closing the embedded form can immediately reopen the same node for seat controls.
+      if(this.panel.open)return;
+      this.restorePanel();
       this.release();
       if (net.inRoom && !net.isHost && net.mySeat !== 'wingman') net.leaveRoom();
       this.render();
     };
     this.panel.onkeydown = event => {
       event.stopPropagation();
+      if(this.docked && event.key==='Escape' && !event.isComposing){
+        event.preventDefault();
+        this.closeBrowser();
+        return;
+      }
       if(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)return;
       if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
          (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
@@ -688,6 +702,7 @@ export class CrewLink {
   }
 
   enterFlight(){
+    if(this.docked)this.closeBrowser();
     // A departing arena lead can return as a wingman under the new host.
     if(net.isHost && net.roomCode){
       this.code=net.roomCode;
@@ -700,9 +715,40 @@ export class CrewLink {
     }
   }
 
-  private open() {
+  private get docked(){return this.panel.classList.contains('room-docked');}
+
+  showInMenu(root:HTMLElement){
+    if(this.panel.open)return;
+    root.append(this.panel);
+    this.panel.classList.add('room-docked');
     this.render();
-    this.panel.showModal();
+    this.panel.show();
+    root.scrollTop=0;
+    this.panel.scrollTop=0;
+  }
+
+  private restorePanel(){
+    if(!this.docked)return;
+    this.panel.classList.remove('room-docked');
+    document.body.append(this.panel);
+  }
+
+  dismissMenu(){
+    if(!this.docked)return;
+    this.panel.close();
+    this.restorePanel();
+  }
+
+  private closeBrowser(){
+    const trigger=document.querySelector<HTMLButtonElement>('#group-multi[aria-expanded=true]');
+    if(this.docked && trigger)trigger.click();
+    else this.panel.close();
+  }
+
+  private open() {
+    if(this.docked)this.closeBrowser();
+    this.render();
+    if(!this.panel.open)this.panel.showModal();
   }
 
   private status(message: string) {
@@ -755,6 +801,8 @@ export class CrewLink {
         net.leaveRoom();
         return;
       }
+      // Remote crew controls need exclusive keyboard and pointer input after joining.
+      if(!host && this.docked)this.open();
       // Joining auto-assigns a lead seat. Never stream controls to that temporary seat.
       const restored=seat && await net.claimSeat(seat.role,seat.pilot);
       if(restored)net.setReady(true);
@@ -789,6 +837,7 @@ export class CrewLink {
     const room = net.room;
     this.field('#link-beta').hidden=net.betaSeconds===undefined;
     this.updateBetaClock();
+    this.field('#link-title').textContent=this.docked?(room?'Your room':'Host or join'):'Multiplayer';
     this.toggle.textContent = room ? 'Crew · ' + room.code : 'Host / Join';
     this.field('#link-start').hidden = !!room;
     this.field('#link-room').hidden = !room;

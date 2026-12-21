@@ -173,14 +173,27 @@ def check(browser, name, width, height, mobile):
                                ('ArrowLeft', 'multi'), ('Home', 'solo'), ('End', 'multi')):
                 page.keyboard.press(key)
                 expect(page.locator(f'[data-mode-group="{group}"]')).to_be_focused()
-            for trigger in (groups.first, groups.last):
+        for group in ('solo', 'multi'):
+            selector = f'[data-mode-group="{group}"]'
+            trigger = page.locator(selector)
+            if mobile:
+                press(selector)
+            else:
                 trigger.focus()
                 page.keyboard.press('Enter')
-                expect(choices.first).to_be_focused()
-                page.keyboard.press('Escape')
-                expect(choices).to_have_count(0)
+            expect(choices.first).to_be_focused()
+            if group == 'multi':
+                expect(choices.first).to_have_attribute('data-mode-choice', 'quick')
+                expect(page.locator('#crew-link.room-docked[open]')).to_be_visible()
+                fits('multiplayer')
+                capture('multiplayer')
+            page.keyboard.press('Escape')
+            expect(choices).to_have_count(0)
+            expect(page.locator('#crew-link')).to_be_hidden()
+            expect(trigger).to_have_attribute('aria-expanded', 'false')
+            if not mobile:
                 expect(trigger).to_be_focused()
-            expect(page.locator('[data-sortie=run]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('[data-sortie=run]')).to_have_attribute('aria-pressed', 'true')
         assert not errors, (name, errors)
         print(name, 'passed five sorties, launch button, custom mission and five dialogs')
     except Exception:

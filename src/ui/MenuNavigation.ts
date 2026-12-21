@@ -72,7 +72,9 @@ export function installMenuNavigation(){
   const shown=(el:HTMLElement|null)=>el && !el.hidden && !el.classList.contains('hidden');
   function current():HTMLElement|null{
     // A modal may be opened on top of another modal, including the remapper.
-    const modal=document.activeElement?.closest('dialog[open]') ?? document.querySelector('dialog[open]');
+    // A docked room shares focus with the mode list behind any true modal.
+    const selector='dialog[open]:not(#crew-link.room-docked)';
+    const modal=document.activeElement?.closest(selector) ?? document.querySelector(selector);
     if(modal instanceof HTMLDialogElement){
       if(modal.id==='control-remapper' && !document.getElementById('remap-banner')?.hidden)return null;
       if(modal.id==='crew-link' && modal.querySelector<HTMLElement>('#link-pad')?.getClientRects().length)return null;
@@ -101,6 +103,7 @@ export function installMenuNavigation(){
     return targets.find(t=>t.hasAttribute('data-vote')) ??
       targets.find(t=>t.id==='hangar-next' || t.id==='photo-reset') ??
       targets.find(t=>t.matches('.resume-note')) ??
+      targets.find(t=>t.matches('#list-multi [data-mode-choice]')) ??
       targets.find(t=>t.matches('[data-mode-group][aria-current=true]')) ?? targets[0];
   }
   function route(scope:HTMLElement,{action,kind,index}:MenuPadEvent){
@@ -109,7 +112,9 @@ export function installMenuNavigation(){
     // Keep movement and activation inside the expanded group. Start must
     // never launch the previous selection while browsing another mode.
     const list=scope===lobby?scope.querySelector<HTMLElement>('.mode-list:not([hidden])'):null;
-    const choices=menuTargets(list??scope);
+    const dock=scope===lobby && scope.querySelector('#crew-link.room-docked[open]');
+    const navigation=dock?lobby:list??scope;
+    const choices=menuTargets(navigation);
     const focused=document.activeElement;
     const selected=focused instanceof HTMLElement && choices.includes(focused)?focused:null;
     if(keyboard.active){
@@ -126,7 +131,7 @@ export function installMenuNavigation(){
         if(cancel)cancel.click();else scope.close();
       }else choices.find(t=>t.matches('#btn-back,.resume-note,#arena-lobby,#btn-end-lobby'))?.click();
     }else if(action==='start'){
-      if(scope===lobby && !list)choices.find(t=>t.matches('.resume-note,#btn-run,#btn-launch'))?.click();
+      if(scope===lobby && !list && !dock)choices.find(t=>t.matches('.resume-note,#btn-run,#btn-launch'))?.click();
     }else if(action==='accept'){
       if(!selected){
         const target=first(choices);
@@ -134,9 +139,13 @@ export function installMenuNavigation(){
       }else if(!edit.begin(selected) && !(selected instanceof HTMLInputElement && keyboard.begin(selected,kind))){
         for(const [dialog,trigger] of viewers)if(selected.id===trigger)opening={dialog,kind};
         selected.click();
+        if(selected.matches('[data-mode-group=multi][aria-expanded=true]')){
+          const choice=lobby.querySelector<HTMLElement>('#list-multi [data-mode-choice]:enabled');
+          if(choice)focusMenuTarget(choice);
+        }
       }
     }else{
-      const next=!selected ? first(choices) : moveMenuFocus(list??scope,selected,action);
+      const next=!selected ? first(choices) : moveMenuFocus(navigation,selected,action);
       if(next)focusMenuTarget(next);
     }
     const next=current();

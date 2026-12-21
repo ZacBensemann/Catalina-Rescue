@@ -175,6 +175,8 @@ export function startGame(crew: CrewLink) {
   new MutationObserver(syncMenuAudio).observe(lobbyRoot,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',syncMenuAudio);
   syncMenuAudio();
+  lobbyRoot.addEventListener('room-browse',()=>crew.showInMenu(lobbyRoot));
+  lobbyRoot.addEventListener('room-dismiss',()=>crew.dismissMenu());
   installDispatchPreview(lobbyRoot,lobby);
   lobby.canPhotograph=()=>engine.canPhotograph();
   lobbyRoot.addEventListener('keydown',event=>{

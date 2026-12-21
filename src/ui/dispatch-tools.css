@@ -66,7 +66,7 @@ body:has(#lobby-root:not(.hidden,.custom) .dispatch) :is(#flight-settings-open,#
     background-origin: border-box;
     scroll-padding-top: 8px;
   }
-  body:has(#voice-chat:not([hidden])) #lobby-root:not(.hidden,.custom):has(.dispatch) {
+  body:has(> #voice-chat:not([hidden])) #lobby-root:not(.hidden,.custom):has(.dispatch) {
     border-top-width: calc(var(--dispatch-tools-top) + var(--dispatch-tools-row) + 54px);
   }
   body #lobby-root:not(.hidden,.custom) > .dispatch { padding-top: 8px; }
