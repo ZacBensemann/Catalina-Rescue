@@ -10,6 +10,7 @@
 
 **Current build** · [Fly v69](https://mayday-pacific.fly.dev/) at `55761eb` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- Local `bc0e531` opens Solo Play on first visit except for host and invite links. First-load tests passed.
 - Fly v69 passed health and live Edge checks. Both panel pairs start at y=126 at 1440×900.
 - v69 `f227d24` matches Solo Play to the Multiplayer layout. 978 tests and build passed. Check both menus with tests/menu_landing.py and tests/mode_library.py.
 - v69 `b2af9d4` integrates room controls into Multiplayer. 976 checks and build passed. Run tests/multiplayer_home.py on a local GAME_URL to exercise the host and wingman. Weekly stop updated to 45% remaining.

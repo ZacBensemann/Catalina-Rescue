@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Show available flights before the first click.~~ *(Implemented 2026-12-22 by Codex — `bc0e531` — Start on Rescue with Solo Play expanded. Host and invite links bypass the solo list.)*
+
 - [x] ~~Keep the top edges of both menu columns level across mode changes.~~ *(Implemented 2026-12-22 by Codex — `55761eb` — The logo sits above the buttons. Narrow phones stack settings below the modes.)*
 
 - [x] ~~Keep Solo Play modes visible while pilots configure their flight.~~ *(Implemented 2026-12-22 by Codex — `f227d24` — One live preview between the mode list and flight setup. Narrow screens stack the panels and Custom mission opens the full editor.)*

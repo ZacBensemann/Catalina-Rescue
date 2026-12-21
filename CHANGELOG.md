@@ -16,6 +16,8 @@
 
 ## 2026-12-22
 
+- **Codex · `bc0e531` · First visit** — [Game feel](GAME_DESIGN.md#game-feel). src/ui/LobbyUI.ts opens Solo Play on ordinary page loads. Updated tests/{menu_landing,mode_library,menu_gamepad,menu_navigation,menu_joystick,crew,graphics_gallery,impact_gallery,water_gallery}.py. All 978 tests and build passed. Verified six browser sizes, all 23 choices, and direct host and invite links locally.
+
 - **Codex · `55761eb` · Menu alignment** — [Game feel](GAME_DESIGN.md#game-feel). Shared the top edge, list sizing and settings headers across Solo Play and Multiplayer in src/ui/ModeLibrary.ts, room-dock.css and solo-setup.css. Added panel position checks to tests/menu_landing.py. All 978 tests, production build, six browser layouts and two-player room checks passed.
 
 - **Codex · `f227d24` · Solo Play** — [Game feel](GAME_DESIGN.md#game-feel). Kept modes on the left and flight settings on the right around the live aircraft preview. Added keyboard and controller navigation and a stacked phone layout. Updated src/ui/{LobbyUI,DispatchPreview,ModeLibrary,MenuNavigation,SortieKeys}.ts, room-dock.css, solo-setup.css, tests/{beta_cutoff,flight_menu,menu_gamepad,menu_joystick,menu_landing,menu_navigation,mode_library}.py and tests/sortie-keys.mjs. All 978 tests and the production build passed. Browser checks covered 23 choices, phone and desktop layouts, simulated joystick and gamepad, scene changes, launch, pause, two-player room controls and the second solo Quick Play round.

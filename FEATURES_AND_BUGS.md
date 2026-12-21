@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Open Solo Play on a fresh visit without taking focus from room invites.~~ (Codex, 2026-12-22, `bc0e531`)
+
 - [x] ~~Align both mode selectors with the top of the settings panel.~~ (Codex, 2026-12-22, `55761eb`)
 
 - [x] ~~Give Solo Play the same persistent list and right-hand settings layout as Multiplayer.~~ (Codex, 2026-12-22, `f227d24`)
