@@ -16,7 +16,9 @@ import {activeProfile} from '../game/Profiles';
 import {readCareer} from '../game/PilotLog';
 import {readPilotKit,savePilotKit} from '../game/PilotKit';
 import {careerRank} from '../game/Career';
-import {liveries} from '../game/Livery';
+import {liveries,getLivery} from '../game/Livery';
+import {FlightSettings} from './FlightSettings';
+import './quick-play.css';
 import {arenaWeapon,arenaWeapons,localBoostXp} from '../../server/weapons.mjs';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
@@ -160,7 +162,8 @@ export class LobbyUI {
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const teams=duel && select('fight-rules').value==='teams';
-    const arena=teams || (duel && select('fight-rules').value==='arena');
+    const quick=duel && select('fight-rules').value==='quick';
+    const arena=teams || quick || (duel && select('fight-rules').value==='arena');
     const remaining=net.betaSeconds;
     const beta=arena ? remaining : undefined;
     run.disabled=beta===0;
@@ -179,17 +182,20 @@ export class LobbyUI {
       const enemies=Number(select(arena?'bot-enemies':'fighter-count').value);
       const allies=teams?Number(select('bot-allies').value):duel?0:Number(select('escort-count').value);
       const timed=arena && select('round-end').value==='time';
-      if(!timed && teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
-      else if(!timed && teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
-      else if(teams)parts.push('Team Deathmatch');
-      else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
-      if(arena){
-        const goal=teams?'team-limit':'ffa-limit';
-        if(!timed && Number(select(goal).value))parts.push(label(goal));
-        const timing=arenaTimePlan(arena,timed?select('team-minutes').value:'0',beta);
-        if(timing)parts.push(timing);
+      if(quick)parts.push('Quick Play · 5 min free-for-all · 15s vote');
+      else{
+        if(!timed && teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
+        else if(!timed && teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
+        else if(teams)parts.push('Team Deathmatch');
+        else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
+        if(arena){
+          const goal=teams?'team-limit':'ffa-limit';
+          if(!timed && Number(select(goal).value))parts.push(label(goal));
+          const timing=arenaTimePlan(arena,timed?select('team-minutes').value:'0',beta);
+          if(timing)parts.push(timing);
+        }
+        if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
       }
-      if(arena)parts.push('Midair collisions '+select('arena-collisions').value);
       const seats=MAX_ROOM_PLAYERS-1-wings;
       if(arena && enemies+allies>seats){
         // The relay alternates Blue then Red, filling any spare slots from either side.
@@ -223,7 +229,7 @@ export class LobbyUI {
       this.betaWarning=status;
       if(remaining===0)this.warnBetaExpiry();
     }
-    if(arena && beta!==0)parts.push('Change aircraft and guns during the 5s respawn');
+    if(arena && beta!==0)parts.push('Change aircraft and guns before respawning');
     const leadKit=duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
@@ -231,6 +237,26 @@ export class LobbyUI {
     const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
+  }
+
+  // Read on lobby changes, not on each animation frame. The current DOM
+  // holds unsaved selections, including restored pilot and controller edits.
+  public previewSelection(){
+    const value=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!.value;
+    const active=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
+    const sortie=this.container.classList.contains('custom')?'custom':active?.dataset.sortie??'run';
+    const rules=sortie==='dogfight'?value('fight-rules'):'';
+    const naval=sortie==='free'?value('naval-count'):'0';
+    const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier';
+    const start=sortie==='tasman'?value('nz-start'):carrier?'carrier':'air';
+    const plane=sortie==='tasman'?value('nz-plane'):rules==='teams' && carrier?'corsair':
+      sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
+    const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
+    const pilot=activeProfile().id;
+    const livery=net.inRoom?undefined:getLivery(careerRank(readCareer(pilot)).xp,pilot);
+    const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
+      (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
+    return {map:sortie==='custom'?'lagoon' as const:this.map,sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -410,8 +436,9 @@ export class LobbyUI {
           </div>
           <div id="escort-options" hidden>
             <label class="battle-rule">Rules
-              <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
+              <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="quick">Quick Play · 5 min + vote</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
             </label>
+            <div id="quick-play-plan" hidden><strong>5 min · Free-for-all</strong>15s vote for the next map, rules and aircraft</div>
             <label class="battle-rule" hidden>Round ends by
               <select id="round-end">
                 <option value="kills">Kills</option>
@@ -823,7 +850,8 @@ export class LobbyUI {
     const botRoster=bindBotRoster(this.container.querySelector<HTMLDetailsElement>('#bot-roster')!);
     const enemySkill=this.container.querySelector<HTMLSelectElement>('#enemy-skill')!;
     const allySkill=this.container.querySelector<HTMLSelectElement>('#ally-skill')!;
-    const isArena=()=>rules.value==='arena' || rules.value==='teams';
+    const quick=()=>rules.value==='quick';
+    const isArena=()=>quick() || rules.value==='arena' || rules.value==='teams';
     const weapon=this.container.querySelector<HTMLSelectElement>('#arena-weapon')!;
     const mitchell=plane.querySelector<HTMLOptionElement>('[value=mitchell]')!;
     const boost=this.container.querySelector<HTMLElement>('#arena-boost')!;
@@ -858,17 +886,18 @@ export class LobbyUI {
     };
     const soloBots=()=>!net.inRoom && rules.value==='coop';
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
-    const goal=()=>roundEnd.value==='time'?'0':target().value;
-    const minutes=()=>roundEnd.value==='time'?teamMinutes.value:'0';
+    const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
+    const minutes=()=>quick()?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
     const showFightBrief=()=>{
       const timed=roundEnd.value==='time';
       const objective=['rotating','control'].includes(goal());
-      roundEnd.parentElement!.hidden=!isArena() || objective;
+      fightOptions.querySelector<HTMLElement>('#quick-play-plan')!.hidden=!quick();
+      roundEnd.parentElement!.hidden=!isArena() || quick() || objective;
       teamLimit.parentElement!.hidden=rules.value!=='teams' || timed;
       ffaLimit.parentElement!.hidden=rules.value!=='arena' || timed;
-      teamMinutes.parentElement!.hidden=!isArena() || !timed;
+      teamMinutes.parentElement!.hidden=!isArena() || quick() || !timed;
       fightOptions.toggleAttribute('data-solo-bots',soloBots());
       if(sortie==='dogfight')[title.textContent,briefing.textContent,run.textContent]=brief('dogfight');
     };
@@ -876,7 +905,7 @@ export class LobbyUI {
       if(rules.value==='arena')teamLimit.value=ffaLimit.value;
       const duel=rules.value!=='coop';
       const teams=rules.value==='teams';
-      collisions.parentElement!.hidden=!isArena();
+      collisions.parentElement!.hidden=!isArena() || quick();
       fighters.disabled=isArena();
       fighters.parentElement!.hidden=isArena();
       escort.parentElement!.hidden=duel;
@@ -892,7 +921,10 @@ export class LobbyUI {
       syncAircraft(sortie);
       showFightBrief();
     };
-    rules.onchange=applyRules;
+    rules.onchange=()=>{
+      if(quick() && !Number(botEnemies.value))botEnemies.value='5';
+      applyRules();
+    };
     // Share the last kill target between battle types, never the objective.
     teamLimit.onchange=()=>{
       if(Number(teamLimit.value))ffaLimit.value=teamLimit.value;
@@ -974,6 +1006,7 @@ export class LobbyUI {
       }
       const selected=Array.from(choices).find(button=>button.dataset.sortie===previousMode);
       if(selected)choose(selected,true);
+      showFightBrief();
       // Reveal the restored roster before returning focus to the edited slot.
       if(rosterOpen)syncRoster();
       const target=restore?.id ? this.container.querySelector<HTMLElement>('#'+CSS.escape(restore.id))
@@ -1009,10 +1042,10 @@ export class LobbyUI {
           const {enemies,allies,models}=syncRoster();
           const rotating=teams && goal()==='rotating';
           const control=rotating || (teams && goal()==='control');
-          const battle={map:this.map,teams,control,rotating,manualRespawn:true,ffaLimits:!teams,
+          const battle={map:this.map,teams,control,rotating,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
             carrierStart:teams && launch.value==='carrier',killLimit:control?0:Number(goal()),
-            minutes:Number(minutes()),collisions:collisions.value==='on',enemies,allies,...models,
-            enemySkill:enemySkill.value as Difficulty,allySkill:allySkill.value as Difficulty};
+            minutes:Number(minutes()),collisions:!quick() && collisions.value==='on',enemies,allies:quick()?undefined:allies,...models,
+            enemySkill:enemySkill.value as Difficulty,allySkill:(quick()?enemySkill.value:allySkill.value) as Difficulty};
           if(!net.inRoom){
             const model=isFighter(plane.value) && plane.value!=='mitchell'?plane.value:'catalina';
             const localArena={...battle,model,weapon:arenaWeapon(weapon.value).id} as const;

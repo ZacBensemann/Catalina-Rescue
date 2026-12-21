@@ -13,6 +13,8 @@
 !server/
 !server/hosted.mjs
 !server/relay.mjs
+!server/playlist.mjs
+!server/playlist.d.mts
 !server/arena.mjs
 !server/arena.d.mts
 !server/weapons.mjs

@@ -11,6 +11,7 @@ import { PositionLights } from '../graphics/PositionLights';
 import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
 import {arenaWeapon,localBoostXp,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
 import {RespawnKit} from '../ui/RespawnKit';
+import {readPacificMap} from '../world/PacificMaps';
 import {LocalArena} from './LocalArena';
 import {PanelGlance} from '../ui/PanelGlance';
 import {FormationHold} from './FormationHold';
@@ -294,6 +295,9 @@ export class GameEngine {
       deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))},this.careerOwner);
     this.logged=true;
   }
+  vote(choice:number){
+    if(!this.paused)this.arena?.vote(choice);
+  }
   syncArena(state:ArenaState){
     if(!this.arena || this.arena.state.id!==state.id)return;
     if(state.winner && !this.arena.state.winner){
@@ -334,6 +338,7 @@ export class GameEngine {
     if(this.arena?.state.winner)return;
     this.entities.spawnPlayerProjectile(new THREE.Vector3().fromArray(shot),new THREE.Vector3().fromArray(shot,3),250,0,0,true);
   }
+  get playlistFinished(){return !!this.arena?.state.quickPlay && !!this.arena.state.winner;}
   get betaBattleFinished(){return !!this.arena?.state.winner && this.arena.state.betaSeconds===0;}
   get localBattleFinished(){return !!this.localArena && !!this.arena?.state.winner;}
   leaveWingFlight(){
@@ -651,7 +656,7 @@ export class GameEngine {
     this.postFX.setSize(viewport.width, viewport.height);
   };
 
-  public startMission(config: MissionConfig, continuing?:DuelSeries): void {
+  public startMission(config: MissionConfig, continuing?:DuelSeries, retained?:LocalArena): void {
     this.resetTarget();
     this.pointerRear=this.peeking=false;
     this.endInspection();
@@ -670,7 +675,7 @@ export class GameEngine {
     this.stopRadio();
     this.sound.init(config.sortie==='dogfight' || !!config.arena || !!config.duel);
     this.clearCrash();
-    this.arena?.dispose();
+    this.arena?.dispose(!!retained);
     this.fightersInUse.clear();
     this.kitChoice=undefined;
     // Capture one pilot's paint before local matches acquire an arena snapshot.
@@ -681,12 +686,17 @@ export class GameEngine {
     this.arenaLivery=config.localArena ? livery : undefined;
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
-    this.localArena=config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
-      state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined;
+    this.localArena=retained ?? (config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
+      state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined);
     if(this.localArena){
       config={...config,arena:this.localArena.initial};
       this.logPilot=this.localArena.playerId;
       this.logScoreId=undefined;
+    }
+    const playlist=config.arena?.quickPlay;
+    if(playlist){
+      const weather=playlist.weather;
+      config={...config,weather,conditions:config.conditions?{...config.conditions,weather}:undefined};
     }
     this.breakup?.dispose();
     this.breakup=undefined;
@@ -1198,7 +1208,18 @@ export class GameEngine {
   private stepSimulation(dt: number): void {
     if(this.missionState==='playing' && !this.arena?.state.winner)this.logSeconds+=dt;
     if(this.arena){
-      if(!this.arena.state.winner)this.localArena?.update(dt);
+      // The solo referee also runs the ballot. Only swap worlds after its tick
+      // returns, preserving the referee, roster and round counter.
+      const local=this.localArena;
+      if(local && (!this.arena.state.winner || this.arena.state.quickPlay)){
+        local.update(dt);
+        if(local.initial.id!==this.arena.state.id){
+          const map=readPacificMap(local.initial.map);
+          this.startMission({...this.config,pacificMap:map,arena:local.initial,
+            localArena:{...this.config.localArena!,map}},undefined,local);
+          return;
+        }
+      }
       this.score=this.arena.score;
       if(this.arena.state.winner){
         if(this.sinkingTime>0){

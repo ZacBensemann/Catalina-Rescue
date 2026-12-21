@@ -153,6 +153,7 @@ export class FlightSettings {
             Fighter pitch assist
           </label>
           <p id="fs-pull-hint">Eases hard pulls and pushes near a stall. Switch off for manual pitch control. You can still stall at low speed.</p>
+          <p>For a sustained climb, start at cruise speed with gear and flaps up. Use full power, centre the stick and try two steps of nose-up trim. Ease the nose down if speed keeps falling.</p>
         </fieldset>
         <fieldset id="fs-crew">
           <legend>My aircraft · crew assistance</legend>

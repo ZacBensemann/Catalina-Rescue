@@ -24,16 +24,18 @@ export function landStats(model: LandModel, base: AircraftStats): AircraftStats 
 function cruiseAlpha(model: LandModel, height: number) {
   const p = landProfiles[model];
   const cl = p.massKg * 9.81 / (0.6125 * p.cruiseSpeed ** 2 * p.wingArea);
-  return (cl * Math.exp(Math.max(0, height) / 8500) / 1.12 - 0.28) / 5.15;
+  return (Math.min(1.1,cl * Math.exp(Math.max(0, height) / 8500)) / 1.12 - 0.28) / 5.15;
 }
 
-// Dogfight is an arcade envelope. Keep real pressure through 5 km, then
-// gradually compress the remaining altitude into 1.5 km of thinner air.
-// Use this for both trim and forces, never for scenery or instrumentation.
-function pressureHeight(metres:number,dogfight:boolean){
-  if(!dogfight || metres<=5000)return metres;
-  const above=metres-5000;
-  return 5000+1500*above/(1500+above);
+// Approximate clean-aircraft service heights, metres above sea level.
+// These are excess-power targets, not geometric boundaries.
+const ceilings:Record<LandModel,number>={
+  cessna:4267, catalina:5517, mitchell:7376, zero:10000,
+  spitfire:11430, corsair:11521, mustang:12771
+};
+
+export function serviceCeiling(model:LandModel){
+  return ceilings[model];
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -225,7 +227,7 @@ export class FlightDynamics {
     this.onRunway = start === 'runway';
     this.groundHeight = this.grounded ? position.y - 1.5 : null;
     const speed = this.grounded ? 0 : landProfiles[model].cruiseSpeed;
-    const angle = this.grounded ? 0 : cruiseAlpha(model, pressureHeight(position.y,this.dogfight));
+    const angle = this.grounded ? 0 : cruiseAlpha(model, position.y);
     this.quaternion.setFromAxisAngle(this.tmpVec1.set(0,1,0), headingRad);
     this.velocity.copy(this.getForwardVector(this.bodyFwd)).multiplyScalar(speed);
     this.quaternion.multiply(this.deltaQuat.setFromAxisAngle(this.tmpVec1.set(1,0,0), angle));
@@ -467,7 +469,7 @@ export class FlightDynamics {
     }
 
     // 3. Atmospheric density & dynamic pressure
-    const altMeters = pressureHeight(Math.max(0, this.position.y - waveHeight),this.dogfight);
+    const altMeters = Math.max(0, this.position.y - waveHeight);
     const rho = 1.225 * Math.exp(-altMeters / 8500);
     const qDyn = 0.5 * rho * airspeed * airspeed;
 
@@ -515,7 +517,23 @@ export class FlightDynamics {
     const propEfficiency = 1.0 + 0.34 * Math.exp(-airspeed / 26);
     // Slight overheat power derate if pilot pushes engine heat to 100%
     const heatFactor = this.engineHeat > 0.92 ? 1.0 - (this.engineHeat - 0.92) * 2.5 : 1.0;
-    const thrustMag = stats.maxThrust * this.throttle * densityRatio * propEfficiency * heatFactor;
+    let fullThrust = stats.maxThrust * densityRatio * propEfficiency * heatFactor;
+    if (altMeters > 1000) {
+      // At best L/D the parasitic and induced drag terms are equal.
+      // Leave ~100 ft/min excess power at rated altitude, then let it
+      // fall away. The pilot can trade airspeed for height beyond it.
+      const ceiling = serviceCeiling(this.landModel ?? 'catalina');
+      const weight = stats.massKg * gravity;
+      const bestCl = Math.sqrt(cd0 / kInduced);
+      const bestSpeed = Math.sqrt(2 * weight / (rho * wingArea * bestCl));
+      const rated = weight * (2 * Math.sqrt(cd0 * kInduced) + .508 / bestSpeed);
+      const fade = clamp((altMeters - 1000)/(ceiling - 1000),0,1);
+      // At altitude the lower charge pressure reduces heat derating.
+      const sustained = lerp(heatFactor, 1, smoothstep(1000, 2600, altMeters));
+      const low = stats.maxThrust * Math.exp(-1000/8500) * propEfficiency * sustained;
+      fullThrust = lerp(low, rated, fade) * Math.exp(-Math.max(0, altMeters - ceiling) / 2300);
+    }
+    const thrustMag = fullThrust * this.throttle;
     const leftLoss = twin ? clamp(this.leftEngineDamage, 0, 100) * 0.01 : 0;
     const rightLoss = twin ? clamp(this.rightEngineDamage, 0, 100) * 0.01 : 0;
     const available = 1 - (leftLoss + rightLoss) * 0.5;
@@ -872,28 +890,20 @@ export class FlightDynamics {
       terrainDamage = dt * 18 + Math.min(12, impactPenetration * 1.8);
     }
 
-    // 15. High-altitude flight and gradual turnback beyond the 12 km Pacific radius.
-    const ceiling = this.dogfight ? 40000 : 20000;
-    if (this.position.y > ceiling) {
-      this.position.y = ceiling;
-      if (this.velocity.y > 0) this.velocity.y *= 0.85;
-    }
-
+    // 15. Pacific map turnback. Vertical motion is never clipped.
     const sectorCenterZ = -250;
     const dxCenter = this.position.x;
     const dzCenter = this.position.z - sectorCenterZ;
     const distFromCenter = Math.hypot(dxCenter, dzCenter);
     if (!this.landModel && distFromCenter > 12000) {
       const pullStrength = clamp((distFromCenter - 12000) / 1500, 0, 1);
-      const inwardX = -dxCenter / distFromCenter;
-      const inwardZ = -dzCenter / distFromCenter;
-      // Gently bend velocity & yaw back toward the Pacific operational zone
-      this.velocity.x += inwardX * pullStrength * 14 * dt;
-      this.velocity.z += inwardZ * pullStrength * 14 * dt;
-      const desiredHeading = Math.atan2(-inwardX, -inwardZ);
+      // Turn the velocity vector with the hull. Opposing forward speed
+      // with an inward force formerly stalled a climbing PBY at the edge.
+      const desiredHeading = Math.atan2(dxCenter, dzCenter);
       const curHeading = this.getHeadingRad();
       const yawDiff = Math.atan2(Math.sin(desiredHeading - curHeading), Math.cos(desiredHeading - curHeading));
-      this.deltaQuat.setFromAxisAngle(this.tmpVec1.set(0, 1, 0), yawDiff * pullStrength * 0.85 * dt);
+      this.deltaQuat.setFromAxisAngle(this.tmpVec1.set(0, 1, 0), clamp(yawDiff,-.22,.22)*pullStrength*dt);
+      this.velocity.applyQuaternion(this.deltaQuat);
       this.quaternion.premultiply(this.deltaQuat).normalize();
     }
 

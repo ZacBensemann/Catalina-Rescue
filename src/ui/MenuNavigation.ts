@@ -98,7 +98,8 @@ export function installMenuNavigation(){
     last=null;
   }
   function first(targets:HTMLElement[]){
-    return targets.find(t=>t.id==='hangar-next' || t.id==='photo-reset') ??
+    return targets.find(t=>t.hasAttribute('data-vote')) ??
+      targets.find(t=>t.id==='hangar-next' || t.id==='photo-reset') ??
       targets.find(t=>t.matches('.resume-note')) ??
       targets.find(t=>t.matches('[data-sortie][aria-pressed=true]')) ?? targets[0];
   }

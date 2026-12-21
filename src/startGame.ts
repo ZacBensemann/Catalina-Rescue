@@ -1,3 +1,4 @@
+import {installDispatchPreview} from './ui/DispatchPreview';
 import {prepareScore} from './audio/SampledScore';
 import {prepareRadio} from './audio/RadioChatter';
 import pilots from './assets/audio/pilots.json';
@@ -48,6 +49,11 @@ export function startGame(crew: CrewLink) {
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onOpenLobby: () => {
+      if(lastConfig.arena?.quickPlay && engine.playlistFinished){
+        net.leaveRoom();
+        exitArena();
+        return;
+      }
       if(engine.localBattleFinished || engine.betaBattleFinished){
         if(engine.betaBattleFinished)net.leaveRoom();
         exitArena();
@@ -59,6 +65,7 @@ export function startGame(crew: CrewLink) {
       lobby.show(engine.canReturnToMatch(),engine.canFinishFreeFlight(),!!lastConfig.localArena);
     },
     onToggleMute: () => engine.toggleMute(),
+    onArenaVote: choice=>engine.vote(choice),
     onArenaRematch: () => {
       if(lastConfig.localArena && engine.localBattleFinished){
         engine.startMission(lastConfig);
@@ -168,6 +175,7 @@ export function startGame(crew: CrewLink) {
   new MutationObserver(syncMenuAudio).observe(lobbyRoot,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',syncMenuAudio);
   syncMenuAudio();
+  installDispatchPreview(lobbyRoot,lobby);
   lobby.canPhotograph=()=>engine.canPhotograph();
   lobbyRoot.addEventListener('keydown',event=>{
     if(event.repeat && event.key==='Enter' && event.target instanceof Element &&

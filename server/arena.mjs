@@ -1,5 +1,6 @@
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
+import {firstRound,castVote,advancePlaylist} from './playlist.mjs';
 import {teamCarrierSites} from './carrier-sites.mjs';
 import {issueOrder,activeOrder,orderSnapshot} from './orders.mjs';
 import {flyBot} from './bots.mjs';
@@ -73,9 +74,12 @@ function multicast(room,kind,data,except,reliable=false){
 }
 
 function openArena(room,client,settings,now){
-  if(!settings.enemies && ![...room.players.values()].some(p=>p.seat==='wingman' && p.ready)){
-    client.sendJson({t:'error',code:'NOT_READY',message:'Add a ready wingman or enemy AI.'});
-    return;
+  if(!settings.enemies && ![...room.players.values()].some(p=>(!settings.quickPlay || p.id!==room.hostId) && p.seat==='wingman' && p.ready)){
+    if(settings.quickPlay)settings={...settings,enemies:1,enemyModels:['catalina']};
+    else {
+      client.sendJson({t:'error',code:'NOT_READY',message:'Add a ready wingman or enemy AI.'});
+      return;
+    }
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:matchId(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
@@ -96,6 +100,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   }
   if(kind==='arenaOpen' || kind==='arenaStop' || kind==='arenaRematch'){
     if(room.hostId!==client.id)return true;
+    if(room.arena?.settings.quickPlay && kind!=='arenaStop')return true;
     if(kind==='arenaStop'){
       if(room.arena)multicast(room,'arenaClosed',{id:room.arena.id});
       room.arena=null;
@@ -113,17 +118,25 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       const limits=teams || data.ffaLimits===true;
       const killLimit=limits && !control && [1,3,5,10,15,20,30,50].includes(data.killLimit)?data.killLimit:0;
       const minutes=limits && [1,3,5,7,10,15].includes(data.minutes)?data.minutes:0;
-      openArena(room,client,{map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
+      const settings={map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
         manualRespawn:data.manualRespawn===true,ffaLimits:data.ffaLimits===true,
         model:room.local===true?(isArenaModelId(data.model)?data.model:'catalina'):carrierStart?'corsair':'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
-        enemyModels:botModels(data.enemyModels),allyModels:teams?botModels(data.allyModels):[],
-        enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)},now);
+        enemyModels:botModels(data.enemyModels),allyModels:teams || data.quickPlay===true?botModels(data.allyModels):[],
+        enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)};
+      openArena(room,client,data.quickPlay===true
+        ?firstRound(settings,data.allies===undefined?undefined:botCount(data.allies))
+        :settings,now);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
     return true;
   }
   const a=room.arena,r=a?.rows.get(client.id);
+  if(kind==='arenaVote'){
+    if(a?.winner && !a.betaEnded && r && !r.bot && pilot(room,client) && room.players.get(client.id)===client &&
+       data?.id===a.id)castVote(a,client.id,data.choice,now);
+    return true;
+  }
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
   if(kind==='arenaKit' || kind==='arenaRespawn'){
     // A draft is never consent to launch. Accept a single, complete kit for
@@ -393,6 +406,20 @@ export function tickArena(room,now=Date.now()){
     a.clock=roundClock(a,now);
     if(!a.winner && betaSeconds===0)finishTrial(a);
   }
+  if(a.settings.quickPlay){
+    if(!a.winner && a.clock?.overtime){
+      a.winner='draw';
+      a.clock={seconds:0,overtime:false};
+      a.bullets.length=0;
+    }
+    if(a.winner && !a.betaEnded && betaSeconds!==0){
+      const next=advancePlaylist(a,now);
+      if(next){
+        openArena(room,room.players.get(room.hostId),next,now);
+        return;
+      }
+    }else if(betaSeconds===0)delete a.settings.quickPlay.vote;
+  }
   // Send the result immediately even on a congested connection. A slow
   // refresh still covers pilots loading the scene after the final shot.
   let reliable=false;
@@ -418,7 +445,7 @@ export function tickArena(room,now=Date.now()){
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
-  multicast(room,'arenaState',{id:a.id,map:a.map,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
+  multicast(room,'arenaState',{id:a.id,map:a.map,quickPlay:a.settings.quickPlay,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
     collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }

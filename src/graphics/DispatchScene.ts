@@ -1,0 +1,209 @@
+import * as T from 'three';
+import type {Livery} from '../game/Livery';
+import type {MissionConfig,WeatherPreset} from '../types';
+import {HangarModel} from './HangarModel';
+import {DispatchLandscape} from './DispatchLandscape';
+import {DispatchProps} from './DispatchProps';
+
+export type DispatchOptions={
+  model:NonNullable<MissionConfig['model']>;
+  map:string;
+  sortie:string;
+  start:string;
+  naval:string;
+  rules:string;
+  carrier:boolean;
+  weather:WeatherPreset;
+  livery?:Livery;
+};
+
+function stance(options:DispatchOptions){
+  if(options.carrier)return 'taxi';
+  if(options.sortie==='tasman'){
+    if(options.start==='cold')return 'parked';
+    if(options.start==='runway')return 'taxi';
+  }
+  return 'air';
+}
+
+/** Independent, demand-driven menu camera. No game simulation, post effects
+ * or live flight models are needed to show the current launch selection. */
+export class DispatchScene {
+  private readonly renderer:T.WebGLRenderer;
+  private readonly scene=new T.Scene();
+  private readonly camera=new T.PerspectiveCamera(40,1,.32,32000);
+  private readonly sun=new T.DirectionalLight(0xffdeab,3.25);
+  private readonly fill=new T.HemisphereLight(0xcfe7ff,0x7591a4,1.65);
+  private readonly rim=new T.DirectionalLight(0xfff0cf,1.6);
+  private readonly target=new T.Vector3();
+  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly resize=new ResizeObserver(()=>this.invalidate());
+  private readonly canvas:HTMLCanvasElement;
+  private plane?:HangarModel;
+  private world?:DispatchLandscape;
+  private props?:DispatchProps;
+  private current?:DispatchOptions;
+  private visible=true;
+  private disposed=false;
+  private frame=0;
+  private previous=0;
+  private seconds=0;
+  private small=false;
+  private width=0;
+  private height=0;
+  private dirty=true;
+
+  constructor(canvas:HTMLCanvasElement){
+    this.canvas=canvas;
+    this.small=matchMedia('(pointer: coarse)').matches || innerWidth<760;
+    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
+    const renderer=this.renderer;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.12;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate=false;
+    this.sun.castShadow=true;
+    const shadow=this.sun.shadow;
+    const size=this.small ? 512 : 1024;
+    shadow.mapSize.set(size,size);
+    shadow.bias=-.00018;
+    shadow.normalBias=.025;
+    shadow.camera.near=1;
+    shadow.camera.far=120;
+    this.rim.position.set(4,2,3);
+    this.scene.add(this.sun,this.sun.target,this.fill,this.rim);
+    this.resize.observe(canvas);
+    this.reduced.addEventListener('change',this.invalidate);
+    document.addEventListener('visibilitychange',this.invalidate);
+  }
+
+  update(options:DispatchOptions){
+    if(this.disposed)return;
+    const old=this.current;
+    const map=options.sortie==='tasman'?'tasman':options.map;
+    if(!old || map!==(old.sortie==='tasman'?'tasman':old.map)){
+      this.world?.dispose();
+      this.world=new DispatchLandscape(this.scene,map);
+    }
+    const pose=stance(options);
+    if(!old || old.model!==options.model || old.livery?.id!==options.livery?.id || stance(old)!==pose){
+      const former=this.plane;
+      this.plane=new HangarModel(this.scene,options.model,options.livery,former,pose);
+      former?.dispose();
+      const r=this.plane.subjectRadius*1.22;
+      const ortho=this.sun.shadow.camera;
+      ortho.left=ortho.bottom=-r;
+      ortho.top=ortho.right=r;
+      ortho.updateProjectionMatrix();
+    }
+    if(!old || old.map!==options.map || old.sortie!==options.sortie || old.carrier!==options.carrier ||
+       old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
+      this.props?.dispose();
+      this.props=new DispatchProps(this.scene,options);
+    }
+    this.current={...options};
+    const storm=options.weather==='tropical_squall';
+    this.sun.intensity=storm ? 1.15 : 3.25;
+    this.fill.intensity=storm ? 1.34 : 1.65;
+    this.sun.color.setHex(storm?0xd8e8ff:0xffdeab);
+    this.rim.color.setHex(storm?0xc3d7ed:0xffefd9);
+    this.invalidate();
+  }
+
+  setVisible(visible:boolean){
+    if(this.visible===visible)return;
+    this.visible=visible;
+    this.invalidate();
+  }
+
+  private invalidate=()=>{
+    if(this.frame)cancelAnimationFrame(this.frame);
+    this.frame=0;
+    this.dirty=true;
+    this.previous=0;
+    if(this.visible && !this.disposed && !document.hidden && this.current)
+      this.frame=requestAnimationFrame(this.tick);
+  };
+
+  private tick=(now:number)=>{
+    this.frame=0;
+    const plane=this.plane,opts=this.current;
+    if(!plane || !opts || !this.visible || this.disposed || document.hidden)return;
+    if(!this.reduced.matches)this.frame=requestAnimationFrame(this.tick);
+    const period=1000/(this.small?15:22);
+    if(this.previous && now-this.previous<period-1)return;
+    if(this.previous)this.seconds+=Math.min(.12,(now-this.previous)*.001);
+    this.previous=now;
+    if(this.dirty){
+      this.width=this.canvas.clientWidth;
+      this.height=this.canvas.clientHeight;
+      if(!this.width || !this.height)return;
+      // Bound total fragment work even on 4K monitors and high-DPR phones.
+      const dpr=Math.min(devicePixelRatio,this.small?1.12:1.35,
+        Math.sqrt((this.small?500000:1550000)/(this.width*this.height)));
+      this.renderer.setSize(Math.round(this.width*dpr),Math.round(this.height*dpr),false);
+      this.renderer.shadowMap.needsUpdate=true;
+      this.dirty=false;
+    }
+    const t=this.seconds, w=this.width,h=this.height;
+    const air=stance(opts)==='air', r=plane.subjectRadius;
+    const root=plane.root;
+    if(air){
+      root.position.y=120+Math.sin(t*.32)*.95;
+      root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
+      // Self shadows change slowly. Refresh at a fraction of the menu cadence.
+      if(Math.floor(t*5)!==Math.floor((t-period*.001)*5))this.renderer.shadowMap.needsUpdate=true;
+    }else{
+      const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;
+      root.position.y=(opts.carrier?18:4)+drop;
+    }
+    const focus=this.target.copy(root.position);
+    if(opts.model==='catalina')focus.y+=.86;
+    this.sun.target.position.copy(focus);
+    this.sun.position.set(-38,30,-29).add(focus);
+    const camera=this.camera;
+    const tall=w<=760 && h>w;
+    const nearSide=Math.min(.63,Math.max(.4,((h<=540?458:480+w*.058)/w)));
+    const split=w>=620 && h<=540 && opts.sortie==='dogfight' &&
+      (opts.rules==='quick'||opts.rules==='teams'||opts.rules==='arena'||opts.rules==='coop');
+    const x=split ? .255 : tall ? .52 : (1+nearSide)/2-(air ? .026 : 0);
+    const y=split ? 231/h : tall ? Math.min(222/h,.37) : air ? .516 : .56;
+    const width=split ? Math.min(.29,235/w) : tall ? Math.min(.78,345/w) : Math.max(.32,(1-nearSide)*.90);
+    // Show the port quarter on deck, with the island visible above the
+    // aircraft. The starboard view in flight keeps escorts on the horizon.
+    const yaw=(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
+    const pitch=(air ? .204 : .132)+.026*Math.sin(.18*t);
+    const distance=r*(air?3.05:3.32)*(1+.034*Math.cos(t*.17));
+    const reach=distance*Math.cos(pitch);
+    camera.position.set(Math.sin(yaw)*reach,distance*Math.sin(pitch),Math.cos(yaw)*reach).add(focus);
+    camera.lookAt(focus);
+    // Off-axis framing leaves the dispatch controls clear without rotating
+    // the horizon or moving the aircraft off the carrier's centre line.
+    const aspect=w/h;
+    const shape=air ? (opts.model==='catalina'?1.62:1.82) : 2.13;
+    const horizontalSpan=r*shape/width;
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(horizontalSpan/(2*distance*aspect)));
+    camera.setViewOffset(w,h,w*(.5-x),h*(.5-y),w,h);
+    camera.updateMatrixWorld();
+    this.world?.update(t,camera);
+    this.props?.update(t);
+    this.renderer.render(this.scene,camera);
+  };
+
+  dispose(){
+    if(this.disposed)return;
+    this.disposed=true;
+    if(this.frame)cancelAnimationFrame(this.frame);
+    this.resize.disconnect();
+    this.reduced.removeEventListener('change',this.invalidate);
+    document.removeEventListener('visibilitychange',this.invalidate);
+    this.plane?.dispose();
+    this.props?.dispose();
+    this.world?.dispose();
+    this.sun.shadow.dispose();
+    this.scene.clear();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}

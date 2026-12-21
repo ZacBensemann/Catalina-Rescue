@@ -17,6 +17,7 @@ const hooks=registerHooks({
   },
 });
 const {Arena}=await import('../src/game/Arena.ts');
+const {multiplayer}=await import('../src/net/MultiplayerClient.ts');
 hooks.deregister();
 
 function match(t,options={}){
@@ -50,6 +51,70 @@ test('solo squad orders round-trip through the referee before changing the HUD',
     assert.equal(after.target,mode==='attack'?enemy.name:undefined);
     for(let i=0;i<10;i++)step();
   }
+});
+
+test('solo Quick Play freezes the result, takes one vote per pilot and changes maps on the same referee',t=>{
+  let arena;
+  const local=new LocalArena({map:'reach',teams:true,quickPlay:true,enemies:2,allies:1},
+    state=>{if(state.id===arena.state.id)arena.state=state;},()=>{});
+  arena=new Arena(new Scene(),local.initial,local);
+  t.after(()=>arena.dispose());
+  const start=local.initial;
+  assert.equal(arena.hud.quickPlay.round,1);
+  assert.equal(arena.hud.playerId,local.playerId);
+  // Skip only the score race. Votes and transitions use real referee ticks.
+  local.room.arena.winner='red';
+  local.update(.05);
+  assert.equal(arena.state.winner,'red');
+  assert.equal(arena.hud.quickPlay.vote,undefined);
+  for(let n=0;n<20;n++)local.update(.25);
+  const vote=arena.hud.quickPlay.vote;
+  assert.equal(vote.options.length,3);
+  arena.vote(0);
+  local.update(.25);
+  local.update(.25);
+  assert.equal(arena.hud.quickPlay.vote.ballots[local.playerId],0);
+  arena.vote(2);
+  arena.vote(1.5);
+  arena.vote(3);
+  local.update(.25);
+  local.update(.25);
+  assert.deepEqual(arena.hud.quickPlay.vote.ballots,{[local.playerId]:2});
+  const selected=vote.options[2];
+  for(let n=0;n<64 && local.initial===start;n++)local.update(.25);
+  const next=local.initial;
+  assert.notEqual(next.id,start.id);
+  assert.equal(next.map,selected.map);
+  assert.equal(next.quickPlay.mode,selected.mode);
+  assert.equal(next.quickPlay.weather,selected.weather);
+  assert.equal(next.quickPlay.round,2);
+  assert.equal(next.quickPlay.vote,undefined);
+  assert.equal(next.winner,undefined);
+  arena.dispose(true);
+  arena=new Arena(new Scene(),next,local);
+  local.update(.05);
+  assert.notEqual(arena.state,next);
+  assert.equal(arena.own.model,selected.model);
+  assert.equal(arena.hud.quickPlay.round,2);
+});
+
+test('hosted Quick Play sends the round and option only within an open ballot',t=>{
+  const choice={map:'reach',mode:'ffa',weather:'dynamic',model:'zero'};
+  const vote={seconds:15,options:[choice,choice,choice],ballots:{}};
+  const state={id:'flight-7',map:'rift',rows:[],winner:'draw',
+    quickPlay:{round:7,mode:'teams',weather:'golden_clear'}};
+  const arena=new Arena(new Scene(),state);
+  t.after(()=>arena.dispose());
+  const send=t.mock.method(multiplayer,'sendGameEvent',()=>true);
+  arena.vote(1);
+  state.quickPlay.vote=vote;
+  for(const invalid of [-1,0.5,3,NaN])arena.vote(invalid);
+  arena.vote(1);
+  vote.seconds=0;
+  arena.vote(2);
+  assert.equal(send.mock.callCount(),1);
+  assert.deepEqual(send.mock.calls[0].arguments,['arenaVote',{id:'flight-7',choice:1}]);
+  assert.deepEqual(vote.ballots,{});
 });
 
 test('manual respawn waits for a complete confirmed kit even after the replay expires',t=>{

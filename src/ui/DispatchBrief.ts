@@ -47,6 +47,10 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
                               limit = '0', minutes = '0', touch = false, offline = false, beta = false): Brief {
   switch (mode) {
     case 'dogfight': {
+      if(rule==='quick')return ['02  /  Quick Play',
+        'Start on your selected map. Choose opponents and difficulty, then vote between rounds.'+
+        (beta && !offline?' The beta clock can cut a round or vote short.':''),
+        'Start Quick Play'];
       if(rule==='solo')return ['02  /  Solo vs bots',
         'No room needed. Destroy every enemy fighter to win. Choose AI wingmen or fly alone. Fly Again repeats your setup.',
         'Fly solo'];

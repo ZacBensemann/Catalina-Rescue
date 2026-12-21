@@ -20,29 +20,27 @@ const starts = {
   solo: new Vector3(0, 800, 130),
 };
 
-test('Combat pressure preserves low flight and gives climb and dive authority at 35 km',()=>{
-  for(const model of ['mustang','zero','corsair','spitfire','catalina']){
-    const stats=model==='catalina'?base:landStats(model,base);
-    function manoeuvre(y,dogfight,pitch){
-      const f=new FlightDynamics();
-      f.dogfight=dogfight;
-      const start=new Vector3(0,y,0);
-      if(model==='catalina'){
-        f.reset(start);
-        f.velocity.setLength(72);
-      }else f.configureLand(model,'air',start,0);
-      const input={pitch,roll:0,yaw:0,flaps:0,trimPitch:0,throttleDelta:0,useAbsoluteThrottle:true,throttle:1};
-      for(let i=0;i<600;i++){
-        f.step(1/60,input,stats,{turbulence:0},calm,0,up,-10);
-        assert.equal(f.telemetry.isStalling,false,model);
-      }
-      return {change:f.position.y-y,speed:f.velocity.length()};
+// Two trim-up taps (U) and sustained Shift, without changing stick input,
+// teleporting or resetting the heading as the PBY reaches a chart edge.
+for(const model of ['cessna','catalina','mitchell','mustang','zero','corsair','spitfire','pby']){
+  test(model+' reaches 3,000 m from a normal air start with power and trim',()=>{
+    const f=new FlightDynamics();
+    f.dogfight=model!=='cessna' && model!=='catalina';
+    const stats=model==='pby'?base:landStats(model,base);
+    if(model==='pby'){
+      f.reset(starts.free);
+      f.velocity.setLength(72);
+      f.throttle=.86;
+    }else f.configureLand(model,'air',starts.free,0);
+    const input={pitch:0,roll:0,yaw:0,flaps:0,trimPitch:.03,throttleDelta:1};
+    for(let i=0;i<30*900 && f.position.y<3000;i++){
+      f.step(1/30,input,stats,{turbulence:0},calm,0,up,-10);
+      assert.ok(!f.telemetry.isStalling && f.position.y>150);
     }
-    assert.deepEqual(manoeuvre(4000,true,.08),manoeuvre(4000,false,.08));
-    const climb=manoeuvre(35000,true,.08), dive=manoeuvre(35000,true,-.08);
-    assert.ok(climb.change>90 && dive.change< -140 && dive.speed>climb.speed,model);
-  }
-});
+    assert.ok(f.position.y>=3000);
+    assert.ok(f.velocity.y>0);
+  });
+}
 
 function fly(model, mode, pitch, hz) {
   const start = starts[mode];

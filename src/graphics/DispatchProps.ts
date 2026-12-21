@@ -1,0 +1,243 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {createCarrier} from '../world/Carrier';
+import type {DispatchOptions} from './DispatchScene';
+
+// Bake static fittings together. Each independently moving object gets one
+// draw and has no texture, material or geometry dependencies on a flight.
+class Paint {
+  private parts:T.BufferGeometry[]=[];
+  shape(g:T.BufferGeometry,color:number,x:number,y:number,z:number,bank=0,heading=0){
+    g.rotateZ(bank).rotateY(heading).translate(x,y,z);
+    g.deleteAttribute('uv');
+    const rgb=new T.Color(color);
+    const tint=new Float32Array(g.attributes.position.count*3);
+    for(let i=0;i<tint.length;i+=3)rgb.toArray(tint,i);
+    g.setAttribute('color',new T.BufferAttribute(tint,3));
+    this.parts.push(g);
+  }
+  box(c:number,x:number,y:number,z:number,w:number,h:number,l:number,bank=0,heading=0){
+    this.shape(new T.BoxGeometry(w,h,l),c,x,y,z,bank,heading);
+  }
+  oval(c:number,x:number,y:number,z:number,w:number,h:number,l:number){
+    this.shape(new T.SphereGeometry(1,12,6).scale(w,h,l),c,x,y,z);
+  }
+  finish(name:string,unlit=false){
+    const geometry=mergeGeometries(this.parts);
+    for(const part of this.parts)part.dispose();
+    this.parts.length=0;
+    const material=unlit?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):
+      new T.MeshStandardMaterial({vertexColors:true,roughness:.72});
+    const mesh=new T.Mesh(geometry,material);
+    mesh.name=name;
+    mesh.receiveShadow=true;
+    return mesh;
+  }
+}
+
+function fighter(parked:boolean){
+  const p=new Paint();
+  const coat=0x284969,chalk=0xe6e6d6,amber=0xffbe37;
+  p.oval(coat,0,0,.48,.72,.69,4.8);
+  p.oval(0x9cafa8,0,-.24,.1,.68,.53,3.88);
+  p.oval(0x344c54,0,.71,.54,.51,.63,1.1);
+  p.oval(0x90baca,0,.84,.36,.45,.49,.9);
+  p.shape(new T.CylinderGeometry(.74,.73,1.36,12).rotateX(Math.PI/2),coat,0,0,-3.04);
+  p.shape(new T.CylinderGeometry(.74,.74,.2,12).rotateX(Math.PI/2),amber,0,0,-3.68);
+  p.oval(0x172734,0,0,-3.76,.59,.59,.16);
+  p.oval(0xa9b4ba,0,0,-3.95,.25,.25,.4);
+  p.oval(coat,0,.31,4.4,2.25,.13,.79);
+  p.oval(coat,0,1,4.42,.11,1.26,.7);
+  p.box(chalk,0,1.56,4.42,.21,.28,1.22);
+  for(const s of [-1,1]){
+    p.box(coat,s*1.04,-.35,-.51,2.25,.29,2.56,-s*.27);
+    p.box(coat,s*4,-.19,-.35,4.2,.22,1.88,s*.216);
+    p.oval(coat,s*5.99,.245,-.35,.33,.12,.91);
+    p.box(chalk,s*4.82,0,-.35,.52,.24,1.9,s*.216);
+    p.box(amber,s*5.33,.107,-.35,.18,.24,1.9,s*.216);
+    p.oval(s===1?0x29df9b:0xff3428,s*6.23,.25,-.35,.09,.085,.18);
+    for(let i=0;i<3;i++)p.box(0x21282b,s*(2.8+i*.22),-.45+i*.048,-1.39,.065,.065,.32);
+  }
+  if(parked){
+    for(const s of [-1,1]){
+      p.box(0x839094,s*1.63,-.89,-1.37,.1,1.25,.1);
+      p.oval(0x232526,s*1.63,-1.2,-1.37,.16,.35,.35);
+    }
+    p.box(0x839094,0,-.62,3.83,.1,1.5,.1);
+    p.oval(0x232526,0,-1.35,3.83,.1,.2,.2);
+    for(let i=0;i<3;i++){
+      const a=i*2*Math.PI/3;
+      p.box(0x252b2a,-.82*Math.sin(a),.82*Math.cos(a),-3.89,.14,1.47,.055,a);
+    }
+  }
+  return p.finish('Flight escort');
+}
+
+function transport(p:Paint,x:number,z:number){
+  const grey=0x657679,ivory=0xe1dfce,iron=0x2b373d;
+  p.oval(iron,x,1,z,8.5,5.4,47);
+  p.box(grey,x,4,z,13,4.5,60);
+  p.box(0x84604a,x,6.4,z,13,.4,60);
+  for(let i=0;i<3;i++)p.box(0x796c55,x,7.2,z-21+i*10,10,1.8,7);
+  p.box(ivory,x,9,z+10,11,9,11);
+  p.box(iron,x,12,z+9,11.5,1.55,11);
+  p.box(ivory,x,13.6,z+9,12,1,12);
+  p.box(0xbb4e32,x,14,z+19,5,11,5);
+  p.box(iron,x,20,z+19,5,2,5);
+  for(const dz of [-16,26]){
+    p.box(iron,x,13,z+dz,.61,19,.61);
+    p.box(iron,x,20,z+dz,8,.4,.4);
+  }
+  for(const s of [-1,1]){
+    p.box(0xc4e4da,x+s*11,.65,z+33,2.2,.22,96,0,s*.16);
+    p.box(0xc4e4da,x+s*4,.65,z+69,4,.23,51);
+  }
+}
+
+function airfield(){
+  const p=new Paint(),white=0xf2eee0;
+  p.shape(new T.CylinderGeometry(1,1.1,13,34).scale(348,1,800),0x6f8747,0,-2.7,0);
+  p.box(0x484948,0,3.87,0,40,.22,1020);
+  p.box(0x8c9081,-91,3.87,-29,145,.21,375);
+  for(const s of [-1,1]){
+    p.box(white,s*18.9,3.995,0,.34,.01,1015);
+    for(let i=0;i<6;i++)p.box(white,s*(1.8+i*2.8),3.995,19,1.65,.01,17);
+    for(let z=-480;z<500;z+=36){
+      p.box(0x667775,s*21,4.15,z,.42,.7,.42);
+      p.box(white,s*21,4.6,z,.34,.32,.34);
+    }
+  }
+  for(let z=-490;z<500;z+=35)p.box(white,0,3.995,z,.48,.01,17);
+  for(let i=0;i<6;i++){
+    const z=-155+52*i;
+    p.box(0x9aaba4,-118,10,z,44,13,41);
+    p.box(0x39444b,-95.8,9,z,.6,10.6,35);
+    p.box(0x728997,-95.4,13,z,.48,1.35,34);
+    for(const s of [-1,1])p.shape(new T.BoxGeometry(46,.55,22.2).rotateX(s*.14),0x607780,-118,17.9,z+s*10.8);
+    p.box(0xe8bc43,-70,3.99,z,50,.01,.34);
+  }
+  p.box(white,-68,14,-181,9,21,9);
+  p.box(0x263f49,-68,25,-181,13,5,13);
+  p.box(white,-68,28,-181,15,1,15);
+  p.box(0xc3462d,-68,32,-181,.6,9,.6);
+  for(let i=0;i<97;i++){
+    const t=i*2.4;
+    p.shape(new T.ConeGeometry(4+i%4,14+i%9,6),i%2?0x304f38:0x456337,
+      Math.cos(t)*252,10,Math.sin(t)*595);
+  }
+  return p.finish('Motueka strip');
+}
+
+function circuit(){
+  const p=new Paint();
+  for(let i=1;i<=3;i++){
+    const x=-86*i,z=-68*i,y=120+12*i;
+    p.shape(new T.TorusGeometry(38,1.1,6,56),i===1?0xffb236:0x8fdfd8,x,y,z,0,.76);
+    for(let j=0;j<8;j++)p.shape(new T.TorusGeometry(38,1.32,5,4,Math.PI/20),0xfff9d8,x,y,z,j*Math.PI/4,.76);
+  }
+  return p.finish('Circuit gates',true);
+}
+
+// A small, wind-bent rescue flare. One billboard with feathered smoke puffs,
+// shared by all animation frames, instead of a transparent mesh per particle.
+function smoke(){
+  const canvas=document.createElement('canvas');
+  canvas.width=128; canvas.height=256;
+  const ctx=canvas.getContext('2d')!;
+  for(let i=0;i<65;i++){
+    const f=i/65, r=6+29*f;
+    const x=38+49*f*f+Math.sin(i*.49)*r*.42, y=252-220*f;
+    const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
+    gradient.addColorStop(0,'#ff6916');
+    gradient.addColorStop(.55,'#ff5715a6');
+    gradient.addColorStop(1,'#ff3b0000');
+    ctx.globalAlpha=(1-f)*.85;
+    ctx.fillStyle=gradient;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const plume=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
+  plume.center.set(.3,0);
+  plume.scale.set(51,102,1);
+  plume.position.set(-350,2,-286);
+  return plume;
+}
+
+export class DispatchProps {
+  private readonly root=new T.Group();
+  private readonly escorts:T.Mesh[]=[];
+  private flare?:T.Sprite;
+
+  constructor(scene:T.Scene,opts:DispatchOptions){
+    this.root.name='Dispatch scenery';
+    scene.add(this.root);
+    if(opts.carrier){
+      const ship=createCarrier();
+      ship.position.set(4,0,-105);
+      this.root.add(ship);
+    }
+    if(opts.sortie==='tasman')this.root.add(airfield());
+    else if(opts.sortie==='dogfight'){
+      const escort=fighter(opts.carrier);
+      this.escorts.push(escort,escort.clone());
+      this.root.add(...this.escorts);
+      if(opts.carrier){
+        // Park the standby pair on the far side of the launch rail.
+        this.escorts.forEach((plane,i)=>{
+          plane.position.set(-8,19.55,-18-i*18);
+          plane.rotation.y=.42;
+          plane.castShadow=true;
+        });
+        this.escorts.length=0;
+      }
+    }else if(opts.sortie==='circuit')this.root.add(circuit());
+    else if(!opts.carrier && (opts.sortie==='run' || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater')){
+      const p=new Paint();
+      transport(p,-395,-241);
+      if(opts.sortie==='run' || opts.sortie==='custom'){
+        p.oval(0xf38612,-350,1,-286,6,1.5,8);
+        p.oval(0x824521,-350,2,-286,4,1,6);
+        p.oval(0xffb728,-350,3,-286,3.2,2,4);
+        this.flare=smoke();
+        this.root.add(this.flare);
+      }else{
+        transport(p,-330,-330);
+        transport(p,-438,-355);
+      }
+      this.root.add(p.finish('Pacific shipping'));
+    }
+    this.update(0);
+  }
+
+  update(seconds:number){
+    for(let i=0;i<this.escorts.length;i++){
+      const f=this.escorts[i],phase=seconds*.32+i*1.4;
+      f.position.set(i?-46:-58,(i?119:124)+Math.sin(phase)*1.6,(i?-42:-18)+Math.sin(phase*.7)*4);
+      f.rotation.z=(i?.13:-.13)+Math.cos(phase)*.09;
+    }
+    if(this.flare)this.flare.material.rotation=Math.sin(seconds*.47)*.09;
+  }
+
+  dispose(){
+    this.root.removeFromParent();
+    const geometry=new Set<T.BufferGeometry>();
+    const materials=new Set<T.Material>();
+    const textures=new Set<T.Texture>();
+    this.root.traverse(obj=>{
+      // Sprite geometry is shared globally by Three.
+      if(obj instanceof T.Mesh)geometry.add(obj.geometry);
+      if(obj instanceof T.Mesh || obj instanceof T.Sprite){
+        const m=obj.material;
+        if(m.map)textures.add(m.map);
+        materials.add(m);
+      }
+    });
+    for(const g of geometry)g.dispose();
+    for(const m of materials)m.dispose();
+    for(const t of textures)t.dispose();
+    this.root.clear();
+    this.escorts.length=0;
+    this.flare=undefined;
+  }
+}

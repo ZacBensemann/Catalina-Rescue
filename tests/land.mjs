@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Vector3, Quaternion } from 'three';
 import { SceneryContacts } from '../src/world/SceneryContacts.ts';
 import { AirframeContacts } from '../src/physics/AirframeContacts.ts';
-import { FlightDynamics, landStats } from '../src/physics/FlightDynamics.ts';
+import { FlightDynamics, landStats, serviceCeiling } from '../src/physics/FlightDynamics.ts';
 import { computeAircraftStats, gunsEnabled } from '../src/types.ts';
 
 const base = computeAircraftStats({ airframe: 'rescue' });
@@ -206,19 +206,26 @@ test('Corsair sweeps its low gull knees and wider tips against Pacific terrain a
   assert.equal(trees.check(p,q,'corsair'),'Tree');
 });
 
-test('free flight caps at 20 km and dogfight climbs through to a 40 km ceiling',()=>{
-  for(const model of ['mustang','catalina']){
-    const climb=(ceiling,dogfight)=>{
+test('Both flight modes retain momentum through each service ceiling and lose power above it',()=>{
+  const targets={cessna:4267,catalina:5517,mitchell:7376,mustang:12771,zero:10000,corsair:11521,spitfire:11430};
+  for(const [model,ceiling] of Object.entries(targets)){
+    assert.equal(serviceCeiling(model),ceiling);
+    for(const dogfight of [false,true]){
       const {f,run}=prepare(model,'air',ceiling-.1);
-      if(dogfight)f.dogfight=true;
+      f.dogfight=dogfight;
       f.velocity.y=20;
       assert.equal(run(1/60),0);
-      return f.position.y;
-    };
-    assert.ok(climb(10000,false)>10000);
-    assert.equal(climb(20000,false),20000);
-    assert.ok(climb(20000,true)>20000);
-    assert.equal(climb(40000,true),40000);
+      assert.ok(f.position.y>ceiling);
+      const power=height=>{
+        const {f,run}=prepare(model,'air',height);
+        f.dogfight=dogfight;
+        f.velocity.set(0,0,0);
+        run(1/60,{useAbsoluteThrottle:true,throttle:1});
+        return Math.hypot(f.velocity.x,f.velocity.z);
+      };
+      assert.ok(power(ceiling-1200)>power(ceiling));
+      assert.ok(power(ceiling)>power(ceiling+1200));
+    }
   }
 });
 

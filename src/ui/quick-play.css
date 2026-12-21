@@ -1,0 +1,12 @@
+#quick-play-plan:not([hidden]){
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  padding:9px 12px;
+  border-left:2px solid #66d9c7;
+  color:#bddbdc;
+  background:#0b2e3be0;
+  font:500 12px/1.4 system-ui,sans-serif;
+}
+#quick-play-plan strong{ color:#aaf2da; font-variant-numeric:tabular-nums }

@@ -21,6 +21,7 @@ import type {PacificWorld} from '../world/PacificWorld';
 import {SurfaceDamage} from './Duel';
 import {arenaPosition} from './JoinPosition';
 import type {LocalArena} from './LocalArena';
+import type {QuickPlayState} from '../../server/playlist.mjs';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
@@ -37,6 +38,7 @@ type Row={
 type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina,seen?:number};
 type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
+  quickPlay?:QuickPlayState,
   manualRespawn?:true,
   carrierStart?:boolean,
   orders?:Partial<Record<Team,ActiveOrder>>,
@@ -216,8 +218,8 @@ export class Arena {
       for(const kind of ['spitfire','zero','corsair','mustang'] as const)this.fighterExterior(kind);
     }
   }
-  dispose(){
-    this.local?.dispose();
+  dispose(keepLocal=false){
+    if(!keepLocal)this.local?.dispose();
     this.disposeReplay();
     this.ring?.dispose();
     this.sites.dispose();
@@ -443,11 +445,20 @@ export class Arena {
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
+      quickPlay:this.state.quickPlay,playerId:this.playerId,
       manualRespawn:!!this.state.manualRespawn,respawnPending:this.respawnPending,
       waitingForRespawn:!!own && !own.hp && !winner,
       model:own?.model,weapon:own?.weapon,nextModel:own?.nextModel,nextWeapon:own?.nextWeapon,boost:!!this.local?.boost,
       signal,betaSeconds,betaEnded,winner,winnerId,winnerName,squadron:this.squadron,
       teams:this.state.teams,team:own?.team,ranks,leader:ranks[0]?.name??'',best:ranks[0]?.kills??0,count:ranks.length};
+  }
+  vote(index:number):void{
+    const vote=this.state.quickPlay?.vote;
+    if(!this.state.winner || !vote || vote.seconds<=0 || !Number.isInteger(index) ||
+        index<0 || index>=vote.options.length)return;
+    const packet={id:this.state.id,choice:index};
+    if(this.local)this.local.send('arenaVote',packet);
+    else net.sendGameEvent('arenaVote',packet);
   }
   private send(kind:string,data={}){
     const payload={id:this.state.id,life:this.life,...data};

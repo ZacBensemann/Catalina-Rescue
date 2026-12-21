@@ -79,9 +79,11 @@ export class HangarModel {
   private readonly plane:CatalinaAircraft|LandPlane|Mitchell;
   private readonly position:THREE.Vector3;
   private cockpit?:boolean;
+  private readonly preview:'parked'|'air'|'taxi';
 
   constructor(scene:THREE.Scene,model:NonNullable<MissionConfig['model']>,paint:Livery|undefined,
-              previous?:HangarModel) {
+              previous?:HangarModel, preview:'parked'|'air'|'taxi'='parked') {
+    this.preview=preview;
     this.model=model;
     // Constructors can also add auxiliary objects (e.g. the winch cable).
     // Gather those under our root so swapping aircraft cannot leak them.
@@ -89,7 +91,7 @@ export class HangarModel {
     if (model==='catalina') {
       const loadout = wingKit();
       const plane = new CatalinaAircraft(staging,loadout,computeAircraftStats(loadout),paint);
-      parkCatalina(plane);
+      if(preview==='parked')parkCatalina(plane);
       this.plane=plane;
       this.position=new THREE.Vector3(0,catalinaHeight,0);
       this.eye=new THREE.Vector3(-.255,1.78,-4.045).add(this.position);
@@ -130,9 +132,10 @@ export class HangarModel {
     this.cockpit=enabled;
     if (this.plane instanceof CatalinaAircraft) {
       this.plane.setCameraMode(enabled?'fpv':'chase');
-      this.plane.syncFromFlight(this.position,level,stopped,0,0,parked,.1,0);
+      this.plane.syncFromFlight(this.position,level,stopped,this.preview==='air' ? .68 : 0,0,parked,.1,0);
     } else {
-      this.plane.sync(this.position,level,.1,0,false,enabled,false,0,0,1,parked);
+      const air=this.preview==='air';
+      this.plane.sync(this.position,level,.1,air ? .68 : 0,this.preview!=='parked',enabled,false,air?85:0,0,air?0:1,parked);
     }
     this.root.updateMatrixWorld(true);
   }

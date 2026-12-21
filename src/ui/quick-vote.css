@@ -1,0 +1,88 @@
+#arena-results:has(#arena-vote:not([hidden])) .arena-debrief {
+  width:min(780px,100%);
+  max-height:100%;
+  min-height:0;
+  padding:clamp(10px,2vh,20px);
+  gap:10px;
+}
+#arena-results:has(#arena-vote:not([hidden])) #arena-panel {
+  max-height:34dvh;
+  flex:1 1 auto;
+}
+#arena-vote { flex:none; width:100%; min-width:0 }
+#arena-vote header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+  font-size:13px;
+  color:#eaf9ff;
+}
+#arena-vote-clock { color:#ffce83; font-variant-numeric:tabular-nums; white-space:nowrap }
+#arena-vote .vote-grid:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin-top:7px;
+}
+#arena-vote [data-map=lagoon] { --chart:url('../assets/maps/lagoon.jpg') }
+#arena-vote [data-map=coral] { --chart:url('../assets/maps/coral.jpg') }
+#arena-vote [data-map=spires] { --chart:url('../assets/maps/spires.jpg') }
+#arena-vote [data-map=reach] { --chart:url('../assets/maps/reach.jpg') }
+#arena-vote [data-map=fjord] { --chart:url('../assets/maps/fjord.jpg') }
+#arena-vote [data-map=rift] { --chart:url('../assets/maps/rift.jpg') }
+#arena-vote button {
+  display:flex;
+  flex-direction:column;
+  align-items:start;
+  gap:2px;
+  min-height:124px;
+  min-width:0;
+  padding:9px 10px;
+  border:1px solid #79b3c580;
+  border-radius:9px;
+  background:linear-gradient(180deg,#03141f42,#0214249c 45%,#021421fa 88%),var(--chart) center/cover;
+  color:white;
+  font:600 13px/1.25 system-ui;
+  text-align:left;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#arena-vote button:hover { border-color:#ffda91 }
+#arena-vote button:focus-visible { outline:2px solid #fff; outline-offset:2px }
+#arena-vote button[aria-pressed=true] {
+  border-color:#81f5d1;
+  box-shadow:inset 0 0 0 1px #81f5d1,inset 0 -18px 24px #127c6b55;
+}
+#arena-vote button span { display:flex; width:100%; align-items:center; margin-bottom:auto }
+#arena-vote b,#arena-vote kbd {
+  background:#011522db;
+  color:#fff;
+  font:700 11px/1.25 system-ui;
+  padding:3px 6px;
+  border-radius:4px;
+}
+#arena-vote b { margin-left:auto }
+#arena-vote [aria-pressed=true] b { background:#81f5d1; color:#092d2f }
+#arena-vote [aria-pressed=true] b::before { content:'✓ ' }
+#arena-vote button strong { font-size:16px; text-shadow:0 1px 3px #011421 }
+#arena-vote em { font-style:normal; color:#ffcf8a }
+#arena-vote small { color:#bddce9 }
+@media(max-width:570px) {
+  #arena-results:has(#arena-vote:not([hidden])) .arena-debrief { padding:8px; gap:7px }
+  #arena-vote header { font-size:12px }
+  #arena-vote kbd,#arena-vote small { display:none }
+  #arena-vote .vote-grid { gap:4px }
+  #arena-vote button { padding:5px; font-size:11px; min-height:103px }
+  #arena-vote button strong { font-size:13px }
+}
+@media(max-height:520px) {
+  #arena-results:has(#arena-vote:not([hidden])) { padding:4px }
+  #arena-results:has(#arena-vote:not([hidden])) .arena-debrief { gap:4px; padding:5px 9px }
+  #arena-results:has(#arena-vote:not([hidden])) :is(.arena-kicker,#arena-career) { display:none }
+  #arena-results:has(#arena-vote:not([hidden])) #arena-winner { font-size:20px }
+  #arena-vote button { padding:4px 7px; min-height:73px; font-size:11px; gap:0 }
+  #arena-vote button strong { font-size:13px }
+  #arena-vote small { display:none }
+  #arena-vote .vote-grid:not([hidden]) { margin-top:3px }
+}

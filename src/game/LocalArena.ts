@@ -6,6 +6,7 @@ import type {PacificMap} from '../world/PacificMaps';
 
 export type LocalArenaOptions={
   map:PacificMap;
+  quickPlay?:boolean;
   carrierStart?:boolean;
   manualRespawn?:boolean;
   ffaLimits?:boolean;
@@ -32,7 +33,10 @@ const tickMs=50;
  * The engine supplies elapsed simulation time, so pausing stops the round. */
 export class LocalArena {
   readonly playerId='local-pilot';
-  readonly initial:ArenaState;
+  // The opening snapshot stays stable during a round. Quick Play swaps it
+  // once per map so the engine can rebuild the scene around this referee.
+  private opening?:ArenaState;
+  get initial():ArenaState{return this.opening!;}
   readonly boost:boolean;
   private readonly pilot:ArenaClient;
   private readonly room:ArenaRoom;
@@ -43,7 +47,6 @@ export class LocalArena {
 
   constructor(options:LocalArenaOptions,onState:(state:ArenaState)=>void,
               onTracer:(data:{id:string,shot:number[]})=>void){
-    let first:ArenaState|undefined;
     this.pilot={
       id:this.playerId,name:'Pilot',seat:'pilot',ready:true,
       sendJson:error=>{throw new Error(error.message);},
@@ -52,22 +55,22 @@ export class LocalArena {
         // Parse the referee's wire copy so the HUD never sees live mutable rows.
         const {kind,data}=JSON.parse(wire);
         if(kind==='arenaState'){
-          if(!first){first=data;return;}
-          if(data.winner)this.stopped=true;
+          if(!this.opening){this.opening=data;return;}
+          if(data.id!==this.opening.id)this.opening=data;
+          if(data.winner && !data.quickPlay)this.stopped=true;
           onState(data);
-        }else if(kind==='arenaTracer' && first)onTracer(data);
+        }else if(kind==='arenaTracer' && this.opening)onTracer(data);
       },
     };
     this.boost=options.localBoost===true;
     this.room={local:true,localBoost:this.boost,hostId:this.playerId,players:new Map([[this.playerId,this.pilot]])};
     arenaEvent(this.room,this.pilot,'arenaOpen',options,this.time);
-    if(!first)throw new Error('Could not start the local battle.');
-    this.initial=first;
+    if(!this.opening)throw new Error('Could not start the local battle.');
   }
 
   send(kind:string,data:object):void{
     if(this.stopped || (kind!=='arenaPose' && kind!=='arenaShot' && kind!=='arenaCrash' &&
-        kind!=='arenaBail' && kind!=='arenaKit' && kind!=='arenaRespawn' && kind!=='arenaOrder'))return;
+        kind!=='arenaBail' && kind!=='arenaKit' && kind!=='arenaRespawn' && kind!=='arenaOrder' && kind!=='arenaVote'))return;
     // Keep sub-tick input times so fast guns are not rounded to 50 ms slots.
     arenaEvent(this.room,this.pilot,kind,structuredClone(data),this.time+Math.floor(this.remainder));
   }
@@ -75,10 +78,13 @@ export class LocalArena {
   update(dt:number):void{
     if(this.stopped || !Number.isFinite(dt) || dt<=0)return;
     this.remainder+=Math.min(dt,.25)*1000;
+    const opening=this.opening;
     while(!this.stopped && this.remainder+1e-8>=tickMs){
       this.remainder=Math.max(0,this.remainder-tickMs);
       this.time+=tickMs;
       tickArena(this.room,this.time);
+      // Don't advance a fresh round until the pilot has loaded its map.
+      if(this.opening!==opening){this.remainder=0;break;}
     }
   }
 
