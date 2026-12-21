@@ -1,0 +1,50 @@
+/* The paused game canvas stays visible. The dispatch renderer is released. */
+#pause-screen,#back-to-pause,
+#lobby-root.pause-only > :is(.dispatch,.lobby-shell,#btn-hangar),
+#lobby-root.online-pause #pause-title span:first-child,
+#lobby-root:not(.online-pause) :is(.pause-online,#pause-title span:last-child),
+body:has(#lobby-root.pause-only) #flight-settings-open,
+body:has(#lobby-root.pause-only:not(.online-pause)) #crew-link-open {
+  display:none !important;
+}
+#lobby-root.paused:not(.pause-only) #back-to-pause{
+  display:block !important;margin:0 0 12px;padding:10px 16px;color:#ffc36b
+}
+#lobby-root.pause-only:has(#pause-screen){
+  display:flex;align-items:flex-start;justify-content:flex-start;
+  padding:clamp(20px,5vh,56px) max(5vw,env(safe-area-inset-left),16px);
+  background:linear-gradient(90deg,#02111deb,#02111d77 50%,#02111d33) !important;
+  backdrop-filter:none;overflow-y:auto;scroll-padding:12px
+}
+#lobby-root.pause-only #pause-screen{
+  display:block !important;width:min(410px,100%);min-width:0;margin:auto 0;
+  font:600 15px/1.4 system-ui;color:#fff7e5;
+  padding:clamp(16px,2.6vw,32px);background:#061a29ed;
+  border:1px solid #c3dfeb35;border-top:3px solid #ffc068;border-radius:5px;
+  box-shadow:0 12px 54px #0005
+}
+#pause-screen .pause-id{display:flex;align-items:center;gap:10px;
+  font:800 11px/1.2 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#ffc068}
+#pause-screen i{width:13px;height:16px;border-inline:5px solid}
+#pause-screen h2{margin:12px 0 22px;font:850 clamp(29px,4vw,42px)/1.05 system-ui;letter-spacing:-.035em;color:inherit}
+#pause-screen p{font:500 14px/1.4 system-ui;color:#ffdc9f;margin:-8px 0 18px}
+#pause-screen .pause-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pause-screen button{font:700 14px/1.2 system-ui;color:#f1f7f9;background:#173345;
+  border:1px solid #97b7c844;min-height:48px;padding:10px 6px;cursor:pointer;border-radius:3px}
+#pause-screen button:hover{background:#285166}
+#pause-screen button:focus-visible{outline:2px solid #fff0c8;outline-offset:2px}
+#pause-screen .resume-note{background:#ffbf60;color:#10202d;grid-column:1/-1;
+  font-size:16px;display:flex;justify-content:space-between;padding:14px 20px}
+#pause-screen .resume-note:hover{background:#ffd18d}
+#pause-screen #btn-finish-flight{background:transparent;color:#ffcf90}
+#pause-screen .pause-buttons:has(#btn-photo[hidden]) #btn-finish-flight{grid-column:1/-1}
+@media(max-height:510px){
+  #lobby-root.pause-only:has(#pause-screen){padding-block:10px}
+  #lobby-root.pause-only #pause-screen{padding:14px;width:min(460px,100%)}
+  #pause-screen h2{font-size:28px;margin:6px 0 12px}
+  #pause-screen button{min-height:42px;padding-block:7px}
+  #pause-screen .pause-buttons{gap:6px}
+}
+@media(max-width:680px){
+  #lobby-root.pause-only.online-pause:has(#pause-screen){padding-top:106px}
+}

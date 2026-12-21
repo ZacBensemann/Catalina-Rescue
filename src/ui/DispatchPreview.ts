@@ -17,7 +17,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
     previous='';
   }
   async function refresh(ticket:number){
-    if(!lobby.isVisible()){release();return;}
+    if(!lobby.isVisible() || root.classList.contains('pause-only')){release();return;}
     if(document.hidden || document.querySelector('dialog[open]')){
       scene?.setVisible(false);
       return;

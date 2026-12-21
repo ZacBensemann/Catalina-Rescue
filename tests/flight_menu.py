@@ -4,6 +4,8 @@ from playwright.sync_api import expect
 
 def choose_sortie(page, mode, touch=False):
     press = page.tap if touch else page.click
+    if page.locator('#pause-screen').is_visible():
+        press('#pause-setup')
     group = 'solo'
     choice = 'bots' if mode == 'dogfight' else mode
     if mode in ('free', 'dogfight') and page.locator('#flight-squad.online').count():

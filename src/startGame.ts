@@ -161,7 +161,7 @@ export function startGame(crew: CrewLink) {
   for(const event of ['pointerup','keydown','click'])window.addEventListener(event,unlock,true);
   let menuTimer:number|undefined;
   function syncMenuAudio(){
-    if(!launching && lobby.isVisible() && settings.lobbyMusic && !document.hidden){
+    if(!launching && lobby.isVisible() && !lobbyRoot.classList.contains('paused') && settings.lobbyMusic && !document.hidden){
       if(menuTimer===undefined)menuTimer=window.setInterval(()=>{
         if(!launching)audio.lobbyTick();
       },100);
@@ -296,6 +296,9 @@ export function startGame(crew: CrewLink) {
   hud.hide();
   lobby.show();
 
+  lobbyRoot.addEventListener('click',event=>{
+    if(event.target instanceof Element && event.target.closest('#pause-settings'))settings.open();
+  });
   document.querySelector('#btn-hud-settings')?.addEventListener('click',()=>settings.open());
   lobbyRoot.addEventListener('click',event=>{
     if(!(event.target instanceof Element) || !event.target.closest('#btn-finish-flight'))return;

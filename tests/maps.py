@@ -81,6 +81,7 @@ with sync_playwright() as p:
         page.screenshot(path='screenshots/circuit-'+region+'.jpg')
         expect(page.locator('#run-guide')).to_contain_text('GATE 2/',timeout=55000)
         page.click('#btn-hud-lobby')
+        page.click('#pause-setup')
         assert not errors,errors
     print('All circuit previews, labels and first gate crossings passed')
     print('Coral Crown, Fjord Run, Rift Valley and Twin Spires rendered with matching charts')

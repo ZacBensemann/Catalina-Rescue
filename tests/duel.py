@@ -196,6 +196,7 @@ with sync_playwright() as driver:
         expect(page.locator('#hud-mission-pill')).to_contain_text('0–0  /  ROUND 1')
     print('Three scored rounds, automatic respawns and match reset passed')
     host.click('#btn-hud-lobby')
+    host.click('#pause-setup')
     host.select_option('#fight-rules','duel')
     host.click('#btn-run')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('DUEL')

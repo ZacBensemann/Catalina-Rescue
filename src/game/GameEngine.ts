@@ -502,6 +502,7 @@ export class GameEngine {
   private resizeTargets() {
     this.renderer.setPixelRatio(this.budget.ratio);
     this.postFX.setSize(viewport.width, viewport.height);
+    this.redrawPause();
   }
   private pointerRear=false;
   private peeking=false;
@@ -649,11 +650,17 @@ export class GameEngine {
     this.loop(this.lastFrameTs);
   }
 
+  // Resizing clears the drawing buffer while simulation and frame updates are stopped.
+  private redrawPause(){
+    if(this.paused && this.running && !document.querySelector('#photo-mode[open]'))this.postFX.render();
+  }
+
   private handleResize = (): void => {
     this.camera.aspect = viewport.width / viewport.height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(viewport.width, viewport.height);
     this.postFX.setSize(viewport.width, viewport.height);
+    this.redrawPause();
   };
 
   public startMission(config: MissionConfig, continuing?:DuelSeries, retained?:LocalArena): void {

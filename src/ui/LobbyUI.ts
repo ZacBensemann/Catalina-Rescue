@@ -10,6 +10,7 @@ import {bindSortieKeys} from './SortieKeys';
 import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
+import './pause.css';
 import { closeModes, installModeLibrary, markMode, modeLibrary } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
@@ -128,8 +129,13 @@ export class LobbyUI {
     this.finishBattle=finishLocalBattle;
     this.container.classList.toggle('solo-pause',finishFreeFlight || finishLocalBattle);
     this.container.classList.toggle('paused', paused);
+    this.container.classList.toggle('pause-only',paused);
+    this.container.classList.toggle('online-pause',paused && net.inRoom);
     this.container.classList.remove('hidden');
-    if(paused)this.container.scrollTop=0;
+    if(paused){
+      this.container.scrollTop=0;
+      this.container.querySelector<HTMLButtonElement>('.resume-note')?.focus({preventScroll:true});
+    }
     this.updatePlan();
     this.showProfile();
   }
@@ -140,6 +146,7 @@ export class LobbyUI {
     document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
     document.querySelector<HTMLDialogElement>('#pilot-log[open]')?.close();
     this.container.classList.add('hidden');
+    this.container.classList.remove('pause-only');
     if(net.isHost)net.sendGameEvent('flightPlan',{brief:''});
   }
 
@@ -435,15 +442,24 @@ export class LobbyUI {
     };
 
     this.container.innerHTML = `
+      <section id="pause-screen" aria-labelledby="pause-title">
+        <div class="pause-id"><i aria-hidden="true"></i> Mayday &nbsp; / &nbsp; Pacific</div>
+        <h2 id="pause-title"><span>Flight paused</span><span>Flight menu</span></h2>
+        <p class="pause-online">Online play continues while this menu is open.</p>
+        <div class="pause-buttons">
+          <button type="button" class="resume-note">Resume flight <span aria-hidden="true">▶</span></button>
+          <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
+          <button type="button" id="btn-paused-controls" aria-haspopup="dialog">Key bindings</button>
+          <button type="button" id="pause-settings" aria-haspopup="dialog">Settings</button>
+          <button type="button" id="pause-log" aria-haspopup="dialog">Pilot logbook</button>
+          <button type="button" id="pause-setup">Flight setup</button>
+          <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>${this.finishBattle?'End battle':'Finish flight'} &amp; log</button>
+        </div>
+      </section>
       <button type="button" id="btn-hangar" aria-label="Hangar" title="Inspect aircraft" aria-haspopup="dialog"><span>Hangar</span></button>
       <section class="dispatch">
         <div class="dispatch-copy">
-          <div class="paused-actions">
-            <button type="button" class="resume-note">Resume flight &nbsp; &#9654;</button>
-            <button type="button" id="btn-paused-controls" aria-haspopup="dialog">Key bindings</button>
-            <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
-            <button type="button" id="btn-finish-flight" ${net.inRoom || !this.container.classList.contains('solo-pause')?'hidden':''}>Finish flight &amp; log</button>
-          </div>
+          <button id="back-to-pause" type="button">Back to pause</button>
           <div class="squadron">${squadronMark}<span>Pacific Rescue Squadron</span></div>
           <h1>MAYDAY<span>PACIFIC</span></h1>
           <details id="flight-squad" ${matchMedia('(min-width:961px) and (min-height:601px)').matches?'open':''}>
@@ -771,6 +787,16 @@ export class LobbyUI {
     this.showProfile();
     this.container.querySelector('#btn-pilot-log')?.addEventListener('click',()=>{
       openPilotLog(()=>net.inRoom || net.joiningRoom || net.status==='connecting' || this.container.classList.contains('paused'));
+    });
+    this.container.querySelector('#pause-log')!.addEventListener('click',()=>openPilotLog(()=>true));
+    this.container.querySelector('#pause-setup')!.addEventListener('click',()=>{
+      this.container.classList.remove('pause-only','custom');
+      this.container.querySelector<HTMLButtonElement>('#back-to-pause')!.focus();
+    });
+    this.container.querySelector('#back-to-pause')!.addEventListener('click',()=>{
+      this.container.classList.add('pause-only');
+      this.container.scrollTop=0;
+      this.container.querySelector<HTMLButtonElement>('.resume-note')!.focus();
     });
     this.container.querySelector('#btn-paused-controls')?.addEventListener('click',()=>this.remapper.open());
     this.container.querySelector('#btn-controls')?.addEventListener('click', () => {

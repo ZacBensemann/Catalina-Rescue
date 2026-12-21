@@ -56,7 +56,15 @@ with sync_playwright() as driver:
         expect(page.locator('#btn-hud-cam')).to_be_visible(timeout=30000)
         expect(scene).to_have_count(0)
         page.click('#btn-hud-lobby')
-        shot('pause','free')
+        pause=page.locator('#pause-screen')
+        expect(pause).to_be_visible()
+        expect(page.locator('#mode-library')).to_be_hidden()
+        expect(page.locator('#btn-run')).to_be_hidden()
+        expect(scene).to_be_hidden()
+        page.screenshot(path=shots/'menu-pause.jpg',quality=90)
+        pause.locator('.resume-note').click()
+        expect(pause).to_be_hidden()
+        expect(page.locator('#btn-hud-cam')).to_be_visible()
         assert not errors,errors
     finally:
         print('Errors',errors)

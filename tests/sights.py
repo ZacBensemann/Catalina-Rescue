@@ -28,6 +28,7 @@ def aim(page, x, y):
 def check_markers(page):
     # Breakwater starts on a fixed approach to both a patrol and coastal radar.
     page.click('#btn-hud-lobby')
+    page.click('#pause-setup')
     page.select_option('#naval-count', 'breakwater')
     page.click('#btn-run')
     expect(page.locator('#hud-mission-pill')).to_contain_text('BREAKWATER')
@@ -127,6 +128,7 @@ with sync_playwright() as driver:
         burst(page, 'blister')
         print('Local mouse aim tracked the sight, steered shots, and fired in blister view')
         page.click('#btn-hud-lobby')
+        page.click('#pause-setup')
         page.select_option('#pacific-plane', 'corsair')
         page.click('#btn-run')
         expect(sight).to_be_visible()

@@ -94,7 +94,8 @@ with sync_playwright() as driver:
         page.wait_for_timeout(1100)  # Accumulate positive simulation time before pausing.
         page.click('#btn-hud-lobby')
         expect(page.locator('#btn-finish-flight')).to_be_visible()
-        page.click('#btn-pilot-log')
+        expect(page.locator('#btn-pilot-log')).to_be_hidden()
+        page.locator('#pause-screen #pause-log').click()
         expect(picker).to_have_value(new_id)
         for selector in ('#profile-select', '#profile-new', '#profile-rename'):
             expect(page.locator(selector)).to_be_disabled()

@@ -15,8 +15,8 @@ shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
 
 
-def bind_camera(page, key):
-    page.click('#btn-controls')
+def bind_camera(page, key, *, paused=False):
+    page.click('#pause-screen #btn-paused-controls' if paused else '#btn-controls')
     button = page.locator('[data-bind-key=camera]')
     button.click()
     page.keyboard.press(key)
@@ -66,7 +66,8 @@ with sync_playwright() as driver:
         print('N replaced V, O opened settings, and changing quality kept the blister view')
 
         page.click('#btn-hud-lobby')
-        bind_camera(page, 'o')
+        expect(page.locator('#btn-controls')).to_be_hidden()
+        bind_camera(page, 'o', paused=True)
         page.click('.resume-note')
         expect(camera).to_have_text('WINCH (O)')
         page.keyboard.press('o')

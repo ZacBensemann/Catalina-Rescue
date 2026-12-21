@@ -67,6 +67,7 @@ with sync_playwright() as driver:
         expect(page.locator('#hud-end-modal')).to_be_hidden()
         check_flight(page)
         page.click('#btn-hud-lobby')
+        page.click('#pause-setup')
         expect(launch).to_be_visible()
         for name, value in choices.items():
             expect(page.locator('#' + name)).to_have_value(value)

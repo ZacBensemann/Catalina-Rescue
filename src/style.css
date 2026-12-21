@@ -1205,15 +1205,7 @@ select {
 #run-guide,.rescue-run #hud-reticle,.rescue-run .crew-card {display:none!important}
 .rescue-run #run-guide {display:block!important;position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:11px 16px;background:#061c28dd;border-bottom:2px solid #ffb443;color:#ffda94;font:700 12px 'Segoe UI';letter-spacing:1px;text-align:center;max-width:40vw}
 @media(max-width:1050px){.rescue-run #run-guide{left:54%;max-width:31vw;font-size:11px}}
-.paused-actions{display:none}
-.paused .paused-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.paused-actions button{min-height:44px;font-weight:bold}
 #btn-photo[hidden],#btn-finish-flight[hidden]{display:none}
-@media (max-width:450px) {
-  #lobby-root.paused .paused-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #lobby-root.paused .paused-actions button {padding:6px 4px;font-size:11px;letter-spacing:.04em}
-  #lobby-root.paused .paused-actions #btn-finish-flight {grid-column:1/-1}
-}
 .sorties{display:flex;gap:18px;margin-bottom:2vh}
 .dispatch .sorties button{border:0;border-bottom:2px solid #ffffff40;background:transparent;padding:8px 0;color:#dbe6ed}
 .dispatch .sorties button[aria-pressed=true]{border-color:#ffae44;color:#ffbe66}

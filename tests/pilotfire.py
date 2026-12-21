@@ -32,6 +32,7 @@ with sync_playwright() as p:
     expect(crew.locator('#link-video')).to_be_visible()
     expect(host.locator('#touch-fire')).to_be_hidden()
     host.click('#btn-hud-lobby')
+    host.click('#pause-setup')
     crew.click('[data-station=wingman]')
     expect(host.locator('#link-roster')).to_contain_text('1 wingman')
     choose_sortie(host, 'free')
@@ -64,6 +65,7 @@ with sync_playwright() as p:
     assert not errors,errors
     print('Unarmed rescue camera, simultaneous stick and replicated fire, release and portrait flaps passed')
     host.click('#btn-hud-lobby')
+    host.click('#pause-setup')
     host.select_option('#pacific-plane','spitfire')
     host.select_option('#naval-count','3')
     host.select_option('#pacific-map','reach')
