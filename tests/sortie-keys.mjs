@@ -5,6 +5,7 @@ import {bindSortieKeys} from '../src/ui/SortieKeys.ts';
 // Only model the DOM operations used by the flight mode buttons.
 class FakeElement {
   closest(selector) {
+    if (selector === '#list-solo') return this.solo ? this : null;
     if (!this.button) return null;
     if (selector === 'button[data-mode-group]') return this.button.group ? this.button : null;
     assert.equal(selector, '.mode-list:not([hidden]) button[data-mode-choice]');
@@ -13,7 +14,7 @@ class FakeElement {
   }
 }
 globalThis.Element = FakeElement;
-globalThis.getComputedStyle = nav => ({direction:nav.direction});
+globalThis.getComputedStyle = element => ({direction:element.direction, visibility:element.visibility ?? 'visible'});
 
 function menu(direction = 'ltr') {
   const calls = [];
@@ -25,7 +26,18 @@ function menu(direction = 'ltr') {
     button.click = () => calls.push('click ' + i);
     return button;
   });
-  let keydown;
+  let keydown, setupKeydown;
+  const controls = [];
+  const setup = {
+    addEventListener(name, handler) {
+      assert.equal(name, 'keydown');
+      setupKeydown = handler;
+    },
+    querySelectorAll(selector) {
+      assert.ok(selector.startsWith(':is(select,button):enabled'));
+      return controls;
+    },
+  };
   const nav = {
     direction,
     hasAttribute: () => false,
@@ -35,6 +47,7 @@ function menu(direction = 'ltr') {
       keydown = handler;
     },
     querySelector(selector) {
+      if (selector === '#group-solo[aria-expanded="true"]') return buttons[0].expanded ? buttons[0] : null;
       if (selector === 'button[data-mode-group][aria-expanded="true"]') {
         return buttons.find(b => b.expanded);
       }
@@ -47,14 +60,17 @@ function menu(direction = 'ltr') {
         !(b.ariaDisabled && selector.includes(':not([aria-disabled="true"])')));
     },
   };
-  bindSortieKeys({querySelector(selector) {
+  const classes = new Set();
+  bindSortieKeys({classList:{contains:name=>classes.has(name)},querySelector(selector) {
+    if (selector === '#solo-setup') return setup;
     assert.equal(selector, '.sorties');
     return nav;
   }});
   assert.ok(nav['aria-label']);
   function press(key, from, to, extra = {}) {
     calls.length = 0;
-    keydown({
+    const dispatch = from === 'setup' ? setupKeydown : keydown;
+    dispatch({
       key, target:buttons[from],
       preventDefault: () => calls.push('prevent'),
       stopPropagation: () => calls.push('stop'),
@@ -63,7 +79,7 @@ function menu(direction = 'ltr') {
     assert.deepEqual(calls, to === null ? [] :
       ['prevent', 'stop', typeof to === 'string' ? to : 'focus ' + to], key);
   }
-  return {buttons, press};
+  return {buttons, press, controls, classes};
 }
 
 test('Flight mode keys focus without activation, wrap, and consume navigation', () => {
@@ -129,4 +145,37 @@ test('Open list navigation wraps vertically and Escape toggles the expanded grou
   buttons[3].listHidden = true;
   press('ArrowDown', 2, 4);
   press('ArrowDown', 3, null);
+});
+
+test('Right enters visible solo setup controls only while browsing solo', () => {
+  const {buttons, press, controls, classes} = menu();
+  buttons[2].solo = true;
+  const visible = {closest:()=>null, getClientRects:()=>[{}], focus:buttons[4].focus};
+  controls.push(
+    {...visible, closest:selector=>selector.includes('details:not([open])'), focus:assert.fail},
+    {...visible, getClientRects:()=>[], focus:assert.fail},
+    {...visible, visibility:'hidden', focus:assert.fail},
+    visible,
+    {...visible, focus:assert.fail},
+  );
+  press('ArrowRight', 2, null);
+  classes.add('solo-browse');
+  press('ArrowRight', 3, null);
+  press('ArrowRight', 2, 4);
+  controls.length = 0;
+  press('ArrowRight', 2, null);
+});
+
+test('Escape closes solo setup from a button but preserves native field editing', () => {
+  const {buttons, press, classes} = menu();
+  const target = new FakeElement();
+  buttons[0].expanded = true;
+  press('Escape', 'setup', null, {target});
+  classes.add('solo-browse');
+  press('Escape', 'setup', 'click 0', {target});
+  press('Escape', 'setup', null, {target, isComposing:true});
+  for (const field of ['select','input','textarea']) {
+    target.closest = selector => selector.split(',').includes(field) ? target : null;
+    press('Escape', 'setup', null, {target});
+  }
 });

@@ -3,6 +3,18 @@ export function bindSortieKeys(root: HTMLElement): void {
   const nav = root.querySelector<HTMLElement>('.sorties');
   if (!nav) return;
   if (!nav.hasAttribute('aria-label')) nav.setAttribute('aria-label', 'Flight mode');
+  const setup = root.querySelector<HTMLElement>('#solo-setup');
+  setup?.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        !(event.target instanceof Element) || event.target.closest('input,select,textarea,[contenteditable]') ||
+        !root.classList.contains('solo-browse')) return;
+    const solo = nav.querySelector<HTMLButtonElement>('#group-solo[aria-expanded="true"]');
+    if (!solo) return;
+    event.preventDefault();
+    event.stopPropagation();
+    solo.click();
+  });
   nav.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.isComposing || !(event.target instanceof Element)) return;
@@ -17,6 +29,19 @@ export function bindSortieKeys(root: HTMLElement): void {
     )];
     const index = choices.indexOf(current);
     if (index < 0) return;
+    if (event.key === 'ArrowRight' && setup && root.classList.contains('solo-browse') &&
+        current.closest('#list-solo')) {
+      const controls = setup.querySelectorAll<HTMLElement>(':is(select,button)' + available);
+      for (const control of controls) {
+        if (control.closest('[hidden],[inert],details:not([open])') ||
+            !control.getClientRects().length || getComputedStyle(control).visibility !== 'visible') continue;
+        event.preventDefault();
+        event.stopPropagation();
+        control.focus();
+        break;
+      }
+      return;
+    }
     const expanded = nav.querySelector<HTMLButtonElement>('button[data-mode-group][aria-expanded="true"]');
     if ((event.key === 'Escape' && expanded) || (event.key === 'ArrowDown' && group)) {
       event.preventDefault();

@@ -3,6 +3,7 @@ import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from flight_menu import choose_sortie
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -18,6 +19,9 @@ def change_inventory(page, present, *, paused=False):
     expect(page.locator('#pause-screen')).to_be_visible(visible=paused)
     expect(page.locator('.dispatch')).to_be_visible(visible=not paused)
     expect(page.locator('[data-mode-group=solo]')).to_have_attribute('aria-current', 'true')
+    if not paused:
+        expect(page.locator('[data-mode-group=solo]')).to_have_attribute('aria-expanded', 'true')
+        expect(page.locator('#lobby-root.solo-browse #list-solo')).to_be_visible()
     expect(page.locator('[data-mode-choice=free]')).to_have_attribute('aria-pressed', 'true')
     for selector, value in [('#pacific-plane', 'mustang'), ('#pacific-map', 'reach'), ('#naval-count', '0')]:
         field = page.locator(selector)
@@ -38,8 +42,7 @@ with sync_playwright() as driver:
             window.present=false;
             Object.defineProperty(navigator,'getGamepads',{value:()=>window.present?[window.fakePad]:[]});""")
         page.goto(url)
-        page.click('[data-mode-group=solo]')
-        page.click('[data-mode-choice=free]')
+        choose_sortie(page, 'free')
         page.select_option('#pacific-map', 'reach')
         page.select_option('#pacific-plane', 'mustang')
         page.select_option('#naval-count', '0')

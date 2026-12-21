@@ -97,7 +97,7 @@ with sync_playwright() as driver:
         page.select_option('#bot-enemies', '2')
         page.select_option('#enemy-skill', 'ace')
         expect(page.locator('#dispatch-beta-clock')).to_have_text(re.compile(r'Beta 00:[0-5]\d'))
-        expect(page.locator('.dispatch-copy > p')).to_contain_text('beta clock')
+        expect(page.locator('#solo-setup > p')).to_contain_text('beta clock')
         page.click('#btn-run')
         rows = page.locator('#arena-scores tbody tr')
         expect(rows).to_have_count(3, timeout=30000)

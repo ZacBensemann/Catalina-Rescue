@@ -94,13 +94,19 @@ def check(page):
     press(page, A)
     expect(solo).to_have_attribute('aria-current', 'true')
     expect(free).to_have_attribute('aria-pressed', 'true')
-    press(page, DOWN)
+    expect(free).to_be_focused()
+    expect(page.locator('#lobby-root.solo-browse #solo-setup')).to_be_visible()
+    press(page, START)
+    assert page.evaluate('window.launches') == 0
+    press(page, RIGHT)
     expect(page.locator('#pacific-map')).to_be_focused()
-    press(page, DOWN)
-    for _ in range(2):
+    press(page, LEFT)
+    expect(free).to_be_focused()
+    press(page, RIGHT)
+    for _ in range(5):
         if page.locator('#pacific-plane:focus').count():
             break
-        press(page, LEFT)
+        press(page, RIGHT)
     plane = page.locator('#pacific-plane')
     expect(plane).to_be_focused()
     expect(plane).to_have_value('catalina')
@@ -129,6 +135,9 @@ def check(page):
     expect(page.locator('#aircraft-brief')).to_be_visible()
     print('D-pad selected Free Flight, canceled and committed aircraft edits', flush=True)
 
+    press(page, B)
+    expect(solo).to_be_focused()
+    expect(solo).to_have_attribute('aria-expanded', 'false')
     opener = page.locator('#flight-settings-open')
     hangar = page.locator('#btn-hangar')
     for _ in range(6):
@@ -215,6 +224,16 @@ def check(page):
             set_button(page, START, False)
         assert page.evaluate('window.launches') == 1
 
+    # Reopen the selected flight and launch from the setup column.
+    for _ in range(8):
+        if page.locator('#group-solo:focus').count():
+            break
+        press(page, RIGHT)
+    expect(solo).to_be_focused()
+    press(page, A)
+    press(page, RIGHT)
+    expect(page.locator('#solo-setup :focus')).to_have_count(1)
+    expect(plane).to_have_value('spitfire')
     start(flight, launch)
     expect(hints).to_be_hidden()
     expect(page.locator('#btn-hud-gear')).to_be_visible()
@@ -288,7 +307,7 @@ def check(page):
     page.reload()
     expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(1)
     set_button(page, START, False)
-    for key in (RIGHT, A, DOWN, DOWN, DOWN, DOWN, DOWN, A, DOWN):
+    for key in (RIGHT, A, DOWN, DOWN, DOWN, DOWN, DOWN, A, RIGHT):
         press(page, key)
     expect(free).to_have_attribute('aria-pressed', 'true')
     chart = page.locator('#pacific-map')

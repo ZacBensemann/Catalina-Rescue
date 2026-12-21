@@ -75,8 +75,12 @@ with sync_playwright() as driver:
         tap(page, button=0)
         expect(solo).to_have_attribute('aria-current', 'true')
         expect(free).to_have_attribute('aria-pressed', 'true')
-        tap(page, y=1)
-        expect(page.locator('.dispatch select:focus')).to_have_count(1)
+        expect(free).to_be_focused()
+        tap(page, x=1)
+        expect(page.locator('#solo-setup select:focus')).to_have_count(1)
+        tap(page, x=-1)
+        expect(free).to_be_focused()
+        tap(page, x=1)
 
         # Start each independent interaction at a known focus target. Spatial
         # layout of the header and footer can change with available screen space.
@@ -93,6 +97,9 @@ with sync_playwright() as driver:
         tap(page, x=1)
         tap(page, button=0)
         expect(field).to_have_value(edited)
+        tap(page, button=1)
+        expect(solo).to_be_focused()
+        expect(solo).to_have_attribute('aria-expanded', 'false')
 
         for opener, dialog in [('#btn-pilot-log', '#pilot-log'), ('#flight-settings-open', '#flight-settings')]:
             page.locator(opener).focus()

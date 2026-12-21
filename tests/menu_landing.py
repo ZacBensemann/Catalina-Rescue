@@ -54,7 +54,7 @@ def check(browser, name, width, height, mobile):
     def fits(mode):
         overflow = page.evaluate("""() => {
             const elements = [document.documentElement, ...document.querySelectorAll(
-                '#lobby-root, .dispatch, .dispatch-copy')];
+                '#lobby-root, .dispatch, .dispatch-copy, #list-solo, #solo-setup')];
             return elements.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
                 .map(el => [el.id || el.className || el.tagName, el.scrollWidth, el.clientWidth]);
         }""")
@@ -139,15 +139,34 @@ def check(browser, name, width, height, mobile):
             expect(page.locator(dialog)).to_be_visible()
             press(close)
             expect(page.locator(dialog)).to_be_hidden()
-        def choose_solo(choice):
-            press('[data-mode-group="solo"]')
-            press(f'[data-mode-choice="{choice}"]:visible')
-            expect(choices).to_have_count(0)
 
-        choose_solo('custom')
+        browse = page.locator('#lobby-root.solo-browse')
+        modes = browse.locator('#list-solo')
+        setup = browse.locator('#solo-setup')
+
+        def check_solo(mode):
+            expect(modes).to_be_visible()
+            expect(setup).to_be_visible()
+            expect(groups.first).to_have_attribute('aria-expanded', 'true')
+            fits(mode)
+            left, right = modes.bounding_box(), setup.bounding_box()
+            for box in (left, right):
+                assert box['x'] >= -1 and box['x'] + box['width'] <= width + 1, (name, mode, box)
+            if width <= 700:
+                assert left['y'] + left['height'] <= right['y'] + 1, (name, mode, left, right)
+            else:
+                assert left['x'] + left['width'] <= right['x'] + 1, (name, mode, left, right)
+
+        press('[data-mode-group="solo"]')
+        check_solo('initial solo')
+        capture('solo')
+        press('#list-solo [data-mode-choice="custom"]')
+        expect(browse).to_have_count(0)
+        expect(choices).to_have_count(0)
         expect(hangar).to_be_hidden()
         expect(page.locator('#btn-launch')).to_be_visible()
         press('#btn-back')
+        press('[data-mode-group="solo"]')
         for choice, mode, options in (
             ('bots', 'dogfight', '#fight-rules'),
             ('free', 'free', '#pacific-plane'),
@@ -155,18 +174,21 @@ def check(browser, name, width, height, mobile):
             ('tasman', 'tasman', '#nz-plane'),
             ('run', 'run', '#pacific-map'),
         ):
-            choose_solo(choice)
             tab = f'[data-mode-choice="{choice}"]'
+            press(tab)
             expect(page.locator(tab)).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[data-sortie][aria-pressed=true]')).to_have_count(1)
             expect(page.locator(options)).to_be_visible()
-            fits(mode)
+            check_solo(mode)
             # Check the real action target without starting a flight for each mode.
             press('#btn-run', trial=True)
             expect(launch).to_be_in_viewport(ratio=.95)
             if mode == 'dogfight':
-                check_tools(page, (name, mode))
                 capture(mode)
+        page.keyboard.press('Escape')
+        expect(browse).to_have_count(0)
+        expect(choices).to_have_count(0)
+        check_tools(page, (name, 'after solo'))
         if not mobile:
             groups.first.focus()
             for key, group in (('ArrowRight', 'multi'), ('ArrowRight', 'solo'),

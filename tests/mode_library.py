@@ -20,6 +20,9 @@ def check(browser, mobile):
     page.on('pageerror', lambda error: errors.append(str(error)))
     press = page.tap if mobile else page.click
     choices = page.locator('[data-mode-choice]:visible')
+    solo = page.locator('#lobby-root.solo-browse')
+    modes = solo.locator('#list-solo')
+    setup = solo.locator('#solo-setup')
     room = page.locator('#crew-link')
     dock = page.locator('#crew-link.room-docked[open]')
     scene = page.locator('#dispatch-scene')
@@ -37,15 +40,30 @@ def check(browser, mobile):
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
         expect(choices).to_have_count({'solo': 14, 'multi': 9}[group])
         if group == 'multi':
+            expect(solo).to_have_count(0)
+            expect(page.locator('#list-solo')).to_be_hidden()
             expect(dock).to_be_visible()
             expect(page.locator('[data-mode-choice=quick]')).to_be_focused()
         else:
             expect(room).to_be_hidden()
+            expect(modes).to_be_visible()
+            expect(setup).to_be_visible()
+            if not mobile:
+                left, right = modes.bounding_box(), setup.bounding_box()
+                assert left['x'] + left['width'] <= right['x'] + 1, (left, right)
 
     def select(group, mode):
-        open_group(group)
+        if group != 'solo' or not modes.is_visible():
+            open_group(group)
         press(f'[data-mode-choice="{mode}"]')
-        expect(choices).to_have_count(0)
+        if group == 'solo' and mode != 'custom':
+            expect(modes).to_be_visible()
+            expect(setup).to_be_visible()
+            expect(modes.locator(f'[data-mode-choice="{mode}"]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
+        else:
+            expect(choices).to_have_count(0)
+            expect(solo).to_have_count(0)
         expect(dock).to_have_count(0)
 
     def choose(group, mode, sortie, **fields):
@@ -71,6 +89,7 @@ def check(browser, mobile):
         page.screenshot(path=shots / f'mode-library-{name}.png')
         page.keyboard.press('Escape')
         expect(choices).to_have_count(0)
+        expect(solo).to_have_count(0)
         expect(page.locator('[data-mode-group=solo]')).to_have_attribute('aria-expanded', 'false')
         open_group('multi')
         expect(page.locator('[data-mode-choice=room]')).to_have_count(0)
@@ -95,9 +114,15 @@ def check(browser, mobile):
             choose(group, prefix + 'quick', 'dogfight', fight_rules='quick')
             expect(page.locator('#quick-play-plan')).to_be_visible()
             sections = ['battle-options', 'pacific-options', 'aircraft-options', 'escort-options']
-            controls = page.locator(', '.join('#' + section + ':visible' for section in sections))
+            panel = setup if group == 'solo' else page
+            controls = panel.locator(', '.join('#' + section + ':visible' for section in sections))
             expect(controls).to_have_count(len(sections))
             assert controls.evaluate_all('nodes => nodes.map(node => node.id)') == sections
+            if group == 'solo':
+                setup.locator('#pacific-map').select_option('rift')
+                preview('dogfight', rules='quick', map='rift')
+                expect(modes).to_be_visible()
+                page.screenshot(path=shots / f'mode-solo-quick-{name}.png')
             choose(group, prefix + 'control', 'dogfight', fight_rules='teams', team_limit='control', round_end='kills')
             choose(group, prefix + 'hop', 'dogfight', fight_rules='teams', team_limit='rotating', round_end='kills')
             choose(group, prefix + 'teams', 'dogfight', fight_rules='teams')

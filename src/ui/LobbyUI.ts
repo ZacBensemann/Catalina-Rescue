@@ -10,6 +10,7 @@ import {bindSortieKeys} from './SortieKeys';
 import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
+import './solo-setup.css';
 import './pause.css';
 import { closeModes, installModeLibrary, markMode, modeLibrary } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
@@ -69,6 +70,7 @@ export class LobbyUI {
     this.render([]);
     const outside=(event:Event)=>{
       if(!(event.target instanceof Element) || event.target.closest('#mode-library,dialog'))return;
+      if(this.container.classList.contains('solo-browse'))return;
       // Browsing a room is a full menu state. Scrolling the background must not dismiss it.
       if(this.container.querySelector('.room-docked') && !event.target.closest('#btn-hangar,#crew-link-open,#flight-settings-open'))return;
       closeModes(this.container);
@@ -476,6 +478,11 @@ export class LobbyUI {
             <summary>Squadron <span></span></summary><ul></ul>
           </details>
           ${modeLibrary()}
+          <section id="solo-setup" aria-label="Flight setup">
+          <header class="setup-heading">
+            <span>Flight setup</span>
+            <button type="button" id="close-setup" aria-label="Close flight setup">×</button>
+          </header>
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
           <div id="battle-options" hidden>
@@ -564,6 +571,7 @@ export class LobbyUI {
               <span id="dispatch-career"><span id="dispatch-rank"></span><span id="dispatch-next"></span></span>
             </button>
           </div>
+          </section>
         </div>
         <div class="dispatch-footer">
           <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
@@ -791,6 +799,7 @@ export class LobbyUI {
     bindSlider('#rng-mines', 'mineCount');
 
     this.container.querySelector('#btn-custom')?.addEventListener('click', () => {
+      closeModes(this.container);
       this.container.classList.add('custom');
       this.container.scrollTop = 0;
     });
@@ -819,6 +828,10 @@ export class LobbyUI {
     const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
+    if(this.container.classList.contains('solo-browse')){
+      this.container.querySelector('#group-solo')!.setAttribute('aria-expanded','true');
+      this.container.querySelector<HTMLElement>('#list-solo')!.hidden=false;
+    }
     bindSortieKeys(this.container);
     const plate=this.container.querySelector<HTMLElement>('#dispatch-airframe')!;
     const selectedPlane=()=>{
@@ -1137,7 +1150,7 @@ export class LobbyUI {
         if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
       }
       reflectMode();
-      this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
+      if(!this.container.classList.contains('solo-browse'))this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]')){

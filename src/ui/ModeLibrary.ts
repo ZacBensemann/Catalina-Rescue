@@ -73,6 +73,7 @@ export function modeLibrary(){
 export function closeModes(root:HTMLElement){
   const open=root.querySelector<HTMLButtonElement>('[data-mode-group][aria-expanded=true]');
   if(!open)return;
+  root.classList.remove('solo-browse');
   open.setAttribute('aria-expanded','false');
   if(open.dataset.modeGroup==='multi')root.dispatchEvent(new Event('room-dismiss'));
   root.querySelector<HTMLElement>('#list-'+open.dataset.modeGroup)!.hidden=true;
@@ -80,10 +81,21 @@ export function closeModes(root:HTMLElement){
 
 export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
   const nav=root.querySelector<HTMLElement>('#mode-library')!;
+  const setup=root.querySelector<HTMLElement>('#solo-setup')!;
+  const solo=nav.querySelector<HTMLButtonElement>('#group-solo')!;
+  root.querySelector<HTMLButtonElement>('#close-setup')!.onclick=()=>solo.click();
   nav.onclick=event=>{
     if(!(event.target instanceof Element))return;
     const button=event.target.closest('button');
     if(!button)return;
+    const id=button.dataset.modeChoice;
+    if(id && id!=='custom' && button.closest('#list-solo')){
+      select(id);
+      button.focus({preventScroll:true});
+      setup.scrollTop=0;
+      if(matchMedia('(max-width:700px)').matches)setup.scrollIntoView({block:'start'});
+      return;
+    }
     const group=button.dataset.modeGroup;
     const opened=button.getAttribute('aria-expanded')==='true';
     closeModes(root);
@@ -92,9 +104,15 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
       button.setAttribute('aria-expanded','true');
       list.hidden=false;
       if(group==='multi')root.dispatchEvent(new Event('room-browse'));
+      else{
+        root.classList.add('solo-browse');
+        root.scrollTop=setup.scrollTop=0;
+        // A multiplayer-only preset has no matching solo controls.
+        if(!list.querySelector('[aria-pressed=true]'))select('run');
+      }
       list.scrollTop=0;
       list.querySelector('button')!.focus({preventScroll:true});
-      nav.scrollIntoView({block:'nearest'});
+      if(group==='multi')nav.scrollIntoView({block:'nearest'});
     }else if(group)button.focus({preventScroll:true});
     else if(button.dataset.modeChoice){
       nav.querySelector<HTMLButtonElement>('#'+button.parentElement!.getAttribute('aria-labelledby'))!.focus({preventScroll:true});
