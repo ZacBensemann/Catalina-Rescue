@@ -16,6 +16,11 @@
 
 ## 2026-12-22
 
+### Codex · 3a66e11 · Solo Play and Multiplayer setup
+
+- [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI.ts, DispatchBrief.ts, ModeLibrary.ts, dispatch.css, dispatch-preview.css and mode-library.css reorganize flight setup. Updated README and browser navigation helpers.
+- All 976 automated tests and production build passed. Edge checked 24 menu routes, six sizes, emulated controls, 3D previews and solo Quick Play. Two local pilots completed a vote and started the next round together after a shortened first round.
+
 ### Codex · c54e748 · Squadron lobby
 
 - [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI, ModeLibrary, DispatchBrief, CrewLink, MenuNavigation, SortieKeys, dispatch.css and mode-library.css keep the scene visible during flight selection and show the room roster. README and tests now use the category routes.

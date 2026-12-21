@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Split Solo Play and Multiplayer and put battle rules before map, aircraft and bots.~~ *(Completed 2026-12-22 by Codex — `3a66e11`)*
+
 - [x] ~~Put solo, free flight and multiplayer dropdowns on the start screen alongside the live preview and squad roster.~~ *(Completed 2026-12-22 by Codex — `c54e748`)*
 
 - [x] ~~Group flights into solo challenges, free flight including Tasman, and multiplayer.~~ *(Completed 2026-12-22 by Codex — `7b91344`)*

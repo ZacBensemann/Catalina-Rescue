@@ -12,11 +12,13 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Your first flight
 
-[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight → Pacific islands**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Solo challenges → Circuit**. The gold line on the chart traces the course.
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Solo Play → Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Solo Play → Circuit**. The gold line on the chart traces the course.
+
+The home screen has two dropdowns, **Solo Play** and **Multiplayer**. Both offer **Free flight** over the Pacific. For New Zealand, choose **Solo Play → Tasman**.
 
 On a keyboard, **Tab** to a category and use **Left / Right** to move between categories. Press **Enter** to open one, **Up / Down** to browse and **Enter** to select. **Home** and **End** go to the first and last choices. **Escape** closes the list without changing your flight.
 
-Use **Host / Join** for a room code. The **Squadron** panel shows each pilot's role and ready status. On small screens, expand the panel above the categories once you are in a room.
+Use **Host / Join** to create a room or enter a room code. The **Squadron** panel shows each pilot's role and ready status. On small screens, expand the panel above the categories once you are in a room.
 
 In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. With the map off, Control and Island Hop show a short CHECK cue beside the zone heading. Urgent flight warnings and altitude corrections take priority.
 
@@ -34,7 +36,7 @@ Open **Settings → Pilot → Controls & key bindings** in the lobby or during f
 
 ### Carrier takeoffs
 
-1. Choose **Free flight**, pick a Pacific map and set **Start → Carrier · CV-47**. Use a Corsair, Mustang, Spitfire or Zero. Choosing a carrier with an incompatible aircraft selects the Corsair. The chart shows the carrier position. Breakwater uses an airborne start.
+1. Choose **Solo Play → Free flight**, pick a Pacific map and set **Start → Carrier · CV-47**. Use a Corsair, Mustang, Spitfire or Zero. Choosing a carrier with an incompatible aircraft selects the Corsair. The chart shows the carrier position. Breakwater uses an airborne start.
 2. Advance the throttle to **90%** with **Shift**, your throttle lever or the touch power control. The catapult releases automatically. Hold power through the launch, climb clear of the bow and press **G** or tap the gear control to retract the wheels.
 3. To start in the air again, select **Start → Airborne**. Each map remembers its own choice while the lobby stays loaded. In co-op the lead launches from the deck and wingmen join airborne.
 
@@ -53,25 +55,25 @@ Focus the game tab and press a button to wake the controller. Release the button
 
 Highlight a flight mode and confirm it. For a list or slider, confirm once to edit, move left or right to change the value, then confirm again to keep it. Cancel restores the original value. Finish editing and close any open dialog before using **Start**. In solo flight, **Start** pauses by default. Press it again to resume.
 
-**Names and room codes** use an on-screen keyboard. Select the name field under **Pilot logbook → New pilot** or **Rename**, or select **Callsign** or **Room code** in **Multiplayer**. Move between keys and confirm each character. **Aa** changes case, **Del** removes the last character and **Clear** empties a name. After the fifth room digit, the highlight jumps to **Done**.
+**Names and room codes** use an on-screen keyboard. Select the name field under **Pilot logbook → New pilot** or **Rename**, or select **Callsign** or **Room code** in **Host / Join**. Move between keys and confirm each character. **Aa** changes case, **Del** removes the last character and **Clear** empties a name. After the fifth room digit, the highlight jumps to **Done**.
 
 Choose **Done** to put the draft in the field, or cancel to keep the previous text. Then choose **Create**, **Save** or **Join crew** separately. The controller keyboard supports English letters, digits, spaces and hyphens for names. Use your device keyboard for other characters and for account fields.
 
-### Solo vs bots
+### Solo dogfight
 
-1. Outside a multiplayer room, choose **Solo challenges → Solo dogfight**. If you see **Co-op**, leave the room first.
+1. Outside a multiplayer room, choose **Solo Play → Solo dogfight**. If you see **Co-op**, leave the room first.
 2. Pick a map and aircraft. Set **Enemy fighters** to 1–6 and **Friendly AI wingmen** to **None** or 1–3. Each side has its own **Cadet**, **Veteran** or **Ace** skill setting.
 3. Choose **Fly solo** and destroy every enemy fighter to win. **Fly Again** repeats your setup.
 
-You start at **800 m** in Solo vs bots. For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
+You start at **800 m** in Solo dogfight. For a first sortie, try one Veteran wingman against two Cadets. For repeat lives, choose one of the offline battles below.
 
-### Dogfight controls
+### Quick Play
 
-The home screen groups flights under Solo challenges, Free flight and Multiplayer. Pick **Free flight → Tasman** for New Zealand. Choose **Multiplayer room** to host or join friends. Selecting a preset opens its setup before takeoff.
-
-Find **Quick Play** in **Multiplayer → Quick Play**. Fly solo with bots or host a room with ready pilots. The playlist opens with a five-minute free-for-all on the selected map. After the replay, choose one of three cards within 15 seconds. You can change your vote. The first tied card wins, and no votes picks the first card. The next round starts automatically. Use **Main menu** in solo or **Leave room** online to exit.
+Choose **Solo Play → Quick Play** to fly with bots or **Multiplayer → Quick Play** to host ready pilots. Every round has a fixed five-minute limit. The first round is a free-for-all on your chosen map. After the replay, choose one of three cards within 15 seconds. You can change your vote. The first tied card wins, and no votes picks the first card. The next round starts automatically. Use **Main menu** in solo or **Leave room** online to exit.
 
 Quick Play rotates Free-for-all, Team battle, Carrier launch, Hold the Sky and Island Hop. The last two can finish early when a team meets the control objective. Ties at five minutes are draws. Regular timed matches retain overtime.
+
+### Dogfight controls
 
 Aim toward an enemy and tap **Lock** or **comma**. Red brackets identify the selected aircraft. The clock bearing and distance stay visible while it moves off screen. The gun sight still shows lead and alignment within range. Unlock manually or let the mark clear on destruction or beyond 3 km.
 
@@ -83,11 +85,12 @@ The game approximates climb performance for each airframe. Excess power fades ne
 
 ### Offline battles with respawns
 
-Load the game and open **Dogfight** before disconnecting. Keep that tab open. Battles, bot pilots, scoring and rematches run on your device with zero network traffic for gameplay. Reloading the page may require a connection.
+Open **Solo Play** and choose **Free-for-all** or **Team battle** before disconnecting. Keep that tab open. Battles, bot pilots, scoring and rematches run on your device with zero network traffic for gameplay. Reloading the page may require a connection.
 
-1. Outside a room, open **Rules**. In **Free-for-all · bots**, every bot is an opponent. In **Team battle · bots**, you fly for Red. Choose the number and skill of Blue enemies and Red allies. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
+1. Check the battle settings directly below the heading. In **Free-for-all**, every bot is an opponent. In **Team battle**, you fly for Red.
 2. Choose **Round ends by → Kills** for first to 10, 15, 20 or 30 kills, or **Time** for 5, 7, 10 or 15 minutes. Only one limit applies. Most kills wins a timed match. A tie continues until a pilot or team takes the lead. Assists earn points without counting as kills. For team objectives, **Hold the Sky** and **Island Hop** require 60 seconds of uncontested control. Island Hop moves the zone every 30 seconds.
-3. Pick **Aircraft** and **Weapon**, check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
+3. Pick a **Map**, then choose **Aircraft** and **Weapon**. Set the number and skill of the bots last. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
+4. Check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
 
 For **Airborne** starts and respawns, offline free-for-all and team battles scored by kills use **800 m**, including **Unlimited**. Hold the Sky, Island Hop and hosted arenas use **550 m**.
 
@@ -193,7 +196,7 @@ For moving ships, line up the gold impact cross with the diamond at the end of t
 
 A gunboat destroyed by bombs or gunfire leaves a broken hull, foam and an oil slick. Smoke fades as the wreck settles. Wingmen joining later can still see where the boat went down.
 
-Choose **Free Flight → Naval targets → Operation Breakwater**. Try the B-25 and hold your initial course. At the **DROP NOW** cue, tap Bomb or press Z. The cue predicts where a moving patrol will be when the bomb reaches sea level. Check for land in the flight path.
+Choose **Solo Play → Operation Breakwater**. Try the B-25 and hold your initial course. At the **DROP NOW** cue, tap Bomb or press Z. The cue predicts where a moving patrol will be when the bomb reaches sea level. Check for land in the flight path.
 
 - Sink any gunboat in the first 45 seconds to earn 250 bonus points and unlock the strike. Sink the remaining boats.
 - Otherwise, fly reconnaissance. Pass within 230 metres of two different patrols at 60–450 metres altitude. Sunk patrols also count. Wingmen can split up and share progress.
@@ -205,7 +208,7 @@ For untimed target practice, select **3 gunboats** instead.
 
 ### Fly the B-25 Mitchell with friends
 
-Host Pacific Free Flight and choose B-25 Mitchell. Select three gunboats for a bombing run. Share the room code and have friends join as Gunner or Operations. One person can swap seats during flight.
+Host a room and choose **Multiplayer → Free flight**, then select the B-25 Mitchell. Select three gunboats for a bombing run. Share the room code and have friends join as Gunner or Operations. One person can swap seats during flight.
 
 - The pilot flies both engines on one throttle and fires the nose guns.
 - The gunner selects nose or tail view and aims above the dashed line. The dorsal turret fires independently of the pilot. Downward view is for observation.
@@ -291,7 +294,7 @@ The active order and countdown appear on the HUD. Orders last up to 30 seconds. 
 
 **Engine failures** apply in multiplayer team and free-for-all battles. One direct hit to a Catalina engine halves its power. A second knocks it out and starts a fire. **Reduce throttle to 10% or less for three continuous seconds** to put it out. Lower the nose to maintain airspeed. Adding power too early resets the countdown. The hull starts taking damage after four seconds, and after twelve seconds the fire spreads to the wing. Once the flames die down, bring the surviving engine back up gradually. The failed engine still needs repair. Look for smoke from the damaged side and a slowing propeller. Use right rudder for a left engine failure, or left rudder for a right engine failure. If both quit, lower the nose to preserve airspeed and glide to water. Idle below 15 knots for eight uninterrupted seconds to repair. Taking a hit or firing interrupts repairs.
 
-**Hold the Sky** is a team objective battle. Host a multiplayer Dogfight, select **Team battle** and set **Team victory** to **Hold the Sky**. Invite a wingman or add an enemy bot.
+**Hold the Sky** is a team objective battle. Host a room and choose **Multiplayer → Hold the Sky**. Invite a wingman or add an enemy bot.
 
 Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second airborne spawn shield you cannot score or fire. [Deck launches](#carrier-takeoffs) have a separate launch shield.
 
@@ -353,7 +356,7 @@ Use **Gunner** or **Operations** to join the lead aircraft. When a wingman joins
 
 The sight shows **READY** when the gun can fire and **FIRING** while the trigger is held in a valid direction. **SAFE** means observation only. On the B-25, **BLOCKED · AIM HIGHER** means the dorsal gun cannot fire below the horizontal line. Drag the sight above it. The B-25 downward view is always safe.
 
-**HIT** flashes briefly when the game confirms a gun hit by your aircraft. Pilot and gunner share the same indicator. Several rounds can extend one flash, and a hit alone does not confirm a kill. In team battles and free-for-all, the server confirms online hits and your device confirms offline hits. In Duel and First to 3, only hits on the opposing pilot count. In Solo vs bots and co-op, the marker covers hits on enemy fighters by the solo or lead aircraft. Gunboats and co-op wingmen’s hits are excluded.
+**HIT** flashes briefly when the game confirms a gun hit by your aircraft. Pilot and gunner share the same indicator. Several rounds can extend one flash, and a hit alone does not confirm a kill. In team battles and free-for-all, the server confirms online hits and your device confirms offline hits. In Duel and First to 3, only hits on the opposing pilot count. In Solo dogfight and co-op, the marker covers hits on enemy fighters by the solo or lead aircraft. Gunboats and co-op wingmen’s hits are excluded.
 
 Each requested camera streams silent JPEG frames at up to about 15 fps from its pilot. Slow viewers automatically switch from 512×288 to 320×180 at up to 10 fps until their connection recovers. Open **Crew & seats** and select **Data saver** to keep your own feed at 320×180 while still requesting up to 15 fps when the link is healthy. This preference is saved in your browser. The roster shows resolution, approximate displayed fps and camera round trip. That time includes capture, encoding, delivery, browser decode and the acknowledgement back to the pilot. This uses pilot upload and server bandwidth.
 
@@ -387,7 +390,7 @@ In Pacific **Free Flight** and **Co-op Dogfight**, select the Catalina or Spitfi
 
 Choose **Circuit** and select the map to race Lagoon Circuit (10 gates), Needle Pass on Twin Spires (12) Reef Run on Coral Crown (14) or Storm Chase on Storm Reach (12). The gold gate is next. The dashed chart line shows the remaining course. Each route stores its own best time. For tighter assisted turns, press **B**, set half flaps and slow to about 82 kt before the first turn.
 
-Choose **Tasman** for Motueka Airport and the New Zealand coastline.
+Choose **Solo Play → Tasman** for Motueka Airport and the New Zealand coastline.
 
 ### Co-op dogfight scores
 
@@ -453,7 +456,7 @@ Then open `http://localhost:5173` in Chrome or Edge.
 
 ## Flight modes
 
-Choose **Rescue**, **Dogfight** or **Free flight** at dispatch. Dogfight starts over the lagoon against three AI aircraft. Free flight defaults to an airborne start at 320 m with no objectives. You can also choose a carrier takeoff. Both modes start with you flying the aircraft. In manual flight, hold A or D to roll, S to pull up, W to push over. Full rudder with Q or E coordinates a banked turn when the wings are clean. Release back pressure if stalled, regain airspeed and ease back to level flight.
+Open **Solo Play** and choose **Rescue**, **Solo dogfight** or **Free flight**. Solo dogfight starts over the lagoon against three AI aircraft. Free flight defaults to an airborne start at 320 m with no objectives. You can also choose a carrier takeoff. Both modes start with you flying the aircraft. In manual flight, hold A or D to roll, S to pull up, W to push over. Full rudder with Q or E coordinates a banked turn when the wings are clean. Release back pressure if stalled, regain airspeed and ease back to level flight.
 
 V cycles chase, cockpit, waist and winch cameras. Each new flight starts in chase. Terrain contact, striking the tender, a submerged wing, midair contact and severe water impacts can end the sortie.
 

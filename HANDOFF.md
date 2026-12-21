@@ -8,9 +8,10 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v65](https://mayday-pacific.fly.dev/) at `dd098ce` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v67](https://mayday-pacific.fly.dev/) at `3a66e11` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
-- Local `c54e748` replaces All modes with three dropdowns, Host / Join and a squad readiness list. 975 tests, production build, home and controller checks and a two-client Quick Play session passed. See tests/flight_menu.py for shared navigation. Await publication approval.
+- v67 uses Solo Play and Multiplayer, then rules, map, aircraft and bots. 976 automated checks and build passed. Public Edge verified Tasman, Host / Join, seven-minute team selection and solo Quick Play at 05:00. Fly health passed.
+- v66 `c54e748` replaces All modes with three dropdowns, Host / Join and a squad readiness list. 975 tests, production build, home and controller checks and a two-client Quick Play session passed. See tests/flight_menu.py for shared navigation. Public Tasman preview and solo Quick Play launch verified in Edge.
 - v65 groups 18 presets and actions in All modes. See tests/mode_library.py and tests/menu_landing.py.
 - v64 shipped 3D dispatch, Quick Play and individual climb profiles. Dogfight → Rules → Quick Play opens on the selected map with a five-minute timer. Three votes are offered after replay. See tests/quick_play.py, tests/quick_room.py and tests/dispatch_scene.py. All 973 automated checks and production build passed. Weekly stop is 55% remaining for this batch.
 - For sustained climbing use full power, neutral pitch and two taps of trim up from a clean cruise. Service-height references are in README.md. Further work includes physical phone testing and full-length playlist sessions over real networks.
