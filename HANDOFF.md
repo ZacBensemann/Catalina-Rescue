@@ -10,6 +10,7 @@
 
 **Current build** · [Fly v68](https://mayday-pacific.fly.dev/) at `4df6d0f` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- Local `b2af9d4` integrates room controls into Multiplayer. 976 checks and build passed. Run tests/multiplayer_home.py on a local GAME_URL to exercise the host and wingman. Weekly stop updated to 45% remaining.
 - v68 ships the dedicated pause screen from `251275d`. Public Edge verified pause, flight setup and return to the same solo Quick Play match at 04:58. Fly health passed. 976 checks and build passed. Two local pilots verified that the online clock continued through host pause and matched on resume.
 - v67 uses Solo Play and Multiplayer, then rules, map, aircraft and bots. 976 automated checks and build passed. Public Edge verified Tasman, Host / Join, seven-minute team selection and solo Quick Play at 05:00. Fly health passed.
 - v66 `c54e748` replaces All modes with three dropdowns, Host / Join and a squad readiness list. 975 tests, production build, home and controller checks and a two-client Quick Play session passed. See tests/flight_menu.py for shared navigation. Public Tasman preview and solo Quick Play launch verified in Edge.

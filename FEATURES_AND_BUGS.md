@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Show hosting, joining and the active room alongside the main Multiplayer menu.~~ *(Completed 2026-12-22 by Codex — `b2af9d4`)*
+
 - [x] ~~Separate pause controls from the main menu and preserve the flight view on resize.~~ *(Completed 2026-12-22 by Codex — `251275d`)*
 
 - [x] ~~Split Solo Play and Multiplayer and put battle rules before map, aircraft and bots.~~ *(Completed 2026-12-22 by Codex — `3a66e11`)*

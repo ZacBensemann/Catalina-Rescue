@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Browse modes and manage the room in the same Multiplayer view.~~ *(Implemented 2026-12-22 by Codex — `b2af9d4` — Reframe the aircraft between mode and room controls. Stack the form and modes on narrow screens.)*
+
 - [x] ~~Show the current flight behind a dedicated pause menu.~~ *(Implemented 2026-12-22 by Codex — `251275d` — Resume is primary. Online play has a separate warning. Setup requires an explicit action.)*
 
 - [x] ~~Guide pilots through battle setup in order.~~ *(Implemented 2026-12-22 by Codex — `3a66e11` — Solo Play and Multiplayer both offer free flight. Battle rules appear ahead of the map, aircraft and bot setup. Quick Play displays its fixed timer and vote once.)*

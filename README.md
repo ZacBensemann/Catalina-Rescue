@@ -18,7 +18,9 @@ The home screen has two dropdowns, **Solo Play** and **Multiplayer**. Both offer
 
 On a keyboard, **Tab** to a category and use **Left / Right** to move between categories. Press **Enter** to open one, **Up / Down** to browse and **Enter** to select. **Home** and **End** go to the first and last choices. **Escape** closes the list without changing your flight.
 
-Use **Host / Join** to create a room or enter a room code. The **Squadron** panel shows each pilot's role and ready status. On small screens, expand the panel above the categories once you are in a room.
+Open **Multiplayer** to see room controls alongside the flight modes. On phones they stack vertically. **Host / Join** opens the room controls directly.
+
+Hosts can share the invitation QR code and select **Choose flight** to set up the match. Guests pick a role and select **Ready up**. Check everyone's status in **Squadron** or open **Voice** to join the conversation.
 
 In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. With the map off, Control and Island Hop show a short CHECK cue beside the zone heading. Urgent flight warnings and altitude corrections take priority.
 

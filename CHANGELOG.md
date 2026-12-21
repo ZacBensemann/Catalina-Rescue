@@ -16,6 +16,11 @@
 
 ## 2026-12-22
 
+### Codex · b2af9d4 · Multiplayer home
+
+- [Game feel](GAME_DESIGN.md#game-feel) · CrewLink, LobbyUI, ModeLibrary, MenuNavigation, startGame, DispatchPreview, DispatchScene, room-dock.css and dispatch-tools.css integrate room controls with flight selection. Cleaned up room plan labels. Updated README and multiplayer_home, menu_landing, menu_navigation and mode_library tests.
+- All 976 automated checks and the production build passed. Edge covered six layouts, simulated touch and controller input, two-client hosting, joining, readiness, room lock, QR display, callsign changes, map voting and the Quick Play transition. Voice panel access was checked without recording or transmitting.
+
 ### Codex · 251275d · Dedicated pause screen
 
 - [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI, pause.css, style.css, DispatchPreview, startGame and GameEngine separate pause and flight selection, suppress lobby music and redraw the paused frame on resize. Updated pause and navigation browser tests.
