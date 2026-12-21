@@ -52,6 +52,8 @@ export interface StickAxisLayout {
   rawInput?: StickAxisMap;
   /** Compact packed HID / DirectInput / macOS / Linux layout (< 7 axes). */
   packed?: StickAxisMap;
+  /** 4-axis WGI/DirectInput/Linux layout [X, Y, Rz, Slider] without POV axis. */
+  packed4?: StickAxisMap;
 }
 
 export interface StickButtonLayout {
@@ -402,6 +404,7 @@ export const CONTROLLER_PROFILES: readonly ControllerProfile[] = [
     axisLayout: {
       rawInput: { roll: 0, pitch: 1, yaw: 5, throttle: 6, hat: 9 },
       packed: { roll: 0, pitch: 1, throttle: 2, yaw: 3, hat: 4 },
+      packed4: { roll: 0, pitch: 1, yaw: 2, throttle: 3 },
     },
     stickButtons: {
       dropBomb: 12,
@@ -813,6 +816,33 @@ export function decodePovHat(raw: number | undefined): { x: number; y: number } 
 }
 
 /**
+ * Resolves the POV hat axis index for a yoke or flight stick across RawInput,
+ * 5-axis packed HID, and 3-axis yoke layouts.
+ */
+export function povHatAxisIndex(
+  gp: Pick<Gamepad, 'axes'>,
+  profile: ControllerProfile
+): number | undefined {
+  const len = gp.axes?.length ?? 0;
+  let idx: number | undefined;
+  if (profile.role === 'yoke') {
+    idx = len > 9 ? 9 : len === 3 ? 2 : undefined;
+  } else if (profile.role === 'stick') {
+    if (profile.axisLayout) {
+      idx =
+        len >= 7
+          ? profile.axisLayout.rawInput?.hat
+          : len === 4 && profile.axisLayout.packed4
+          ? profile.axisLayout.packed4.hat
+          : profile.axisLayout.packed?.hat;
+    } else {
+      idx = len > 9 ? 9 : len === 5 ? 4 : undefined;
+    }
+  }
+  return idx !== undefined && idx < len ? idx : undefined;
+}
+
+/**
  * Reads primary Roll, Pitch, Twist Rudder, Throttle Slider, and POV Hat
  * honoring declarative `profile.axisLayout` (both Windows Chromium RawInput
  * and compact packed HID layouts) with smart fallback for unlisted sticks.
@@ -833,6 +863,8 @@ export function sampleFlightStick(
     const map =
       axes.length >= 7
         ? (resolved.axisLayout.rawInput ?? resolved.axisLayout.packed)
+        : axes.length === 4 && resolved.axisLayout.packed4
+        ? resolved.axisLayout.packed4
         : (resolved.axisLayout.packed ?? resolved.axisLayout.rawInput);
     if (map) {
       const roll = axes[map.roll] ?? 0;
@@ -864,17 +896,17 @@ export function sampleFlightStick(
     if (axes.length > 9) {
       hat = decodePovHat(axes[9]);
     }
+  } else if (axes.length === 6) {
+    const ax5 = axes[5] ?? 0;
+    const ax2 = axes[2] ?? 0;
+    rawYaw = Math.abs(ax5) > 0.02 && Math.abs(ax2) <= 0.02 ? ax5 : ax2;
+    rawThrottle = axes[3] ?? null;
   } else if (axes.length === 5) {
-    // Common 5-axis packed HID stick: [X, Y, Slider, Rz, Hat] when axis 4 holds a hat sentinel (>1.15)
-    if (Math.abs(axes[4] ?? 0) > 1.15) {
-      rawThrottle = axes[2] ?? null;
-      rawYaw = axes[3] ?? 0;
-      hat = decodePovHat(axes[4]);
-    } else {
-      rawYaw = axes[2] ?? 0;
-      rawThrottle = axes[3] ?? null;
-      hat = decodePovHat(axes[4]);
-    }
+    // Keep yaw/throttle mapping stable regardless of POV hat state.
+    // Named sticks with [X, Y, Slider, Rz, Hat] use profile.axisLayout.packed above.
+    rawYaw = axes[2] ?? 0;
+    rawThrottle = axes[3] ?? null;
+    hat = decodePovHat(axes[4]);
   } else if (axes.length >= 4) {
     rawYaw = axes[2] ?? 0;
     rawThrottle = axes[3] ?? 0;
@@ -920,7 +952,12 @@ export function sampleRudderPedals(
       rightBrakeRaw: null,
     };
   }
-  const rudder = axes[2] ?? axes[5] ?? (axes.length === 1 ? axes[0] : 0) ?? 0;
+  const ax2 = axes[2];
+  const ax5 = axes[5];
+  const rudder =
+    axes.length >= 6 && ax5 !== undefined && Math.abs(ax5) > 0.02 && Math.abs(ax2 ?? 0) <= 0.02
+      ? ax5
+      : (ax2 ?? ax5 ?? (axes.length === 1 ? axes[0] : 0) ?? 0);
   const leftBrakeRaw = axes.length >= 2 ? (axes[0] ?? null) : null;
   const rightBrakeRaw = axes.length >= 2 ? (axes[1] ?? null) : null;
   return { rudder, leftBrakeRaw, rightBrakeRaw };

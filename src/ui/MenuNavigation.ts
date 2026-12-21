@@ -1,5 +1,5 @@
 import {MenuPad, menuButtonDown, menuDeviceRole, type MenuPadEvent} from '../input/MenuPad';
-import {decodePovHat} from '../input/ControllerDrivers';
+import {decodePovHat, identifyController, povHatAxisIndex} from '../input/ControllerDrivers';
 import {menuTargets, moveMenuFocus, focusMenuTarget} from './MenuFocus';
 import {MenuHints} from './MenuHints';
 import {MenuEdit} from './MenuEdit';
@@ -49,7 +49,8 @@ export function installMenuNavigation(){
         x=Number(menuButtonDown(pad,15))-Number(menuButtonDown(pad,14));
         y=Number(menuButtonDown(pad,13))-Number(menuButtonDown(pad,12));
       }else{
-        const raw=pad.axes[role==='yoke' && pad.axes.length===3?2:9];
+        const hatAxis=povHatAxisIndex(pad,identifyController(pad));
+        const raw=hatAxis!==undefined?pad.axes[hatAxis]:undefined;
         if(raw){
           const hat=decodePovHat(raw);
           x=hat.x;

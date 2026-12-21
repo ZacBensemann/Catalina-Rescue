@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ObjectiveType } from '../types';
+import type { ObjectiveType } from '../types';
 
 export type MineDefusalStage = 0 | 1 | 2 | 3;
 
@@ -258,6 +258,7 @@ export class SeaMineDefusal {
     let nearestHorizDist = Infinity;
     let nearest3DDist = Infinity;
     let dangerMine: MineObjectiveInput | null = null;
+    let dangerMineDist = Infinity;
 
     // 1. Scan active mines for contact-horn detonation, proximity warning, and defusal target
     for (const obj of ctx.objectives) {
@@ -280,16 +281,20 @@ export class SeaMineDefusal {
         continue;
       }
 
+      if (dist3D < nearest3DDist) {
+        nearest3DDist = dist3D;
+      }
+
       if (dist3D < PROXIMITY_DANGER_RADIUS) {
         proximityDanger = true;
-        if (!dangerMine || dist3D < nearest3DDist) {
+        if (dist3D < dangerMineDist) {
+          dangerMineDist = dist3D;
           dangerMine = obj;
         }
       }
 
       if (horizDist < nearestHorizDist) {
         nearestHorizDist = horizDist;
-        nearest3DDist = Math.min(nearest3DDist, dist3D);
         nearestMine = obj;
       }
     }
@@ -303,7 +308,7 @@ export class SeaMineDefusal {
       this.dangerRing.scale.set(scale, scale, 1);
 
       if (this.proximityWarnCooldown <= 0) {
-        this.callbacks.onProximityWarning?.(dangerMine.id, nearest3DDist, dangerMine.position.clone());
+        this.callbacks.onProximityWarning?.(dangerMine.id, dangerMineDist, dangerMine.position.clone());
         this.proximityWarnCooldown = 2.4;
       }
     } else {

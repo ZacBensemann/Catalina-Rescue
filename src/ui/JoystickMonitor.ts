@@ -93,7 +93,7 @@ export class JoystickMonitor {
     this.panel.classList.toggle('jm-neutral',neutral);
     write(this.title,xy?(neutral?'Stick neutral':'Stick deflected'):'Device input');
     write(this.xy,xy?'X '+signed(x)+'   Y '+signed(y):'');
-    const stick=role==='stick'?sampleFlightStick(pad):null;
+    const stick=role==='stick'?sampleFlightStick(pad,profile):null;
     const yaw=role==='pedals'?sampleRudderPedals(pad,profile).rudder:
       role==='gamepad'?pad.axes[2]:stick?.yaw;
     write(this.rudder,yaw===undefined?'':'Rudder '+signed(yaw));

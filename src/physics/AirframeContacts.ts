@@ -29,7 +29,7 @@ const probes = [
 ];
 
 const spitfireProbes=[
-  ...Array.from({length:21},(_,i)=>new Vector3((i-10)*.555,-.23+Math.abs(i)*.047,-.45)),
+  ...Array.from({length:21},(_,i)=>new Vector3((i-10)*.555,-.23+Math.abs(i-10)*.047,-.45)),
   ...Array.from({length:10},(_,i)=>new Vector3(0,-.55,i-4)),
   new Vector3(0,1.25,4),new Vector3(-1.7,0,4),new Vector3(1.7,0,4),
 ];
@@ -167,7 +167,7 @@ export class AirframeContacts {
         if (Math.abs(x) < 12 && (p.y < tenderHeight(x, z)
           || (Math.abs(x) < 1 && Math.abs(z-38) < 10.5 && Math.abs(p.y-16-(z-38)*0.4) < 1)
           || (Math.abs(p.y-46) < 1 && x*x + (z+16)**2 < 18.1))) return 'Tender collision';
-        if ((probe.y >= 2 || typeof fighter==='string') && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
+        if ((probe.y >= 2 || Boolean(fighter)) && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
           return 'Wing or tail submerged';
         }
         for (const { unit, inverse } of this.nearby) {

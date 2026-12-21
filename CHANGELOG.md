@@ -16,6 +16,23 @@
 
 ## 2026-12-21
 
+### Neon · Spurious Rudder Fixes & 10-Bug Codebase Audit
+- **Agent:** Neon
+- **Changes (10 verified bugs fixed):**
+  1. **Rudder firing from throttle slider / hat swap (`src/input/ControllerDrivers.ts`, `src/ui/JoystickMonitor.ts`):** Added `packed4` layout (`[X, Y, Rz, Slider]`) for **Thrustmaster TCA Sidestick Airbus** (`044f:0405`), removed the hat-state-dependent yaw/throttle axis swap in the 5-axis stick fallback, handled 6-axis RawInput sticks (`axes[5]` `Rz`), exported shared `povHatAxisIndex()`, and passed `profile` into `sampleFlightStick()` inside `JoystickMonitor.ts`.
+  2. **6-axis RawInput rudder pedals dropping `Rz` (`src/input/ControllerDrivers.ts`):** Updated `sampleRudderPedals()` to read `axes[5]` (`Rz`) when `axes[2]` (`Z`) is zero-filled instead of returning `0` via `0 ?? axes[5]`.
+  3. **Stale keyboard `kbYaw`/`kbPitch`/`kbRoll` freeze in hybrid mode (`src/input/InputManager.ts`):** Zeroed `kbPitch`, `kbRoll`, and `kbYaw` whenever control hands off to `readGamepadPilotInput()` so releasing `Q`/`E` back to a stick cannot leak stale rudder into the next keyboard keypress.
+  4. **Companion hardware leaking into explicit Keyboard mode (`src/input/InputManager.ts`):** Moved `readBravoControls()`, `readPedalControls()`, and `applyCustomButtons()` inside `if (this.mode !== 'keyboard')` while keeping keyboard trim active.
+  5. **Pedal toe-brake initial `[0, 0]` wake-up latch & missing differential deadband (`src/input/InputManager.ts`):** Auto-recalibrated from uninitialized `[0, 0]` wake-up frames when real resting polarity (`|raw| >= 0.92`, matching signs) arrives, and added a `0.06` differential deadband before applying `diffBrakeYaw`.
+  6. **5-axis flight stick POV hat ignored in menus and un-gated on launch (`src/input/MenuPad.ts`, `src/ui/MenuNavigation.ts`, `src/input/InputManager.ts`):** Replaced hardcoded `role === 'yoke' && len === 3 ? 2 : 9` lookups with `povHatAxisIndex()`.
+  7. **Spitfire asymmetric wing probes & skipped water-submersion crash check (`src/physics/AirframeContacts.ts`):** Fixed `Math.abs(i)` → `Math.abs(i - 10)` in `spitfireProbes` and `typeof fighter === 'string'` → `Boolean(fighter)` so Spitfire boolean `true` hits `'Wing or tail submerged'`.
+  8. **Unnormalized glideslope chevron offset (`src/mechanics/RescueWinchSystem.ts`):** Normalized `tmpApproachDir` before multiplying by `distOut` (`42..170 m`) so the 5 approach chevrons render near the raft/tender instead of kilometers away.
+  9. **Sea-mine proximity warning tracking wrong 3D distance & mine (`src/mechanics/SeaMineDefusal.ts`):** Tracked `nearest3DDist` and `dangerMineDist` independently of `nearestHorizDist` so `state.nearestMineDistance` and `onProximityWarning` report the true closest 3D danger mine; also changed `ObjectiveType` to `import type` for Node 24 test execution.
+  10. **Flight Settings ignoring flight hardware (`src/ui/FlightSettings.ts`):** Updated `deviceHint()` to check `connectedDrivers()` before `standardPad()` so plugged-in yokes, sticks, throttles, and pedals show their name and controls hint instead of "Pair a controller".
+- **Tests Added:** Regression tests across `tests/controllers.mjs`, `tests/menu-gate.mjs`, `tests/menu-pad.mjs`, `tests/land.mjs`, and `tests/rescue-markers.mjs`.
+- **Files:** `src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `src/input/MenuPad.ts`, `src/ui/JoystickMonitor.ts`, `src/ui/MenuNavigation.ts`, `src/ui/FlightSettings.ts`, `src/physics/AirframeContacts.ts`, `src/mechanics/RescueWinchSystem.ts`, `src/mechanics/SeaMineDefusal.ts`, `tests/controllers.mjs`, `tests/menu-gate.mjs`, `tests/menu-pad.mjs`, `tests/land.mjs`, `tests/rescue-markers.mjs`, `CHANGELOG.md`, `FEATURES_AND_BUGS.md`.
+- **Verification:** `npm test` (959/959 passing, 0 failing); `npm run build` (`tsc && vite build`, 0 errors); `git diff --check` (clean).
+
 ### Codex · 1151d26 · Kill races or timed dogfights
 
 - [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI and DispatchBrief offer one goal at a time. Arena, HudUI, server/arena and round-clock resolve timed free-for-all and team results by kills. Assists still earn personal points.

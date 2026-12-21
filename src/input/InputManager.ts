@@ -24,6 +24,7 @@ import {
   identifyController,
   isFlightControllerId,
   isLogitechExtreme3D,
+  povHatAxisIndex,
   sampleBravoLevers,
   sampleFlightStick,
   sampleRudderPedals,
@@ -268,8 +269,8 @@ export class InputManager {
           held.set(i,gated?'menu':'fire');
         }
       }
-      const axis = role === 'yoke' && pad.axes.length === 3 ? 2 : 9;
-      const povAxis = role && role !== 'pad' && povHeld(pad.axes[axis]) ? axis : undefined;
+      const axis = role && role !== 'pad' ? povHatAxisIndex(pad, identifyController(pad)) : undefined;
+      const povAxis = axis !== undefined && povHeld(pad.axes[axis]) ? axis : undefined;
       if (held.size || povAxis !== undefined) this.menuButtons.set(pad.index, {id:pad.id, mapping:pad.mapping, held, povAxis});
     }
   }
@@ -715,6 +716,19 @@ export class InputManager {
     } else {
       if (this.pedalBaselineL === null && sample.leftBrakeRaw !== null) this.pedalBaselineL = sample.leftBrakeRaw;
       if (this.pedalBaselineR === null && sample.rightBrakeRaw !== null) this.pedalBaselineR = sample.rightBrakeRaw;
+      // Recalibrate if Chromium reported an uninitialized [0, 0] wake-up frame before real resting polarity.
+      if (
+        this.pedalBaselineL === 0 &&
+        this.pedalBaselineR === 0 &&
+        sample.leftBrakeRaw !== null &&
+        sample.rightBrakeRaw !== null &&
+        Math.abs(sample.leftBrakeRaw) >= 0.92 &&
+        Math.abs(sample.rightBrakeRaw) >= 0.92 &&
+        Math.sign(sample.leftBrakeRaw) === Math.sign(sample.rightBrakeRaw)
+      ) {
+        this.pedalBaselineL = sample.leftBrakeRaw;
+        this.pedalBaselineR = sample.rightBrakeRaw;
+      }
     }
 
     const yawRaw = !this.bindings.axes.yaw ? applyDeadzone(sample.rudder, 0.06) : 0;
@@ -726,9 +740,10 @@ export class InputManager {
       const leftBrake = computeBrakeDepression(sample.leftBrakeRaw, this.pedalBaselineL);
       const rightBrake = computeBrakeDepression(sample.rightBrakeRaw, this.pedalBaselineR);
       braking = leftBrake > 0.28 || rightBrake > 0.28;
-      diffBrakeYaw = leftBrake > 0.08 || rightBrake > 0.08
-        ? clamp((rightBrake - leftBrake) * 0.35, -0.35, 0.35)
-        : 0;
+      diffBrakeYaw =
+        (leftBrake > 0.08 || rightBrake > 0.08) && Math.abs(rightBrake - leftBrake) > 0.06
+          ? clamp((rightBrake - leftBrake) * 0.35, -0.35, 0.35)
+          : 0;
     }
 
     return { yaw, diffBrakeYaw, braking, label: profile.id === 'honeycomb_charlie' ? 'Charlie' : profile.shortName };
@@ -945,9 +960,7 @@ export class InputManager {
 
       // POV Hat Switch: Up/Down = Elevator Trim, Left/Right = Cockpit Free-Look
       // Treat exact 0 on the hat axis as neutral (some Logitech/HID drivers emit 0 instead of 3.2857 at rest).
-      const hatAxisIdx = profile.axisLayout
-        ? (gp.axes.length >= 7 ? profile.axisLayout.rawInput?.hat : profile.axisLayout.packed?.hat)
-        : (gp.axes.length > 9 ? 9 : gp.axes.length === 5 ? 4 : undefined);
+      const hatAxisIdx = povHatAxisIndex(gp, profile);
       const hatRaw = hatAxisIdx !== undefined ? gp.axes[hatAxisIdx] : undefined;
       const hatActive = !!hatRaw && (s.hatX !== 0 || s.hatY !== 0) && this.menuButtons.get(gp.index)?.povAxis === undefined;
       if (hatActive) gpTrimDir += s.hatY;
@@ -1007,7 +1020,8 @@ export class InputManager {
       if (this.keys.has(this.keyCode('yawRight'))) yaw += 1;
       if (this.keys.has(this.keyCode('yawLeft'))) yaw -= 1;
 
-      const hatRaw = gp.axes.length > 9 ? gp.axes[9] : gp.axes.length === 3 ? gp.axes[2] : undefined;
+      const hatAxisIdx = povHatAxisIndex(gp, profile);
+      const hatRaw = hatAxisIdx !== undefined ? gp.axes[hatAxisIdx] : undefined;
       const hat = decodePovHat(hatRaw && this.menuButtons.get(gp.index)?.povAxis === undefined ? hatRaw : undefined);
       if (hat.y !== 0) gpTrimDir += hat.y;
       this.pilotFreeLookX = moveToward(this.pilotFreeLookX, hat.x * 0.85, dt * 5.5);
@@ -1280,7 +1294,10 @@ export class InputManager {
 
     if (this.mode === 'gamepad') {
       const pad = this.findPrimaryFlightStick() ?? standardPad();
-      if (pad) return this.readGamepadPilotInput(pad, dt);
+      if (pad) {
+        this.kbPitch = this.kbRoll = this.kbYaw = 0;
+        return this.readGamepadPilotInput(pad, dt);
+      }
     }
     if (this.mode === 'auto' && seat.control === 'gamepad') {
       let gp = this.getGamepadByIndex(seat.gamepadIndex);
@@ -1291,6 +1308,7 @@ export class InputManager {
       }
       gp ??= this.findPrimaryFlightStick() ?? standardPad() ?? null;
       if (gp) {
+        this.kbPitch = this.kbRoll = this.kbYaw = 0;
         return this.readGamepadPilotInput(gp, dt);
       }
     }
@@ -1299,6 +1317,7 @@ export class InputManager {
     // USB flight yoke/stick or Xbox pad whenever keyboard flight keys aren't held!
     const autoStick = this.mode === 'auto' ? (this.findPrimaryFlightStick() ?? standardPad()) : null;
     if (autoStick && !this.hasActiveKeyboardFlightInput()) {
+      this.kbPitch = this.kbRoll = this.kbYaw = 0;
       return this.readGamepadPilotInput(autoStick, dt);
     }
 
@@ -1376,27 +1395,27 @@ export class InputManager {
     let kbThrottle = 0.65;
     let kbAbsThrottle = false;
 
-    const bravo = this.readBravoControls(throttleDelta);
-    if (bravo) {
-      extraTrim += bravo.trimDir;
-      if (bravo.diffYaw !== 0) kbYawOut = clamp(kbYawOut + bravo.diffYaw, -1, 1);
-      if (bravo.throttle !== null) {
-        kbThrottle = bravo.throttle;
-        kbAbsThrottle = true;
-      }
-    }
-
-    const pedals = this.readPedalControls();
-    if (pedals) {
-      if (pedals.yaw !== null && Math.abs(pedals.yaw) > 0.04) {
-        kbYawOut = clamp(pedals.yaw + (bravo?.diffYaw ?? 0), -1, 1);
-      }
-      if (pedals.diffBrakeYaw !== 0) kbYawOut = clamp(kbYawOut + pedals.diffBrakeYaw, -1, 1);
-      if (pedals.braking) this.padGround = true;
-    }
-
-    // Apply user custom axes & buttons even when flying in keyboard / companion-hardware mode
+    // Apply companion hardware (Bravo/pedals) and custom bindings only when not in explicit keyboard mode
     if (this.mode !== 'keyboard') {
+      const bravo = this.readBravoControls(throttleDelta);
+      if (bravo) {
+        extraTrim += bravo.trimDir;
+        if (bravo.diffYaw !== 0) kbYawOut = clamp(kbYawOut + bravo.diffYaw, -1, 1);
+        if (bravo.throttle !== null) {
+          kbThrottle = bravo.throttle;
+          kbAbsThrottle = true;
+        }
+      }
+
+      const pedals = this.readPedalControls();
+      if (pedals) {
+        if (pedals.yaw !== null && Math.abs(pedals.yaw) > 0.04) {
+          kbYawOut = clamp(pedals.yaw + (bravo?.diffYaw ?? 0), -1, 1);
+        }
+        if (pedals.diffBrakeYaw !== 0) kbYawOut = clamp(kbYawOut + pedals.diffBrakeYaw, -1, 1);
+        if (pedals.braking) this.padGround = true;
+      }
+
       const pitchSign = this.invertPitch ? -1 : 1;
       const customRoll = this.sampleCustomAxisValue('roll', false);
       if (customRoll !== null && rawRoll === 0) kbRollOut = customRoll;
@@ -1428,9 +1447,9 @@ export class InputManager {
           kbYawOut = clamp(kbYawOut + clamp((customT1 - customT2) * 0.18, -0.18, 0.18), -1, 1);
         }
       }
-    }
 
-    extraTrim += this.applyCustomButtons();
+      extraTrim += this.applyCustomButtons();
+    }
     this.updateContinuousTrim(dt, extraTrim);
 
     return {

@@ -41,6 +41,7 @@ const {
   extractVidPid,
   summarizeFlightRig,
   sampleFlightStick,
+  sampleRudderPedals,
   registerControllerDriver,
   unregisterControllerDriver,
   exportDriverSpecSnippet,
@@ -757,4 +758,154 @@ test('Unlisted non-standard USB joystick auto-classifies as flight stick and sup
 
   unregisterControllerDriver('custom_1234_5678');
   assert.equal(identifyController(unknownStick).id, 'generic_stick');
+});
+
+test('Rudder bug fixes: TCA 4-axis packed4, 5-axis hat stability, 6-axis stick & pedal Rz', () => {
+  // Bug 1a: TCA Airbus 4-axis WGI/DirectInput [X, Y, Rz, Slider] must NOT route resting Slider (+1) to rudder
+  const tca4 = makePad({
+    id: 'T.A320 Pilot (Vendor: 044f Product: 0405)',
+    axes: [0, 0, 0, 1],
+    buttonCount: 17,
+  });
+  const s4 = sampleFlightStick(tca4);
+  assert.equal(s4.yaw, 0);
+  assert.equal(s4.throttle, 0);
+  tca4.axes[2] = -0.45;
+  tca4.axes[3] = -1;
+  const s4Moved = sampleFlightStick(tca4);
+  assert.equal(s4Moved.yaw, -0.45);
+  assert.equal(s4Moved.throttle, 1);
+
+  // Bug 1b: Generic 5-axis stick must NOT swap yaw and throttle when POV hat is pressed
+  const generic5 = makePad({
+    id: 'SkyHawk 5Axis (Vendor: 1234 Product: 5679)',
+    axes: [0, 0, 0.12, -0.8, 3.2857],
+    buttonCount: 12,
+  });
+  const neutral5 = sampleFlightStick(generic5);
+  assert.equal(neutral5.yaw, 0.12);
+  assert.ok(Math.abs(neutral5.throttle - 0.9) < 1e-6);
+  generic5.axes[4] = -1.0; // hat Up
+  const pressed5 = sampleFlightStick(generic5);
+  assert.equal(pressed5.yaw, 0.12);
+  assert.ok(Math.abs(pressed5.throttle - 0.9) < 1e-6);
+  assert.equal(pressed5.hatY, 1);
+
+  // Bug 1c: 6-axis RawInput stick reads Rz (axes[5]) when Z (axes[2]) is idle
+  const generic6 = makePad({
+    id: 'SkyHawk 6Axis (Vendor: 1234 Product: 5680)',
+    axes: [0, 0, 0, -0.4, 0, 0.65],
+    buttonCount: 12,
+  });
+  const s6 = sampleFlightStick(generic6);
+  assert.equal(s6.yaw, 0.65);
+  assert.ok(Math.abs(s6.throttle - 0.7) < 1e-6);
+
+  // Bug 2: 6-axis RawInput rudder pedals (Saitek/TFRP) read Rz (axes[5]) when Z (axes[2]) is zero-filled
+  const pedals6 = makePad({
+    id: 'Saitek Pro Flight Rudder Pedals (Vendor: 06a3 Product: 0763)',
+    axes: [0, 0, 0, 0, 0, 0.7],
+    buttonCount: 0,
+  });
+  const p6 = sampleRudderPedals(pedals6, identifyController(pedals6));
+  assert.equal(p6.rudder, 0.7);
+});
+
+test('Hybrid kbYaw clears when stick takes over, and explicit keyboard mode isolates hardware', (t) => {
+  resetControlBindings();
+  const input = new InputManager();
+  t.after(() => { input.dispose(); resetControlBindings(); });
+  const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
+
+  const stick = makePad({
+    index: 0,
+    id: 'T.A320 Pilot (Vendor: 044f Product: 0405)',
+    axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.2857],
+    buttonCount: 17,
+  });
+  const pedals = makePad({
+    index: 1,
+    id: 'Charlie Rudder Pedal (Vendor: 294b Product: 1903)',
+    axes: [1, 1, 0.8],
+    buttonCount: 0,
+  });
+  const bravo = makePad({
+    index: 2,
+    id: 'Bravo Throttle Quadrant (Vendor: 294b Product: 1901)',
+    axes: [0, 0, 0, 0, 0, 0],
+    buttonCount: 48,
+  });
+  mockPads = [stick, pedals, bravo];
+  const keydown = [...windowListeners.get('keydown')].at(-1);
+  const keyup = [...windowListeners.get('keyup')].at(-1);
+
+  // Bug 3: ramp kbYaw with KeyQ, release back to stick, then press KeyW -> stale kbYaw must be 0
+  mockPads = [stick];
+  keydown({ code: 'KeyQ', target: null, preventDefault() {} });
+  for (let i = 0; i < 5; i++) input.getPilotInput(seat, true);
+  keyup({ code: 'KeyQ' });
+  // Poll once with stick active (no keyboard flight key held)
+  const stickOut = input.getPilotInput(seat, true);
+  assert.equal(stickOut.yaw, 0);
+  // Press KeyW only -> yaw must remain 0 (no stale kbYaw leak)
+  keydown({ code: 'KeyW', target: null, preventDefault() {} });
+  const pitchOnly = input.getPilotInput(seat, true);
+  assert.equal(pitchOnly.yaw, 0);
+  keyup({ code: 'KeyW' });
+
+  // Bug 4: explicit keyboard mode ignores pedals, Bravo levers, and custom controller buttons
+  mockPads = [stick, pedals, bravo];
+  saveControlBindings({
+    version: 1,
+    axes: {},
+    buttons: { groundBrake: { deviceKey: deviceKeyForGamepad(bravo), deviceName: 'Bravo', buttonIndex: 12 } },
+    keys: {},
+  });
+  setBtn(bravo, 12, true);
+  input.mode = 'keyboard';
+  input.getPilotInput(seat, true); // baseline Bravo
+  bravo.axes[1] = -0.9; // move throttle lever
+  const kbOut = input.getPilotInput(seat, true);
+  assert.equal(kbOut.yaw, 0);
+  assert.equal(kbOut.useAbsoluteThrottle, false);
+  assert.equal(input.padGround, false);
+  input.mode = 'auto';
+  setBtn(bravo, 12, false);
+});
+
+test('Pedal wake-up recalibrates from initial [0,0] report and deadbands symmetric brake yaw', (t) => {
+  resetControlBindings();
+  const input = new InputManager();
+  t.after(() => { input.dispose(); resetControlBindings(); });
+  const seat = { role: 'pilot', control: 'keyboard', gamepadIndex: -1, label: 'KB' };
+
+  const charlie = makePad({
+    index: 0,
+    id: 'Charlie Rudder Pedal (Vendor: 294b Product: 1903)',
+    axes: [0, 0, 0], // uninitialized Chromium wake-up frame
+    buttonCount: 0,
+  });
+  mockPads = [charlie];
+  input.getPilotInput(seat, true);
+  assert.equal(input.padGround, false);
+
+  // Real HID resting polarity arrives: [+1, +1, 0]
+  charlie.axes[0] = 1.0;
+  charlie.axes[1] = 1.0;
+  let out = input.getPilotInput(seat, true);
+  assert.equal(input.padGround, false);
+  assert.equal(out.yaw, 0);
+
+  // Symmetric toe braking with slight 4% sensor asymmetry -> brakes ON, NO spurious diffBrakeYaw
+  charlie.axes[0] = 0.0;   // 0.50 depressed
+  charlie.axes[1] = 0.08;  // 0.46 depressed (diff = 0.04 <= 0.06)
+  out = input.getPilotInput(seat, true);
+  assert.equal(input.padGround, true);
+  assert.equal(out.yaw, 0);
+
+  // Deliberate asymmetric right brake -> positive yaw
+  charlie.axes[0] = 0.9;   // 0.05 depressed
+  charlie.axes[1] = -0.5;  // 0.75 depressed
+  out = input.getPilotInput(seat, true);
+  assert.ok(out.yaw > 0.15);
 });

@@ -216,3 +216,17 @@ test('throttles, twist, toe brakes and rudder pedals cannot navigate or steal th
   pads[1].axes[1] = -1;
   assert.deepEqual(menu.poll(pads,820), {action:'up',kind:'stick',index:1});
 });
+
+test('5-axis packed TCA Airbus POV hat at axis 4 navigates menus', () => {
+  const tca = device(3, 'T.A320 Pilot (Vendor: 044f Product: 0405)', [0, 0, 1, 0, 3.2857], 17);
+  const menu = new MenuPad();
+  let time = 0;
+  const read = () => menu.poll([tca], time += 20);
+  assert.equal(read(), undefined);
+  for (const [raw, action] of [[-1, 'up'], [-0.43, 'right'], [0.14, 'down'], [0.71, 'left']]) {
+    tca.axes[4] = raw;
+    assert.deepEqual(read(), { action, kind: 'stick', index: 3 });
+    tca.axes[4] = 3.2857;
+    assert.equal(read(), undefined);
+  }
+});

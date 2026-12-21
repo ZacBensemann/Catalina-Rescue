@@ -701,6 +701,11 @@ export class RescueWinchSystem {
 
     this.tmpApproachDir.subVectors(ctx.position,this.tmpTargetPos).setY(0);
     const horizLen=this.tmpApproachDir.length();
+    if (horizLen > 1e-4) {
+      this.tmpApproachDir.divideScalar(horizLen);
+    } else {
+      this.tmpApproachDir.set(0, 0, 1);
+    }
     // Fade guidance near the hoist so it cannot dominate the chase view.
     const approach=THREE.MathUtils.smoothstep(horizLen,12,74);
     const pulse = 0.5 + 0.5 * Math.sin(ctx.time * 3.4);

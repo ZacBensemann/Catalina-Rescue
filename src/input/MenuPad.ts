@@ -1,4 +1,4 @@
-import {decodePovHat, identifyController} from './ControllerDrivers.ts';
+import {decodePovHat, identifyController, povHatAxisIndex} from './ControllerDrivers.ts';
 
 type Direction='up'|'down'|'left'|'right';
 export type MenuPadEvent={
@@ -75,7 +75,8 @@ export class MenuPad {
       x=Number(down(pad,15))-Number(down(pad,14));
       y=Number(down(pad,13))-Number(down(pad,12));
     }else{
-      const raw=pad.axes[device.role==='yoke' && pad.axes.length===3 ? 2 : 9];
+      const hatAxis=povHatAxisIndex(pad,identifyController(pad));
+      const raw=hatAxis!==undefined?pad.axes[hatAxis]:undefined;
       // Some drivers zero-fill unused axes. Zero isn't a POV detent.
       if(raw){
         const hat=decodePovHat(raw);

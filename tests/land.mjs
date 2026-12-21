@@ -264,3 +264,38 @@ test('Mitchell sweeps both propeller arcs, outboard tips and twin fins',()=>{
     }
   }
 });
+
+test('Spitfire wing probes are symmetric and wave submersion triggers crash', () => {
+  const q = new Quaternion();
+  const baseWorld = {
+    tenderPosition: new Vector3(200, 0, 0),
+    getWaveHeight: () => 0,
+    getIslandCollisionHeight: () => -10,
+  };
+  // At y = 10, wingtips sit at local y = -0.23 + 10*0.047 = +0.24 (world y = 10.24).
+  // With the asymmetric bug, left wingtip was at local y = -0.23 (world y = 9.77).
+  const leftWorld = {
+    ...baseWorld,
+    getIslandCollisionHeight: (x, z) => Math.abs(x + 5.55) < 0.1 && Math.abs(z + 0.45) < 0.1 ? 10.1 : -10,
+  };
+  const rightWorld = {
+    ...baseWorld,
+    getIslandCollisionHeight: (x, z) => Math.abs(x - 5.55) < 0.1 && Math.abs(z + 0.45) < 0.1 ? 10.1 : -10,
+  };
+  const p = new Vector3(0, 10, 0);
+  const contacts = new AirframeContacts();
+  contacts.begin(p, q);
+  assert.equal(contacts.check(p, q, leftWorld, 0, 0, [], true), '');
+  assert.equal(contacts.check(p, q, rightWorld, 0, 0, [], true), '');
+
+  // Raising terrain slightly to 10.30 should strike both left and right wingtips symmetrically
+  const leftHit = { ...baseWorld, getIslandCollisionHeight: (x, z) => Math.abs(x + 5.55) < 0.1 && Math.abs(z + 0.45) < 0.1 ? 10.3 : -10 };
+  const rightHit = { ...baseWorld, getIslandCollisionHeight: (x, z) => Math.abs(x - 5.55) < 0.1 && Math.abs(z + 0.45) < 0.1 ? 10.3 : -10 };
+  assert.equal(contacts.check(p, q, leftHit, 0, 0, [], true), 'Terrain strike');
+  assert.equal(contacts.check(p, q, rightHit, 0, 0, [], true), 'Terrain strike');
+
+  // Boolean `true` (Spitfire) dipping below waveHeight - 0.25 must report Wing or tail submerged
+  const submerged = new Vector3(0, -0.5, 0);
+  contacts.begin(submerged, q);
+  assert.equal(contacts.check(submerged, q, baseWorld, 0, 0, [], true), 'Wing or tail submerged');
+});

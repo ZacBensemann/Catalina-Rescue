@@ -107,6 +107,7 @@ test('menu POV waits for centre before trimming or looking, independently of the
   for (const [id,axis,neutral] of [
     ['Logitech Extreme 3D Pro (Vendor: 046d Product: c215)',9,3.2857],
     ['Logitech Extreme 3D Pro',9,0],
+    ['T.A320 Pilot (Vendor: 044f Product: 0405)',4,3.2857],
     ['Alpha Flight Controls (STANDARD GAMEPAD Vendor: 294b Product: 1900)',2,3.2857],
   ]) {
     const pad=device(id,'');

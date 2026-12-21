@@ -1,5 +1,5 @@
 import {viewport} from './Viewport';
-import {modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
+import {connectedDrivers,modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
 import type { CameraMode, Conditions, SeatConfig } from '../types';
@@ -395,10 +395,13 @@ export class FlightSettings {
 
   private deviceHint(){
     const choice=this.panel.querySelector<HTMLSelectElement>('[name=controls]')!.value;
+    const drivers=connectedDrivers();
+    const flight=drivers.find(d=>d.profile.role==='yoke'||d.profile.role==='stick') ?? drivers.find(d=>d.profile.isFlightHardware);
     const pad=standardPad();
     const touch='Drag the right stick to bank. Pull down to climb. Use + / − for power.';
     const keys=this.keyboardHint;
-    const status=choice==='touch'?touch:choice==='keyboard'?keys:pad?
+    const status=choice==='touch'?touch:choice==='keyboard'?keys:flight?
+      'Connected · '+flight.profile.shortName+' · '+flight.profile.controlsHint:pad?
       'Connected · '+pad.id.slice(0,38)+' · Left stick pitch/roll · right stick rudder · triggers power · Y camera · A ground · B assist · D-pad flaps/trim.':
       (touchDevice()?touch:keys)+' '+(!navigator.getGamepads?'Gamepads unavailable here. Try HTTPS or localhost.':'Pair a controller, then press a button to connect.');
     const label=this.panel.querySelector('#fs-pad')!;

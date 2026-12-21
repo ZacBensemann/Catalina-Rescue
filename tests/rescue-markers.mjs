@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {Quaternion,Scene,Texture,Vector3} from 'three';
 import {RescueWinchSystem} from '../src/mechanics/RescueWinchSystem.ts';
+import {SeaMineDefusal} from '../src/mechanics/SeaMineDefusal.ts';
 
 // Same transform as solo-hits for the browser type imports and constructor.
 const hooks=registerHooks({
@@ -104,4 +105,45 @@ test('Approach guides fade and passed chevrons clear the chase camera near the r
   raft.completed=true;
   fly(5,100,true);
   assert.ok(!raft.mesh.visible && !winch.approachGroup.visible);
+});
+
+test('Approach glideslope chevrons sit 42 to 170 m from the raft, not multiplied by distance', t => {
+  const { raft, winch, fly } = mission(t);
+  fly(1, 200, false);
+  const expected = [42, 74, 106, 138, 170];
+  for (let i = 0; i < winch.chevrons.length; i++) {
+    const chev = winch.chevrons[i];
+    assert.equal(chev.visible, true);
+    const dist = Math.hypot(chev.position.x, chev.position.z);
+    assert.ok(Math.abs(dist - expected[i]) < 0.5, `chevron ${i} at ${dist} m, expected ${expected[i]} m`);
+  }
+  void raft;
+});
+
+test('SeaMineDefusal tracks closest 3D danger mine and distance independently of horizontal distance', t => {
+  const scene = new Scene();
+  const warnings = [];
+  const defusal = new SeaMineDefusal(scene, {
+    onProximityWarning: (id, dist) => warnings.push({ id, dist }),
+  });
+  t.after(() => defusal.dispose());
+  const objectives = [
+    { id: 'mine-a', type: 'mine', position: new Vector3(10, 0, 0), progress: 0, completed: false },   // horiz=10, 3D≈41.2
+    { id: 'mine-b', type: 'mine', position: new Vector3(20, 40, 0), progress: 0, completed: false },  // horiz=20, 3D=20 (closest danger)
+    { id: 'mine-c', type: 'mine', position: new Vector3(28, 40, 0), progress: 0, completed: false },  // horiz=28, 3D=28 (farther danger)
+  ];
+  const state = defusal.update(1 / 60, {
+    position: new Vector3(0, 40, 0),
+    quaternion: new Quaternion(),
+    altitudeMeters: 40,
+    interact: false,
+    defuseSpeed: 0.2,
+    objectives,
+    time: 1,
+  });
+  assert.equal(state.proximityDanger, true);
+  assert.ok(Math.abs(state.nearestMineDistance - 20) < 0.01, `expected 20, got ${state.nearestMineDistance}`);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].id, 'mine-b');
+  assert.ok(Math.abs(warnings[0].dist - 20) < 0.01, `expected warning dist 20, got ${warnings[0].dist}`);
 });
