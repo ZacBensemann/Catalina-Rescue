@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Put solo, free flight and multiplayer dropdowns on the start screen alongside the live preview and squad roster.~~ *(Completed 2026-12-22 by Codex — `c54e748`)*
+
 - [x] ~~Group flights into solo challenges, free flight including Tasman, and multiplayer.~~ *(Completed 2026-12-22 by Codex — `7b91344`)*
 - [x] ~~Keep launch visible on short portrait phones.~~ *(Completed 2026-12-22 by Codex — `dd098ce`)*
 

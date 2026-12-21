@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep the aircraft in sight while browsing flights and checking squad readiness.~~ *(Implemented 2026-12-22 by Codex — `c54e748` — Three inline category menus replace the full-screen chooser. A collapsible roster displays role and readiness.)*
+
 - [x] ~~Make each flight type discoverable from home.~~ *(Implemented 2026-12-22 by Codex — `7b91344` — All modes groups 18 shortcuts by intent. Tasman sits alongside Pacific under Free flight.)*
 - [x] ~~Keep launch within reach on small phones.~~ *(Implemented 2026-12-22 by Codex — `dd098ce` — Scale the preview gap for short portrait screens.)*
 

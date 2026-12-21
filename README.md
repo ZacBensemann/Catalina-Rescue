@@ -12,9 +12,11 @@ A 60fps 3D browser game built with **Three.js + TypeScript + Vite**, featuring a
 
 ### Your first flight
 
-[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Circuit**. The gold line on the chart traces the course.
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/) and choose **Free flight → Pacific islands**. Pick a **Map** to preview the islands on the chart. Change **Aircraft** to see its silhouette and name, then choose **Start free flight** to begin at 320 metres with the default **Airborne** start. For a marked route, try **Solo challenges → Circuit**. The gold line on the chart traces the course.
 
-On a keyboard, press **Tab** until a flight mode has focus. The arrow keys select the next or previous mode and wrap at either end. **Home** selects **Rescue** and **End** selects **Tasman**. To launch, tab to the flight button and press **Enter**.
+On a keyboard, **Tab** to a category and use **Left / Right** to move between categories. Press **Enter** to open one, **Up / Down** to browse and **Enter** to select. **Home** and **End** go to the first and last choices. **Escape** closes the list without changing your flight.
+
+Use **Host / Join** for a room code. The **Squadron** panel shows each pilot's role and ready status. On small screens, expand the panel above the categories once you are in a room.
 
 In Dogfight, **CHECK 6 · HIGH +120m · 430m** means a pursuer is directly behind you, 120 metres higher and 430 metres away. **5** is behind to your right and **7** is behind to your left. Look for the ring around that contact on the map. With the map off, Control and Island Hop show a short CHECK cue beside the zone heading. Urgent flight warnings and altitude corrections take priority.
 
@@ -28,7 +30,7 @@ Open **Pilot logbook → Solo paint** to preview colours on the Catalina. Tap or
 
 To check a new stick, open **Controls & Keybinds**, choose the device and press **Test inputs**. Move the stick, twist the rudder and sweep the throttle. Check that the dot moves in the expected direction and each button lights up. Press **Esc** or **Done testing**, then choose **Bind Axis** or a button action. Selecting a device keeps other controllers from taking the binding.
 
-Open **Settings → Pilot → Controls & key bindings** in the lobby or during flight. In flight, press **O** or tap the settings cog. Bindings save immediately. Choose **Done** to return to your pending flight settings, then **Apply settings** to save those changes. You can also open **Controls & Keybinds** directly from the lobby. To fly with friends, open **Multiplayer → Host a room** and share the invitation.
+Open **Settings → Pilot → Controls & key bindings** in the lobby or during flight. In flight, press **O** or tap the settings cog. Bindings save immediately. Choose **Done** to return to your pending flight settings, then **Apply settings** to save those changes. You can also open **Controls & Keybinds** directly from the lobby. To fly with friends, open **Host / Join → Host a room** and share the invitation.
 
 ### Carrier takeoffs
 
@@ -36,7 +38,7 @@ Open **Settings → Pilot → Controls & key bindings** in the lobby or during f
 2. Advance the throttle to **90%** with **Shift**, your throttle lever or the touch power control. The catapult releases automatically. Hold power through the launch, climb clear of the bow and press **G** or tap the gear control to retract the wheels.
 3. To start in the air again, select **Start → Airborne**. Each map remembers its own choice while the lobby stays loaded. In co-op the lead launches from the deck and wingmen join airborne.
 
-In **Dogfight → Team battle**, choose **Start → Team carriers** for a carrier on each side. The host sets this for the room. Hosted pilots start with Corsairs. Each side has one launch lane. An eligible fighter can take the deck at spawn or respawn if the lane is free. Other pilots, Catalina crews and bots start airborne. Deck protection keeps your guns safe for up to ten seconds and ends sooner when you clear the launch area.
+In **Multiplayer → Team battle**, choose **Start → Team carriers** for a carrier on each side. The host sets this for the room. Hosted pilots start with Corsairs. Each side has one launch lane. An eligible fighter can take the deck at spawn or respawn if the lane is free. Other pilots, Catalina crews and bots start airborne. Deck protection keeps your guns safe for up to ten seconds and ends sooner when you clear the launch area.
 
 ### Navigate menus with a controller
 
@@ -57,7 +59,7 @@ Choose **Done** to put the draft in the field, or cancel to keep the previous te
 
 ### Solo vs bots
 
-1. Outside a multiplayer room, choose **Dogfight → Rules → Solo vs bots**. If you see **Co-op**, leave the room first.
+1. Outside a multiplayer room, choose **Solo challenges → Solo dogfight**. If you see **Co-op**, leave the room first.
 2. Pick a map and aircraft. Set **Enemy fighters** to 1–6 and **Friendly AI wingmen** to **None** or 1–3. Each side has its own **Cadet**, **Veteran** or **Ace** skill setting.
 3. Choose **Fly solo** and destroy every enemy fighter to win. **Fly Again** repeats your setup.
 
@@ -65,9 +67,9 @@ You start at **800 m** in Solo vs bots. For a first sortie, try one Veteran wing
 
 ### Dogfight controls
 
-Open **All modes** to browse Solo challenges, Free flight and Multiplayer. Pick **Free flight → Tasman** for New Zealand. Choose **Multiplayer room** to host or join friends. Selecting a preset opens its setup before takeoff.
+The home screen groups flights under Solo challenges, Free flight and Multiplayer. Pick **Free flight → Tasman** for New Zealand. Choose **Multiplayer room** to host or join friends. Selecting a preset opens its setup before takeoff.
 
-Find **Quick Play** in **All modes → Multiplayer** or **Dogfight → Rules**. Fly solo with bots or host a room with ready pilots. The playlist opens with a five-minute free-for-all on the selected map. After the replay, choose one of three cards within 15 seconds. You can change your vote. The first tied card wins, and no votes picks the first card. The next round starts automatically. Use **Main menu** in solo or **Leave room** online to exit.
+Find **Quick Play** in **Multiplayer → Quick Play**. Fly solo with bots or host a room with ready pilots. The playlist opens with a five-minute free-for-all on the selected map. After the replay, choose one of three cards within 15 seconds. You can change your vote. The first tied card wins, and no votes picks the first card. The next round starts automatically. Use **Main menu** in solo or **Leave room** online to exit.
 
 Quick Play rotates Free-for-all, Team battle, Carrier launch, Hold the Sky and Island Hop. The last two can finish early when a team meets the control objective. Ties at five minutes are draws. Regular timed matches retain overtime.
 
@@ -263,7 +265,7 @@ Open **Settings → Audio**. Preview **Master volume** from 0 to 100% or switch 
 
 ### Squadron orders
 
-Choose **Dogfight → Team battle** and add at least one allied bot. In flight, tap **Orders** or press the backtick key to open the menu. Tap a command or use its number while the menu is open. A custom flight binding takes priority over that shortcut.
+Choose **Multiplayer → Team battle** and add at least one allied bot. In flight, tap **Orders** or press the backtick key to open the menu. Tap a command or use its number while the menu is open. A custom flight binding takes priority over that shortcut.
 
 | Key | Order | What your AI wingmen do |
 |---|---|---|
@@ -281,7 +283,7 @@ The active order and countdown appear on the HUD. Orders last up to 30 seconds. 
 
 **Breaking a pursuit** works best within 320 m. Bank hard across an attacker’s line, then reverse as they pass. A Cadet takes longer to recover than an Ace. Bot pilots prefer another open target when two are already attacking one aircraft. Dogfight flight limits are 20,000 m for players and 5,000 m for AI pursuit in open combat. Aircraft performance still limits sustained climbs. Control points still require flight below 1,500 m.
 
-**Timed rounds** are available under Dogfight → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. Hosted rounds have no separate server countdown, including during overtime.
+**Timed rounds** are available under Multiplayer → Team battle → Time limit. Choose 1, 3, 5, 10 or 15 minutes, or leave it unlimited. Reach your kill target or bank 60 seconds in Hold the Sky or Island Hop to win early. When the round clock runs out, the team ahead on kills or control time wins. A tie goes to overtime until one team takes the lead. Late arrivals share the current countdown. A rematch restarts the round clock. Hosted rounds have no separate server countdown, including during overtime.
 
 **Midair collisions** are off by default. In Dogfight, choose Free-for-all or Team battle and set **Midair collisions** to **On · Enemies**. Turn away when the red traffic alert appears. Opposing aircraft start on converging headings. Hard impacts destroy both aircraft without awarding a kill. Both pilots return after five seconds with an offset heading. Allies and pilots under spawn protection are exempt.
 
@@ -293,7 +295,7 @@ The active order and countdown appear on the HUD. Orders last up to 30 seconds. 
 
 Fly inside the marked 800 m radius between 10 and 1,500 m. The first team to bank 60 seconds wins. A gold dashed circle means both teams are inside and both clocks are paused. Send one pilot to defend while others intercept. Extra aircraft help defend but do not speed up scoring. Bots count too. During the two-second airborne spawn shield you cannot score or fire. [Deck launches](#carrier-takeoffs) have a separate launch shield.
 
-**Island Hop** uses the same scoring rules. Choose **Dogfight → Team battle → Team victory → Island Hop**. The active zone cycles through three sectors every 30 seconds. Your team keeps its banked time across moves. Watch the **Sector** countdown. In the last eight seconds, **NEXT** gives the bearing to the upcoming sector. Send a wingman ahead while you hold the current zone until the switch.
+**Island Hop** uses the same scoring rules. Choose **Multiplayer → Island Hop**. The active zone cycles through three sectors every 30 seconds. Your team keeps its banked time across moves. Watch the **Sector** countdown. In the last eight seconds, **NEXT** gives the bearing to the upcoming sector. Send a wingman ahead while you hold the current zone until the switch.
 
 **While you respawn** · If gunfire brings you down, the camera follows the falling aircraft. After impact or a crash, you can watch a surviving teammate, or another pilot in free-for-all. Use **Next loadout** to [change aircraft or weapons](#battle-aircraft-and-weapons). The battle continues and the controls return automatically when your five-second countdown ends. A winning kill ends the round.
 
@@ -315,7 +317,7 @@ At **100% flooding**, the aircraft sinks and you lose a life. The last attacker 
 
 ### Host a battle with bots
 
-Choose **Multiplayer → Host a room → Choose flight**, then **Dogfight → Rules → Team battle**. Set **Red allies** to 1 and **Blue enemies** to 2, then choose each side’s skill. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
+Choose **Host / Join → Host a room → Choose flight**, then **Multiplayer → Team battle**. Set **Red allies** to 1 and **Blue enemies** to 2, then choose each side’s skill. You start on Red. Try an Ace teammate against two Cadets. You can launch without a guest as soon as you add an enemy bot. Veteran is the default. Higher skills turn harder, lead moving targets more accurately and fire more often.
 
 The relay flies the bots, scores their kills and brings them back after five seconds. Standings show their skill. Up to 16 aircraft can fly in a battle. Human pilots take priority and bots refill open slots. New humans join the side with fewer human pilots. In **Free-for-all** all bots are opponents. In **Co-op**, choose separate skills for your escorts and enemy fighters to keep all humans on one side. **Duel** and **First to 3** allow optional enemy fighters that can engage either pilot.
 
@@ -325,7 +327,7 @@ For Team Deathmatch, select **Team battle** and set **Team victory** to **Unlimi
 
 Kill targets are 1, 3, 5, 10, 20, 30 or 50 kills. Each kill earns one team point and 1,000 personal points. Damage an enemy in the ten seconds before a teammate finishes them to earn one assist worth 250 personal points. At the target, fighting stops and both sides see the final standings. The host can start a **Rematch** with the same map, bots and target, or return to the lobby to change the rules.
 
-Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Dogfight → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
+Host a room and share the five-digit code. Each guest who wants to fly chooses **Wingman**. The host selects **Multiplayer → Free-for-all** once everyone is ready. Up to 16 people share the room, including crew. Each kill earns 1,000 points. Open **Standings** for the full ranking or expand the chart to see callsigns. Aircraft return after five seconds with two seconds of protection.
 
 If the host leaves a free-for-all, the longest-connected ready wingman takes over. Use **Reconnect** in the same tab to reclaim your score in a running match. Reloading the page loses that option. A locked room must be unlocked before rejoining.
 
@@ -335,7 +337,7 @@ If connected but silent, both pilots should open Voice and turn off **Team trans
 
 **Room** is the default. Everyone in voice can hear you, including opponents. In **Team Deathmatch**, check **Team transmit only** in the Voice panel to send your microphone audio only to teammates. You still hear Room calls from either side. Switching audiences turns off the mic until you press to talk or enable open mic again. If teams become unavailable, Team stays checked and transmission pauses. Uncheck it to speak to the whole room again. See [voice hosting and privacy](VOICE.md).
 
-[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Multiplayer → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
+[Open MAYDAY Pacific](https://mayday-pacific.fly.dev/). Choose **Host / Join → Host a room**, copy the invitation or share its QR code, then choose a flight in the same tab. The room lives on one Singapore Machine. An idle start can take a few seconds. A server restart ends any active rooms.
 
 **Room duration.** The public server has no fixed beta cutoff. Choose a match time limit or **Unlimited**. Tied timed matches continue into overtime. For play without a server connection, use an [offline battle](#offline-battles-with-respawns).
 
@@ -373,7 +375,7 @@ Hosted invitations use the page origin. Use **Lock room** in Crew Link once ever
 
 On Windows double-click `Start Local Game.bat` to build and open the game or reuse the running server. For manual startup after dependency installation run `npm run build` then `npm run lan`. Keep that process running for the game on port 4173 and the room relay on 5174. Open [the lobby](http://localhost:4173/) on the host computer.
 
-1. Choose **Multiplayer → Host a room**. Keep this tab open.
+1. Choose **Host / Join → Host a room**. Keep this tab open.
 2. Scan the QR code from each phone. Select the Wi-Fi address if several adapters appear. Manual entry also works at the displayed network address with `/?crew=1` and the room code.
 3. Choose **Gunner** or **Operations** to see the aircraft camera, instruments and touch controls. In Tasman either station can select a destination for everyone. Close the host tab to end the room.
 
@@ -397,9 +399,9 @@ The flight guide shows your aircraft's kills and assists. Your pilot and gunner 
 
 In **Duel** and **First to 3**, an outer-wing or tail strike between pilots can bring down both aircraft. Both screens follow the breakup through impact before showing the result. A falling aircraft cannot be steered. High-altitude descents play at accelerated speed. A collision draw awards no kills.
 
-Choose **Dogfight → Rules → First to 3** for a multi-round match. Each round win earns 1,000 points. Both pilots respawn at full hull after five seconds if the room is ready. The map, AI count and crew seats carry over. A draw awards no round points. The **K** counter tracks lethal gunfire from your aircraft separately, so an opponent crashing can give you the round without a gun kill. The first pilot with three round wins takes the match. **Fly again** starts a fresh series.
+Choose **Multiplayer → First to 3** for a multi-round match. Each round win earns 1,000 points. Both pilots respawn at full hull after five seconds if the room is ready. The map, AI count and crew seats carry over. A draw awards no round points. The **K** counter tracks lethal gunfire from your aircraft separately, so an opponent crashing can give you the round without a gun kill. The first pilot with three round wins takes the match. **Fly again** starts a fresh series.
 
-Host a room with exactly one other player in the Wingman seat. Either aircraft can carry a gunner and operations crew. Once all players are ready, choose **Dogfight → Rules → Duel**. Choose zero to six optional hostile AI fighters. The two Catalinas start facing each other with identical equipment. Repairs and friendly AI escorts are disabled. The red marker shows the opposing pilot. The first aircraft lost ends the round, the winner earns 1,000 points and the host can start a rematch. The **Hits** counter shows confirmed rounds your aircraft landed on the opposing pilot. If a collision or simultaneous gunfire destroys both aircraft in one simulation step, the round is a draw. A wingman who leaves forfeits the round. Another player can take the seat and ready up for a rematch. If the host disconnects, the round is cancelled. Choose **Co-op** to fly together again.
+Host a room with exactly one other player in the Wingman seat. Either aircraft can carry a gunner and operations crew. Once all players are ready, choose **Multiplayer → Duel**. Choose zero to six optional hostile AI fighters. The two Catalinas start facing each other with identical equipment. Repairs and friendly AI escorts are disabled. The red marker shows the opposing pilot. The first aircraft lost ends the round, the winner earns 1,000 points and the host can start a rematch. The **Hits** counter shows confirmed rounds your aircraft landed on the opposing pilot. If a collision or simultaneous gunfire destroys both aircraft in one simulation step, the round is a draw. A wingman who leaves forfeits the round. Another player can take the seat and ready up for a rematch. If the host disconnects, the round is cancelled. Choose **Co-op** to fly together again.
 
 ### Fly a separate aircraft
 

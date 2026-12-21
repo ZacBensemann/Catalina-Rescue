@@ -16,6 +16,11 @@
 
 ## 2026-12-22
 
+### Codex · c54e748 · Squadron lobby
+
+- [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI, ModeLibrary, DispatchBrief, CrewLink, MenuNavigation, SortieKeys, dispatch.css and mode-library.css keep the scene visible during flight selection and show the room roster. README and tests now use the category routes.
+- 975 automated tests passed and the production build completed with the existing large bundle warning. Edge verified all 18 choices, six screen sizes, 3D previews, emulated joystick and gamepad navigation. Two local clients confirmed the host roster, launched Quick Play and flew a voted second round with an accelerated first round.
+
 ### Codex · 7b91344 and dd098ce · All modes
 
 - [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI.ts, ModeLibrary.ts, DispatchPreview.ts, mode-library.css, dispatch.css and dispatch-preview.css group 18 shortcuts, separate scene metadata from button selection and keep launch visible on small phones.
