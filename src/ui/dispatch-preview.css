@@ -23,7 +23,7 @@
 /* Keep the aircraft clear of the launch controls on narrow screens. */
 @media(max-width:760px) and (orientation:portrait) {
   #lobby-root.scene-ready:not(.custom):not(.paused) .dispatch .dispatch-copy .sorties {
-    margin-top:max(12px,min(18vh,145px));
+    margin-top:clamp(12px,min(18vh,calc(100vh - 510px)),145px);
   }
   #lobby-root.scene-ready:not(.custom):not(.paused) .dispatch .dispatch-copy h1 {
     font-size:34px; margin:5px 0 0;

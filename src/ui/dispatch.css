@@ -281,3 +281,7 @@
   .dispatch nav.sorties button{font-size:clamp(8px,2.2vw,9px)}
   .dispatch .sorties>span{font-size:8px}
 }
+@media(max-width:440px) and (max-height:620px) and (orientation:portrait){
+  #lobby-root .dispatch h1{margin-bottom:32px}
+  .dispatch nav.sorties{margin-bottom:8px}
+}
