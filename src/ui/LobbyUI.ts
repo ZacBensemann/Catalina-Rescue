@@ -67,6 +67,9 @@ export class LobbyUI {
       invertPitch: initialConfig.invertPitch ?? false,
     };
     this.onLaunch = onLaunch;
+    // First paint only. Room links own the initial screen and focus.
+    const entry = new URLSearchParams(location.search);
+    this.container.classList.toggle('solo-browse', entry.get('crew') !== '1' && entry.get('host') !== '1');
     this.render([]);
     const outside=(event:Event)=>{
       if(!(event.target instanceof Element) || event.target.closest('#mode-library,dialog'))return;

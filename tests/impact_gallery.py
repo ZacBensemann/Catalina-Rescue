@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 from combat_frames import settings
@@ -114,7 +115,7 @@ def check(page, url, prefix):
     settings(page)
     # Custom starts 36 m over open water. One gunboat enables the weapons,
     # and no opposing fighters are needed for this low pass.
-    page.click('#btn-custom')
+    choose_sortie(page, 'custom')
     for role in ['pilot', 'gunner']:
         page.select_option(f'[data-role={role}]', 'keyboard')
     page.select_option('#sel-turret', 'fifty_cal')

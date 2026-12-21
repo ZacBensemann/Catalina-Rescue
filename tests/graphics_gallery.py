@@ -109,7 +109,7 @@ measure = """async canvas => {
 def tender_run(page, errors):
     # The regular casualty pickup and extraction route. AI flies and winches,
     # freeing the player to change cameras without disturbing the approach.
-    page.click('#btn-custom')
+    choose_sortie(page, 'custom')
     for role in ['pilot', 'ops']:
         page.select_option(f'[data-role={role}]', 'ai')
     page.select_option('#sel-weather', 'golden_clear')

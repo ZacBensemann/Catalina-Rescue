@@ -74,8 +74,15 @@ def check(browser, name, width, height, mobile):
         for index, group in enumerate(('solo', 'multi')):
             expect(groups.nth(index)).to_have_attribute('data-mode-group', group)
         choices = page.locator('button[data-mode-choice]:visible')
-        expect(choices).to_have_count(0)
+        expect(groups.first).to_have_attribute('aria-expanded', 'true')
+        expect(page.locator('#list-solo')).to_be_in_viewport()
+        expect(page.locator('#list-solo [data-mode-choice=run]')).to_be_in_viewport()
+        expect(page.locator('#solo-setup')).to_be_visible()
+        expect(page.locator('#list-multi')).to_be_hidden()
+        fits('first load')
         capture('initial')
+        press('#group-solo')
+        expect(choices).to_have_count(0)
         baseline = page.evaluate("""() => {
             const actions = [...document.querySelectorAll(
                 '[data-mode-group], #btn-run, #btn-controls, #btn-pilot-log, #btn-hangar, #flight-settings-open, #crew-link-open')];
@@ -89,9 +96,9 @@ def check(browser, name, width, height, mobile):
             }
             return report;
         }""")
-        print(f'{name} {width}x{height} before scroll', baseline)
+        print(f'{name} {width}x{height} after collapse', baseline)
         # Trial taps below can scroll an off-screen button into view. Check the
-        # initial Rescue action independently, including any overlapping UI.
+        # collapsed Rescue action independently, including any overlapping UI.
         if (width, height) in ((915, 360), (320, 568)):
             assert 'btn-run' in baseline['visible'], (name, baseline)
             expect(launch).to_be_in_viewport(ratio=1)

@@ -55,10 +55,12 @@ def check(page):
     expect(flight).to_be_hidden()
     assert page.evaluate('window.launches') == 0
     set_button(page, START, False)
-    press(page, RIGHT)
-    expect(page.locator('html')).to_have_attribute('data-menu-input', 'pad')
     solo = page.locator('[data-mode-group=solo]')
-    expect(solo).to_be_focused()
+    expect(solo).to_have_attribute('aria-expanded', 'true')
+    expect(page.locator('#mode-library :focus')).to_have_count(0)
+    press(page, DOWN)
+    expect(page.locator('html')).to_have_attribute('data-menu-input', 'pad')
+    expect(page.locator('[data-mode-choice=run]')).to_be_focused()
     press(page, A, hold=500)
     expect(page.locator('[data-mode-choice=run]')).to_be_focused()
     press(page, UP)
@@ -307,7 +309,9 @@ def check(page):
     page.reload()
     expect(page.locator('#gamepad-telemetry .gp-chip')).to_have_count(1)
     set_button(page, START, False)
-    for key in (RIGHT, A, DOWN, DOWN, DOWN, DOWN, DOWN, A, RIGHT):
+    press(page, DOWN)
+    expect(page.locator('[data-mode-choice=run]')).to_be_focused()
+    for key in (DOWN, DOWN, DOWN, DOWN, DOWN, A, RIGHT):
         press(page, key)
     expect(free).to_have_attribute('aria-pressed', 'true')
     chart = page.locator('#pacific-map')

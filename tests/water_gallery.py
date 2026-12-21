@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from flight_menu import choose_sortie
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -97,7 +98,7 @@ with sync_playwright() as driver:
         expect(panel.locator('#fs-clock')).to_have_text('15:00')
         panel.locator('button[type=submit]').click()
         # Custom missions start at 36 m and 52 m/s on the open lagoon.
-        page.click('#btn-custom')
+        choose_sortie(page, 'custom')
         for field in ['fighters', 'gunboats', 'mines']:
             page.locator('#rng-' + field).fill('0')
         page.mouse.move(640, 360)

@@ -42,6 +42,8 @@ with sync_playwright() as driver:
             window.present=false;
             Object.defineProperty(navigator,'getGamepads',{value:()=>window.present?[window.fakePad]:[]});""")
         page.goto(url)
+        expect(page.locator('#lobby-root.solo-browse #list-solo')).to_be_visible()
+        expect(page.locator('#mode-library :focus')).to_have_count(0)
         choose_sortie(page, 'free')
         page.select_option('#pacific-map', 'reach')
         page.select_option('#pacific-plane', 'mustang')

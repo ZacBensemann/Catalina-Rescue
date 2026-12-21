@@ -1,5 +1,6 @@
 """Run with Python Playwright, Edge, and Vite listening on port 8431."""
 from pathlib import Path
+from flight_menu import choose_sortie
 from playwright.sync_api import sync_playwright
 
 shots = Path("screenshots")
@@ -11,7 +12,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text[:600]) if msg.type == "error" else None)
     page.goto("http://127.0.0.1:8431")
-    page.click('#btn-custom')
+    choose_sortie(page, 'custom')
     page.select_option('[data-role=pilot]', 'ai')
     for slider in ['fighters','gunboats','mines','rescues']:
         page.locator('#rng-' + slider).press('Home')
