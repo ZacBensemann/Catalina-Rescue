@@ -19,7 +19,7 @@
 ### Codex · 251275d · Dedicated pause screen
 
 - [Game feel](GAME_DESIGN.md#game-feel) · LobbyUI, pause.css, style.css, DispatchPreview, startGame and GameEngine separate pause and flight selection, suppress lobby music and redraw the paused frame on resize. Updated pause and navigation browser tests.
-- 976 automated tests and production build passed. Local Edge verified free flight, Quick Play, photo mode, controller hotplug, flight logging and simulated phone rotation. Online pause remains unverified.
+- 976 automated tests and production build passed. Local Edge verified free flight, Quick Play, photo mode, controller hotplug, flight logging and simulated phone rotation. Two local pilots verified that the online clock continued through host pause and matched on resume.
 
 ### Codex · 3a66e11 · Solo Play and Multiplayer setup
 
