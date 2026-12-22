@@ -55,6 +55,10 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Show aircraft and readiness in the centre of the lobby while editing settings~~ (Codex, 2026-12-22, `2a67bc1`)
+- [x] ~~Hold R3 for push-to-talk and tap for landing gear~~ (Codex, 2026-12-22, `2a67bc1`)
+- [x] ~~Let the host return everyone to the room and keep individual departure separate~~ (Codex, 2026-12-22, `2a67bc1`)
+
 - [x] ~~Share host match settings read-only and replace the lobby popup with docked crew controls~~ (Codex, 2026-12-22, `6fc0ab4`)
 
 - [x] ~~Keep multiplayer mode settings on the right like Solo Play~~ (Codex, 2026-12-22, `8e9e164`)

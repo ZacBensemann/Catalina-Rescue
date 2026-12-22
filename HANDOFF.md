@@ -8,6 +8,8 @@
 
 ## Resume prompt for a new chat
 
+Local `2a67bc1` awaits publication. Run tests/hosted.py --only return_lobby online_kit voice. Host End match for all preserves the lobby. Quick Play keeps voting. Physical R3 testing pending.
+
 **Current build** · [Fly v72](https://mayday-pacific.fly.dev/) at `ba5e509` (game code `6fc0ab4`) · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
 - Fly v72 passed live locked guest setup, independent kits, launch and exit. Run tests/hosted.py --only shared_setup mode_library stations. Compare public bundles with VITE_PUBLIC_BUILD=true.

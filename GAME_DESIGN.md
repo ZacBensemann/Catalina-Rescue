@@ -368,6 +368,10 @@
 
 ## Game Feel
 
+- [x] ~~Show aircraft and readiness in the centre of the lobby while editing settings~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — Centre column or narrow-screen strip)*
+- [x] ~~Hold R3 for push-to-talk and tap for landing gear~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — 320 ms hold after joining voice, custom mappings take priority)*
+- [x] ~~Let the host return everyone to the room and keep individual departure separate~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — 12 seconds for final scores, Quick Play keeps its vote)*
+
 - [x] ~~Give all pilots the same match setup view~~ *(Implemented 2026-12-22 by Codex — `6fc0ab4` — Guests follow host changes in the right panel and use Crew for personal choices.)*
 
 - [x] ~~Align multiplayer and solo flight setup~~ *(Implemented 2026-12-22 by Codex — `8e9e164` — Keep the selected mode on the left and show settings on the right, stacking on narrow screens.)*
