@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Regression checks for hosted pilot choices, direct exits and Fly packaging~~ (Codex, 2026-12-22, `2dd2186`)
+
 - [x] ~~Leave multiplayer from pause and results, and retain aircraft selection across room updates~~ (Codex, 2026-12-22, `d31f96f`)
 
 - [x] ~~Aerial Capture the Flag (Flag Run) in Solo Play and Multiplayer~~ (Codex, 2026-12-22, `a386ccd`)
@@ -87,6 +89,7 @@
 - [x] ~~Show a live 3D scene for the selected map and sortie.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
 - [x] ~~Run a Quick Play playlist with votes between rounds.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
 - [x] ~~Enable sustained climbs through 3,000 metres and model aircraft service ceilings.~~ *(Completed 2026-12-22 by Codex — `500c4da`)*
+- [ ] Verify the multiplayer room and aircraft picker with a physical joystick and two phones on different networks. Check scrolling to Key bindings and Pilot logbook on short landscape screens.
 - [ ] Check menu frame pacing on a physical phone and compare climbs at different loads and in weather. Test several full Quick Play rounds across separate internet connections.
 
 - [x] ~~Choose either a kill race or a timed match.~~ *(Completed 2026-12-21 by Codex — `1151d26` — 10, 15, 20 or 30 kills or 5, 7, 10 or 15 minutes. Ties go to overtime.)*

@@ -8,12 +8,14 @@
 
 ## Resume prompt for a new chat
 
-**Current build** · [Fly v69](https://mayday-pacific.fly.dev/) at `55761eb` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v70](https://mayday-pacific.fly.dev/) at `2678cdd` (game code `d31f96f`) · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- Test-only follow-up `2dd2186` checks deployment dependencies and online exits. The production build generated the same game bundle as v70. During the 180 s desktop run of tests/arena_frames.py (Mustang, 15 Cadets, squall, auto resolution) Edge on integrated AMD averaged 59.91 FPS at 1280×720. An earlier development sample dropped to 29.52 FPS. Performance can vary with load. Galaxy landscape emulation on that same GPU held 59.91 FPS at a 777×306 drawing buffer over 120 s. Physical mobile hardware still needs testing.
+- Fly v70 passed health. Two live Edge sessions joined the same room, launched with different guns and aircraft, and used Leave match independently. The public and local production builds both load `startGame-lhzLlBI8.js`.
 - `d31f96f` adds direct online exits and fixes stale aircraft selections. Run tests/menu_planes.py and tests/hosted_loadout.py against loopback.
 - `a386ccd` adds Flag Run. Run tests/flag_run.py against loopback, optionally with FLAG_SQUADRON=1 for 8v8, and tests/team_carrier_pair.py with FLAG_CARRIERS=1.
-- Local `206c7b4` adds remote fighter breakups, responsive markers and paused disconnect outcomes. `acbab5b` adds the negotiated 8+ aircraft compact format and a single pending pose per pilot. `b159f31` enables hosted first-launch aircraft and guns. `4ae4995` adds round reports, bot and voice fixes. Run tests/full-room-soak.mjs and tests/arena-soak.mjs with --packed for the new format. No live internet benchmark yet.
-- Local `bc0e531` opens Solo Play on first visit except for host and invite links. First-load tests passed.
+- `206c7b4` adds remote fighter breakups, responsive markers and paused disconnect outcomes. `acbab5b` adds the negotiated 8+ aircraft compact format and a single pending pose per pilot. `b159f31` enables hosted first-launch aircraft and guns. `4ae4995` adds round reports, bot and voice fixes. Run tests/full-room-soak.mjs and tests/arena-soak.mjs with --packed for the new format. No live internet benchmark yet.
+- `bc0e531` opens Solo Play on first visit except for host and invite links. First-load tests passed.
 - Fly v69 passed health and live Edge checks. Both panel pairs start at y=126 at 1440×900.
 - v69 `f227d24` matches Solo Play to the Multiplayer layout. 978 tests and build passed. Check both menus with tests/menu_landing.py and tests/mode_library.py.
 - v69 `b2af9d4` integrates room controls into Multiplayer. 976 checks and build passed. Run tests/multiplayer_home.py on a local GAME_URL to exercise the host and wingman. Weekly stop updated to 45% remaining.
