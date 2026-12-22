@@ -7,7 +7,7 @@ import {Euler,Quaternion,Vector3} from 'three';
 // Resolve the same extensionless imports as Vite, including TS parameter properties.
 const hooks=registerHooks({
   resolve(name,ctx,next){
-    return next(name.startsWith('.') && !name.endsWith('.ts') ? name+'.ts' : name,ctx);
+    return next(name.startsWith('.') && !name.endsWith('.ts') && !name.endsWith('.mjs') ? name+'.ts' : name,ctx);
   },
   load(url,ctx,next){
     if(!url.endsWith('/MultiplayerClient.ts'))return next(url,ctx);

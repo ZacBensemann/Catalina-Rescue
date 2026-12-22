@@ -515,6 +515,7 @@ function handleMessage(client, rawText) {
       const code = generateRoomCode();
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
+      client.arenaCodec = msg.arenaCodec===1 ? 1 : 0;
       client.seat = 'pilot';
       // A lead can rejoin as a wingman after an arena host transfer.
       client.scoreId=client.id;
@@ -585,6 +586,7 @@ function handleMessage(client, rawText) {
       leaveCurrentRoom(client, 'host_left');
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
+      client.arenaCodec = msg.arenaCodec===1 ? 1 : 0;
       client.ready = false;
 
       const previous=room.scoreReturns.get(msg.scoreTicket);

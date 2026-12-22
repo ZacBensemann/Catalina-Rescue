@@ -13,7 +13,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 // Match the Vite resolution and parameter-property transform used by crew-sight.mjs.
 const hooks = registerHooks({
   resolve(name,ctx,next) {
-    return next(name.startsWith('.') && !name.endsWith('.ts') ? name+'.ts' : name,ctx);
+    return next(name.startsWith('.') && !name.endsWith('.ts') && !name.endsWith('.mjs') ? name+'.ts' : name,ctx);
   },
   load(url,ctx,next) {
     if (!url.endsWith('/MultiplayerClient.ts')) return next(url,ctx);
@@ -43,7 +43,8 @@ test('Two local pilots sharing a room code and callsign keep separate scores acr
     assert.ok(await pending);
     assert.equal(net.joiningRoom,false);
     assert.equal(sent.scoreTicket,expected);
-    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['code','name','t','v']);
+    assert.equal(sent.arenaCodec,1);
+    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['arenaCodec','code','name','t','v']);
     assert.equal(sent.name,'Crew');
     net.leaveRoom();
   }

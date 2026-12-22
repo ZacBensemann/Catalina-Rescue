@@ -122,7 +122,7 @@ with sync_playwright() as driver:
     expect(page.locator('#link-room-code')).to_be_visible()
     page.tap('#link-back')
     choose_sortie(page, 'dogfight', touch=True)
-    fields = {'#fight-rules': 'teams', '#team-limit': '0', '#bot-enemies': '8',
+    fields = {'#fight-rules': 'teams', '#round-end': 'kills', '#team-limit': '30', '#bot-enemies': '8',
               '#enemy-skill': 'cadet', '#bot-allies': '7', '#ally-skill': 'ace'}
     for selector, value in fields.items():
         reachable(page, selector).select_option(value)
@@ -132,7 +132,9 @@ with sync_playwright() as driver:
     reachable(page, '#btn-run').tap()
     expect(page.locator('#touch-stick')).to_be_visible()
     expect(page.locator('#arena-team-score')).to_be_visible()
-    print('Host retained unlimited team setup and bot selections through rotation')
+    expect(page.locator('#arena-goal')).to_contain_text('First to 30')
+    expect(page.locator('#arena-clock')).to_be_hidden()
+    print('Host retained the 30-kill goal without a timer and bot selections through rotation')
     check_flight(page, session, poses, shots)
 
     reachable(page, '#arena-toggle').tap()

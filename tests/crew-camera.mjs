@@ -7,7 +7,7 @@ import { Object3D, Scene, Vector4 } from 'three';
 // Match Vite's TS imports and transform the client's parameter properties.
 const hooks = registerHooks({
   resolve(name, ctx, next) {
-    return next(name.startsWith('.') && !name.endsWith('.ts') ? name+'.ts' : name, ctx);
+    return next(name.startsWith('.') && !name.endsWith('.ts') && !name.endsWith('.mjs') ? name+'.ts' : name, ctx);
   },
   load(url, ctx, next) {
     if (!url.endsWith('/MultiplayerClient.ts')) return next(url, ctx);

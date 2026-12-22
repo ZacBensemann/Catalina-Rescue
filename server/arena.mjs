@@ -1,3 +1,4 @@
+import {packArenaRows} from './arena-codec.mjs';
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
 import {firstRound,castVote,advancePlaylist} from './playlist.mjs';
@@ -12,6 +13,7 @@ import {roundClock} from './round-clock.mjs';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
 const livePoseMs=750;
+const poseIntervalMs=25;
 const arenaMaps=['lagoon','coral','reach','spires','fjord','rift'];
 export const isArenaMap=value=>arenaMaps.includes(value);
 
@@ -60,17 +62,33 @@ function botRoster({map,enemies,allies,enemySkill,allySkill,enemyModels,allyMode
 
 const pilot=(room,p)=>p.id===room.hostId || (p.seat==='wingman' && p.ready);
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e5);
-function multicast(room,kind,data,except,reliable=false){
+// Build once per negotiated format. In particular, never share encoded frame
+// buffers between compact and legacy recipients of the same snapshot.
+function frame(kind,data,reliable){
   const wire=JSON.stringify({t:'evt',kind,data});
-  // Give fresh state priority over cosmetic tracers. The relay can reuse
-  // one encoded frame across every pilot receiving this same message.
   const options={
     droppable:!reliable && (kind==='arenaState' || kind==='arenaTracer'),
     queueLimit:kind==='arenaTracer'?512:Math.min(12288,2*wire.length),
     shared:{},
   };
-  for(const p of room.players.values())if(p.id!==except && pilot(room,p))
-    p.sendRawText(wire,options);
+  return {wire,options};
+}
+
+function multicast(room,kind,data,except,reliable=false){
+  const large=kind==='arenaState' && data.rows.length>=8;
+  let plain,compact;
+  for(const p of room.players.values()){
+    if(p.id===except || !pilot(room,p))continue;
+    let packet;
+    if(large && p.arenaCodec===1){
+      compact??=frame(kind,{...data,rows:undefined,packedRows:packArenaRows(data.rows)},reliable);
+      packet=compact;
+    }else{
+      plain??=frame(kind,data,reliable);
+      packet=plain;
+    }
+    p.sendRawText(packet.wire,packet.options);
+  }
 }
 
 function openArena(room,client,settings,now){
@@ -156,26 +174,16 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     issueOrder(a,r,data.order,now);
     return true;
   }
-  if(kind==='arenaPose' && finite(data.pose,10) && now-r.at>=25){
-    const p=data.pose;
-    if(r.hp<100){
-      const resting=r.model==='catalina' && data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
-        Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
-      if(!resting)r.repairStart=undefined;
-      else if(r.repairStart===undefined || now-r.at>500)r.repairStart=now;
+  if(kind==='arenaPose' && finite(data.pose,10)){
+    if(now>=r.poseDue)applyPose(a,r,data,now,now);
+    else if(room.local!==true){
+      // A delayed network burst may contain several flight samples. Keep
+      // just the latest valid one for this life, without another timer.
+      r.pendingPose={pose:data.pose,at:now,moored:data.moored===true,
+        throttle:Number.isFinite(data.throttle)?data.throttle:undefined,
+        onWater:typeof data.onWater==='boolean'?data.onWater:undefined};
     }
-    r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
-    r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
-    r.pose=data.pose;r.at=now;
-    // Launch clearance is latched for the rest of this life, even on a low pass.
-    if(r.onDeck){
-      const site=a.carriers[r.team];
-      if(!Number.isFinite(r.shield))r.shield=now+10000;
-      if(p[1]>60 || Math.abs(p[0]-site.x)>50 || Math.abs(p[2]-site.z)>215){
-        r.onDeck=false;
-        r.shield=Math.min(r.shield,now);
-      }
-    }
+    return true;
   }
   if(kind==='arenaCrash')down(a,r,null,now);
   if(kind==='arenaBail' && !r.bot && r.hp<100 && now>=r.shield &&
@@ -187,7 +195,34 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   return true;
 }
 
+function applyPose(a,r,data,at,now){
+  // Freshness uses receipt time. Only actual applications reset the cap.
+  r.pendingPose=undefined;
+  r.poseDue=now+poseIntervalMs;
+  const p=data.pose;
+  if(r.hp<100){
+    const resting=r.model==='catalina' && data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
+      Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
+    if(!resting)r.repairStart=undefined;
+    else if(r.repairStart===undefined || at-r.at>500)r.repairStart=at;
+  }
+  r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
+  r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
+  r.pose=p;r.at=at;
+  // Launch clearance is latched for the rest of this life, even on a low pass.
+  if(r.onDeck){
+    const site=a.carriers[r.team];
+    if(!Number.isFinite(r.shield))r.shield=at+10000;
+    if(p[1]>60 || Math.abs(p[0]-site.x)>50 || Math.abs(p[2]-site.z)>215){
+      r.onDeck=false;
+      r.shield=Math.min(r.shield,at);
+    }
+  }
+}
+
 function interruptRepair(r){
+  // A queued mooring report cannot restart repairs after a shot or hit.
+  if(r.pendingPose)r.pendingPose.moored=false;
   r.repairStart=undefined;
   r.repairedUntil=undefined;
 }
@@ -257,6 +292,7 @@ function wreckSnapshot(a,now){
 }
 
 function down(a,r,killer,now){
+  r.pendingPose=undefined;
   interruptRepair(r);
   // Freeze the credited shooter's public row for this death. A disconnected
   // pilot may only have a score record, never expose its private scoreId.
@@ -379,7 +415,7 @@ export function tickArena(room,now=Date.now()){
       // launches use the round settings and returns keep their saved kit.
       const kit=room.local===true || saved ? undefined : p.arenaLoadout;
       const launch=kit && isArenaModelId(kit.model) && isArenaWeaponId(kit.weapon)?kit:a.settings;
-      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,
+      r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,poseDue:0,
         // A voted aircraft applies to every pilot in subsequent rounds.
         model:a.settings.quickPlay?.round>1?a.settings.model:launch.model,weapon:launch.weapon,...saved};
       if(r.hp && !a.winner)r.life=++a.serial;
@@ -550,6 +586,11 @@ function assignDeck(a,r){
 
 function simulate(room,a,activeBots,now){
   for(const r of a.rows.values()){
+    if(r.pendingPose && now>=r.poseDue){
+      const data=r.pendingPose;
+      r.pendingPose=undefined;
+      if(r.hp && now-data.at<=livePoseMs)applyPose(a,r,data,data.at,now);
+    }
     if(!r.hp && !(r.back>now)){
       if(a.settings.manualRespawn && !r.bot && r.deaths && !r.launch)continue;
       r.launch=undefined;
@@ -557,6 +598,7 @@ function simulate(room,a,activeBots,now){
       r.weapon=r.nextWeapon??r.weapon??'fifty_cal';
       r.nextModel=r.nextWeapon=undefined;
       r.next=0;
+      r.poseDue=0;
       r.life=++a.serial;r.hp=100;r.pose=null;r.at=0;r.back=0;r.shield=now+2000;r.hits=undefined;r.shotDown=r.killerId=undefined;
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.leak=r.flood=r.sunk=r.onWater=undefined;

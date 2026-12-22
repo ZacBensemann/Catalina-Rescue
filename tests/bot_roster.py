@@ -17,7 +17,13 @@ observe = """
     const samples = window.rosterSamples = [];
     function sample(packet) {
         if (samples.length >= 2 || packet?.kind !== 'arenaState') return;
-        const rows = packet.data.rows.filter(r => r.bot);
+        // Read the wire independently of the client decoder. The scoreboard
+        // assertions below require the actual game to decode the same pilots.
+        const packed = packet.data.packedRows;
+        window.compactRoster = !!packed;
+        const all = packed ? packed.map(([id,,team,,hp,,,,,model,,pose,,detail]) =>
+            ({id,team,hp,model,pose,...detail})) : packet.data.rows;
+        const rows = all.filter(r => r.bot);
         if (!rows.length || rows.some(r => !r.hp || r.pose?.length !== 10 ||
                 !r.pose.every(Number.isFinite))) return;
         const snapshot = rows.map(({id,model,team,skill,pose}) =>
@@ -102,6 +108,7 @@ def check(browser, hosted):
         page.wait_for_function('rosterSamples.length === 2')
         first, second = page.evaluate('rosterSamples')
         assert bool(sockets) == hosted, sockets
+        assert page.evaluate("window.compactRoster") == hosted
         for snapshot in (first, second):
             assert len(snapshot) == (8 if hosted else 4)
             for side, skill, models in [('blue' if hosted else None, 'cadet', enemies),

@@ -1,16 +1,20 @@
-// node tests/arena-soak.mjs [seconds=300]
+// node tests/arena-soak.mjs [seconds=300] [--packed]
 // Real time, hosted relay on a separate event loop. No TLS, WAN or rendering.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {Worker,isMainThread,parentPort} from 'node:worker_threads';
 import {createRelayServer} from '../server/relay.mjs';
+import {unpackArenaRows} from '../server/arena-codec.mjs';
+
+const packed=process.argv.includes('--packed');
+const codec=packed?{arenaCodec:1}:{};
 
 if(!isMainThread){
   const server=createRelayServer({serveGame:(_,res)=>res.end()});
   server.listen(0,'127.0.0.1',()=>parentPort.postMessage(server.address().port));
 }else{
-  const seconds=Number(process.argv[2]??300);
+  const seconds=Number(process.argv.slice(2).find(arg=>arg!=='--packed')??300);
   assert(Number.isSafeInteger(seconds) && seconds>=1 && seconds<=3600,'Expected 1–3600 seconds');
   const relay=new Worker(new URL(import.meta.url));
   const clients=[];
@@ -42,6 +46,13 @@ function pilot(port){
     if(m.t==='error' || m.t==='closed')throw Error(e.data);
     if(m.t==='pong')c.rtt.push(now-m.ts);
     if(m.t!=='evt' || m.kind!=='arenaState')return;
+    // All snapshots in this scenario have at least eight pilots. Measure
+    // the original wire text below, even when the decoded rows are larger.
+    if(packed){
+      assert(m.data.packedRows && !m.data.rows,'Expected negotiated packed arena rows');
+      m.data.rows=unpackArenaRows(m.data.packedRows);
+      assert(m.data.rows,'Decoder rejected the packed snapshot');
+    }else assert(m.data.rows && !m.data.packedRows,'Expected legacy arena rows');
     c.state=m.data;
     assert.equal(c.state.rows.length,16);
     assert.equal(c.state.rows.filter(p=>p.bot).length,14);
@@ -92,9 +103,9 @@ async function run(clients,seconds){
   host.peer=wing;
   wing.peer=host;
   await until(()=>clients.every(c=>c.socket.readyState===WebSocket.OPEN));
-  host.send({t:'host',mode:'wingman'});
+  host.send({t:'host',mode:'wingman',...codec});
   await until(()=>host.code);
-  wing.send({t:'join',code:host.code});
+  wing.send({t:'join',code:host.code,...codec});
   await until(()=>wing.id);
   wing.send({t:'ready',ready:true});
   await until(()=>wing.ready);
@@ -120,7 +131,7 @@ async function run(clients,seconds){
   const elapsed=(performance.now()-start)/1000;
   for(const c of clients){
     const frames=c.gaps.length;
-    console.log(JSON.stringify({team:c.self.team,seconds:+elapsed.toFixed(2),score:c.state.teams,
+    console.log(JSON.stringify({packed,team:c.self.team,seconds:+elapsed.toFixed(2),score:c.state.teams,
       posesSent:c.poses,snapshotsPerSec:+(frames/elapsed).toFixed(2),bytesPerSnapshot:Math.round(c.bytes/frames),
       gapsOver100ms:c.gaps.filter(v=>v>100).length,snapshotGapMs:stats(c.gaps),
       peerPoseMs:stats(c.lag),pingRttMs:stats(c.rtt)}));

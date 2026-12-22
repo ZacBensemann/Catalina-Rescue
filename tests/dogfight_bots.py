@@ -72,13 +72,18 @@ with sync_playwright() as p:
     print('Co-op offers separate fighter and escort counts and skills')
 
     choose(host, 'fight-rules', 'arena')
+    choose(host, 'round-end', 'kills')
+    choose(host, 'ffa-limit', '10')
     choose(host, 'bot-enemies', '2')
     choose(host, 'enemy-skill', 'cadet')
     expect(host.locator('#bot-allies')).to_be_hidden()
     host.click('#btn-run')
     expect(host.locator(rows)).to_have_count(3)
     expect(host.locator(rows + '[data-bot=cadet]')).to_have_count(2)
-    expect(host.locator('#arena-team-score')).to_be_hidden()
+    # Free-for-all shares the objective strip but has no team scores.
+    expect(host.locator('#arena-goal')).to_have_text('First to 10 kills')
+    for team in ('red', 'blue'):
+        expect(host.locator(f'#arena-team-score [data-team={team}]')).to_be_hidden()
     print('Solo free-for-all launched against two Cadets')
 
     host.click('#btn-hud-lobby')

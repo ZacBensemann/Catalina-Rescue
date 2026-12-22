@@ -1,3 +1,4 @@
+import {unpackArenaRows} from '../../server/arena-codec.mjs';
 /**
  * MAYDAY: PACIFIC — Multiplayer client (browser / Quest 3 / phone).
  *
@@ -562,7 +563,7 @@ export class MultiplayerClient {
         }
       }
       const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-      this.send(request);
+      this.send({...request,arenaCodec:1});
       return (await reply) || null;
     } finally {
       this.joining=false;
@@ -900,6 +901,12 @@ export class MultiplayerClient {
         this.emit('chat', msg);
         break;
       case 'evt':
+        if(msg.kind==='arenaState' && msg.data && 'packedRows' in msg.data){
+          const rows=unpackArenaRows(msg.data.packedRows);
+          if(!rows)return;
+          delete msg.data.packedRows;
+          msg.data.rows=rows;
+        }
         this.emit('gameEvent', msg);
         break;
       default:
