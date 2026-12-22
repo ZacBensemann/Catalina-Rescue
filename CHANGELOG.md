@@ -16,6 +16,8 @@
 
 ## 2026-12-22
 
+- **Codex · `6fc0ab4` · [Shared room setup](GAME_DESIGN.md#game-feel)** — Invite links and Host / Join now use the room dock. Guests see live, locked host settings and keep personal crew actions. Updated main, startGame, CrewLink, LobbyUI, ModeLibrary, solo-setup.css and hosted, mode_library, shared_setup browser tests. Build and 1,051 automated checks passed, plus shared setup, pre-host loadout, all mode choices on desktop and emulated touch, and remote station tests.
+
 - **Codex · `8e9e164` · [Multiplayer layout](GAME_DESIGN.md#game-feel)** — Shared right-hand setup with Solo Play. Host / Join follows mode selection. Updated ModeLibrary, LobbyUI, DispatchPreview, SortieKeys, room-dock.css, solo-setup.css and tests/{hosted,mode_library}.py. Build and 1,051 tests passed. Edge passed all 25 choices on desktop and emulated mobile, pre-host kit and 46 hosted kit changes.
 
 - **Codex · Fly v71 · `ec25184`** — Published game code `25cbb8f` to Singapore. Health and production bundle verification passed. Two live browser pilots launched in a Corsair and a Spitfire with separate guns, then left the room independently. No account or hosting changes.

@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Give all pilots the same match setup view~~ *(Implemented 2026-12-22 by Codex — `6fc0ab4` — Guests follow host changes in the right panel and use Crew for personal choices.)*
+
 - [x] ~~Align multiplayer and solo flight setup~~ *(Implemented 2026-12-22 by Codex — `8e9e164` — Keep the selected mode on the left and show settings on the right, stacking on narrow screens.)*
 
 - [x] ~~Preserve round credit during host changes and reuse bot targeting buffers~~ *(Implemented 2026-12-22 by Codex — `25cbb8f` — Settle timed free-for-all before removing a departing winner. Reconnects recover the winning identity and personal capture totals, without restoring flag possession. Bot target selection reuses array storage.)*

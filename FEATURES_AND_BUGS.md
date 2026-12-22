@@ -55,6 +55,8 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Share host match settings read-only and replace the lobby popup with docked crew controls~~ (Codex, 2026-12-22, `6fc0ab4`)
+
 - [x] ~~Keep multiplayer mode settings on the right like Solo Play~~ (Codex, 2026-12-22, `8e9e164`)
 
 - [x] ~~Preserve round credit during host changes and reuse bot targeting buffers~~ (Codex, 2026-12-22, `25cbb8f`)
