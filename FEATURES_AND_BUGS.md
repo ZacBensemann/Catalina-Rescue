@@ -24,6 +24,9 @@
 
 ## New Feature Ideas & Modes Roadmap — For Astra Pickup (2026-12-17)
 
+- [x] ~~Evacuate stranded groups during an eruption~~ *(2026-12-22, Codex, `a7ab310`) Solo Play → Volcanic Evacuation adds three timed Catalina pickups and a tender return on all six Pacific maps. Choose a new route or retry the same dispatch.*
+- [ ] Verify the evacuation HUD, boarding feedback and sustained frame times on a physical phone. Browser touch emulation uses the desktop GPU.
+
 - [ ] **Destructive Crash Animations, Collision Physics & Post-Crash Fate Banner:** Replace abrupt sortie termination on terrain, water, and mid-air plane-to-plane crashes with destructive crash animations and crash/breakup physics (wing/fuselage debris, fire/smoke plumes, tumbling wreckage, impact splash/skid physics). Keep gameplay/camera running for a cinematic beat after impact while showing a non-abrupt fate banner ("You have crashed / You have died" describing the fate of the aircraft & crew) before offering retry/respawn.
 - [ ] **Bombing Mechanic & Anti-Defense Strike Game Mode:** Add a ballistic bomb-drop / bombsight mechanic (usable by Pilot or Ops/Bombardier station) and a dedicated Strike game mode targeting land-based batteries/installations and ocean-based gunboats/naval defenses with splash damage, craters/plumes, and AA resistance.
 - [ ] **Tasman / Motueka Skydive Simulator (Easter Egg & Dedicated Game Mode):** On the Tasman (NZMK Motueka) map, allow jumping out of the plane as an Easter egg when flying loosely over Motueka Airport — plus a dedicated Skydive Simulator game mode where you fly yourself up to jump altitude and exit — featuring a first-person jump exit & freefall visual experience and controllable parachute canopy flight back to the drop zone (architected cleanly so it can later be split into a standalone Skydive Simulator if desired).

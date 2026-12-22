@@ -16,6 +16,12 @@
 
 ## 2026-12-22
 
+### Volcanic Evacuation · Codex · `a7ab310` · local build
+
+- [Game Feel](GAME_DESIGN.md#game-feel) covers the solo Catalina rescue. Fly three timed approaches across 87 itineraries, taxi near each raft and take survivors back to the tender. A missed pickup keeps the next site playable. Career rescue credit requires delivery.
+- Changed game and route logic in `src/game`, `src/startGame.ts`, `src/types.ts`, landing and mass handling in `src/mechanics` and `src/physics`, eruption effects and passenger models in `src/audio`, `src/entities`, `src/graphics` and `src/world`, menus and flight displays in `src/ui`, test registration in `package.json` and checks in `tests`.
+- Verified 1,083 tests and the public build. Simulated all 87 routes on Ace in Standard, Heavy lift and Aftershocks. A real-time Edge pilot using flight controls delivered seven people in 217 seconds. Browser checks covered menu layouts, ordinary rescue after exit, full and partial delivery, two failure cases, pause, retry and a new route. Desktop Edge recorded 59.9 FPS across 24 summit views at 1440 × 900 and 12 emulated touch views on the same GPU. The offline audio test verified eruption distance, stereo direction and cancellation. A second real-time flight delivered 18 of 18 in 164 seconds on Coral Crown.
+
 - **Codex · Fly v73 · `e20372f`** — Published `2a67bc1`. Fly health passed, both public JavaScript bundles matched the production build. Live two-pilot checks covered roster, readiness, two dogfight returns, Free Flight, co-op and independent guest exit. Updated HANDOFF.md and CHANGELOG.md.
 
 - **Codex · `2a67bc1` · [Squadron lobby, voice and match return](GAME_DESIGN.md#game-feel)** — Live roster, R3 talk and same-room relaunch. Updated relay, MultiplayerClient, startGame, RoomRoster, LobbyUI, CrewLink, HudUI, VoiceChat, VoicePad, InputManager, pause and roster styles and six test files. Production build and 1,054 tests passed. Local Edge verified two manual arena returns, Free Flight, co-op, independent departure, automatic scored return and relaunch, and three-way voice with simulated R3.

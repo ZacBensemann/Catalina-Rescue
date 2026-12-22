@@ -368,6 +368,8 @@
 
 ## Game Feel
 
+- [x] ~~Fly a changing volcanic rescue with real water approaches~~ *(Implemented 2026-12-22 by Codex — `a7ab310`: Choose Standard, Heavy lift, Aftershocks, Ashfall or a random incident. Three timed water pickups lead back to the tender. Passengers add 75 kg each. The first touchdown on each final approach earns a landing grade. Ash dims the horizon and gusts disturb the Catalina near the plume. The map marks the surge radius. Retry preserves the route, while New route changes the sites.)*
+
 - [x] ~~Show aircraft and readiness in the centre of the lobby while editing settings~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — Centre column or narrow-screen strip)*
 - [x] ~~Hold R3 for push-to-talk and tap for landing gear~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — 320 ms hold after joining voice, custom mappings take priority)*
 - [x] ~~Let the host return everyone to the room and keep individual departure separate~~ *(Implemented 2026-12-22 by Codex — `2a67bc1` — 12 seconds for final scores, Quick Play keeps its vote)*
