@@ -49,6 +49,19 @@ export function startGame(crew: CrewLink) {
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onLeaveMatch: leaveMatch,
+    onCrewLobby: ()=>{
+      const arena=lastConfig.arena;
+      if(!arena || !net.inRoom)return;
+      // Retain the finished round id until a new launch, so late snapshots
+      // cannot re-open the debrief while the pilots edit their next kit.
+      engine.setPaused(true);
+      squadron.update(undefined);
+      hud.hide();
+      lobby.show(false);
+      const multi=lobbyRoot.querySelector<HTMLButtonElement>('#group-multi')!;
+      if(multi.getAttribute('aria-expanded')!=='true')multi.click();
+      crew.prepareNextFlight(!!arena.carrierStart);
+    },
     onOpenLobby: () => {
       if(lastConfig.arena?.quickPlay && engine.playlistFinished){
         net.leaveRoom();
@@ -218,6 +231,7 @@ export function startGame(crew: CrewLink) {
     // shared flight. Do not leave a resumable offline copy behind.
     const arena=!!(lastConfig.arena || lastConfig.localArena);
     joined=undefined;
+    if(!net.inRoom && !arena)engine.logDeparture();
     net.leaveRoom();
     if(arena){
       exitArena(); // May already have run via the synchronous status event.
@@ -269,7 +283,25 @@ export function startGame(crew: CrewLink) {
     if(msg.kind==='arenaClosed' && msg.data?.id===lastConfig.arena?.id){exitArena();return;}
     if(msg.kind!=='arenaState' || !arenaPilot())return;
     const state=msg.data as unknown as import('./game/Arena').ArenaState;
-    if(lastConfig.arena?.id===state.id){engine.syncArena(state);return;}
+    if(lastConfig.arena?.id===state.id){
+      // The relay keeps running under the pause screen. Reveal the ballot
+      // once at full time without ejecting pilots from settings or setup.
+      if(engine.syncArena(state) && lobbyRoot.classList.contains('pause-only')){
+        const showResults=()=>{
+          if(lastConfig.arena?.id!==state.id || !lobbyRoot.classList.contains('pause-only'))return;
+          const dialog=document.querySelector('dialog[open]');
+          if(dialog){
+            dialog.addEventListener('close',showResults,{once:true});
+            return;
+          }
+          lobby.hide();
+          hud.show();
+          engine.setPaused(false);
+        };
+        showResults();
+      }
+      return;
+    }
     const cfg=structuredClone(defaultConfig);
     cfg.arena=state;
     cfg.sortie='dogfight';

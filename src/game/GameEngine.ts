@@ -270,6 +270,12 @@ export class GameEngine {
     return true;
   }
 
+  logDeparture(){
+    if(!this.paused || !this.canResume() || this.arena || multiplayer.inRoom || this.logPilot)return;
+    const rescued=this.entities.objectives.filter(o=>o.type==='rescue' && o.completed).length;
+    this.saveFlight(rescued,true);
+  }
+
   private saveFlight(rescued:number,leaving=false){
     if(this.logged || !this.running || this.logSeconds<=0)return;
     const arena=this.arena, formation=this.formation, series=formation?.series, duel=formation?.duel;
@@ -285,7 +291,7 @@ export class GameEngine {
       : duel?.kills[multiplayer.isHost?'lead':'rival'];
     const result=arena ? (!arena.state.winner?'Departed':arena.state.winner==='draw'?'Draw'
       : arena.state.winner===own?.team || (arena.state.winner==='ffa' && arena.state.winnerId===this.logPilot)?'Victory':'Defeat')
-      : leaving?'Completed':duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
+      : leaving?(this.canFinishFreeFlight()?'Completed':'Departed'):duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
     this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
@@ -301,7 +307,8 @@ export class GameEngine {
   }
   syncArena(state:ArenaState){
     if(!this.arena || this.arena.state.id!==state.id)return;
-    if(state.winner && !this.arena.state.winner){
+    const finished=!!state.winner && !this.arena.state.winner;
+    if(finished){
       // Simulation stops at the result, but the replay camera keeps rendering.
       this.entities.tracers.clear();
       this.entities.projectiles.length=0;
@@ -334,6 +341,7 @@ export class GameEngine {
     }
     if(state.wrecks)this.arena.sites.sync(state.wrecks);
     this.arena.state=state;
+    return finished;
   }
   private showArenaTracer(shot:number[]){
     if(this.arena?.state.winner)return;

@@ -45,10 +45,39 @@ with sync_playwright() as driver:
         host.click('#pause-leave-match')
         expect_main_menu(host)
         expect(wing.locator('#end-title')).to_have_text('DUEL INTERRUPTED')
+        expect(wing.locator('#btn-end-lobby')).to_have_text('MAIN MENU')
+        expect(wing.locator('#btn-end-leave')).to_be_hidden()
         host.keyboard.press('Escape')
         host.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
         expect_main_menu(host)
         assert not errors, errors
         print('Host left duel via pause, wing saw interruption, Escape kept the main menu open')
+        # Reverse the departure. The surviving host can leave directly from
+        # the result even at short landscape and portrait sizes.
+        host.goto(url + '/?host=1')
+        expect(code).to_have_text(re.compile(r'^\d{5}$'))
+        wing.goto(url + '/?crew=1&code=' + code.inner_text())
+        wing.click('[data-station=wingman]')
+        expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+        host.click('#link-back')
+        choose_sortie(host, 'dogfight')
+        host.select_option('#fight-rules', 'duel')
+        host.click('#btn-run')
+        expect(wing.locator('#hud-mission-pill')).to_contain_text('DUEL')
+        wing.click('#btn-hud-lobby')
+        wing.click('#pause-leave-match')
+        expect_main_menu(wing)
+        expect(host.locator('#end-summary')).to_contain_text('Opponent left')
+        for width,height in [(1280,720),(740,305),(320,568)]:
+            host.set_viewport_size(dict(width=width,height=height))
+            for selector in ('#btn-end-restart','#btn-end-lobby','#btn-end-leave'):
+                button=host.locator(selector)
+                expect(button).to_be_in_viewport(ratio=.99,timeout=5000)
+                button.click(trial=True)
+        host.screenshot(path='screenshots/duel-exit.jpg')
+        host.click('#btn-end-leave')
+        expect_main_menu(host)
+        assert not errors,errors
+        print('Host left from the duel results after a forfeit')
     finally:
         browser.close()

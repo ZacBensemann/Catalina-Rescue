@@ -66,6 +66,7 @@ def player(browser, query, errors):
             const packet=JSON.parse(event.data);
             if(packet.kind!=='arenaState')return;
             const {rows,id}=packet.data;
+            window.lastArenaId=id;
             const red=rows.find(row=>row.team==='red'), blue=rows.find(row=>row.team==='blue');
             if(!red || !blue)return;
             window.kitHistory.push({id,life:red.life,model:red.model,weapon:red.weapon,
@@ -141,18 +142,56 @@ def check(browser):
         expect(host.locator('#arena-results')).to_be_visible()
     finally:
         host.keyboard.up('Space')
-    for page, outcome in [(host,'Victory'),(wing,'Defeat')]:
+    for page, outcome in [(wing,'Defeat'),(host,'Victory')]:
         expect(page.locator('#arena-winner')).to_have_text('RED WINS')
         assert page.evaluate("kitHistory.some(r=>r.blueHp===75 && r.hits===1)"), 'Expected 25 damage'
         assert page.evaluate("kitHistory.at(-1).hits===4 && kitHistory.at(-1).blueHp===0")
+        page.evaluate('delete window.laneZ')
+        expect(page.locator('#arena-lobby')).to_have_text('Crew lobby')
         page.click('#arena-lobby')
         expect(page.locator('#lobby-root')).to_be_visible()
+        expect(page.locator('#crew-link.room-docked[open]')).to_be_visible(timeout=5000)
+        expect(page.locator('#link-arena-model')).to_be_visible(timeout=5000)
+        expect(page.locator('#pause-screen')).to_be_hidden()
+        expect(page.locator('#link-room-code')).to_have_text(code)
         saved, prior = page.evaluate("JSON.parse(localStorage.getItem('mayday.pilotLog.v1'))")
         assert prior['mode']=='Free Flight'
         assert saved['result']==outcome and saved['deaths']==1, saved
         assert saved['kills']==int(page is host), saved
     assert not errors, errors
     print('Unboosted 20 mm hits, victory, debrief exit and both logbooks verified')
+
+    # Both pilots change launch equipment in the same room. Changing rules
+    # must keep their choices and leave the previous match's result behind.
+    pilots = [(host, 'mustang', 'heavy', 'Mustang · Heavy'),
+              (wing, 'zero', 'autocannon', 'Zero · 20 mm')]
+    for page, model, weapon, _ in pilots:
+        page.select_option('#link-arena-model', model)
+        page.select_option('#link-arena-weapon', weapon)
+    for page, model, weapon, _ in pilots:
+        expect(page.locator('#link-names [data-kit]')).to_have_text([p[3] for p in pilots])
+        expect(page.locator('#link-arena-model')).to_have_value(model)
+        expect(page.locator('#link-arena-weapon')).to_have_value(weapon)
+    host.click('#list-multi [data-mode-choice=arena]')
+    expect(host.locator('#fight-rules')).to_have_value('arena')
+    expect(host.locator('#pacific-plane')).to_have_value('mustang')
+    expect(host.locator('#arena-weapon')).to_have_value('heavy')
+    expect(wing.locator('#link-plan')).to_contain_text('Free-for-all')
+    expect(wing.locator('#link-arena-model')).to_have_value('zero')
+    expect(wing.locator('#link-arena-weapon')).to_have_value('autocannon')
+    host.select_option('#bot-enemies', '0')
+    host.click('#btn-run')
+    for page, _, _, label in pilots:
+        page.wait_for_function('lastArenaId !== kitHistory[0].id')
+        expect(page.locator('#hud-mission-pill')).to_contain_text('FREE-FOR-ALL')
+        expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
+        expect(page.locator('#arena-kit-current')).to_be_visible()
+        expect(page.locator('#arena-kit-current')).to_have_text(label)
+        for selector in ('#crew-link', '#arena-results', '#pause-screen', '#respawn-kit'):
+            expect(page.locator(selector)).to_be_hidden()
+    assert host.evaluate('lastArenaId') == wing.evaluate('lastArenaId')
+    assert not errors, errors
+    print('Both pilots reopened Crew lobby and launched Free-for-all with their new kits')
 
 
 with sync_playwright() as driver:

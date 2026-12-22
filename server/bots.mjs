@@ -111,19 +111,25 @@ function committedPass(s,p,target,distance,now,delay){
 // Only used during a single synchronous target selection. Rebuild per pilot:
 // an earlier wingman may have changed target or position in this very tick.
 const focuses=[],wounded=[];
+// Reuse the backing storage across pilots. Only the occupied prefix is
+// read, and references to player rows are released after each selection.
+let focusCount=0,woundedCount=0;
+function releaseWounded(){
+  while(woundedCount)wounded[--woundedCount]=undefined;
+}
 function gatherAllies(bot,rows,now){
-  focuses.length=wounded.length=0;
+  focusCount=0;
   for(const ally of rows.values()){
     if(ally.team!==bot.team || ally.id===bot.id || !ally.hp ||
        !ally.pose || now-ally.at>750)continue;
-    if(ally.bot && ally.flight && !(ally.flight.breakUntil>now))focuses.push(ally.flight.focus);
-    if(bot.team && !(ally.shield>now) && ally.hp<=70)wounded.push(ally);
+    if(ally.bot && ally.flight && !(ally.flight.breakUntil>now))focuses[focusCount++]=ally.flight.focus;
+    if(bot.team && !(ally.shield>now) && ally.hp<=70)wounded[woundedCount++]=ally;
   }
 }
 
 function pressure(id){
   let committed=0;
-  for(let i=0;i<focuses.length;i++){
+  for(let i=0;i<focusCount;i++){
     if(focuses[i]===id && ++committed===4)return 3;
   }
   return Math.max(0,committed-1);
@@ -132,7 +138,7 @@ function pressure(id){
 function teamCost(row,baseCost,ace,d2){
   let cover=1;
   if(d2<=(ace?950:750)**2){
-    for(let i=0;i<wounded.length;i++){
+    for(let i=0;i<woundedCount;i++){
       const ally=wounded[i];
       if(!onTail(row.pose,ally.pose))continue;
       // Choose the most urgent rescue. Multiple allies do not stack bonuses.
@@ -151,7 +157,7 @@ export function targetCost(bot,row,rows,baseCost,now){
   gatherAllies(bot,rows,now);
   const p=bot.pose,q=row.pose;
   const cost=teamCost(row,baseCost,bot.skill==='ace',(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2);
-  wounded.length=0;
+  releaseWounded();
   return cost;
 }
 
@@ -254,13 +260,13 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     // Even the strongest rescue bonus cannot beat this score. Keep ties
     // in roster order, and always evaluate collision threats above.
     const coordinated=teamwork && !(row.shield>now);
-    if(base>=0 && base*(coordinated && wounded.length ? (ace ? .34 : .52) : 1)>=best)continue;
+    if(base>=0 && base*(coordinated && woundedCount ? (ace ? .34 : .52) : 1)>=best)continue;
     // In free-for-all, other attackers are also fair targets. Prefer
     // an open pass, regardless of whether a person or AI is at the controls.
     const cost=coordinated ? teamCost(row,base,ace,d2) : base*(1+2*pressure(row.id));
     if(cost<best){best=cost;target=row;}
   }
-  wounded.length=0; // Don't retain player rows between calls.
+  releaseWounded();
   if(target?.id!==s.focus){
     s.focus=target?.id;
     s.trackAt=s.commitUntil=undefined;

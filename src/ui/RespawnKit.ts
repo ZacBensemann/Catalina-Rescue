@@ -24,7 +24,7 @@ function step<T>(items:T[],current:T,delta:number):T {
 function picker(id:'model'|'weapon',label:string,key:string){
   return `<div class="kit-picker" role="group" aria-label="${label}">
     <button type="button" data-kit="${id}-prev" aria-label="Previous ${label}">‹</button>
-    <div><small>${label} <kbd>${key}</kbd></small>
+    <div><small>${label} <kbd>${key}</kbd><span class="kit-direction" aria-hidden="true">${id==='model'?'← →':'↑ ↓'}</span></small>
       <output id="respawn-${id}" aria-label="Next ${label}"></output><span class="kit-role"></span></div>
     <button type="button" data-kit="${id}-next" aria-label="Next ${label}">›</button>
   </div>`;

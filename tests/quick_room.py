@@ -10,6 +10,7 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+handoff = os.environ.get('VOTE_HOST_EXIT') == '1'
 # Isolated relay wall clock. Advance once after both aircraft are flying.
 # Gradual steps let live sockets refresh lastSeen between heartbeat checks.
 CLOCK = """
@@ -37,7 +38,7 @@ def pilot(browser, url, errors):
             if msg.get('kind') == 'arenaState':
                 state = msg['data']
                 latest.update(state=state)
-                if sum(bool(row.get('pose')) for row in state['rows']) == 2:
+                if len(state['rows']) >= 2 and all(row.get('pose') for row in state['rows']):
                     latest['flying'] = state['id']
 
     latest = {}
@@ -61,9 +62,14 @@ def check(browser, url, server):
     host.click('[data-mode-group=multi]')
     host.click('[data-mode-choice=quick]')
     host.screenshot(path='screenshots/squad-home.jpg',quality=92)
+    peers = [(host, h), (wing, w)]
+    if handoff:
+        third, t = pilot(browser, url+'/?crew=1&code='+code.inner_text(), errors)
+        third.click('[data-station=wingman]')
+        expect(host.locator('#link-count')).to_have_text('3 / 3 READY')
+        peers.append((third,t))
     host.select_option('#bot-enemies', '0')
     host.click('#btn-run')
-    peers = [(host, h), (wing, w)]
 
     def flying(round_number):
         deadline = time.monotonic()+45
@@ -71,25 +77,66 @@ def check(browser, url, server):
             host.wait_for_timeout(100)
             if all(p.get('state', {}).get('quickPlay', {}).get('round') == round_number
                    and p.get('flying') == p['state']['id'] for _, p in peers):
-                assert h['state']['id'] == w['state']['id']
-                return h['state']['id']
+                assert len({p['state']['id'] for _,p in peers}) == 1
+                return peers[0][1]['state']['id']
         raise AssertionError(('Pilots failed to enter round', round_number, errors, h, w))
 
     first = flying(1)
     for page, data in peers:
-        expect(page.locator('#arena-scores tbody tr')).to_have_count(2)
+        expect(page.locator('#arena-scores tbody tr')).to_have_count(len(peers))
         expect(page.locator('#hud-alt')).to_be_visible()
         assert data['state']['quickPlay']['mode'] == 'ffa'
-    print('Two active pilots in Quick Play', first, flush=True)
-    server.stdin.write(b'advance\n')
-    server.stdin.flush()
+    print(len(peers), 'active pilots in Quick Play', first, flush=True)
+    realtime = os.environ.get('REALTIME_QUICK_ROOM') == '1'
+    if realtime:
+        # Keep two normal clients connected through a complete unaccelerated
+        # round and open the pause screen just before the vote.
+        deadline = time.monotonic() + 315
+        mark = 240
+        while time.monotonic() < deadline:
+            host.wait_for_timeout(500)
+            remaining = h['state']['clock']['seconds']
+            if remaining <= mark:
+                assert h['state']['id'] == w['state']['id'] == first
+                assert abs(w['state']['clock']['seconds'] - remaining) <= 2
+                print('Shared round seconds remaining', remaining, flush=True)
+                mark -= 60
+            if remaining <= 8:
+                break
+        else:
+            raise AssertionError('Quick Play clock did not advance')
+    pause = os.environ.get('VOTE_WHILE_PAUSED')
+    if pause:
+        wing.click('#btn-hud-lobby')
+        expect(wing.locator('#pause-leave-match')).to_be_visible()
+        if pause == 'settings':
+            wing.click('#pause-settings')
+            expect(wing.locator('#flight-settings')).to_be_visible()
+        print('Wing paused before full time', pause, flush=True)
+    if not realtime:
+        server.stdin.write(b'advance\n')
+        server.stdin.flush()
     card = '#arena-vote button[data-vote="2"]'
+    ballot_timeout = 23000 if realtime else 15000
+    if pause == 'settings':
+        expect(host.locator(card)).to_be_visible(timeout=ballot_timeout)
+        expect(wing.locator('#flight-settings')).to_be_visible()
+        wing.keyboard.press('Escape')
+        expect(wing.locator('#flight-settings')).to_be_hidden()
+    if handoff:
+        expect(host.locator(card)).to_be_visible(timeout=ballot_timeout)
+        host.click('#arena-vote button[data-vote="0"]')
+        expect(host.locator('#arena-vote button[data-vote="0"]')).to_have_attribute('aria-pressed','true')
+        host.click('#arena-lobby')
+        expect(host.locator('#group-solo')).to_be_visible()
+        peers.pop(0)
+        print('Host left after voting for a different option', flush=True)
     for page, data in peers:
-        expect(page.locator(card)).to_be_visible()
+        expect(page.locator(card)).to_be_visible(timeout=ballot_timeout)
         expect(page.locator('#arena-rematch')).to_be_hidden()
         expect(page.locator('#arena-vote button')).to_have_count(3)
         page.click(card)
-    selected = h['state']['quickPlay']['vote']['options'][2]
+    selected = w['state']['quickPlay']['vote']['options'][2]
     for page, data in peers:
         expect(page.locator(card+' b')).to_have_text('2 votes', timeout=9000)
         expect(page.locator(card)).to_have_attribute('aria-pressed', 'true')

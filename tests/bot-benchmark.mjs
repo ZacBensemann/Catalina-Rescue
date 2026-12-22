@@ -1,11 +1,13 @@
 // node tests/bot-benchmark.mjs
 // Five simulated minutes per matchup at the relay's normal 20 Hz.
-// Measures combat pacing, not wall-clock performance or network throughput.
+// Pass --timing for whole relay tick timings including combat and encoding,
+// excluding sockets, rendering and the checks below.
 import assert from 'node:assert/strict';
 import {arenaEvent,tickArena} from '../server/arena.mjs';
 
 const duration=300000;
 const round=n=>Math.round(n*100)/100;
+const times=process.argv.includes('--timing')?[]:undefined;
 
 function battle(map,red,blue){
   const host={id:'host',name:'Host',sendRawText(){}};
@@ -26,7 +28,9 @@ function battle(map,red,blue){
   let samples=0,speedSum=0,low=Infinity,high=0,slow=Infinity,fast=0;
   let kills=0,first=0,last=0,gap=0;
   for(let now=50;now<=duration;now+=50){
+    const start=times && performance.now();
     tickArena(room,now);
+    if(times)times.push((performance.now()-start)*1000);
     if(teams.red+teams.blue>kills){
       kills=teams.red+teams.blue;
       first ||= now;
@@ -60,4 +64,10 @@ for(const map of ['lagoon','reach']){
     console.log(JSON.stringify(battle(map,skill,skill)));
   }
   console.log(JSON.stringify(battle(map,'ace','cadet')));
+}
+
+if(times){
+  times.sort((a,b)=>a-b);
+  console.log(JSON.stringify({ticks:times.length,meanTickUs:round(times.reduce((a,b)=>a+b,0)/times.length),
+    p95TickUs:round(times[Math.ceil(times.length*.95)-1])}));
 }

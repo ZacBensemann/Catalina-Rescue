@@ -186,3 +186,14 @@ html #hud-root:has(#respawn-kit.manual:not([hidden])) :is(#duel-fate:not(:empty)
 @media(max-width:360px){
   #respawn-kit.manual .kit-picker { grid-template-columns:36px minmax(0,1fr) 36px }
 }
+
+/* Show the hat or D-pad axes in the shortcut slot on a connected controller. */
+#respawn-kit .kit-direction,
+#respawn-kit[data-directions] .kit-picker kbd { display:none }
+#respawn-kit[data-directions] .kit-direction {
+  display:inline;
+  color:#ffce84;
+  font:700 12px/1 system-ui;
+  letter-spacing:-.08em;
+  white-space:nowrap;
+}

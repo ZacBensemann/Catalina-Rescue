@@ -66,3 +66,21 @@
   #arena-results .arena-debrief:has(#arena-career:not([hidden])) { gap: 4px; padding-block: 5px }
   .career-strip:not([hidden]) { padding-block: 4px; gap: 3px 6px }
 }
+
+#hud-end-modal .end-buttons:has(#btn-end-leave:not([hidden])) {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:6px;
+}
+#hud-end-modal .end-buttons:has(#btn-end-leave:not([hidden])) button {
+  min-width:0;
+  min-height:44px;
+  padding:8px 4px;
+  font-size:12px;
+  line-height:1.15;
+  white-space:normal;
+}
+#hud-end-modal #btn-end-leave { color:#ffdad0; border-color:#ee93847a; background:#542a29 }
+#hud-end-modal #btn-end-leave:hover { background:#743731 }
+#hud-end-modal .end-buttons button[hidden] { display:none }

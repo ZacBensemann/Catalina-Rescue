@@ -225,6 +225,7 @@ export class HudUI {
       onRearPeek: (held:boolean)=>void;
       onOpenLobby: () => void;
       onLeaveMatch: () => void;
+      onCrewLobby: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
       onArenaRematch: () => void;
@@ -274,7 +275,7 @@ export class HudUI {
       this.gearHint=suffix(key('gear'));
       const mute=this.readouts.get('#btn-hud-mute')!;
       setReadout(mute,(mute.textContent?.startsWith('MUTED')?'MUTED':'AUDIO')+this.muteHint);
-      setReadout(this.readouts.get('#btn-hud-lobby')!,'LOBBY'+suffix(pause==='Esc'?'ESC':pause));
+      setReadout(this.readouts.get('#btn-hud-lobby')!,'MENU'+suffix(pause==='Esc'?'ESC':pause));
       this.readouts.get('#btn-hud-bomb')!.title='Drop bomb'+suffix(key('dropBomb'));
       // Refresh even if the gear position is unchanged after rebinding.
       delete this.readouts.get('#btn-hud-gear')!.dataset.state;
@@ -307,8 +308,14 @@ export class HudUI {
       }
       callbacks.onArenaRematch();
     });
+    this.container.querySelector('#btn-end-leave')?.addEventListener('click',callbacks.onLeaveMatch);
     this.container.querySelector('#arena-leave')?.addEventListener('click',callbacks.onLeaveMatch);
-    this.container.querySelector('#arena-lobby')?.addEventListener('click', callbacks.onOpenLobby);
+    this.container.querySelector('#arena-lobby')?.addEventListener('click',()=>{
+      const round=this.lastArena;
+      if(round?.winner && !round.local && !round.quickPlay && !betaClosed(round) && net.inRoom)
+        callbacks.onCrewLobby();
+      else callbacks.onOpenLobby();
+    });
     this.container.querySelector('#btn-hud-bomb')?.addEventListener('click', callbacks.onDropBomb);
     this.container.querySelector('#btn-hud-gear')?.addEventListener('click', callbacks.onToggleGear);
   }
@@ -447,7 +454,7 @@ export class HudUI {
         <button id="btn-hud-cam" class="hud-btn">CHASE</button>
         <button id="btn-hud-settings" aria-label="Flight settings" class="hud-btn">⚙</button>
         <button id="btn-hud-mute" class="hud-btn">AUDIO</button>
-        <button id="btn-hud-lobby" class="hud-btn">LOBBY</button>
+        <button id="btn-hud-lobby" class="hud-btn" title="Flight menu · Resume, settings and exit">MENU</button>
       </div>
 
       <!-- Center Ops Action Banner (when winching/defusing) -->
@@ -532,7 +539,8 @@ export class HudUI {
           </div>
           <div class="end-buttons">
             <button id="btn-end-restart" class="btn-launch">FLY AGAIN</button>
-            <button id="btn-end-lobby" class="hud-btn big">CREW LOBBY</button>
+            <button id="btn-end-lobby" class="hud-btn big">MAIN MENU</button>
+            <button id="btn-end-leave" class="hud-btn big" hidden>LEAVE ROOM</button>
           </div>
         </div>
       </div>
@@ -1340,6 +1348,8 @@ export class HudUI {
         endModal.dataset.scored=scoreKey;
         renderStandings(table,snap.standings.rows,snap.standings.pilot);
       }
+      setReadout(q('#btn-end-lobby'),net.inRoom?'CREW LOBBY':'MAIN MENU');
+      q('#btn-end-leave').hidden=!net.inRoom;
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
       if(operation && snap.missionState==='victory'){
         const route=operation.route==='strike'?'Strike':'Recon';

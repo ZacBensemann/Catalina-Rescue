@@ -62,3 +62,16 @@ body:has(#lobby-root.pause-only:not(.online-pause)) #crew-link-open {
 @media(max-width:680px){
   #lobby-root.pause-only.online-pause:has(#pause-screen){padding-top:106px}
 }
+/* In landscape the Crew and Voice buttons fit beside the pause card.
+   Release the empty toolbar space reserved above the flight setup menu. */
+@media(min-width:681px) and (max-height:510px){
+  #lobby-root.pause-only:has(#pause-screen){border-top-width:0!important}
+}
+@media(min-width:681px) and (max-height:330px){
+  /* Leave space for a fourth row when Photo mode or Finish flight is available. */
+  #lobby-root.pause-only:has(#pause-screen){padding-block:6px}
+  #lobby-root.pause-only #pause-screen{padding-block:9px}
+  #pause-screen h2{font-size:24px;margin:4px 0 8px}
+  #pause-screen p{margin:-4px 0 8px;font-size:13px}
+  #pause-screen .resume-note{padding-block:7px}
+}

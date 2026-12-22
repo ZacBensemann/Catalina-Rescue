@@ -15,7 +15,7 @@ import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
 const livePoseMs=750;
 const poseIntervalMs=25;
-const flagDeadline=a=>a.started+a.settings.minutes*60000;
+const roundDeadline=a=>a.started+a.settings.minutes*60000;
 const arenaMaps=['lagoon','coral','reach','spires','fjord','rift'];
 export const isArenaMap=value=>arenaMaps.includes(value);
 
@@ -173,7 +173,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   }
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
   // A packet can land after full time but before the last referee tick.
-  if(a.flags && now>flagDeadline(a))return true;
+  if(a.flags && now>roundDeadline(a))return true;
   if(kind==='arenaKit' || kind==='arenaRespawn'){
     // A draft is never consent to launch. Accept a single, complete kit for
     // this life after the replay, then apply it atomically at the next tick.
@@ -376,7 +376,9 @@ function finishTrial(a){
 export function settleArenaDeadline(room,now=Date.now()){
   const a=room.arena;
   if(!a)return;
-  if((a.flags && !a.winner && now>=flagDeadline(a)) ||
+  // Settle a timed round before removing a leading pilot. Once overtime
+  // starts, the ordinary arena clock continues to resolve the next score.
+  if((a.clock?.seconds>0 && !a.winner && now>=roundDeadline(a)) ||
       (Number.isFinite(room.betaEndsAt) && now>=room.betaEndsAt &&
        a.finalBroadcast?.betaSeconds!==0))tickArena(room,now);
 }
@@ -399,7 +401,7 @@ export function tickArena(room,now=Date.now()){
   const betaSeconds=Number.isFinite(room.betaEndsAt)?Math.max(0,Math.ceil((room.betaEndsAt-now)/1000)):undefined;
   // The relay might wake up late. Integrate only through the last legal instant.
   if(betaSeconds===0)now=room.betaEndsAt;
-  if(a.flags)now=Math.min(now,flagDeadline(a));
+  if(a.flags)now=Math.min(now,roundDeadline(a));
   let activeBots=a.bots.length;
   if(activeBots){
     let seats=capacity;
@@ -423,6 +425,13 @@ export function tickArena(room,now=Date.now()){
       model:row.model,weapon:row.weapon,nextModel:row.nextModel,nextWeapon:row.nextWeapon,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
+    // The final result and capture tally use public connection ids. Carry
+    // the credit with the private score record, never the flag itself.
+    if(a.winner==='ffa' && a.winnerId===id)record.won=true;
+    if(a.flags?.captures?.[id]){
+      record.captures=a.flags.captures[id];
+      delete a.flags.captures[id];
+    }
     // Retain the dead life and its draft, but never carry an unconsumed
     // launch request to a replacement socket.
     if(a.settings.manualRespawn && !row.hp)record.life=row.life;
@@ -445,6 +454,9 @@ export function tickArena(room,now=Date.now()){
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
       a.returns.delete(scoreId);
+      if(saved?.won)a.winnerId=p.id;
+      else if(a.winnerId===p.id)a.winnerId=undefined;
+      if(saved?.captures)a.flags.captures[p.id]=saved.captures;
       // A pilot's lobby selection applies only on first entry. Offline
       // launches use the round settings and returns keep their saved kit.
       const kit=room.local===true || saved ? undefined : p.arenaLoadout;

@@ -286,6 +286,13 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-names>div:nth-child(odd){background:#15344999}
 #link-names>.is-me{box-shadow:inset 3px 0 #ffbe65}
 #link-room-code{user-select:all}
+#crew-link #link-arena-note.kit-unconfirmed{color:#ffce85}
+#crew-link #link-kit-retry:not([hidden]){
+  flex-basis:100%;
+  min-height:44px;
+  color:#ffdfaa;
+  border-color:#d59748;
+}
 #link-role-guide{color:#c8e1ed;font-size:13px;margin:10px 0 4px}
 #crew-link.viewing #link-role-guide{display:none}
 #crew-link #link-ready[aria-pressed=false]:enabled,#crew-link #link-join{background:#64e7bf;color:#071f29}

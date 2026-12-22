@@ -1,9 +1,10 @@
-"""Exercise the connected aircraft picker repeatedly before starting a sortie."""
+"""Exercise the connected aircraft picker. LOADOUT_DELAY=1 delays the host by 250 ms."""
 import json
 import os
 import re
 
 from playwright.sync_api import expect, sync_playwright
+from hosted_loadout import delay_inbound, delayed, launch_and_leave
 
 
 url = os.environ['GAME_URL'].rstrip('/')
@@ -25,6 +26,7 @@ def check(browser):
     for page in host, guest:
         page.set_default_timeout(8000)
         page.on('pageerror', lambda error: errors.append(str(error)))
+    delay_inbound(host)
     host.on('websocket', lambda ws: ws.on('framesent', sent))
     host.goto(url + '/?host=1')
     code = host.locator('#link-room-code')
@@ -83,10 +85,27 @@ def check(browser):
     expect(guest.locator('#link-names [data-kit]').first).to_contain_text(re.compile(first_fighter, re.I))
     host.wait_for_function("""() => new Promise(done =>
         requestAnimationFrame(() => requestAnimationFrame(() => done(true))))""")
+    if delayed:
+        host.wait_for_timeout(850)
     expect(plane).to_be_focused()
     expect(plane).to_have_value(first_fighter)
     assert kits[-1] == first_fighter, kits[-5:]
     expect(host.locator('#btn-run')).to_be_enabled()
+    if delayed:
+        # Exercise both pickers before launch. The guest edit also refreshes
+        # the host roster while the host's new weapon may be in flight.
+        host.select_option('#arena-weapon', 'autocannon')
+        guest.select_option('#link-arena-model', 'mustang')
+        guest.select_option('#link-arena-weapon', 'heavy')
+        host_label = first_fighter.capitalize() + ' · 20 mm'
+        guest_label = 'Mustang · Heavy'
+        expect(guest.locator('#link-names [data-kit]')).to_have_text([host_label, guest_label])
+        host.wait_for_timeout(750)
+        expect(plane).to_have_value(first_fighter)
+        expect(host.locator('#arena-weapon')).to_have_value('autocannon')
+        expect(guest.locator('#link-arena-model')).to_have_value('mustang')
+        expect(guest.locator('#link-arena-weapon')).to_have_value('heavy')
+        launch_and_leave(host, guest, host_label, guest_label)
     assert not errors, errors
     print('Mode switching and repeated aircraft edits passed', len(kits), 'hosted kit changes')
 

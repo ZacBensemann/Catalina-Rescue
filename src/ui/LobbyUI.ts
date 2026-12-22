@@ -58,6 +58,10 @@ export class LobbyUI {
   // The host owns the displayed kit until leaving this room. A roster
   // snapshot cannot distinguish an old A from the last A in A → B → A.
   private hostDraft?:{model:ArenaModelId,weapon:ArenaWeaponId,room:string|null};
+  private hostLoadout(deck:boolean){
+    const kit=this.hostDraft??net.players.find(p=>p.host)?.arenaLoadout;
+    return {model:kit?.model??(deck?'corsair':'catalina'),weapon:kit?.weapon??'fifty_cal'} as const;
+  }
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
   private syncPilotKit=()=>{};
   private finishBattle=false;
@@ -208,7 +212,9 @@ export class LobbyUI {
   private updatePlan(){
     this.showSquad();
     const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
-    this.container.querySelector<HTMLButtonElement>('#pause-leave-match')!.hidden=!net.inRoom;
+    const leave=this.container.querySelector<HTMLButtonElement>('#pause-leave-match')!;
+    leave.hidden=!net.inRoom && (!this.container.classList.contains('paused') || this.container.classList.contains('solo-pause'));
+    leave.textContent=net.inRoom?'Leave match':'Exit mission';
     this.container.querySelector<HTMLButtonElement>('#btn-photo')!.hidden=!this.canPhotograph();
     finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
     finish.textContent=this.finishBattle?'End battle & log':'Finish flight & log';
@@ -308,8 +314,8 @@ export class LobbyUI {
       if(remaining===0)this.warnBetaExpiry();
     }
     if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
-    const airframe=select('pacific-plane').value;
-    const loadout=arena && isArenaModelId(airframe)?{model:airframe,weapon:arenaWeapon(select('arena-weapon').value).id}:undefined;
+    // Controller edits can be cancelled. Advertise only confirmed choices.
+    const loadout=arena?this.hostLoadout(carrier):undefined;
     const leadKit=loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
@@ -560,7 +566,7 @@ export class LobbyUI {
             </div>
           </div>
           <div id="aircraft-options" hidden>
-            <label>Aircraft<select id="pacific-plane"><option value="catalina">PBY Catalina</option>${fighterOptions}</select></label>
+            <label>Aircraft<select id="pacific-plane" aria-describedby="aircraft-brief"><option value="catalina">PBY Catalina</option>${fighterOptions}<option hidden disabled value="">See Crew</option></select></label>
             <label hidden>Start<select id="pacific-start">
               <option value="air">Airborne</option><option value="carrier">Carrier · CV-47</option>
             </select></label>
@@ -840,7 +846,7 @@ export class LobbyUI {
     });
     this.container.querySelector('#pause-log')!.addEventListener('click',()=>openPilotLog(()=>true));
     this.container.querySelector('#pause-leave-match')!.addEventListener('click',()=>{
-      if(!net.inRoom || !this.container.classList.contains('pause-only'))return;
+      if(!this.container.classList.contains('pause-only'))return;
       this.onLeaveMatch();
     });
     this.container.querySelector('#pause-setup')!.addEventListener('click',()=>{
@@ -872,7 +878,7 @@ export class LobbyUI {
     const selectedPlane=()=>{
       const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
       const model=mode==='tasman'?'nz-plane':mode==='free'||mode==='dogfight'?'pacific-plane':null;
-      return model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value:'catalina';
+      return model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value || 'catalina':'catalina';
     };
     const inspect=this.container.querySelector<HTMLButtonElement>('#btn-hangar')!;
     inspect.onclick=async()=>{
@@ -962,10 +968,21 @@ export class LobbyUI {
       syncStart(sortie);
       this.updatePlan();
     };
-    const showHandling=()=>{
+    const guest=()=>net.inRoom && !net.isHost;
+    const duelMode=(mode?:string)=>mode==='dogfight' && (rules.value==='duel' || rules.value==='series');
+    const aircraftNote=(mode?:string)=>{
+      if(duelMode(mode))return 'Both duel pilots fly the PBY Catalina. Choose a team battle or Free-for-all to switch aircraft.';
+      if(!guest())return isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
+      if(mode!=='dogfight' || !isArena())return 'The host chooses the aircraft for this flight. Open Crew to check your role and loadout.';
+      return net.mySeat==='wingman'
+        ?'The host sets the match. Open Crew to choose your aircraft and weapon under Launch loadout.'
+        :'The host sets the match. Open Crew and choose Wingman to fly your own aircraft.';
+    };
+    const showHandling=(mode:string|undefined=sortie)=>{
       updatePlate();
-      tip.hidden=!isFighter(plane.value);
-      tip.textContent=isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
+      const message=aircraftNote(mode);
+      tip.hidden=!message;
+      if(tip.textContent!==message)tip.textContent=message;
     };
     plane.addEventListener('change',()=>{
       saveHostedKit();
@@ -989,7 +1006,6 @@ export class LobbyUI {
     const weapon=this.container.querySelector<HTMLSelectElement>('#arena-weapon')!;
     const mitchell=plane.querySelector<HTMLOptionElement>('[value=mitchell]')!;
     const boost=this.container.querySelector<HTMLElement>('#arena-boost')!;
-    const hostKit=()=>net.players.find(p=>p.host)?.arenaLoadout;
     const saveHostedKit=()=>{
       if(sortie!=='dogfight' || !isArena() || !isArenaModelId(plane.value) || !(net.isHost || multiplayer))return;
       const model=plane.value,gun=arenaWeapon(weapon.value).id;
@@ -999,25 +1015,27 @@ export class LobbyUI {
     };
     weapon.onchange=()=>{saveHostedKit();this.showWeapon();};
     const syncAircraft=(mode?:string)=>{
-      const editable=mode==='dogfight' && isArena() && (!net.inRoom || net.isHost);
-      plane.disabled=mode==='dogfight' && rules.value!=='coop' && !editable;
-      if(plane.disabled || (editable && plane.value==='mitchell'))plane.value='catalina';
+      const arena=mode==='dogfight' && isArena();
+      const editable=arena && !guest();
+      const duel=duelMode(mode);
+      plane.disabled=duel || (guest() && (mode==='dogfight' || mode==='free'));
+      if(duel)plane.value='catalina';
+      else if(plane.disabled){
+        const pilot=net.players.find(p=>p.id===net.playerId);
+        plane.value=arena && pilot?.seat==='wingman' ? pilot.arenaLoadout?.model??'' : '';
+      }else if(!plane.value || (editable && plane.value==='mitchell'))plane.value='catalina';
       if(editable && (net.inRoom || multiplayer)){
-        const kit=this.hostDraft??hostKit();
-        plane.value=kit?.model??(rules.value==='teams' && starts.has(this.map)?'corsair':'catalina');
-        weapon.value=kit?.weapon??'fifty_cal';
+        const kit=this.hostLoadout(rules.value==='teams' && starts.has(this.map));
+        if(plane.value!==kit.model)plane.value=kit.model;
+        if(weapon.value!==kit.weapon)weapon.value=kit.weapon;
       }
       mitchell.hidden=mitchell.disabled=editable;
       weapon.disabled=weapon.parentElement!.hidden=!editable;
       boost.hidden=!editable || net.inRoom || multiplayer;
       this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',editable);
       this.showWeapon();
-      showHandling();
+      showHandling(mode);
       syncStart(mode);
-      if(mode==='dogfight' && (rules.value==='duel' || rules.value==='series')){
-        tip.hidden=false;
-        tip.textContent='Both duel pilots fly the PBY Catalina. Choose a team battle or Free-for-all to switch aircraft.';
-      }
     };
     // Restore only on entry or a pilot change. Opening the pause menu,
     // renaming a pilot and rebuilding controls must preserve unsaved edits.
@@ -1108,7 +1126,7 @@ export class LobbyUI {
       rules.querySelector<HTMLOptionElement>('[value=arena]')!.text='Free-for-all · '+suffix;
       rules.querySelector<HTMLOptionElement>('[value=teams]')!.text='Team battle · '+suffix;
     };
-    let inRoom=net.inRoom;
+    let inRoom=net.inRoom,hosting=net.isHost;
     ruleLabels();
     showFightBrief();
     this.syncHostedKit=()=>{
@@ -1119,11 +1137,15 @@ export class LobbyUI {
         draft.room=net.roomCode;
         net.setArenaLoadout(draft.model,draft.weapon);
       }
-      if(net.isHost && sortie==='dogfight' && isArena())syncAircraft(sortie);
+      // A wingman's update must not cancel a pending D-pad selection.
+      const editing=document.documentElement.hasAttribute('data-menu-editing') &&
+        (document.activeElement===plane || document.activeElement===weapon);
+      if(sortie==='dogfight' && isArena() && !editing)syncAircraft(sortie);
     };
     this.syncDogfight=status=>{
-      if(inRoom!==net.inRoom){
+      if(inRoom!==net.inRoom || hosting!==net.isHost){
         inRoom=net.inRoom;
+        hosting=net.isHost;
         if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
@@ -1194,7 +1216,8 @@ export class LobbyUI {
       if(id==='free' && (multiplayer || net.inRoom))id='formation';
       if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','flags','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
-      if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]'))run.textContent='Host / Join';
+      if(guest())run.textContent='Open Crew';
+      else if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]'))run.textContent='Host / Join';
       else run.textContent=brief(mode)[2];
     };
     reflectMode();
@@ -1219,12 +1242,12 @@ export class LobbyUI {
         pick('free');
         if(id==='formation' && !net.inRoom){reflectMode();return room();}
       }else{
-        pick('dogfight');
         const objective=id==='control'||id==='hop'||id==='flags';
         rules.value=id==='bots'?'coop':objective?'teams':id;
         roundEnd.value='kills';
         teamLimit.value=id==='hop'?'rotating':objective?id:'10';
         ffaLimit.value='10';
+        pick('dogfight');
         rules.dispatchEvent(new Event('change',{bubbles:true}));
         if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
       }
@@ -1232,6 +1255,17 @@ export class LobbyUI {
       if(!this.container.classList.contains('solo-browse'))this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
+      if(guest()){
+        document.getElementById('crew-link-open')?.click();
+        const room=document.querySelector('#crew-link[open]');
+        const picker=room?.querySelector<HTMLElement>(
+          '#link-arena-loadout:not([hidden]) #link-arena-model, #link-kit:not([hidden]) #link-wing-kit'
+        );
+        const target=picker??(net.mySeat!=='wingman'?room?.querySelector<HTMLElement>('[data-station=wingman]:enabled'):null);
+        target?.focus();
+        target?.scrollIntoView({block:'nearest'});
+        return;
+      }
       if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]')){
         document.getElementById('crew-link-open')?.click();
         return;

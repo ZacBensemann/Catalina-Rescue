@@ -14,7 +14,27 @@ shots.mkdir(exist_ok=True)
 expect.set_options(timeout=30000)
 
 
-def run(browser, orientation, width, height):
+def check_pause_buttons(page):
+    # Check the initial layout before Playwright can scroll a button into view.
+    buttons = page.locator('#pause-screen button:visible')
+    expect(buttons).to_have_count(6)
+    layout = buttons.evaluate_all("""buttons => buttons.map(button => {
+        const {x,y,width,height,right,bottom} = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(x + width/2, y + height/2);
+        return {
+            id:button.id || (button.matches('.resume-note') ? 'resume-note' : ''), x,y,width,height,
+            fits:x>=0 && y>=0 && right<=innerWidth && bottom<=innerHeight &&
+                button.scrollWidth<=button.clientWidth && button.scrollHeight<=button.clientHeight,
+            reachable:!button.disabled && button.contains(hit)
+        };
+    })""")
+    assert {b['id'] for b in layout} == {
+        'resume-note', 'pause-leave-match', 'btn-paused-controls', 'pause-settings', 'pause-log', 'pause-setup'
+    }, layout
+    assert all(b['fits'] and b['reachable'] for b in layout), layout
+
+
+def run(browser, orientation, width, height, respawning=False):
     page = browser.new_page(viewport=dict(width=width, height=height), is_mobile=True, has_touch=True)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -31,10 +51,30 @@ def run(browser, orientation, width, height):
         page.tap('#btn-run')
         expect(page.locator('#arena-clock')).to_be_visible(timeout=45000)
         expect(page.locator('#arena-scores tbody tr[data-bot]')).to_have_count(1)
+        if respawning:
+            # Use the current life in this isolated room. Let the referee
+            # handle death, cooldown and the manual respawn decision.
+            page.evaluate("""() => {
+                const send = WebSocket.prototype.send;
+                WebSocket.prototype.send = function(raw) {
+                    if (typeof raw === 'string') {
+                        const packet = JSON.parse(raw);
+                        if (packet.kind === 'arenaPose') {
+                            WebSocket.prototype.send = send;
+                            packet.kind = 'arenaCrash';
+                            return send.call(this, JSON.stringify(packet));
+                        }
+                    }
+                    return send.call(this, raw);
+                };
+            }""")
+            expect(page.locator('#respawn-kit')).to_be_visible()
+            expect(page.locator('#kit-respawn')).to_be_enabled()
+            expect(page.locator('#btn-hud-lobby')).to_be_in_viewport(ratio=1)
         page.tap('#btn-hud-lobby')
         leave = page.locator('#pause-leave-match')
         expect(leave).to_be_visible()
-        leave.scroll_into_view_if_needed()
+        check_pause_buttons(page)
         expect(leave).to_be_in_viewport(ratio=.99)
         leave.tap(trial=True)
         page.screenshot(path=shots / f'exit-touch-{orientation}.jpg', scale='css')
@@ -59,6 +99,7 @@ with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=['--enable-unsafe-swiftshader', '--mute-audio'])
     try:
         run(browser, 'landscape', 915, 360)
+        run(browser, 'short-landscape', 740, 305, respawning=True)
         run(browser, 'portrait', 360, 915)
     finally:
         browser.close()

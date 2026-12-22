@@ -32,7 +32,7 @@ export class CrewLink {
   private voteLeader='';
   private leadKit='';
   private wingMode='none';
-  private pendingKit?:{pilot:string,edits:LaunchKit[],timeout:number};
+  private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
   private mapSelectable=false;
   private code = '';
@@ -224,29 +224,40 @@ export class CrewLink {
     };
     const aircraft=this.field<HTMLSelectElement>('#link-arena-model');
     const gun=this.field<HTMLSelectElement>('#link-arena-weapon');
-    aircraft.onchange=gun.onchange=()=>{
+    const retryKit=document.createElement('button');
+    retryKit.type='button';
+    retryKit.id='link-kit-retry';
+    retryKit.textContent='Retry loadout';
+    retryKit.hidden=true;
+    this.field('#link-arena-loadout').append(retryKit);
+    const submitKit=(retry=false)=>{
       const model=aircraft.value,weapon=gun.value,pilot=net.playerId;
       if(!pilot || !isArenaModelId(model) || !isArenaWeaponId(weapon))return;
-      const edits=this.pendingKit?.edits??[];
-      const previous=edits.at(-1)??net.players.find(p=>p.id===pilot)?.arenaLoadout;
-      if(!net.isHost && previous?.model===model && previous.weapon===weapon)return;
-      if(!net.setArenaLoadout(model,weapon))return this.showKits();
-      this.clearPendingKit();
+      const previous=this.guestDraft??net.players.find(p=>p.id===pilot)?.arenaLoadout;
+      if(!net.isHost && !retry && previous?.model===model && previous.weapon===weapon)return;
+      const sent=net.setArenaLoadout(model,weapon);
+      this.clearGuestDraft();
       if(net.isHost){
+        if(!sent){
+          this.status('Could not send your loadout. Check the connection and try again.');
+          return this.showKits();
+        }
         // The flight setup and crew dialog share the host's selection.
         document.dispatchEvent(new CustomEvent('host-loadout-changed',{detail:{model,weapon}}));
         return;
       }
-      // A previous room update can arrive between changing the aircraft
-      // and choosing the gun. Keep the newest pair until the relay echoes it.
-      const timeout=window.setTimeout(()=>{
-        this.clearPendingKit();
+      // Room updates report current state, not a receipt for a specific
+      // edit. Keep the latest choice even across a late A → B → A echo.
+      this.guestDraft={pilot,model,weapon};
+      if(sent)this.guestDraft.timeout=window.setTimeout(()=>{
+        if(!this.guestDraft)return;
+        this.guestDraft.timeout=undefined;
         this.showKits();
       },3000);
-      edits.push({model,weapon});
-      this.pendingKit={pilot,edits,timeout};
       this.showKits();
     };
+    aircraft.onchange=gun.onchange=()=>submitKit();
+    retryKit.onclick=()=>submitKit(true);
     this.field<HTMLSelectElement>('#link-wing-kit').onchange=e=>{
       net.setWingKit((e.target as HTMLSelectElement).value);
     };
@@ -360,19 +371,9 @@ export class CrewLink {
       };
     }
     net.on('room', () => {
-      const pending=this.pendingKit;
-      if(pending){
+      if(this.guestDraft){
         const me=net.players.find(p=>p.id===net.playerId);
-        if(me?.id!==pending.pilot || me.host || me.seat!=='wingman')this.clearPendingKit();
-        else{
-          // The ordered relay echoes each changed kit. If A → B → A is
-          // in flight, the first A is not confirmation of the final A.
-          const first=pending.edits[0];
-          if(me.arenaLoadout?.model===first.model && me.arenaLoadout.weapon===first.weapon){
-            pending.edits.shift();
-            if(!pending.edits.length)this.clearPendingKit();
-          }
-        }
+        if(me?.id!==this.guestDraft.pilot || me.host || me.seat!=='wingman')this.clearGuestDraft();
       }
       if(!this.restoring)this.render();
     });
@@ -646,10 +647,10 @@ export class CrewLink {
     this.field('#link-vote-status').textContent=result+'. '+hint;
   }
 
-  private clearPendingKit(){
-    if(!this.pendingKit)return;
-    window.clearTimeout(this.pendingKit.timeout);
-    this.pendingKit=undefined;
+  private clearGuestDraft(){
+    if(!this.guestDraft)return;
+    window.clearTimeout(this.guestDraft.timeout);
+    this.guestDraft=undefined;
   }
 
   private showKits(){
@@ -661,7 +662,9 @@ export class CrewLink {
     const loadout=this.field('#link-arena-loadout');
     loadout.hidden=!arena || !me || !(me.host || me.seat==='wingman');
     if(!loadout.hidden){
-      const kit=me?.host ? this.hostKit??me.arenaLoadout : this.pendingKit?.edits.at(-1)??me?.arenaLoadout;
+      const draft=this.guestDraft;
+      const confirmed=me?.arenaLoadout;
+      const kit=me?.host ? this.hostKit??confirmed : draft??confirmed;
       const model=kit?.model??defaultModel;
       const gun=arenaWeapon(kit?.weapon);
       const aircraft=this.field<HTMLSelectElement>('#link-arena-model');
@@ -669,7 +672,15 @@ export class CrewLink {
       if(aircraft.value!==model)aircraft.value=model;
       if(weapon.value!==gun.id)weapon.value=gun.id;
       const start=deck ? model==='catalina'?'Airborne start':'Deck if available' : 'First spawn';
-      this.field('#link-arena-note').textContent=`${start} · ${gun.damage} damage · ${Math.round(60000/gun.intervalMs)} rpm`;
+      const pending=draft && (confirmed?.model!==draft.model || confirmed.weapon!==draft.weapon);
+      const retry=!!pending && draft.timeout===undefined;
+      const note=this.field('#link-arena-note');
+      const status=pending?'Waiting for room confirmation…':start;
+      const text=retry?'Unconfirmed. Room uses '+arenaKitLabel(me?.arenaLoadout?.model??defaultModel,me?.arenaLoadout?.weapon)
+        :`${status} · ${gun.damage} damage · ${Math.round(60000/gun.intervalMs)} rpm`;
+      if(note.textContent!==text)note.textContent=text;
+      note.classList.toggle('kit-unconfirmed',retry);
+      this.field('#link-kit-retry').hidden=!retry;
     }
     this.field('#link-kit').hidden=me?.seat!=='wingman' || !selectable;
     const picker=this.field<HTMLSelectElement>('#link-wing-kit');
@@ -774,7 +785,7 @@ export class CrewLink {
   }
 
   enterFlight(){
-    this.clearPendingKit();
+    this.clearGuestDraft();
     if(this.docked)this.closeBrowser();
     // A departing arena lead can return as a wingman under the new host.
     if(net.isHost && net.roomCode){
@@ -789,6 +800,21 @@ export class CrewLink {
   }
 
   private get docked(){return this.panel.classList.contains('room-docked');}
+
+  prepareNextFlight(deck:boolean){
+    // A guest may enter crew setup before the host has advertised another
+    // flight. In that case the previous arena is our only known start type.
+    if(!net.isHost && this.field('#link-plan').hidden){
+      this.wingMode=deck?'arenaDeck':'arena';
+      this.showKits();
+    }
+    if(this.docked){
+      this.panel.scrollTop=0;
+      const close=this.field('#link-close');
+      close.focus({preventScroll:true});
+      if(matchMedia('(max-width:700px)').matches)this.panel.scrollIntoView({block:'start'});
+    }
+  }
 
   showInMenu(root:HTMLElement){
     if(this.panel.open)return;
@@ -917,7 +943,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
-      this.clearPendingKit();
+      this.clearGuestDraft();
       this.refreshCallsign();
       const callsign=this.field<HTMLInputElement>('#link-callsign');
       delete callsign.dataset.player;

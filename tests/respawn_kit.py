@@ -59,6 +59,7 @@ def check_dpad(page):
         const pad = {id:'Xbox Wireless Controller',index:0,connected:true,
             mapping:'standard',axes:[0,0,0,0],
             buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+        window.kitPad=pad;
         Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
         const read = () => ['model','weapon'].map(name =>
             document.querySelector('#respawn-'+name).textContent);
@@ -105,7 +106,8 @@ def check(page):
     expect(own.locator('td').nth(3)).to_have_text('0')
     dive(page)
     expect(kit).to_be_in_viewport(ratio=.98)
-    expect(kit.locator('[role=timer]')).to_contain_text('Respawn')
+    launch = kit.locator('#kit-respawn')
+    expect(launch).to_be_visible()
     expect(active).to_be_hidden()
     model = kit.locator('#respawn-model')
     weapon = kit.locator('#respawn-weapon')
@@ -116,10 +118,19 @@ def check(page):
     expect(model).to_have_text('Corsair')
     expect(weapon).to_have_text('20 mm')
     check_dpad(page)
+    expect(kit.locator('.kit-direction')).to_have_text(['← →','↑ ↓'])
+    expect(kit.locator('.kit-direction').first).to_be_visible()
+    expect(launch).to_be_enabled()
+    expect(launch).to_contain_text('A / ×')
     expect(own.locator('td').nth(3)).to_have_text('1')
     # Kills, deaths and points must survive the airframe swap.
     score = own.locator('td').all_text_contents()[2:5]
     page.screenshot(path=shots / 'respawn-kit-pick.jpg', quality=90)
+    page.evaluate('window.kitPad.connected=false')
+    expect(kit.locator('.kit-direction').first).to_be_hidden()
+    expect(kit.locator('.kit-picker kbd').first).to_be_visible()
+    expect(launch).to_contain_text('Enter')
+    page.keyboard.press('Enter')
     expect(kit).to_be_hidden()
     expect(active).to_contain_text(re.compile(r'Corsair.*20 mm'))
     expect(active).to_be_visible()

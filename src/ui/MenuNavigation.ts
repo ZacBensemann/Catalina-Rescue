@@ -41,17 +41,20 @@ export function installMenuNavigation(){
   function cycleKit(panel:HTMLElement,pads:readonly (Gamepad|null)[]){
     for(const index of kitReady.keys())if(!pads[index]?.connected)kitReady.delete(index);
     let action:string|undefined;
+    let directions=false;
     for(const pad of pads){
       if(!pad?.connected)continue;
       const role=menuDeviceRole(pad);
       if(!role)continue;
       let x=0,y=0;
       if(role==='pad'){
+        directions=true;
         x=Number(menuButtonDown(pad,15))-Number(menuButtonDown(pad,14));
         y=Number(menuButtonDown(pad,13))-Number(menuButtonDown(pad,12));
       }else{
         const hatAxis=povHatAxisIndex(pad,identifyController(pad));
         const raw=hatAxis!==undefined?pad.axes[hatAxis]:undefined;
+        if(raw!==undefined)directions=true;
         if(raw){
           const hat=decodePovHat(raw);
           x=hat.x;
@@ -68,6 +71,7 @@ export function installMenuNavigation(){
       if(ready?.id===pad.id && ready.mapping===pad.mapping)
         action??=y ? (y>0?'weapon-next':'weapon-prev') : (x>0?'model-next':'model-prev');
     }
+    if(panel.hasAttribute('data-directions')!==directions)panel.toggleAttribute('data-directions',directions);
     if(action)panel.querySelector<HTMLButtonElement>(`[data-kit="${action}"]`)?.click();
   }
   const shown=(el:HTMLElement|null)=>el && !el.hidden && !el.classList.contains('hidden');
