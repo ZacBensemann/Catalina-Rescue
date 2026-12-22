@@ -1,5 +1,7 @@
 import {PerspectiveCamera,Quaternion,Scene,Vector3} from 'three';
 import {FormationPlane,type Fracture} from '../entities/FormationPlane.ts';
+import {fracturedFighter} from './FighterLOD.ts';
+import type {ArenaModelId} from '../../server/weapons.mjs';
 import {CrashBlast} from './CrashBlast.ts';
 import {CrashFragments} from './CrashFragments.ts';
 import type {MissionEntities} from '../entities/MissionEntities';
@@ -11,7 +13,8 @@ const forward=new Vector3(0,0,-1);
 // Integrate the asymmetric descent at a fixed step. Compress high altitude
 // falls for the replay without changing the trajectory between browsers.
 export class FallingAircraft {
-  readonly plane:FormationPlane;
+  readonly plane:FormationPlane|ReturnType<typeof fracturedFighter>;
+  private readonly burnPoint=new Vector3();
   readonly velocity:Vector3;
   readonly fragmentVelocity:Vector3;
   readonly section:Fracture;
@@ -25,11 +28,14 @@ export class FallingAircraft {
   private smoke=0;
   impacted=false;
   water=false;
-  constructor(row:number[],scene:Scene){
+  constructor(row:number[],scene:Scene,kind:ArenaModelId='catalina'){
     this.pilot=row[0];
     this.section=row[1] as Fracture;
     this.side=this.section===2?1:this.section;
-    this.plane=new FormationPlane(this.section);
+    const fighter=kind!=='catalina';
+    this.plane=fighter?fracturedFighter(kind,this.section):new FormationPlane(this.section);
+    if(this.section===2)this.burnPoint.set(0,fighter?.1:3,fighter?2.8:7);
+    else this.burnPoint.set((fighter?1.5:6.5)*this.side,fighter?-.25:3,fighter?-.5:-1);
     const {root,debris}=this.plane;
     root.position.fromArray(row,2);
     root.quaternion.fromArray(row,5).normalize();
@@ -85,7 +91,7 @@ export class FallingAircraft {
     this.smoke-=dt;
     if(this.smoke<=0){
       this.smoke=Math.max(smokeInterval,p.y/13000);
-      const fire=this.flame.set(this.section===2?0:6.5*this.side,3,this.section===2?7:-1).applyQuaternion(root.quaternion).add(p);
+      const fire=this.flame.copy(this.burnPoint).applyQuaternion(root.quaternion).add(p);
       fx.spawnSoftSmoke(fire,0x27211f,2.8,10,1.9,.8);
       fx.spawnFireFlash(fire,0xff7624,4.6,.15);
     }

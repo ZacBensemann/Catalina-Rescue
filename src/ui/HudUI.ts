@@ -135,7 +135,8 @@ export class HudUI {
   private radarCtx!: CanvasRenderingContext2D;
   private markersLayer!: HTMLElement;
   private readonly cockpitSight = new CockpitSight();
-  private readonly markerPool:{root:HTMLElement,bar:HTMLElement,fill:HTMLElement,label:Text,coastal:boolean}[]=[];
+  private readonly translateMarkers=CSS.supports('translate','1cqw 1cqh') && CSS.supports('container-type','size');
+  private readonly markerPool:{root:HTMLElement,bar:HTMLElement,fill:HTMLElement,label:Text,coastal:boolean,hp?:number}[]=[];
   private leadSvg!: SVGSVGElement;
   private leadPip!: HTMLElement;
   private leadLine!: SVGLineElement;
@@ -531,6 +532,7 @@ export class HudUI {
     this.compassBadgesEl = this.container.querySelector('#hud-compass-badges')!;
     this.fpvTargetEl = this.container.querySelector('#hud-fpv-target')!;
     this.markersLayer = this.container.querySelector('#hud-markers')!;
+    if(this.translateMarkers)this.markersLayer.style.containerType='size';
     this.leadSvg = this.container.querySelector('#hud-lead-svg')!;
     this.leadLine = this.leadSvg.querySelector('line')!;
     this.leadPip = this.container.querySelector('#hud-lead-pip')!;
@@ -756,6 +758,7 @@ export class HudUI {
     if(!marker){
       const root=document.createElement('div');
       root.className='enemy-marker';
+      if(this.translateMarkers)root.style.left=root.style.top='0';
       const bar=document.createElement('div');
       bar.className='em-hp';
       const fill=document.createElement('i');
@@ -774,9 +777,17 @@ export class HudUI {
       if(coastal)root.append(bar);
       else root.prepend(bar);
     }
-    root.style.left=x*100+'%';
-    root.style.top=y*100+'%';
-    fill.style.width=hp+'%';
+    // Resolve against the zoomed HUD layer. The existing transform still
+    // offsets the label by its own size, independently of screen position.
+    if(this.translateMarkers)root.style.translate=x*100+'cqw '+y*100+'cqh';
+    else {
+      root.style.left=x*100+'%';
+      root.style.top=y*100+'%';
+    }
+    if(marker.hp!==hp){
+      marker.hp=hp;
+      fill.style.width=hp+'%';
+    }
     if(label.data!==text)label.data=text;
     if(root.parentNode!==this.markersLayer)this.markersLayer.append(root);
     return root;

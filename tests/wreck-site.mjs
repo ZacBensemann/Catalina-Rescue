@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene} from 'three';
+import {highlandHeight,highlands} from '../server/highlands.mjs';
 import {FallingAircraft} from '../src/game/Breakup.ts';
 import {locateWreck} from '../src/game/WreckSite.ts';
 
 const sea=()=>-100;
 const record=[8,0,-1,1,30,525,80,0,0,0,1,0,10,-70];
+const summit=highlands.fjord.at(-1);
 
 test('Direct impacts stay at the crash coordinates on water and land',()=>{
   const crash=record.with(3,0);
@@ -21,6 +23,8 @@ test('Direct impacts stay at the crash coordinates on water and land',()=>{
 for(const [label,flight,terrain] of [
   ['sea',record,sea],
   ['ridge',record.with(2,1),(x,z)=>z<0?175:-100],
+  ['Fjord summit',[8,0,1,1,summit.x,1700,summit.z,0,0,0,1,0,0,-75],
+    (x,z)=>highlandHeight('fjord',summit,x-summit.x,z-summit.z)],
   ['high altitude',record.with(2,2).with(5,9000),sea],
 ]){
   test('Wreck matches the falling aircraft on '+label+' approach',()=>{

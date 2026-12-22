@@ -127,6 +127,14 @@ export function startGame(crew: CrewLink) {
     onResetTarget: () => hud.resetTargetLock(),
     onHudUpdate: (snap, islands) => {
       settings.liveView=snap.missionState==='playing' ? snap.cameraMode : undefined;
+      // A disconnect can finish a duel while its pause menu hides the HUD.
+      // Reveal the result without restarting simulation or closing the main lobby.
+      const result=snap.duel?.result;
+      if((result==='forfeit' || result==='cancelled') && snap.missionState!=='playing' &&
+          engine.isPaused && lobby.isVisible() && lobbyRoot.classList.contains('paused')){
+        lobby.hide();
+        hud.show();
+      }
       hud.update(snap,islands);
       squadron.update(snap.missionState==='playing' && !engine.isPaused ? snap.arena?.squadron : undefined);
       flightMap.update(snap,islands,engine.chart);

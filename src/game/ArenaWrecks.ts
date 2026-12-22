@@ -1,3 +1,4 @@
+import type {ArenaModelId} from '../../server/weapons.mjs';
 import type {Scene} from 'three';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
@@ -13,14 +14,14 @@ export class ArenaWrecks {
 
   constructor(scene:Scene){this.scene=scene;}
 
-  add(slot:number,pose:number[],surfaces:number[]|undefined){
+  add(slot:number,pose:number[],surfaces:number[]|undefined,kind:ArenaModelId='catalina'){
     if(pose.length!==10 || !pose.every(Number.isFinite) || Math.abs(pose[1])>21000 ||
       Math.abs(pose[0])>100000 || Math.abs(pose[2])>100000)return;
     const damage=new SurfaceDamage();
     damage.sync(surfaces);
     const section=damage.fracture || (slot%2 ? 1 : -1);
     if(this.active.length===3)this.active.shift()!.fall.dispose();
-    const fall=new FallingAircraft([slot,section,...pose],this.scene);
+    const fall=new FallingAircraft([slot,section,...pose],this.scene,kind);
     // Allow four seconds for descent and a short tail for detached panels.
     this.active.push({fall,rate:fall.fallRate,age:0,remaining:0});
   }

@@ -103,8 +103,10 @@ def check_latency(page, name):
                 const marker = document.querySelector('.enemy-marker.lead-target');
                 const pip = document.querySelector('#hud-lead-pip');
                 if (!marker || pip.hidden) throw Error('Lost lead during RTT sample');
-                const x = parseFloat(marker.style.left) * innerWidth / 100;
-                frames.push([x, parseFloat(pip.style.left) - x]);
+                const target = marker.getBoundingClientRect();
+                const lead = pip.getBoundingClientRect();
+                const x = target.x + target.width / 2;
+                frames.push([x, lead.x + lead.width / 2 - x]);
             }
             return frames;
         }""")

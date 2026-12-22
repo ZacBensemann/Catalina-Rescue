@@ -517,7 +517,7 @@ export class Arena {
         if(model?.root.visible && !row.hp){
           if(row.sunk)entities.spawnWaterSplash(model.root.position,1.2);
           else if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
-            if(model.kind==='catalina')this.wrecks.add(row.slot,row.pose,row.surfaces);
+            this.wrecks.add(row.slot,row.pose,row.surfaces,row.model??model.kind);
             if(row.bailed)this.chutes.set(row.id,new Bailout(this.scene,row.pose));
             else entities.spawnExplosion(model.root.position,0xff7432,8,4);
           }else entities.spawnExplosion(model.root.position,0xff7432,16,10);
@@ -625,7 +625,7 @@ export class Arena {
       : '';
     if(own.bailed && own.pose && !this.chutes.has(own.id)){
       this.chutes.set(own.id,new Bailout(this.scene,own.pose));
-      if(!own.model || own.model==='catalina')this.wrecks.add(own.slot,own.pose,own.surfaces);
+      this.wrecks.add(own.slot,own.pose,own.surfaces,own.model);
     }
     if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose && this.lossTime<3.5 &&
         (!own.model || own.model==='catalina')){

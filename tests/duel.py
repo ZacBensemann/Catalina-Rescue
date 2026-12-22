@@ -1,5 +1,5 @@
 """Local browser duel. Place the remote test aircraft in the pilot's sight line."""
-import os,re
+import os,re,sys
 from playwright.sync_api import sync_playwright, expect
 from flight_menu import choose_sortie
 
@@ -7,6 +7,37 @@ url=os.environ.get('GAME_URL','http://127.0.0.1:4173').rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+',url):
     raise ValueError('Duel tests require a local hosted listener')
 expect.set_options(timeout=30000)
+
+
+def paused_disconnects(browser,host,wing,code,errors):
+    host.click('#btn-hud-lobby')
+    expect(host.locator('.resume-note')).to_be_visible()
+    wing.close()
+    expect(host.locator('#hud-end-modal')).to_be_visible()
+    expect(host.locator('.resume-note')).to_be_hidden()
+    expect(host.locator('#end-summary')).to_contain_text('Opponent left')
+    replacement=browser.new_page()
+    replacement.on('pageerror',lambda e:errors.append(str(e)))
+    replacement.goto(url+'/?crew=1&code='+code)
+    replacement.click('[data-station=wingman]')
+    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
+    expect(replacement.locator('#link-status')).not_to_contain_text('Both duel pilots')
+    host.click('#btn-end-restart')
+    expect(replacement.locator('#hud-mission-pill')).to_contain_text('DUEL')
+    expect(replacement.locator('#hud-end-modal')).to_be_hidden()
+    replacement.keyboard.press('Escape')
+    expect(replacement.locator('.resume-note')).to_be_visible()
+    host.close()
+    expect(replacement.locator('#hud-end-modal')).to_be_visible()
+    expect(replacement.locator('.resume-note')).to_be_hidden()
+    expect(replacement.locator('#end-title')).to_have_text('DUEL INTERRUPTED')
+    expect(replacement.locator('#btn-end-restart')).to_be_hidden()
+    replacement.click('#btn-end-lobby')
+    expect(replacement.locator('#lobby-root')).to_be_visible()
+    expect(replacement.locator('.resume-note')).to_be_hidden()
+    print('Paused wingman forfeit, replacement pilot and paused host loss passed')
+
+
 with sync_playwright() as driver:
     browser=driver.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
     host,wing=[browser.new_page(viewport={'width':1024,'height':720}) for _ in range(2)]
@@ -28,6 +59,11 @@ with sync_playwright() as driver:
     for page in (host,wing):
         expect(page.locator('#hud-mission-pill')).to_contain_text('DUEL')
         expect(page.locator('#hud-end-modal')).to_be_hidden()
+    if '--disconnect-only' in sys.argv:
+        paused_disconnects(browser,host,wing,code,errors)
+        assert not errors,errors
+        browser.close()
+        sys.exit(0)
     extra=browser.new_page()
     extra.goto(url+'/?crew=1&code='+code)
     extra.click('[data-station=wingman]')
@@ -201,21 +237,7 @@ with sync_playwright() as driver:
     host.click('#btn-run')
     expect(wing.locator('#hud-mission-pill')).to_contain_text('DUEL')
     expect(wing.locator('#hud-end-modal')).to_be_hidden()
-    wing.close()
-    expect(host.locator('#end-summary')).to_contain_text('Opponent left')
-    replacement=browser.new_page()
-    replacement.on('pageerror',lambda e:errors.append(str(e)))
-    replacement.goto(url+'/?crew=1&code='+code)
-    replacement.click('[data-station=wingman]')
-    expect(host.locator('#link-roster')).to_contain_text('1 wingman')
-    expect(replacement.locator('#link-status')).not_to_contain_text('Both duel pilots')
-    host.click('#btn-end-restart')
-    expect(replacement.locator('#hud-mission-pill')).to_contain_text('DUEL')
-    expect(replacement.locator('#hud-end-modal')).to_be_hidden()
-    host.close()
-    expect(replacement.locator('#end-title')).to_have_text('DUEL INTERRUPTED')
-    expect(replacement.locator('#btn-end-restart')).to_be_hidden()
-    print('Wingman forfeit, replacement pilot and host disconnect passed')
+    paused_disconnects(browser,host,wing,code,errors)
     assert not errors,errors
     print('Two-pilot duel, real pilot fire, mirrored win/loss and rematch passed')
     browser.close()

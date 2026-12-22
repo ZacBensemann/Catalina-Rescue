@@ -30,8 +30,9 @@ export function locateWreck(record:number[],terrain:(x:number,z:number)=>number)
       vy=vy*drag-10.6*dt;
       x+=vx*dt;y+=vy*dt;z+=vz*dt;
       ticks++;
-      // All Pacific arena terrain is below this conservative bound.
-      if(y<=1001)ground=terrain(x,z);
+      // Fjord and Rift cap terrain at 1,650 m. FallingAircraft strikes
+      // one metre above the surface, including on the highest ridges.
+      if(y<=1651)ground=terrain(x,z);
     }while(y>Math.max(ground,0)+1);
   }else ground=terrain(x,z);
   if(!Number.isFinite(ground))return;
