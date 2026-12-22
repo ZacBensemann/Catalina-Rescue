@@ -45,6 +45,8 @@
 
 ## Flight Physics, Hardware & Controls
 
+- [ ] **Required for mobile** — Let players drag individual on-screen buttons to customise their in-flight control layout. Keep the touch targets aligned with the buttons. Suggested defaults include saving the layout on the device and offering a reset option.
+
 - [x] ~~**Spurious Rudder Firing & 10-Bug Audit Fixes:** Fixed TCA Airbus 4-axis `packed4` rudder/slider mapping, 5-axis hat-state yaw/throttle swap, 6-axis RawInput stick/pedal `Rz` rudder fallback, hybrid `kbYaw` stale carryover, explicit `keyboard` mode hardware isolation, pedal `[0, 0]` wake-up recalibration + symmetric brake differential deadband, 5-axis POV hat menu/gating via shared `povHatAxisIndex()`, Spitfire symmetric wing probes + boolean submersion detection, `RescueWinchSystem` normalized glideslope chevron offsets, `SeaMineDefusal` 3D proximity danger distance/mine tracking, and `FlightSettings` flight-hardware `deviceHint()`.~~ *(Completed 2026-12-21 by Neon — `npm test` 959/959, `npm run build` 0 errors)*
 
 - [x] ~~**In-Lobby Axis & Button Remapper:** Add an interactive controller binding UI (saved to `localStorage`) for custom axis mapping, deadzones, expo curves, and button assignments across Logitech Extreme 3D Pro, Honeycomb Alpha/Bravo, and Xbox controllers.~~ *(Completed 2026-12-17 by Neon — `src/input/ControlBindings.ts`, `src/ui/ControlRemapper.ts`, `InputManager.ts`, `LobbyUI.ts`, `tests/controllers.mjs` 82/82 passing)*
