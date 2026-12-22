@@ -1,5 +1,5 @@
 /* The paused game canvas stays visible. The dispatch renderer is released. */
-#pause-screen,#back-to-pause,
+#pause-screen,#back-to-pause,#pause-leave-match[hidden],
 #lobby-root.pause-only > :is(.dispatch,.lobby-shell,#btn-hangar),
 #lobby-root.online-pause #pause-title span:first-child,
 #lobby-root:not(.online-pause) :is(.pause-online,#pause-title span:last-child),
@@ -36,6 +36,20 @@ body:has(#lobby-root.pause-only:not(.online-pause)) #crew-link-open {
 #pause-screen .resume-note{background:#ffbf60;color:#10202d;grid-column:1/-1;
   font-size:16px;display:flex;justify-content:space-between;padding:14px 20px}
 #pause-screen .resume-note:hover{background:#ffd18d}
+#pause-screen .pause-buttons:has(#pause-leave-match:not([hidden])) .resume-note{
+  grid-column:auto;padding-inline:6px;justify-content:center;font-size:14px
+}
+#pause-screen .pause-buttons:has(#pause-leave-match:not([hidden])) .resume-note span{display:none}
+#pause-screen #pause-leave-match{color:#ffdad0;background:#542a29;border-color:#ee93847a}
+#pause-screen #pause-leave-match:hover{background:#743731}
+/* The impact replay hides normal flight controls. Keep the menu reachable
+   for touch pilots choosing whether to respawn or leave. */
+#hud-root:has(#duel-fate:not(:empty)):has(#respawn-kit:not([hidden])) > .hud-actions{
+  display:flex!important;left:auto;z-index:6
+}
+#hud-root:has(#duel-fate:not(:empty)):has(#respawn-kit:not([hidden])) > .hud-actions > :not(#btn-hud-lobby){
+  display:none!important
+}
 #pause-screen #btn-finish-flight{background:transparent;color:#ffcf90}
 #pause-screen .pause-buttons:has(#btn-photo[hidden]) #btn-finish-flight{grid-column:1/-1}
 @media(max-height:510px){

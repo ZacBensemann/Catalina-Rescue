@@ -224,6 +224,7 @@ export class HudUI {
       onToggleCam: () => void;
       onRearPeek: (held:boolean)=>void;
       onOpenLobby: () => void;
+      onLeaveMatch: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
       onArenaRematch: () => void;
@@ -306,6 +307,7 @@ export class HudUI {
       }
       callbacks.onArenaRematch();
     });
+    this.container.querySelector('#arena-leave')?.addEventListener('click',callbacks.onLeaveMatch);
     this.container.querySelector('#arena-lobby')?.addEventListener('click', callbacks.onOpenLobby);
     this.container.querySelector('#btn-hud-bomb')?.addEventListener('click', callbacks.onDropBomb);
     this.container.querySelector('#btn-hud-gear')?.addEventListener('click', callbacks.onToggleGear);
@@ -366,6 +368,7 @@ export class HudUI {
             <span id="arena-waiting">Waiting for the host to start a rematch.</span>
             <button id="arena-rematch" hidden>Rematch</button>
             <button id="arena-lobby">Crew lobby</button>
+            <button id="arena-leave" hidden>Leave match</button>
           </footer>
         </div>
       </section>
@@ -628,6 +631,7 @@ export class HudUI {
     const local=!!this.lastArena?.local;
     const canRematch=!ended && !final?.quickPlay && (local || net.isHost);
     result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !canRematch;
+    result.querySelector<HTMLButtonElement>('#arena-leave')!.hidden=local || ended || !!final?.quickPlay || !net.inRoom;
     result.querySelector('#arena-lobby')!.textContent=local || ended?'Main menu':final?.quickPlay?'Leave room':'Crew lobby';
     const note = result.querySelector<HTMLElement>('#arena-waiting')!;
     if(local || !canRematch || this.hasRematchOpponent())this.needsOpponent=false;

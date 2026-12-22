@@ -48,6 +48,7 @@ export function startGame(crew: CrewLink) {
     onBailHeld: held => engine.setBailHeld(held),
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
+    onLeaveMatch: leaveMatch,
     onOpenLobby: () => {
       if(lastConfig.arena?.quickPlay && engine.playlistFinished){
         net.leaveRoom();
@@ -120,7 +121,7 @@ export function startGame(crew: CrewLink) {
     lobby.hide();
     hud.show();
     engine.startMission(cfg);
-  });
+  },leaveMatch);
 
   const engine = new GameEngine(canvas, {
     onTargetLock: () => hud.toggleTargetLock(),
@@ -212,6 +213,24 @@ export function startGame(crew: CrewLink) {
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
+  function leaveMatch(){
+    // A voluntary departure is final for this pilot, including a host in a
+    // shared flight. Do not leave a resumable offline copy behind.
+    const arena=!!(lastConfig.arena || lastConfig.localArena);
+    joined=undefined;
+    net.leaveRoom();
+    if(arena){
+      exitArena(); // May already have run via the synchronous status event.
+      return;
+    }
+    lastConfig=structuredClone(defaultConfig);
+    engine.leaveWingFlight();
+    settings.liveView=undefined;
+    resumeAfterSettings=false;
+    squadron.update(undefined);
+    hud.hide();
+    lobby.show(false);
+  }
   function exitWingFlight(){
     if(joined===undefined || lastConfig.duel)return false;
     joined=undefined;

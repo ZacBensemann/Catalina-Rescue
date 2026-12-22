@@ -17,6 +17,11 @@
 !server/playlist.d.mts
 !server/arena.mjs
 !server/arena.d.mts
+!server/arena-codec.d.mts
+!server/arena-codec.mjs
+!server/flag-launch.d.mts
+!server/flag-launch.mjs
+!server/flags.mjs
 !server/weapons.mjs
 !server/weapons.d.mts
 !server/control.mjs

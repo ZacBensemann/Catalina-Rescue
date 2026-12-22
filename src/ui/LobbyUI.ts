@@ -23,7 +23,7 @@ import {liveries,getLivery} from '../game/Livery';
 import {FlightSettings} from './FlightSettings';
 import './quick-play.css';
 import {arenaKitLabel} from './RespawnKit';
-import {arenaWeapon,arenaWeapons,isArenaModelId,localBoostXp} from '../../server/weapons.mjs';
+import {arenaWeapon,arenaWeapons,isArenaModelId,isArenaWeaponId,localBoostXp,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses} from '../game/LagoonCircuit';
@@ -55,13 +55,17 @@ export class LobbyUI {
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
   private syncHostedKit=()=>{};
+  // The host owns the displayed kit until leaving this room. A roster
+  // snapshot cannot distinguish an old A from the last A in A → B → A.
+  private hostDraft?:{model:ArenaModelId,weapon:ArenaWeaponId,room:string|null};
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
   private syncPilotKit=()=>{};
   private finishBattle=false;
   private betaClock?:HTMLElement;
   private betaWarning?:HTMLElement;
 
-  constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void) {
+  constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void,
+              private readonly onLeaveMatch: () => void) {
     this.container = container;
     this.config = {
       ...structuredClone(initialConfig),
@@ -99,8 +103,20 @@ export class LobbyUI {
       picker.value=id;
       picker.dispatchEvent(new Event('change',{bubbles:true}));
     });
+    document.addEventListener('host-loadout-changed',event=>{
+      const {model,weapon}=(event as CustomEvent).detail??{};
+      if(!net.isHost || !isArenaModelId(model) || !isArenaWeaponId(weapon))return;
+      this.hostDraft={model,weapon,room:net.roomCode};
+      this.syncHostedKit();
+      this.updatePlan();
+    });
     net.on('room',()=>{this.syncHostedKit();this.updatePlan();});
-    net.on('status',()=>{if(!net.inRoom)this.updatePlan();});
+    net.on('status',()=>{
+      if(!net.inRoom){
+        if(this.hostDraft?.room)this.hostDraft=undefined;
+        this.updatePlan();
+      }
+    });
     this.container.addEventListener('change',()=>this.updatePlan());
     this.container.addEventListener('click',event=>{
       if(event.target instanceof Element && event.target.closest('[data-sortie],#btn-custom,#btn-back'))this.updatePlan();
@@ -192,6 +208,7 @@ export class LobbyUI {
   private updatePlan(){
     this.showSquad();
     const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
+    this.container.querySelector<HTMLButtonElement>('#pause-leave-match')!.hidden=!net.inRoom;
     this.container.querySelector<HTMLButtonElement>('#btn-photo')!.hidden=!this.canPhotograph();
     finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
     finish.textContent=this.finishBattle?'End battle & log':'Finish flight & log';
@@ -292,12 +309,13 @@ export class LobbyUI {
     }
     if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
     const airframe=select('pacific-plane').value;
-    const leadKit=arena?arenaKitLabel(isArenaModelId(airframe)?airframe:'catalina',arenaWeapon(select('arena-weapon').value).id)
+    const loadout=arena && isArenaModelId(airframe)?{model:airframe,weapon:arenaWeapon(select('arena-weapon').value).id}:undefined;
+    const leadKit=loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
-    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode};
+    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }
@@ -310,9 +328,10 @@ export class LobbyUI {
     const sortie=this.container.classList.contains('custom')?'custom':active?.dataset.sortie??'run';
     const rules=sortie==='dogfight'?value('fight-rules'):'';
     const naval=sortie==='free'?value('naval-count'):'0';
-    const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier';
+    const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier' &&
+      value('pacific-plane')!=='catalina';
     const start=sortie==='tasman'?value('nz-start'):carrier?'carrier':'air';
-    const plane=sortie==='tasman'?value('nz-plane'):rules==='teams' && carrier && !net.inRoom?'corsair':
+    const plane=sortie==='tasman'?value('nz-plane'):
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
     const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
     const pilot=activeProfile().id;
@@ -470,6 +489,7 @@ export class LobbyUI {
         <p class="pause-online">Online play continues while this menu is open.</p>
         <div class="pause-buttons">
           <button type="button" class="resume-note">Resume flight <span aria-hidden="true">▶</span></button>
+          <button type="button" id="pause-leave-match" hidden>Leave match</button>
           <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
           <button type="button" id="btn-paused-controls" aria-haspopup="dialog">Key bindings</button>
           <button type="button" id="pause-settings" aria-haspopup="dialog">Settings</button>
@@ -819,6 +839,10 @@ export class LobbyUI {
       openPilotLog(()=>net.inRoom || net.joiningRoom || net.status==='connecting' || this.container.classList.contains('paused'));
     });
     this.container.querySelector('#pause-log')!.addEventListener('click',()=>openPilotLog(()=>true));
+    this.container.querySelector('#pause-leave-match')!.addEventListener('click',()=>{
+      if(!net.inRoom || !this.container.classList.contains('pause-only'))return;
+      this.onLeaveMatch();
+    });
     this.container.querySelector('#pause-setup')!.addEventListener('click',()=>{
       this.container.classList.remove('pause-only','custom');
       this.container.querySelector<HTMLButtonElement>('#back-to-pause')!.focus();
@@ -911,13 +935,14 @@ export class LobbyUI {
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
       launch.value=deck?'carrier':'air';
-      if(deck && !canLaunch() && !(teams && net.inRoom && net.players.find(p=>p.host)?.arenaLoadout)){
+      if(deck && !canLaunch() && !(teams && (net.inRoom || multiplayer))){
         plane.value='corsair';
         showHandling();
       }
       if(deck){
         tip.hidden=false;
-        tip.textContent=teams?'One launch lane per side. Other pilots and bots start airborne.':
+        tip.textContent=teams && !canLaunch()?'Catalinas start airborne. Choose a fighter to launch from the deck.':
+          teams?'One launch lane per side. Other pilots and bots start airborne.':
           'CV-47 · Keep power up through launch. Climb away and retract the gear.';
       }
       if(free){
@@ -929,7 +954,7 @@ export class LobbyUI {
     launch.onchange=()=>{
       if(launch.value==='carrier')starts.add(this.map);
       else starts.delete(this.map);
-      if(net.isHost && sortie==='dogfight' && rules.value==='teams'){
+      if((net.isHost || multiplayer) && sortie==='dogfight' && rules.value==='teams'){
         syncAircraft(sortie);
         return;
       }
@@ -944,13 +969,13 @@ export class LobbyUI {
     };
     plane.addEventListener('change',()=>{
       saveHostedKit();
-      if(!canLaunch() && !launch.parentElement!.hidden && !(net.inRoom && sortie==='dogfight' && rules.value==='teams'))starts.delete(this.map);
+      if(!canLaunch() && !launch.parentElement!.hidden && !((net.inRoom || multiplayer) && sortie==='dogfight' && rules.value==='teams'))starts.delete(this.map);
       showHandling();
       syncStart(sortie);
     });
     picker.onchange=()=>{
       preview();
-      if(net.isHost && sortie==='dogfight' && rules.value==='teams')syncAircraft(sortie);
+      if((net.isHost || multiplayer) && sortie==='dogfight' && rules.value==='teams')syncAircraft(sortie);
       else{showHandling();syncStart(sortie);}
     };
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
@@ -964,27 +989,35 @@ export class LobbyUI {
     const weapon=this.container.querySelector<HTMLSelectElement>('#arena-weapon')!;
     const mitchell=plane.querySelector<HTMLOptionElement>('[value=mitchell]')!;
     const boost=this.container.querySelector<HTMLElement>('#arena-boost')!;
+    const hostKit=()=>net.players.find(p=>p.host)?.arenaLoadout;
     const saveHostedKit=()=>{
-      if(net.isHost && sortie==='dogfight' && isArena() && isArenaModelId(plane.value))
-        net.setArenaLoadout(plane.value,arenaWeapon(weapon.value).id);
+      if(sortie!=='dogfight' || !isArena() || !isArenaModelId(plane.value) || !(net.isHost || multiplayer))return;
+      const model=plane.value,gun=arenaWeapon(weapon.value).id;
+      if(net.inRoom && !net.isHost)return;
+      this.hostDraft={model,weapon:gun,room:net.roomCode};
+      if(net.isHost)net.setArenaLoadout(model,gun);
     };
     weapon.onchange=()=>{saveHostedKit();this.showWeapon();};
     const syncAircraft=(mode?:string)=>{
       const editable=mode==='dogfight' && isArena() && (!net.inRoom || net.isHost);
       plane.disabled=mode==='dogfight' && rules.value!=='coop' && !editable;
       if(plane.disabled || (editable && plane.value==='mitchell'))plane.value='catalina';
-      if(editable && net.inRoom){
-        const kit=net.players.find(p=>p.host)?.arenaLoadout;
+      if(editable && (net.inRoom || multiplayer)){
+        const kit=this.hostDraft??hostKit();
         plane.value=kit?.model??(rules.value==='teams' && starts.has(this.map)?'corsair':'catalina');
         weapon.value=kit?.weapon??'fifty_cal';
       }
       mitchell.hidden=mitchell.disabled=editable;
       weapon.disabled=weapon.parentElement!.hidden=!editable;
-      boost.hidden=!editable || net.inRoom;
+      boost.hidden=!editable || net.inRoom || multiplayer;
       this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',editable);
       this.showWeapon();
       showHandling();
       syncStart(mode);
+      if(mode==='dogfight' && (rules.value==='duel' || rules.value==='series')){
+        tip.hidden=false;
+        tip.textContent='Both duel pilots fly the PBY Catalina. Choose a team battle or Free-for-all to switch aircraft.';
+      }
     };
     // Restore only on entry or a pilot change. Opening the pause menu,
     // renaming a pilot and rebuilding controls must preserve unsaved edits.
@@ -1079,12 +1112,19 @@ export class LobbyUI {
     ruleLabels();
     showFightBrief();
     this.syncHostedKit=()=>{
+      const draft=this.hostDraft;
+      if(!net.isHost || (draft?.room && draft.room!==net.roomCode))this.hostDraft=undefined;
+      else if(draft && !draft.room){
+        // Publish the pre-room selection once, before the first room plan.
+        draft.room=net.roomCode;
+        net.setArenaLoadout(draft.model,draft.weapon);
+      }
       if(net.isHost && sortie==='dogfight' && isArena())syncAircraft(sortie);
     };
     this.syncDogfight=status=>{
       if(inRoom!==net.inRoom){
         inRoom=net.inRoom;
-        if(!inRoom){multiplayer=false;if(sortie==='dogfight')loadKit(true);}
+        if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
         if(!inRoom && rules.value!=='coop'){
@@ -1163,7 +1203,12 @@ export class LobbyUI {
       const id=choice.replace(/^solo-/,'');
       const room=()=>document.getElementById('crew-link-open')?.click();
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
+      const wasMultiplayer=multiplayer;
       multiplayer=this.container.querySelector(`#list-multi [data-mode-choice="${choice}"]`)!==null;
+      if(wasMultiplayer && !multiplayer && !net.inRoom){
+        this.hostDraft=undefined;
+        if(sortie==='dogfight')loadKit();
+      }
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
       if(['run','circuit','tasman'].includes(id))pick(id);
       else if(['formation','free','deck','naval','breakwater'].includes(id)){
@@ -1242,7 +1287,10 @@ export class LobbyUI {
             if(status)status.textContent='Host a room and add an enemy bot or invite a Wingman. Everyone must be ready.';
             return;
           }
-          net.sendGameEvent('arenaOpen',battle);
+          // An existing round can reject lobby kit messages. Submit the
+          // displayed selection atomically with the replacement round.
+          const hostLoadout={model:plane.value,weapon:arenaWeapon(weapon.value).id};
+          net.sendGameEvent('arenaOpen',{...battle,hostLoadout});
           return;
         }
         const duel=sortie==='dogfight' && rules.value!=='coop';

@@ -93,7 +93,15 @@ function multicast(room,kind,data,except,reliable=false){
   }
 }
 
-function openArena(room,client,settings,now){
+export function updateArenaLoadout(client,kit){
+  if(!isArenaModelId(kit?.model) || !isArenaWeaponId(kit.weapon))return false;
+  const {model,weapon}=kit;
+  if(client.arenaLoadout?.model===model && client.arenaLoadout.weapon===weapon)return false;
+  client.arenaLoadout={model,weapon};
+  return true;
+}
+
+function openArena(room,client,settings,now,hostLoadout){
   if(!settings.enemies && ![...room.players.values()].some(p=>(!settings.quickPlay || p.id!==room.hostId) && p.seat==='wingman' && p.ready)){
     if(settings.quickPlay)settings={...settings,enemies:1,enemyModels:['catalina']};
     else {
@@ -101,6 +109,10 @@ function openArena(room,client,settings,now){
       return;
     }
   }
+  // Commit the host's latest selection only once the round is accepted.
+  // Keep it out of shared settings so it never overrides a wingman's kit.
+  if(hostLoadout && !room.local && room.players.get(room.hostId)===client)
+    updateArenaLoadout(client,hostLoadout);
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:matchId(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
     carriers:settings.carrierStart?teamCarrierSites(settings.map,!!settings.flags):undefined,
@@ -149,7 +161,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)};
       openArena(room,client,data.quickPlay===true
         ?firstRound(settings,data.allies===undefined?undefined:botCount(data.allies))
-        :settings,now);
+        :settings,now,data.hostLoadout);
     }else client.sendJson({t:'error',code:'NOT_READY',message:'Ready all crew and add a wingman or enemy AI.'});
     return true;
   }

@@ -68,6 +68,19 @@ with sync_playwright() as driver:
             kit = page.locator('#arena-kit-current')
             expect(kit).to_be_visible()
             expect(kit).to_have_text(label)
+        # Check the direct online exit from both sides. The remaining host
+        # should stay in its room when the guest departs.
+        for page in (guest,host):
+            page.click('#btn-hud-lobby')
+            leave = page.locator('#pause-leave-match')
+            expect(leave).to_be_visible()
+            leave.click()
+            expect(page.locator('#pause-screen')).to_be_hidden()
+            expect(page.locator('#group-solo')).to_be_visible()
+            expect(page.locator('#hud-mission-pill')).to_be_hidden()
+            page.keyboard.press('Escape')
+            expect(page.locator('#group-solo')).to_be_visible()
+        print('Guest and host exited to the main menu without resuming stale flights')
         assert not errors, errors
         print('Both crew rosters and first-spawn HUDs matched the selected kits without solo bonuses')
     finally:

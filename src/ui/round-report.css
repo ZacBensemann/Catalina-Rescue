@@ -1,9 +1,4 @@
 /* Keep a usable slice of the rankings when the vote or career strip is tall. */
-.arena-debrief:has(#round-report:not([hidden])) {
-  overflow-y: auto;
-  touch-action: pan-y;
-  scrollbar-color: #7bb0c2 #061e2b;
-}
 #arena-results #round-report:not([hidden]) ~ #arena-panel {
   min-height: 94px;
 }

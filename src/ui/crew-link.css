@@ -326,3 +326,10 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link #link-start :is(small,#link-name){margin:0}
   #crew-link #link-start #link-name{margin-top:5px}
 }
+@media(pointer:coarse){
+  #crew-link:not(.viewing) select{font-size:16px}
+  #crew-link:not(.viewing) :is(#link-address,#link-wing-kit,#link-aircraft,#link-view),
+  #crew-link:not(.viewing) #link-remote button:not([data-action]),
+  #crew-link:not(.viewing) #link-ballot summary,
+  #crew-link:not(.viewing) :is(#link-name,#link-callsign){min-height:44px}
+}

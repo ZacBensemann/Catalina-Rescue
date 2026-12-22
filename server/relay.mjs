@@ -17,8 +17,7 @@
  *   PORT=5174 node server/relay.mjs
  */
 
-import {arenaEvent,beforeSeatChange,isArenaMap,settleArenaDeadline,tickArena} from './arena.mjs';
-import {isArenaModelId,isArenaWeaponId} from './weapons.mjs';
+import {arenaEvent,beforeSeatChange,isArenaMap,settleArenaDeadline,tickArena,updateArenaLoadout} from './arena.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -646,13 +645,10 @@ function handleMessage(client, rawText) {
 
     case 'arenaLoadout': {
       const room = rooms.get(client.roomCode);
-      const {model, weapon} = msg;
-      if (!room || room.arena || room.players.get(client.id) !== client || !isArenaPilot(room, client) ||
-          !isArenaModelId(model) || !isArenaWeaponId(weapon)) return;
-      if (client.arenaLoadout?.model !== model || client.arenaLoadout.weapon !== weapon) {
-        client.arenaLoadout = {model, weapon};
-        broadcastRoomState(room);
-      }
+      if (!room || room.players.get(client.id) !== client || !isArenaPilot(room, client)) return;
+      // Ordinary results stay in the room while pilots prepare the next flight.
+      if (room.arena && (!room.arena.winner || room.arena.settings.quickPlay)) return;
+      if (updateArenaLoadout(client,msg)) broadcastRoomState(room);
       return;
     }
 
@@ -783,8 +779,10 @@ function handleMessage(client, rawText) {
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
       const previous=room.arena;
+      const previousKit=client.arenaLoadout;
       if(arenaEvent(room,client,msg.kind,msg.data)){
         if(previous!==room.arena){
+          if(previousKit!==client.arenaLoadout)broadcastRoomState(room);
           if(room.arena && rooms.get(room.code)===room)room.arenaClock.add(room);
           else room.arenaClock.remove(room);
         }

@@ -211,6 +211,9 @@ def hosted(browser):
         expect(guest.locator('#round-report strong')).to_have_text('Flag Runner')
         expect(host.locator('#round-report')).not_to_contain_text('Flag Runner')
         guest.screenshot(path=shots / 'flag-run-results.jpg', scale='css')
+        guest.tap('#arena-leave')
+        expect(guest.locator('#group-solo')).to_be_visible()
+        expect(host.locator('#arena-results')).to_be_visible()
         assert not errors, errors
         print('Both pilots confirmed three guest pickups, returns and a 3–0 Blue win', flush=True)
     finally:

@@ -45,6 +45,99 @@ function checkKit(state,id,expected){
   assert.deepEqual({model,weapon},expected);
 }
 
+test('After full time each pilot can change the next kit without changing the final flight',
+  {timeout:5000},async t=>{
+  const connect=await relay(t);
+  const host=await connect(),wing=await connect();
+  host.send({t:'host',mode:'wingman'});
+  const {code,id:lead}=await host.wait('welcome');
+  wing.send({t:'join',code});
+  const {id:mate}=await wing.wait('welcome');
+  wing.send({t:'ready',ready:true});
+  await host.wait('room',r=>player(r,mate)?.ready);
+  host.event('arenaOpen',{map:'lagoon',teams:true,flags:true});
+  const {id}=await host.state();
+  const realNow=Date.now;
+  t.mock.method(Date,'now',()=>realNow()+301000);
+  await host.state(s=>s.winner==='draw');
+  host.send({t:'arenaLoadout',...leadKit});
+  await wing.wait('room',r=>player(r,lead)?.arenaLoadout);
+  wing.send({t:'arenaLoadout',...wingKit});
+  const room=await host.wait('room',r=>player(r,mate)?.arenaLoadout);
+  assert.deepEqual(player(room,lead).arenaLoadout,leadKit);
+  assert.deepEqual(player(room,mate).arenaLoadout,wingKit);
+  const final=await host.state(s=>s.id===id);
+  for(const pilot of [lead,mate])checkKit(final,pilot,{model:'catalina',weapon:'fifty_cal'});
+  const rematch=[host,wing].map(p=>p.state(s=>s.id!==id));
+  host.event('arenaRematch',{id,hostLoadout:reserve});
+  for(const state of await Promise.all(rematch)){
+    checkKit(state,lead,leadKit);
+    checkKit(state,mate,wingKit);
+  }
+});
+
+test('Only an accepted host launch commits the host kit, including a replacement match',
+  {timeout:5000},async t=>{
+  const connect=await relay(t);
+  const host=await connect(),wing=await connect();
+  host.send({t:'host',mode:'wingman'});
+  const {code,id:lead}=await host.wait('welcome');
+  host.event('arenaOpen',{map:'reach',hostLoadout:reserve});
+  await host.wait('error',m=>m.code==='NOT_READY');
+  wing.send({t:'join',code});
+  const {id:mate}=await wing.wait('welcome');
+  wing.send({t:'arenaLoadout',...wingKit});
+  wing.send({t:'ready',ready:true});
+  const ready=await host.wait('room',r=>player(r,mate)?.ready);
+  assert.equal(player(ready,lead).arenaLoadout,undefined);
+  host.event('arenaOpen',{map:'reach',hostLoadout:{...leadKit,id:mate,localBoost:true}});
+  const first=await host.state();
+  checkKit(first,lead,leadKit);
+  checkKit(first,mate,wingKit);
+  wing.event('arenaOpen',{map:'coral',hostLoadout:reserve});
+  wing.send({t:'rename',name:'Kea'});
+  const unchanged=await host.wait('room',r=>player(r,mate)?.name==='Kea');
+  assert.deepEqual(player(unchanged,lead).arenaLoadout,leadKit);
+  const broadcast=wing.wait('room',r=>player(r,lead)?.arenaLoadout?.model===reserve.model);
+  const opening=wing.state(s=>s.id!==first.id);
+  host.event('arenaOpen',{map:'lagoon',hostLoadout:reserve});
+  const second=await opening;
+  checkKit(second,lead,reserve);
+  checkKit(second,mate,wingKit);
+  assert.deepEqual(player(await broadcast,lead).arenaLoadout,reserve);
+  let previous=second.id;
+  for(const invalid of [{...leadKit,weapon:'invalid'},{model:'spitfire'}]){
+    host.event('arenaOpen',{map:'fjord',hostLoadout:invalid});
+    const state=await host.state(s=>s.id!==previous);
+    checkKit(state,lead,reserve);
+    previous=state.id;
+  }
+});
+
+test('Quick Play locks launch kits during the vote and replay',{timeout:5000},async t=>{
+  const connect=await relay(t);
+  const host=await connect();
+  host.send({t:'host',mode:'wingman'});
+  const {id}=await host.wait('welcome');
+  host.send({t:'arenaLoadout',...leadKit});
+  host.event('arenaOpen',{map:'lagoon',quickPlay:true,enemies:1});
+  await host.state();
+  const realNow=Date.now;
+  let offset=301000;
+  t.mock.method(Date,'now',()=>realNow()+offset);
+  await host.state(s=>s.winner);
+  for(const name of ['Kea','Tui']){
+    if(name==='Tui'){
+      offset+=5000;
+      await host.state(s=>s.quickPlay.vote);
+    }
+    host.send({t:'arenaLoadout',...reserve});
+    host.send({t:'rename',name});
+    const room=await host.wait('room',r=>player(r,id)?.name===name);
+    assert.deepEqual(player(room,id).arenaLoadout,leadKit);
+  }
+});
+
 test('Each pilot launches with their own kit, uses online damage and keeps their draft on reconnect',
   {timeout:12000},async t=>{
   const connect=await relay(t);

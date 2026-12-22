@@ -92,9 +92,18 @@
     #group-solo{grid-area:1/1}
     #group-multi{grid-area:1/2}
     #crew-link.room-docked{grid-area:3/1/4/3;max-height:none;overflow:visible}
-    #mode-library .mode-list:not([hidden]){grid-area:2/1/3/3;max-height:clamp(160px,30dvh,295px)}
+    /* Let a swipe at either end continue to the stacked room or setup panel. */
+    #mode-library .mode-list:not([hidden]){
+      grid-area:2/1/3/3;max-height:clamp(160px,30dvh,295px);overscroll-behavior-y:auto
+    }
     #link-room button,#link-close{min-height:44px}
   }
+}
+@media(pointer:coarse){
+  #lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)) :is(#close-setup,#link-close){
+    min-width:44px;min-height:44px
+  }
+  #lobby-root #crew-link.room-docked #link-room button:not([data-vote],[data-action]){min-height:44px}
 }
 
 @media(max-width:700px) and (min-height:650px){

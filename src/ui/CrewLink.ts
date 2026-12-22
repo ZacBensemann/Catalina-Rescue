@@ -1,6 +1,6 @@
 import {arenaLoadoutHtml} from './ArenaLoadout';
 import {arenaKitLabel} from './RespawnKit';
-import {arenaWeapon,isArenaModelId,isArenaWeaponId} from '../../server/weapons.mjs';
+import {arenaWeapon,isArenaModelId,isArenaWeaponId,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {profileKey} from '../game/Profiles';
 import {pacificMaps} from '../world/PacificMaps';
@@ -16,6 +16,7 @@ import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import { computeAircraftStats, type HudSnapshot } from '../types';
 
 type Station = 'gunner' | 'ops' | 'wingman';
+type LaunchKit={model:ArenaModelId,weapon:ArenaWeaponId};
 
 // Repeat the exact strokes behind the sight for contrast against sky and sea.
 const sightMarks=`
@@ -31,6 +32,8 @@ export class CrewLink {
   private voteLeader='';
   private leadKit='';
   private wingMode='none';
+  private pendingKit?:{pilot:string,edits:LaunchKit[],timeout:number};
+  private hostKit?:LaunchKit;
   private mapSelectable=false;
   private code = '';
   private callsignKey = '';
@@ -222,9 +225,27 @@ export class CrewLink {
     const aircraft=this.field<HTMLSelectElement>('#link-arena-model');
     const gun=this.field<HTMLSelectElement>('#link-arena-weapon');
     aircraft.onchange=gun.onchange=()=>{
-      if(isArenaModelId(aircraft.value) && isArenaWeaponId(gun.value)){
-        if(!net.setArenaLoadout(aircraft.value,gun.value))this.showKits();
+      const model=aircraft.value,weapon=gun.value,pilot=net.playerId;
+      if(!pilot || !isArenaModelId(model) || !isArenaWeaponId(weapon))return;
+      const edits=this.pendingKit?.edits??[];
+      const previous=edits.at(-1)??net.players.find(p=>p.id===pilot)?.arenaLoadout;
+      if(!net.isHost && previous?.model===model && previous.weapon===weapon)return;
+      if(!net.setArenaLoadout(model,weapon))return this.showKits();
+      this.clearPendingKit();
+      if(net.isHost){
+        // The flight setup and crew dialog share the host's selection.
+        document.dispatchEvent(new CustomEvent('host-loadout-changed',{detail:{model,weapon}}));
+        return;
       }
+      // A previous room update can arrive between changing the aircraft
+      // and choosing the gun. Keep the newest pair until the relay echoes it.
+      const timeout=window.setTimeout(()=>{
+        this.clearPendingKit();
+        this.showKits();
+      },3000);
+      edits.push({model,weapon});
+      this.pendingKit={pilot,edits,timeout};
+      this.showKits();
     };
     this.field<HTMLSelectElement>('#link-wing-kit').onchange=e=>{
       net.setWingKit((e.target as HTMLSelectElement).value);
@@ -339,6 +360,20 @@ export class CrewLink {
       };
     }
     net.on('room', () => {
+      const pending=this.pendingKit;
+      if(pending){
+        const me=net.players.find(p=>p.id===net.playerId);
+        if(me?.id!==pending.pilot || me.host || me.seat!=='wingman')this.clearPendingKit();
+        else{
+          // The ordered relay echoes each changed kit. If A → B → A is
+          // in flight, the first A is not confirmation of the final A.
+          const first=pending.edits[0];
+          if(me.arenaLoadout?.model===first.model && me.arenaLoadout.weapon===first.weapon){
+            pending.edits.shift();
+            if(!pending.edits.length)this.clearPendingKit();
+          }
+        }
+      }
       if(!this.restoring)this.render();
     });
     let rejectedFlight:unknown;
@@ -611,6 +646,12 @@ export class CrewLink {
     this.field('#link-vote-status').textContent=result+'. '+hint;
   }
 
+  private clearPendingKit(){
+    if(!this.pendingKit)return;
+    window.clearTimeout(this.pendingKit.timeout);
+    this.pendingKit=undefined;
+  }
+
   private showKits(){
     const me=net.players.find(p=>p.id===net.playerId);
     const selectable=this.wingMode==='choice';
@@ -620,16 +661,20 @@ export class CrewLink {
     const loadout=this.field('#link-arena-loadout');
     loadout.hidden=!arena || !me || !(me.host || me.seat==='wingman');
     if(!loadout.hidden){
-      const model=me?.arenaLoadout?.model??defaultModel;
-      const gun=arenaWeapon(me?.arenaLoadout?.weapon);
-      this.field<HTMLSelectElement>('#link-arena-model').value=model;
-      this.field<HTMLSelectElement>('#link-arena-weapon').value=gun.id;
+      const kit=me?.host ? this.hostKit??me.arenaLoadout : this.pendingKit?.edits.at(-1)??me?.arenaLoadout;
+      const model=kit?.model??defaultModel;
+      const gun=arenaWeapon(kit?.weapon);
+      const aircraft=this.field<HTMLSelectElement>('#link-arena-model');
+      const weapon=this.field<HTMLSelectElement>('#link-arena-weapon');
+      if(aircraft.value!==model)aircraft.value=model;
+      if(weapon.value!==gun.id)weapon.value=gun.id;
       const start=deck ? model==='catalina'?'Airborne start':'Deck if available' : 'First spawn';
       this.field('#link-arena-note').textContent=`${start} · ${gun.damage} damage · ${Math.round(60000/gun.intervalMs)} rpm`;
     }
     this.field('#link-kit').hidden=me?.seat!=='wingman' || !selectable;
     const picker=this.field<HTMLSelectElement>('#link-wing-kit');
-    picker.value=me?.wingKit || 'standard';
+    const wing=me?.wingKit || 'standard';
+    if(picker.value!==wing)picker.value=wing;
     const stats=computeAircraftStats(wingKit(picker.value));
     this.field('#link-kit-note').textContent=stats.maxHull+' hull · '+(picker.value==='gunship'?'Heavier armored frame'
       :picker.value==='scout'?'Lighter frame and more thrust':'Standard engines and fast winch');
@@ -644,7 +689,9 @@ export class CrewLink {
     });
   }
 
-  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown}){
+  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+    this.hostKit=net.isHost && isArenaModelId(data.loadout?.model) && isArenaWeaponId(data.loadout?.weapon)
+      ? data.loadout : undefined;
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
     this.showKits();
@@ -727,6 +774,7 @@ export class CrewLink {
   }
 
   enterFlight(){
+    this.clearPendingKit();
     if(this.docked)this.closeBrowser();
     // A departing arena lead can return as a wingman under the new host.
     if(net.isHost && net.roomCode){
@@ -869,6 +917,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
+      this.clearPendingKit();
       this.refreshCallsign();
       const callsign=this.field<HTMLInputElement>('#link-callsign');
       delete callsign.dataset.player;
@@ -932,10 +981,23 @@ export class CrewLink {
     const wings=room.players.filter(p=>p.seat==='wingman');
     const count=wings.length;
     const picker=this.field<HTMLSelectElement>('#link-aircraft');
-    picker.replaceChildren(new Option('Lead · '+room.players.find(p=>p.id===room.hostId)?.name,room.hostId));
+    // Replacing options closes an open native picker even on unrelated
+    // updates such as another pilot changing readiness or armament.
+    let optionIndex=0;
+    const offer=(label:string,id:string)=>{
+      const option=picker.options[optionIndex];
+      if(!option)picker.add(new Option(label,id));
+      else{
+        if(option.value!==id)option.value=id;
+        if(option.text!==label)option.text=label;
+      }
+      optionIndex++;
+    };
+    offer('Lead · '+room.players.find(p=>p.id===room.hostId)?.name,room.hostId);
     wings.forEach((wing,index)=>{
-      if(wing.id!==net.playerId)picker.add(new Option('Wingman '+(index+1)+' · '+wing.name,wing.id));
+      if(wing.id!==net.playerId)offer('Wingman '+(index+1)+' · '+wing.name,wing.id);
     });
+    if(picker.options.length!==optionIndex)picker.options.length=optionIndex;
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
       this.station=station;
@@ -952,8 +1014,8 @@ export class CrewLink {
       this.requestView(true);
     }
     if(!Array.from(picker.options).some(o=>o.value===this.aircraft))this.aircraft=room.hostId;
-    picker.value=this.aircraft;
-    picker.hidden=picker.options.length===1;
+    if(picker.value!==this.aircraft)picker.value=this.aircraft;
+    if(picker.hidden!==(optionIndex===1))picker.hidden=optionIndex===1;
     const selected=net.crewSeats(this.aircraft);
     const swap=this.field<HTMLButtonElement>('#link-swap');
     const target=net.mySeat==='gunner'?'ops':'gunner';
