@@ -16,6 +16,8 @@
 
 ## 2026-12-22
 
+- **Codex · `8e9e164` · [Multiplayer layout](GAME_DESIGN.md#game-feel)** — Shared right-hand setup with Solo Play. Host / Join follows mode selection. Updated ModeLibrary, LobbyUI, DispatchPreview, SortieKeys, room-dock.css, solo-setup.css and tests/{hosted,mode_library}.py. Build and 1,051 tests passed. Edge passed all 25 choices on desktop and emulated mobile, pre-host kit and 46 hosted kit changes.
+
 - **Codex · Fly v71 · `ec25184`** — Published game code `25cbb8f` to Singapore. Health and production bundle verification passed. Two live browser pilots launched in a Corsair and a Spitfire with separate guns, then left the room independently. No account or hosting changes.
 
 - **Codex · `25cbb8f` · Preserve round credit during host changes and reuse bot targeting buffers** — [Game feel](GAME_DESIGN.md#game-feel). Settle timed free-for-all before removing a departing winner. Reconnects recover the winning identity and personal capture totals, without restoring flag possession. Bot target selection reuses array storage. Files include `server/{arena,bots}.mjs`, `tests/{arena-transfer,bot-benchmark}.mjs`, `tests/quick_room.py`, `tests/hosted.py`, `package.json`, `README.md`. Production build and 1,051 tests passed. The 15-minute, 16-client loopback test retained the score and transferred the rematch. Two scripted pilots with 14 bots agreed on 182–183 over 20 minutes at 19.96 updates/s. In three alternating runs of the local benchmark, median bot-loop time was 6.3% lower. One pair regressed under load, so timings are indicative only.
