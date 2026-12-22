@@ -55,6 +55,26 @@ export class LobbyUI {
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
   private syncHostedKit=()=>{};
+  private mirrorSetup=(_choice:string,_fields:Record<string,unknown>)=>{};
+
+  public roomView(settings:boolean){
+    const root=this.container;
+    if(settings)root.dispatchEvent(new Event('room-dismiss'));
+    root.classList.remove('solo-browse');
+    root.classList.toggle('multi-browse',settings);
+    for(const group of ['solo','multi']){
+      root.querySelector('#group-'+group)!.setAttribute('aria-expanded',String(group==='multi'));
+      root.querySelector<HTMLElement>('#list-'+group)!.hidden=group!=='multi';
+    }
+    root.scrollTop=0;
+    if(!settings)root.dispatchEvent(new Event('room-browse'));
+    else{
+      const panel=root.querySelector<HTMLElement>('#solo-setup')!;
+      panel.scrollTop=0;
+      panel.querySelector<HTMLButtonElement>('#close-setup')!.focus({preventScroll:true});
+      if(matchMedia('(max-width:700px)').matches)panel.scrollIntoView({block:'start'});
+    }
+  }
   // The host owns the displayed kit until leaving this room. A roster
   // snapshot cannot distinguish an old A from the last A in A → B → A.
   private hostDraft?:{model:ArenaModelId,weapon:ArenaWeaponId,room:string|null};
@@ -113,6 +133,13 @@ export class LobbyUI {
       this.hostDraft={model,weapon,room:net.roomCode};
       this.syncHostedKit();
       this.updatePlan();
+    });
+    net.on('gameEvent',msg=>{
+      if(msg.kind!=='flightPlan' || !net.inRoom || net.isHost || msg.from!==net.room?.hostId)return;
+      const {choice,fields}=msg.data??{};
+      if(typeof choice==='string' && fields && typeof fields==='object' && !Array.isArray(fields)){
+        this.mirrorSetup(choice,fields as Record<string,unknown>);
+      }
     });
     net.on('room',()=>{this.syncHostedKit();this.updatePlan();});
     net.on('status',()=>{
@@ -321,7 +348,10 @@ export class LobbyUI {
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
-    const plan={brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
+    // Share only flight controls. Personal settings and room credentials stay local.
+    const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select'),
+      field=>[field.id,field.value]));
+    const plan={choice:choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }
@@ -519,6 +549,7 @@ export class LobbyUI {
             <span>Flight setup</span>
             <button type="button" id="close-setup" aria-label="Close flight setup">×</button>
           </header>
+          <fieldset id="match-fields" aria-label="Match settings">
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
           <div id="battle-options" hidden>
@@ -596,6 +627,7 @@ export class LobbyUI {
             <span>Fighter gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
+          </fieldset>
           <div id="dispatch-ready" hidden role="status"></div>
           <div class="dispatch-actions">
             <div class="dispatch-launch">${sortieIcon('launch')}<button id="btn-run">${dispatchBrief('run')[2]}</button></div>
@@ -869,7 +901,10 @@ export class LobbyUI {
     const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
-    if(this.container.classList.contains('solo-browse')){
+    if(this.container.classList.contains('multi-browse')){
+      this.container.querySelector('#group-multi')!.setAttribute('aria-expanded','true');
+      this.container.querySelector<HTMLElement>('#list-multi')!.hidden=false;
+    }else if(this.container.classList.contains('solo-browse')){
       this.container.querySelector('#group-solo')!.setAttribute('aria-expanded','true');
       this.container.querySelector<HTMLElement>('#list-solo')!.hidden=false;
     }
@@ -936,7 +971,7 @@ export class LobbyUI {
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
       const free=mode==='free' && naval.value!=='breakwater';
-      const available=(teams || free) && (!net.inRoom || net.isHost);
+      const available=teams || free;
       launch.parentElement!.hidden=!available;
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
@@ -1020,19 +1055,17 @@ export class LobbyUI {
       const duel=duelMode(mode);
       plane.disabled=duel || (guest() && (mode==='dogfight' || mode==='free'));
       if(duel)plane.value='catalina';
-      else if(plane.disabled){
-        const pilot=net.players.find(p=>p.id===net.playerId);
-        plane.value=arena && pilot?.seat==='wingman' ? pilot.arenaLoadout?.model??'' : '';
-      }else if(!plane.value || (editable && plane.value==='mitchell'))plane.value='catalina';
+      else if(!plane.value || (editable && plane.value==='mitchell'))plane.value='catalina';
       if(editable && (net.inRoom || multiplayer)){
         const kit=this.hostLoadout(rules.value==='teams' && starts.has(this.map));
         if(plane.value!==kit.model)plane.value=kit.model;
         if(weapon.value!==kit.weapon)weapon.value=kit.weapon;
       }
       mitchell.hidden=mitchell.disabled=editable;
-      weapon.disabled=weapon.parentElement!.hidden=!editable;
+      weapon.disabled=!editable;
+      weapon.parentElement!.hidden=!arena;
       boost.hidden=!editable || net.inRoom || multiplayer;
-      this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',editable);
+      this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',arena);
       this.showWeapon();
       showHandling(mode);
       syncStart(mode);
@@ -1116,8 +1149,7 @@ export class LobbyUI {
       if(local && Number(botAllies.value)>available)botAllies.value=String(available);
       const teams=rules.value==='teams';
       const allies=teams?Number(botAllies.value):0;
-      const editable=isArena() && (local || net.isHost);
-      const models=botRoster(editable?enemies:0,editable?allies:0,teams);
+      const models=botRoster(isArena()?enemies:0,isArena()?allies:0,teams);
       return {enemies,allies,models};
     };
     const ruleLabels=()=>{
@@ -1142,10 +1174,22 @@ export class LobbyUI {
         (document.activeElement===plane || document.activeElement===weapon);
       if(sortie==='dogfight' && isArena() && !editing)syncAircraft(sortie);
     };
+    const fields=this.container.querySelector<HTMLFieldSetElement>('#match-fields')!;
+    const lockSetup=()=>{
+      const locked=guest();
+      fields.disabled=locked;
+      this.container.classList.toggle('guest-setup',locked);
+      this.container.querySelector<HTMLElement>('.setup-heading span')!.textContent=locked?'Host settings · Read only':'Flight setup';
+      for(const control of this.container.querySelectorAll<HTMLButtonElement>('#group-solo,[data-mode-choice],#btn-custom,#btn-launch')){
+        control.disabled=locked;
+      }
+    };
+    lockSetup();
     this.syncDogfight=status=>{
       if(inRoom!==net.inRoom || hosting!==net.isHost){
         inRoom=net.inRoom;
         hosting=net.isHost;
+        lockSetup();
         if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
@@ -1221,6 +1265,25 @@ export class LobbyUI {
       else run.textContent=brief(mode)[2];
     };
     reflectMode();
+    this.mirrorSetup=(id,values)=>{
+      // Resolve identifiers and options against this build, never markup from the network.
+      const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
+      if(!selected)return;
+      multiplayer=true;
+      for(const field of fields.querySelectorAll('select')){
+        const value=values[field.id];
+        if(typeof value==='string' && Array.from(field.options).some(option=>option.value===value))field.value=value;
+      }
+      const count=fighters.value;
+      this.map=readPacificMap(picker.value);
+      if(launch.value==='carrier')starts.add(this.map);
+      else starts.delete(this.map);
+      choose(selected,true);
+      applyRules();
+      fighters.value=count;
+      syncRoster();
+      reflectMode();
+    };
     this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
     installModeLibrary(this.container,choice=>{
       const id=choice.replace(/^solo-/,'');

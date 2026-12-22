@@ -164,7 +164,8 @@ def check(browser, mobile):
         for mode in ('formation', 'duel', 'series', 'coop'):
             select('multi', mode)
             press('#btn-run')
-            expect(page.locator('#crew-link:modal')).to_be_visible()
+            expect(dock).to_be_visible()
+            expect(page.locator('#crew-link:modal')).to_have_count(0)
             press('#link-close')
             expect(room).to_be_hidden()
             if mode == 'formation':

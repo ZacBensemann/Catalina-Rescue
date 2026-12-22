@@ -94,7 +94,11 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
   nav.onclick=event=>{
     if(!(event.target instanceof Element))return;
     const button=event.target.closest('button');
-    if(!button)return;
+    if(!button || button.disabled)return;
+    if(root.classList.contains('guest-setup')){
+      root.dispatchEvent(new Event(root.classList.contains('multi-browse')?'room-open':'room-setup'));
+      return;
+    }
     const id=button.dataset.modeChoice;
     if(id && id!=='custom'){
       if(button.closest('#list-multi')){

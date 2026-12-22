@@ -197,6 +197,8 @@ export function startGame(crew: CrewLink) {
   new MutationObserver(syncMenuAudio).observe(lobbyRoot,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',syncMenuAudio);
   syncMenuAudio();
+  lobbyRoot.addEventListener('room-open',()=>lobby.roomView(false));
+  lobbyRoot.addEventListener('room-setup',()=>lobby.roomView(true));
   lobbyRoot.addEventListener('room-browse',()=>crew.showInMenu(lobbyRoot));
   lobbyRoot.addEventListener('room-dismiss',()=>crew.dismissMenu());
   installDispatchPreview(lobbyRoot,lobby);
@@ -356,6 +358,7 @@ export function startGame(crew: CrewLink) {
 
   hud.hide();
   lobby.show();
+  crew.menuReady();
 
   lobbyRoot.addEventListener('click',event=>{
     if(event.target instanceof Element && event.target.closest('#pause-settings'))settings.open();

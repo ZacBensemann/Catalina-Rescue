@@ -47,3 +47,12 @@
     #solo-setup .dispatch-actions{bottom:0}
   }
 }
+
+#match-fields{display:contents;border:0;margin:0;padding:0;min-width:0}
+#lobby-root.guest-setup{
+  #match-fields select:disabled,#mode-library button:disabled{
+    opacity:1;color:#d5e6ef;-webkit-text-fill-color:currentColor;cursor:default
+  }
+  #match-fields select:disabled{appearance:none;background:#102a3a;border-color:#365264}
+  #mode-library [aria-pressed=true]:disabled{color:#ffd394}
+}
