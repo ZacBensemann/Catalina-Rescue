@@ -16,7 +16,9 @@
 
 ## 2026-12-22
 
-### Volcanic Evacuation · Codex · `a7ab310` · local build
+### Volcanic Evacuation · Codex · `a7ab310` · Fly v74
+
+- Published `a1e9916` to Catalina-Rescue and Fly. Health returned 200 and the live Heavy lift launch on Coral Crown, pause and exit passed in Edge. Movable mobile controls remain a requirement in `FEATURES_AND_BUGS.md`.
 
 - [Game Feel](GAME_DESIGN.md#game-feel) covers the solo Catalina rescue. Fly three timed approaches across 87 itineraries, taxi near each raft and take survivors back to the tender. A missed pickup keeps the next site playable. Career rescue credit requires delivery.
 - Changed game and route logic in `src/game`, `src/startGame.ts`, `src/types.ts`, landing and mass handling in `src/mechanics` and `src/physics`, eruption effects and passenger models in `src/audio`, `src/entities`, `src/graphics` and `src/world`, menus and flight displays in `src/ui`, test registration in `package.json` and checks in `tests`.
