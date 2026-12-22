@@ -28,7 +28,7 @@
 - [ ] **Bombing Mechanic & Anti-Defense Strike Game Mode:** Add a ballistic bomb-drop / bombsight mechanic (usable by Pilot or Ops/Bombardier station) and a dedicated Strike game mode targeting land-based batteries/installations and ocean-based gunboats/naval defenses with splash damage, craters/plumes, and AA resistance.
 - [ ] **Tasman / Motueka Skydive Simulator (Easter Egg & Dedicated Game Mode):** On the Tasman (NZMK Motueka) map, allow jumping out of the plane as an Easter egg when flying loosely over Motueka Airport — plus a dedicated Skydive Simulator game mode where you fly yourself up to jump altitude and exit — featuring a first-person jump exit & freefall visual experience and controllable parachute canopy flight back to the drop zone (architected cleanly so it can later be split into a standalone Skydive Simulator if desired).
 - [ ] **High-Fidelity Motueka / Tasman Map & Future NZ Drop Zones:** Significantly upgrade the visual beauty, terrain detail, landmarks, coastline, and geographic accuracy of the Motueka / Tasman Bay region for low-altitude flight and skydiving, with future NZ expansion planned for **Lake Taupō** and **Wānaka / Queenstown**.
-- [ ] **Aerial Capture the Flag / Plane Tag & Tasman Dogfight Modes:** Add an aerial Capture-the-Flag / plane-tag game mode alongside expanded multiplayer Dogfights (including dogfighting on the Tasman map as well as the Pacific).
+- [ ] **Plane Tag & Tasman Dogfight Modes:** Add a plane-tag game mode alongside expanded multiplayer Dogfights (including dogfighting on the Tasman map as well as the Pacific).
 
 ## Graphics & Rendering Roadmap
 
@@ -54,6 +54,10 @@
 - [x] ~~**True Unassisted 6-DOF Roll/Pitch/Stall/Dive Physics:** Removed forced Flight Assist on Rescue & Circuit sorties and cruise-speed stall blocker so full roll spirals continuously without a bank cap, full aft pitch stalls cleanly, and full forward push dives vertically.~~ *(Completed 2026-12-16 by Neon — `68e7155`, logged in `CHANGELOG.md`)*
 
 ## Multiplayer, Co-Op & VR
+
+- [x] ~~Leave multiplayer from pause and results, and retain aircraft selection across room updates~~ (Codex, 2026-12-22, `d31f96f`)
+
+- [x] ~~Aerial Capture the Flag (Flag Run) in Solo Play and Multiplayer~~ (Codex, 2026-12-22, `a386ccd`)
 
 - [x] ~~Show fighter breakups to nearby pilots and recover from a paused duel disconnect~~ (Codex, 2026-12-22, `206c7b4`)
 

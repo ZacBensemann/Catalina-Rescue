@@ -368,6 +368,10 @@
 
 ## Game Feel
 
+- [x] ~~Leave multiplayer from pause and results, and retain aircraft selection across room updates~~ *(Implemented 2026-12-22 by Codex — `d31f96f` — Leave match works from an active online flight or hosted results. Roster updates respect rapid selection changes and normal completed rounds accept next-flight kits. Duels explain their Catalina restriction. Added missing server modules to the Fly build.)*
+
+- [x] ~~Aerial Capture the Flag (Flag Run) in Solo Play and Multiplayer~~ *(Implemented 2026-12-22 by Codex — `a386ccd` — First to three captures or most at five minutes. Paired launch lanes, AI runners and escorts, first-person compass guidance, map markers, personal medals and portable capture records. Lost signals suspend stale calls and respawn. Controller navigation stays in the selected menu column.)*
+
 - [x] ~~Show fighter breakups to nearby pilots and recover from a paused duel disconnect~~ *(Implemented 2026-12-22 by Codex — `206c7b4` — All four fighter shapes shed the damaged section and trail smoke toward impact. The wreck predictor checks higher ridges. HUD markers follow screen position without rewriting unchanged health bars. A paused duel shows its result on disconnect.)*
 
 - [x] ~~Reduce busy-room traffic and smooth clustered position updates~~ *(Implemented 2026-12-22 by Codex — `acbab5b` — Rooms with eight or more aircraft can send complete compact snapshots, with separate queues for older clients. Rapid pose bursts keep the most recent valid position until the next eligible update.)*

@@ -98,7 +98,7 @@ Open **Solo Play** and choose **Free-for-all** or **Team battle** before disconn
 3. Pick a **Map**, then choose **Aircraft** and **Weapon**. Set the number and skill of the bots last. You need at least one enemy. Raising the enemy count can reduce your allies to keep the roster at 16 aircraft, including you.
 4. Check the roster above the launch button and choose **Start battle**. Try **First to 1 kill** to see the results and **Rematch** quickly.
 
-For **Airborne** starts and respawns, offline free-for-all and team battles scored by kills use **800 m**, including **Unlimited**. Hold the Sky, Island Hop and hosted arenas use **550 m**.
+For **Airborne** starts and respawns, offline free-for-all and team battles scored by kills use **800 m**, including **Unlimited**. Hold the Sky, Island Hop and standard hosted arenas use **550 m**. Flag Run formations stagger aircraft at 390–870 m.
 
 Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight** to continue or **End battle & log** to save the unfinished match as **Departed**. A completed battle records one result across all lives. **Rematch** starts a fresh score and log entry.
 
@@ -305,6 +305,14 @@ The active order and countdown appear on the HUD. Orders last up to 30 seconds. 
 **Crash sites** appear as grey crosses on the expanded flight map. The last six wrecks stay in the battle for up to 90 seconds, including when you join late. Follow the smoke to find a wreck. Floating wrecks settle into the waves and sink during their final eight seconds. The debris is scenery and cannot damage you.
 
 **Engine failures** apply in multiplayer team and free-for-all battles. One direct hit to a Catalina engine halves its power. A second knocks it out and starts a fire. **Reduce throttle to 10% or less for three continuous seconds** to put it out. Lower the nose to maintain airspeed. Adding power too early resets the countdown. The hull starts taking damage after four seconds, and after twelve seconds the fire spreads to the wing. Once the flames die down, bring the surviving engine back up gradually. The failed engine still needs repair. Look for smoke from the damaged side and a slowing propeller. Use right rudder for a left engine failure, or left rudder for a right engine failure. If both quit, lower the nose to preserve airspeed and glide to water. Idle below 15 knots for eight uninterrupted seconds to repair. Taking a hit or firing interrupts repairs.
+
+**Leaving a match** — Open **Lobby** during an online flight (Esc by default), then choose **Leave match**. This disconnects your pilot. Other pilots can keep flying in a hosted arena. On ordinary team and free-for-all results, choose **Crew lobby** to stay in the room or **Leave match** to disconnect. Quick Play uses **Leave room** during voting. Standard duels use the Catalina.
+
+**Flag Run** is available directly in **Solo Play** and **Multiplayer** on the six Pacific maps. Choose your aircraft and bots. Each side can launch one eligible fighter from a carrier if you select **Team carriers**. Other pilots and bots start in the air.
+
+Fly through the enemy ring between 10 and 1,000 m after spawn protection ends, then fly through your home ring at the same altitude range. You can score while your own flag is away. Follow the gold compass arrow and read the route strip for the current order. Cover a friendly runner or bring down the rival carrying your flag. Losing the aircraft or leaving the pilot seat returns the flag. If a flag comes back while you are already circling its base, leave the ring and enter again.
+
+The first team to three captures wins. At five minutes the higher score wins and a tie is a draw. **Cap** shows each pilot’s captures. A single capture earns the **Flag Runner** medal in the round report, and your logbook keeps the count with that flight. Quick Play keeps its existing rotation.
 
 **Hold the Sky** is a team objective battle. Host a room and choose **Multiplayer → Hold the Sky**. Invite a wingman or add an enemy bot.
 

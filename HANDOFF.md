@@ -10,6 +10,8 @@
 
 **Current build** · [Fly v69](https://mayday-pacific.fly.dev/) at `55761eb` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- `d31f96f` adds direct online exits and fixes stale aircraft selections. Run tests/menu_planes.py and tests/hosted_loadout.py against loopback.
+- `a386ccd` adds Flag Run. Run tests/flag_run.py against loopback, optionally with FLAG_SQUADRON=1 for 8v8, and tests/team_carrier_pair.py with FLAG_CARRIERS=1.
 - Local `206c7b4` adds remote fighter breakups, responsive markers and paused disconnect outcomes. `acbab5b` adds the negotiated 8+ aircraft compact format and a single pending pose per pilot. `b159f31` enables hosted first-launch aircraft and guns. `4ae4995` adds round reports, bot and voice fixes. Run tests/full-room-soak.mjs and tests/arena-soak.mjs with --packed for the new format. No live internet benchmark yet.
 - Local `bc0e531` opens Solo Play on first visit except for host and invite links. First-load tests passed.
 - Fly v69 passed health and live Edge checks. Both panel pairs start at y=126 at 1440×900.

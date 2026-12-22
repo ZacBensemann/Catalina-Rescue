@@ -8,6 +8,8 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 
 **Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
 
+**Local playtest · 22 December 2026.** Flag Run adds a five-minute team objective with one flag per side, pilot capture standings, bot escorts and optional carrier starts. Select it directly in Solo Play or Multiplayer. The next checks are cross-network timing for the two teams and player feedback on capture difficulty on the mountain maps.
+
 ## Playable roadmap · 21 December 2026 · Fly v59
 
 | Milestone | What you can play | What would complete the next step |
