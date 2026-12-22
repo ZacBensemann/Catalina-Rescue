@@ -83,7 +83,7 @@ export class LobbyUI {
     this.render([]);
     const outside=(event:Event)=>{
       if(!(event.target instanceof Element) || event.target.closest('#mode-library,dialog'))return;
-      if(this.container.classList.contains('solo-browse'))return;
+      if(this.container.matches('.solo-browse,.multi-browse'))return;
       // Browsing a room is a full menu state. Scrolling the background must not dismiss it.
       if(this.container.querySelector('.room-docked') && !event.target.closest('#btn-hangar,#crew-link-open,#flight-settings-open'))return;
       closeModes(this.container);
@@ -1224,7 +1224,6 @@ export class LobbyUI {
     this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
     installModeLibrary(this.container,choice=>{
       const id=choice.replace(/^solo-/,'');
-      const room=()=>document.getElementById('crew-link-open')?.click();
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
       const wasMultiplayer=multiplayer;
       multiplayer=this.container.querySelector(`#list-multi [data-mode-choice="${choice}"]`)!==null;
@@ -1240,7 +1239,6 @@ export class LobbyUI {
         else starts.delete(this.map);
         if(naval.value!=='0')plane.value='mitchell';
         pick('free');
-        if(id==='formation' && !net.inRoom){reflectMode();return room();}
       }else{
         const objective=id==='control'||id==='hop'||id==='flags';
         rules.value=id==='bots'?'coop':objective?'teams':id;
@@ -1249,10 +1247,9 @@ export class LobbyUI {
         ffaLimit.value='10';
         pick('dogfight');
         rules.dispatchEvent(new Event('change',{bubbles:true}));
-        if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
       }
       reflectMode();
-      if(!this.container.classList.contains('solo-browse'))this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
+      if(!this.container.matches('.solo-browse,.multi-browse'))this.container.querySelector('#mode-library')!.scrollIntoView({block:'nearest'});
     });
     this.container.querySelector('#btn-run')?.addEventListener('click', () => {
       if(guest()){

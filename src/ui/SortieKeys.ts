@@ -8,7 +8,13 @@ export function bindSortieKeys(root: HTMLElement): void {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         !(event.target instanceof Element) || event.target.closest('input,select,textarea,[contenteditable]') ||
-        !root.classList.contains('solo-browse')) return;
+        !(root.classList.contains('solo-browse') || root.classList.contains('multi-browse'))) return;
+    if (root.classList.contains('multi-browse')) {
+      event.preventDefault();
+      event.stopPropagation();
+      root.querySelector<HTMLButtonElement>('#close-setup')?.click();
+      return;
+    }
     const solo = nav.querySelector<HTMLButtonElement>('#group-solo[aria-expanded="true"]');
     if (!solo) return;
     event.preventDefault();
@@ -29,8 +35,8 @@ export function bindSortieKeys(root: HTMLElement): void {
     )];
     const index = choices.indexOf(current);
     if (index < 0) return;
-    if (event.key === 'ArrowRight' && setup && root.classList.contains('solo-browse') &&
-        current.closest('#list-solo')) {
+    if (event.key === 'ArrowRight' && setup && ((root.classList.contains('solo-browse') && current.closest('#list-solo')) ||
+        (root.classList.contains('multi-browse') && current.closest('#list-multi')))) {
       const controls = setup.querySelectorAll<HTMLElement>(':is(select,button)' + available);
       for (const control of controls) {
         if (control.closest('[hidden],[inert],details:not([open])') ||

@@ -74,7 +74,7 @@ export function modeLibrary(){
 export function closeModes(root:HTMLElement){
   const open=root.querySelector<HTMLButtonElement>('[data-mode-group][aria-expanded=true]');
   if(!open)return;
-  root.classList.remove('solo-browse');
+  root.classList.remove('solo-browse','multi-browse');
   open.setAttribute('aria-expanded','false');
   if(open.dataset.modeGroup==='multi')root.dispatchEvent(new Event('room-dismiss'));
   root.querySelector<HTMLElement>('#list-'+open.dataset.modeGroup)!.hidden=true;
@@ -84,13 +84,23 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
   const nav=root.querySelector<HTMLElement>('#mode-library')!;
   const setup=root.querySelector<HTMLElement>('#solo-setup')!;
   const solo=nav.querySelector<HTMLButtonElement>('#group-solo')!;
-  root.querySelector<HTMLButtonElement>('#close-setup')!.onclick=()=>solo.click();
+  root.querySelector<HTMLButtonElement>('#close-setup')!.onclick=()=>{
+    if(root.classList.contains('multi-browse')){
+      root.classList.remove('multi-browse');
+      root.dispatchEvent(new Event('room-browse'));
+      nav.querySelector<HTMLButtonElement>('#list-multi [aria-pressed=true]')?.focus();
+    }else solo.click();
+  };
   nav.onclick=event=>{
     if(!(event.target instanceof Element))return;
     const button=event.target.closest('button');
     if(!button)return;
     const id=button.dataset.modeChoice;
-    if(id && id!=='custom' && button.closest('#list-solo')){
+    if(id && id!=='custom'){
+      if(button.closest('#list-multi')){
+        root.dispatchEvent(new Event('room-dismiss'));
+        root.classList.add('multi-browse');
+      }
       select(id);
       button.focus({preventScroll:true});
       setup.scrollTop=0;

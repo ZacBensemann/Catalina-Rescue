@@ -25,7 +25,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
     try{
       const {DispatchScene}=await import('../graphics/DispatchScene');
       if(ticket!==requested || !lobby.isVisible())return;
-      const selected={...lobby.previewSelection(),roomDock:root.classList.contains('solo-browse') || !!root.querySelector('#crew-link.room-docked')};
+      const selected={...lobby.previewSelection(),roomDock:root.matches('.solo-browse,.multi-browse') || !!root.querySelector('#crew-link.room-docked')};
       if(!scene){
         canvas=document.createElement('canvas');
         canvas.id='dispatch-scene';

@@ -1,8 +1,8 @@
-/* Keep the compact home and pause layouts until Solo Play is expanded. */
+/* Keep the compact home and pause layouts until a flight setup is open. */
 #solo-setup{display:contents}
 #solo-setup .setup-heading{display:none}
-#lobby-root.solo-browse{
-  #list-solo [aria-pressed=true]{
+#lobby-root:is(.solo-browse,.multi-browse){
+  :is(#list-solo,#list-multi) [aria-pressed=true]{
     background:linear-gradient(100deg,#604220,#23313a);color:#ffd394;
     border-color:#cf9645;border-left:3px solid var(--gold)
   }

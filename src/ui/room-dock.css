@@ -1,5 +1,5 @@
 /* Keep the existing room and voice controls in the live dispatch scene. */
-#lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)){
+#lobby-root:not(.hidden):is(.solo-browse,.multi-browse,:has(> .room-docked)){
   --edge-room:clamp(16px,4vw,80px);
   display:grid;grid-template-columns:clamp(280px,31vw,360px) clamp(330px,33vw,412px);
   align-content:start;grid-template-rows:max-content max-content auto;
@@ -17,7 +17,7 @@
   }
   .dispatch,.dispatch-copy{display:contents!important}
   .dispatch-copy>:not(#mode-library,h1,#solo-setup),.dispatch-footer{display:none!important}
-  &:not(.solo-browse) #solo-setup{display:none!important}
+  &:not(.solo-browse,.multi-browse) #solo-setup{display:none!important}
   .dispatch-copy h1{position:static;display:table;grid-area:1/1}
   #mode-library{display:grid;grid-area:2/1;grid-template-columns:1fr 1fr;gap:4px;margin:0}
   #mode-library [data-mode-group][aria-expanded=true]{background:#503823;color:var(--gold);border-color:var(--gold)}
@@ -77,7 +77,7 @@
   #link-copy{width:100%}
 }
 @media(max-width:1060px),(max-height:620px){
-  body #lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)){
+  body #lobby-root:not(.hidden):is(.solo-browse,.multi-browse,:has(> .room-docked)){
     padding-top:10px;border-top-width:66px;--edge-room:16px;
     .dispatch-copy h1{display:none}
     #mode-library{grid-area:1/1}
@@ -86,7 +86,7 @@
   }
 }
 @media(max-width:700px){
-  body #lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)){
+  body #lobby-root:not(.hidden):is(.solo-browse,.multi-browse,:has(> .room-docked)){
     grid-template-columns:1fr 1fr;align-content:start;gap:10px 4px;
     #mode-library{display:contents}
     #group-solo{grid-area:1/1}
@@ -100,14 +100,14 @@
   }
 }
 @media(pointer:coarse){
-  #lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)) :is(#close-setup,#link-close){
+  #lobby-root:not(.hidden):is(.solo-browse,.multi-browse,:has(> .room-docked)) :is(#close-setup,#link-close){
     min-width:44px;min-height:44px
   }
   #lobby-root #crew-link.room-docked #link-room button:not([data-vote],[data-action]){min-height:44px}
 }
 
 @media(max-width:700px) and (min-height:650px){
-  body #lobby-root:not(.hidden):is(.solo-browse,:has(> .room-docked)){padding-top:clamp(90px,15vh,145px)}
+  body #lobby-root:not(.hidden):is(.solo-browse,.multi-browse,:has(> .room-docked)){padding-top:clamp(90px,15vh,145px)}
 }
 #lobby-root #crew-link.room-docked #link-profile form input{min-width:0}
 #lobby-root #crew-link.room-docked #link-url{overflow-wrap:anywhere}

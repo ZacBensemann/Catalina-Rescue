@@ -53,7 +53,7 @@ def check(browser, mobile):
                 assert left['x'] + left['width'] <= right['x'] + 1, (left, right)
 
     def select(group, mode):
-        if group != 'solo' or not modes.is_visible():
+        if not page.locator('#list-'+group).is_visible():
             open_group(group)
         press(f'[data-mode-choice="{mode}"]')
         if group == 'solo' and mode != 'custom':
@@ -61,6 +61,16 @@ def check(browser, mobile):
             expect(setup).to_be_visible()
             expect(modes.locator(f'[data-mode-choice="{mode}"]')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
+        elif group == 'multi':
+            panel = page.locator('#lobby-root.multi-browse #solo-setup')
+            expect(panel).to_be_visible()
+            left = page.locator('#group-multi').bounding_box()
+            right = panel.bounding_box()
+            assert left['x'] + left['width'] <= right['x'] and abs(left['y']-right['y']) <= 1, (left, right)
+            expect(page.locator('#list-multi')).to_be_visible()
+            expect(launch).to_have_text('Host / Join')
+            if mode == 'quick':
+                page.screenshot(path=shots / f'mode-multi-quick-{name}.png')
         else:
             expect(choices).to_have_count(0)
             expect(solo).to_have_count(0)
@@ -153,6 +163,7 @@ def check(browser, mobile):
         press('#btn-back')
         for mode in ('formation', 'duel', 'series', 'coop'):
             select('multi', mode)
+            press('#btn-run')
             expect(page.locator('#crew-link:modal')).to_be_visible()
             press('#link-close')
             expect(room).to_be_hidden()
