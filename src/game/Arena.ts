@@ -1,3 +1,5 @@
+import {flagLaunch} from '../../server/flag-launch.mjs';
+import {FlagRun,type FlagState} from './FlagRun.ts';
 import {Scene,Vector3,Quaternion,Group,Mesh,BufferAttribute,MeshStandardMaterial,type BufferGeometry,type PerspectiveCamera} from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ArenaCatalina} from '../graphics/ArenaCatalina.ts';
@@ -42,7 +44,7 @@ export type ArenaState={
   manualRespawn?:true,
   carrierStart?:boolean,
   orders?:Partial<Record<Team,ActiveOrder>>,
-  clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,
+  clock?:{seconds:number,overtime:boolean},collisions?:boolean,wrecks?:number[][],zone?:Zone,flags?:FlagState,
   id:string,map:string,rows:Row[],feed:string,teams?:Record<Team,number>,killLimit?:number,
   betaSeconds?:number,betaEnded?:boolean,winner?:Team|'draw'|'ffa',winnerId?:string,winnerName?:string
 };
@@ -182,6 +184,8 @@ export class Arena {
     }
   }
   private ring?:ControlRing;
+  private flagRun?:FlagRun;
+  private flagTime=0;
   private get playerId(){return this.local?.playerId ?? net.playerId;}
   get aimRttMs(){return this.local ? 0 : net.aimRttMs;}
   private snapshot:ArenaState;
@@ -189,6 +193,7 @@ export class Arena {
   private receivedAt=performance.now();
   private lastFrame=this.receivedAt;
   private contactsExpired=false;
+  get signalLost(){return this.contactsExpired;}
   get state(){return this.snapshot;}
   set state(state:ArenaState){
     this.snapshot=state;
@@ -213,6 +218,7 @@ export class Arena {
     this.sites=new SettledWrecks(scene);
     if(state.wrecks)this.sites.sync(state.wrecks);
     if(state.zone)this.ring=new ControlRing(scene);
+    if(state.flags)this.flagRun=new FlagRun(scene);
     // Human pilots can change airframes at respawn. Bake their shared exteriors
     // during loading so a new silhouette doesn't stall the live render loop.
     if(!local && !state.winner && state.rows.filter(row=>!row.bot).length>1){
@@ -223,6 +229,7 @@ export class Arena {
     if(!keepLocal)this.local?.dispose();
     this.disposeReplay();
     this.ring?.dispose();
+    this.flagRun?.dispose();
     this.sites.dispose();
     for(const chute of this.chutes.values())chute.dispose();
     this.chutes.clear();
@@ -235,8 +242,14 @@ export class Arena {
     camera.lookAt(x,0,z);
     camera.updateMatrixWorld();
   }
+  // A casualty in the same packet as a capture or clock expiry did not
+  // necessarily decide the match. Keep personal crash playback independent.
+  private canReplayFinalKill(next:ArenaState){
+    return !this.state.winner && !!next.winner && !next.flags && !next.zone &&
+      next.clock?.seconds!==0 && !next.betaEnded;
+  }
   finalSinking(next:ArenaState,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities){
-    if(this.state.winner || !next.winner)return false;
+    if(!this.canReplayFinalKill(next))return false;
     const casualty=next.rows.find(row=>row.sunk && !row.hp && row.pose &&
       this.state.rows.some(old=>old.id===row.id && old.life===row.life && old.hp>0));
     if(!casualty?.pose)return false;
@@ -327,7 +340,7 @@ export class Arena {
   // Only transition into a replay on the winning update. Late arrivals go
   // directly to results, and a pilot who bailed out is never shown dying.
   private finalCasualty(next:ArenaState){
-    if(this.state.id!==next.id || this.state.winner || !next.winner)return;
+    if(this.state.id!==next.id || !this.canReplayFinalKill(next))return;
     return next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
       this.state.rows.some(old=>old.id===r.id && old.hp>0 && old.life===r.life));
   }
@@ -383,9 +396,13 @@ export class Arena {
     }
     return players[index]?.name || 'Pilot '+(row.slot+1);
   }
+  private captures(id:string){
+    const flags=this.state.flags;
+    return flags ? flags.captures?.[id]??0 : undefined;
+  }
   private makeRank(row:Row){
     const {id,slot,kills,assists=0,deaths,team,bot,skill}=row;
-    return {id,slot,kills,assists,deaths,team,skill:bot?skill:undefined,points:points(kills,assists),
+    return {id,slot,kills,assists,deaths,team,captures:this.captures(id),skill:bot?skill:undefined,points:points(kills,assists),
       mine:id===this.playerId,name:this.pilotName(row)};
   }
   private squadCache?:SquadStatus;
@@ -424,13 +441,13 @@ export class Arena {
       for(;i<rows.length;i++){
         const row=rows[i],old=cache.roster[i];
         if(row.id!==old.id || row.slot!==old.slot || row.team!==old.team || (row.id===playerId)!==old.mine ||
-          row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists ||
+          this.captures(row.id)!==old.captures || row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists ||
           (row.bot?row.skill:undefined)!==old.skill || this.pilotName(row)!==old.name)break;
       }
       if(i===rows.length)return cache.sorted;
     }
     const roster=rows.map(row=>this.makeRank(row));
-    const sorted=roster.slice().sort((a,b)=>(byKills?b.kills-a.kills:b.points-a.points) || a.deaths-b.deaths || a.slot-b.slot);
+    const sorted=roster.slice().sort((a,b)=>(b.captures??0)-(a.captures??0) || (byKills?b.kills-a.kills:b.points-a.points) || a.deaths-b.deaths || a.slot-b.slot);
     this.rankCache={byKills,roster,sorted};
     return sorted;
   }
@@ -444,7 +461,7 @@ export class Arena {
     const signal:'lost'|'delayed'|undefined=this.local || winner ? undefined :
       this.contactsExpired ? 'lost' : this.lastFrame-this.receivedAt>=400 ? 'delayed' : undefined;
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
-    return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
+    return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,flags:this.state.flags,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
       quickPlay:this.state.quickPlay,playerId:this.playerId,
       manualRespawn:!!this.state.manualRespawn,respawnPending:this.respawnPending,
@@ -574,6 +591,10 @@ export class Arena {
       this.scene.remove(model.root);
       this.models.delete(id);
     }
+    if(this.flagRun && this.state.flags){
+      this.flagTime+=dt;
+      this.flagRun.update(this.state.flags,this.models,this.flagTime,this.contactsExpired?undefined:playerId,f.position);
+    }
     if(!own)return;
     const spawn=own.life!==this.life;
     if(spawn){
@@ -587,7 +608,9 @@ export class Arena {
       this.life=own.life;
       const {pos,heading}=arenaPosition(own.slot);
       // Break the head-on deadlock if both pilots respawn at the same instant.
-      const yaw=heading+(this.state.collisions && own.deaths>0 ? .16 : 0);
+      const flag=this.state.flags && own.team && flagLaunch(this.state.flags.bases,own.team,own.slot);
+      if(flag)pos.set(flag.x,flag.y,flag.z);
+      const yaw=flag?.yaw??(heading+(this.state.collisions && own.deaths>0 ? .16 : 0));
       if(!onSpawn?.(pos,yaw,own)){
         f.reset(pos,yaw);
         f.velocity.setLength(72);

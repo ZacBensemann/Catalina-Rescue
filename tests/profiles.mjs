@@ -168,7 +168,7 @@ test('Legacy pilot keeps history, career and paint as the active pilot changes',
     const {readPilotKit,savePilotKit} = await import('../src/game/PilotKit.ts');
     const original = p.selectProfile('default');
     const match = 'e4d9834b-61d2-49c4-af3b-69c2aed5c780:abcdef123456';
-    const battle = {...flight, mode:'Team Deathmatch', at:flight.at + 10};
+    const battle = {...flight, mode:'Flag Run', captures:2, rescued:0, at:flight.at + 10};
     recordFlight({...battle, match});
     const fullCareer = readCareer();
     const rank = careerRank(fullCareer);

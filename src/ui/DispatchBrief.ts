@@ -16,15 +16,22 @@ export function arenaTimePlan(hasLimits:boolean, minutes:string, betaSeconds?:nu
 function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: string, offline: boolean, beta=false) {
   const orders: string[] = [];
   if (teams) {
-    const control = limit === 'control' || limit === 'rotating';
-    if (limit === 'rotating') orders.push('Island Hop has three sectors. Follow the active zone as it moves every 30 seconds.');
-    orders.push(control
-      ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
-      : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
-    if(beta)orders.push(minutes==='0' ? 'The beta clock ends play.'
-      : `Up to ${minutes} ${minutes==='1'?'minute':'minutes'} plus overtime. The beta clock ends play even in a tie.`);
-    else orders.push(minutes === '0' ? 'No time limit.'
-      : `At ${minutes} ${minutes === '1' ? 'minute' : 'minutes'}, the team with more ${control ? 'control time' : 'kills'} wins. Tied? Next lead wins overtime.`);
+    if(limit==='flags'){
+      orders.push('Fly through the enemy base at 10–1000 m to steal their flag. Fly through your base to score.',
+        'Both flags can be in flight. Shoot down the enemy flag carrier to recover yours.',
+        'First to 3 captures wins. After 5 minutes, the team with more captures wins. Ties end in a draw.');
+      if(beta)orders.push('The beta clock can end play early.');
+    }else{
+      const control = limit === 'control' || limit === 'rotating';
+      if (limit === 'rotating') orders.push('Island Hop has three sectors. Follow the active zone as it moves every 30 seconds.');
+      orders.push(control
+        ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
+        : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
+      if(beta)orders.push(minutes==='0' ? 'The beta clock ends play.'
+        : `Up to ${minutes} ${minutes==='1'?'minute':'minutes'} plus overtime. The beta clock ends play even in a tie.`);
+      else orders.push(minutes === '0' ? 'No time limit.'
+        : `At ${minutes} ${minutes === '1' ? 'minute' : 'minutes'}, the team with more ${control ? 'control time' : 'kills'} wins. Tied? Next lead wins overtime.`);
+    }
     orders.push(offline ? 'You fly for Red. Friendly fire is off.'
       : 'Host starts Red. New pilots balance human teams, joining Red on ties. Friendly fire is off.');
   } else {
@@ -57,6 +64,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       if (rule === 'arena' || rule === 'teams') {
         const orders = battleOrders(rule === 'teams', collisions === 'on', limit, minutes, offline, beta && !offline);
         const title = rule === 'arena' ? 'Free-for-all'
+          : limit === 'flags' ? 'Flag Run'
           : limit === 'rotating' ? 'Island Hop'
           : limit === 'control' ? 'Hold the Sky' : 'Team battle';
         return [title, orders, offline ? 'Start battle' : 'Fly dogfight'];

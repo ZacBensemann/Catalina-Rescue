@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 14, 'multi': 9}[group])
+        expect(choices).to_have_count({'solo': 15, 'multi': 10}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -86,7 +86,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(14)
+        expect(choices).to_have_count(15)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -129,6 +129,15 @@ def check(browser, mobile):
                 expect(modes).to_be_visible()
                 page.screenshot(path=shots / f'mode-solo-quick-{name}.png')
             choose(group, prefix + 'control', 'dogfight', fight_rules='teams', team_limit='control', round_end='kills')
+            choose(group, prefix + 'flags', 'dogfight', fight_rules='teams', team_limit='flags')
+            expect(page.locator('.dispatch h2')).to_have_text('Flag Run')
+            for field in ('round-end', 'ffa-limit', 'team-minutes', 'quick-play-plan'):
+                expect(page.locator('#' + field)).to_be_hidden()
+            orders = page.locator('#battle-brief p')
+            expect(orders).to_contain_text('10–1000 m')
+            expect(orders).to_contain_text('First to 3 captures')
+            expect(orders).to_contain_text('5 minutes')
+            expect(orders).not_to_contain_text('overtime')
             choose(group, prefix + 'hop', 'dogfight', fight_rules='teams', team_limit='rotating', round_end='kills')
             choose(group, prefix + 'teams', 'dogfight', fight_rules='teams')
             expect(page.locator('#team-limit')).to_have_value(re.compile(r'^(10|15|20|30)$'))
@@ -153,7 +162,7 @@ def check(browser, mobile):
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Room dock, Escape, previews and all 23 choices passed', flush=True)
+        print(name, 'Room dock, Escape, previews and all 25 choices passed', flush=True)
     finally:
         page.close()
 

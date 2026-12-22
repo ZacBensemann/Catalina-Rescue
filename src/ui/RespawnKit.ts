@@ -40,6 +40,7 @@ export class RespawnKit {
   private seconds=-1;
   private remapped:string[]=[];
   private pending=false;
+  private signalLost=false;
   private manual=false;
   private readonly launch:HTMLButtonElement;
   private readonly launchText:HTMLElement;
@@ -107,7 +108,7 @@ export class RespawnKit {
   };
 
   private confirm(){
-    if(!this.manual || !this.spawn || this.panel.hidden || this.pending || this.seconds>0)return;
+    if(!this.spawn || this.panel.hidden || this.launch.disabled)return;
     this.update(true,this.model,this.weapon,0,true,true);
     this.spawn(this.model,this.weapon);
   }
@@ -142,11 +143,11 @@ export class RespawnKit {
   private cycle(model:boolean,delta:number){
     const nextModel=model?step(models,this.model,delta):this.model;
     const nextWeapon=model?this.weapon:step(weapons,this.weapon,delta);
-    this.update(true,nextModel,nextWeapon,this.seconds,false,this.manual);
+    this.update(true,nextModel,nextWeapon,this.seconds,false,this.manual,this.signalLost);
     this.choose(nextModel,nextWeapon);
   }
 
-  update(visible:boolean,model:RespawnModel,weapon:ArenaWeaponId,seconds:number,pending=false,manual=!!this.spawn){
+  update(visible:boolean,model:RespawnModel,weapon:ArenaWeaponId,seconds:number,pending=false,manual=!!this.spawn,signalLost=false){
     const opening=visible && this.panel.hidden;
     if(opening){
       this.bindings();
@@ -172,16 +173,19 @@ export class RespawnKit {
     }
     manual=manual && !!this.spawn;
     pending=manual && pending;
-    if(opening || this.manual!==manual || pending!==this.pending || Math.ceil(seconds)!==Math.ceil(this.seconds)){
+    if(opening || this.manual!==manual || pending!==this.pending || signalLost!==this.signalLost ||
+       Math.ceil(seconds)!==Math.ceil(this.seconds)){
       this.manual=manual;
+      this.signalLost=signalLost;
       this.panel.classList.toggle('manual',manual);
       this.launch.hidden=!manual;
-      this.launch.disabled=!manual || pending || seconds>0;
+      this.launch.disabled=!manual || pending || signalLost || seconds>0;
       if(this.launch.disabled)this.padReady.clear();
       for(const button of this.panel.querySelectorAll<HTMLButtonElement>('[data-kit]'))button.disabled=pending;
       if(manual){
-        this.timer.textContent=pending?'':seconds>0?'Choose your kit':'Ready when you are';
-        this.launchText.textContent=pending?'Joining flight…':seconds>0?'Ready in '+Math.ceil(seconds)+'s':'Respawn';
+        this.timer.textContent=pending || signalLost?'':seconds>0?'Choose your kit':'Ready when you are';
+        this.launchText.textContent=signalLost?'Waiting for connection':
+          pending?'Joining flight…':seconds>0?'Ready in '+Math.ceil(seconds)+'s':'Respawn';
         this.shortcut.hidden=this.launch.disabled;
       }else this.timer.textContent=seconds>0?'Respawn in '+Math.ceil(seconds)+'s':'';
     }

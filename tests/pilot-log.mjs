@@ -58,6 +58,22 @@ test('Career backfills valid v1 flights once and retains achievements beyond the
   });
 });
 
+test('Flag Run captures survive reload without changing career totals or filling in older records', async () => {
+  const old = {...flight, mode:'Flag Run'};
+  storage(JSON.stringify([old]));
+  const log = await reload();
+  const zero = {...old, at:old.at + 1, captures:0};
+  const scored = {...old, at:old.at + 2, captures:2};
+  log.recordFlight(zero);
+  log.recordFlight(scored);
+  const restored = await reload();
+  assert.deepEqual(restored.readFlights(), [scored, zero, old]);
+  assert.deepEqual(restored.readCareer(), repeatedFlights(3));
+  for (const captures of [-1, 1.5, null, '2', Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => restored.validateLog({flights:[{...old, captures}], archived:repeatedFlights(0)}));
+  }
+});
+
 test('Malformed storage is recoverable and mixed logs retain valid rows only', async () => {
   const rows = storage('{');
   const log = await reload();

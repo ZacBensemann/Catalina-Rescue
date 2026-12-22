@@ -249,6 +249,11 @@ html[data-map-side=right] #arena-panel {
     right: calc(136px + env(safe-area-inset-right));
     width: 218px;
   }
+  /* Allow up to 56px above the table panel and 50px for Lock and Rear
+     below it. Use the HUD height so compact display scaling applies too. */
+  html.touch-flight #hud-root:not(.arena-respawning):has(#target-actions:not([hidden])) > #arena-panel:has(#arena-list:not([hidden])) {
+    max-height: calc(100% - 106px - env(safe-area-inset-bottom));
+  }
   html.touch-flight[data-map-side=right] #hud-root:not(.arena-respawning) > #arena-panel:has(#arena-list:not([hidden])) {
     left: calc(136px + env(safe-area-inset-left));
     right: auto;

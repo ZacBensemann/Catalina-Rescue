@@ -17,7 +17,7 @@
  *   PORT=5174 node server/relay.mjs
  */
 
-import {arenaEvent,isArenaMap,settleArenaDeadline,tickArena} from './arena.mjs';
+import {arenaEvent,beforeSeatChange,isArenaMap,settleArenaDeadline,tickArena} from './arena.mjs';
 import {isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
@@ -417,7 +417,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   if (!client.roomCode) return;
   const code = client.roomCode;
   const room = rooms.get(code);
-  if (room) settleArenaDeadline(room);
+  if (room) beforeSeatChange(room,client);
   client.roomCode = null;
   client.mapVote = undefined;
   client.wingKit = undefined;
@@ -672,7 +672,7 @@ function handleMessage(client, rawText) {
       const room=rooms.get(client.roomCode);
       if(!room || client.id===room.hostId || client.seat==='none' || typeof msg.ready!=='boolean')return;
       if(client.ready!==msg.ready){
-        settleArenaDeadline(room);
+        beforeSeatChange(room,client);
         client.ready=msg.ready;
         broadcastRoomState(room);
       }
@@ -709,7 +709,7 @@ function handleMessage(client, rawText) {
         }
       }
       if (client.seat !== role || client.aircraftId !== aircraftId) {
-        settleArenaDeadline(room);
+        beforeSeatChange(room,client);
         clearClientSeats(room, client.id);
         client.ready = role!=='none';
         client.aircraftId = aircraftId;

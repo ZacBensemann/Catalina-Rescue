@@ -1,6 +1,10 @@
-type Distinction = 'ace' | 'support' | 'survivor' | 'victory' | 'sortie';
-
 const insignia = {
+  runner: {
+    ribbon: '#006f87', stripes: 'M7 3h4l8 11-3 2zm8 0h4l6 8-3 2z',
+    metal: '#ffdc85',
+    device: `<path d="M11 20h2v14h-2zM13 21h10l-3 3.5 3 3.5H13z"/>
+      <circle cx="12" cy="20.5" r="1.5" fill="#fff4cc"/>`,
+  },
   ace: {
     ribbon: '#ae3840', stripes: 'M10 3v10h2V3m8 0v10h2V3',
     metal: '#ffd379',
@@ -34,7 +38,7 @@ const insignia = {
   },
 };
 
-export function roundMedal(kind: Distinction): string {
+export function roundMedal(kind: keyof typeof insignia): string {
   const {ribbon, stripes, metal, device} = insignia[kind];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40" width="32" height="40" aria-hidden="true" color="${metal}" fill="currentColor">
     <path d="M6 2h20v10l-10 6-10-6z" fill="${ribbon}" stroke="#091f2b"/>

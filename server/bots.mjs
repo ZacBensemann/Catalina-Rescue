@@ -1,3 +1,4 @@
+import {flagLaunch} from './flag-launch.mjs';
 import {teamCarrierSites} from './carrier-sites.mjs';
 import {arenaWeapons} from './weapons.mjs';
 
@@ -154,9 +155,10 @@ export function targetCost(bot,row,rows,baseCost,now){
   return cost;
 }
 
-function spawn(bot){
-  const yaw=sectors[bot.slot]*Math.PI/8;
-  bot.pose=[460*sin(yaw),550,460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
+function spawn(bot,flags){
+  const start=flags && flagLaunch(flags.bases,bot.team,bot.slot);
+  const yaw=start?.yaw??sectors[bot.slot]*Math.PI/8;
+  bot.pose=[start?.x??460*sin(yaw),start?.y??550,start?.z??460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
@@ -169,19 +171,41 @@ function clearDeck(site,p,dx,dz){
   return side<0 ? 1 : -1;
 }
 
-export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStart=false){
+// Split the active flight, not the spawn slots (which alternate teams).
+// The first surviving pilot always runs, including in a one-bot match.
+function flagOrder(bot,rows,flags,now){
+  const home=flags.bases[bot.team],away=flags.bases[bot.team==='red'?'blue':'red'];
+  if(away.carrier===bot.id)return {order:'run',base:home};
+  let ahead=0;
+  for(const ally of rows.values()){
+    if(ally.bot && ally.team===bot.team && ally.hp && ally.slot<bot.slot)ahead++;
+  }
+  if(ahead%3===1){
+    const thief=rows.get(home.carrier);
+    if(thief?.hp && thief.pose && now-thief.at<=750)return {order:'attack',target:thief.id};
+    return {order:'defend'};
+  }
+  const pilot=rows.get(away.carrier);
+  if(pilot?.hp && pilot.pose && now-pilot.at<=750)return {order:'cover',pilot};
+  return {order:'run',base:away};
+}
+
+export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStart=false,flags){
   if(!bot.hp)return;
-  if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot);
+  if(!bot.pose || bot.flight?.life!==bot.life)spawn(bot,flags);
   const s=bot.flight,p=bot.pose,k=skills[bot.skill]??skills.veteran;
   const plane=aircraft[bot.model]??catalina;
   dt=clamp(dt,0,.15); // Never teleport across the arena after a delayed tick.
   let target,best=Infinity,threat,closest=Infinity;
   let intercept,soonest=Infinity;
   const ace=bot.skill==='ace',teamwork=bot.team && (ace || bot.skill==='veteran');
+  if(flags && !command)command=flagOrder(bot,rows,flags,now);
   const mode=command?.order;
-  const lead=command?.pilot.pose;
+  const lead=command?.pilot?.pose;
+  const station=zone??flags?.bases[bot.team];
+  const run=command?.base;
   const escort=mode==='cover' || mode==='regroup';
-  const stationX=escort?lead[0]:zone?.x??0,stationZ=escort?lead[2]:zone?.z??0;
+  const stationX=escort?lead[0]:station?.x??0,stationZ=escort?lead[2]:station?.z??0;
   const stationY=escort?lead[1]:550;
   if(mode!=='regroup')gatherAllies(bot,rows,now);
   for(const row of rows.values()){
@@ -215,6 +239,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     if(command){
       // Orders never bypass protective manoeuvres, collision checks, or gun safety.
       if(mode==='regroup')continue;
+      // Runners may take passing shots but never peel off to chase.
+      if(run && (d2>k.range**2 || x*p[7]+y*p[8]+z*p[9]<.97*s.speed*Math.sqrt(d2)))continue;
       if(mode==='attack' && row.id!==command.target)continue;
       if(mode==='defend' && (q[0]-stationX)**2+(q[2]-stationZ)**2>(zone?.radius??950)**2)continue;
       if(mode==='cover' && (q[0]-stationX)**2+(q[1]-stationY)**2+(q[2]-stationZ)**2>900**2)continue;
@@ -246,8 +272,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const phase=now*.001+bot.slot*2.4;
   // After reaching a new island, patrol that centre instead of drifting
   // back to spawn. Other modes keep the original circuit around the origin.
-  let x=(zone?.x??0)+520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],
-    z=(zone?.z??0)+520*cos(phase*.14)-p[2];
+  let x=(station?.x??0)+520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],
+    z=(station?.z??0)+520*cos(phase*.14)-p[2];
   if(escort && !target){
     // Stagger wing stations behind the leader, independent of the view camera.
     const side=(bot.slot%2 ? -1:1)*(90+12*bot.slot);
@@ -271,9 +297,20 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     const lead=a>0?clamp((dot+Math.sqrt(dot*dot+a*distance*distance))/a,0,shotLife)*fraction:0;
     x+=u*lead;y+=v*lead;z+=w*lead;
   }
-  const bearing=atan2(-x,-z);
+  const bearing=run?atan2(p[0]-run.x,p[2]-run.z):atan2(-x,-z);
   let turn=atan2(sin(bearing-s.yaw),cos(bearing-s.yaw));
   let climb=atan2(y,hypot(x,z));
+  if(run){
+    // Stagger approaches vertically. Weave on the long return leg, then
+    // straighten for the home circle. Normal roll and energy limits apply.
+    const range=hypot(run.x-p[0],run.z-p[2]);
+    climb=atan2(Math.min(flags.ceiling-80,530+65*(bot.slot%6))-p[1],Math.max(180,range));
+    // A returned flag requires a fresh entry. Fly through rather than
+    // circling inside the base after a teammate was shot down.
+    if(run!==station && bot.flagEntry===bot.life)turn=0;
+    if(run===station && range>500 && Math.abs(turn)<1)
+      turn+=.5*sin(range/90+bot.slot)*Math.min(1,(range-500)/300);
+  }
   // Experienced pilots unload sooner in steep pursuits. Wait for a useful
   // speed margin before pitching up again, even if the target changes.
   const left=bot.engines?.[0]??0,right=bot.engines?.[1]??0;
@@ -356,7 +393,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   if(p[1]>ceiling)climb=Math.min(climb,(ceiling-p[1])*.014);
   const authority=damage?1-.003*(damage[0]+damage[1]):1;
   if(carrierStart && p[1]<300 && !evading && !threat){
-    const sites=s.sites??=teamCarrierSites(bot.map);
+    const sites=s.sites??=teamCarrierSites(bot.map,!!flags);
     const dx=-sin(s.yaw),dz=-cos(s.yaw);
     turn=clearDeck(sites.red,p,dx,dz) || clearDeck(sites.blue,p,dx,dz) || turn;
   }

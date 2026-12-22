@@ -95,6 +95,10 @@ with sync_playwright() as driver:
         finally:
             host.keyboard.up('w')
         assert life is not None
+        kit = host.locator('#respawn-kit')
+        expect(kit).to_be_visible()
+        host.locator('#kit-respawn').click()
+        expect(kit).to_be_hidden()
         deadline = monotonic() + 25
         while monotonic() < deadline:
             host.wait_for_timeout(200)
@@ -103,7 +107,9 @@ with sync_playwright() as driver:
             shared = after_respawn(a, life) & after_respawn(b, life)
             if len(shared) >= 2:
                 assert len({r[2:] for r in shared}) == 1, shared
-                assert max(r[1] for r in shared) >= 5, shared
+                # Manual launch can return the pilot after only three seconds.
+                if max(r[1] for r in shared) < 5:
+                    continue
                 print('Both pilots retained the same crash after respawn', sorted(r[1] for r in shared))
                 break
         else:

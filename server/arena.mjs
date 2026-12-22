@@ -6,6 +6,7 @@ import {teamCarrierSites} from './carrier-sites.mjs';
 import {issueOrder,activeOrder,orderSnapshot} from './orders.mjs';
 import {flyBot} from './bots.mjs';
 import {advanceControl,createControl} from './control.mjs';
+import {advanceFlags,createFlags} from './flags.mjs';
 import {ignite,advanceFire} from './fire.mjs';
 import {advanceFlood} from './flood.mjs';
 import {contactPairs} from './contacts.mjs';
@@ -14,6 +15,7 @@ import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 const capacity=16;
 const livePoseMs=750;
 const poseIntervalMs=25;
+const flagDeadline=a=>a.started+a.settings.minutes*60000;
 const arenaMaps=['lagoon','coral','reach','spires','fjord','rift'];
 export const isArenaMap=value=>arenaMaps.includes(value);
 
@@ -101,7 +103,8 @@ function openArena(room,client,settings,now){
   }
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:matchId(),started:now,settings,map:settings.map,teams,killLimit:settings.killLimit,
-    carriers:settings.carrierStart?teamCarrierSites(settings.map):undefined,
+    carriers:settings.carrierStart?teamCarrierSites(settings.map,!!settings.flags):undefined,
+    flags:settings.flags?createFlags(settings.map):undefined,
     zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
     bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
@@ -129,15 +132,16 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     }else if(isArenaMap(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
       const teams=data.teams===true;
+      const flags=teams && data.flags===true && data.quickPlay!==true;
       const carrierStart=teams && data.carrierStart===true;
-      const control=teams && data.control===true;
+      const control=teams && !flags && data.control===true;
       const rotating=control && data.rotating===true;
       // Legacy free-for-all clients submitted hidden team form values.
       const limits=teams || data.ffaLimits===true;
-      const killLimit=limits && !control && [1,3,5,10,15,20,30,50].includes(data.killLimit)?data.killLimit:0;
-      const minutes=limits && [1,3,5,7,10,15].includes(data.minutes)?data.minutes:0;
-      const settings={map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,collisions:data.collisions===true,
-        manualRespawn:data.manualRespawn===true,ffaLimits:data.ffaLimits===true,
+      const killLimit=limits && !flags && !control && [1,3,5,10,15,20,30,50].includes(data.killLimit)?data.killLimit:0;
+      const minutes=flags?5:limits && [1,3,5,7,10,15].includes(data.minutes)?data.minutes:0;
+      const settings={map:data.map,teams,carrierStart,killLimit,minutes,control,rotating,flags,collisions:data.collisions===true,
+        manualRespawn:flags || data.manualRespawn===true,ffaLimits:data.ffaLimits===true,
         model:room.local===true?(isArenaModelId(data.model)?data.model:'catalina'):carrierStart?'corsair':'catalina',
         weapon:room.local===true && isArenaWeaponId(data.weapon)?data.weapon:'fifty_cal',
         enemies:botCount(data.enemies),allies:teams?botCount(data.allies):0,
@@ -156,6 +160,8 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     return true;
   }
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
+  // A packet can land after full time but before the last referee tick.
+  if(a.flags && now>flagDeadline(a))return true;
   if(kind==='arenaKit' || kind==='arenaRespawn'){
     // A draft is never consent to launch. Accept a single, complete kit for
     // this life after the replay, then apply it atomically at the next tick.
@@ -196,6 +202,8 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
 }
 
 function applyPose(a,r,data,at,now){
+  // A new packet arriving just before a tick cannot bridge a stale flag run.
+  if(a.flags && at-r.at>livePoseMs)r.flagLife=undefined;
   // Freshness uses receipt time. Only actual applications reset the cap.
   r.pendingPose=undefined;
   r.poseDue=now+poseIntervalMs;
@@ -333,7 +341,7 @@ function finishTrial(a){
   a.bullets.length=0;
   if(a.clock)a.clock={seconds:0,overtime:false};
   if(a.teams){
-    const score=a.zone??a.teams;
+    const score=a.flags??a.zone??a.teams;
     a.winner=score.red===score.blue?'draw':score.red>score.blue?'red':'blue';
     return;
   }
@@ -354,8 +362,21 @@ function finishTrial(a){
 // A disconnect or seat change can land between the cutoff and the next
 // simulation tick. Score the pilots still flying at the cutoff first.
 export function settleArenaDeadline(room,now=Date.now()){
-  if(room.arena && Number.isFinite(room.betaEndsAt) && now>=room.betaEndsAt &&
-      room.arena.finalBroadcast?.betaSeconds!==0)tickArena(room,now);
+  const a=room.arena;
+  if(!a)return;
+  if((a.flags && !a.winner && now>=flagDeadline(a)) ||
+      (Number.isFinite(room.betaEndsAt) && now>=room.betaEndsAt &&
+       a.finalBroadcast?.betaSeconds!==0))tickArena(room,now);
+}
+
+// A pilot can leave and reclaim the controls before the next 20 Hz roster
+// check. Invalidate the run now so the usual flag return and feed still fire.
+export function beforeSeatChange(room,client){
+  settleArenaDeadline(room);
+  const a=room.arena;
+  if(!a?.flags || a.winner || !pilot(room,client))return;
+  const row=a.rows.get(client.id);
+  if(row)row.flagLife=undefined;
 }
 
 export function tickArena(room,now=Date.now()){
@@ -366,6 +387,7 @@ export function tickArena(room,now=Date.now()){
   const betaSeconds=Number.isFinite(room.betaEndsAt)?Math.max(0,Math.ceil((room.betaEndsAt-now)/1000)):undefined;
   // The relay might wake up late. Integrate only through the last legal instant.
   if(betaSeconds===0)now=room.betaEndsAt;
+  if(a.flags)now=Math.min(now,flagDeadline(a));
   let activeBots=a.bots.length;
   if(activeBots){
     let seats=capacity;
@@ -465,6 +487,12 @@ export function tickArena(room,now=Date.now()){
   // refresh still covers pilots loading the scene after the final shot.
   let reliable=false;
   if(a.winner){
+    // Standings are frozen, but carrier ids must still match the live roster.
+    if(a.flags && rosterChanged){
+      for(const base of Object.values(a.flags.bases)){
+        if(base.carrier && !a.rows.has(base.carrier))delete base.carrier;
+      }
+    }
     const last=a.finalBroadcast;
     reliable=!last || rosterChanged || last.host!==room.hostId || (betaSeconds===0 && last.betaSeconds!==0);
     if(!reliable && wallTime-last.at<500 && last.betaSeconds===betaSeconds)return;
@@ -488,7 +516,7 @@ export function tickArena(room,now=Date.now()){
   }));
   multicast(room,'arenaState',{id:a.id,map:a.map,quickPlay:a.settings.quickPlay,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
-    collisions:a.settings.collisions,zone:a.zone,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
+    collisions:a.settings.collisions,zone:a.zone,flags:a.flags,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
@@ -614,7 +642,7 @@ function simulate(room,a,activeBots,now){
     const bot=a.bots[i];
     if(!bot.hp)continue;
     bot.throttle=bot.fire?.age>=5?0:1;
-    const shot=flyBot(bot,a.rows,dt,now,a.zone,a.settings.collisions,bot.team==='red'?red:blue,a.settings.carrierStart);
+    const shot=flyBot(bot,a.rows,dt,now,a.zone,a.settings.collisions,bot.team==='red'?red:blue,a.settings.carrierStart,a.flags);
     bot.at=now;
     if(bot.pose[1]<=2 && bot.engines?.[0]===100 && bot.engines[1]===100){
       down(a,bot,scorer(a,bot.lastHitBy),now);
@@ -722,6 +750,7 @@ function simulate(room,a,activeBots,now){
       down(a,r,scorer(a,r.lastHitBy),now);
     }
   }
+  if(a.flags)a.winner=advanceFlags(a,now,livePoseMs);
   if(a.zone){
     // Resolve hits first. A downed aircraft or stale pose cannot hold the sky.
     const live=[];

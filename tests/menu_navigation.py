@@ -65,6 +65,8 @@ def check(page):
     expect(page.locator('[data-mode-choice=run]')).to_be_focused()
     press(page, UP)
     expect(page.locator('[data-mode-choice=solo-hop]')).to_be_focused()
+    press(page, UP)
+    expect(page.locator('[data-mode-choice=solo-flags]')).to_be_focused()
     press(page, START)
     assert page.evaluate('window.launches') == 0
     press(page, B)
@@ -76,6 +78,18 @@ def check(page):
     press(page, A)
     expect(page.locator('#crew-link.room-docked')).to_be_visible()
     expect(page.locator('[data-mode-choice=quick]')).to_be_focused()
+    for mode in ('arena', 'teams', 'control', 'flags'):
+        press(page, DOWN)
+        expect(page.locator(f'[data-mode-choice={mode}]')).to_be_focused()
+    press(page, RIGHT)
+    expect(page.locator('#link-name')).to_be_focused()
+    press(page, DOWN)
+    expect(page.locator('#link-host')).to_be_focused()
+    press(page, LEFT)
+    expect(page.locator('[data-mode-choice=flags]')).to_be_focused()
+    for mode in ('hop', 'duel', 'series', 'coop', 'formation', 'quick'):
+        press(page, DOWN)
+        expect(page.locator(f'[data-mode-choice={mode}]')).to_be_focused()
     press(page, START)
     assert page.evaluate('window.launches') == 0
     press(page, B)

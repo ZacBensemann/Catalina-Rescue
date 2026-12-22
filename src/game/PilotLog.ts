@@ -7,6 +7,8 @@ export type FlightRecord = {
   seconds: number;
   score: number;
   kills: number;
+  /** Personal Flag Run captures. Older flights have no capture count. */
+  captures?: number;
   assists: number;
   deaths: number;
   rescued: number;
@@ -63,12 +65,16 @@ function label(value: unknown): value is string {
 
 function normalize(value: unknown): FlightRecord | undefined {
   if (!value || typeof value !== 'object') return;
-  const { aircraft, mode, seconds, score, kills, assists, deaths, rescued, result, at } = value as FlightRecord;
+  const { aircraft, mode, seconds, score, kills, captures, assists, deaths, rescued, result, at } = value as FlightRecord;
   if (!label(aircraft) || !label(mode) || !label(result)) return;
   if (!Number.isSafeInteger(at) || at < 0 || at > 8.64e15) return;
   if (!Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(score)) return;
   if (![kills, assists, deaths, rescued].every(n => Number.isSafeInteger(n) && n >= 0)) return;
   const flight: FlightRecord = { aircraft, mode, seconds, score, kills, assists, deaths, rescued, result, at };
+  if (captures !== undefined) {
+    if (!Number.isSafeInteger(captures) || captures < 0) return;
+    flight.captures = captures;
+  }
   const match = (value as FlightRecord).match;
   if (typeof match === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:(?:[0-9a-f]{12}){1,2}$/.test(match)) {
     flight.match = match;

@@ -10,6 +10,8 @@ const scales = [250, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000];
 const tau = Math.PI * 2;
 const previewTint = '#ffdc89';
 const previewDash = [2,4];
+const flagTeams=['red','blue'] as const;
+const flagColors={red:'#ff675d',blue:'#57caff'};
 const mapLabel = 'North-up moving map';
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
@@ -347,7 +349,18 @@ export class FlightMap {
         dot(x,y,r*.57,'#42634c');
       }
     }
-    const zone=snap.arena?.zone;
+    const zone=snap.arena?.zone,flags=snap.arena?.flags;
+    if(flags){
+      c.save();
+      for(const team of flagTeams){
+        const base=flags.bases[team],color=flagColors[team];
+        dot(X(base.x),Y(base.z),flags.radius*px,color+'30');
+        c.strokeStyle=color;
+        c.lineWidth=2;
+        c.stroke();
+      }
+      c.restore();
+    }
     const nextX=zone?.nextX,nextZ=zone?.nextZ,remaining=zone?.remaining,sector=zone?.sector;
     const hop=zone?.rotating && nextX!==undefined && nextZ!==undefined &&
       remaining!==undefined && sector!==undefined;
@@ -425,6 +438,19 @@ export class FlightMap {
       c.strokeStyle='#062032';
       c.lineWidth=1.5;
       c.beginPath();
+      if(kind==='flag' || kind==='carried'){
+        // Plant the pole clear of the aircraft symbol, even on the map rim.
+        const outward=relativeX>=0?1:-1;
+        const side=near<26*26?outward:-outward;
+        if(near<14*14)c.translate(side*14,0);
+        else if(kind==='carried')c.translate(side*5,0);
+        c.moveTo(0,7);c.lineTo(0,-8);c.lineTo(10*side,-8);
+        c.lineTo(7*side,-4);c.lineTo(10*side,0);c.lineTo(0,0);
+        c.strokeStyle='#041626';c.lineWidth=3;c.stroke();c.fill();
+        c.strokeStyle='#fff6da';c.lineWidth=1.5;line(0,7,0,-8);
+        c.restore();
+        return;
+      }
       if(kind==='radar'){
         c.strokeStyle=color;
         c.lineWidth=2;
@@ -606,6 +632,24 @@ export class FlightMap {
       this.canvas.setAttribute('aria-label',mapLabel);
     }
     if(combat)this.drawTraffic(snap,w,h,px);
+    if(flags && snap.arena){
+      for(const team of flagTeams){
+        const base=flags.bases[team],color=flagColors[team];
+        if(!base.carrier){
+          marker(base.x,base.z,color,'flag');
+          continue;
+        }
+        marker(base.x,base.z,color,'gate');
+        if(snap.arena.signal==='lost')continue;
+        if(base.carrier===snap.arena.playerId){
+          marker(snap.shipX,snap.shipZ,color,'carried');
+        }else{
+          const slot=snap.arena.ranks.find(r=>r.id===base.carrier)?.slot;
+          const contact=slot===undefined?undefined:snap.allies?.find(p=>p.slot===slot);
+          if(contact)marker(contact.x,contact.z,color,'carried');
+        }
+      }
+    }
     c.save();
     c.translate(w/2,h/2);
     c.rotate(snap.headingDeg*Math.PI/180);

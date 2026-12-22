@@ -1,9 +1,10 @@
 import {roundMedal} from './RoundMedal.ts';
 
-type RoundStats = {kills:number, assists:number, deaths:number};
+type RoundStats = {kills:number, assists:number, deaths:number, captures?:number};
 
 // Round distinctions are independent of persistent pilot badges and XP.
-export function distinction({kills,assists,deaths}:RoundStats,won:boolean){
+export function distinction({kills,assists,deaths,captures=0}:RoundStats,won:boolean){
+  if(captures>0)return 'runner';
   if(kills>=5)return 'ace';
   if(assists>=3)return 'support';
   if(!deaths && kills>=2)return 'survivor';
@@ -12,7 +13,7 @@ export function distinction({kills,assists,deaths}:RoundStats,won:boolean){
 }
 
 const titles={
-  ace:'Fighter ace', support:'Wingman', survivor:'No losses',
+  runner:'Flag Runner', ace:'Fighter ace', support:'Wingman', survivor:'No losses',
   victory:'Victory', sortie:'Flight report'
 };
 
@@ -20,14 +21,16 @@ export function renderRoundReport(panel:HTMLElement,pilot:RoundStats|undefined,w
   panel.hidden=!pilot;
   if(!pilot)return;
   const kind=distinction(pilot,won);
+  // Preserve the three phone columns. Assists remain in the full team standings.
+  const stats=pilot.captures===undefined
+    ? {Kills:pilot.kills, Assists:pilot.assists, Losses:pilot.deaths}
+    : {Captures:pilot.captures, Kills:pilot.kills, Losses:pilot.deaths};
   // Only static titles and artwork enter the template. Never interpolate callsigns.
   panel.innerHTML=`<div class="round-citation">${roundMedal(kind)}
       <div><small>${kind==='sortie'?'Your sortie':'Round distinction'}</small><strong>${titles[kind]}</strong></div>
     </div><dl>
-      <div><dt>Kills</dt><dd></dd></div>
-      <div><dt>Assists</dt><dd></dd></div>
-      <div><dt>Losses</dt><dd></dd></div>
+      ${Object.keys(stats).map(label=>`<div><dt>${label}</dt><dd></dd></div>`).join('')}
     </dl>`;
-  const values=[pilot.kills,pilot.assists,pilot.deaths];
+  const values=Object.values(stats);
   panel.querySelectorAll('dd').forEach((el,i)=>el.textContent=String(values[i]));
 }

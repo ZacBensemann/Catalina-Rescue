@@ -176,7 +176,8 @@ export function openPilotLog(locked:()=>boolean):void {
       result.textContent=f.result+' · '+f.score.toLocaleString()+' pts';
       time.dateTime=new Date(f.at).toISOString();
       time.textContent=date.format(f.at)+' · '+duration(f.seconds);
-      detail.textContent='Kills '+f.kills+' · Assists '+f.assists+' · Deaths '+f.deaths+' · Rescues '+f.rescued;
+      const objective=f.captures===undefined?'Rescues '+f.rescued:'Captures '+f.captures;
+      detail.textContent='Kills '+f.kills+' · Assists '+f.assists+' · Deaths '+f.deaths+' · '+objective;
       row.append(title,result,time,detail);
       history.append(row);
     }

@@ -32,3 +32,54 @@
 @media(max-width:780px) {
   #target-bearing { position:static; transform:none }
 }
+
+/* In chase view the touch instruments are centered and 296px × .72 wide.
+   Leave the center transparent to taps and keep Rear in place on lock. */
+@media (min-width:690px) {
+  html.touch-flight #hud-root:not(.fpv-mode) #target-actions:not([hidden]) {
+    display:grid;
+    grid-template-columns:80px 80px;
+    column-gap:228px;
+    pointer-events:none;
+    bottom:max(8px,env(safe-area-inset-bottom));
+  }
+  html.touch-flight #hud-root:not(.fpv-mode) #target-bearing {
+    position:absolute;
+    left:50%;
+    top:auto;
+    bottom:calc(100% + 13px);
+    transform:translateX(-50%);
+  }
+  html.touch-flight #hud-root:not(.fpv-mode):has(#target-actions:not([hidden])) #run-guide {
+    bottom:56px;
+  }
+  html.touch-flight #hud-root:not(.fpv-mode):has(#target-actions:not([hidden]) #target-bearing:not([hidden])) #run-guide {
+    bottom:calc(90px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Where the buttons cannot flank the instruments, give them their own row. */
+@media (min-width:561px) and (max-width:689px) {
+  html.touch-flight #hud-root:not(.fpv-mode):has(#target-actions:not([hidden])) {
+    .hud-bottom-left { bottom:calc(66px + env(safe-area-inset-bottom) / .72) }
+    #run-guide { bottom:calc(100px + env(safe-area-inset-bottom)); padding:4px 8px }
+  }
+}
+@media (max-width:560px) {
+  /* Stack in the gap between the power pad and the stick. A bearing
+     appears above the buttons so neither moves when a lock is set. */
+  html.touch-flight #hud-root #target-actions:not([hidden]) {
+    flex-direction:column;
+    align-items:stretch;
+    left:calc(50% - 2px);
+    width:min(98px,100% - 264px);
+    bottom:max(10px,env(safe-area-inset-bottom));
+    white-space:normal;
+    text-align:center;
+  }
+  html.touch-flight #hud-root #target-actions .hud-btn { padding-inline:2px }
+  html.touch-flight #hud-root #target-bearing { order:-1; padding:4px 2px }
+  html.touch-flight #hud-root:not(.fpv-mode):has(#target-actions:not([hidden])) #run-guide {
+    bottom:calc(240px + env(safe-area-inset-bottom));
+  }
+}

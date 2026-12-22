@@ -1,0 +1,22 @@
+/* Use the existing goal line so the warning never pushes the touch controls down. */
+#arena-goal.flag-stolen {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #fff0e4;
+  background: #872c2b;
+  letter-spacing: .04em;
+}
+/* Break before the whole badge, keeping its background off the score line. */
+#arena-team-score:has(#arena-goal.flag-stolen) [data-team=blue]::after {
+  content: '';
+  display: block;
+  height: 2px;
+}
+#arena-panel #arena-team-score #arena-goal.flag-stolen:not([hidden])::before { display: none }
+#hud-root #run-guide.flag-route {
+  text-align: center;
+  text-wrap: balance;
+  letter-spacing: .03em;
+  font-variant-numeric: tabular-nums;
+}

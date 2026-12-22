@@ -10,6 +10,7 @@ export function installMenuNavigation(){
   const sampler=new MenuPad(), hints=new MenuHints(), edit=new MenuEdit(), keyboard=new MenuKeyboard();
   const lobby=document.getElementById('lobby-root')!;
   let root:HTMLElement|null=null, last:HTMLElement|null=null;
+  let returnMode:HTMLElement|null=null;
   let device:number|undefined;
   const viewers=new Map([['hangar','btn-hangar'],['photo-mode','btn-photo']]);
   let opening:{dialog:string;kind:MenuPadEvent['kind']}|undefined;
@@ -90,6 +91,7 @@ export function installMenuNavigation(){
   }
   function clear(rollback=false){
     opening=undefined;
+    returnMode=null;
     kitReady.clear();
     orbitReady.clear();
     if(rollback && edit.active?.isConnected)edit.handle('back');
@@ -110,14 +112,18 @@ export function installMenuNavigation(){
   function route(scope:HTMLElement,{action,kind,index}:MenuPadEvent){
     device=index;
     const wasEditing=!!edit.active || keyboard.active;
-    // The solo list and setup are separate columns. Keep vertical movement
-    // in the focused column even when the other side scrolls independently.
+    // Keep vertical movement inside each independently scrolling column.
     const list=scope===lobby?scope.querySelector<HTMLElement>('.mode-list:not([hidden])'):null;
-    const dock=scope===lobby && scope.querySelector('#crew-link.room-docked[open]');
+    const dock=scope===lobby?scope.querySelector<HTMLElement>('#crew-link.room-docked[open]'):null;
     const setup=list?.id==='list-solo'?scope.querySelector<HTMLElement>('#solo-setup'):null;
     const focused=document.activeElement;
     const inSetup=setup && setup.contains(focused);
-    const navigation=inSetup?setup:(dock?lobby:list??scope);
+    const inDock=dock && dock.contains(focused);
+    const inList=list && list.contains(focused);
+    let navigation=scope;
+    if(inSetup)navigation=setup;
+    else if(inDock)navigation=dock;
+    else if(list && (!dock || inList))navigation=list;
     const choices=menuTargets(navigation);
     const selected=focused instanceof HTMLElement && choices.includes(focused)?focused:null;
     if(keyboard.active){
@@ -148,6 +154,24 @@ export function installMenuNavigation(){
           const choice=lobby.querySelector<HTMLElement>('#list-multi [data-mode-choice]:enabled');
           if(choice)focusMenuTarget(choice);
         }
+      }
+    }else if(dock && inList && selected && action==='right'){
+      const fields=menuTargets(dock);
+      const target=fields.find(t=>t.matches('#link-name,#link-back'))??fields[0];
+      if(target){
+        returnMode=selected;
+        focusMenuTarget(target);
+      }
+    }else if(list && inDock && selected && action==='left'){
+      // Keep Left within a row of crew buttons. At its left edge, return
+      // to the mode the pilot was browsing, even before selecting it.
+      const previous=moveMenuFocus(dock,selected,'left');
+      const here=selected.getBoundingClientRect(),there=previous?.getBoundingClientRect();
+      if(previous && there && there.left<here.left && there.bottom>here.top && there.top<here.bottom){
+        focusMenuTarget(previous);
+      }else{
+        const target=returnMode && list.contains(returnMode)?returnMode:first(menuTargets(list));
+        if(target)focusMenuTarget(target);
       }
     }else if(setup && !inSetup && action==='right'){
       const fields=menuTargets(setup);

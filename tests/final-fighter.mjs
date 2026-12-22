@@ -19,6 +19,16 @@ const hooks=registerHooks({
 const {Arena}=await import('../src/game/Arena.ts');
 hooks.deregister();
 
+test('a loss coinciding with an objective win or expired clock is not a final kill',t=>{
+  const {arena,next,world}=fixture(t);
+  for(const ending of [{flags:{}},{zone:{}},{clock:{seconds:0}},{betaEnded:true}]){
+    const state={...next,...ending};
+    assert.equal(arena.finalFighter(state,world),undefined);
+    assert.equal(arena.finalLoss(state),undefined);
+    assert.equal(arena.finalSinking(state),false);
+  }
+});
+
 function fixture(t){
   const scene=new Scene();
   const row={id:'peer',slot:1,life:3,hp:20,model:'corsair',pose:[45,260,-700,0,0,0,1,0,0,-90]};

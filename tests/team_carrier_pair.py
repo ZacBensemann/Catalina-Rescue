@@ -1,4 +1,4 @@
-"""Launch two real pilots off opposing carriers with independent squad orders."""
+"""Launch two real pilots off opposing carriers. Set FLAG_CARRIERS=1 for Flag Run."""
 import json
 import os
 from pathlib import Path
@@ -13,6 +13,8 @@ if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
     raise ValueError('Use an isolated local hosted server')
 shots = Path('screenshots')
 shots.mkdir(exist_ok=True)
+flags = os.environ.get('FLAG_CARRIERS') == '1'
+prefix = 'flag-carrier' if flags else 'team-carrier'
 expect.set_options(timeout=45000)
 errors = []
 spawn = {}
@@ -62,16 +64,27 @@ with sync_playwright() as driver:
         for field, value in [('fight-rules', 'teams'), ('pacific-map', 'lagoon'),
                              ('bot-allies', '1'), ('bot-enemies', '1'), ('pacific-start', 'carrier')]:
             host.select_option('#' + field, value)
+        if flags:
+            host.select_option('#team-limit', 'flags')
+            expect(guest.locator('#link-plan')).to_contain_text('Flag Run')
         host.click('#btn-run')
         for page in pages:
             expect(page.locator('#run-guide')).to_contain_text('DECK READY')
             expect(page.locator('#run-guide')).to_contain_text('90%')
             expect(page.locator('#arena-kit-current')).to_contain_text('Corsair')
             expect(page.locator('#arena-scores tbody tr')).to_have_count(4)
+            if flags:
+                expect(page.locator('#hud-mission-pill')).to_contain_text('FLAG RUN')
+                expect(page.locator('#arena-goal')).to_have_text('First to 3 captures')
         wait_for_pair(host, spawn)
-        assert spawn['red'][2] > 1300 and spawn['blue'][2] < -1300, spawn
+        if flags:
+            # Both decks face north on Lagoon with symmetric launch rails.
+            for side, x in [('red', -650), ('blue', 650)]:
+                assert abs(spawn[side][0] - x) < 2 and spawn[side][2] > 1750, spawn
+        else:
+            assert spawn['red'][2] > 1300 and spawn['blue'][2] < -1300, spawn
         for page, team in zip(pages, ('red', 'blue')):
-            page.screenshot(path=shots / f'team-carrier-{team}.png')
+            page.screenshot(path=shots / f'{prefix}-{team}.png')
             page.keyboard.down('ShiftLeft')
         try:
             wait_for_pair(host, climb)
@@ -79,7 +92,8 @@ with sync_playwright() as driver:
             for page in pages:
                 page.keyboard.up('ShiftLeft')
         assert climb['red'][2] < spawn['red'][2] - 100, climb
-        assert climb['blue'][2] > spawn['blue'][2] + 100, climb
+        blue_travel = climb['blue'][2] - spawn['blue'][2]
+        assert (blue_travel < -100 if flags else blue_travel > 100), climb
         for page, order in zip(pages, ('cover', 'defend')):
             page.click('#squad-toggle')
             page.click(f'#squad-orders [data-order={order}]')
@@ -87,11 +101,11 @@ with sync_playwright() as driver:
             expect(page.locator('#squad-toggle')).to_contain_text(label, timeout=7000)
             expect(page.locator('#hud-end-modal')).to_be_hidden()
         assert not errors, errors
-        print('Team Corsair carrier launches and independent commands passed', spawn, climb)
+        print('Flag Run' if flags else 'Team', 'Corsair carrier launches and independent commands passed', spawn, climb)
     except Exception:
         print('Carrier telemetry', spawn, climb, errors)
         for i, page in enumerate(pages):
-            page.screenshot(path=shots / f'team-carrier-failure-{i}.png')
+            page.screenshot(path=shots / f'{prefix}-failure-{i}.png')
         raise
     finally:
         for browser in browsers:

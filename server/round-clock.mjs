@@ -30,8 +30,9 @@ export function roundClock(a,now){
   }
   if(!timed)return;
   if(a.teams && !remaining && !a.winner){
-    const score=a.zone??a.teams;
-    if(score.red===score.blue)overtime=true;
+    const score=a.flags??a.zone??a.teams;
+    if(a.flags && score.red===score.blue)a.winner='draw';
+    else if(score.red===score.blue)overtime=true;
     else a.winner=score.red>score.blue?'red':'blue';
   }
   if(a.clock?.seconds!==remaining || a.clock.overtime!==overtime)a.clock={seconds:remaining,overtime};

@@ -40,3 +40,20 @@ test('Limited free-for-all ranks kills above points without suppressing assists'
   arena.state={rows,teams:{red:1,blue:2},killLimit:3};
   assert.equal(arena.hud.leader,'Able');
 });
+
+test('Flag Run promotes a pilot after a capture even when combat stats stay unchanged',t=>{
+  const rows=[
+    {id:'a',slot:0,kills:5,deaths:0,name:'Able',team:'red'},
+    {id:'b',slot:1,kills:0,deaths:1,name:'Baker',team:'blue'},
+  ];
+  const arena=new Arena(new Scene(),{rows,teams:{red:5,blue:0}},{playerId:'a',dispose(){}});
+  t.after(()=>arena.dispose());
+  assert.equal(arena.hud.ranks[0].captures,undefined);
+  arena.state.flags={};
+  assert.equal(arena.hud.ranks[0].captures,0);
+  arena.state.flags.captures={b:1};
+  const ranks=arena.hud.ranks;
+  assert.equal(ranks[0].id,'b');
+  assert.equal(ranks[0].captures,1);
+  assert.equal(arena.hud.ranks,ranks);
+});

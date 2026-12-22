@@ -117,6 +117,13 @@ fixture = """(() => {
       await draw(100);
       await draw(1000);
     };
+    window.readyToRespawn = async () => {
+      const own = packet.data.rows.find(r => !r.bot);
+      Object.assign(own, {hp:0, deaths:1, seconds:0});
+      publish();
+      await draw(100);
+    };
+    window.loseSignal = () => draw(1000);
     return {steady,brief,stale,silent,resumed:read()};
   };
 })()"""
@@ -209,6 +216,19 @@ with sync_playwright() as driver:
                     # Four loadout arrows and manual launch, plus the standings toggle.
                     assert len(hit) == (6 if respawning else 4) + int(expanded), hit
                     assert all(box[-1] for box in hit), (width, height, respawning, expanded, hit)
+        launch = page.locator('#kit-respawn')
+        page.evaluate('window.readyToRespawn()')
+        expect(launch).to_be_enabled()
+        page.evaluate('window.loseSignal()')
+        expect(launch).to_be_disabled()
+        expect(launch.locator('span')).to_have_text('Waiting for connection')
+        page.keyboard.press('Digit8')
+        page.keyboard.press('Enter')
+        expect(launch).to_be_disabled()
+        expect(launch.locator('span')).to_have_text('Waiting for connection')
+        page.evaluate('window.readyToRespawn()')
+        expect(launch).to_be_enabled()
+        expect(launch.locator('span')).to_have_text('Respawn')
         assert not errors, errors
     finally:
         browser.close()

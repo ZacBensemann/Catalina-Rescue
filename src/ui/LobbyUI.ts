@@ -215,6 +215,7 @@ export class LobbyUI {
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const teams=duel && select('fight-rules').value==='teams';
+    const flags=teams && select('team-limit').value==='flags' && select('round-end').value!=='time';
     const quick=duel && select('fight-rules').value==='quick';
     const arena=teams || quick || (duel && select('fight-rules').value==='arena');
     const remaining=net.betaSeconds;
@@ -242,11 +243,12 @@ export class LobbyUI {
       const timed=arena && select('round-end').value==='time';
       if(quick)parts.push('Quick Play · 5 min free-for-all · 15s vote');
       else{
-        if(!timed && teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
+        if(flags)parts.push('Flag Run · Enemy base → home at 10–1000 m · Shoot down the flag carrier to recover yours · First to 3 or most captures in 5 min · Ties draw');
+        else if(!timed && teams && select('team-limit').value==='rotating')parts.push('Island Hop · 3 sectors · Switch every 30s · Hold for 60s total uncontested');
         else if(!timed && teams && select('team-limit').value==='control')parts.push('Hold the Sky · 60s uncontested');
         else if(teams)parts.push('Team Deathmatch');
         else parts.push(arena?'Free-for-all':select('fight-rules').value==='series'?'First to 3':duel?'Duel':'Co-op');
-        if(arena){
+        if(arena && !flags){
           const goal=teams?'team-limit':'ffa-limit';
           if(!timed && Number(select(goal).value))parts.push(label(goal));
           const timing=arenaTimePlan(arena,timed?select('team-minutes').value:'0',beta);
@@ -288,7 +290,7 @@ export class LobbyUI {
       this.betaWarning=status;
       if(remaining===0)this.warnBetaExpiry();
     }
-    if(arena && beta!==0)parts.push('Change aircraft and guns before respawning');
+    if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
     const airframe=select('pacific-plane').value;
     const leadKit=arena?arenaKitLabel(isArenaModelId(airframe)?airframe:'catalina',arenaWeapon(select('arena-weapon').value).id)
       :duel?'PBY Catalina · Twin .50 · Match rules'
@@ -513,6 +515,7 @@ export class LobbyUI {
               <select id="team-limit">
                 ${[10,15,20,30].map(limit=>`<option value="${limit}">First to ${limit} kills</option>`).join('')}
                 <option value="control">Hold the Sky</option>
+                <option value="flags">Flag Run</option>
                 <option value="rotating">Island Hop</option>
               </select>
             </label>
@@ -921,7 +924,7 @@ export class LobbyUI {
         briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':brief('free')[1];
       }
       drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
-        deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map):undefined);
+        deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map,goal()==='flags'):undefined);
     };
     launch.onchange=()=>{
       if(launch.value==='carrier')starts.add(this.map);
@@ -1004,12 +1007,12 @@ export class LobbyUI {
     const battle=this.container.querySelector<HTMLElement>('#battle-options')!;
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
-    const minutes=()=>quick()?'5':roundEnd.value==='time'?teamMinutes.value:'0';
+    const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
     const showFightBrief=()=>{
       const timed=roundEnd.value==='time';
-      const objective=['rotating','control'].includes(goal());
+      const objective=['rotating','control','flags'].includes(goal());
       battle.querySelector<HTMLElement>('#quick-play-plan')!.hidden=!quick();
       battle.querySelector<HTMLElement>('#battle-brief')!.hidden=quick();
       roundEnd.parentElement!.hidden=!isArena() || quick() || objective;
@@ -1145,10 +1148,11 @@ export class LobbyUI {
         id=rules.value;
         if(id==='coop' && !net.inRoom && !multiplayer)id='bots';
         if(id==='teams' && goal()==='control')id='control';
+        if(id==='teams' && goal()==='flags')id='flags';
         if(id==='teams' && goal()==='rotating')id='hop';
       }
       if(id==='free' && (multiplayer || net.inRoom))id='formation';
-      if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','hop'].includes(id))id='solo-'+id;
+      if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','flags','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
       if(!net.inRoom && this.container.querySelector('#group-multi[aria-current=true]'))run.textContent='Host / Join';
       else run.textContent=brief(mode)[2];
@@ -1171,10 +1175,10 @@ export class LobbyUI {
         if(id==='formation' && !net.inRoom){reflectMode();return room();}
       }else{
         pick('dogfight');
-        const objective=id==='control'||id==='hop';
+        const objective=id==='control'||id==='hop'||id==='flags';
         rules.value=id==='bots'?'coop':objective?'teams':id;
         roundEnd.value='kills';
-        teamLimit.value=id==='control'?'control':id==='hop'?'rotating':'10';
+        teamLimit.value=id==='hop'?'rotating':objective?id:'10';
         ffaLimit.value='10';
         rules.dispatchEvent(new Event('change',{bubbles:true}));
         if(!net.inRoom && ['duel','series','coop'].includes(id))return room();
@@ -1215,8 +1219,9 @@ export class LobbyUI {
           const {enemies,allies,models}=syncRoster();
           const rotating=teams && goal()==='rotating';
           const control=rotating || (teams && goal()==='control');
-          const battle={map:this.map,teams,control,rotating,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
-            carrierStart:teams && launch.value==='carrier',killLimit:control?0:Number(goal()),
+          const flags=teams && goal()==='flags';
+          const battle={map:this.map,teams,control,rotating,flags,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
+            carrierStart:teams && launch.value==='carrier',killLimit:control || flags?0:Number(goal()),
             minutes:Number(minutes()),collisions:!quick() && collisions.value==='on',enemies,allies:quick()?undefined:allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:(quick()?enemySkill.value:allySkill.value) as Difficulty};
           if(!net.inRoom){

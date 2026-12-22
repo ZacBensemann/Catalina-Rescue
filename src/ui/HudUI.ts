@@ -16,6 +16,7 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import './flag-run.css';
 import {renderRoundReport} from './RoundReport';
 import './round-report.css';
 import './career-debrief.css';
@@ -98,7 +99,41 @@ function rearGuide({clock,altitude,distance}:NonNullable<HudSnapshot['rearThreat
   return 'CHECK '+clock+' · '+height+' · '+Math.max(10,Math.round(distance/10)*10)+'m';
 }
 
-function controlGuide(snap: HudSnapshot, clock?:number) {
+type Route={bearing?:number};
+function flagGuide(snap:HudSnapshot, route:Route, check?:number) {
+  const arena=snap.arena;
+  if(!arena?.flags || !arena.team || arena.signal==='lost')return '';
+  const {bases,radius,ceiling}=arena.flags;
+  const home=bases[arena.team], enemy=arena.team==='red'?'blue':'red';
+  const away=bases[enemy];
+  // A carrier can score even when the other team has stolen our flag.
+  const carrying=!!away.carrier && away.carrier===arena.playerId;
+  const track=carrying ? undefined : home.carrier || away.carrier;
+  const warning=check?' / CHECK '+check:'';
+  let action=carrying?'FLAG ABOARD · RETURN HOME':'TAKE '+enemy.toUpperCase()+' FLAG';
+  let target:{x:number,z:number}=carrying?home:away;
+  if(track){
+    // Contacts use the referee's slot, not the current standings order.
+    const slot=arena.ranks.find(row=>row.id===track)?.slot;
+    const contact=snap.allies?.find(row=>row.slot===slot);
+    action=home.carrier?'SHOOT DOWN CARRIER':'ESCORT CARRIER';
+    if(!contact)return action+' · CONTACT LOST'+warning;
+    target=contact;
+  }
+  const distance=Math.hypot(target.x-snap.shipX,target.z-snap.shipZ);
+  const bearing=bearingToPointDeg(snap.shipX,snap.shipZ,target.x,target.z);
+  if(distance>(track?25:radius))route.bearing=bearing;
+  const course=String(Math.round(bearing)%360).padStart(3,'0');
+  const range=distance<1000?Math.round(distance/10)*10+' M':(distance/1000).toFixed(1)+' KM';
+  const height=track?'':snap.altitudeMeters<10?'CLIMB TO 10 M':
+    snap.altitudeMeters>ceiling?'DESCEND TO '+ceiling+' M':'10–'+ceiling+' M ALT';
+  // If the flag returned while we were circling inside, pickup needs another entry.
+  const reenter=!carrying && snap.altitudeMeters>=10 && snap.altitudeMeters<=ceiling;
+  const nav=!track && distance<=radius?(reenter?'RE-ENTER BASE':'IN BASE'):course+'° · '+range;
+  return action+' / '+nav+(height?' · '+height:'')+warning;
+}
+
+function controlGuide(snap: HudSnapshot, route:Route, clock?:number) {
   const zone = snap.arena?.zone;
   if (!zone) return '';
   const distance = Math.hypot(zone.x - snap.shipX, zone.z - snap.shipZ);
@@ -107,12 +142,15 @@ function controlGuide(snap: HudSnapshot, clock?:number) {
   // Preview the handoff without losing an altitude correction over the ring.
   if(zone.rotating && zone.sector && zone.remaining!=null && zone.remaining<=8 &&
      zone.nextX!=null && zone.nextZ!=null){
-    const next=String(Math.round(bearingToPointDeg(snap.shipX,snap.shipZ,zone.nextX,zone.nextZ))%360).padStart(3,'0');
+    route.bearing=bearingToPointDeg(snap.shipX,snap.shipZ,zone.nextX,zone.nextZ);
+    const next=String(Math.round(route.bearing)%360).padStart(3,'0');
     const action=distance>zone.radius ? status : snap.altitudeMeters<10 ? 'CLIMB ABOVE 10 M'
       : snap.altitudeMeters>zone.ceiling ? 'DESCEND BELOW '+zone.ceiling+' M' : status+' · IN ZONE';
     return action+' / NEXT '+(zone.sector%3+1)+' · '+next+'°'+check;
   }
-  const course = String(Math.round(bearingToPointDeg(snap.shipX, snap.shipZ, zone.x, zone.z)) % 360).padStart(3, '0');
+  const bearing=bearingToPointDeg(snap.shipX,snap.shipZ,zone.x,zone.z);
+  if(distance>zone.radius)route.bearing=bearing;
+  const course = String(Math.round(bearing) % 360).padStart(3, '0');
   if (distance > zone.radius) {
     return `${status} / ${course}° · ${(distance / 1000).toFixed(1)} KM · BELOW ${zone.ceiling} M`+check;
   }
@@ -127,6 +165,7 @@ export class HudUI {
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
+  private readonly route:Route={};
   private compassCanvas!: HTMLCanvasElement;
   private compassCtx!: CanvasRenderingContext2D;
   private compassBadgesEl!: HTMLElement;
@@ -624,7 +663,7 @@ export class HudUI {
       return;
     }
     // Pose and respawn changes are frequent. Only redraw when standings change.
-    const { ranks,teams,winner,killLimit,zone,clock,betaSeconds,betaEnded } = arena;
+    const { ranks,teams,winner,killLimit,zone,flags,clock,betaSeconds,betaEnded } = arena;
     const previous = this.lastArena;
     // Departures after the cutoff must not remove pilots from the final table.
     const ended=betaClosed(arena);
@@ -676,6 +715,10 @@ export class HudUI {
       }
     }
     if (previous?.teams?.red === teams?.red && previous?.teams?.blue === teams?.blue &&
+      previous?.flags?.red===flags?.red && previous?.flags?.blue===flags?.blue &&
+      previous?.flags?.goal===flags?.goal && previous?.signal===arena.signal &&
+      previous?.flags?.bases.red.carrier===flags?.bases.red.carrier &&
+      previous?.flags?.bases.blue.carrier===flags?.bases.blue.carrier &&
       previous?.zone?.goal === zone?.goal && previous?.zone?.rotating === zone?.rotating &&
       previous?.team === arena.team && previous?.local === arena.local && !!previous?.clock === !!clock &&
       previous?.quickPlay?.mode===arena.quickPlay?.mode && previous?.quickPlay?.round===arena.quickPlay?.round &&
@@ -684,7 +727,7 @@ export class HudUI {
       (last === ranks || last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
       r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
-      r.points === last[i].points))) {
+      r.captures === last[i].captures && r.points === last[i].points))) {
       this.lastArena = arena;
       return;
     }
@@ -696,35 +739,45 @@ export class HudUI {
     const strip = this.arenaPanel.querySelector<HTMLElement>('#arena-team-score')!;
     strip.hidden = !teams && !killLimit && !clock && !arena.quickPlay;
     for(const el of strip.querySelectorAll<HTMLElement>('[data-team],#team-divider'))el.hidden=!teams;
-    strip.setAttribute('aria-label',zone?'Team control time':teams?'Team kills':'Free-for-all kills and time');
+    strip.setAttribute('aria-label',flags?'Flag captures':zone?'Team control time':teams?'Team kills':'Free-for-all kills and time');
     const reachedGoal = winner==='ffa' ? !!killLimit && ranks[0]?.kills>=killLimit : (winner==='red' || winner==='blue') &&
-      (zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
-    const outcome = winner==='draw' && arena.quickPlay ? 'Level at full time' : betaEnded ? 'Final standings' : clock?.overtime ? 'Overtime win' :
+      (flags ? flags[winner]>=flags.goal : zone ? zone[winner]>=zone.goal : killLimit && teams && teams[winner]>=killLimit);
+    const outcome = winner==='draw' && flags ? 'Equal captures' : winner==='draw' && arena.quickPlay ? 'Level at full time' : betaEnded ? 'Final standings' : clock?.overtime ? 'Overtime win' :
       clock?.seconds===0 && !reachedGoal ? 'Won on time' : 'Final standings';
     this.arenaResults.toggleAttribute('data-rotating',!!zone?.rotating);
     this.arenaResults.toggleAttribute('data-local',!!arena.local);
     const variant=arena.quickPlay && variantTitle[arena.quickPlay.mode];
     this.arenaResults.querySelector('.arena-kicker')!.textContent =
-      (arena.local?'Solo vs bots · ':'')+(variant || (zone?.rotating?'Island Hop':zone?'Hold the Sky':teams?'Team deathmatch':'Free-for-all'))+' · '+outcome;
+      (arena.local?'Solo vs bots · ':'')+(variant || (flags?'Flag Run':zone?.rotating?'Island Hop':zone?'Hold the Sky':teams?'Team deathmatch':'Free-for-all'))+' · '+outcome;
     const goal = strip.querySelector<HTMLElement>('#arena-goal')!;
-    goal.hidden = !killLimit && !zone;
-    goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : teams ? 'First to '+killLimit : 'First to '+killLimit+(killLimit===1?' kill':' kills');
-    if(variant){
+    const stolen=!!(arena.signal!=='lost' && flags && arena.team && flags.bases[arena.team].carrier && !winner);
+    goal.classList.toggle('flag-stolen',stolen);
+    goal.hidden = !killLimit && !zone && !flags;
+    if(flags){
+      goal.textContent=winner?'Flag Run · Captures':stolen?'Our flag stolen!':'First to '+flags.goal+' captures';
+    }else{
+      goal.textContent = goal.hidden ? '' : zone ? 'Hold '+zone.goal+'s'+(zone.rotating?' total':'') : teams ? 'First to '+killLimit : 'First to '+killLimit+(killLimit===1?' kill':' kills');
+    }
+    if(variant && !flags){
       goal.hidden=false;
       goal.textContent=variant+' · '+(zone?'Hold '+zone.goal+'s':goal.textContent || 'Most kills');
     }
     if (teams) {
       for (const team of ['red','blue'] as const) {
         const label = strip.querySelector(`[data-team="${team}"]`)!;
-        if (!zone) label.textContent = team.toUpperCase()+' '+teams[team];
+        if (!zone) label.textContent = team.toUpperCase()+' '+(flags?.[team]??teams[team]);
         label.classList.toggle('mine',team===arena.team);
       }
     }
     this.arenaPanel.querySelector('table')!.setAttribute('aria-label',teams?'Team standings':'Free-for-all standings');
     this.arenaPanel.querySelector<HTMLElement>('#arena-local-help')!.hidden =
-      !arena.local || !!winner || !!killLimit || !!zone || !!clock;
+      !arena.local || !!winner || !!killLimit || !!zone || !!clock || !!flags;
     this.arenaPanel.querySelector<HTMLTableCellElement>('th:last-child')!.hidden = !teams;
     this.arenaPanel.querySelector<HTMLTableCellElement>('th[aria-label=Assists]')!.hidden = !teams;
+    const metric=this.arenaPanel.querySelector<HTMLElement>('th:nth-child(5)')!;
+    metric.textContent=flags?'Cap':'Pts';
+    metric.title=flags?'Captures':'Points';
+    metric.setAttribute('aria-label',metric.title);
     const rank = ranks.findIndex(pilot=>pilot.mine);
     this.arenaPanel.querySelector('button')!.textContent = rank<0 ? 'Standings' : `Standings · #${rank+1} of ${ranks.length}`;
     this.arenaRows.replaceChildren();
@@ -733,7 +786,7 @@ export class HudUI {
       if (pilot.mine) row.setAttribute('aria-current','true');
       if (winner==='ffa' && pilot.id===arena.winnerId) row.dataset.winner='';
       if (pilot.mine && pilot.name==='You') row.dataset.selfLabel='';
-      for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.points]) {
+      for (const value of [i + 1, pilot.name, pilot.kills, pilot.deaths, pilot.captures ?? pilot.points]) {
         row.insertCell().textContent = String(value);
       }
       row.cells[1].title=pilot.name;
@@ -814,9 +867,10 @@ export class HudUI {
       const mode=a.team ? a.team.toUpperCase()+' TEAM' : 'FREE-FOR-ALL';
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
       if(a.zone) pill=(a.zone.rotating?'ISLAND HOP':'HOLD THE SKY')+'  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
+      if(a.flags) pill='FLAG RUN  /  '+mode+'  /  FIRST TO '+a.flags.goal+' CAPTURES';
       if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
-      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
+      else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.flags?'MOST CAPTURES':a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.waitingForRespawn)pill+='  /  CONTACT ON';
       if(a.local && !a.collision)pill='SOLO · '+pill;
       if(leaking && !a.collision)pill='HULL LEAK  /  '+pill;
@@ -870,12 +924,13 @@ export class HudUI {
     guide.classList.toggle('blister-passive',snap.cameraMode==='blister_gunner' &&
       snap.sortie==='free' && !operation && !snap.arena && !snap.duel && !snap.airfield && !snap.rescueRun);
     guide.classList.toggle('collision-warning',!!snap.arena?.traffic);
+    this.route.bearing=undefined;
     let showingThreat=false;
     if(snap.arena){
       const a=snap.arena;
       const zone=snap.hullRatio>=.35 ? a.zone : undefined;
       // Keep immediate hazards and mission orders ahead of rear traffic.
-      const priority=a.waitingForRespawn?(a.view?a.view+'  /  ':'')+(a.seconds?'RESPAWN IN '+a.seconds+' S'
+      const priority=a.waitingForRespawn && a.signal==='lost'?'WAITING FOR CONNECTION':a.waitingForRespawn?(a.view?a.view+'  /  ':'')+(a.seconds?'RESPAWN IN '+a.seconds+' S'
         : a.respawnPending?'LAUNCHING':a.manualRespawn?'READY TO RESPAWN':'RESPAWNING')
         : snap.launchHint ? snap.launchHint
         : a.graze ? (a.graze===1?'LEFT':'RIGHT')+' WING CLIPPED  /  BREAK AWAY'
@@ -898,7 +953,8 @@ export class HudUI {
       const threat=!priority && allowCheck && !a.winner && !a.clock?.overtime && a.signal!=='lost' &&
         snap.missionState==='playing' ? snap.rearThreat : undefined;
       showingThreat=!!threat;
-      const cue=priority || (zone ? controlGuide(snap,threat?.clock)
+      const cue=priority || (a.flags ? flagGuide(snap,this.route,threat?.clock)
+        : zone ? controlGuide(snap,this.route,threat?.clock)
         : threat ? rearGuide(threat)
         : snap.hullRatio<1 ? 'HULL '+Math.round(snap.hullRatio*100)+'%'
         : a.clock?.overtime ? (a.teams?'OVERTIME  /  NEXT KILL WINS':'OVERTIME  /  NEXT LEAD WINS')
@@ -906,6 +962,7 @@ export class HudUI {
       setReadout(guide,cue);
     }
     guide.classList.toggle('rear-threat',showingThreat);
+    guide.classList.toggle('flag-route',!!snap.arena?.flags);
     const gear = q('#btn-hud-gear') as HTMLButtonElement;
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;
     const marker=q('#bomb-sight');
@@ -985,6 +1042,9 @@ export class HudUI {
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
     this.drawCompassTape(snap.headingDeg);
+    if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
+      this.drawCourse(normalizeAngleDelta(this.route.bearing-snap.headingDeg));
+    }
     this.updateCompassBadges(snap, isFpv);
 
     // Bottom-Left Flight Telemetry Card
@@ -1161,6 +1221,7 @@ export class HudUI {
     if(!combat)this.resetTargetLock();
     this.lock.begin();
     let markedMarker:HTMLElement|undefined;
+    const thief=snap.arena?.signal!=='lost' && snap.arena?.team && snap.arena.flags?.bases[snap.arena.team].carrier;
     for (const en of snap.enemies) {
       if(combat)this.lock.track(en);
       if (!en.inFront || panel.hidesMarker(en.screenX*width,en.screenY*height)) continue;
@@ -1169,7 +1230,8 @@ export class HudUI {
       if(combat && !snap.peekBehind && en.screenX>=.03 && en.screenX<=.97 && en.screenY>=.06 && en.screenY<=.94)
         this.lock.consider(en,(en.screenX-snap.reticleX)*width,(en.screenY-snap.reticleY)*height);
       if ((locked || !snap.arena || en.distance<=900) && en.screenX >= 0.03 && en.screenX <= 0.97 && en.screenY >= 0.06 && en.screenY <= 0.94) {
-        marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),Math.round(en.distance)+'m');
+        marker=this.showMarker(visibleMarkers++,en.screenX,en.screenY,Math.max(0,en.hpRatio*100),
+          (en.id===thief?'FLAG · ':'')+Math.round(en.distance)+'m');
         if(locked){
           markedMarker=marker;
           if(marker.dataset.targetId!==en.id)marker.dataset.targetId=en.id;
@@ -1325,6 +1387,30 @@ export class HudUI {
         el.className = 'seg';
       }
     }
+  }
+
+  // Mark an objective on the existing compass, clear of the gunsight.
+  // Outside the readable part of the tape, point toward the shorter turn.
+  private drawCourse(delta:number){
+    const ctx=this.compassCtx;
+    const offset=delta*5.6;
+    const edge=this.compassCanvas.width*.34;
+    const x=this.compassCanvas.width/2+Math.max(-edge,Math.min(edge,offset));
+    ctx.save();
+    ctx.translate(x,31);
+    if(Math.abs(offset)>edge)ctx.rotate(Math.sign(delta)*Math.PI/2);
+    ctx.beginPath();
+    ctx.moveTo(0,-8);
+    ctx.lineTo(7,6);
+    ctx.lineTo(0,3);
+    ctx.lineTo(-7,6);
+    ctx.closePath();
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#061b28';
+    ctx.stroke();
+    ctx.fillStyle='#ffc058';
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawCompassTape(headingDeg: number): void {

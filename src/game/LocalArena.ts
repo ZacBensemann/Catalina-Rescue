@@ -20,6 +20,7 @@ export type LocalArenaOptions={
   allyModels?:ArenaModelId[];
   enemySkill?:Difficulty;
   allySkill?:Difficulty;
+  flags?:boolean;
   control?:boolean;
   rotating?:boolean;
   killLimit?:number;

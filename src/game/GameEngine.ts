@@ -207,7 +207,7 @@ export class GameEngine {
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
     // zone starts keep the common 550 m entry for a level contest.
-    if(this.localArena && !this.arena?.state.zone)pos.y=800;
+    if(this.localArena && !this.arena?.state.zone && !this.arena?.state.flags)pos.y=800;
     if(this.landPlane)this.landPlane.root.visible=false;
     this.aircraft.root.visible=model==='catalina';
     this.config.model=model;
@@ -291,6 +291,7 @@ export class GameEngine {
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,rescued,
       kills:own?.kills??duelKills??personal?.kills??(soloFighters?this.entities.personalKills:formation?.scores?0:this.enemiesDestroyed),
+      captures:arena?.state.flags && own ? arena.state.flags.captures?.[own.id]??0 : undefined,
       assists:own?.assists??personal?.assists??(soloFighters?this.entities.personalAssists:0),
       deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))},this.careerOwner);
     this.logged=true;
@@ -746,10 +747,10 @@ export class GameEngine {
     this.stationSmoke=0;
     this.carrierLaunch=undefined;
     this.carrier=undefined;
-    this.teamCarriers=config.arena?.carrierStart ? teamCarrierSites(config.pacificMap) : undefined;
+    this.teamCarriers=config.arena?.carrierStart ? teamCarrierSites(config.pacificMap,!!config.arena.flags) : undefined;
     if(this.teamCarriers){
       for(const base of Object.values(this.teamCarriers)){
-        const ship=createCarrier(base.reverse?48:47);
+        const ship=createCarrier(base===this.teamCarriers.blue?48:47);
         ship.position.set(base.x,0,base.z);
         if(base.reverse)ship.rotation.y=Math.PI;
         this.scene.add(ship);
@@ -1129,7 +1130,7 @@ export class GameEngine {
     const own=this.arena?.own;
     this.kitPanel.update(!!own && !own.hp && !this.arena?.state.winner,
       this.kitChoice?.model??own?.nextModel??own?.model??'catalina',
-      this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0,!!this.arena?.respawnPending,!!this.arena?.state.manualRespawn);
+      this.kitChoice?.weapon??own?.nextWeapon??own?.weapon??'fifty_cal',own?.seconds??0,!!this.arena?.respawnPending,!!this.arena?.state.manualRespawn,!!this.arena?.signalLost);
     if(this.crashReplay && !this.crashReplay.done){
       this.crashReplay.update(frameTime,this.camera);
       if(!this.arena || this.arena.state.winner){
@@ -2120,7 +2121,7 @@ export class GameEngine {
     const voice=multiplayer.inRoom ? document.getElementById('voice-chat')?.classList : undefined;
     if(this.radioChatter && this.flight.dogfight && !document.hidden && !this.sound.isMuted() &&
        !this.paused && this.missionState==='playing' && !this.arena?.state.winner &&
-       (this.arena ? this.arena.own?.hp && !this.arena.own.bailed : this.aircraft.hull>0) &&
+       (this.arena ? !this.arena.signalLost && this.arena.own?.hp && !this.arena.own.bailed : this.aircraft.hull>0) &&
        !voice?.contains('live') && !voice?.contains('receiving')){
       this.radioEvents??=new RadioEvents();
       const kills=formation?.scores?.rows.find(r=>r.id===this.logScoreId)?.kills??this.entities.personalKills;

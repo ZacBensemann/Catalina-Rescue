@@ -26,6 +26,7 @@ const [solo,flight,multi]:Category[]=[
     ['arena','Free-for-all','Every pilot for themselves','M12 2v5m0 10v5M2 12h5m10 0h5M7 7l10 10m0-10L7 17'],
     ['teams','Team battle','Fight for your squadron','M2 6l6-3 4 2 4-2 6 3v6l-6 7-4-3-4 3-6-7ZM12 5v11'],
     ['control','Hold the Sky','Hold one zone for 60 seconds','M6 22V3l12 3-12 6m-3 8h10'],
+    ['flags','Flag Run','Bring the enemy flag home','M5 22V3c5-4 9 4 15 0v10c-6 4-10-4-15 0'],
     ['hop','Island Hop','Follow the moving capture zone','M4 16a2 2 0 1 0 .1 0M6 18h11a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h12m-3-3 3 3-3 3'],
     ['duel','Duel','One pilot against one rival','M3 3l6 2 11 13-2 2L5 9ZM21 3l-6 2-2 3m3 3 3-2ZM9 14l-5 5m-1-5 6 6m6 0 6-6'],
     ['series','First to 3','Win three duels to take the series','M5 5v14m7-14v14m7-14v14'],
@@ -33,7 +34,7 @@ const [solo,flight,multi]:Category[]=[
   ]},
 ];
 
-const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','hop'].includes(id));
+const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','flags','hop'].includes(id));
 solo.modes.push(...flight.modes);
 for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
 multi.modes.push(['formation','Free flight','Explore the Pacific with your crew',flight.symbol]);

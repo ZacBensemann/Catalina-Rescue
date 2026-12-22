@@ -4,7 +4,7 @@ import { courses } from './LagoonCircuit.ts';
 export function aircraftLabel(config: MissionConfig): string {
   const { model, region, sortie } = config;
   if (region === 'tasman' && (!model || model === 'cessna')) return 'Cessna 172';
-  // Competitive arenas, duels, circuits and rescue flights use the Catalina.
+  // Duels, circuits and rescue flights use the Catalina.
   if (!config.duel && isFighter(model) &&
       (region === 'tasman' || sortie === 'free' || sortie === 'dogfight')) {
     return fighters[model].label;
@@ -13,6 +13,7 @@ export function aircraftLabel(config: MissionConfig): string {
 }
 
 export function modeLabel(config: MissionConfig): string {
+  if (config.arena?.flags || config.localArena?.flags) return 'Flag Run';
   if (config.arena?.zone) return config.arena.zone.rotating ? 'Island Hop' : 'Hold the Sky';
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
