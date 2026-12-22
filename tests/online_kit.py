@@ -106,7 +106,8 @@ def check(browser):
     host.select_option('#bot-enemies','0')
     host.select_option('#bot-allies','0')
     expect(host.locator('#arena-boost')).to_be_hidden()
-    expect(host.locator('#arena-weapon')).to_be_hidden()
+    expect(host.locator('#arena-weapon')).to_have_value('fifty_cal')
+    expect(host.locator('#arena-weapon')).to_be_enabled()
     host.click('#btn-run')
     for page in [host,wing]:
         expect(page.locator('#arena-scores tbody tr')).to_have_count(2)

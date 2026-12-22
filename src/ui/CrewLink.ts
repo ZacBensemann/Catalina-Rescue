@@ -1,3 +1,6 @@
+import {arenaLoadoutHtml} from './ArenaLoadout';
+import {arenaKitLabel} from './RespawnKit';
+import {arenaWeapon,isArenaModelId,isArenaWeaponId} from '../../server/weapons.mjs';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {profileKey} from '../game/Profiles';
 import {pacificMaps} from '../world/PacificMaps';
@@ -88,6 +91,7 @@ export class CrewLink {
         </section>
         <small id="link-latency"></small>
         <div id="link-names" role="region" aria-label="Crew and readiness" tabindex="0"></div>
+        ${arenaLoadoutHtml()}
         <details id="link-ballot">
           <summary>Vote for a Pacific map <span id="link-vote-total"></span></summary>
           <div id="link-maps">
@@ -214,6 +218,13 @@ export class CrewLink {
       this.release();
       const {openControlRemapper}=await import('./ControlRemapper');
       if(this.panel.open)openControlRemapper();
+    };
+    const aircraft=this.field<HTMLSelectElement>('#link-arena-model');
+    const gun=this.field<HTMLSelectElement>('#link-arena-weapon');
+    aircraft.onchange=gun.onchange=()=>{
+      if(isArenaModelId(aircraft.value) && isArenaWeaponId(gun.value)){
+        if(!net.setArenaLoadout(aircraft.value,gun.value))this.showKits();
+      }
     };
     this.field<HTMLSelectElement>('#link-wing-kit').onchange=e=>{
       net.setWingKit((e.target as HTMLSelectElement).value);
@@ -603,6 +614,19 @@ export class CrewLink {
   private showKits(){
     const me=net.players.find(p=>p.id===net.playerId);
     const selectable=this.wingMode==='choice';
+    const deck=this.wingMode==='arenaDeck';
+    const arena=deck || this.wingMode==='arena';
+    const defaultModel=deck?'corsair':'catalina';
+    const loadout=this.field('#link-arena-loadout');
+    loadout.hidden=!arena || !me || !(me.host || me.seat==='wingman');
+    if(!loadout.hidden){
+      const model=me?.arenaLoadout?.model??defaultModel;
+      const gun=arenaWeapon(me?.arenaLoadout?.weapon);
+      this.field<HTMLSelectElement>('#link-arena-model').value=model;
+      this.field<HTMLSelectElement>('#link-arena-weapon').value=gun.id;
+      const start=deck ? model==='catalina'?'Airborne start':'Deck if available' : 'First spawn';
+      this.field('#link-arena-note').textContent=`${start} · ${gun.damage} damage · ${Math.round(60000/gun.intervalMs)} rpm`;
+    }
     this.field('#link-kit').hidden=me?.seat!=='wingman' || !selectable;
     const picker=this.field<HTMLSelectElement>('#link-wing-kit');
     picker.value=me?.wingKit || 'standard';
@@ -611,7 +635,8 @@ export class CrewLink {
       :picker.value==='scout'?'Lighter frame and more thrust':'Standard engines and fast winch');
     this.field('#link-names').querySelectorAll<HTMLElement>('[data-kit]').forEach(line=>{
       const pilot=net.players.find(p=>p.id===line.dataset.kit);
-      const text=!this.leadKit || !pilot?'':pilot.host?this.leadKit
+      const text=!this.leadKit || !pilot?'':arena?arenaKitLabel(pilot.arenaLoadout?.model??defaultModel,pilot.arenaLoadout?.weapon)
+        :pilot.host?this.leadKit
         :selectable?kitLabel(wingKit(pilot.wingKit))
         :this.wingMode==='none'?'Choose Free Flight or Dogfight':this.leadKit;
       line.hidden=!text;

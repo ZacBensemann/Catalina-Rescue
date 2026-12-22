@@ -18,6 +18,7 @@
  */
 
 import {arenaEvent,isArenaMap,settleArenaDeadline,tickArena} from './arena.mjs';
+import {isArenaModelId,isArenaWeaponId} from './weapons.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -336,6 +337,10 @@ function generateRoomCode() {
   return code;
 }
 
+function isArenaPilot(room, player) {
+  return player.seat === 'wingman' || (player.seat === 'pilot' && player.id === room.hostId);
+}
+
 function serializeRoomState(room) {
   const players = [];
   for (const p of room.players.values()) {
@@ -349,6 +354,7 @@ function serializeRoomState(room) {
       ready: p.id===room.hostId || !!p.ready,
       mapVote: p.mapVote,
       wingKit: p.seat==='wingman' ? p.wingKit ?? 'standard' : undefined,
+      arenaLoadout: isArenaPilot(room, p) ? p.arenaLoadout : undefined,
     });
   }
   return {
@@ -397,6 +403,7 @@ function clearClientSeats(room, clientId) {
   for (const player of room.players.values()) {
     if (player.aircraftId === clientId) {
       player.seat = 'none';
+      player.arenaLoadout = undefined;
       player.ready = false;
       player.aircraftId = undefined;
     }
@@ -414,6 +421,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   client.roomCode = null;
   client.mapVote = undefined;
   client.wingKit = undefined;
+  client.arenaLoadout = undefined;
   client.aircraftId = undefined;
   client.seat = 'none';
   if (!room) return;
@@ -453,6 +461,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
       p.roomCode = null;
       p.mapVote = undefined;
       p.wingKit = undefined;
+      p.arenaLoadout = undefined;
       p.aircraftId = undefined;
       p.seat = 'none';
       p.sendRawText(closedMsg);
@@ -633,6 +642,18 @@ function handleMessage(client, rawText) {
       return;
     }
 
+    case 'arenaLoadout': {
+      const room = rooms.get(client.roomCode);
+      const {model, weapon} = msg;
+      if (!room || room.arena || room.players.get(client.id) !== client || !isArenaPilot(room, client) ||
+          !isArenaModelId(model) || !isArenaWeaponId(weapon)) return;
+      if (client.arenaLoadout?.model !== model || client.arenaLoadout.weapon !== weapon) {
+        client.arenaLoadout = {model, weapon};
+        broadcastRoomState(room);
+      }
+      return;
+    }
+
     case 'voteMap': {
       const room=rooms.get(client.roomCode);
       if(!room || !room.players.has(client.id) ||
@@ -691,6 +712,7 @@ function handleMessage(client, rawText) {
         client.ready = role!=='none';
         client.aircraftId = aircraftId;
         client.seat = role;
+        client.arenaLoadout = undefined;
         if (aircraftId === room.hostId) room.seats[role] = client.id;
       }
       broadcastRoomState(room);

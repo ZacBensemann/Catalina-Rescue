@@ -15,6 +15,7 @@
  * All `nowMs` parameters use the `performance.now()` clock.
  */
 import type { CrewRole, GunnerInput, OpsInput, PilotInput } from '../types';
+import type { ArenaModelId, ArenaWeaponId } from '../../server/weapons.mjs';
 import {activeProfile} from '../game/Profiles.ts';
 import {
   CREW_ROLES, INPUT_SEND_HZ, PROTOCOL_VERSION, SNAPSHOT_SEND_HZ, WINGMAN_SEND_HZ,
@@ -575,6 +576,11 @@ export class MultiplayerClient {
 
   setWingKit(kit:string){
     return this.inRoom && this.mySeat==='wingman' && this.send({t:'wingKit',kit});
+  }
+
+  setArenaLoadout(model:ArenaModelId, weapon:ArenaWeaponId):boolean {
+    return this.inRoom && (this.isHost || this.mySeat==='wingman') &&
+      this.send({t:'arenaLoadout',model,weapon});
   }
 
   voteMap(map:string|null){

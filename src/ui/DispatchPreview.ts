@@ -57,6 +57,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
   observer.observe(root,{attributes:true,attributeFilter:['class','data-map'],childList:true});
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   root.addEventListener('change',schedule);
+  root.addEventListener('flight-selection',schedule);
   root.addEventListener('click',schedule);
   document.addEventListener('visibilitychange',schedule);
   window.addEventListener('settings-close',schedule);

@@ -22,7 +22,8 @@ import {careerRank} from '../game/Career';
 import {liveries,getLivery} from '../game/Livery';
 import {FlightSettings} from './FlightSettings';
 import './quick-play.css';
-import {arenaWeapon,arenaWeapons,localBoostXp} from '../../server/weapons.mjs';
+import {arenaKitLabel} from './RespawnKit';
+import {arenaWeapon,arenaWeapons,isArenaModelId,localBoostXp} from '../../server/weapons.mjs';
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses} from '../game/LagoonCircuit';
@@ -53,6 +54,7 @@ export class LobbyUI {
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
+  private syncHostedKit=()=>{};
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
   private syncPilotKit=()=>{};
   private finishBattle=false;
@@ -97,7 +99,7 @@ export class LobbyUI {
       picker.value=id;
       picker.dispatchEvent(new Event('change',{bubbles:true}));
     });
-    net.on('room',()=>this.updatePlan());
+    net.on('room',()=>{this.syncHostedKit();this.updatePlan();});
     net.on('status',()=>{if(!net.inRoom)this.updatePlan();});
     this.container.addEventListener('change',()=>this.updatePlan());
     this.container.addEventListener('click',event=>{
@@ -267,14 +269,15 @@ export class LobbyUI {
       }
     }
     const carrier=select('pacific-start').value==='carrier' && !select('pacific-start').parentElement!.hidden;
-    if(carrier)parts.push(teams?'Carrier launch · Corsair':'CV-47 · '+label('pacific-plane'));
+    if(arena)parts.push(carrier?'Team carriers · Fighters launch from deck when available':'Individual loadouts');
+    else if(carrier)parts.push('CV-47 · '+label('pacific-plane'));
     else if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
-    const wingMode=!formation?'none':duel?'locked':fighter?'fighter':'choice';
+    const wingMode=arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
     if(beta){
       this.betaClock=document.createElement('span');
       this.betaClock.id='dispatch-beta-clock';
@@ -286,7 +289,9 @@ export class LobbyUI {
       if(remaining===0)this.warnBetaExpiry();
     }
     if(arena && beta!==0)parts.push('Change aircraft and guns before respawning');
-    const leadKit=duel?'PBY Catalina · Twin .50 · Match rules'
+    const airframe=select('pacific-plane').value;
+    const leadKit=arena?arenaKitLabel(isArenaModelId(airframe)?airframe:'catalina',arenaWeapon(select('arena-weapon').value).id)
+      :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
@@ -305,7 +310,7 @@ export class LobbyUI {
     const naval=sortie==='free'?value('naval-count'):'0';
     const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier';
     const start=sortie==='tasman'?value('nz-start'):carrier?'carrier':'air';
-    const plane=sortie==='tasman'?value('nz-plane'):rules==='teams' && carrier?'corsair':
+    const plane=sortie==='tasman'?value('nz-plane'):rules==='teams' && carrier && !net.inRoom?'corsair':
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
     const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
     const pilot=activeProfile().id;
@@ -903,7 +908,7 @@ export class LobbyUI {
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
       launch.value=deck?'carrier':'air';
-      if(deck && !canLaunch()){
+      if(deck && !canLaunch() && !(teams && net.inRoom && net.players.find(p=>p.host)?.arenaLoadout)){
         plane.value='corsair';
         showHandling();
       }
@@ -921,6 +926,10 @@ export class LobbyUI {
     launch.onchange=()=>{
       if(launch.value==='carrier')starts.add(this.map);
       else starts.delete(this.map);
+      if(net.isHost && sortie==='dogfight' && rules.value==='teams'){
+        syncAircraft(sortie);
+        return;
+      }
       showHandling();
       syncStart(sortie);
       this.updatePlan();
@@ -931,11 +940,16 @@ export class LobbyUI {
       tip.textContent=isFighter(plane.value)?fighterCatalog[plane.value].tip:'';
     };
     plane.addEventListener('change',()=>{
-      if(!canLaunch() && !launch.parentElement!.hidden)starts.delete(this.map);
+      saveHostedKit();
+      if(!canLaunch() && !launch.parentElement!.hidden && !(net.inRoom && sortie==='dogfight' && rules.value==='teams'))starts.delete(this.map);
       showHandling();
       syncStart(sortie);
     });
-    picker.onchange=()=>{preview();showHandling();syncStart(sortie);};
+    picker.onchange=()=>{
+      preview();
+      if(net.isHost && sortie==='dogfight' && rules.value==='teams')syncAircraft(sortie);
+      else{showHandling();syncStart(sortie);}
+    };
     const naval=this.container.querySelector<HTMLSelectElement>('#naval-count')!;
     const botEnemies=this.container.querySelector<HTMLSelectElement>('#bot-enemies')!;
     const botAllies=this.container.querySelector<HTMLSelectElement>('#bot-allies')!;
@@ -947,14 +961,24 @@ export class LobbyUI {
     const weapon=this.container.querySelector<HTMLSelectElement>('#arena-weapon')!;
     const mitchell=plane.querySelector<HTMLOptionElement>('[value=mitchell]')!;
     const boost=this.container.querySelector<HTMLElement>('#arena-boost')!;
-    weapon.onchange=()=>this.showWeapon();
+    const saveHostedKit=()=>{
+      if(net.isHost && sortie==='dogfight' && isArena() && isArenaModelId(plane.value))
+        net.setArenaLoadout(plane.value,arenaWeapon(weapon.value).id);
+    };
+    weapon.onchange=()=>{saveHostedKit();this.showWeapon();};
     const syncAircraft=(mode?:string)=>{
-      const local=mode==='dogfight' && isArena() && !net.inRoom;
-      plane.disabled=mode==='dogfight' && rules.value!=='coop' && !local;
-      if(plane.disabled || (local && plane.value==='mitchell'))plane.value='catalina';
-      mitchell.hidden=mitchell.disabled=local;
-      weapon.disabled=weapon.parentElement!.hidden=boost.hidden=!local;
-      this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',local);
+      const editable=mode==='dogfight' && isArena() && (!net.inRoom || net.isHost);
+      plane.disabled=mode==='dogfight' && rules.value!=='coop' && !editable;
+      if(plane.disabled || (editable && plane.value==='mitchell'))plane.value='catalina';
+      if(editable && net.inRoom){
+        const kit=net.players.find(p=>p.host)?.arenaLoadout;
+        plane.value=kit?.model??(rules.value==='teams' && starts.has(this.map)?'corsair':'catalina');
+        weapon.value=kit?.weapon??'fifty_cal';
+      }
+      mitchell.hidden=mitchell.disabled=editable;
+      weapon.disabled=weapon.parentElement!.hidden=!editable;
+      boost.hidden=!editable || net.inRoom;
+      this.container.querySelector('#aircraft-options')!.toggleAttribute('data-local-arena',editable);
       this.showWeapon();
       showHandling();
       syncStart(mode);
@@ -1051,6 +1075,9 @@ export class LobbyUI {
     let inRoom=net.inRoom;
     ruleLabels();
     showFightBrief();
+    this.syncHostedKit=()=>{
+      if(net.isHost && sortie==='dogfight' && isArena())syncAircraft(sortie);
+    };
     this.syncDogfight=status=>{
       if(inRoom!==net.inRoom){
         inRoom=net.inRoom;

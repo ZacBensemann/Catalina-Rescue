@@ -1,0 +1,38 @@
+#link-arena-loadout:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-block: 10px;
+  text-align: left;
+}
+#link-arena-title {
+  flex-basis: 100%;
+  color: #ffc671;
+  font-size: 12px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+#link-arena-loadout label {
+  flex: 2 1 138px;
+  min-width: 0;
+  color: #c5dbe6;
+  font-size: 13px;
+}
+#link-arena-loadout label:last-of-type { flex: 1 1 104px }
+#link-arena-loadout select {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 3px;
+  padding: 6px 8px;
+  font: 600 14px system-ui, sans-serif;
+  color: #eff9ff;
+  background: #15384b;
+  border: 1px solid #41677b;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#link-arena-loadout select:focus-visible { outline: 2px solid #ffcf77; outline-offset: 2px }
+#link-arena-loadout select:disabled { opacity: .65; cursor: default }
+#crew-link #link-arena-note { flex-basis: 100%; margin: 0; color: #b8d4e1 }
+#crew-link #link-arena-note:empty { display: none }

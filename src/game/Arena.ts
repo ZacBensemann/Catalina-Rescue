@@ -86,7 +86,8 @@ export class Arena {
   private modelFrame=0;
   private templates=new Map<ArenaModelId,Group>();
   private target=new Vector3();
-  private last=0;
+  private nextPoseAt=0;
+  private retryDelayMs=0;
   private life=0;
   private crashed=false;
   damage=new SurfaceDamage();
@@ -632,9 +633,12 @@ export class Arena {
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);
     }
     if(!this.crashed && (own.fire?slot>=0:own.slot%4===slot))this.trail(own,f.position,f.quaternion,entities);
-    if(own.hp && !this.crashed && (spawn || now-this.last>=45)){
-      this.last=now;
-      this.send('arenaPose',{onWater:own.leak?f.telemetry.isOnWater:undefined,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+    if(own.hp && !this.crashed && (spawn || now>=this.nextPoseAt)){
+      const sent=this.send('arenaPose',{onWater:own.leak?f.telemetry.isOnWater:undefined,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+      // Retry with a fresh pose on the next 60 Hz frame. Back off to the
+      // normal cadence if the uplink stays blocked. Never queue old poses.
+      this.retryDelayMs=sent?0:spawn?15:Math.min(45,this.retryDelayMs+15);
+      this.nextPoseAt=now+(this.retryDelayMs || 45);
     }
     const scrape=this.scrape(own,f.position,f.quaternion,entities);
     return {spawn,repaired,scrape,sunk:own.sunk,bailed:own.bailed,hp:this.crashed?0:own.hp};

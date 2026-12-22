@@ -50,6 +50,7 @@ test('Quick Play gives a complete 15s after replay and rejects forced rematch, b
   arenaEvent(room,host,'arenaOpen',{map:'rift'},7200);
   tick(20999);
   assert.equal(room.arena.id,id);
+  wing.arenaLoadout={model:'catalina',weapon:'heavy'};
   vote(host,0,21000);
   tick(21000);
   assert.notEqual(room.arena.id,id);
@@ -59,6 +60,9 @@ test('Quick Play gives a complete 15s after replay and rejects forced rematch, b
   assert.equal(host.state.map,options[2].map);
   assert.ok(host.state.zone);
   assert.equal(host.state.rows[0].model,options[2].model);
+  const returning=host.state.rows.find(r=>r.id===wing.id);
+  assert.equal(returning.model,options[2].model);
+  assert.equal(returning.weapon,'heavy');
   assert.equal(host.state.clock.seconds,300);
 });
 

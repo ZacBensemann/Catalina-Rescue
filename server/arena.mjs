@@ -375,8 +375,13 @@ export function tickArena(room,now=Date.now()){
       const scoreId=p.scoreId??p.id;
       const saved=a.returns.get(scoreId);
       a.returns.delete(scoreId);
+      // A pilot's lobby selection applies only on first entry. Offline
+      // launches use the round settings and returns keep their saved kit.
+      const kit=room.local===true || saved ? undefined : p.arenaLoadout;
+      const launch=kit && isArenaModelId(kit.model) && isArenaWeaponId(kit.weapon)?kit:a.settings;
       r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,
-        model:a.settings.model,weapon:a.settings.weapon,...saved};
+        // A voted aircraft applies to every pilot in subsequent rounds.
+        model:a.settings.quickPlay?.round>1?a.settings.model:launch.model,weapon:launch.weapon,...saved};
       if(r.hp && !a.winner)r.life=++a.serial;
       a.rows.set(p.id,r);
     }

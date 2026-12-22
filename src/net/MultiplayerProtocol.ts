@@ -9,6 +9,7 @@
  * The relay (`server/relay.mjs`) understands exactly these `t` values.
  */
 import type { CrewRole, GunnerInput, OpsInput, PilotInput, AirframeVariant } from '../types';
+import type { ArenaModelId, ArenaWeaponId } from '../../server/weapons.mjs';
 
 export const PROTOCOL_VERSION = 1;
 export const DEFAULT_RELAY_PORT = 5174;
@@ -100,6 +101,7 @@ export interface WingmanState {
 
 export interface RoomPlayer {
   wingKit?: string;
+  arenaLoadout?: { model: ArenaModelId; weapon: ArenaWeaponId };
   mapVote?: string;
   scoreId?:string;
   ready: boolean;
@@ -225,6 +227,7 @@ export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
 export type ClientToRelayMsg =
   | { t:'voteMap'; map:string|null }
   | { t:'wingKit'; kit:string }
+  | { t:'arenaLoadout'; model:ArenaModelId; weapon:ArenaWeaponId }
   | { t:'rename'; name:string } | { t:'ready'; ready:boolean } | HostRoomMsg | JoinRoomMsg | LeaveRoomMsg | RoomLockMsg | CrewSeatClaimMsg | PingMsg | ListRoomsMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
