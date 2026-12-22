@@ -46,7 +46,7 @@ Open **Settings → Pilot → Controls & key bindings** in the lobby or during f
 2. Advance the throttle to **90%** with **Shift**, your throttle lever or the touch power control. The catapult releases automatically. Hold power through the launch, climb clear of the bow and press **G** or tap the gear control to retract the wheels.
 3. To start in the air again, select **Start → Airborne**. Each map remembers its own choice while the lobby stays loaded. In co-op the lead launches from the deck and wingmen join airborne.
 
-In **Multiplayer → Team battle**, choose **Start → Team carriers** for a carrier on each side. The host sets this for the room. Hosted pilots start with Corsairs. Each side has one launch lane. An eligible fighter can take the deck at spawn or respawn if the lane is free. Other pilots, Catalina crews and bots start airborne. Deck protection keeps your guns safe for up to ten seconds and ends sooner when you clear the launch area.
+In **Multiplayer → Team battle**, choose **Start → Team carriers** for a carrier on each side. The host sets this for the room. The default fighter is the Corsair. Each side has one launch lane. An eligible fighter can take the deck at spawn or respawn if the lane is free. Other pilots, Catalina crews and bots start airborne. Deck protection keeps your guns safe for up to ten seconds and ends sooner when you clear the launch area.
 
 ### Navigate menus with a controller
 
@@ -104,9 +104,15 @@ Open **Lobby** to pause. The battle and its clocks stop. Choose **Resume flight*
 
 On screens up to 768 pixels tall, offline battles with seven or more aircraft start with **Standings** collapsed. The button shows your rank. Tap it for the full table. Score changes keep your choice in place.
 
+### Round results
+
+The report shows your kills, assists and losses alongside the standings. Five kills earn Fighter ace, three assists earn Wingman, and two kills without losing an aircraft earn No losses. The highest applicable distinction in that order appears once per round. A winning pilot without one of those distinctions sees Victory. These awards are for the round and do not change XP.
+
 ### Battle aircraft and weapons
 
-Offline free-for-all and team battles let you pick your first aircraft and weapon. Hosted battles start pilots with **Twin .50** guns in a Catalina, or in a Corsair when **Team carriers** is enabled. In both, the **Next loadout** panel opens when you go down. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
+In a solo battle, choose **Aircraft** and **Weapon** at setup. In a hosted battle, the host and each wingman can choose their own **Launch loadout** in the room. Check the roster to confirm your selection. The default is **Twin .50** guns on a Catalina, or on a Corsair with **Team carriers**. Pilots keep their own gun choice when Quick Play moves everyone to the next voted aircraft.
+
+The **Next loadout** panel opens when you go down. Choose a Catalina, Corsair, Mustang, Spitfire or Zero and any of the three weapons.
 
 | Weapon | Base damage per hit | Rounds per minute | Best use |
 | --- | ---: | ---: | --- |

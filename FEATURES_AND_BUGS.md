@@ -55,6 +55,14 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Show fighter breakups to nearby pilots and recover from a paused duel disconnect~~ (Codex, 2026-12-22, `206c7b4`)
+
+- [x] ~~Reduce busy-room traffic and smooth clustered position updates~~ (Codex, 2026-12-22, `acbab5b`)
+
+- [x] ~~Select individual aircraft and weapons before a hosted battle~~ (Codex, 2026-12-22, `b159f31`)
+
+- [x] ~~Show personal round reports and improve dogfight tracking~~ (Codex, 2026-12-22, `4ae4995`)
+
 - [x] ~~Open Solo Play on a fresh visit without taking focus from room invites.~~ (Codex, 2026-12-22, `bc0e531`)
 
 - [x] ~~Align both mode selectors with the top of the settings panel.~~ (Codex, 2026-12-22, `55761eb`)

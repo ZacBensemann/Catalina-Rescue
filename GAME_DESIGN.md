@@ -368,6 +368,14 @@
 
 ## Game Feel
 
+- [x] ~~Show fighter breakups to nearby pilots and recover from a paused duel disconnect~~ *(Implemented 2026-12-22 by Codex — `206c7b4` — All four fighter shapes shed the damaged section and trail smoke toward impact. The wreck predictor checks higher ridges. HUD markers follow screen position without rewriting unchanged health bars. A paused duel shows its result on disconnect.)*
+
+- [x] ~~Reduce busy-room traffic and smooth clustered position updates~~ *(Implemented 2026-12-22 by Codex — `acbab5b` — Rooms with eight or more aircraft can send complete compact snapshots, with separate queues for older clients. Rapid pose bursts keep the most recent valid position until the next eligible update.)*
+
+- [x] ~~Select individual aircraft and weapons before a hosted battle~~ *(Implemented 2026-12-22 by Codex — `b159f31` — The relay validates launch kits for each pilot. Returning players retain their equipment and later Quick Play rounds respect the voted aircraft. A rejected position send retries with a fresh pose.)*
+
+- [x] ~~Show personal round reports and improve dogfight tracking~~ *(Implemented 2026-12-22 by Codex — `4ae4995` — The results panel shows personal kills, assists and losses. Tied markers favour the closer aircraft. AI holds fire beyond range and ignores protected attack targets. Ended voice tracks offer reconnection.)*
+
 - [x] ~~Show available flights before the first click.~~ *(Implemented 2026-12-22 by Codex — `bc0e531` — Start on Rescue with Solo Play expanded. Host and invite links bypass the solo list.)*
 
 - [x] ~~Keep the top edges of both menu columns level across mode changes.~~ *(Implemented 2026-12-22 by Codex — `55761eb` — The logo sits above the buttons. Narrow phones stack settings below the modes.)*
