@@ -18,6 +18,7 @@ export function modeLabel(config: MissionConfig): string {
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
   if (config.region === 'tasman') return 'Tasman Bay';
+  if (config.volcano) return 'Volcanic Evacuation';
   if (config.breakwater) return 'Operation Breakwater';
   if (config.sortie === 'circuit') return courses[config.pacificMap ?? 'lagoon'].name;
   if (config.sortie === 'dogfight') return 'Island Fury';

@@ -1,5 +1,6 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
+import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
 import './target-lock.css';
 import {NavalLead} from './NavalLead';
 import {GunHit} from './GunHit';
@@ -164,6 +165,7 @@ export class HudUI {
   private navalLead!:NavalLead;
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
+  private readonly evac:EvacDisplay;
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
   private readonly route:Route={};
   private compassCanvas!: HTMLCanvasElement;
@@ -229,6 +231,7 @@ export class HudUI {
       onCrewLobby: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
+      onNewEvacRoute: () => void;
       onArenaRematch: () => void;
       onArenaVote: (choice:number) => void;
     }
@@ -238,6 +241,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.evac=new EvacDisplay(this.container);
     this.quickVote=new QuickVote(this.arenaResults,callbacks.onArenaVote);
     this.gunHit=new GunHit(this.container);
     this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
@@ -310,6 +314,7 @@ export class HudUI {
       callbacks.onArenaRematch();
     });
     this.container.querySelector('#btn-end-leave')?.addEventListener('click',callbacks.onLeaveMatch);
+    this.container.querySelector('#btn-end-new-route')!.addEventListener('click',callbacks.onNewEvacRoute);
     this.container.querySelector('#arena-leave')?.addEventListener('click',callbacks.onLeaveMatch);
     this.container.querySelector('#arena-lobby')?.addEventListener('click',()=>{
       const round=this.lastArena;
@@ -535,6 +540,13 @@ export class HudUI {
         <div class="end-card">
           <h2 id="end-title">MISSION COMPLETE</h2>
           <p id="end-summary"></p>
+          <section id="evac-manifest" aria-label="Evacuation manifest" hidden>
+            <header><strong id="evac-route"></strong><span id="evac-condition"></span></header>
+            <table aria-label="Pickup log">
+              <thead><tr><th scope="col">Pickup</th><th scope="col">Passengers</th><th scope="col">Leg time</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </section>
           ${careerStrip('end-career')}
           <div id="end-score-scroll" tabindex="0" role="region" aria-label="Flight standings">
             <table id="flight-scores" class="flight-scores" hidden>
@@ -544,6 +556,7 @@ export class HudUI {
           </div>
           <div class="end-buttons">
             <button id="btn-end-restart" class="btn-launch">FLY AGAIN</button>
+            <button id="btn-end-new-route" class="hud-btn big" hidden>New route</button>
             <button id="btn-end-lobby" class="hud-btn big">MAIN MENU</button>
             <button id="btn-end-leave" class="hud-btn big" hidden>LEAVE ROOM</button>
           </div>
@@ -1022,7 +1035,7 @@ export class HudUI {
         setReadout(q('#run-guide'),'GATE ' + gate.number + '/' + gate.total + '  /  ' + cue + '  /  ' + Math.round(gate.distance) + 'm');
       }
     }
-    if (snap.rescueRun) {
+    if (snap.rescueRun && !snap.volcano) {
       const returning = snap.extractionReady;
       const target = snap.objectives.find(o => o.type === (returning ? 'extract' : 'rescue'));
       pill = 'ORANGE SMOKE  /  ' + snap.missionTime.toFixed(1) + ' s';
@@ -1040,8 +1053,9 @@ export class HudUI {
       }
     }
     if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
+    if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
-    if (snap.rescueRun || snap.sortie === 'circuit') {
+    if (!snap.volcano && (snap.rescueRun || snap.sortie === 'circuit')) {
       if (snap.missionState === 'playing') this.runResult = '';
       if (snap.missionState === 'victory' && !this.runResult) {
         const seconds = snap.missionTime;
@@ -1059,10 +1073,12 @@ export class HudUI {
 
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
     this.drawCompassTape(snap.headingDeg);
-    if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
+    const evacTurn=this.evac.update(snap,snap.volcano?clockText(snap.volcano.seconds):'');
+    if(evacTurn!=null && !snap.peekBehind)this.drawCourse(evacTurn);
+    else if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
       this.drawCourse(normalizeAngleDelta(this.route.bearing-snap.headingDeg));
     }
-    this.updateCompassBadges(snap, isFpv);
+    if(!snap.volcano)this.updateCompassBadges(snap, isFpv);
 
     // Bottom-Left Flight Telemetry Card
     setReadout(q('#hud-speed'),String(Math.round(snap.speedKnots)));
@@ -1344,6 +1360,11 @@ export class HudUI {
 
     // Mission End Modal
     const endModal = q('#hud-end-modal');
+    const manifest=q('#evac-manifest');
+    if(!manifest.hidden && (!snap.volcano || snap.missionState==='playing')){
+      manifest.hidden=q('#btn-end-new-route').hidden=true;
+      setReadout(q('#btn-end-restart'),'FLY AGAIN');
+    }
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
       const table=q('#flight-scores');
@@ -1356,6 +1377,19 @@ export class HudUI {
       setReadout(q('#btn-end-lobby'),net.inRoom?'CREW LOBBY':'MAIN MENU');
       q('#btn-end-leave').hidden=!net.inRoom;
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      if(snap.volcano){
+        const result=evacResult(snap.volcano,snap);
+        setReadout(q('#end-title'),result.title);
+        setReadout(q('#end-summary'),result.summary);
+        if(manifest.hidden){
+          renderManifest(manifest,snap.volcano);
+          manifest.hidden=q('#btn-end-new-route').hidden=false;
+          const retry=q('#btn-end-restart');
+          setReadout(retry,'Retry route');
+          retry.focus({preventScroll:true});
+        }
+        return;
+      }
       if(operation && snap.missionState==='victory'){
         const route=operation.route==='strike'?'Strike':'Recon';
         const title=q('#end-title'), summary=q('#end-summary');

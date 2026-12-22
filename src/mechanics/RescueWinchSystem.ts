@@ -25,6 +25,7 @@ export interface WinchCallbacks {
 }
 
 export interface WinchUpdateContext {
+  gradeLanding?: boolean;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
   quaternion: THREE.Quaternion;
@@ -372,7 +373,7 @@ export class RescueWinchSystem {
     }
 
     // 1. Evaluate Water Touchdown Grading on water contact edge
-    if (ctx.isOnWater && !this.prevIsOnWater && this.touchdownCooldown <= 0) {
+    if (ctx.gradeLanding !== false && ctx.isOnWater && !this.prevIsOnWater && this.touchdownCooldown <= 0) {
       const sinkRate = Math.max(0, -this.prevVerticalSpeedMs);
       const absBank = Math.abs(this.prevBankDeg);
       const speedKt = this.prevAirspeedKnots;

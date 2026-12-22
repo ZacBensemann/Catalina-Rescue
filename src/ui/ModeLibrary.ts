@@ -14,6 +14,7 @@ const [solo,flight,multi]:Category[]=[
     ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
     ['breakwater','Operation Breakwater','Destroy radar and patrol boats','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
     ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
+    ['volcano','Volcanic Evacuation','Race to save three groups in the Catalina','M2 20 9 8h6l7 12ZM7 12l4 2 2-3 4 2M12 5V2M8 5 5 3m11 2 3-2'],
   ]},
   {id:'free',title:'Free flight',symbol:'M12 2a10 10 0 1 0 .1 0M16 8l-3 5-5 3 3-5Z',modes:[
     ['free','Free flight · Pacific','Explore the islands at your own pace','M2 17h20M3 13h3a6 6 0 0 1 12 0h3M12 2v2M4 5l2 2m14-2-2 2M6 21h12'],
@@ -48,7 +49,7 @@ function icon(path:string){
 function sortie(id:string){
   if(id==='custom')return '';
   if(['formation','naval','breakwater','deck'].includes(id))return 'free';
-  return ['run','circuit','tasman','free'].includes(id)?id:'dogfight';
+  return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
 }
 
 function sectionTitle(id:string){

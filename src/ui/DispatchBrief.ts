@@ -3,6 +3,14 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
+export const incidentBriefs={
+  Random:'The incident is picked at launch.',
+  Standard:'Three pickups with no extra hazards.',
+  'Heavy lift':'Larger groups need longer takeoff runs.',
+  Ashfall:'Drifting ash reduces visibility.',
+  Aftershocks:'Expect more frequent surges.',
+};
+
 // Guest plans are sent on selection changes, never every second. The live
 // countdown stays in the guest's room panel alongside this limit.
 export function arenaTimePlan(hasLimits:boolean, minutes:string, betaSeconds?:number):string {
@@ -90,6 +98,10 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
           : `Start at 320 m. ${key('rollLeft')} / ${key('rollRight')} to roll, ${key('pitchUp')} to loop, ${key('yawLeft')} / ${key('yawRight')} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
         'Start free flight'];
     }
+    case 'volcano':
+      return ['Volcanic Evacuation',
+        'Land short of each raft. Taxi within 80 m at 35 kt or less to board automatically. Save at least one group and fly over the tender below 100 m before time runs out.',
+        'Launch rescue'];
     case 'circuit':
       return ['Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',

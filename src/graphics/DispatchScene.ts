@@ -197,6 +197,14 @@ export class DispatchScene {
       width=Math.min(.69,.30*h/w);
     }
     const horizontalSpan=r*shape/width;
+    if(opts.sortie==='volcano'){
+      // Give the plume the upper half of the gap between the two menus.
+      // On portrait phones only the narrow masthead is clear of controls.
+      const portrait=opts.roomDock && w<=700 && h>=650;
+      if(!portrait)y=.585;
+      const range=r*3.05;
+      this.props?.frameVolcano(horizontalSpan/(range*aspect),range,y,portrait?-.2:-.065);
+    }
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(horizontalSpan/(2*distance*aspect)));
     camera.setViewOffset(w,h,w*(.5-x),h*(.5-y),w,h);
     camera.updateMatrixWorld();

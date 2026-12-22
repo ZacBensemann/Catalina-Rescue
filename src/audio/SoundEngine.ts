@@ -1,6 +1,7 @@
 import {SampledScore} from './SampledScore.ts';
 import {BattlePlaylist} from './BattlePlaylist.ts';
 import {startEngine} from './EngineStart.ts';
+import {eruption} from './Eruption.ts';
 import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
 
 export class SoundEngine {
@@ -61,6 +62,7 @@ export class SoundEngine {
 
   private radio?:RadioChatter;
   private cancelStarter?:()=>void;
+  private cancelEruption?:()=>void;
 
   unlock(){
     if(!this.initialized)this.init();
@@ -96,6 +98,7 @@ export class SoundEngine {
   stopRadio(){this.radio?.stop();}
 
   public init(dogfight=false): void {
+    this.stopEruption();
     this.stopRadio();
     this.action?.stop(true);
     this.dogfight=dogfight;
@@ -388,7 +391,10 @@ export class SoundEngine {
   public setVolume(percent: number): void {
     if (!Number.isFinite(percent)) return;
     this.volume = Math.max(0, Math.min(100, percent)) / 100;
-    if (!this.volume) this.stopRadio();
+    if (!this.volume) {
+      this.stopRadio();
+      this.stopEruption();
+    }
     this.applyLevel();
   }
 
@@ -396,6 +402,7 @@ export class SoundEngine {
     if (this.muted === m) return;
     this.muted = m;
     if (m) {
+      this.stopEruption();
       this.stopRadio();
       this.cancelStarter?.();
       this.leaveLobby();
@@ -549,6 +556,7 @@ export class SoundEngine {
   }
 
   public stopContinuous(): void {
+    this.stopEruption();
     this.stopRadio();
     this.cancelStarter?.();
     this.action?.stop();
@@ -698,6 +706,18 @@ export class SoundEngine {
     noise.onended = () => { noise.disconnect(); edge.disconnect(); scrape.disconnect(); };
     noise.start(now);
     noise.stop(now + .35);
+  }
+
+  private stopEruption(){
+    this.cancelEruption?.();
+    this.cancelEruption=undefined;
+  }
+
+  public playEruption(distanceMeters:number,pan=0){
+    if(!this.ctx || this.ctx.state!=='running' || !this.masterGain || !this.noiseBuffer ||
+      this.muted || !this.volume || !Number.isFinite(distanceMeters) || !Number.isFinite(pan))return;
+    this.stopEruption();
+    this.cancelEruption=eruption(this.ctx,this.noiseBuffer,this.masterGain,Math.max(0,distanceMeters),pan);
   }
 
   public playExplosion(big = true): void {

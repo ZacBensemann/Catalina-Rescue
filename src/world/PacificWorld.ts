@@ -68,6 +68,9 @@ export class PacificWorld {
   public readonly islands: IslandInfo[] = [];
   coastalDefence?:import('../game/Breakwater').Breakwater;
   public readonly tenderPosition = new THREE.Vector3(0, 0, 260);
+  /** Local suspended ash affects ocean, skyline and terrain together. */
+  public ash = 0;
+  private readonly ashColour = new THREE.Color(0x95837a);
   public readonly tenderRadius = 115;
   public readonly sunDirection = new THREE.Vector3(0.54, 0.32, -0.78).normalize();
   public readonly windVector = new THREE.Vector3(4.5, 0, -2.2);
@@ -1328,16 +1331,18 @@ export class PacificWorld {
         : this.tasman ? weather.visibilityFog * (0.205 + storminess*0.74)
         : (weather.visibilityFog * (0.75+0.25*storminess) + (this.map==='reach'?0.00004:0.00032)*storminess)
           / (1 + Math.max(0,(focusTarget?.y??0)-350) / (1450+2200*storminess));
-      this.oceanUniforms.uFogDensity.value = density;
+      const localDensity=density+this.ash*.0032;
+      this.oceanUniforms.uFogDensity.value = localDensity;
       const fogCol = this.oceanUniforms.uFogColor.value;
       fogCol.setHex(0x8cbada).lerp(stormFog, storminess * 0.7)
         .lerp(warmFog, this.twilight.value*0.55)
         .lerp(nightFog, 1-day);
+      if(this.ash)fogCol.lerp(this.ashColour,this.ash*.85);
       this.horizonFog.value.copy(fogCol);
       this.oceanUniforms.uSkyHorizon.value.copy(fogCol);
       if (this.scene.fog instanceof THREE.FogExp2) {
         this.scene.fog.color.copy(fogCol);
-        this.scene.fog.density = density;
+        this.scene.fog.density = localDensity;
       }
       if (this.hour === undefined) {
         const elevation = weather.sunElevation;

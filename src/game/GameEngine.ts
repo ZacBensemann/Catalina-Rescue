@@ -24,6 +24,9 @@ import { Breakwater, onBombRun, radarSite } from './Breakwater';
 import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
+import { EvacMission } from './EvacMission';
+import { dispatchEvac, ashfallAt } from './EvacRoutes';
+import { Volcano } from '../graphics/Volcano';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
 import {
@@ -272,7 +275,7 @@ export class GameEngine {
 
   logDeparture(){
     if(!this.paused || !this.canResume() || this.arena || multiplayer.inRoom || this.logPilot)return;
-    const rescued=this.entities.objectives.filter(o=>o.type==='rescue' && o.completed).length;
+    const rescued=this.evacuation?.hud.aboard??this.entities.objectives.filter(o=>o.type==='rescue' && o.completed).length;
     this.saveFlight(rescued,true);
   }
 
@@ -295,7 +298,8 @@ export class GameEngine {
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
     this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
-      seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,rescued,
+      seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
+      rescued:this.evacuation?.delivered??rescued,
       kills:own?.kills??duelKills??personal?.kills??(soloFighters?this.entities.personalKills:formation?.scores?0:this.enemiesDestroyed),
       captures:arena?.state.flags && own ? arena.state.flags.captures?.[own.id]??0 : undefined,
       assists:own?.assists??personal?.assists??(soloFighters?this.entities.personalAssists:0),
@@ -424,6 +428,70 @@ export class GameEngine {
     return !!waiting;
   }
   private circuit?: LagoonCircuit;
+  private evacuation?:EvacMission;
+  private eruption?:Volcano;
+  private vent=new THREE.Vector3();
+  private ash=0;
+  private surgeActive=false;
+  private signalEvacuation(){
+    const hud=this.evacuation!.hud;
+    // Keep the raft's shared resources in the scene for disposal on retry.
+    const raft=this.entities.objectives[0];
+    if(hud.phase!=='pickup'){
+      if(raft)raft.mesh.visible=false;
+      this.entities.objectives.length=0;
+      return;
+    }
+    const id='evac-'+hud.site;
+    if(!raft){
+      this.entities.createRescueRaft(id,hud.name,new THREE.Vector3(hud.x,0,hud.z),hud.radius);
+    }else{
+      raft.id=id;
+      raft.label=hud.name;
+      raft.position.set(hud.x,0,hud.z);
+      raft.mesh.position.copy(raft.position);
+      raft.progress=raft.smokeTimer=0;
+      raft.ringSampleAt=undefined;
+    }
+    this.entities.setEvacPassengers(hud.group);
+  }
+  private blast(){
+    const p=this.flight.position;
+    const range=this.vent.distanceTo(p);
+    const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion);
+    const pan=this.vent.clone().sub(p).normalize().dot(right);
+    this.sound.playEruption(range,pan);
+    this.eruption!.burst();
+    this.cameraRig.addTrauma(Math.max(0,.23-range/6500));
+  }
+  private updateEvacuation(dt:number){
+    const mission=this.evacuation!;
+    const {phase,site,score,groupsSaved}=mission.hud;
+    const {position,velocity,telemetry}=this.flight;
+    const hud=mission.update(dt,{x:position.x,y:position.y,z:position.z,onWater:telemetry.isOnWater,
+      speed:Math.hypot(velocity.x,velocity.z)*1.94384});
+    this.score+=hud.score-score;
+    this.flight.passengerKg=hud.aboard*75;
+    if(hud.condition==='Ashfall'){
+      hud.ashfall=ashfallAt(this.simTime,position.x,position.y,position.z,this.config.volcano!.seed);
+    }
+    if(hud.site!==site || hud.phase!==phase){
+      if(hud.groupsSaved>groupsSaved)this.coopCrew.onWinchComplete();
+      this.signalEvacuation();
+    }
+    if(hud.phase==='success')this.missionState='victory';
+    if(hud.phase==='failed'){
+      this.impactReason=hud.aboard?'Tender rendezvous missed':'All pickup windows closed';
+      this.missionState='defeat';
+    }
+    const obj=this.entities.objectives[0];
+    if(obj)obj.progress=hud.loading;
+    if(hud.surge>0 && !this.surgeActive)this.blast();
+    this.surgeActive=hud.surge>0;
+    this.eruption!.update(this.simTime,.5+.1*hud.site+.2*hud.surge);
+    this.ash+=(hud.hazard-this.ash)*(1-Math.exp(-dt*1.8));
+    this.world.ash=Math.max(this.ash,hud.ashfall??0);
+  }
   private contacts = new AirframeContacts();
   private impactReason = '';
   private enemyAI = new EnemyTacticsAI();
@@ -726,6 +794,11 @@ export class GameEngine {
     this.touch?.ground(true,false,false);
     this.touchGroundHeld=false;
 
+    this.eruption?.dispose();
+    this.eruption=undefined;
+    this.evacuation=undefined;
+    this.surgeActive=false;
+    this.ash=0;
     // Release mission GPU allocations before rebuilding the world on retry.
     const resources = new Set<{ dispose(): void }>();
     this.scene.traverse(node => {
@@ -789,13 +862,36 @@ export class GameEngine {
     this.entities.arenaRounds=!!config.arena;
     this.entities.soloDogfight=config.sortie==='dogfight' && !config.arena && !config.duel && !multiplayer.inRoom;
     this.entities.spawnMission(
-      this.config.rescueCount,
+      config.volcano ? 0 : this.config.rescueCount,
       this.config.mineCount,
       this.config.enemyFighters,
       this.config.enemyGunboats,
       this.config.difficulty
     );
 
+    if(config.volcano){
+      const route=dispatchEvac(config.pacificMap??'lagoon',config.volcano.seed,config.volcano.incident);
+      // Start each flight lined up toward the first call. Reuse the same
+      // crab correction as Orange Smoke, in the approach's own coordinates.
+      const first=route.pickups[0];
+      const pos=this.flight.position;
+      const range=Math.hypot(first.x-pos.x,first.z-pos.z);
+      const heading=Math.atan2(pos.x-first.x,pos.z-first.z);
+      pos.y=THREE.MathUtils.clamp(range*.056,25,86);
+      this.flight.reset(pos,heading);
+      const wind=this.weatherSystem.getWindAt(pos,0,this.world.islands);
+      const up=new THREE.Vector3(0,1,0);
+      this.flight.configureApproach(wind.applyAxisAngle(up,-heading));
+      this.flight.velocity.applyAxisAngle(up,heading);
+      this.flight.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(up,heading));
+      this.input.resetControls(true);
+      const peak=route.volcano;
+      this.vent.set(peak.x,peak.y,peak.z);
+      this.evacuation=new EvacMission(route.pickups,this.world.tenderPosition,peak,config.difficulty,route.name,route.condition);
+      this.eruption=new Volcano(this.scene,peak,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.world.sunDirection);
+      this.signalEvacuation();
+      this.blast();
+    }
     this.impactReason = '';
     this.circuit = undefined;
     if (nz) {
@@ -900,6 +996,7 @@ export class GameEngine {
         }
       },
       onTouchdownGrade: (grade, bonus) => {
+        this.evacuation?.markLanding();
         this.score += bonus;
         if (grade.includes('BUTTER') || grade.includes('SOLID')) {
           this.coopCrew.say('PILOT', `${grade}!`, 'success', 'landing_grade', 5);
@@ -1331,9 +1428,9 @@ export class GameEngine {
     const weather=sharedSky?.getState()??this.weatherSystem.update(dt,this.simTime,this.flight.position);
     const clock=sharedSky?sharedSky.sharedClock:!!(this.config.conditions||this.tasman);
     this.world.setHour(clock?atmosphere.hour:undefined);
-    const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
+    const rescued = this.evacuation?.hud.aboard ?? this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
-    const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
+    const extractionReady = this.evacuation ? this.evacuation.hud.phase==='extract' : !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
 
     // 1. Pilot Input (Remote LAN > Local Human > AI Crewmate Backfill)
     const remoteInputs = multiplayer.getLatestRemoteInputs();
@@ -1346,6 +1443,12 @@ export class GameEngine {
       this.crewAI.computePilotInput(this.aircraft, this.entities.objectives, this.world, extractionReady, this.flight);
 
     const windAtCraft = atmosphere.getWindAt(this.flight.position, environmentTime, this.world.islands);
+    if(this.ash>0 && !this.flight.telemetry.isOnWater){
+      // Crosswind on the edge of the blast, with less vertical gust on final.
+      const t=this.simTime;
+      windAtCraft.x+=this.ash*(4*Math.sin(t*2)+1.3*Math.sin(t*5.3));
+      windAtCraft.y+=this.ash*Math.min(1,Math.max(0,this.flight.position.y)/35)*2.2*Math.cos(t*1.6);
+    }
     const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const wasGrounded=this.flight.grounded;
@@ -1454,6 +1557,7 @@ export class GameEngine {
 
     const synergy = this.coopCrew.getSynergy();
     const winchState = this.winchSystem.update(dt, {
+      gradeLanding: this.evacuation?.canGradeLanding,
       position: this.flight.position,
       velocity: this.flight.velocity,
       quaternion: this.flight.quaternion,
@@ -1468,8 +1572,8 @@ export class GameEngine {
       opsRateScale: synergy.opsRateScale,
       windVector: windAtCraft,
       waveHeight: waveH,
-      objectives: this.entities.objectives,
-      tenderPosition: this.tasman ? undefined : this.world.tenderPosition,
+      objectives: this.evacuation ? [] : this.entities.objectives,
+      tenderPosition: this.tasman || this.evacuation ? undefined : this.world.tenderPosition,
       extractionReady,
       time: this.simTime,
     });
@@ -1732,7 +1836,7 @@ export class GameEngine {
       this.aircraft.hull = Math.max(1, this.aircraft.hull - dmgCtrl.fireDamagePerSec * dt);
     }
 
-    if (!this.config.sortie) this.director.update(dt, {
+    if (!this.config.sortie && !this.evacuation) this.director.update(dt, {
       time: this.simTime,
       pos: this.flight.position,
       home: this.world.tenderPosition,
@@ -1767,7 +1871,7 @@ export class GameEngine {
     }
 
     // Extraction check near Seaplane Tender
-    if (extractionReady && !this.config.sortie) {
+    if (extractionReady && !this.config.sortie && !this.evacuation) {
       const distTender = Math.hypot(
         this.flight.position.x - this.world.tenderPosition.x,
         this.flight.position.z - this.world.tenderPosition.z
@@ -1880,6 +1984,8 @@ export class GameEngine {
       }
     }
 
+    if(this.evacuation && this.missionState==='playing' && this.aircraft.hull>0)this.updateEvacuation(dt);
+
     // 7. Audio & Cinematic PostFX updates
     const wetness = Math.max(weather.rainIntensity, this.flight.telemetry.isOnWater ? 0.55 : 0);
     this.postFX.updateEffects(dt, this.flight.telemetry.gForce, wetness, this.simTime);
@@ -1956,9 +2062,9 @@ export class GameEngine {
   }
 
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
-    const rescued = this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
+    const rescued = this.evacuation?.hud.aboard ?? this.entities.objectives.filter((o) => o.type === 'rescue' && o.completed).length;
     const defused = this.entities.objectives.filter((o) => o.type === 'mine' && o.completed).length;
-    const extractionReady = !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
+    const extractionReady = this.evacuation ? this.evacuation.hud.phase==='extract' : !this.config.sortie && rescued >= this.config.rescueCount && defused >= this.config.mineCount;
 
     const objectives: ObjectiveMarker[] = this.entities.objectives.map((o) => {
       const proj = this.projectToScreen(o.position.clone().add(new THREE.Vector3(0, 6, 0)));
@@ -2212,7 +2318,7 @@ export class GameEngine {
         opsActionLabel: this.opsActionLabel,
         repairCooldown: this.repairCooldown,
         rescued,
-        totalRescues: this.config.rescueCount,
+        totalRescues: this.evacuation?.hud.total ?? this.config.rescueCount,
         defused,
         totalMines: this.config.mineCount,
         enemiesDestroyed: this.enemiesDestroyed,
@@ -2225,6 +2331,7 @@ export class GameEngine {
         inspection:this.inspecting,
         fixedGuns:!!this.landPlane && !this.crewCamera.bomber,
         mitchell:this.crewCamera.bomber,
+        volcano: this.evacuation?.hud,
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
         gate: this.circuit?.guidance(this.flight.position),

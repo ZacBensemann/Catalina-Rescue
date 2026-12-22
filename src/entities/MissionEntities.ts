@@ -1,6 +1,7 @@
 import {CombatPlumes, type CombatPlumeOptions, type CombatEffect} from '../graphics/CombatPlumes.ts';
 import {TracerBatch} from '../graphics/TracerBatch.ts';
 import {wreckHull} from './WreckHull';
+import {buildEvacPassengers} from './EvacPassengers';
 import {wreckSlick} from './WreckSlick';
 import {wreckMotion} from '../game/WreckMotion';
 import {crossedHull} from '../game/Duel';
@@ -410,6 +411,17 @@ export class MissionEntities {
   }
 
   private rescueModel?: { hull: THREE.Mesh; arm: THREE.Mesh };
+  private passengers?: ReturnType<typeof buildEvacPassengers>;
+
+  public setEvacPassengers(people:number):void{
+    const raft=this.objectives.find(o=>o.type==='rescue' && o.id.startsWith('evac-'));
+    if(!raft || !this.rescueModel)return;
+    const extra=THREE.MathUtils.clamp(Math.floor(people)-1,0,5);
+    if(!extra && !this.passengers)return;
+    const batch=this.passengers??=buildEvacPassengers(this.rescueModel.hull.material);
+    if(batch.mesh.parent!==raft.mesh)raft.mesh.add(batch.mesh);
+    batch.show(extra);
+  }
 
   private buildRescueModel() {
     const parts:THREE.BufferGeometry[]=[];
@@ -497,7 +509,7 @@ export class MissionEntities {
     return {hull,arm:bake()};
   }
 
-  private createRescueRaft(id: string, label: string, pos: THREE.Vector3): void {
+  public createRescueRaft(id: string, label: string, pos: THREE.Vector3, radius = AIR_WINCH_RANGE): void {
     const group = new THREE.Group();
     group.position.copy(pos);
 
@@ -545,7 +557,7 @@ export class MissionEntities {
 
     group.add(flareCanister);
 
-    const ring = objectiveRing(AIR_WINCH_RANGE,0xffbd65);
+    const ring = objectiveRing(radius,0xffbd65);
     group.add(ring);
 
     this.scene.add(group);

@@ -269,7 +269,7 @@ export class FlightMap {
     // Keep the tighter combat scale even on the largest maps. Never override
     // manual zoom in flight, including after respawns.
     const region=snap.pacificMap;
-    const touring=snap.sortie==='free' || snap.sortie==='circuit';
+    const touring=!!snap.volcano || snap.sortie==='free' || snap.sortie==='circuit';
     const defaultZoom=chart ? 5 : !touring ? 3 :
       region==='fjord' || region==='rift' ? 5 : region==='reach' ? 4 : 3;
     if(snap.missionTime < this.time || this.chart !== chart || this.defaultZoom!==defaultZoom) {
@@ -550,7 +550,48 @@ export class FlightMap {
       c.setLineDash([]);
       marker(x,z,'#ffcc69','gate');
     }
-    for (const obj of snap.objectives) {
+    if(snap.volcano){
+      // Show the active window only. At taxi zoom the ring is the actual boarding radius.
+      const e=snap.volcano,home=e.phase==='extract';
+      const color=home?'#6cedb8':'#ffd460';
+      // Keep the hazard anchored to the vent, even when only its rim is on the chart.
+      const ventX=X(e.ventX),ventY=Y(e.ventZ),radius=e.dangerRadius*px;
+      if(ventX+radius>=0 && ventY+radius>=0 && ventX-radius<=w && ventY-radius<=h){
+        const warning=Math.max(0,1-e.surgeIn/8);
+        const pulse=warning*(.5-.5*Math.cos(snap.missionTime*tau));
+        c.save();
+        c.beginPath();
+        c.arc(ventX,ventY,radius,0,tau);
+        c.fillStyle='rgba(238,70,27,'+(.11+.19*e.surge)+')';
+        c.fill();
+        c.setLineDash([5,3]);
+        c.strokeStyle='#481e19';
+        c.lineWidth=3+1.5*pulse;
+        c.stroke();
+        c.lineWidth=1.4+1.5*pulse;
+        c.strokeStyle='rgb(255,'+Math.round(102+84*pulse)+',66)';
+        c.stroke();
+        c.setLineDash([]);
+        c.translate(ventX,ventY);
+        c.beginPath();
+        c.moveTo(-8,6);c.lineTo(-3,-4);c.lineTo(0,-2);c.lineTo(3,-4);c.lineTo(8,6);c.closePath();
+        c.fillStyle='#442622';c.fill();c.stroke();
+        dot(0,-6,2+pulse,'#ffca64');
+        c.restore();
+      }
+      c.save();
+      c.strokeStyle=color;
+      c.lineWidth=1.5;
+      c.setLineDash([4,4]);
+      line(w/2,h/2,X(e.x),Y(e.z));
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(X(e.x),Y(e.z),Math.max(9,e.radius*px),0,tau);
+      c.fillStyle=home?'#6cedb822':'#ffd46022';
+      c.fill();c.stroke();
+      c.restore();
+      marker(e.x,e.z,color,home?'extract':'rescue');
+    }else for (const obj of snap.objectives) {
       if(obj.completed || (obj.type==='extract' && (chart || snap.gate || snap.sortie==='dogfight'))) continue;
       marker(obj.x,obj.z,obj.type==='extract'?'#6cedb8':obj.type==='rescue'?'#ffd460':'#ff9966',obj.type);
     }

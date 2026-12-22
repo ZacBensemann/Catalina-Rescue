@@ -100,6 +100,7 @@ export class FlightDynamics {
   public rightEngineDamage = 0;
   /** Catalina bilge load in percent. The arena supplies retained water and pump progress. */
   public hullFlood = 0;
+  public passengerKg = 0;
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
   public pitchLimiter = false;
@@ -195,6 +196,7 @@ export class FlightDynamics {
     this.throttle = pos.y > 6 ? 0.50 : 0.25;
     this.leftEngineDamage = this.rightEngineDamage = 0;
     this.hullFlood = 0;
+    this.passengerKg = 0;
     this.flaps = 0;
     this.trimPitch = 0;
     this.limitingPitch = false;
@@ -398,7 +400,8 @@ export class FlightDynamics {
     const twin = !this.landModel || this.landModel === 'catalina';
     const flood = twin ? clamp(this.hullFlood, 0, 100) * .01 : 0;
     // Retained bilge water stays aboard on takeoff until pumped out.
-    const loadRatio = 1 + .12 * flood;
+    // Passengers increase wing loading without adding engine power or buoyancy.
+    const loadRatio = 1 + .12 * flood + this.passengerKg/stats.massKg;
     const mass = stats.massKg * loadRatio;
     const wingArea = stats.wingArea;
     const massScale = this.landModel ? 1 : 11800 / mass;

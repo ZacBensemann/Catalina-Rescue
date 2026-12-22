@@ -2,7 +2,7 @@ import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
-import {arenaTimePlan, dispatchBrief} from './DispatchBrief';
+import {arenaTimePlan, dispatchBrief, incidentBriefs} from './DispatchBrief';
 import {dispatchPlate} from './DispatchPlate';
 import {drawDispatchMap} from './DispatchMap';
 import {sortieIcon} from './SortieIcons';
@@ -11,6 +11,7 @@ import {bindBotRoster,botRosterHtml} from './BotRoster';
 import './dispatch-tools.css';
 import './dispatch.css';
 import './solo-setup.css';
+import './volcano-options.css';
 import './pause.css';
 import { closeModes, installModeLibrary, markMode, modeLibrary } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
@@ -599,6 +600,13 @@ export class LobbyUI {
             <div>
               <label>Map <select id="pacific-map"></select></label>
               <div id="map-brief" aria-live="polite"></div>
+              <div id="volcano-options" hidden>
+                <label>Difficulty <select id="volcano-difficulty">${skillOptions}</select></label>
+                <label>Incident <select id="volcano-incident" aria-describedby="volcano-incident-note">
+                  ${Object.keys(incidentBriefs).map(name=>`<option value="${name}">${name}</option>`).join('')}
+                </select></label>
+                <div id="volcano-incident-note" aria-live="polite"></div>
+              </div>
             </div>
           </div>
           <div id="aircraft-options" hidden>
@@ -1183,6 +1191,13 @@ export class LobbyUI {
       if(sortie==='dogfight' && isArena() && !editing)syncAircraft(sortie);
     };
     const fields=this.container.querySelector<HTMLFieldSetElement>('#match-fields')!;
+    const volcanoOptions=fields.querySelector<HTMLElement>('#volcano-options')!;
+    const incidentPicker=volcanoOptions.querySelector<HTMLSelectElement>('#volcano-incident')!;
+    const incident=()=>incidentPicker.value as keyof typeof incidentBriefs;
+    const describeIncident=()=>{
+      volcanoOptions.querySelector<HTMLElement>('#volcano-incident-note')!.textContent=incidentBriefs[incident()];
+    };
+    incidentPicker.onchange=describeIncident;
     const lockSetup=()=>{
       const locked=guest();
       fields.disabled=locked;
@@ -1191,6 +1206,7 @@ export class LobbyUI {
       for(const control of this.container.querySelectorAll<HTMLButtonElement>('#group-solo,[data-mode-choice],#btn-custom,#btn-launch')){
         control.disabled=locked;
       }
+      this.container.querySelector<HTMLButtonElement>('[data-mode-choice=volcano]')!.disabled=net.inRoom;
     };
     lockSetup();
     this.syncDogfight=status=>{
@@ -1198,6 +1214,8 @@ export class LobbyUI {
         inRoom=net.inRoom;
         hosting=net.isHost;
         lockSetup();
+        // A pilot can open Host / Join with a solo challenge still selected.
+        if(inRoom && !volcanoOptions.hidden)choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=run]')!);
         if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
@@ -1224,6 +1242,8 @@ export class LobbyUI {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
+      volcanoOptions.hidden=mode!=='volcano';
+      if(mode==='volcano')describeIncident();
       if(mode==='dogfight' && sortie!==mode && !restoring)loadKit();
       syncAircraft(mode);
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
@@ -1276,7 +1296,7 @@ export class LobbyUI {
     this.mirrorSetup=(id,values)=>{
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
-      if(!selected)return;
+      if(!selected || id==='volcano')return;
       multiplayer=true;
       for(const field of fields.querySelectorAll('select')){
         const value=values[field.id];
@@ -1303,7 +1323,7 @@ export class LobbyUI {
         if(sortie==='dogfight')loadKit();
       }
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
-      if(['run','circuit','tasman'].includes(id))pick(id);
+      if(['run','volcano','circuit','tasman'].includes(id))pick(id);
       else if(['formation','free','deck','naval','breakwater'].includes(id)){
         naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
         if(id==='deck')starts.add(this.map);
@@ -1348,6 +1368,14 @@ export class LobbyUI {
         cfg.seats.pilot = stick
           ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
           : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };
+      }
+      if(!volcanoOptions.hidden){
+        if(net.inRoom)return;
+        const difficulty=volcanoOptions.querySelector<HTMLSelectElement>('#volcano-difficulty')!.value as Difficulty;
+        this.onLaunch({...cfg,model:'catalina',rescueRun:false,volcano:{seed:Math.floor(Math.random()*0x100000000),incident:incident()},
+          rescueCount:3,mineCount:0,enemyFighters:0,enemyGunboats:0,escorts:0,difficulty,weather:'golden_clear',
+          loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
+        return;
       }
       if (!this.container.querySelector<HTMLElement>('#nz-options')!.hidden) {
         const model=this.container.querySelector<HTMLSelectElement>('#nz-plane')!.value as MissionConfig['model'];

@@ -1,3 +1,4 @@
+import {nextEvacSeed} from './game/EvacRoutes';
 import {installRoomRoster} from './ui/RoomRoster';
 import {installDispatchPreview} from './ui/DispatchPreview';
 import {prepareScore} from './audio/SampledScore';
@@ -98,6 +99,12 @@ export function startGame(crew: CrewLink) {
         return;
       }
       if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaRematch',{id:lastConfig.arena.id});
+    },
+    onNewEvacRoute: ()=>{
+      if(!lastConfig.volcano || net.inRoom || engine.canResume())return;
+      const seed=nextEvacSeed(lastConfig.pacificMap??'lagoon',lastConfig.volcano.seed);
+      lastConfig={...lastConfig,volcano:{...lastConfig.volcano,seed},conditions:settings.conditions};
+      engine.startMission(lastConfig);
     },
     onRestart: () => {
       if(!crew.canLaunch(lastConfig.region!=='tasman' && (lastConfig.sortie==='dogfight'||lastConfig.sortie==='free'),lastConfig.duel))return;

@@ -38,6 +38,7 @@ export function isFighter(model:unknown):model is Fighter {
 }
 
 export interface MissionConfig {
+  volcano?:{seed:number, incident?:'Random'|import('./game/EvacMission').EvacCondition};
   carrierStart?:boolean;
   breakwater?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
@@ -215,6 +216,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  volcano?:import('./game/EvacMission').EvacHud;
   peekBehind?:boolean;
   carrier?:{x:number,z:number};
   teamCarriers?:ReturnType<typeof import('./game/CarrierLaunch').teamCarrierSites>;

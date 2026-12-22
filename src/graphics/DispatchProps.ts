@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
+import {Volcano} from './Volcano';
 import type {DispatchOptions} from './DispatchScene';
 
 // Bake static fittings together. Each independently moving object gets one
@@ -164,10 +165,43 @@ function smoke(){
   return plume;
 }
 
+// Build a single dark, fluted cone. Sample the same triangles for the lava
+// so its channels stay on the rock even when the preview is rescaled.
+function eruption(root:T.Group){
+  const size=1440, segments=72, stride=segments+1, step=2*size/segments;
+  const cone=new T.PlaneGeometry(2*size,2*size,segments,segments).rotateX(-Math.PI/2);
+  const pos=cone.attributes.position;
+  const colours=new T.BufferAttribute(new Float32Array(3*pos.count),3);
+  const stone=new T.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i);
+    const r=Math.hypot(x,z)/1200,a=Math.atan2(z,x);
+    const ridge=Math.sin(10*a+1.8*r)+.55*Math.sin(19*a-4*r)+.34*Math.cos(37*a);
+    const slope=Math.max(0,1-r*(1+.086*ridge));
+    const height=1090*slope**1.45-22+Math.min(1,r*9)*12*Math.sin(i*12.7);
+    pos.setY(i,height);
+    stone.setHex(height<65?0x46443c:0x403738).multiplyScalar(.88+.23*ridge);
+    const glow=Math.max(0,1-5*r)**3;
+    colours.setXYZ(i,stone.r+3*glow,stone.g+.28*glow,stone.b);
+  }
+  cone.setAttribute('color',colours);
+  cone.computeVertexNormals();
+  root.add(new T.Mesh(cone,new T.MeshLambertMaterial({vertexColors:true,flatShading:true})));
+  const height=(x:number,z:number)=>{
+    const u=(x+size)/step,v=(z+size)/step;
+    if(u<0 || v<0 || u>=segments || v>=segments)return -22;
+    const i=Math.floor(u)+stride*Math.floor(v),dx=u%1,dz=v%1;
+    const a=pos.getY(i),b=pos.getY(i+stride),c=pos.getY(i+stride+1),d=pos.getY(i+1);
+    return dx+dz<=1?a+(b-a)*dz+(d-a)*dx:c+(b-c)*(1-dx)+(d-c)*(1-dz);
+  };
+  return new Volcano(root,{x:0,y:height(0,0),z:0},height,new T.Vector3(-.699,.52,-.49));
+}
+
 export class DispatchProps {
   private readonly root=new T.Group();
   private readonly escorts:T.Mesh[]=[];
   private flare?:T.Sprite;
+  private volcano?:Volcano;
 
   constructor(scene:T.Scene,opts:DispatchOptions){
     this.root.name='Dispatch scenery';
@@ -177,7 +211,8 @@ export class DispatchProps {
       ship.position.set(4,0,-105);
       this.root.add(ship);
     }
-    if(opts.sortie==='tasman')this.root.add(airfield());
+    if(opts.sortie==='volcano')this.volcano=eruption(this.root);
+    else if(opts.sortie==='tasman')this.root.add(airfield());
     else if(opts.sortie==='dogfight'){
       const escort=fighter(opts.carrier);
       this.escorts.push(escort,escort.clone());
@@ -210,7 +245,23 @@ export class DispatchProps {
     this.update(0);
   }
 
+  // Use the mean camera orbit rather than tracking its oscillations. This
+  // keeps the island planted in the water while the pilot's view moves.
+  frameVolcano(span:number,range:number,planeY:number,offset:number){
+    if(!this.volcano)return;
+    const yaw=1.15,pitch=.204;
+    const height=121+range*Math.sin(pitch);
+    const depth=T.MathUtils.clamp(height/(Math.sin(pitch)+.16*span),205,410);
+    const reach=depth-range*Math.cos(pitch);
+    const summit=height+depth*(Math.min(.3,planeY*.47)*span-Math.tan(pitch));
+    const radius=depth*.46;
+    this.root.position.set(-Math.sin(yaw)*reach+Math.cos(yaw)*offset*depth,0,
+      -Math.cos(yaw)*reach-Math.sin(yaw)*offset*depth);
+    this.root.scale.set(radius/1200,Math.max(65,summit)/1068,radius/1200);
+  }
+
   update(seconds:number){
+    this.volcano?.update(seconds,.86+.14*Math.sin(seconds*.64));
     for(let i=0;i<this.escorts.length;i++){
       const f=this.escorts[i],phase=seconds*.32+i*1.4;
       f.position.set(i?-46:-58,(i?119:124)+Math.sin(phase)*1.6,(i?-42:-18)+Math.sin(phase*.7)*4);
@@ -221,6 +272,8 @@ export class DispatchProps {
 
   dispose(){
     this.root.removeFromParent();
+    this.volcano?.dispose();
+    this.volcano=undefined;
     const geometry=new Set<T.BufferGeometry>();
     const materials=new Set<T.Material>();
     const textures=new Set<T.Texture>();

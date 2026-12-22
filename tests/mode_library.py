@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 15, 'multi': 10}[group])
+        expect(choices).to_have_count({'solo': 16, 'multi': 10}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(15)
+        expect(choices).to_have_count(16)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -153,7 +153,13 @@ def check(browser, mobile):
             expect(page.locator('#team-limit')).to_have_value(re.compile(r'^(10|15|20|30)$'))
             choose(group, prefix + 'arena', 'dogfight', fight_rules='arena')
         choose('solo', 'bots', 'dogfight', fight_rules='coop')
+        choose('solo', 'volcano', 'volcano', volcano_difficulty='veteran')
+        expect(page.locator('#volcano-difficulty')).to_be_visible()
+        expect(page.locator('#aircraft-options')).to_be_hidden()
+        page.select_option('#volcano-difficulty', 'ace')
+        expect(launch).to_have_text('Launch rescue')
         choose('solo', 'run', 'run')
+        expect(page.locator('#volcano-difficulty')).to_be_hidden()
         expect(launch).to_contain_text('Fly rescue run')
         choose('solo', 'circuit', 'circuit')
         expect(launch).to_contain_text('Race the circuit')
@@ -174,7 +180,7 @@ def check(browser, mobile):
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Room dock, Escape, previews and all 25 choices passed', flush=True)
+        print(name, 'Room dock, Escape, previews and all 26 choices passed', flush=True)
     finally:
         page.close()
 

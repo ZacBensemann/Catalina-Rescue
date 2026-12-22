@@ -1,0 +1,10 @@
+#volcano-options:not([hidden]){display:grid;gap:8px;margin-top:12px}
+#pacific-options #volcano-options label{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px}
+#volcano-options select{min-width:0;padding:6px;border:1px solid #829aa6}
+#volcano-incident-note{color:#d0e5ed;font:12px/1.35 system-ui}
+@media(pointer:coarse){
+  .dispatch #volcano-options select{min-height:44px;font-size:16px}
+}
+@media(max-width:1100px){
+  #pacific-options #volcano-options label{grid-template-columns:minmax(0,1fr)}
+}
