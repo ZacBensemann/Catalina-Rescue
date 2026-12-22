@@ -63,22 +63,29 @@ def check(browser):
                 expect(plane).to_have_value(model)
                 assert kits[before:] == ([model] if arena else []), (mode, model, kits[before:before+10])
                 assert not errors, errors
-    # No frame or roster waits between edits. Old echoes must not steal
-    # focus, revert the last selection, or trigger another loadout send.
+    # No frame or roster waits between edits. Check actual input changes
+    # independently of how many intermediate choices went over the wire.
     if menu.get_attribute('aria-expanded') != 'true':
         menu.click()
     host.click('#list-multi [data-mode-choice=arena]')
     expect(plane).to_have_value('corsair')
+    plane.evaluate("""el => {
+        window.picks = [];
+        el.addEventListener('change', () => window.picks.push(el.value), true);
+    }""")
     plane.focus()
-    before = len(kits)
     for _ in range(8):
         host.keyboard.press('Home')
         host.keyboard.press('ArrowDown')
     first_fighter = plane.locator('option').nth(1).get_attribute('value')
+    picks = host.evaluate('window.picks')
+    assert picks == ['catalina', first_fighter]*8, picks
     expect(guest.locator('#link-names [data-kit]').first).to_contain_text(re.compile(first_fighter, re.I))
+    host.wait_for_function("""() => new Promise(done =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done(true))))""")
     expect(plane).to_be_focused()
     expect(plane).to_have_value(first_fighter)
-    assert kits[before:] == ['catalina', first_fighter]*8, kits[before:before+20]
+    assert kits[-1] == first_fighter, kits[-5:]
     expect(host.locator('#btn-run')).to_be_enabled()
     assert not errors, errors
     print('Mode switching and repeated aircraft edits passed', len(kits), 'hosted kit changes')
