@@ -16,6 +16,8 @@
 
 ## 2026-12-22
 
+- **Codex · Fly v73 · `e20372f`** — Published `2a67bc1`. Fly health passed, both public JavaScript bundles matched the production build. Live two-pilot checks covered roster, readiness, two dogfight returns, Free Flight, co-op and independent guest exit. Updated HANDOFF.md and CHANGELOG.md.
+
 - **Codex · `2a67bc1` · [Squadron lobby, voice and match return](GAME_DESIGN.md#game-feel)** — Live roster, R3 talk and same-room relaunch. Updated relay, MultiplayerClient, startGame, RoomRoster, LobbyUI, CrewLink, HudUI, VoiceChat, VoicePad, InputManager, pause and roster styles and six test files. Production build and 1,054 tests passed. Local Edge verified two manual arena returns, Free Flight, co-op, independent departure, automatic scored return and relaunch, and three-way voice with simulated R3.
 
 - **Codex · Fly v72 · `ba5e509`** — Published `6fc0ab4` and `8e9e164`. Health and public build hash verified. Two live pilots verified docked crew, locked mode/map/bot settings, independent kits, launch and exit.
