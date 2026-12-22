@@ -39,6 +39,10 @@ test('solo squad orders round-trip through the referee before changing the HUD',
   const initial=arena.hud.squadron;
   assert.equal(initial.count,2);
   assert.equal(initial.order,'auto');
+  arena.issueOrder('attack');
+  step();
+  assert.equal(arena.hud.squadron.order,'auto','the only enemy still has spawn protection');
+  for(let i=0;i<40;i++)step(); // Allow the two-second spawn shield to expire.
   for(const mode of ['attack','cover','defend','regroup','auto']){
     const before=arena.hud.squadron;
     arena.issueOrder(mode);

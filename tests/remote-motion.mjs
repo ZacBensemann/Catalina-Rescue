@@ -242,6 +242,12 @@ test('Delayed packets do not reintroduce full-speed filtering lag', t => {
   }
 });
 
+test('Uneven 20 Hz updates keep close turns smooth at 60 fps',()=>{
+  const [,result]=compare(60,turn,uneven,false);
+  assert.ok(result.jitter<11);
+  assert.ok(result.mean<1.8);
+});
+
 test('A sudden transverse velocity change keeps the whole prediction inside the coast radius',()=>{
   for(const hz of [30,60,120]){
     const motion=new RemoteMotion();

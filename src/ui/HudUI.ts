@@ -16,6 +16,8 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import {renderRoundReport} from './RoundReport';
+import './round-report.css';
 import './career-debrief.css';
 import './gunsight.css';
 import './stall-cue.css';
@@ -317,6 +319,7 @@ export class HudUI {
         <div class="arena-debrief">
           <div class="arena-kicker">Team deathmatch · Final standings</div>
           <h2 id="arena-winner"></h2>
+          <div id="round-report" hidden></div>
           ${careerStrip('arena-career')}
           <section id="arena-vote" aria-label="Next flight" hidden></section>
           <footer>
@@ -575,6 +578,12 @@ export class HudUI {
       const name=final?.winnerName || leader?.name;
       title.textContent=name ? name+' WINS' : 'FINAL STANDINGS';
     }else title.textContent=winner==='draw'?'DRAW':winner.toUpperCase()+' WINS';
+    if(entering){
+      const pilot=final?.ranks.find(row=>row.mine);
+      const won=winner==='ffa' ? !!pilot && pilot.id===final?.winnerId : winner===pilot?.team;
+      renderRoundReport(result.querySelector<HTMLElement>('#round-report')!,pilot,won);
+      result.querySelector<HTMLElement>('.arena-debrief')!.scrollTop=0;
+    }
     const local=!!this.lastArena?.local;
     const canRematch=!ended && !final?.quickPlay && (local || net.isHost);
     result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !canRematch;

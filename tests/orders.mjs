@@ -21,6 +21,7 @@ function setup(settings={},local=false){
 test('Team attack uses an authoritative forward contact and ends at target death',()=>{
   const {rows,send,step}=setup();
   const front=rows.get('bot-1'),near=rows.get('bot-3');
+  front.shield=near.shield=1050; // Both contacts are exposed when the order arrives.
   front.pose.splice(0,3,0,550,-700);
   near.pose.splice(0,3,0,550,70);
   send('arenaOrder',{order:'attack',target:near.id,leader:near.id});

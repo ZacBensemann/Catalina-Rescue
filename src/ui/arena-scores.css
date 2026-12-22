@@ -152,7 +152,8 @@ html[data-map-side=right] #arena-panel {
   overflow: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
-  touch-action: pan-y;
+  /* The compact landscape panel can be narrower than the score columns. */
+  touch-action: pan-x pan-y;
   scrollbar-color: #7bb0c2 #061e2b;
 }
 #arena-list:focus-visible { outline: 2px solid #ffcf85; outline-offset: -2px }
@@ -326,9 +327,10 @@ html[data-map-side=right] #arena-panel {
   padding: 10px 4px;
   font-size: clamp(13px, 2vw, 18px);
 }
-#arena-results #arena-list { max-height: 48dvh; touch-action: pan-x pan-y }
+#arena-results #arena-list { max-height: 48dvh }
 #arena-results footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 10px;

@@ -1,0 +1,82 @@
+/* Keep a usable slice of the rankings when the vote or career strip is tall. */
+.arena-debrief:has(#round-report:not([hidden])) {
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-color: #7bb0c2 #061e2b;
+}
+#arena-results #round-report:not([hidden]) ~ #arena-panel {
+  min-height: 94px;
+}
+
+#round-report:not([hidden]) {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 12px;
+  padding: 8px 12px;
+  background: #061e2e;
+  border-block: 1px solid #8fc5d645;
+  color: #fff6e3;
+  line-height: 1.15;
+}
+#round-report:has(.round-citation:not([hidden])) {
+  background: linear-gradient(105deg, #45392a, #102b39 48%, #061e2e);
+  border-color: #ffce7e70;
+}
+.round-citation:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: #ffce7e;
+}
+.round-citation svg {
+  flex: none;
+  width: 32px;
+  height: 40px;
+  filter: drop-shadow(0 2px 2px #00101d99);
+}
+.round-citation small, #round-report dt {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.round-citation strong {
+  display: block;
+  color: #fff6e3;
+  font-size: 17px;
+  font-weight: 850;
+}
+#round-report dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: 1 0 200px;
+  margin: 0;
+}
+#round-report dl > div + div { border-left: 1px solid #8fc5d645 }
+#round-report dt { color: #b9d8e6 }
+#round-report dd {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px), (max-height: 520px) {
+  #round-report:not([hidden]) { padding: 4px 6px; gap: 4px 8px }
+  .round-citation svg { width: 22px; height: 28px }
+  .round-citation strong { font-size: 14px }
+  #round-report dd { font-size: 16px }
+}
+@media (max-height: 520px) and (min-width: 520px) {
+  .round-citation small { display: none }
+  #round-report dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+  }
+}

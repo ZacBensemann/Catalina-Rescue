@@ -142,3 +142,44 @@ test('Team expires three seconds after the last roster refresh and stays quiet o
   assert.equal(voice.canTransmit,true);
   assert.deepEqual(live(),[]);
 });
+
+test('Only the active remote audio track ending triggers a retry, even with WebRTC connected',async t=>{
+  globalThis.MediaStream = class {};
+  const {voice,presence} = setup(t);
+  await voice.enable();
+  presence('ally');
+  const peer = voice.peers.get('ally');
+  const {audio,pc} = peer;
+  audio.isConnected = true;
+  audio.play = async ()=>{};
+  pc.connectionState = 'connected';
+  pc.onconnectionstatechange();
+  function receive() {
+    const track = {kind:'audio',readyState:'live'};
+    pc.ontrack({track});
+    const ended = track.onended;
+    return ()=>{ track.readyState='ended'; ended?.(); };
+  }
+  const old = receive();
+  const current = receive();
+  old();
+  assert.equal(peer.state,'connected');
+  pc.getStats = async ()=>[{type:'inbound-rtp',kind:'audio',audioLevel:1}];
+  peer.speaking = true;
+  voice.sample();
+  current();
+  assert.equal(peer.state,'failed');
+  pc.onconnectionstatechange();
+  await Promise.resolve();
+  assert.equal(peer.state,'failed');
+  assert.equal(peer.speaking,false);
+  assert.equal(voice.blocked,false);
+  const replacement = receive();
+  assert.equal(peer.state,'connected');
+  presence('ally',false);
+  presence('ally');
+  const changed = t.mock.fn();
+  voice.onChange = changed;
+  replacement();
+  assert.equal(changed.mock.callCount(),0);
+});

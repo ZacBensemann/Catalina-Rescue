@@ -11,14 +11,14 @@ export function leadCost(error:number,incumbent:boolean){
 export class TargetLock {
   private next?:string;
   private best=Infinity;
+  private bestRange=Infinity;
   private lead?:string;
   id?:string;
   marked?:EnemyHudTarget;
 
   reset(){
-    this.id=this.next=this.lead=undefined;
-    this.marked=undefined;
-    this.best=Infinity;
+    this.id=undefined;
+    this.begin();
   }
 
   toggle(){
@@ -27,7 +27,7 @@ export class TargetLock {
 
   begin(){
     this.marked=undefined;
-    this.best=Infinity;
+    this.best=this.bestRange=Infinity;
     this.next=this.lead=undefined;
   }
 
@@ -38,8 +38,9 @@ export class TargetLock {
   consider(en:EnemyHudTarget,dx:number,dy:number){
     if(en.kind!=='fighter' || !en.inFront || !(en.hpRatio>0 && en.distance<=lockRange))return;
     const cost=dx*dx+dy*dy;
-    if(cost<this.best){
+    if(cost<this.best || (cost===this.best && cost<Infinity && en.distance<this.bestRange)){
       this.best=cost;
+      this.bestRange=en.distance;
       this.next=en.id;
     }
   }

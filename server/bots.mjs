@@ -1,4 +1,7 @@
 import {teamCarrierSites} from './carrier-sites.mjs';
+import {arenaWeapons} from './weapons.mjs';
+
+const {speed:shotSpeed,lifeSeconds:shotLife}=arenaWeapons.fifty_cal;
 
 // Server-side arena pilots. Distances in metres, dt in seconds, timers in ms.
 // Match all sixteen client starts (JoinPosition.ts).
@@ -25,6 +28,21 @@ const aircraft={
   mustang: {cruise:96,reserve:6,turn:1.01,pitch:.38,deflection:.16},
 };
 
+// Test reach from the actual muzzle after moving, independently of the
+// skill-adjusted steering lead. Allow a tail hit just short of the centre.
+function reachable(p,target){
+  const q=target.pose,margin=!target.model || target.model==='catalina'?10.5:5;
+  const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2],u=q[7],v=q[8],w=q[9];
+  // Minimize |offset + velocity*t|² - (shotSpeed*t + margin)².
+  // Only a faster aircraft can cross the expanding sphere and leave it
+  // again before expiry. In that case also consider the interior minimum.
+  const a=u*u+v*v+w*w-shotSpeed**2;
+  const b=x*u+y*v+z*w-shotSpeed*margin;
+  const c=x*x+y*y+z*z-margin**2;
+  const t=a>0?clamp(-b/a,0,shotLife):shotLife;
+  return c<=0 || (a*t+2*b)*t+c<=0;
+}
+
 // Friendly fire is disabled, but a pilot should still wait when a wingman
 // crosses the burst. Check closest approach during the shot's flight.
 function wingmanCrossing(bot,rows,now,range,dx,dy,dz){
@@ -34,8 +52,8 @@ function wingmanCrossing(bot,rows,now,range,dx,dy,dz){
     const q=ally.pose;
     if(ally===bot || ally.team!==bot.team || !ally.hp || !q || now-ally.at>750)continue;
     const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2];
-    const u=250*dx-q[7],v=250*dy-q[8],w=250*dz-q[9];
-    const t=clamp((x*u+y*v+z*w)/(u*u+v*v+w*w+1),0,range/250);
+    const u=shotSpeed*dx-q[7],v=shotSpeed*dy-q[8],w=shotSpeed*dz-q[9];
+    const t=clamp((x*u+y*v+z*w)/(u*u+v*v+w*w+1),0,range/shotSpeed);
     if((x-t*u)**2+(y-t*v)**2+(z-t*w)**2<17*17)return true;
   }
   return false;
@@ -104,8 +122,10 @@ function gatherAllies(bot,rows,now){
 
 function pressure(id){
   let committed=0;
-  for(let i=0;i<focuses.length;i++)if(focuses[i]===id)committed++;
-  return Math.min(3,Math.max(0,committed-1));
+  for(let i=0;i<focuses.length;i++){
+    if(focuses[i]===id && ++committed===4)return 3;
+  }
+  return Math.max(0,committed-1);
 }
 
 function teamCost(row,baseCost,ace,d2){
@@ -163,7 +183,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const escort=mode==='cover' || mode==='regroup';
   const stationX=escort?lead[0]:zone?.x??0,stationZ=escort?lead[2]:zone?.z??0;
   const stationY=escort?lead[1]:550;
-  gatherAllies(bot,rows,now);
+  if(mode!=='regroup')gatherAllies(bot,rows,now);
   for(const row of rows.values()){
     const q=row.pose;
     if(row.id===bot.id || !row.hp || !q || now-row.at>750)continue;
@@ -171,17 +191,21 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     const d2=x*x+y*y+z*z;
     // Look ahead to the closest pass. Dodge allies and protected spawns too.
     const enemy=!bot.team || row.team!==bot.team;
-    if(d2<260*260 || (collisions && enemy && d2<420*420)){
+    // A farther pass cannot replace the nearest avoidance threat, but it
+    // can still be the earliest lethal crossing.
+    const nearer=d2<260*260 && d2<closest;
+    const lethalCheck=collisions && enemy && d2<420*420 && now-row.at<=500;
+    if(nearer || lethalCheck){
       const u=q[7]-p[7],v=q[8]-p[8],w=q[9]-p[9];
       const eta=-(x*u+y*v+z*w)/(u*u+v*v+w*w+1);
       // Allow time to bank before a lethal crossing. Prioritize the first
       // closing track even when a closer aircraft is already moving away.
-      if(collisions && enemy && now-row.at<=500 && eta>0 && eta<=2.8 && eta<soonest &&
+      if(lethalCheck && eta>0 && eta<=2.8 && eta<soonest &&
           (x+u*eta)**2+(y+v*eta)**2+(z+w*eta)**2<35*35){
         intercept=row;soonest=eta;
       }
       const t=clamp(eta,0,1.65);
-      if(d2<260*260 && (x+u*t)**2+(y+v*t)**2+(z+w*t)**2<48*48 && d2<closest){
+      if(nearer && (x+u*t)**2+(y+v*t)**2+(z+w*t)**2<48*48){
         threat=row;closest=d2;
       }
     }
@@ -240,11 +264,11 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     distance=hypot(x,y,z);
     // Solve |relative position + velocity * t| = projectile speed * t.
     const u=q[7],v=q[8],w=q[9],dot=x*u+y*v+z*w;
-    const a=250**2-u*u-v*v-w*w;
+    const a=shotSpeed**2-u*u-v*v-w*w;
     // Wider turns favour an earlier crossing shot. Keep the same ballistic
     // intercept and never lead beyond it, including for an ace.
     const fraction=k.lead+(1-k.lead)*plane.deflection;
-    const lead=a>0?clamp((dot+Math.sqrt(dot*dot+a*distance*distance))/a,0,3.6)*fraction:0;
+    const lead=a>0?clamp((dot+Math.sqrt(dot*dot+a*distance*distance))/a,0,shotLife)*fraction:0;
     x+=u*lead;y+=v*lead;z+=w*lead;
   }
   const bearing=atan2(-x,-z);
@@ -363,6 +387,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   if(!target || committed || evading || extending || s.recovering || threat || distance>k.range || now<s.fireAt || now<bot.next || bot.shield>now || target.shield>now)return;
   const aim=hypot(x,y,z);
   if(!aim || (dx*x+dy*y+dz*z)<.996*aim)return;
+  if(!reachable(p,target))return;
   // Fine aim within the forward cone compensates for bank response lag.
   const u=.4*dx+.6*x/aim+k.error*sin(phase*4);
   const v=.4*dy+.6*y/aim+k.error*cos(phase*3);

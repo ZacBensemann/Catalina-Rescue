@@ -5,6 +5,7 @@ import type { ArenaState } from '../game/Arena';
 type Peer = {
   pc: RTCPeerConnection;
   outgoing: MediaStreamTrack;
+  incoming?: MediaStreamTrack;
   audio: HTMLAudioElement;
   state: 'connecting' | 'connected' | 'failed';
   blocked: boolean;
@@ -251,8 +252,12 @@ export class RoomVoice {
   }
 
   private async play(p: Peer) {
-    try { await p.audio.play(); p.blocked = false; }
-    catch { p.blocked = true; }
+    const source = p.audio.srcObject;
+    let blocked = false;
+    try { await p.audio.play(); }
+    catch { blocked = true; }
+    if (!source || source !== p.audio.srcObject) return;
+    p.blocked = blocked;
     if (p.audio.isConnected) this.onChange?.();
   }
 
@@ -331,20 +336,31 @@ export class RoomVoice {
     pc.onicecandidate = ({ candidate }) => {
       if (candidate && this.peers.get(id) === p) net.sendGameEvent('voiceSignal', { candidate: candidate.toJSON() }, id);
     };
-    pc.onconnectionstatechange = () => {
-      p.state = pc.connectionState === 'connected' ? 'connected'
-        : pc.connectionState === 'failed' ? 'failed' : 'connecting';
+    const updateState = () => {
+      p.state = p.incoming?.readyState === 'ended' || pc.connectionState === 'failed' ? 'failed'
+        : pc.connectionState === 'connected' ? 'connected' : 'connecting';
       if (p.state !== 'connected') p.speaking = false;
       this.onChange?.();
     };
+    pc.onconnectionstatechange = updateState;
     audio.onpause = () => {
       if (this.peers.get(id)!==p || !audio.srcObject || !audio.paused) return;
       p.blocked=true;
       this.onChange?.();
     };
     pc.ontrack = ({ track }) => {
-      if (track.kind !== 'audio') return;
+      if (track.kind !== 'audio' || this.peers.get(id) !== p) return;
+      if (p.incoming) p.incoming.onended = null;
+      p.incoming = track;
+      // The transport may remain connected after its audio has permanently ended.
+      track.onended = () => {
+        if (this.peers.get(id) !== p || p.incoming !== track) return;
+        audio.srcObject = null;
+        p.blocked = false;
+        updateState();
+      };
       audio.srcObject = new MediaStream([track]);
+      updateState();
       void this.play(p);
     };
     const sender = pc.addTrack(outgoing, this.stream!);
@@ -364,7 +380,7 @@ export class RoomVoice {
       if (p.sampling || p.state !== 'connected') continue;
       p.sampling = true;
       void p.pc.getStats().then(stats => {
-        if (!p.audio.isConnected) return;
+        if (!p.audio.isConnected || p.state !== 'connected') return;
         let speaking = false;
         stats.forEach(r => {
           // Observe the existing sender only while transmitting. No extra
@@ -389,6 +405,7 @@ export class RoomVoice {
     const p = this.peers.get(id);
     if (!p) return;
     this.peers.delete(id);
+    if (p.incoming) p.incoming.onended = null;
     p.outgoing.stop();
     p.pc.onicecandidate = p.pc.ontrack = p.pc.onconnectionstatechange = null;
     p.pc.close();

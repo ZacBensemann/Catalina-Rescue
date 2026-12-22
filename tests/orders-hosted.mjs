@@ -63,8 +63,8 @@ test('Hosted 16-aircraft team match delivers squad orders independently over two
   poses();
   const timer=setInterval(poses,100);
   t.after(()=>clearInterval(timer));
-  // Attempt to take over the other team's flight using their life and id.
-  blue.event('arenaOrder',{id:left.id,life:leader.life,leader:host,team:'red',order:'attack'});
+  // Use cover so spawn protection alone cannot reject this attempted takeover.
+  blue.event('arenaOrder',{id:left.id,life:leader.life,leader:host,team:'red',order:'cover'});
   const attempted=await blue.state(s=>!!s.rows.find(p=>p.id===wing).pose);
   assert.equal(attempted.orders,undefined);
   const start=performance.now();

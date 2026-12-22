@@ -2,6 +2,7 @@
 // A client may request an action, never supply another pilot or a target.
 const modes=new Set(['attack','defend','regroup','cover','auto']);
 const live=(r,now)=>r?.hp && r.pose && now-r.at<=750;
+const attackable=(r,now)=>live(r,now) && !(r.shield>now);
 
 export function issueOrder(a,pilot,order,now){
   const team=pilot.team;
@@ -18,7 +19,7 @@ export function issueOrder(a,pilot,order,now){
         if(row.bot)wing=true;
         continue;
       }
-      if(order!=='attack' || !live(row,now))continue;
+      if(order!=='attack' || !attackable(row,now))continue;
       const x=row.pose[0]-p[0],y=row.pose[1]-p[1],z=row.pose[2]-p[2];
       const distance=Math.hypot(x,y,z);
       const dot=x*p[7]+y*p[8]+z*p[9];
@@ -39,7 +40,7 @@ export function activeOrder(a,team,now){
   if(!c)return;
   const r=c.pilot,t=c.target && a.rows.get(c.target);
   if(a.winner || now>=c.until || a.rows.get(r.id)!==r || r.life!==c.life || !live(r,now) ||
-     (c.target && (!live(t,now) || t.life!==c.targetLife || t.team===team))){
+     (c.target && (!attackable(t,now) || t.life!==c.targetLife || t.team===team))){
     delete a.orders[team];
     return;
   }

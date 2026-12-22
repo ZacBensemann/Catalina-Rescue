@@ -188,7 +188,7 @@ with sync_playwright() as driver:
             expect(page.locator('#arena-scores tbody tr')).to_have_count(16)
             expect(page.locator('#arena-signal')).to_have_text('Waiting for aircraft')
             expect(page.locator('#respawn-kit' if respawning else '#arena-bail')).to_be_visible()
-            for width, height in [(740, 305), (320, 568), (915, 360)]:
+            for width, height in [(740, 305), (320, 568), (320, 521), (915, 360)]:
                 page.set_viewport_size(dict(width=width, height=height))
                 expect(page.locator('#flight-screen')).to_have_css('height', f'{height}px')
                 for expanded in (False, True):
@@ -201,12 +201,13 @@ with sync_playwright() as driver:
                     hit = page.evaluate("""controls => {
                       const reachable = e => {
                         const b=e.getBoundingClientRect();
-                        return [b.x,b.y,b.width,b.height,e.contains(document.elementFromPoint(
-                          b.x+b.width/2, b.y+b.height/2))];
+                        const top=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+                        return [b.x,b.y,b.width,b.height,top?.id || top?.className,e.contains(top)];
                       };
                       return [...document.querySelectorAll(controls)].map(reachable);
                     }""", controls + ',#arena-toggle' + (',#arena-scores tbody tr:last-child' if expanded else ''))
-                    assert len(hit) == (5 if respawning else 4) + int(expanded)
+                    # Four loadout arrows and manual launch, plus the standings toggle.
+                    assert len(hit) == (6 if respawning else 4) + int(expanded), hit
                     assert all(box[-1] for box in hit), (width, height, respawning, expanded, hit)
         assert not errors, errors
     finally:

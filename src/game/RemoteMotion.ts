@@ -3,7 +3,7 @@ import {Quaternion,Vector3} from 'three';
 // Arena snapshots arrive about every 50 ms. Coast through ordinary jitter,
 // never beyond one and a half ticks or twelve metres from the last sample.
 const horizon=.075;
-const maxTravel=12;
+const maxTravel=12-1e-8; // Leave room for rounding at world coordinates.
 // FlightDynamics caps dives at 1.45 × rated speed. The Mustang reaches
 // 194 × 1.45 = 281.3 m/s. Round up for quantized network components.
 const maxSpeed=282;
@@ -102,7 +102,7 @@ export class RemoteMotion {
       const v=this.velocity, p=this.position, t=this.target;
       const radiusSq=v.lengthSq()*this.predictionLimit*this.predictionLimit;
       const before=p.distanceToSquared(t);
-      const advance=dt*.85;
+      const advance=dt*.94;
       p.addScaledVector(v,advance);
       // Bound the whole coast vector during turns. Outside the sphere after
       // packet loss, only accept motion that closes the gap. Never snap back.
@@ -113,7 +113,11 @@ export class RemoteMotion {
       }
       t.addScaledVector(v,Math.min(this.age,this.predictionLimit));
     }
-    this.position.lerp(this.target,1-Math.exp(-(this.settling ? 20 : 13)*dt));
+    // Trust velocity through small packet timing errors while keeping fast
+    // corrections for larger gaps and aircraft that have stopped.
+    const correction=this.settling ? 20 :
+      this.position.distanceToSquared(this.target)<=this.velocity.lengthSq()*horizon*horizon ? 8 : 13;
+    this.position.lerp(this.target,1-Math.exp(-correction*dt));
     this.quaternion.slerp(this.rotation,1-Math.exp(-23*dt));
     return this;
   }
