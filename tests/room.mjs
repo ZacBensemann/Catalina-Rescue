@@ -346,6 +346,37 @@ test('arena clock corrects drift, limits catch-up and sleeps without active room
   assert.equal(pending.size,0);
 });
 
+test('Normal results return after 12 seconds, rematches cancel and Quick Play keeps voting',t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000});
+  const clock=createArenaClock(Date.now);
+  const events=[];
+  const host={id:'host',name:'Lead',sendRawText:raw=>events.push(JSON.parse(raw).kind)};
+  const room={hostId:host.id,players:new Map([[host.id,host]]),arenaClock:clock};
+  const launch=quickPlay=>{
+    arenaEvent(room,host,'arenaOpen',{map:'reach',enemies:1,quickPlay});
+    clock.add(room);
+    room.arena.winner='draw';
+    t.mock.timers.tick(50);
+  };
+  launch(false);
+  arenaEvent(room,host,'arenaRematch',{id:room.arena.id});
+  const rematch=room.arena;
+  t.mock.timers.tick(12000);
+  assert.equal(room.arena,rematch);
+  rematch.winner='draw';
+  t.mock.timers.tick(50);
+  t.mock.timers.tick(11999);
+  assert.ok(room.arena);
+  t.mock.timers.tick(50);
+  assert.equal(room.arena,null);
+  assert.deepEqual(events.slice(-2),['returnToLobby','arenaClosed']);
+  launch(true);
+  t.mock.timers.tick(12100);
+  assert.ok(room.arena.settings.quickPlay.vote);
+  assert.equal(events.filter(kind=>kind==='returnToLobby').length,1);
+  clock.close();
+});
+
 async function roomServer(t){
   const server=createRelayServer({serveGame:(_,res)=>res.end()});
   server.listen(0,'127.0.0.1');
@@ -498,6 +529,36 @@ test('Former lead returns with score and respawn delay, promoted lead can end an
   const ended=retry(null,'closed');
   wing.close();
   assert.equal((await ended).reason,'host_disconnected');
+});
+
+test('Only the host can return all seats to the lobby, preserving the room across flights',{timeout:5000},async t=>{
+  const open=await roomServer(t);
+  const host=await open(),wing=await open(),gun=await open();
+  const {code,hostId}=await host({t:'host'},'room');
+  const {id}=await wing({t:'join',code},'welcome');
+  await wing({t:'claim',role:'wingman'},'room',r=>r.players.some(p=>p.id===id && p.ready));
+  const {id:passenger}=await gun({t:'join',code},'welcome');
+  await gun({t:'claim',role:'gunner',aircraftId:id},'room',
+    r=>r.players.some(p=>p.id===passenger && p.aircraftId===id));
+  const before=await host({t:'lock',locked:true},'room');
+  const request={t:'evt',kind:'returnToLobby',from:hostId,to:id,data:{id:'ignored'}};
+  async function recall(){
+    const replies=[host,wing,gun].map(player=>player(null,'evt',m=>m.kind==='returnToLobby'));
+    host.send(request);
+    for(const event of await Promise.all(replies))
+      assert.deepEqual(event,{t:'evt',kind:'returnToLobby',from:hostId,data:{}});
+  }
+  await recall(); // Non-arena flights use the same message.
+  const launch={t:'evt',kind:'arenaOpen',data:{map:'reach',quickPlay:true}};
+  const initial=await host(launch,'evt',m=>m.kind==='arenaState');
+  assert.equal((await wing(request,'error')).code,'HOST_ONLY');
+  const closed=host(null,'evt',m=>m.kind==='arenaClosed');
+  await recall();
+  assert.equal((await closed).data.id,initial.data.id);
+  const after=await host({t:'lock',locked:false},'room');
+  assert.equal(after.code,code);
+  assert.deepEqual(after.players,before.players);
+  await host(launch,'evt',m=>m.kind==='arenaState' && m.data.id!==initial.data.id);
 });
 
 test('Outside an active arena the host still closes the room even with ready pilots',{timeout:5000},async t=>{

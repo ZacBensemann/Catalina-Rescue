@@ -1,3 +1,4 @@
+import {installRoomRoster} from './ui/RoomRoster';
 import {installDispatchPreview} from './ui/DispatchPreview';
 import {prepareScore} from './audio/SampledScore';
 import {prepareRadio} from './audio/RadioChatter';
@@ -49,6 +50,7 @@ export function startGame(crew: CrewLink) {
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onLeaveMatch: leaveMatch,
+    onEndMatch: endMatch,
     onCrewLobby: ()=>{
       const arena=lastConfig.arena;
       if(!arena || !net.inRoom)return;
@@ -63,6 +65,16 @@ export function startGame(crew: CrewLink) {
       crew.prepareNextFlight(!!arena.carrierStart);
     },
     onOpenLobby: () => {
+      if(net.inRoom && !lastConfig.arena && !engine.canReturnToMatch()){
+        if(net.isHost)endMatch();
+        else{
+          engine.setPaused(true);
+          hud.hide();
+          lobby.show(false);
+          crew.returnToLobby();
+        }
+        return;
+      }
       if(lastConfig.arena?.quickPlay && engine.playlistFinished){
         net.leaveRoom();
         exitArena();
@@ -134,7 +146,7 @@ export function startGame(crew: CrewLink) {
     lobby.hide();
     hud.show();
     engine.startMission(cfg);
-  },leaveMatch);
+  },leaveMatch,endMatch);
 
   const engine = new GameEngine(canvas, {
     onTargetLock: () => hud.toggleTargetLock(),
@@ -149,6 +161,16 @@ export function startGame(crew: CrewLink) {
         lobby.hide();
         hud.show();
       }
+      // The relay handles arena results. Other flights are led by the host.
+      const finished=net.isHost && !snap.arena && snap.missionState!=='playing' &&
+        !snap.standings?.rejoin && (!snap.duel?.series || snap.duel.series.complete || !!result);
+      if(finished && returnTimer===undefined){
+        const room=net.roomCode, flight=lastConfig;
+        returnTimer=window.setTimeout(()=>{
+          returnTimer=undefined;
+          if(net.roomCode===room && lastConfig===flight && !engine.canResume())endMatch();
+        },12000);
+      }else if(!finished && returnTimer!==undefined)cancelReturn();
       hud.update(snap,islands);
       squadron.update(snap.missionState==='playing' && !engine.isPaused ? snap.arena?.squadron : undefined);
       flightMap.update(snap,islands,engine.chart);
@@ -228,6 +250,33 @@ export function startGame(crew: CrewLink) {
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
+  let returnTimer:number|undefined;
+  function cancelReturn(){
+    clearTimeout(returnTimer);
+    returnTimer=undefined;
+  }
+  function endMatch(){
+    if(net.inRoom && net.isHost)net.sendGameEvent('returnToLobby',{});
+  }
+  function returnToRoom(){
+    cancelReturn();
+    joined=undefined;
+    const alreadyBrowsing=!!lastConfig.arena && lobby.isVisible() && !lobbyRoot.classList.contains('paused');
+    if(lastConfig.arena)engine.leaveArena();
+    else if(engine.isRunning()){
+      engine.logDeparture();
+      engine.leaveWingFlight();
+    }
+    lastConfig=structuredClone(defaultConfig);
+    settings.liveView=undefined;
+    resumeAfterSettings=false;
+    squadron.update(undefined);
+    hud.hide();
+    if(alreadyBrowsing)return;
+    lobbyRoot.classList.remove('custom');
+    lobby.show(false);
+    crew.returnToLobby();
+  }
   function leaveMatch(){
     // A voluntary departure is final for this pilot, including a host in a
     // shared flight. Do not leave a resumable offline copy behind.
@@ -268,6 +317,7 @@ export function startGame(crew: CrewLink) {
   }
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
   net.on('status',status=>{
+    if(!net.inRoom)cancelReturn();
     // Leaving voluntarily keeps the socket connected without a roomClosed event.
     if(!net.inRoom && status==='connected')exitWingFlight();
     if(!lastConfig.arena || net.inRoom || engine.betaBattleFinished)return;
@@ -282,6 +332,10 @@ export function startGame(crew: CrewLink) {
     if(!arenaPilot() || (net.inRoom && lastConfig.localArena))exitArena();
   });
   net.on('gameEvent',msg=>{
+    if(msg.kind==='returnToLobby' && net.inRoom && msg.from===net.room?.hostId){
+      returnToRoom();
+      return;
+    }
     if(msg.kind==='arenaClosed' && msg.data?.id===lastConfig.arena?.id){exitArena();return;}
     if(msg.kind!=='arenaState' || !arenaPilot())return;
     const state=msg.data as unknown as import('./game/Arena').ArenaState;
@@ -358,6 +412,7 @@ export function startGame(crew: CrewLink) {
 
   hud.hide();
   lobby.show();
+  installRoomRoster(lobbyRoot);
   crew.menuReady();
 
   lobbyRoot.addEventListener('click',event=>{

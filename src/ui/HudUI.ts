@@ -225,6 +225,7 @@ export class HudUI {
       onRearPeek: (held:boolean)=>void;
       onOpenLobby: () => void;
       onLeaveMatch: () => void;
+      onEndMatch: () => void;
       onCrewLobby: () => void;
       onToggleMute: () => void;
       onRestart: () => void;
@@ -312,6 +313,10 @@ export class HudUI {
     this.container.querySelector('#arena-leave')?.addEventListener('click',callbacks.onLeaveMatch);
     this.container.querySelector('#arena-lobby')?.addEventListener('click',()=>{
       const round=this.lastArena;
+      if(round?.winner && !round.local && !betaClosed(round) && net.isHost){
+        callbacks.onEndMatch();
+        return;
+      }
       if(round?.winner && !round.local && !round.quickPlay && !betaClosed(round) && net.inRoom)
         callbacks.onCrewLobby();
       else callbacks.onOpenLobby();
@@ -375,7 +380,7 @@ export class HudUI {
             <span id="arena-waiting">Waiting for the host to start a rematch.</span>
             <button id="arena-rematch" hidden>Rematch</button>
             <button id="arena-lobby">Crew lobby</button>
-            <button id="arena-leave" hidden>Leave match</button>
+            <button id="arena-leave" hidden>Leave room</button>
           </footer>
         </div>
       </section>
@@ -639,13 +644,13 @@ export class HudUI {
     const local=!!this.lastArena?.local;
     const canRematch=!ended && !final?.quickPlay && (local || net.isHost);
     result.querySelector<HTMLButtonElement>('#arena-rematch')!.hidden = !canRematch;
-    result.querySelector<HTMLButtonElement>('#arena-leave')!.hidden=local || ended || !!final?.quickPlay || !net.inRoom;
-    result.querySelector('#arena-lobby')!.textContent=local || ended?'Main menu':final?.quickPlay?'Leave room':'Crew lobby';
+    result.querySelector<HTMLButtonElement>('#arena-leave')!.hidden=local || ended || (!!final?.quickPlay && !net.isHost) || !net.inRoom;
+    result.querySelector('#arena-lobby')!.textContent=local || ended?'Main menu':net.isHost?'Return all to lobby':final?.quickPlay?'Leave room':'Crew lobby';
     const note = result.querySelector<HTMLElement>('#arena-waiting')!;
     if(local || !canRematch || this.hasRematchOpponent())this.needsOpponent=false;
-    note.hidden = ended || !!final?.quickPlay || (canRematch && !this.needsOpponent);
+    note.hidden = ended || !!final?.quickPlay || (local && !this.needsOpponent);
     note.textContent = local || ended ? '' : this.needsOpponent ? 'Invite a wingman or add an enemy bot in the lobby.'
-      : 'Waiting for the host to start a rematch.';
+      : 'Returning to lobby after 12 seconds unless the host starts a rematch.';
     if (entering) {
       result.querySelector('#arena-vote')!.before(this.arenaPanel);
       list.hidden = false;

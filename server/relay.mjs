@@ -778,6 +778,14 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
+      if(msg.kind==='returnToLobby'){
+        if(room.hostId!==client.id){
+          sendError(client,'HOST_ONLY','Only the host can return everyone to the lobby.');
+          return;
+        }
+        returnToLobby(room);
+        return;
+      }
       const previous=room.arena;
       const previousKit=client.arenaLoadout;
       if(arenaEvent(room,client,msg.kind,msg.data)){
@@ -835,6 +843,25 @@ function log(msg) {
 
 const startedAt = Date.now();
 
+function returnToLobby(room){
+  // Co-op, duel and free flight have no relay arena. Acknowledge to
+  // everyone first, including the host, without changing seats or kits.
+  let notice,from;
+  for(const player of room.players.values()){
+    // A failed socket write can synchronously promote another host.
+    if(from!==room.hostId){
+      from=room.hostId;
+      notice=JSON.stringify({t:'evt',kind:'returnToLobby',from,data:{}});
+    }
+    player.sendRawText(notice);
+  }
+  const host=room.players.get(room.hostId);
+  if(room.arena && host){
+    arenaEvent(room,host,'arenaStop',{});
+    room.arenaClock.remove(room);
+  }
+}
+
 // Keep the 20 Hz phase through small timer delays. After a stall, leave at
 // least half a frame for incoming messages instead of bursting catch-up ticks.
 // Only scheduling uses monotonic time. Simulation and trial expiry use Date.now.
@@ -846,7 +873,16 @@ export function createArenaClock(now=()=>performance.now()){
     timer.unref();
   }
   function step(){
-    for(const room of active)tickArena(room);
+    for(const room of active){
+      tickArena(room);
+      const round=room.arena;
+      // Store the deadline on this round so a rematch always cancels it.
+      if(round?.winner && !round.settings.quickPlay && !round.betaEnded){
+        const time=now();
+        round.returnAt??=time+12000;
+        if(time>=round.returnAt)returnToLobby(room);
+      }
+    }
     if(!active.size)return;
     const end=now();
     due=Math.max(due+50,end+25);

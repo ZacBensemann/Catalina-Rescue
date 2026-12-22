@@ -1,4 +1,6 @@
-import {loadControlBindings} from '../input/ControlBindings';
+import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
+import {standardPad} from '../input/Devices';
+import {availableTalkButton,TALK_HOLD_MS,voicePad} from '../input/VoicePad';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import type {RoomVoice} from '../net/RoomVoice';
 import './voice-chat.css';
@@ -9,6 +11,10 @@ export class VoiceChat {
   private crew = document.querySelector<HTMLDialogElement>('#crew-link')!;
   private key = '';
   private pointer?: number;
+  private padTalking=false;
+  private padArmed=false;
+  private pressTime?:number;
+  private padBindings=loadControlBindings();
   private peerButtons = new Map<string,HTMLButtonElement>();
 
   private button(id:string) {
@@ -74,7 +80,7 @@ export class VoiceChat {
     hold.onpointerup = hold.onpointercancel = hold.onlostpointercapture = e => {
       if (this.pointer !== e.pointerId) return;
       this.pointer = undefined;
-      if (!this.key) voice.setTalking(false);
+      if (!this.key && !this.padTalking) voice.setTalking(false);
     };
     // Crew controls consume keyboard events, so listen before the dialog.
     window.addEventListener('keydown', e => {
@@ -93,9 +99,15 @@ export class VoiceChat {
     window.addEventListener('keyup', e => {
       if (e.code !== this.key) return;
       this.key = '';
-      if (this.pointer === undefined) voice.setTalking(false);
+      if (this.pointer === undefined && !this.padTalking) voice.setTalking(false);
     }, true);
     window.addEventListener('blur', () => this.release());
+    window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
+      this.padBindings=loadControlBindings();
+      this.release();
+      this.pollPad();
+    });
+    window.setInterval(()=>this.pollPad(),32);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.release();
     });
@@ -121,10 +133,44 @@ export class VoiceChat {
   }
 
   private release() {
-    const held = this.key || this.pointer !== undefined;
+    const held = this.key || this.pointer !== undefined || this.padTalking;
+    this.padTalking=this.padArmed=false;
+    this.pressTime=undefined;
+    voicePad.consumed=true;
     this.key = '';
     this.pointer = undefined;
     if (held) this.voice.setTalking(false);
+  }
+
+  private pollPad(){
+    const v=this.voice;
+    const pad=v.canTransmit && !v.openMic && !document.hidden && document.hasFocus() ? standardPad() : undefined;
+    const index=pad && availableTalkButton(pad,this.padBindings) ? pad.index : -1;
+    if(index!==voicePad.index){
+      voicePad.index=index;
+      this.padArmed=false;
+      this.render();
+    }
+    const down=index>=0 && !!pad?.buttons[11]?.pressed;
+    if(!down || document.querySelector('dialog[open]:not(#crew-link)')){
+      this.padArmed=index>=0 && !down;
+      this.pressTime=undefined;
+      if(this.padTalking){
+        this.padTalking=false;
+        if(!this.key && this.pointer===undefined)v.setTalking(false);
+      }
+      return;
+    }
+    if(!this.padArmed || this.padTalking)return;
+    if(this.pressTime===undefined){
+      this.pressTime=performance.now();
+      voicePad.consumed=false;
+    }
+    if(performance.now()-this.pressTime>=TALK_HOLD_MS){
+      voicePad.consumed=this.padTalking=true;
+      if(v.blocked)v.resumePlayback();
+      v.setTalking(true);
+    }
   }
 
   private mount() {
@@ -203,7 +249,8 @@ export class VoiceChat {
     this.button('retry').hidden = !v.enabled || !v.peers.size;
     const hold = this.button('hold');
     const keyboard = v.enabled && !matchMedia('(pointer:coarse)').matches && !Object.values(loadControlBindings().keys).includes('KeyY');
-    const label = keyboard ? 'Hold Y' : 'Hold mic';
+    const pad=voicePad.index>=0;
+    const label = pad ? 'Hold R3' : keyboard ? 'Hold Y' : 'Hold mic';
     if(hold.textContent!==label)hold.textContent=label;
     if(keyboard)hold.setAttribute('aria-keyshortcuts','Y');
     else hold.removeAttribute('aria-keyshortcuts');
@@ -215,7 +262,7 @@ export class VoiceChat {
       !connected ? 'Connecting to room voice…' : '';
     const message = v.error || (v.pending ? 'Waiting for microphone permission' : !v.enabled ?
       'Both players must join voice. Your mic starts muted.' :
-      [connected+' connected',issue,mode].filter(Boolean).join(' · '));
+      [connected+' connected',issue,mode,pad?'Hold the right stick button (R3) to talk. Tap for landing gear.':''].filter(Boolean).join(' · '));
     if (status.textContent !== message) status.textContent = message;
   }
 }

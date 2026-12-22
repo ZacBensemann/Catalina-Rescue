@@ -472,9 +472,14 @@ export class MultiplayerClient {
 
   private resetRoomState(): void {
     this._room = null;
+    this.betaDeadline = undefined;
+    this.resetFlightState();
+  }
+
+  private resetFlightState(): void {
+    this.lastInputSentAt = this.lastSnapSentAt = this.lastWingSentAt = -Infinity;
     this.lastArenaPoseAt = -Infinity;
     this.lastArenaId = this.lastArenaLife = undefined;
-    this.betaDeadline = undefined;
     this.latestWorld = null;
     this.worldBuffer.reset();
     this.wingmen.clear();
@@ -901,6 +906,12 @@ export class MultiplayerClient {
         this.emit('chat', msg);
         break;
       case 'evt':
+        if(msg.kind==='returnToLobby'){
+          if(!this._room || msg.from!==this._room.hostId)return;
+          // Keep the roster and connection, but never carry held controls
+          // or the previous formation into a second launch.
+          this.resetFlightState();
+        }
         if(msg.kind==='arenaState' && msg.data && 'packedRows' in msg.data){
           const rows=unpackArenaRows(msg.data.packedRows);
           if(!rows)return;

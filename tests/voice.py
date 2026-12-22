@@ -162,6 +162,27 @@ with sync_playwright() as p:
         guest.keyboard.up('y')
     guest.wait_for_function('!mics[0].enabled')
     print('Keyboard push-to-talk delivered return audio and released')
+    guest.evaluate("""() => {
+        window.pad = {id:'Xbox Wireless Controller',index:0,mapping:'standard',connected:true,
+            axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+        Object.defineProperty(navigator,'getGamepads',{configurable:true,get:()=>()=>[pad]});
+    }""")
+    expect(guest.locator('#voice-hold')).to_contain_text('R3')
+    guest.evaluate('pad.buttons[11].pressed=true')
+    guest.wait_for_timeout(100)
+    assert not guest.evaluate('mics[0].enabled')
+    guest.wait_for_function('mics[0].enabled',timeout=4000)
+    guest.keyboard.down('y')
+    guest.evaluate('pad.buttons[11].pressed=false')
+    guest.wait_for_timeout(120)
+    assert guest.evaluate('mics[0].enabled')
+    guest.keyboard.up('y')
+    guest.wait_for_function('!mics[0].enabled')
+    guest.evaluate('pad.buttons[11].pressed=true')
+    guest.wait_for_function('mics[0].enabled',timeout=4000)
+    guest.evaluate('pad.connected=false')
+    guest.wait_for_function('!mics[0].enabled',timeout=2000)
+    print('R3 hold, keyboard overlap and controller disconnect passed')
 
     # Surface a failed connection, then rebuild the real voice pair in place.
     guest.evaluate('''() => {

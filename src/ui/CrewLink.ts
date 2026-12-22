@@ -52,6 +52,8 @@ export class CrewLink {
   private fixedGuns=false;
   private bombStation=false;
   private resultVisible=false;
+  // A wingman's final camera packets can arrive after the host ends a match.
+  private returnedToRoom=false;
   private resultKey='';
   private bumpers=0;
   private releaseTrigger=false;
@@ -320,7 +322,7 @@ export class CrewLink {
         this.closeBrowser();
         return;
       }
-      if(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)return;
+      if(this.docked || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)return;
       if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
          (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
       if(event.code==='KeyF')this.toggleScreen();
@@ -352,9 +354,27 @@ export class CrewLink {
     this.field('#link-lock').onclick = () => {
       if (!net.setRoomLocked(!net.room?.locked)) this.status('Could not change room access.');
     };
+    // Leaving from the dock or pause screen should not rejoin on refresh.
+    // Retain the explicit Reconnect action with the pilot's previous seat.
+    let inRoom=false;
+    net.on('status',status=>{
+      const left=inRoom && status==='connected';
+      inRoom=status==='in_room';
+      if(!left)return;
+      this.returnedToRoom=false;
+      const url=new URL(location.href);
+      if(url.searchParams.has('crew') || url.searchParams.has('host')){
+        for(const key of ['crew','host','code'])url.searchParams.delete(key);
+        history.replaceState(history.state,'',url);
+      }
+    });
     this.field('#link-leave').onclick = () => {
       this.release();
       net.leaveRoom();
+      if(this.panel.open && !this.docked){
+        this.panel.close('lobby');
+        this.open();
+      }
       this.render();
       this.status('Left the room.');
     };
@@ -393,9 +413,14 @@ export class CrewLink {
       if(!net.inRoom || !msg.data || !msg.from)return;
       if(msg.kind==='flightPlan'){
         if(msg.from!==net.room?.hostId || typeof msg.data.brief!=='string')return;
+        if(msg.data.brief==='' && this.returnedToRoom){
+          this.returnedToRoom=false;
+          this.requestView(true);
+        }
         this.preview(msg.data);
         return;
       }
+      if(this.returnedToRoom)return;
       if(msg.kind==='stationFrame'){
         const image=msg.data.image;
         if(this.resultVisible || msg.from!==this.pilot() || msg.data.view!==this.field<HTMLSelectElement>('#link-view').value ||
@@ -493,7 +518,6 @@ export class CrewLink {
   menuReady(){
     const params = new URLSearchParams(location.search);
     if (params.get('crew') === '1') {
-      this.field('#link-host').hidden = true;
       this.open();
       const code = params.get('code') ?? '';
       if (/^[0-9]{5}$/.test(code)) {
@@ -576,7 +600,7 @@ export class CrewLink {
     if(this.restoring)return;
     const role=net.mySeat;
     const pilot=this.pilot();
-    const active=!!pilot && (role==='gunner'||role==='ops');
+    const active=!this.returnedToRoom && !!pilot && (role==='gunner'||role==='ops');
     const view=this.field<HTMLSelectElement>('#link-view');
     view.hidden=!active || this.resultVisible;
     this.field('#link-tools').hidden=!active;
@@ -787,7 +811,32 @@ export class CrewLink {
     if(!this.panel.open)this.open();
   }
 
+  returnToLobby(){
+    if(!net.inRoom)return;
+    this.returnedToRoom=true;
+    this.release();
+    this.focusView(false);
+    this.setResult();
+    this.gunHit.update(undefined);
+    this.received=this.lastFrame=this.nextUpdate=0;
+    this.cameraRtt=undefined;
+    this.station='';
+    const video=this.field<HTMLImageElement>('#link-video');
+    video.onload=null;
+    video.hidden=true;
+    video.removeAttribute('src');
+    this.field('#link-navigation').hidden=true;
+    this.field('#link-remote').classList.remove('navigating');
+    this.field('#link-sortie').textContent='';
+    this.field('#link-instruments').textContent='Waiting for the pilot';
+    this.field('#link-objective').textContent='';
+    if(this.panel.open && !this.docked)this.panel.close('lobby');
+    this.open();
+    this.render();
+  }
+
   enterFlight(){
+    this.returnedToRoom=false;
     this.clearGuestDraft();
     if(this.docked)this.dismissMenu();
     // A departing arena lead can return as a wingman under the new host.
@@ -964,6 +1013,7 @@ export class CrewLink {
     this.field('#link-retry').hidden = !this.code;
     if(!this.field('#link-status').textContent?.startsWith('Waiting for ') || !room?.players.some(p=>!p.ready))this.status('');
     if (!room) {
+      this.returnedToRoom=false;
       this.clearGuestDraft();
       this.refreshCallsign();
       const callsign=this.field<HTMLInputElement>('#link-callsign');
@@ -1248,7 +1298,7 @@ export class CrewLink {
   }
 
   private stream() {
-    if (this.resultVisible || this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
+    if (this.docked || this.returnedToRoom || this.resultVisible || this.restoring || !net.inRoom || net.isHost || net.mySeat === 'wingman') return;
     const keys = [...this.held.values()];
     if(this.fireKey)keys.push('fire');
     const editing=!!document.querySelector('#control-remapper[open],#flight-settings[open],#link-callsign:focus');
@@ -1288,6 +1338,11 @@ export class CrewLink {
   }
 
   public update(snap: HudSnapshot) {
+    if(this.returnedToRoom){
+      // A paused engine may still paint its final HUD after the room opens.
+      if(!document.getElementById('lobby-root')?.classList.contains('hidden'))return;
+      this.returnedToRoom=false;
+    }
     if ((!net.isHost && net.mySeat!=='wingman') || !net.playerId || performance.now() < this.nextUpdate) return;
     this.nextUpdate = performance.now() + 200;
     const target = snap.objectives.filter(o => !o.completed && (o.type !== 'extract' || snap.extractionReady))

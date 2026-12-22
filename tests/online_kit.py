@@ -147,9 +147,10 @@ def check(browser):
         assert page.evaluate("kitHistory.some(r=>r.blueHp===75 && r.hits===1)"), 'Expected 25 damage'
         assert page.evaluate("kitHistory.at(-1).hits===4 && kitHistory.at(-1).blueHp===0")
         page.evaluate('delete window.laneZ')
-        expect(page.locator('#arena-lobby')).to_have_text('Crew lobby')
-        page.click('#arena-lobby')
-        expect(page.locator('#lobby-root')).to_be_visible()
+        expect(page.locator('#arena-lobby')).to_have_text('Return all to lobby' if page is host else 'Crew lobby')
+    # Neither pilot chooses rematch. The relay returns everyone together.
+    for page, outcome in [(wing,'Defeat'),(host,'Victory')]:
+        expect(page.locator('#lobby-root')).to_be_visible(timeout=20000)
         expect(page.locator('#crew-link.room-docked[open]')).to_be_visible(timeout=5000)
         expect(page.locator('#link-arena-model')).to_be_visible(timeout=5000)
         expect(page.locator('#pause-screen')).to_be_hidden()

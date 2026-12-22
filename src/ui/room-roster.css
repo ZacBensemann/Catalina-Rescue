@@ -1,0 +1,46 @@
+/* The compact home screen already has #flight-squad. Only show this roster
+   while the mode browser occupies the left column. */
+#room-roster{display:none}
+#lobby-root:not(.hidden,.paused):is(.multi-browse,:has(> .room-docked))>#room-roster{
+  display:block;min-width:0;box-sizing:border-box;align-self:start;
+  background:#061b2aed;border:1px solid #9fbdc950;border-radius:5px;
+  color:#f0f6fa;font:650 14px/1.3 system-ui;
+  header{display:flex;justify-content:space-between;gap:4px;padding:10px 12px;
+    font:750 11px/1.3 system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+  header span{letter-spacing:.03em;color:#a1eaca}
+  ul{list-style:none;padding:0;margin:0;max-height:min(33dvh,300px);overflow:auto;
+    scrollbar-width:thin;scrollbar-color:#7094a6 #071b28}
+  li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;
+    border-top:1px solid #a2c2ce33;padding:8px 12px}
+  li.self{background:#123348;box-shadow:inset 3px 0 var(--gold)}
+  strong,small{overflow-wrap:anywhere}
+  small{grid-column:1/-1;color:#bdd3de;font:500 12px/1.3 system-ui}
+  em{font:700 10px system-ui;text-transform:uppercase;color:#ffd395}
+  em.ready{color:#8becbc}
+}
+@media(min-width:1061px){
+  body #lobby-root:not(.hidden,.paused):is(.multi-browse,:has(> .room-docked)):has(> #room-roster){
+    grid-template-columns:min(31vw,360px) minmax(0,360px) min(33vw,412px);
+    #room-roster{grid-area:2/2}
+    :is(#solo-setup,#crew-link.room-docked){grid-column:3}
+    @media(max-height:620px){#room-roster{grid-area:1/2}}
+  }
+}
+@media(max-width:1060px){
+  body #lobby-root:not(.hidden,.paused):is(.multi-browse,:has(> .room-docked)):has(> #room-roster){
+    #room-roster{grid-area:1/1;font-size:12px}
+    #room-roster header{padding:5px 9px}
+    #room-roster ul{display:flex;max-height:90px;scroll-snap-type:x proximity}
+    #room-roster li{flex:0 0 90%;box-sizing:border-box;scroll-snap-align:start;padding:5px 9px}
+    #room-roster small{font-size:11px}
+    #mode-library{grid-area:2/1}
+    @media(min-width:701px){
+      #mode-library .mode-list:not([hidden]){max-height:max(90px,calc(100dvh - 282px))}
+    }
+    @media(max-width:700px){
+      #room-roster{grid-area:2/1/3/3}
+      #mode-library .mode-list:not([hidden]){grid-area:3/1/4/3}
+      :is(#solo-setup,#crew-link.room-docked){grid-area:4/1/5/3}
+    }
+  }
+}

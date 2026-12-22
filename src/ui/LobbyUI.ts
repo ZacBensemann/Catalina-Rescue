@@ -89,7 +89,7 @@ export class LobbyUI {
   private betaWarning?:HTMLElement;
 
   constructor(container: HTMLElement, initialConfig: MissionConfig, onLaunch: (config: MissionConfig) => void,
-              private readonly onLeaveMatch: () => void) {
+              private readonly onLeaveMatch: () => void, private readonly onEndMatch: () => void) {
     this.container = container;
     this.config = {
       ...structuredClone(initialConfig),
@@ -241,7 +241,11 @@ export class LobbyUI {
     const finish=this.container.querySelector<HTMLButtonElement>('#btn-finish-flight')!;
     const leave=this.container.querySelector<HTMLButtonElement>('#pause-leave-match')!;
     leave.hidden=!net.inRoom && (!this.container.classList.contains('paused') || this.container.classList.contains('solo-pause'));
-    leave.textContent=net.inRoom?'Leave match':'Exit mission';
+    leave.textContent=net.inRoom?'Leave room':'Exit mission';
+    this.container.querySelector<HTMLButtonElement>('#pause-end-match')!.hidden=!net.inRoom || !net.isHost;
+    this.container.querySelector<HTMLElement>('.pause-online')!.textContent=net.isHost
+      ?'End match returns everyone to this lobby. Leave room exits just for you.'
+      :'Online play continues while this menu is open.';
     this.container.querySelector<HTMLButtonElement>('#btn-photo')!.hidden=!this.canPhotograph();
     finish.hidden=net.inRoom || !this.container.classList.contains('solo-pause');
     finish.textContent=this.finishBattle?'End battle & log':'Finish flight & log';
@@ -525,6 +529,7 @@ export class LobbyUI {
         <p class="pause-online">Online play continues while this menu is open.</p>
         <div class="pause-buttons">
           <button type="button" class="resume-note">Resume flight <span aria-hidden="true">▶</span></button>
+          <button type="button" id="pause-end-match" hidden>End match for all</button>
           <button type="button" id="pause-leave-match" hidden>Leave match</button>
           <button type="button" id="btn-photo" aria-haspopup="dialog" hidden>Photo mode</button>
           <button type="button" id="btn-paused-controls" aria-haspopup="dialog">Key bindings</button>
@@ -877,6 +882,9 @@ export class LobbyUI {
       openPilotLog(()=>net.inRoom || net.joiningRoom || net.status==='connecting' || this.container.classList.contains('paused'));
     });
     this.container.querySelector('#pause-log')!.addEventListener('click',()=>openPilotLog(()=>true));
+    this.container.querySelector('#pause-end-match')!.addEventListener('click',()=>{
+      if(this.container.classList.contains('pause-only') && net.isHost)this.onEndMatch();
+    });
     this.container.querySelector('#pause-leave-match')!.addEventListener('click',()=>{
       if(!this.container.classList.contains('pause-only'))return;
       this.onLeaveMatch();

@@ -1,4 +1,5 @@
 import {viewport} from '../ui/Viewport.ts';
+import {TALK_HOLD_MS,voicePad} from './VoicePad.ts';
 import {menuButtonDown, menuDeviceRole} from './MenuPad.ts';
 import {
   connectedDrivers,
@@ -89,6 +90,7 @@ export class InputManager {
   private mouseDownLeft = false;
   private mouseDownRight = false;
   private prevGearBtn = false;
+  private gearTap?:{index:number;start:number};
   private onToggleGear?: (down?: boolean) => void;
   private onTargetLock?: () => void;
   private onToggleCamera?: () => void;
@@ -249,6 +251,7 @@ export class InputManager {
 
   /** A menu press belongs to the menu until that particular button comes up. */
   public suppressMenuButtons(capturing=false): void {
+    this.gearTap=undefined;
     this.releaseMenuButtons();
     const prior=new Map(this.menuButtons);
     this.menuButtons.clear();
@@ -358,6 +361,7 @@ export class InputManager {
   }
 
   private releaseControls = (): void => {
+    this.gearTap=undefined;
     this.keys.clear();
     this.kbPitch = this.kbRoll = this.kbYaw = 0;
     this.mouseDownLeft = this.mouseDownRight = false;
@@ -1076,7 +1080,15 @@ export class InputManager {
       this.prevStickPause = pauseBtn;
 
       const gearBtn = this.isAutoBtn('gear') && this.autoPressed(gp,11);
-      if (gearBtn && !this.prevGearBtn) this.onToggleGear?.();
+      if(gearBtn && !this.prevGearBtn){
+        if(voicePad.index===gp.index)this.gearTap={index:gp.index,start:performance.now()};
+        else this.onToggleGear?.();
+      }
+      if(this.gearTap && !gearBtn){
+        if(this.gearTap.index===gp.index && voicePad.index===gp.index && !voicePad.consumed &&
+           !gp.buttons[11]?.pressed && performance.now()-this.gearTap.start<TALK_HOLD_MS)this.onToggleGear?.();
+        this.gearTap=undefined;
+      }
       this.prevGearBtn = gearBtn;
 
       const trimResetBtn = this.isAutoBtn('trimReset') && this.autoPressed(gp,10);

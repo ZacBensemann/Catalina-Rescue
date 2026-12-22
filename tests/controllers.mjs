@@ -296,6 +296,37 @@ test('Xbox controller pilot, gunner, and ops controls work seamlessly', () => {
   assert.equal(opsOut.interact, true);
 });
 
+test('Voice R3 distinguishes tap gear from hold talk and respects custom chords', async () => {
+  const {voicePad,availableTalkButton}=await import('../src/input/VoicePad.ts');
+  const {deviceKeyForGamepad}=await import('../src/input/ControlBindings.ts');
+  const pad=makePad({index:0,id:'Xbox Wireless Controller',mapping:'standard',axes:[0,0,0,0],buttonCount:17});
+  const deviceKey=deviceKeyForGamepad(pad);
+  assert.ok(availableTalkButton(pad,{buttons:{}}));
+  assert.ok(!availableTalkButton(pad,{buttons:{fire:{deviceKey,buttonIndex:11}}}));
+  assert.ok(!availableTalkButton(pad,{buttons:{fire:{deviceKey,buttonIndex:2,modifier:11}}}));
+  let gear=0;
+  const input=new InputManager({onToggleGear:()=>gear++});
+  const step=down=>{
+    setBtn(pad,11,down);
+    input.getPilotInput({role:'pilot', control:'keyboard', gamepadIndex:-1, label:'KB'},true);
+  };
+  mockPads=[pad];
+  voicePad.index=0;
+  try{
+    step(true);
+    assert.equal(gear,0);
+    step(false);
+    assert.equal(gear,1);
+    step(true);
+    voicePad.consumed=true;
+    step(false);
+    assert.equal(gear,1);
+  }finally{
+    voicePad.index=-1;
+    voicePad.consumed=false;
+  }
+});
+
 test('Bravo Throttle at index 0 NEVER drives Pitch or Roll even if assigned to Pilot seat', () => {
   const input = new InputManager();
   const bravoSeat = { role: 'pilot', control: 'gamepad', gamepadIndex: 0, label: 'BRAVO' };

@@ -75,3 +75,7 @@ body:has(#lobby-root.pause-only:not(.online-pause)) #crew-link-open {
   #pause-screen p{margin:-4px 0 8px;font-size:13px}
   #pause-screen .resume-note{padding-block:7px}
 }
+
+#pause-screen #pause-end-match[hidden]{display:none}
+#pause-screen #pause-end-match{color:#ffdb99;border-color:#cf9c51;background:#473622}
+#pause-screen #pause-end-match:hover{background:#655033}
