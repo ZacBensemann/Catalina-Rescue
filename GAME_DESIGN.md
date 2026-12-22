@@ -368,6 +368,12 @@
 
 ## Game Feel
 
+- [x] ~~Preserve round credit during host changes and reuse bot targeting buffers~~ *(Implemented 2026-12-22 by Codex — `25cbb8f` — Settle timed free-for-all before removing a departing winner. Reconnects recover the winning identity and personal capture totals, without restoring flag possession. Bot target selection reuses array storage.)*
+
+- [x] ~~Clear mission exits and compact touch menus~~ *(Implemented 2026-12-22 by Codex — `25cbb8f` — Menu opens flight controls. Exit mission records an unfinished solo flight as Departed. Direct Leave room is available from connected duel and crew results. Manual respawn displays directional controller hints.)*
+
+- [x] ~~Reliable aircraft selection and direct returns to Crew lobby~~ *(Implemented 2026-12-22 by Codex — `25cbb8f` — Guests can retry unconfirmed kits. The latest draft survives delayed replies. Host edits stay private until confirmed with the controller. A completed hosted arena now leads directly to room controls. Quick Play shows its ballot from pause and waits for open dialogs to close before revealing the result.)*
+
 - [x] ~~Regression checks for hosted pilot choices, direct exits and Fly packaging~~ *(Implemented 2026-12-22 by Codex — `2dd2186` — Coverage for rapid edits, mobile Quick Play departure, host duel departure, aircraft chosen before creating a carrier room and the static imports required at runtime. No shipped game code changed.)*
 
 - [x] ~~Leave multiplayer from pause and results, and retain aircraft selection across room updates~~ *(Implemented 2026-12-22 by Codex — `d31f96f` — Leave match works from an active online flight or hosted results. Roster updates respect rapid selection changes and normal completed rounds accept next-flight kits. Duels explain their Catalina restriction. Added missing server modules to the Fly build.)*

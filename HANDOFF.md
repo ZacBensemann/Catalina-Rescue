@@ -10,6 +10,7 @@
 
 **Current build** · [Fly v70](https://mayday-pacific.fly.dev/) at `2678cdd` (game code `d31f96f`) · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
+- `25cbb8f` adds loadout retry, debrief-to-room changes, touch and solo exits, transfer scoring and bot optimizations. For delayed selections run tests/hosted.py --only hosted_loadout menu_planes with LOADOUT_DELAY=1. For a full timed room use REALTIME_QUICK_ROOM=1 and VOTE_WHILE_PAUSED=settings with tests/quick_room.py. VOTE_HOST_EXIT=1 exercises voting after promotion. Tests use simulated pilots.
 - Test-only follow-up `2dd2186` checks deployment dependencies and online exits. The production build generated the same game bundle as v70. During the 180 s desktop run of tests/arena_frames.py (Mustang, 15 Cadets, squall, auto resolution) Edge on integrated AMD averaged 59.91 FPS at 1280×720. An earlier development sample dropped to 29.52 FPS. Performance can vary with load. Galaxy landscape emulation on that same GPU held 59.91 FPS at a 777×306 drawing buffer over 120 s. Physical mobile hardware still needs testing.
 - Fly v70 passed health. Two live Edge sessions joined the same room, launched with different guns and aircraft, and used Leave match independently. The public and local production builds both load `startGame-lhzLlBI8.js`.
 - `d31f96f` adds direct online exits and fixes stale aircraft selections. Run tests/menu_planes.py and tests/hosted_loadout.py against loopback.

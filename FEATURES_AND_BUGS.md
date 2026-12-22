@@ -55,6 +55,12 @@
 
 ## Multiplayer, Co-Op & VR
 
+- [x] ~~Preserve round credit during host changes and reuse bot targeting buffers~~ (Codex, 2026-12-22, `25cbb8f`)
+
+- [x] ~~Clear mission exits and compact touch menus~~ (Codex, 2026-12-22, `25cbb8f`)
+
+- [x] ~~Reliable aircraft selection and direct returns to Crew lobby~~ (Codex, 2026-12-22, `25cbb8f`)
+
 - [x] ~~Regression checks for hosted pilot choices, direct exits and Fly packaging~~ (Codex, 2026-12-22, `2dd2186`)
 
 - [x] ~~Leave multiplayer from pause and results, and retain aircraft selection across room updates~~ (Codex, 2026-12-22, `d31f96f`)

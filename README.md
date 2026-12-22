@@ -120,7 +120,7 @@ The **Next loadout** panel opens when you go down. Choose a Catalina, Corsair, M
 | 20 mm | 25 | 267 | Land four solid hits against a fresh 100-point hull. |
 | Heavy | 34 | 171 | Make short firing windows count. A miss costs the longest wait between shots. |
 
-Tap the arrows or press **7** to cycle aircraft and **8** to cycle weapons. Hold **Shift** with either key to go backwards. If a digit is bound to another action, use the arrows. After three seconds, press **Respawn**, **Enter**, or the displayed controller button when ready. Take as long as you need while the match continues. Changes take effect on your next life and preserve your points, kills, assists and deaths. Leave the selections alone to fly the same kit again.
+Tap the arrows or press **7** to cycle aircraft and **8** to cycle weapons. Hold **Shift** with either key to go backwards. If a digit is bound to another action, use the arrows. On a D-pad or joystick hat, use left and right for aircraft and up and down for guns. After three seconds, press **Respawn**, **Enter**, or the displayed controller button when ready. Take as long as you need while the match continues. Changes take effect on your next life and preserve your points, kills, assists and deaths. Leave the selections alone to fly the same kit again.
 
 **Pilot upgrade** activates at 30 career XP for the selected pilot. It adds 15% to your weapon damage when you start an offline free-for-all or team battle. Look for **+15%** beside the active loadout. Bot damage and multiplayer weapons stay unchanged.
 
@@ -306,7 +306,11 @@ The active order and countdown appear on the HUD. Orders last up to 30 seconds. 
 
 **Engine failures** apply in multiplayer team and free-for-all battles. One direct hit to a Catalina engine halves its power. A second knocks it out and starts a fire. **Reduce throttle to 10% or less for three continuous seconds** to put it out. Lower the nose to maintain airspeed. Adding power too early resets the countdown. The hull starts taking damage after four seconds, and after twelve seconds the fire spreads to the wing. Once the flames die down, bring the surviving engine back up gradually. The failed engine still needs repair. Look for smoke from the damaged side and a slowing propeller. Use right rudder for a left engine failure, or left rudder for a right engine failure. If both quit, lower the nose to preserve airspeed and glide to water. Idle below 15 knots for eight uninterrupted seconds to repair. Taking a hit or firing interrupts repairs.
 
-**Leaving a match** — Open **Lobby** during an online flight (Esc by default), then choose **Leave match**. This disconnects your pilot. Other pilots can keep flying in a hosted arena. On ordinary team and free-for-all results, choose **Crew lobby** to stay in the room or **Leave match** to disconnect. Quick Play uses **Leave room** during voting. Standard duels use the Catalina.
+**Leaving a match** — Open **Menu** during an online flight (Esc by default), then choose **Leave match**. This disconnects your pilot. Other pilots can keep flying in a hosted arena. On ordinary team and free-for-all results, choose **Crew lobby** to stay in the room or **Leave match** to disconnect. Quick Play uses **Leave room** during voting. Standard duels use the Catalina.
+
+**Between rounds** — In Crew lobby, a wingman can choose a launch aircraft and gun for arena battles. If the selection still differs from the room after three seconds, check the displayed room kit and press **Retry loadout**. Quick Play votes open at full time even if the flight menu was open. Close Settings to reach the ballot before the 15 seconds expire.
+
+**Solo exits** — Choose **Exit mission** to leave an unfinished rescue, circuit, Breakwater operation or solo dogfight. The log records a departure. Free flight retains **Finish flight & log** and solo arenas retain **End battle & log**.
 
 **Flag Run** is available directly in **Solo Play** and **Multiplayer** on the six Pacific maps. Choose your aircraft and bots. Each side can launch one eligible fighter from a carrier if you select **Team carriers**. Other pilots and bots start in the air.
 
