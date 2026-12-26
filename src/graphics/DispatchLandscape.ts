@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {pacificMaps,readPacificMap} from '../world/PacificMaps';
 import {highlandHeight} from '../../server/highlands.mjs';
+import {alpineColor} from './AlpineSurface';
 
 type Island = {x:number,z:number,r:number,h:number,seed:number};
 
@@ -10,6 +11,52 @@ const ranges:Island[]=[
   [3290,-910,2160,535],[3870,-3930,3050,1070],[1510,-6230,3440,1680],
   [-1600,-7700,3580,1920],[-3370,3880,2440,980],
 ].map(([x,z,r,h],i)=>({x,z,r,h,seed:601+i*113}));
+
+// Two Remarkables crest profiles from queenstown.bin, looking 128° across
+// Frankton Arm. Every 480 m, sample the high point in the near/far range.
+// Compress depth and sculpt the intervening spurs for this menu diorama.
+const remarks=[
+  [440,341,333,275,201,286,369,579,801,1021,1087,1013,1152,1384,1480,1550,1598,
+    1687,1728,1672,1612,1659,1704,1840,1954,1679,1684,1701,1700,1605,1580,1654,
+    1532,1423,1194,1158,981,944,706,530,250,66,41,-4,19,84,310,572,725],
+  [454,309,229,212,266,425,602,664,917,1093,1150,1178,1281,1501,1564,1550,1622,
+    1675,1592,1414,1307,1389,1471,1570,1681,1687,1779,1729,1750,1701,1754,1758,
+    1883,1876,1728,1716,1708,1768,1544,1552,1446,1549,1417,1474,1419,1482,1491,1361,1255]
+];
+
+function wakatipu(yaw:number){
+  const g=new T.PlaneGeometry(23040,8800,192,84);
+  const pos=g.attributes.position;
+  const colors=new Float32Array(pos.count*3);
+  const c=new T.Color();
+  const profile=(row:number[],x:number)=>{
+    const u=T.MathUtils.clamp(x/480+24,0,47.999);
+    const j=Math.floor(u);
+    return T.MathUtils.lerp(row[j],row[j+1],u-j);
+  };
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),d=5000+pos.getY(i);
+    const fold=ridge(x*.00085,d*.00045)-.46;
+    const spur=1-Math.abs(ridge(x*.002+fold,d*.00067)-.48)*2.5;
+    const crag=ridge(x*.005,d*.003)-.47;
+    const near=profile(remarks[0],x+fold*750)-Math.abs(d-4210-fold*1170)*.77;
+    const far=profile(remarks[1],x)-Math.abs(d-7280+fold*1440)*.76;
+    // Foothills come forward on both sides of the deep blue inlet.
+    const headland=580+590*fold-Math.abs(d-2200)*.48-Math.max(0,2300-Math.abs(x))*.39;
+    const h=Math.max(-25,Math.max(near,far,headland)+fold*325+crag*205+spur*180-106);
+    pos.setXYZ(i,x,h,-d);
+  }
+  g.computeVertexNormals();
+  const n=g.attributes.normal;
+  for(let i=0;i<pos.count;i++){
+    const slope=Math.hypot(n.getX(i),n.getZ(i))/Math.max(.01,n.getY(i));
+    alpineColor(c,pos.getX(i),pos.getZ(i),pos.getY(i),slope,n.getZ(i)*.62-n.getX(i)*.79);
+    c.toArray(colors,i*3);
+  }
+  g.setAttribute('color',new T.BufferAttribute(colors,3));
+  g.rotateY(yaw);
+  return g;
+}
 
 // The same lattice and four octaves as PacificWorld. Only sample at mesh
 // construction, with a coarser grid for far headlands in the menu.
@@ -53,9 +100,15 @@ function elevation(map:string,d:Island,x:number,z:number) {
 const vertexShader=`
   varying vec3 world;
   varying vec3 face;
+  #ifdef USE_COLOR
+    varying vec3 tint;
+  #endif
   void main(){
     world=(modelMatrix*vec4(position,1.)).xyz;
     face=normal;
+    #ifdef USE_COLOR
+      tint=color;
+    #endif
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }
 `;
@@ -108,6 +161,10 @@ uniform vec3 banks[8];
 void main(){
   vec2 p=world.xz;
   vec3 ray=normalize(world-cameraPosition);
+  #ifdef LAKE
+  float shallows=smoothstep(700.,2100.,length(p))*.36;
+  vec3 colour=mix(deep,coast,shallows);
+  #else
   float edge=10.;
   for(int i=0;i<8;i++){
     vec2 delta=p-banks[i].xy;
@@ -116,6 +173,7 @@ void main(){
   float reef=detail(p*.025);
   float shallows=1.-smoothstep(.67,1.74,edge+.52*(reef-.48));
   vec3 colour=mix(deep,coast*(.4+reef*1.04),shallows);
+  #endif
   vec2 phase=p*vec2(.072,.19);
   vec2 waves=texture2D(grain,(phase+vec2(time*.25,time*.4))/256.).rg-.5;
   waves+=.54*(texture2D(grain,(phase.yx*2.7-vec2(time*.47,time*.06))/256.).gb-.5);
@@ -148,6 +206,25 @@ void main(){
   colour=mix(colour,horizon(normalize(world-cameraPosition)),1.-exp(-distanceM*mist));
 `+finish;
 
+const alpineLand=common+`
+varying vec3 tint;
+void main(){
+  vec3 n=normalize(face);
+  float h=world.y;
+  vec2 p=world.xz;
+  float vein=detail(vec2(.68*p.x-.51*p.y,h*3.+.33*p.x+.71*p.y)*.039);
+  float gravel=noiseAt(p*.26+h*.14);
+  float shelf=smoothstep(.48,.94,n.y+.46*(vein-.5));
+  float drift=smoothstep(1160.,1510.,h+430.*(vein-.5)+165.*(gravel-.5))*shelf;
+  vec3 colour=mix(tint,vec3(.09,.106,.13),smoothstep(820.,1260.,h)*.82);
+  colour*=.36+vein*.96+gravel*.31;
+  colour=mix(colour,vec3(.9,.94,1.),drift);
+  vec3 ray=normalize(world-cameraPosition);
+  vec3 key=normalize(vec3(ray.z*.8-ray.x*.33,.83,-ray.x*.8-ray.z*.33));
+  colour*=vec3(.37,.52,.75)+vec3(1.29,1.07,.79)*max(0.,dot(n,key));
+  colour=mix(colour,vec3(.345,.51,.74),1.-exp(-length(cameraPosition-world)*mist));
+`+finish;
+
 export class DispatchLandscape {
   private readonly group=new T.Group();
   private readonly ocean:T.Mesh;
@@ -156,13 +233,14 @@ export class DispatchLandscape {
   private readonly texture:T.DataTexture;
   private readonly materials:T.ShaderMaterial[]=[];
 
-  constructor(scene:T.Scene,map:string){
+  constructor(scene:T.Scene,map:string,airborne=false){
     const region=readPacificMap(map);
+    const lake=map==='queenstown';
     // Widen the western channel in the two tight reefs so the menu's
     // rescue flotilla has an uninterrupted passage behind the hero.
     const islands=map==='tasman'?ranges:pacificMaps[region].islands.map(d=>
       (region==='lagoon'||region==='spires') && d.x<0 ? {...d,x:d.x-270} : d);
-    const alpine=map==='tasman'||map==='fjord'||map==='rift';
+    const alpine=lake||map==='tasman'||map==='fjord'||map==='rift';
     const pixels=new Uint8Array(256*256*4);
     let seed=211;
     for(let i=0;i<pixels.length;i++){
@@ -177,9 +255,9 @@ export class DispatchLandscape {
     texture.needsUpdate=true;
     const uniforms={
       time:this.clock, grain:{value:texture},
-      mist:{value:alpine ? .000094 : map==='reach' ? .00016 : .00026},
-      deep:{value:new T.Color(alpine?0x10405c:map==='coral'?0x076072:0x084467)},
-      coast:{value:new T.Color(alpine?0x288187:0x32caba)},
+      mist:{value:lake ? .000057 : alpine ? .000094 : map==='reach' ? .00016 : .00026},
+      deep:{value:new T.Color(lake?0x093f62:alpine?0x10405c:map==='coral'?0x076072:0x084467)},
+      coast:{value:new T.Color(lake?0x12869a:alpine?0x288187:0x32caba)},
       banks:{value:islands.map(d=>new T.Vector3(d.x,d.z,1/(d.r*d.r)))}
     };
     const material=(fragmentShader:string)=>{
@@ -187,8 +265,13 @@ export class DispatchLandscape {
       this.materials.push(m);
       return m;
     };
-    const ground=material(land);
-    for(const d of islands){
+    const ground=material(lake?alpineLand:land);
+    if(lake){
+      ground.vertexColors=true;
+      const backdrop=new T.Mesh(wakatipu(airborne?1.15:-.5),ground);
+      backdrop.name='Lake Wakatipu · The Remarkables';
+      this.group.add(backdrop);
+    }else for(const d of islands){
       const segments=Math.hypot(d.x,d.z)<d.r*4?52:34;
       const g=new T.PlaneGeometry(2.15*d.r,2.15*d.r,segments,segments);
       g.rotateX(-Math.PI/2);
@@ -199,7 +282,9 @@ export class DispatchLandscape {
       island.position.set(d.x,0,d.z);
       this.group.add(island);
     }
-    this.ocean=new T.Mesh(new T.PlaneGeometry(26000,26000).rotateX(-Math.PI/2),material(water));
+    const surface=material(water);
+    if(lake)surface.defines={LAKE:1};
+    this.ocean=new T.Mesh(new T.PlaneGeometry(26000,26000).rotateX(-Math.PI/2),surface);
     this.ocean.renderOrder=2;
     const atmosphere=material(sky);
     atmosphere.side=T.BackSide;

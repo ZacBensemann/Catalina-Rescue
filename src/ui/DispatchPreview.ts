@@ -23,7 +23,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
       return;
     }
     try{
-      const {DispatchScene}=await import('../graphics/DispatchScene');
+      const {DispatchScene,previewRegion}=await import('../graphics/DispatchScene');
       if(ticket!==requested || !lobby.isVisible())return;
       const selected={...lobby.previewSelection(),roomDock:root.matches('.solo-browse,.multi-browse') || !!root.querySelector('#crew-link.room-docked')};
       if(!scene){
@@ -38,7 +38,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
       if(key!==previous && canvas){
         scene.update(selected);
         previous=key;
-        Object.assign(canvas.dataset,{map:selected.sortie==='tasman'?'tasman':selected.map,
+        Object.assign(canvas.dataset,{map:previewRegion(selected),
           model:selected.model,previewSortie:selected.sortie,start:selected.start,rules:selected.rules});
       }
       requestAnimationFrame(()=>{

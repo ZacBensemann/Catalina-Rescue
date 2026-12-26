@@ -4,6 +4,7 @@ import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {reliefTile} from './ChartTile';
 import type { HudSnapshot, IslandInfo } from '../types';
+import {lakeDatum,queenstownLandmarks,queenstownRunway} from '../world/QueenstownGrid';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
 
@@ -14,6 +15,7 @@ const previewDash = [2,4];
 const flagTeams=['red','blue'] as const;
 const flagColors={red:'#ff675d',blue:'#57caff'};
 const mapLabel = 'North-up moving map';
+const alpineEnds=[queenstownRunway(0,-945.5),queenstownRunway(0,945.5)];
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
@@ -282,7 +284,8 @@ export class FlightMap {
       this.canvas.height = Math.round(h*dpi);
     }
     const span = scales[this.zoom], px = w/span;
-    const title=chart ? 'TASMAN' : pacificMaps[snap.pacificMap??'lagoon'].chart;
+    const alpine=!!snap.airfield?.queenstown;
+    const title=chart ? (alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
     const scale=distance(span);
     if(this.title.textContent!==title)this.title.textContent=title;
     if(this.scale.textContent!==scale)this.scale.textContent=scale;
@@ -306,8 +309,8 @@ export class FlightMap {
       // Texel (300,500) is the runway datum. Offsetting by half a texel
       // keeps the centre of the DEM sample aligned at taxi zoom levels.
       c.drawImage(chart,X(-24040),Y(-40040),chart.width*80*px,chart.height*80*px);
-      const [a,b] = airportEnds;
-      c.lineWidth=Math.max(3,18*px);
+      const [a,b] = alpine?alpineEnds:airportEnds;
+      c.lineWidth=Math.max(3,(alpine?45:18)*px);
       c.strokeStyle='#24333c';
       line(X(a.x),Y(a.z),X(b.x),Y(b.z));
       c.lineWidth=Math.max(1,4*px);
@@ -597,14 +600,47 @@ export class FlightMap {
       c.font = '600 10px "Segoe UI",sans-serif';
       c.textAlign='left';
       c.lineJoin='round';
-      for(const [name,x,z] of landmarks) {
-        const u=X(x),v=Y(z), airport=name==='NZMK';
+      if(alpine && this.expanded && w>=185 && h>=122){
+        // Queenstown's DEM is relative to the lake. Match the chart's
+        // unshaded 200 m colour bands, but label them in cockpit metres ASL.
+        c.fillStyle='#041d29ed';
+        c.fillRect(4,h-21,174,17);
+        c.fillStyle='#eef5ee';
+        c.fillText('m ASL',9,h-9);
+        for(let i=0;i<3;i++){
+          const u=47+i*43,band=i*.4;
+          c.fillStyle=`rgb(${74+band*119} ${115+band*68} ${80+band*100})`;
+          c.fillRect(u,h-17,9,9);
+          c.fillStyle='#eef5ee';
+          c.fillText(String(lakeDatum+i*800),u+12,h-9);
+        }
+        labels.push({x:4,y:h-9,right:178});
+      }
+      const thresholds=alpine && 1891*px>=54 && h>=74;
+      if(thresholds){
+        for(const [i,end] of alpineEnds.entries()){
+          const u=X(end.x),v=Y(end.z);
+          if(u<11 || u>w-11 || v<0 || v>h)continue;
+          const top=v+(i===0?22:-14);
+          if(top<14 || top>h-5 || (top<38 && u<35) ||
+            (Math.abs(top-h/2)<17 && Math.abs(u-w/2)<22) ||
+            labels.some(p=>Math.abs(p.y-top)<17 && u<p.right+10))continue;
+          c.fillStyle='#041d29ed';
+          c.fillRect(u-10,top-11,20,14);
+          c.fillStyle='#fff2c8';
+          c.fillText(i===0?'05':'23',u-6,top);
+          labels.push({x:u-10,y:top,right:u+10});
+        }
+      }
+      for(const [name,x,z] of alpine?queenstownLandmarks:landmarks) {
+        const u=X(x),v=Y(z), airport=name==='NZMK'||name==='NZQN';
         if(airport) marker(x,z,'#ffdb78','extract');
         if(u<0 || v<10 || u>w || v>h-4)continue;
         const length=c.measureText(name).width;
-        const left = u+length+12>w ? u-length-10 : u+10;
-        const top = v-6;
-        if(!airport && (labels.some(p=>Math.abs(p.y-top)<13 && left<p.right && left+length>p.x)
+        const left = airport && thresholds ? u-length/2 : u+length+12>w ? u-length-10 : u+10;
+        const top = airport && thresholds ? v-16 : v-6;
+        if(alpine && (left<2 || left+length>w-2 || top<11 || (top<35 && left<27)))continue;
+        if((alpine || !airport) && (labels.some(p=>Math.abs(p.y-top)<13 && left<p.right && left+length>p.x)
           || (Math.abs(top-h/2)<15 && left<w/2+14 && left+length>w/2-14))) continue;
         labels.push({x:left,y:top,right:left+length});
         if(!airport) dot(u,v,2,'#efe7d0');
@@ -615,7 +651,7 @@ export class FlightMap {
       }
     }
     if(chart && snap.airfield) {
-      const [,x,z]=landmarks[snap.airfield.destination];
+      const [,x,z]=(snap.airfield.queenstown?queenstownLandmarks:landmarks)[snap.airfield.destination];
       c.setLineDash([6,4]);
       c.strokeStyle='#ffcc69';c.lineWidth=1.6;
       line(w/2,h/2,X(x),Y(z));

@@ -1,0 +1,21 @@
+MAYDAY PACIFIC
+New Zealand terrain credits
+
+Tasman Bay and Queenstown use Mapzen Terrain Tiles from the AWS Open Data
+Registry, resampled into 80 metre grids for simulated flight.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+New Zealand elevation data
+Copyright 2011 Crown copyright (c) Land Information New Zealand and the
+New Zealand Government. All rights reserved.
+Licensed under Creative Commons Attribution 3.0 New Zealand.
+https://creativecommons.org/licenses/by/3.0/nz/
+
+Global SRTM and GMTED2010 data courtesy of the U.S. Geological Survey.
+Global ETOPO1 relief courtesy of NOAA National Centers for Environmental
+Information, U.S. Department of Commerce.
+
+Queenstown elevations are relative to the game's Lake Wakatipu surface,
+310 metres above sea level. Shorelines, airfields and scenery have been
+adapted for gameplay. These maps are unsuitable for real-world navigation.

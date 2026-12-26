@@ -7,7 +7,7 @@ let coast:Uint8Array|undefined;
 // from the same dry samples and -4 m submerged edge used by the terrain.
 // R stores signed coast distance in 4 m steps. G distinguishes low estuary
 // margins from rocky headlands using a moving window of nearby elevations.
-export function prepareTasmanCoast(grid:Int16Array){
+export function prepareTasmanCoast(grid:Int16Array,save=true){
   if(grid.length!==width*height)throw new RangeError('Invalid Tasman coast grid');
   const packed=new Uint8Array(grid.length*2);
   const distance=new Uint16Array(grid.length);
@@ -58,7 +58,8 @@ export function prepareTasmanCoast(grid:Int16Array){
       packed[i*2+1]=255-Math.min(255,relief*2);
     }
   }
-  coast=packed;
+  if(save)coast=packed;
+  return packed;
 }
 
 // This runs in the existing ocean pass, upstream of glints, lighting, fog
@@ -91,11 +92,11 @@ const water=/* glsl */ `
 `;
 
 /** Bind before the first render. Only CPU bytes persist between missions. */
-export function bindTasmanCoast(material:ShaderMaterial){
-  if(!coast || material.uniforms.uTasmanCoast)return;
+export function bindTasmanCoast(material:ShaderMaterial,shore=coast){
+  if(!shore || material.uniforms.uTasmanCoast)return;
   const anchor=/vec3\s+lagoonAqua\s*=\s*mix\([^;]+;/;
   if(!anchor.test(material.fragmentShader))return;
-  const map=new DataTexture(coast,width,height,RGFormat);
+  const map=new DataTexture(shore,width,height,RGFormat);
   map.name='Tasman tidal margins';
   map.minFilter=map.magFilter=LinearFilter;
   map.needsUpdate=true;

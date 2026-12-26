@@ -105,20 +105,23 @@ function transport(p:Paint,x:number,z:number){
   }
 }
 
-function airfield(){
+function airfield(queenstown=false){
   const p=new Paint(),white=0xf2eee0;
-  p.shape(new T.CylinderGeometry(1,1.1,13,34).scale(348,1,800),0x6f8747,0,-2.7,0);
-  p.box(0x484948,0,3.87,0,40,.22,1020);
+  const length=queenstown?1891:1020;
+  const edge=queenstown?22.5:20;
+  p.shape(new T.CylinderGeometry(1,1.1,13,34).scale(348,1,queenstown?1180:800),
+    queenstown?0x91864f:0x6f8747,0,-2.7,0);
+  p.box(queenstown?0x363b40:0x484948,0,3.87,0,edge*2,.22,length);
   p.box(0x8c9081,-91,3.87,-29,145,.21,375);
   for(const s of [-1,1]){
-    p.box(white,s*18.9,3.995,0,.34,.01,1015);
+    p.box(white,s*(edge-1.1),3.995,0,.34,.01,length-5);
     for(let i=0;i<6;i++)p.box(white,s*(1.8+i*2.8),3.995,19,1.65,.01,17);
-    for(let z=-480;z<500;z+=36){
-      p.box(0x667775,s*21,4.15,z,.42,.7,.42);
-      p.box(white,s*21,4.6,z,.34,.32,.34);
+    for(let z=queenstown?-928:-480;z<(queenstown?940:500);z+=36){
+      p.box(0x667775,s*(edge+1),4.15,z,.42,.7,.42);
+      p.box(white,s*(edge+1),4.6,z,.34,.32,.34);
     }
   }
-  for(let z=-490;z<500;z+=35)p.box(white,0,3.995,z,.48,.01,17);
+  for(let z=queenstown?-910:-490;z<(queenstown?920:500);z+=35)p.box(white,0,3.995,z,.48,.01,17);
   for(let i=0;i<6;i++){
     const z=-155+52*i;
     p.box(0x9aaba4,-118,10,z,44,13,41);
@@ -136,7 +139,7 @@ function airfield(){
     p.shape(new T.ConeGeometry(4+i%4,14+i%9,6),i%2?0x304f38:0x456337,
       Math.cos(t)*252,10,Math.sin(t)*595);
   }
-  return p.finish('Motueka strip');
+  return p.finish(queenstown?'Queenstown · NZQN runway 05/23':'Motueka strip');
 }
 
 function circuit(){
@@ -453,7 +456,9 @@ export class DispatchProps {
       this.storm={weather:new NatureWeather(scene,{hurricane:true,cloudBase:210}),
         ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
     }
-    else if(opts.sortie==='tasman')this.root.add(airfield());
+    else if(opts.sortie==='tasman'){
+      if(!opts.queenstown || opts.start==='runway' || opts.start==='cold')this.root.add(airfield(opts.queenstown));
+    }
     else if(opts.sortie==='dogfight' || opts.sortie==='tag' || opts.sortie==='coop-tag'){
       if(opts.map==='tasman')this.root.add(airfield());
       const escort=fighter(opts.carrier);

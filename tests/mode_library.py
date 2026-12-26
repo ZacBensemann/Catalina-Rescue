@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 28, 'multi': 16}[group])
+        expect(choices).to_have_count({'solo': 30, 'multi': 18}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -79,7 +79,7 @@ def check(browser, mobile):
     def choose(group, mode, sortie, **fields):
         select(group, mode)
         expect(room).to_be_hidden()
-        preview(sortie)
+        preview('tasman' if sortie == 'queenstown' else sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
         if 'pacific_start' in fields:
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(28)
+        expect(choices).to_have_count(30)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -119,6 +119,28 @@ def check(browser, mobile):
         choose('solo', 'tasman', 'tasman')
         expect(scene).to_have_attribute('data-map', 'tasman')
         expect(page.locator('#nz-start')).to_be_visible()
+        starts = page.locator('#nz-start')
+        motueka = starts.evaluate('s => Array.from(s.options, o => o.value)')
+        starts.select_option('rescue')
+        expect(page.locator('#nz-plane')).to_be_disabled()
+        choose('solo', 'queenstown', 'queenstown', nz_plane='cessna', nz_start='runway')
+        expect(scene).to_have_attribute('data-map', 'queenstown')
+        expect(page.locator('#nz-plane')).to_be_enabled()
+        expect(page.locator('#nz-raft-entry')).to_be_hidden()
+        expect(page.locator('.dispatch h2')).to_contain_text('NZQN')
+        expect(launch).to_contain_text('Fly NZQN')
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == ['runway','cold','air','bay','peaks']
+        for start in ('bay', 'peaks'):
+            starts.select_option(start)
+            preview('tasman', start=start)
+        page.screenshot(path=shots / f'mode-queenstown-{name}.png')
+        choose('solo', 'tasman', 'tasman')
+        expect(scene).to_have_attribute('data-map', 'tasman')
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == motueka
+        starts.select_option('abel')
+        preview('tasman', start='abel')
+        expect(page.locator('#nz-plane')).to_be_enabled()
+        starts.select_option('runway')
         choose('solo', 'free', 'free', pacific_start='air', naval_count='0')
         choose('solo', 'deck', 'free', pacific_start='carrier')
         expect(page.locator('#pacific-plane')).to_have_value(re.compile(r'^(corsair|spitfire|zero|mustang)$'))

@@ -164,7 +164,7 @@ export class PacificWorld {
   private readonly cascades?:Cascades;
   private readonly seabirds?:Seabirds;
 
-  constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon') {
+  constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon',private readonly lakeShore?:Uint8Array) {
     this.scene = scene;
     this.dayEnvironment = scene.environmentIntensity;
     if (!tasman) this.textures = createEnvironmentTextures();
@@ -838,7 +838,7 @@ export class PacificWorld {
       `,
     });
 
-    if(this.tasman)bindTasmanCoast(oceanMat);
+    if(this.tasman)bindTasmanCoast(oceanMat,this.lakeShore);
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.oceanMesh.onBeforeRender=renderer=>this.setFogOutput(renderer);
     // Let opaque terrain and cockpit depth reject hidden water before shading.

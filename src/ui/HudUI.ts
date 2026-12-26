@@ -1193,7 +1193,7 @@ export class HudUI {
       }
     }
     if (snap.airfield) {
-      pill = snap.airfield.model + ' / ' + snap.airfield.clock;
+      pill = snap.airfield.model + ' / ' + snap.airfield.clock + (snap.airfield.queenstown?' / NZQN · '+snap.airfield.asl+' m ASL':'');
       setReadout(q('#run-guide'),snap.airfield.hint);
     }
     if (snap.sortie === 'circuit') {

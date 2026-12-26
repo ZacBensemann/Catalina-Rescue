@@ -36,6 +36,7 @@ const [solo,flight,multi]:Category[]=[
   {id:'free',title:'Free flight',symbol:'M12 2a10 10 0 1 0 .1 0M16 8l-3 5-5 3 3-5Z',modes:[
     ['free','Free flight · Pacific','Explore the islands at your own pace','M2 17h20M3 13h3a6 6 0 0 1 12 0h3M12 2v2M4 5l2 2m14-2-2 2M6 21h12'],
     ['tasman','Free flight · Tasman','Fly from Motueka or practise raft rescue','M2 19 11 4l5 9 2-4 4 10ZM7 11l3 1 2-2 3 2'],
+    ['queenstown','Free flight · Queenstown','Explore Lake Wakatipu and the Remarkables','M2 16 8 6l3 5 4-8 7 13ZM2 20h20M12 9l3 2 3-2'],
     ['deck','Carrier takeoff','Launch from the flight deck','M3 20 7 8h10l4 12ZM12 15V2m-4 4 4-4 4 4'],
     ['naval','Naval patrol','Hunt three gunboats','M2 12h20l-4 5H6ZM7 12V8h9v4m-5-4V3h5v2h-5M3 21q2-2 5 0t5 0t5 0'],
   ]},
@@ -92,7 +93,7 @@ function sortie(id:string){
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom'||id==='coop-custom')return '';
   if(['formation','naval','breakwater','coastal','coop-coastal','blackout','coop-blackout','deck'].includes(id))return 'free';
-  return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
+  return ['run','volcano','circuit','tasman','queenstown','free'].includes(id)?id:'dogfight';
 }
 
 function sectionTitle(id:string){

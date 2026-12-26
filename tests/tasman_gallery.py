@@ -16,6 +16,8 @@ from playwright.sync_api import expect, sync_playwright
 url = os.environ['GAME_URL'].rstrip('/')
 if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
     raise ValueError('Run via tests/hosted.py --only tasman_gallery')
+alpine=os.getenv('GALLERY_QUEENSTOWN')=='1'
+code='NZQN' if alpine else 'NZMK'
 label = os.getenv('GALLERY_LABEL', 'gallery')
 if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', label):
     raise ValueError('Invalid gallery label')
@@ -27,12 +29,12 @@ expect.set_options(timeout=30000)
 def benchmark(page, canvas, renderer):
     camera = page.locator('#btn-hud-cam')
     expect(camera).to_contain_text('CHASE')
-    expect(page.locator('#run-guide')).to_contain_text('NZMK')
+    expect(page.locator('#run-guide')).to_contain_text(code)
     page.evaluate('() => document.fonts.ready.then(() => true)')
     page.wait_for_timeout(3000)
     report = canvas.evaluate("""canvas => new Promise((resolve, reject) => {
         const guide = document.querySelector('#run-guide');
-        const distance = () => Number(guide.textContent.match(/NZMK\\s+([\\d.]+) KM/)?.[1]);
+        const distance = () => Number(guide.textContent.match(/(?:NZMK|NZQN)\\s+([\\d.]+) KM/)?.[1]);
         const fromKm = distance(), gaps = [], sizes = {};
         const timeout = setTimeout(() => reject(Error('Tasman frame sampling stalled')), 30000);
         let start, last;
@@ -66,7 +68,7 @@ def benchmark(page, canvas, renderer):
     expect(page.locator('#hud-end-modal')).to_be_hidden()
     assert report['toKm'] < report['fromKm'], report
     report.update(renderer=renderer, label=label)
-    print('Tasman C172 NZMK approach rAF', json.dumps(report, sort_keys=True), flush=True)
+    print(code+' C172 approach rAF', json.dumps(report, sort_keys=True), flush=True)
 
 
 def check_image(page, frame, path):
@@ -111,16 +113,16 @@ def capture(browser, plane, start, measure=False):
         expect(panel.locator('#fs-clock')).to_have_text('14:00')
         panel.locator('button[type=submit]').click()
         expect(panel).to_be_hidden()
-        choose_sortie(page, 'tasman')
+        choose_sortie(page, 'queenstown' if alpine else 'tasman')
         page.select_option('#nz-plane', plane)
         page.select_option('#nz-start', start)
         page.click('#btn-run')
-        expect(page.locator('.flight-map-bar span').first).to_have_text('TASMAN')
+        expect(page.locator('.flight-map-bar span').first).to_have_text('NZQN' if alpine else 'TASMAN')
         pill = page.locator('#hud-mission-pill')
         expect(pill).to_contain_text('14:00')
         expect(pill).to_contain_text('C172' if plane == 'cessna' else 'MITCHELL')
         if start == 'runway':
-            expect(page.locator('#run-guide')).to_contain_text('RWY 02')
+            expect(page.locator('#run-guide')).to_contain_text('RWY 05' if alpine else 'RWY 02')
         else:
             expect(page.locator('#run-guide')).to_contain_text('KM /')
         if plane == 'mitchell':
@@ -152,7 +154,7 @@ def capture(browser, plane, start, measure=False):
                 for (let i = 0; i < 24; i++) await new Promise(requestAnimationFrame);
             }""")
             expect(page.locator('#hud-end-modal')).to_be_hidden()
-            path = shots / f'{label}-tasman-{start}-{plane}-{view}.png'
+            path = shots / f'{label}-{"queenstown" if alpine else "tasman"}-{start}-{plane}-{view}.png'
             frame = page.screenshot(path=path)
             check_image(page, frame, path)
             assert not errors, errors
@@ -170,6 +172,6 @@ with sync_playwright() as driver:
         else:
             capture(browser, 'mitchell', 'runway')
             capture(browser, 'cessna', 'air')
-            capture(browser, 'mitchell', 'abel')
+            capture(browser, 'mitchell', 'peaks' if alpine else 'abel')
     finally:
         browser.close()

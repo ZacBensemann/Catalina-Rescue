@@ -11,6 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
+import {loadQueenstown} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
 import {readRescueOrder,type RescueOrder} from './game/TasmanContact';
@@ -187,8 +188,8 @@ export function startGame(crew: CrewLink) {
       const label=button.textContent;
       const room=net.roomCode;
       launching=true;
-      button.disabled=true;button.textContent='Loading Tasman...';
-      try {await loadTerrain();}
+      button.disabled=true;button.textContent=cfg.queenstown?'Loading Queenstown…':'Loading Tasman...';
+      try {await (cfg.queenstown?loadQueenstown():loadTerrain());}
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
       finally{launching=false;}
       button.disabled=false;button.textContent=label;

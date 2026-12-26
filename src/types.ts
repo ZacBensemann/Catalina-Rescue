@@ -69,7 +69,8 @@ export interface MissionConfig {
   escorts?: number;
   allySkill?: Difficulty;
   conditions?: Conditions;
-  airSpawn?: 'abel'|'mapua';
+  airSpawn?: 'abel'|'mapua'|'bay'|'peaks';
+  queenstown?:boolean;
   region?: 'tasman'|'pacific';
   model?: 'cessna'|Fighter|'catalina';
   start?: 'cold'|'runway'|'air';
@@ -286,7 +287,7 @@ export interface HudSnapshot {
   ordnanceCooldown?:number;
   bombs?:{ordnance?:'bomb'|'torpedo';flightId?:number;x:number;y:number;inFront:boolean;reload:number;boats:number;leads?:import('./ui/NavalLead').NavalCue[]};
   flightGear?:string;
-  airfield?: {gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
+  airfield?: {queenstown?:boolean;asl?:number;gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;
   approachAssist: boolean;

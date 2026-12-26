@@ -8,6 +8,8 @@
 !src/**
 !public/
 !public/tasman.bin
+!public/queenstown.bin
+!public/terrain-credits.txt
 !public/detail-fx-notices.txt
 !public/lighting/
 !public/lighting/noordhoek_sunset_4k.hdr

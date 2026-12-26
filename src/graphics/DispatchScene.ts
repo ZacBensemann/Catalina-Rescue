@@ -17,7 +17,12 @@ export type DispatchOptions={
   livery?:Livery;
   roomDock?:boolean;
   canyonReverse?:boolean;
+  queenstown?:boolean;
 };
+
+export function previewRegion(options:DispatchOptions){
+  return options.sortie==='tasman'?(options.queenstown?'queenstown':'tasman'):options.map;
+}
 
 function stance(options:DispatchOptions){
   if(options.carrier || options.sortie==='qualification')return 'taxi';
@@ -83,12 +88,12 @@ export class DispatchScene {
   update(options:DispatchOptions){
     if(this.disposed)return;
     const old=this.current;
-    const map=options.sortie==='tasman'?'tasman':options.map;
-    if(!old || map!==(old.sortie==='tasman'?'tasman':old.map)){
-      this.world?.dispose();
-      this.world=new DispatchLandscape(this.scene,map);
-    }
+    const map=previewRegion(options);
     const pose=stance(options);
+    if(!old || map!==previewRegion(old) || (options.queenstown && (stance(old)==='air')!==(pose==='air'))){
+      this.world?.dispose();
+      this.world=new DispatchLandscape(this.scene,map,pose==='air');
+    }
     if(!old || old.model!==options.model || old.livery?.id!==options.livery?.id || stance(old)!==pose){
       const former=this.plane;
       this.plane=new HangarModel(this.scene,options.model,options.livery,former,pose);
@@ -99,7 +104,7 @@ export class DispatchScene {
       ortho.top=ortho.right=r;
       ortho.updateProjectionMatrix();
     }
-    if(!old || old.map!==options.map || old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
+    if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
        old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
       this.props?.dispose();
       this.props=new DispatchProps(this.scene,options);
@@ -159,7 +164,7 @@ export class DispatchScene {
       root.position.y=27.25-.5*Math.sin(t*.24)+.14*Math.sin(t*.79);
       root.rotation.set(.084+.009*Math.cos(t*.54),0,.031*Math.sin(t*.57),'YXZ');
     }else if(air){
-      root.position.y=120+Math.sin(t*.32)*.95;
+      root.position.y=(opts.queenstown?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120)+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;
@@ -212,6 +217,12 @@ export class DispatchScene {
     let yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
     let pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
       (air ? .204 : .132)+.026*Math.sin(.18*t);
+    if(opts.queenstown && !tall){
+      // Frame the peaks above the wing and keep the lake in the centre gap.
+      y=air ? .65 : .63;
+      const span=horizontalSpan/(distance*aspect);
+      pitch=Math.atan(Math.min(air ? .34 : .19,(air ? .23 : .12)*span))+.009*Math.sin(.18*t);
+    }
     const canyon=this.props?.canyon;
     if(canyon){
       // Look along this route's actual first approach. Rotate the aircraft

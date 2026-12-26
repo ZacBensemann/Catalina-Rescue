@@ -81,6 +81,8 @@ import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
 import { TasmanRescueScene } from '../graphics/TasmanRescueScene';
 import { TasmanRescuePanel } from '../ui/TasmanRescuePanel';
+import {Queenstown,lakeShore} from '../world/Queenstown';
+import {lakeDatum,queenstownFinal,queenstownLandmarks,queenstownStart,queenstownStrip} from '../world/QueenstownGrid';
 import { Tasman, landmarks, course, strip, runwayPosition } from '../world/Tasman';
 import { Mitchell } from '../entities/Mitchell';
 import { LandPlane } from '../entities/LandPlane';
@@ -169,7 +171,7 @@ export class GameEngine {
     if(multiplayer.isHost)multiplayer.sendGameEvent('flightBomb',{ordnance:torpedo?'torpedo':undefined,flightId:this.formation?.flightId,drop:[...p.toArray(),...v.toArray()]});
   }
   private crewCamera=new CrewCamera();
-  private tasman?: Tasman;
+  private tasman?: Tasman|Queenstown;
   private gearContact?:GearContact;
   private landPlane?: LandPlane|Mitchell;
   private dorsalReady=0;
@@ -498,7 +500,7 @@ export class GameEngine {
 
   private finalCollision=false;
   private showCrash(collision=false){
-    if(this.crashReplay || this.formation?.duel || this.impactReason==='Outside the Tasman chart')return;
+    if(this.crashReplay || this.formation?.duel || this.impactReason.startsWith('Outside the '))return;
     const {position,quaternion,velocity}=this.flight;
     const sea=this.weatherSystem.getState().seaState;
     const ground=(x:number,z:number)=>this.tasman ? this.tasman.height(x,z)??-10 : this.world.getIslandCollisionHeight(x,z);
@@ -1108,7 +1110,7 @@ export class GameEngine {
     this.input = new InputManager({
       onLandAction: action=>{
         if(!this.tasman || this.paused || !this.canResume())return;
-        if(action==='destination') this.destination=(this.destination+1)%landmarks.length;
+        if(action==='destination') this.destination=(this.destination+1)%(this.config.queenstown?queenstownLandmarks:landmarks).length;
         if(action==='engine') this.flight.engineRunning=!this.flight.engineRunning;
         if(action==='parking') this.parkingBrake=!this.parkingBrake;
       },
@@ -1372,10 +1374,12 @@ export class GameEngine {
         this.scene.add(ship);
       }
     }
-    this.world = new PacificWorld(this.scene,useTasman,config.pacificMap);
+    this.world = new PacificWorld(this.scene,useTasman,config.pacificMap,config.queenstown?lakeShore:undefined);
     if(this.skyMap)this.world.setPhotoSky(this.skyMap);
     if(!useTasman)prepareFlightChart(config.pacificMap??'lagoon');
-    this.tasman = useTasman ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
+    const detailedNZ=!this.showTouch && Number(this.graphics.detail)>1;
+    this.tasman = config.queenstown ? new Queenstown(this.scene,!this.showTouch && Number(this.graphics.detail)>=1)
+      : useTasman ? new Tasman(this.scene,detailedNZ) : undefined;
     if(config.tasmanArena)this.world.regionalTerrain=this.tasman;
     setTasmanGround(this.localArena && config.tasmanArena ? this.tasman : undefined);
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
@@ -1441,13 +1445,16 @@ export class GameEngine {
       const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
-      if(config.skydive){
+      if(config.queenstown){
+        const entry=queenstownStart(start,config.airSpawn);
+        this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
+      }else if(config.skydive){
         const run=jumpStart();
         this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
         this.flight.throttle=.88;
         this.input.setFlaps(0);
       }else this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course,!abel && !mapua);
-      if(!multiplayer.inRoom && !config.tasmanDrill && !config.tasmanPilot){
+      if(!multiplayer.inRoom && !config.tasmanDrill && !config.tasmanPilot && this.tasman instanceof Tasman){
         this.jump=new JumpFlight(this.scene,this.camera,this.tasman!,!!config.skydive,model==='cessna'?2.3:model==='catalina'?6:4);
       }
       this.destination=0;
@@ -2167,7 +2174,7 @@ export class GameEngine {
     this.tasman?.contacts.begin(this.flight.position,this.flight.quaternion);
     if(this.tasman && !this.config.tasmanArena){
       const {x,z}=this.flight.position;
-      const r=strip(x,z);
+      const r=this.config.queenstown?queenstownStrip(x,z):strip(x,z);
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
       const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) || this.input.padGround;
@@ -2213,7 +2220,7 @@ export class GameEngine {
     }
     if(this.tasman && !this.config.tasmanArena){
       const {x,y,z}=this.flight.position;
-      this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
+      this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? (this.config.queenstown?'Outside the Queenstown chart':'Outside the Tasman chart')
         : physHit.terrainDamage>=100 ? (this.flight.grounded && this.flight.gearExtension < 1 ? 'Landing gear not locked down' : 'Hard ground impact')
         : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
@@ -2296,7 +2303,7 @@ export class GameEngine {
       const disabled=f.leftEngineDamage>=100 && f.rightEngineDamage>=100 &&
         (!this.landPlane || this.config.model==='mitchell');
       this.service.sample(dt,{
-        altitude:p.y,clearance:p.y-Math.max(waveH,ground),speed:Math.hypot(f.velocity.x,f.velocity.z),
+        altitude:p.y+(this.config.queenstown?lakeDatum:0),clearance:p.y-Math.max(waveH,ground),speed:Math.hypot(f.velocity.x,f.velocity.z),
         contact,disabled,idle:!f.engineRunning||disabled||f.throttle<=.02,
         wing:damage?Math.max(damage.left,damage.right):0,storm:this.natureWeather?.field.localStorm??0
       });
@@ -2957,12 +2964,13 @@ export class GameEngine {
     const f=this.flight, mins=Math.floor(this.weatherSystem.hour*60);
     const model=this.config.model==='cessna'?'C172':isFighter(this.config.model)?fighters[this.config.model].label.toUpperCase():'PBY';
     const clock=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
-    const [destination,x,z]=landmarks[this.destination];
+    const [destination,x,z]=(this.config.queenstown?queenstownLandmarks:landmarks)[this.destination];
     const hint=!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
-      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':'RWY 02 / SHIFT POWER / S ROTATE':
+      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.queenstown?'RWY 05':'RWY 02')+' / '+this.input.keyLabel('throttleUp')+' POWER / '+this.input.keyLabel('pitchUp')+' ROTATE':
       f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
+      (this.config.queenstown && !this.destination && queenstownFinal(f.position,f.velocity)) ||
       destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
-    return {model,clock,hint,gear:f.gearState,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
+    return {model,clock,hint,queenstown:this.config.queenstown,asl:this.config.queenstown?Math.round(f.position.y+lakeDatum):undefined,gear:f.gearState,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
   }
 
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
