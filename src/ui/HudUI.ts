@@ -1,6 +1,7 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
 import {CircuitDisplay} from './CircuitDisplay';
+import {DeckDisplay} from './DeckDisplay';
 import {RescueDisplay} from './RescueDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
 import {natureNames} from '../game/FlightLabels';
@@ -173,6 +174,7 @@ export class HudUI {
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly trial:CircuitDisplay;
   private readonly nature: NatureDisplay;
+  private readonly deck: DeckDisplay;
   private readonly rescue: RescueDisplay;
   private readonly evac:EvacDisplay;
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
@@ -254,6 +256,7 @@ export class HudUI {
     this.buildDom();
     this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
+    this.deck=new DeckDisplay(this.container);
     this.rescue=new RescueDisplay(this.container,callbacks.onSignalSurvivor,callbacks.onSteerSurvivor);
     this.evac=new EvacDisplay(this.container);
     this.quickVote=new QuickVote(this.arenaResults,callbacks.onArenaVote);
@@ -1074,6 +1077,11 @@ export class HudUI {
       }
     }
     if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
+    this.deck.update(snap);
+    if(snap.deckFlight){
+      pill=snap.approachAssist && snap.deckFlight.phase==='approach'?'CV-47  /  GLIDE ASSIST · CONTROL POWER':'CV-47  /  CARRIER QUALIFICATION';
+      setReadout(guide,'');
+    }
     if(snap.nature)pill=natureNames[snap.nature];
     if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
@@ -1409,6 +1417,13 @@ export class HudUI {
           setReadout(q('#end-summary'),'Rejoining your crew in '+Math.ceil(snap.standings.rejoin)+' s · '+snap.score+' team points');
           return;
         }
+      }
+      if(snap.deckFlight){
+        const d=snap.deckFlight,won=snap.missionState==='victory';
+        setReadout(q('#end-title'),won?'Carrier qualified':'Approach unsuccessful');
+        setReadout(q('#end-summary'),won?'Wire '+d.wire+' · '+d.score+' pts · '+d.attempt+' approach'+(d.attempt===1?'':'es')
+          :(snap.impactReason || d.hint || 'Flight lost')+' · Try another approach');
+        return;
       }
       if(snap.nature){
         const result=natureResult(snap);

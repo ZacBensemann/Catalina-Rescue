@@ -1,4 +1,7 @@
 import {dispatchFinish} from './DispatchChain';
+import {deckAssist} from './DeckAssist';
+import {DeckQualification} from './DeckQualification';
+import {RecoveryDeck} from '../graphics/RecoveryDeck';
 import {CarrierLaunch,carrierSite,teamCarrierSites} from './CarrierLaunch';
 import {createCarrier} from '../world/Carrier';
 import type {SquadOrder} from './Arena';
@@ -178,6 +181,8 @@ export class GameEngine {
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
   private formation?: Formation;
+  private deckFlight?:DeckQualification;
+  private recoveryDeck?:RecoveryDeck;
   private carrierLaunch?:CarrierLaunch;
   private carrier?:{x:number,z:number};
   private teamCarriers?:ReturnType<typeof teamCarrierSites>;
@@ -271,7 +276,7 @@ export class GameEngine {
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
-      this.config.sortie==='free' && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
+      this.config.sortie==='free' && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
       !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
   }
 
@@ -898,6 +903,9 @@ export class GameEngine {
     this.touch?.ground(true,false,false);
     this.touchGroundHeld=false;
 
+    this.recoveryDeck?.dispose();
+    this.recoveryDeck=undefined;
+    this.deckFlight=undefined;
     this.natureWeather?.dispose();
     this.natureWeather=undefined;
     this.tag?.dispose();
@@ -955,7 +963,7 @@ export class GameEngine {
     this.tasman = nz ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
     if(this.gearContact)this.scene.add(this.gearContact.mesh);
-    this.bombs=!nz && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
+    this.bombs=!nz && !config.qualification && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
     this.bombReady=0;
     this.bombHeld=false;
     this.wingBombs.clear();
@@ -1040,7 +1048,15 @@ export class GameEngine {
       this.flight.throttle = 0.86;
       if(isFighter(config.model) && !config.duel && (config.sortie==='free'||config.sortie==='dogfight')){
         this.stats={...landStats(config.model,this.stats),fireRate:10,bulletDamage:14,bulletSpeed:250,splashRadius:0};
-        if(config.carrierStart && config.model!=='mitchell' && config.sortie==='free' && !config.arena && !config.breakwater){
+        if(config.qualification){
+          this.input.approachAssist=!!config.glideAssist;
+          this.deckFlight=new DeckQualification(this.flight,config.pacificMap);
+          this.recoveryDeck=new RecoveryDeck(this.scene);
+          const deck=this.deckFlight.hud;
+          this.recoveryDeck.update(deck,this.flight.position,0);
+          this.carrier={x:deck.shipX,z:deck.shipZ};
+          this.input.setFlaps(1);
+        }else if(config.carrierStart && config.model!=='mitchell' && config.sortie==='free' && !config.arena && !config.breakwater){
           this.carrier=carrierSite(config.pacificMap);
           const {x,z}=this.carrier;
           const ship=createCarrier();
@@ -1614,9 +1630,26 @@ export class GameEngine {
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
     this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
-    const controls = humanPilot && this.input.approachAssist ? this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22) : pilotInput;
+    const controls = !humanPilot || !this.input.approachAssist ? pilotInput :
+      this.deckFlight ? deckAssist(this.flight,this.deckFlight.hud,pilotInput) :
+      this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22);
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
-    const physHit = (this.carrierLaunch ?? this.flight).step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    const previousAttempt=this.deckFlight?.hud.attempt;
+    const previousPhase=this.deckFlight?.hud.phase;
+    const physHit = (this.deckFlight ?? this.carrierLaunch ?? this.flight).step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    if(this.deckFlight && this.recoveryDeck && this.carrier){
+      const h=this.deckFlight.hud;
+      this.carrier.x=h.shipX;
+      this.carrier.z=h.shipZ;
+      this.recoveryDeck.update(h,this.flight.position,environmentTime,windAtCraft,weather.seaState);
+      if(previousAttempt!==h.attempt){
+        this.input.setFlaps(1);
+        this.cameraRig.reset();
+        this.contacts.begin(this.flight.position,this.flight.quaternion);
+      }
+      if(previousPhase!==h.phase && (h.phase==='arrest'||h.phase==='launch'))this.sound.playDeckGear(h.phase);
+      if(previousPhase!=='ready' && h.phase==='ready')this.input.setFlaps(.5);
+    }
     if(this.tasman){
       const {x,y,z}=this.flight.position;
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
@@ -1629,6 +1662,7 @@ export class GameEngine {
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
+    if(this.deckFlight)this.impactReason ||= this.deckFlight.impactReason ?? '';
     if(this.carrierLaunch)this.impactReason ||= this.carrierLaunch.impactReason ?? '';
     if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
@@ -2143,6 +2177,12 @@ export class GameEngine {
     // Read current damage each frame so a full or partial repair also shows.
     if(damage)this.scars?.update(damage.left,damage.right,damage.tail);
 
+    if(this.deckFlight && this.missionState==='playing' && this.aircraft.hull>0){
+      const h=this.deckFlight.hud;
+      this.score=h.score;
+      if(h.phase==='success')this.missionState='victory';
+      if(h.phase==='failed')this.missionState='defeat';
+    }
     if (this.circuit) {
       const points = this.circuit.advance(this.flight.position,this.simTime,this.flight.quaternion,this.input.approachAssist,this.config.conditions);
       if (points) {
@@ -2510,6 +2550,7 @@ export class GameEngine {
         volcano: this.evacuation?.hud,
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
+        deckFlight:this.deckFlight?.hud,
         trial:this.circuit?.trial,
         gate: this.circuit?.guidance(this.flight.position),
         impactReason: this.impactReason,

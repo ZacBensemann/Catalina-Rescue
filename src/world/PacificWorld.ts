@@ -579,6 +579,10 @@ export class PacificWorld {
           float invHorizontal=1.0/max(length(R.xz),0.001);
           vec2 viewDir = R.xz * invHorizontal;
           float reflectedLand = 0.0;
+          // The distant normal is flat for stability. Keep the reflection
+          // soft there with the same filtered ripples used for foam.
+          float blur = 1.0 - swell;
+          float scatter = (h0-0.5)*blur;
 
           // Keep the reef fixed in map space. Shallow gaps expose pale sand
           // while the deeper channels stay blue even under the same swell.
@@ -604,9 +608,12 @@ export class PacificWorld {
             // Approximate reflected relief without a second world render.
             float along = dot(-delta,viewDir);
             float crossTrack = abs(dot(delta,vec2(-viewDir.y,viewDir.x)));
-            float ridge = uIslands[i].w * max(0.0,1.0-crossTrack/rad);
+            float silhouette = 1.0-smoothstep(0.0,1.03,crossTrack/rad);
+            float ridge = uIslands[i].w*silhouette*(0.79+scatter*0.26);
             float rayY = abs(R.y)*along*invHorizontal;
-            reflectedLand = max(reflectedLand, step(0.0,along)*smoothstep(0.0,24.0,ridge-rayY));
+            float softness = 24.0+blur*(0.26*uIslands[i].w+0.024*max(along,0.0));
+            float reflected = smoothstep(0.0,softness,ridge-rayY);
+            reflectedLand = max(reflectedLand,step(0.0,along)*reflected*silhouette);
             float edge=dIsl-rad;
             shore=min(shore,edge);
             // Two islands can have different radii. Compare relative depth
@@ -644,6 +651,7 @@ export class PacificWorld {
           vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, smoothstep(0.0, 0.55, max(R.y, 0.0)));
           skyRefl += uSunColor * pow(max(dot(R, L), 0.0), 21.0) * 0.18;
 
+          reflectedLand *= 1.0-0.59*blur+0.24*scatter;
           skyRefl = mix(skyRefl,vec3(0.045,0.105,0.085),reflectedLand*0.83);
           vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.84, 0.04, 0.86));
 

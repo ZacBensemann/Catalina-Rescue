@@ -677,6 +677,34 @@ export class SoundEngine {
     this.sinking = { wash, hull, mix };
   }
 
+  public playDeckGear(phase:'arrest'|'launch'):void {
+    const ctx=this.ctx,output=this.masterGain,buffer=this.noiseBuffer;
+    if(!this.initialized || !ctx || !output || !buffer || this.muted)return;
+    // A steel hook taking load, then the cable running out. The catapult
+    // reverses the sweep as the shuttle accelerates along the rail.
+    const arrest=phase==='arrest';
+    const layer=(delay:number,start:number,end:number,level:number,length:number,q:number)=>{
+      const t=ctx.currentTime+delay;
+      const sound=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      sound.buffer=buffer;
+      sound.loop=true;
+      filter.type='bandpass';
+      filter.Q.value=q;
+      filter.frequency.setValueAtTime(start,t);
+      filter.frequency.exponentialRampToValueAtTime(end,t+length);
+      gain.gain.setValueAtTime(.0001,t);
+      gain.gain.linearRampToValueAtTime(level,t+.009);
+      gain.gain.exponentialRampToValueAtTime(.001,t+length);
+      sound.connect(filter).connect(gain).connect(output);
+      sound.onended=()=>{sound.disconnect(); filter.disconnect(); gain.disconnect();};
+      sound.start(t);
+      sound.stop(t+length+.01);
+    };
+    layer(0,260,65,.95,.35,.85);
+    layer(.026,2300,590,.45,.14,2.6);
+    layer(.07,arrest?1750:170,arrest?150:2800,.49,arrest?1.65:2.3,.72);
+  }
+
   public playWingStrike(): void {
     const ctx = this.ctx;
     if (!this.initialized || !ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;

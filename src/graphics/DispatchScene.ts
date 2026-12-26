@@ -19,7 +19,7 @@ export type DispatchOptions={
 };
 
 function stance(options:DispatchOptions){
-  if(options.carrier)return 'taxi';
+  if(options.carrier || options.sortie==='qualification')return 'taxi';
   if(options.sortie==='tasman'){
     if(options.start==='cold')return 'parked';
     if(options.start==='runway')return 'taxi';
@@ -148,17 +148,24 @@ export class DispatchScene {
       this.dirty=false;
     }
     const t=this.seconds, w=this.width,h=this.height;
+    const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
     const root=plane.root;
-    if(air){
+    if(recovery){
+      // Match the deck's relative range along a shallow glide path. The
+      // taxi model keeps the main wheels extended throughout the approach.
+      root.position.y=27.25-.5*Math.sin(t*.24)+.14*Math.sin(t*.79);
+      root.rotation.set(.084+.009*Math.cos(t*.54),0,.031*Math.sin(t*.57),'YXZ');
+    }else if(air){
       root.position.y=120+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
-      // Self shadows change slowly. Refresh at a fraction of the menu cadence.
-      if(Math.floor(t*5)!==Math.floor((t-period*.001)*5))this.renderer.shadowMap.needsUpdate=true;
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;
       root.position.y=(opts.carrier?18:4)+drop;
+      root.rotation.set(0,0,0);
     }
+    // Self shadows change slowly. Refresh at a fraction of the menu cadence.
+    if((air || recovery) && Math.floor(t*5)!==Math.floor((t-period*.001)*5))this.renderer.shadowMap.needsUpdate=true;
     const focus=this.target.copy(root.position);
     if(opts.model==='catalina')focus.y+=.86;
     this.sun.target.position.copy(focus);
@@ -173,12 +180,7 @@ export class DispatchScene {
     let width=split ? Math.min(.29,235/w) : tall ? Math.min(.78,345/w) : Math.max(.32,(1-nearSide)*.90);
     // Show the port quarter on deck, with the island visible above the
     // aircraft. The starboard view in flight keeps escorts on the horizon.
-    const yaw=(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
-    const pitch=(air ? .204 : .132)+.026*Math.sin(.18*t);
-    const distance=r*(air?3.05:3.32)*(1+.034*Math.cos(t*.17));
-    const reach=distance*Math.cos(pitch);
-    camera.position.set(Math.sin(yaw)*reach,distance*Math.sin(pitch),Math.cos(yaw)*reach).add(focus);
-    camera.lookAt(focus);
+    const distance=r*(recovery?3.6:air?3.05:3.32)*(1+.034*Math.cos(t*.17));
     // Off-axis framing leaves the dispatch controls clear without rotating
     // the horizon or moving the aircraft off the carrier's centre line.
     const aspect=w/h;
@@ -196,7 +198,21 @@ export class DispatchScene {
       y=(66+Math.min(.075*h,72))/h;
       width=Math.min(.69,.30*h/w);
     }
+    if(recovery){
+      width=Math.min(width,.55/aspect);
+      if(opts.roomDock && w<=700 && h>=650){
+        width=Math.min(width,.215/aspect);
+        y=(84+Math.min(.075*h,72))/h;
+      }else y=.69;
+    }
     const horizontalSpan=r*shape/width;
+    // Frame the ramp just above the fighter even as the centre gap narrows.
+    const yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
+    const pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
+      (air ? .204 : .132)+.026*Math.sin(.18*t);
+    const reach=distance*Math.cos(pitch);
+    camera.position.set(Math.sin(yaw)*reach,distance*Math.sin(pitch),Math.cos(yaw)*reach).add(focus);
+    camera.lookAt(focus);
     if((opts.sortie==='fire'||opts.sortie==='coop-fire'||opts.sortie==='canyon'||opts.sortie==='precision') && w>700)y=.59;
     if((opts.sortie==='emergency'||opts.sortie==='search'||opts.sortie==='cargo') && w>700)y=.39;
     if(opts.sortie==='volcano'||opts.sortie==='coop-volcano'){

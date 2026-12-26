@@ -273,6 +273,99 @@ function canyon(root:T.Group){
   }
 }
 
+// Separate the sea-level wake from the pitching hull. A single translucent
+// surface carries the bow waves, two propeller trails and spreading foam.
+function recoveryDeck(root:T.Group){
+  const ship=createCarrier();
+  const paint=new Paint();
+  for(let i=0;i<4;i++){
+    const z=111-i*12;
+    paint.box(0x262627,0,18.18,z,30,.22,.32);
+    for(const s of [-1,1])paint.box(0xffaf33,15*s,18.2,z,1,.35,.8);
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<15;i++)paint.box(0xffe8a0,side*9,18.19,130-i*9,.44,.3,1.6);
+    for(let i=0;i<7;i++)paint.box(0xff4c22,side*(11+i*1.2),18.15,135,.9,.42,.72);
+  }
+  // The recovery camera sees straight into the aft hangar. Add its
+  // shutter, catwalk, trusses and stern number to the same static batch.
+  const iron=0x283a43,rail=0x96a9ae;
+  paint.box(iron,0,12.5,127.3,16,6.1,.5);
+  for(let i=0;i<8;i++)paint.box(0x556773,0,10.2+i*.64,127.62,13.8,.52,.12);
+  paint.box(rail,0,9,128.8,21,.46,4);
+  for(const y of [9.8,10.45])paint.box(rail,0,y,130.74,21,.09,.09);
+  for(let x=-10;x<=10;x+=2)paint.box(rail,x,9.67,130.74,.09,1.5,.09);
+  paint.box(0x2f424a,0,1.16,127.18,18,1.85,.18);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const foot=5+i*2.4,span=4+i*2.1;
+      paint.box(iron,side*(foot+span/2),12.5,129,.47,Math.hypot(7,span),.65,-side*Math.atan2(span,7));
+      paint.box(0xffcc7d,side*(2+i*2.2),15.59,129.32,.91,.26,.4);
+    }
+    for(let i=0;i<4;i++)paint.oval(iron,side*(3.3+i*1.37),6.75,127.22,.28,.28,.18);
+  }
+  for(const [x,y,w,h,roll] of [[-1.65,6.2,.44,2.1,0],[-.55,5.45,.44,3.35,0],[-1.1,5.2,1.54,.44,0],
+    [1.22,6.92,1.78,.44,0],[1.43,5.4,.45,3.24,-.34]]){
+    paint.box(0xb7c4bd,x,y,127.26,w,h,.12,roll);
+  }
+  ship.add(paint.finish('Arresting wires and landing lights',true));
+  const data=new Uint8Array(128*128);
+  let seed=31;
+  for(let i=0;i<data.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    data[i]=seed>>>24;
+  }
+  const spray=new T.DataTexture(data,128,128,T.RedFormat);
+  spray.wrapS=spray.wrapT=T.RepeatWrapping;
+  spray.magFilter=spray.minFilter=T.LinearFilter;
+  spray.needsUpdate=true;
+  const time={value:0};
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{time,grain:{value:spray}},
+    vertexShader:`
+      varying vec2 metres;
+      void main(){
+        metres=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 metres;
+      uniform sampler2D grain;
+      uniform float time;
+      void main(){
+        vec2 p=metres-vec2(0.,time*13.);
+        float n=texture2D(grain,p*vec2(.004,.002)).r*.62+
+                texture2D(grain,p*vec2(.019,.011)).r*.38;
+        float x=abs(metres.x+3.*(n-.5));
+        float aft=metres.y-125.;
+        float edge=abs(x-14.-max(0.,metres.y+70.)*.085);
+        float wall=(1.-smoothstep(.5,6.,edge))*smoothstep(-130.,-65.,metres.y);
+        float gap=abs(x-5.-max(0.,aft)*.054);
+        float churn=smoothstep(-1.,7.,aft)*(1.-smoothstep(1.,7.+max(0.,aft)*.08,gap));
+        float foam=max(wall,churn)*(1.-smoothstep(10.,140.,aft));
+        if(foam<.01)discard;
+        gl_FragColor=vec4(mix(vec3(.12,.65,.74),vec3(.97,1.,1.),smoothstep(.26,.72,n)),
+                         foam*(.22+.72*smoothstep(.18,.79,n)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const wake=new T.Mesh(new T.PlaneGeometry(110,410).rotateX(-Math.PI/2).translate(0,.15,65),material);
+  wake.name='Carrier wake';
+  root.add(ship,wake);
+  return {
+    update(t:number){
+      time.value=t;
+      // The camera tracks a gear-down Corsair just aft of the ramp.
+      ship.position.z=wake.position.z=-210+8*Math.sin(t*.24);
+      ship.position.y=.33*Math.sin(t*.74);
+      ship.rotation.set(.003*Math.cos(t*.53),0,.011*Math.sin(t*.68));
+    },
+    dispose(){spray.dispose();}
+  };
+}
+
 export class DispatchProps {
   private readonly root=new T.Group();
   private readonly escorts:T.Mesh[]=[];
@@ -281,6 +374,7 @@ export class DispatchProps {
   private fire?:ReturnType<typeof fireRidge>;
   private cargo?:ReturnType<typeof freightPier>;
   private precision?:FormationShow;
+  private recovery?:ReturnType<typeof recoveryDeck>;
   private lastShowTime=0;
   private readonly leadPosition=new T.Vector3();
   private readonly leadHeading=new T.Vector3();
@@ -289,6 +383,11 @@ export class DispatchProps {
   constructor(scene:T.Scene,opts:DispatchOptions){
     this.root.name='Dispatch scenery';
     scene.add(this.root);
+    if(opts.sortie==='qualification'){
+      this.recovery=recoveryDeck(this.root);
+      this.update(0);
+      return;
+    }
     if(opts.carrier){
       const ship=createCarrier();
       ship.position.set(4,0,-105);
@@ -382,6 +481,7 @@ export class DispatchProps {
   }
 
   update(seconds:number,camera?:T.PerspectiveCamera){
+    this.recovery?.update(seconds);
     this.volcano?.update(seconds,.86+.14*Math.sin(seconds*.64));
     this.fire?.update(seconds);
     if(this.cargo){
@@ -414,6 +514,8 @@ export class DispatchProps {
 
   dispose(){
     this.root.removeFromParent();
+    this.recovery?.dispose();
+    this.recovery=undefined;
     this.precision?.dispose();
     this.precision=undefined;
     this.cargo=undefined;

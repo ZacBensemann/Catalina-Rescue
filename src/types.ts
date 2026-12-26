@@ -41,6 +41,8 @@ export type NatureMode='cargo'|'precision'|'fire'|'hurricane'|'search'|'emergenc
 
 export interface MissionConfig {
   ghost?:boolean;
+  qualification?:boolean;
+  glideAssist?:boolean;
   nature?:NatureMode;
   natureSeed?:number;
   dispatchToken?:string;
@@ -75,7 +77,7 @@ export interface MissionConfig {
 
 // Unopposed rescues, racing and civilian field flights use observation cameras.
 export function gunsEnabled(mission:MissionConfig){
-  if(mission.nature || mission.volcano || mission.region==='tasman' || mission.sortie==='circuit')return false;
+  if(mission.qualification || mission.nature || mission.volcano || mission.region==='tasman' || mission.sortie==='circuit')return false;
   return mission.sortie==='free' || mission.sortie==='dogfight' ||
     mission.enemyFighters>0 || mission.enemyGunboats>0;
 }
@@ -225,6 +227,7 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 export interface HudSnapshot {
   nature?:NatureMode;
   trial?:import('./game/CircuitTrial').TrialHud;
+  deckFlight?:import('./game/DeckQualification').DeckHud;
   dispatchResult?:import('./game/DispatchChain').DispatchState;
   natureFlight?:import('./game/NatureMission').NatureHud | import('./game/FormationChallenge').FormationChallenge['hud'];
   wildfire?:import('./game/FireMission').FireHud;

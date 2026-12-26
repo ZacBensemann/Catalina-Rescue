@@ -1,0 +1,122 @@
+/* Replace the generic flight label with a compact landing officer's display. */
+#hud-root.deck-flight :is(.hud-brand,#run-guide,#hud-reticle,.crew-card,.hud-fpv-crew-strip,#hud-compass-badges) {
+  display:none!important;
+}
+#deck-display:not([hidden]) {
+  --deck-light:#89efd0;
+  position:absolute;
+  top:max(14px,env(safe-area-inset-top));
+  left:max(18px,env(safe-area-inset-left));
+  width:302px;
+  pointer-events:none;
+  background:linear-gradient(110deg,#041a28fa,#0c2b3bec);
+  border:1px solid #92ccdc6b;
+  border-radius:7px;
+  box-shadow:0 4px 16px #00111a55;
+  font:650 14px/1.3 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:#fffaf0;
+}
+#deck-display.deck-warning { --deck-light:#ffac87; border-color:#ff926a }
+#deck-hud {
+  display:grid;
+  grid-template-columns:5.2em minmax(0,1fr);
+  align-items:center;
+  gap:.38em .85em;
+  padding:.55em .8em 0;
+}
+#deck-status {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:.4em;
+  color:var(--deck-light);
+  margin-bottom:.15em;
+}
+#deck-status strong {
+  text-transform:uppercase;
+  letter-spacing:.11em;
+  font-size:.85em;
+}
+#deck-speed { color:#bfdde8; font-size:.93em }
+#deck-order {
+  grid-column:1/-1;
+  color:#ffcf82;
+  text-align:center;
+  font-weight:800;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  border-top:1px solid #d2ecfc33;
+  padding:.3em 0 .45em;
+}
+.deck-warning #deck-order { color:var(--deck-light) }
+.deck-optics { width:100% }
+.deck-lens,.deck-track {
+  position:relative;
+  border-radius:3px;
+}
+.deck-lens {
+  height:3.6em;
+  background:repeating-linear-gradient(90deg,#74edb6 0 10%,transparent 10% 13%) center/100% 4px no-repeat;
+}
+.deck-lens::before {
+  content:"";
+  position:absolute;
+  inset:0 38%;
+  background:repeating-linear-gradient(#173142 0 17%,#03111b 17% 20%);
+  border-inline:2px solid #071928;
+  border-radius:3px;
+}
+#deck-ball,.deck-track i {
+  position:absolute;
+  transform:translate(-50%,-50%);
+  top:50%;
+  left:50%;
+  background:#ffcb5b;
+  box-shadow:0 0 6px 1px #ffae4791;
+}
+#deck-ball { width:.89em; height:.66em; border-radius:3px }
+.deck-track {
+  height:.58em;
+  margin-top:.25em;
+  background:linear-gradient(#a4fae0,#a4fae0) center/2px 100% no-repeat,
+    repeating-linear-gradient(90deg,#9ac5cb9c 0 1px,transparent 1px 12.5%) center/100% 50% no-repeat;
+}
+.deck-track i { height:100%; width:5px; border-radius:1px }
+#deck-display:not([data-phase=approach]) .deck-optics,
+#deck-display[data-phase=approach] .deck-catch { display:none }
+.deck-catch {
+  text-align:center;
+  color:var(--deck-light);
+  border-right:1px solid #d2ecfc33;
+}
+.deck-catch small { font-size:.75em; letter-spacing:.16em; text-transform:uppercase }
+.deck-catch b { display:block; font-size:2em; line-height:1.1 }
+@media(max-width:1110px),(max-height:660px) {
+  #hud-root.deck-flight .hud-compass-wrap { display:none }
+  #deck-display:not([hidden]) {
+    width:255px;
+    font-size:12px;
+    top:max(6px,env(safe-area-inset-top));
+    left:max(8px,env(safe-area-inset-left));
+  }
+}
+@media(max-width:740px),(max-height:540px) {
+  #deck-display:not([hidden]) {
+    left:50%;
+    transform:translateX(-50%);
+    top:max(48px,calc(env(safe-area-inset-top) + 44px));
+  }
+  #deck-hud { padding:.32em .65em 0; gap:.2em .7em }
+}
+@media(max-height:440px) {
+  #deck-display:not([hidden]) { width:232px; font-size:11px }
+  #deck-order { padding:.17em 0 .24em }
+}
+@media(max-width:560px) and (min-height:541px) {
+  #deck-display:not([hidden]) { width:min(92%,302px); font-size:14px; top:max(57px,calc(env(safe-area-inset-top) + 54px)) }
+}
+@media(max-width:560px) and (max-height:690px) and (orientation:portrait) {
+  #deck-display:not([hidden]) { width:242px; font-size:11px; top:max(49px,calc(env(safe-area-inset-top) + 44px)) }
+  html.touch-flight #hud-root.deck-flight .flight-map:not(.expanded) { top:max(35%,196px) }
+}
