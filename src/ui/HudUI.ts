@@ -33,6 +33,7 @@ import './round-report.css';
 import './career-debrief.css';
 import './gunsight.css';
 import './stall-cue.css';
+import './engine-readout.css';
 import {viewport} from './Viewport';
 import {multiplayer as net} from '../net/MultiplayerClient';
 
@@ -551,9 +552,15 @@ export class HudUI {
           <span class="seg-label">HULL</span>
           ${buildSegments('hud-hull-segs')}
         </div>
-        <div class="seg-row">
+        <div class="seg-row" id="hud-engine-bar">
           <span class="seg-label">ENGINES</span>
           ${buildSegments('hud-eng-segs')}
+        </div>
+        <div id="hud-engine-controls" hidden role="group" aria-label="Manual engine controls">
+          <span title="Propeller pitch · 0% coarse to 100% fine">PITCH <b id="hud-prop-pitch"></b></span>
+          <span title="Cooling shutters · 100% fully open">COOL <b id="hud-cooling"></b></span>
+          <span>HEAT <b id="hud-heat"></b></span>
+          <strong id="hud-heat-advice" hidden></strong>
         </div>
 
         <div class="flight-pills">
@@ -1228,6 +1235,20 @@ export class HudUI {
       setReadout(vsi,(rate>0?'+':'')+rate+' m/s');
     }
     setReadout(q('#hud-thr'),Math.round(snap.throttlePct)+'%');
+    const manual=snap.engineControls;
+    const strip=q('#hud-engine-controls');
+    if(strip.hidden===!!manual){
+      strip.hidden=!manual;
+      q('#hud-engine-bar').hidden=!!manual;
+    }
+    if(manual){
+      setReadout(q('#hud-prop-pitch'),Math.round(manual.pitch*100)+'%');
+      setReadout(q('#hud-cooling'),Math.round(manual.cooling*100)+'%');
+      setReadout(q('#hud-heat'),Math.round(snap.engineHeat*100)+'%');
+      const advice=q('#hud-heat-advice'),hot=snap.engineHeat>.8;
+      if(advice.hidden===hot)advice.hidden=!hot;
+      if(hot)setReadout(advice,manual.cooling<.995?'Ease throttle · Open cooling':'Ease throttle · Cooling fully open');
+    }
 
     const flaps = snap.flaps ?? 0;
     setReadout(q('#hud-flaps'),flaps >= 0.75 ? 'LDG' : flaps >= 0.25 ? 'T/O' : 'UP');

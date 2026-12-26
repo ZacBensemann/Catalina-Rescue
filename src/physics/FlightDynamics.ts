@@ -118,6 +118,8 @@ export class FlightDynamics {
   public preStall = 0;
   public stallRatio = 0;
   public engineHeat = 0;
+  /** Manual propeller and cowl levers, 1 = fine pitch / fully open. */
+  public engineControls?: { pitch: number; cooling: number };
   public telemetry: FlightTelemetry;
 
   // Smoothed physical control surface deflections (-1..1)
@@ -212,6 +214,7 @@ export class FlightDynamics {
     this.limitingPitch = false;
     this.preStall = this.stallRatio = 0;
     this.engineHeat = 0;
+    this.engineControls = undefined;
     this.elevatorDeflection = 0;
     this.aileronDeflection = 0;
     this.rudderDeflection = 0;
@@ -438,8 +441,21 @@ export class FlightDynamics {
     this.flaps = lerp(this.flaps, targetFlaps, Math.min(1, dt * 3.8));
     this.trimPitch = clamp(input.trimPitch, -0.25, 0.25);
 
-    // Engine heat builds realistically above 88% WEP/combat throttle, cools with airspeed
-    if (this.throttle > 0.88) {
+    this.vAirWorld.copy(this.velocity).sub(windAtCraft);
+    const airspeed = this.vAirWorld.length();
+    const manual = this.engineControls;
+    let propLoss = 0, cowlDrag = 0;
+    if (manual && Number.isFinite(manual.pitch) && Number.isFinite(manual.cooling)) {
+      const coarse = 1 - clamp(manual.pitch, 0, 1);
+      const open = clamp(manual.cooling, 0, 1);
+      const cruise = smoothstep(.25 * stats.cruiseSpeed, stats.cruiseSpeed, airspeed);
+      // Coarse blades sacrifice static thrust and run cooler at cruise RPM.
+      propLoss = .28 * coarse * (1 - cruise);
+      cowlDrag = .0022 * open;
+      const heating = .19 * this.throttle ** 3 * (1 - .45 * coarse * cruise);
+      const cooling = (.03 + .15 * open) * (.55 + .45 * cruise) * (.25 + .75 * this.engineHeat);
+      this.engineHeat = clamp(this.engineHeat + dt * (heating - cooling - .2 * (1 - this.throttle) ** 2), 0, 1);
+    } else if (this.throttle > 0.88) {
       const heatRate = 0.09 + (this.throttle - 0.88) * 0.55;
       this.engineHeat = Math.min(1, this.engineHeat + dt * heatRate);
     } else {
@@ -468,8 +484,6 @@ export class FlightDynamics {
 
     // 2. Relative airspeed vector in world & body frames (-Z forward, +Y up, +X right)
     this.invQuat.copy(this.quaternion).invert();
-    this.vAirWorld.copy(this.velocity).sub(windAtCraft);
-    const airspeed = this.vAirWorld.length();
     this.vBody.copy(this.vAirWorld).applyQuaternion(this.invQuat);
 
     // True Angle of Attack (alpha) and Sideslip (beta)
@@ -498,7 +512,7 @@ export class FlightDynamics {
     const postStallDrag = liftEval.isStalled ? 1.15 * Math.sin(alpha) * Math.sin(alpha) : 0;
     const sideslipDrag = 0.28 * Math.sin(beta) * Math.sin(beta);
     const gearDrag = this.retractable ? 0.012 * this.gearExtension : 0;
-    const cd = cd0 + gearDrag + flapDrag + kInduced * liftEval.cl * liftEval.cl + postStallDrag + sideslipDrag;
+    const cd = cd0 + gearDrag + flapDrag + kInduced * liftEval.cl * liftEval.cl + postStallDrag + sideslipDrag + cowlDrag;
 
     if (airspeed > 0.5) {
       // Normalized airflow velocity direction in body frame
@@ -546,7 +560,7 @@ export class FlightDynamics {
       const low = stats.maxThrust * Math.exp(-1000/8500) * propEfficiency * sustained;
       fullThrust = lerp(low, rated, fade) * Math.exp(-Math.max(0, altMeters - ceiling) / 2300);
     }
-    const thrustMag = fullThrust * this.throttle * (1 - .3 * this.icing);
+    const thrustMag = fullThrust * (1 - propLoss) * this.throttle * (1 - .3 * this.icing);
     const leftLoss = twin ? clamp(this.leftEngineDamage, 0, 100) * 0.01 : 0;
     const rightLoss = twin ? clamp(this.rightEngineDamage, 0, 100) * 0.01 : 0;
     const available = 1 - (leftLoss + rightLoss) * 0.5;

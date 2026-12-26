@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {propRpmScale} from '../game/EngineControls.ts';
 import type { AirframeVariant, CockpitRadarBlip, FlightTelemetry } from '../types';
 
 export interface CatalinaPBRMaps {
@@ -665,7 +666,8 @@ export class CockpitInstrumentsCanvas {
     throttle: number,
     engineHeat: number,
     radarBlips: CockpitRadarBlip[] = [],
-    dt = 0.05
+    dt = 0.05,
+    propFine?:number
   ): void {
     const ctx = this.ctx;
     this.radarSweep = (this.radarSweep + dt * 2.4) % (Math.PI * 2);
@@ -723,7 +725,9 @@ export class CockpitInstrumentsCanvas {
     this.drawFlapsDial(276,432,46,telemetry.flaps);
     this.drawMarineRadarCRT(666,206,86,radarBlips);
 
-    this.drawDial('rpm', String(Math.round(1050+throttle*1650)), throttle, throttle+.045/(Math.PI*1.5));
+    const rpm=(1050+throttle*1650)*propRpmScale(propFine);
+    const needle=clamp((rpm-1050)/1650,0,1);
+    this.drawDial('rpm',String(Math.round(rpm)),needle,needle+.045/(Math.PI*1.5));
     this.drawDial('boost', Math.round(18+throttle*32)+'"', throttle);
     const oilTemp=Math.round(62+throttle*36+engineHeat*42);
     this.drawDial('oil', oilTemp+'°', clamp((oilTemp-40)/110,0,1), undefined,engineHeat>.72);

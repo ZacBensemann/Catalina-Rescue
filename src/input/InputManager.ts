@@ -841,6 +841,36 @@ export class InputManager {
     return formatKeyCode(this.keyCode(action));
   }
 
+  // Called by the pilot only in manual engine mode. Neither lever has a
+  // factory axis: throttle, flaps and flight controls keep their assignments.
+  public adjustEngineControls(dt:number,controls:{pitch:number,cooling:number}):void {
+    if(!Number.isFinite(dt) || dt<=0)return;
+    controls.pitch=this.engineLever(controls.pitch,dt,'propPitchAxis','propFiner','propCoarser');
+    controls.cooling=this.engineLever(controls.cooling,dt,'coolingAxis','coolingOpen','coolingClose');
+  }
+
+  private engineLever(value:number,dt:number,axis:'propPitchAxis'|'coolingAxis',up:ButtonAction,down:ButtonAction):number {
+    const hardware=this.mode!=='keyboard';
+    const binding=this.bindings.axes[axis];
+    if(hardware && binding){
+      // A duplicated channel must not couple propeller pitch to the throttle.
+      // Keep digital adjustment available if the spare lever is unavailable.
+      let spare=true;
+      for(const key in this.bindings.axes){
+        const other=this.bindings.axes[key as AxisAction];
+        if(key!==axis && other?.deviceKey===binding.deviceKey && other.axisIndex===binding.axisIndex){
+          spare=false;
+          break;
+        }
+      }
+      const absolute=spare?this.sampleCustomAxisValue(axis,true):null;
+      if(absolute!==null)return absolute;
+    }
+    const increase=this.keys.has(this.keyCode(up)) || (hardware && this.isCustomButtonPressed(up));
+    const decrease=this.keys.has(this.keyCode(down)) || (hardware && this.isCustomButtonPressed(down));
+    return clamp(value+(Number(increase)-Number(decrease))*dt*.5,0,1);
+  }
+
   public bailKeyLabel():string {
     return this.keyLabel('bail');
   }

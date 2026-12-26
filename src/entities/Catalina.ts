@@ -1,4 +1,5 @@
 import {createBlisterGuns} from '../graphics/BlisterGuns.ts';
+import {propRpmScale} from '../game/EngineControls.ts';
 import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
 import {createCatalinaDeck} from '../graphics/CatalinaTrim.ts';
 import {createFlyingBoatHull} from '../graphics/FlyingBoatHull.ts';
@@ -1024,7 +1025,8 @@ export class CatalinaAircraft {
     telemetry: FlightTelemetry,
     dt: number,
     waveHeight: number,
-    radarBlips: CockpitRadarBlip[] | (()=>CockpitRadarBlip[]) = []
+    radarBlips: CockpitRadarBlip[] | (()=>CockpitRadarBlip[]) = [],
+    propFine?:number
   ): void {
     this.position.copy(pos);
     this.velocity.copy(vel);
@@ -1045,7 +1047,7 @@ export class CatalinaAircraft {
     this.isStalling = telemetry.isStalling;
 
     // 1. Spin twin propellers & modulate exhaust collector glow
-    const rpmScale = 22 + throttle * 44;
+    const rpmScale = (22 + throttle * 44)*propRpmScale(propFine);
     const windmill = Math.min(7, this.speed * .08);
     const glow = 0.22 + throttle * 0.42 + engineHeat * 0.65;
     for (let i=0;i<2;i++) {
@@ -1082,8 +1084,9 @@ export class CatalinaAircraft {
     for (const lever of this.fpvThrottleLevers) {
       lever.rotation.x = thrAngle;
     }
+    const fine=propFine===undefined?throttle:THREE.MathUtils.clamp(propFine,0,1);
     for (const lever of this.fpvPropLevers) {
-      lever.rotation.x = 0.25 - throttle * 0.65;
+      lever.rotation.x = 0.25 - fine * 0.65;
     }
 
     // 4. Refresh 1024x512 live 12-dial + green phosphor Marine Radar CRT
@@ -1093,7 +1096,7 @@ export class CatalinaAircraft {
       const elapsed = this.instrumentUpdateTimer;
       this.instrumentUpdateTimer = 0;
       const blips = typeof radarBlips === 'function' ? radarBlips() : radarBlips;
-      this.cockpitInstruments.update(telemetry, throttle, engineHeat, blips, elapsed);
+      this.cockpitInstruments.update(telemetry, throttle, engineHeat, blips, elapsed, propFine);
     }
 
     // 5. Lush V-wake water spray plumes & high-G wingtip condensation trails

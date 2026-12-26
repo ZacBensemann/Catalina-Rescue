@@ -1,0 +1,43 @@
+/* Replace the segmented engine proxy only when actual controls are available. */
+#hud-engine-bar[hidden],#hud-engine-controls[hidden],#hud-heat-advice[hidden]{display:none}
+#hud-engine-controls {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  color:#afd0df;
+  font:700 11px/15px system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+#hud-engine-controls span{white-space:nowrap}
+#hud-engine-controls b{color:#eaf8ff}
+#hud-engine-controls:has(#hud-heat-advice:not([hidden])) #hud-heat,
+#hud-heat-advice{color:#ffac88}
+#hud-heat-advice{width:100%;text-align:center}
+
+/* Show just the engine strip above the existing crew line in the cockpit. */
+#hud-root.fpv-mode:not(.arena-respawning) .hud-bottom-left:has(#hud-engine-controls:not([hidden])){
+  display:flex!important;
+  padding:5px 10px;
+}
+#hud-root.fpv-mode .hud-bottom-left:has(#hud-engine-controls:not([hidden])) > :not(#hud-engine-controls){display:none}
+html:not(.touch-flight) #hud-root.fpv-mode .hud-bottom-left:has(#hud-engine-controls:not([hidden])){bottom:76px}
+
+/* Keep the touch instruments inside their original lane between the sticks. */
+html.touch-flight #hud-root .hud-bottom-left:has(#hud-engine-controls:not([hidden])){
+  gap:1px;
+  padding-block:2px;
+}
+html.touch-flight #hud-root .hud-bottom-left:has(#hud-engine-controls:not([hidden])) .flight-primary{
+  padding-bottom:0;
+  border:0;
+}
+html.touch-flight #hud-engine-controls{font-size:13px}
+@media(min-width:561px){
+  html.touch-flight #hud-root.fpv-mode:has(#hud-engine-controls:not([hidden])):has(#target-actions:not([hidden])) .hud-bottom-left{
+    bottom:calc(68px + env(safe-area-inset-bottom) / .72);
+  }
+  html.touch-flight :not(.short-screen) > #hud-root.fpv-mode:has(#hud-engine-controls:not([hidden])) #run-guide{
+    top:58px;
+    bottom:auto;
+  }
+}

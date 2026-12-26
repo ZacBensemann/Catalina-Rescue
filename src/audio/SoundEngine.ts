@@ -1,3 +1,4 @@
+import {propRpmScale} from '../game/EngineControls.ts';
 import {SampledScore} from './SampledScore.ts';
 import {BattlePlaylist} from './BattlePlaylist.ts';
 import {startEngine} from './EngineStart.ts';
@@ -449,7 +450,8 @@ export class SoundEngine {
     gForce = 1,
     leftDamage = 0,
     rightDamage = 0,
-    preStall = 0
+    preStall = 0,
+    propFine?:number
   ): void {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -473,14 +475,15 @@ export class SoundEngine {
         this.lastLeft=leftDamage;
         this.lastRight=rightDamage;
       }
-      const baseFreq = 38 + clampedThr * 52 + clampedSpd * 18;
+      const rpm=propRpmScale(propFine);
+      const baseFreq = (38 + clampedThr * 52 + clampedSpd * 18)*rpm;
       this.propOscPort.frequency.setTargetAtTime(baseFreq, now, 0.07);
       this.propOscStbd.frequency.setTargetAtTime(baseFreq * 1.016, now, 0.07);
       this.propSubOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.07);
       this.propFilter.frequency.setTargetAtTime(160 + clampedThr * 280 + clampedSpd * 110, now, 0.08);
       this.propGain.gain.setTargetAtTime((0.11 + clampedThr * 0.14)*(1-(leftDamage+rightDamage)/200), now, 0.08);
       if (this.propChopLfo) {
-        this.propChopLfo.frequency.setTargetAtTime(13 + clampedThr * 17 + clampedSpd * 5, now, 0.08);
+        this.propChopLfo.frequency.setTargetAtTime((13 + clampedThr * 17 + clampedSpd * 5)*rpm, now, 0.08);
       }
     }
 

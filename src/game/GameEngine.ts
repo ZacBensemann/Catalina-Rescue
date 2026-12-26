@@ -83,6 +83,7 @@ import { LandPlane } from '../entities/LandPlane';
 import type { Conditions } from '../types';
 import { FlightDynamics, landStats } from '../physics/FlightDynamics';
 import { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
+import {engineSettings} from './EngineControls';
 import { localSeat } from '../ui/FlightSettings';
 import { RescueWinchSystem } from '../mechanics/RescueWinchSystem';
 import { SeaMineDefusal } from '../mechanics/SeaMineDefusal';
@@ -2057,6 +2058,10 @@ export class GameEngine {
     }
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
+    // Keep AI, remote pilot inputs and recorded circuit times on the same governor.
+    const manualEngine=engineSettings.manual && humanPilot && !remoteInputs.pilot && !this.circuit;
+    this.flight.engineControls=manualEngine?engineSettings:undefined;
+    if(manualEngine && this.activeKeyboardRole==='pilot')this.input.adjustEngineControls(dt,engineSettings);
     this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
     const pickup=this.tasmanFlight?.order?this.tasmanFlight:undefined;
     if(pickup && !this.input.approachAssist)pickup.assist=undefined;
@@ -2156,7 +2161,7 @@ export class GameEngine {
 
     if(this.landPlane){
       this.landPlane.sync(this.flight.position,this.flight.quaternion,dt,this.flight.throttle,this.flight.engineRunning,
-        this.cameraRig.getMode()==='fpv',atmosphere.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry);
+        this.cameraRig.getMode()==='fpv',atmosphere.night,this.flight.telemetry.airspeedMs,this.flight.telemetry.altitudeMeters,this.flight.gearExtension,this.flight.telemetry,this.flight.engineControls?.pitch);
     } else this.aircraft.syncFromFlight(
       this.flight.position,
       this.flight.quaternion,
@@ -2166,7 +2171,8 @@ export class GameEngine {
       this.flight.telemetry,
       dt,
       waveH,
-      this.buildCockpitRadarBlips
+      this.buildCockpitRadarBlips,
+      this.flight.engineControls?.pitch
     );
 
     // Arena respawns may switch to a cached airframe. Lights stay on
@@ -2336,7 +2342,7 @@ export class GameEngine {
       this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime,this.flight.position);
       this.world.update(this.simTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
-      if(f.engineRunning && this.missionState==='playing') this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall);
+      if(f.engineRunning && this.missionState==='playing') this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall,f.engineControls?.pitch);
       else this.sound.stopContinuous();
       this.emitHud(weather);
       return;
@@ -2715,7 +2721,8 @@ export class GameEngine {
       this.flight.telemetry.gForce,
       this.flight.leftEngineDamage,
       this.flight.rightEngineDamage,
-      this.flight.preStall
+      this.flight.preStall,
+      this.flight.engineControls?.pitch
     );
 
     this.emitHud(weather);
@@ -3081,6 +3088,7 @@ export class GameEngine {
         hullRatio: this.aircraft.hull / this.aircraft.maxHull,
         engineHeat: this.flight.engineHeat,
         formationEngineHint:this.radialHint(),
+        engineControls:this.flight.engineControls,
         isOnWater: this.flight.telemetry.isOnWater,
         isPlaning: this.flight.telemetry.isPlaning,
         isStalling: this.flight.telemetry.isStalling,

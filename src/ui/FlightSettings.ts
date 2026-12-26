@@ -7,6 +7,7 @@ import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindin
 import {briefingKeys} from './ControlHints';
 import {openControlRemapper} from './ControlRemapper';
 import {editTouchLayout} from '../input/TouchEditor';
+import {engineSettings,setEngineSettings} from '../game/EngineControls';
 
 const key = 'mayday.flightSettings.v1';
 const defaults: Conditions = { hour: 16.5, timeRate: 1, windSpeed: 10, windFrom: 68, weather: 'golden_clear' };
@@ -72,6 +73,8 @@ export class FlightSettings {
   public view:StartView='chase';
   public graphics = defaultGraphics();
   private weatherChanged = false;
+  private pitchChanged = false;
+  private coolingChanged = false;
   private scale = 100;
   private side: MapSide = 'right';
 
@@ -93,6 +96,7 @@ export class FlightSettings {
       this.radioChatter = saved.radioChatter !== false;
       this.fighterPullLimiter = saved.fighterPullLimiter !== false;
       this.bombLead = saved.bombLead !== false;
+      setEngineSettings(saved.engineControls);
       if(views.includes(saved.view))this.view=saved.view;
       assistance.gunner=readAssistance(saved.assistance?.gunner);
       assistance.ops=readAssistance(saved.assistance?.ops);
@@ -110,6 +114,8 @@ export class FlightSettings {
       this.shortcutEnabled=!Object.values(loadControlBindings().keys).includes('KeyO');
       button.textContent=this.shortcutEnabled?'Settings [O]':'Settings';
       const keyFor=briefingKeys();
+      const leverHint=this.panel.querySelector('#fs-engine-keys');
+      if(leverHint)leverHint.textContent=this.engineKeyHint(keyFor);
       this.keyboardHint=`${keyFor('pitchDown')}/${keyFor('pitchUp')} pitch · ${keyFor('rollLeft')}/${keyFor('rollRight')} roll · ${keyFor('yawLeft')}/${keyFor('yawRight')} rudder · ${keyFor('throttleUp')}/${keyFor('throttleDown')} power · ${keyFor('camera')} camera.`;
     };
     refreshShortcuts();
@@ -159,6 +165,25 @@ export class FlightSettings {
           </label>
           <p id="fs-pull-hint">Eases hard pulls and pushes near a stall. Switch off for manual pitch control. You can still stall at low speed.</p>
           <p>For a sustained climb, start at cruise speed with gear and flaps up. Use full power, centre the stick and try two steps of nose-up trim. Ease the nose down if speed keeps falling.</p>
+        </fieldset>
+        <fieldset id="fs-engine">
+          <legend>Engine controls</legend>
+          <label>Propeller and cooling
+            <select name="engineMode" aria-controls="fs-engine-manual" aria-describedby="fs-engine-note">
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <div id="fs-engine-manual" hidden>
+            <label for="fs-prop">Fine pitch <output id="fs-prop-value" for="fs-prop"></output></label>
+            <input id="fs-prop" name="propFine" type="range" min="0" max="100" step="5" aria-describedby="fs-prop-hint">
+            <p id="fs-prop-hint">Raise for takeoff and climb. Lower for a coarser pitch in cruise.</p>
+            <label for="fs-cooling">Cooling open <output id="fs-cooling-value" for="fs-cooling"></output></label>
+            <input id="fs-cooling" name="cooling" type="range" min="0" max="100" step="5" aria-describedby="fs-cooling-hint">
+            <p id="fs-cooling-hint">Open further to reduce heat. Extra drag costs speed.</p>
+          </div>
+          <p id="fs-engine-keys"></p>
+          <p id="fs-engine-note">Set shortcuts in Controls &amp; key bindings. Timed circuits always use automatic engine controls.</p>
         </fieldset>
         <fieldset id="fs-crew">
           <legend>My aircraft · crew assistance</legend>
@@ -296,6 +321,7 @@ export class FlightSettings {
       this.appliedView=this.view='chase';
       this.liveView=undefined;
       this.controls='auto';
+      setEngineSettings(undefined);
       this.fighterPullLimiter = true;
       this.bombLead = true;
       this.gameAudio = true;
@@ -320,6 +346,8 @@ export class FlightSettings {
         this.previewAudio?.(values.has('gameAudio'),Number(values.get('gameVolume')));
       }
       if(field.closest('#fs-weather')) this.weatherChanged=true;
+      if(field.name==='propFine') this.pitchChanged=true;
+      if(field.name==='cooling') this.coolingChanged=true;
       if(field.closest('#fs-graphics')){
         if(field.name==='preset'){
           if(field.value!=='custom') for(const [key,value] of Object.entries(graphicsPresets[field.value as keyof typeof graphicsPresets])){
@@ -344,6 +372,12 @@ export class FlightSettings {
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
+      // Live bindings can put a lever between the sliders' 5% stops.
+      setEngineSettings({
+        manual:values.get('engineMode')==='manual',
+        pitch:this.pitchChanged?Number(values.get('propFine'))/100:engineSettings.pitch,
+        cooling:this.coolingChanged?Number(values.get('cooling'))/100:engineSettings.cooling,
+      });
       this.gameAudio = values.has('gameAudio');
       this.gameVolume = Number(values.get('gameVolume'));
       this.lobbyMusic = values.has('lobbyMusic');
@@ -361,7 +395,7 @@ export class FlightSettings {
       assistance.gunner=readAssistance(values.get('gunner'));
       assistance.ops=readAssistance(values.get('ops'));
       const { conditions, scale, side, graphics, controls, view, fighterPullLimiter, bombLead, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter } = this;
-      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, fighterPullLimiter, bombLead, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
+      try { localStorage.setItem(key, JSON.stringify({ conditions, scale, side, graphics, controls, view, assistance, engineControls:engineSettings, fighterPullLimiter, bombLead, gameAudio, gameVolume, lobbyMusic, battleMusic, radioChatter })); } catch { /* Session only. */ }
       this.display();
       if(this.weatherChanged && conditions) this.onApply({ ...conditions });
       panel.close();
@@ -375,17 +409,29 @@ export class FlightSettings {
     status.textContent=summary;
   }
 
+  private engineKeyHint(keyFor:ReturnType<typeof briefingKeys>){
+    return keyFor('propFiner')+' finer · '+keyFor('propCoarser')+' coarser · '+
+      keyFor('coolingOpen')+' open · '+keyFor('coolingClose')+' close';
+  }
+
   public open(): void {
     if (this.panel.open) return;
     this.panel.querySelector<HTMLElement>('#fs-touch-status')!.hidden=true;
     this.applied=false;
     this.weatherChanged=false;
+    this.panel.querySelector('#fs-engine-keys')!.textContent=this.engineKeyHint(briefingKeys());
+    this.pitchChanged=this.coolingChanged=false;
     const c = this.conditions ?? defaults;
     const keep=this.panel.querySelector<HTMLOptionElement>('[name=view] option[value=keep]')!;
     keep.hidden=this.liveView!=='blister_gunner' && this.liveView!=='winch_cam';
     keep.disabled=keep.hidden;
     if(!keep.hidden)keep.textContent=this.liveView==='blister_gunner'?'Keep blister view':'Keep winch view';
-    const fields = { ...c, gameVolume:this.gameVolume, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side, controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance };
+    const fields = {
+      ...c, gameVolume:this.gameVolume, minutes: Math.round(c.hour * 60), scale: this.scale, side: this.side,
+      controls:this.controls, view:keep.hidden ? this.liveView??this.view : 'keep', ...this.graphics, ...assistance,
+      engineMode:engineSettings.manual?'manual':'auto',
+      propFine:Math.round(engineSettings.pitch*100), cooling:Math.round(engineSettings.cooling*100),
+    };
     const form = this.panel.querySelector('form')!;
     for (const name of ['gameAudio','lobbyMusic','battleMusic','radioChatter'] as const) {
       form.querySelector<HTMLInputElement>(`[name=${name}]`)!.checked = this[name];
@@ -424,6 +470,10 @@ export class FlightSettings {
   private readouts(): void {
     this.deviceHint();
     const values = new FormData(this.panel.querySelector('form')!);
+    this.panel.querySelector<HTMLElement>('#fs-engine-keys')!.hidden=touchDevice() || values.get('engineMode')!=='manual';
+    this.panel.querySelector<HTMLElement>('#fs-engine-manual')!.hidden=values.get('engineMode')!=='manual';
+    this.panel.querySelector('#fs-prop-value')!.textContent=values.get('propFine')+'%';
+    this.panel.querySelector('#fs-cooling-value')!.textContent=values.get('cooling')+'%';
     const volume=Number(values.get('gameVolume'));
     this.panel.querySelector('#fs-volume')!.textContent=volume+'%';
     this.panel.querySelector('#fs-audio-state')!.textContent=!values.has('gameAudio')?'Muted':volume?'On':'Silent';

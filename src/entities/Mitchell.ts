@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {propRpmScale} from '../game/EngineControls.ts';
 import type {Livery} from '../game/Livery';
 import type {FlightTelemetry} from '../types';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -287,11 +288,12 @@ export class Mitchell {
   private readonly guns=new T.Group();
   private readonly legs:T.Group[]=[];
   private readonly props:T.Group[]=[];
-  private readonly propMap=propellerTexture();
+  private readonly blur=new T.MeshBasicMaterial({transparent:true,map:propellerTexture(),side:T.DoubleSide,depthWrite:false});
   private readonly pilots=new T.Group();
   readonly cockpitGroup=new T.Group();
   private readonly instruments?:FlightPanel;
   private readonly throttles=new T.Group();
+  private readonly propLevers=new T.Group();
   private readonly wheels:T.Group[]=[];
   private readonly columns=new T.Group();
   private readonly pedals:T.Group[]=[];
@@ -330,8 +332,7 @@ export class Mitchell {
     windows.add(new T.SphereGeometry(.64,20,12),glass,[0,1.49,-1.3]);
     const guns=new Parts();
     guns.box([0,-.08,0],[.53,.29,.64],black);
-    const blur=new T.MeshBasicMaterial({transparent:true,map:this.propMap,side:T.DoubleSide,depthWrite:false});
-    blur.forceSinglePass=true;
+    this.blur.forceSinglePass=true;
     const blades=propellerBlades(1.81,3), disc=new T.CircleGeometry(1.81,48);
     for(const s of [-1,1]){
       guns.rod([s*.18,0,0],[s*.18,0,-1.55],.042,black);
@@ -415,7 +416,7 @@ export class Mitchell {
       hub.position.set(x,.14,-4);
       // Independent parked phases. The radial blur stays fixed while running.
       hub.rotation.z=s<0?.12:-.46;
-      const stopped=new T.Mesh(blades,this.paint), running=new T.Mesh(disc,blur);
+      const stopped=new T.Mesh(blades,this.paint), running=new T.Mesh(disc,this.blur);
       stopped.castShadow=stopped.receiveShadow=true;
       running.visible=false;
       hub.add(stopped,running);
@@ -457,7 +458,7 @@ export class Mitchell {
   }
 
   private buildCabin(texture:T.Texture,atlas:T.Texture){
-    const fixed=new Parts(), handles=new Parts(), shafts=new Parts(), cabin=this.cockpitGroup;
+    const fixed=new Parts(), handles=new Parts(), props=new Parts(), shafts=new Parts(), cabin=this.cockpitGroup;
     fixed.mapped=true;
     const floorY=.5435, columnZ=-3.756, pedalZ=-4.025;
     this.columns.position.set(0,floorY+.029,columnZ);
@@ -606,15 +607,18 @@ export class Mitchell {
       handles.rod([x+s*.027,.188,0],[x+s*.029,.188,0],.018,cream);
       handles.rod([x-.005,.188,0],[x+.005,.188,0],.035,cream,16);
       handles.rod([x+s*.029,.188,0],[x+s*.031,.188,0],.008,steel,6);
-      for(const [z,color] of [[-3.86,0x326ba6],[-3.675,red]]){
-        fixed.box([s*.107,.754,z],[.015,.006,.145],black);
-        fixed.rod([s*.107,.754,z],[s*.107,.819,z-.03],.007,alloy);
-        fixed.add(new T.SphereGeometry(.025,10,6),color,[s*.107,.827,z-.03]);
-      }
+      for(const z of [-3.86,-3.675])fixed.box([s*.107,.754,z],[.015,.006,.145],black);
+      fixed.rod([s*.107,.754,-3.675],[s*.107,.819,-3.705],.007,alloy);
+      fixed.add(new T.SphereGeometry(.025,10,6),red,[s*.107,.827,-3.705]);
+      props.rod([s*.107,0,0],[s*.107,.065,-.03],.007,alloy);
+      props.add(new T.SphereGeometry(.025,10,6),0x326ba6,[s*.107,.073,-.03]);
     }
     this.throttles.position.set(0,.626,-3.789);
     handles.flush(this.throttles,trim);
     cabin.add(this.throttles);
+    this.propLevers.position.set(0,.754,-3.86);
+    props.flush(this.propLevers,trim);
+    cabin.add(this.propLevers);
     // Knurled radio selectors, etched plates and overhead check rails. Use
     // the exterior sheet's white texel for all plain interior metalwork.
     fixed.box([0,.607,-4.114],[.934,.138,.126],black);
@@ -674,7 +678,7 @@ export class Mitchell {
 
   sync(position:T.Vector3, quaternion:T.Quaternion, dt:number, power:number, running:boolean,
        cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
-       controls?:Pick<FlightTelemetry,'elevatorDeflection'|'aileronDeflection'|'rudderDeflection'>){
+       controls?:Pick<FlightTelemetry,'elevatorDeflection'|'aileronDeflection'|'rudderDeflection'>,propFine?:number){
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilots.visible=!cockpit;
@@ -683,6 +687,9 @@ export class Mitchell {
       leg.visible=gearExtension>.04;
       leg.rotation.x=-Math.PI*.5*(1-T.MathUtils.smoothstep(gearExtension,0,1));
     }
+    // Both discs share the same rotation-invariant blur. Keep parked blade
+    // phases fixed, varying only the amount of sweep visible while running.
+    this.blur.opacity=propRpmScale(propFine);
     for(const prop of this.props){
       prop.children[0].visible=!running;
       prop.children[1].visible=running;
@@ -693,6 +700,7 @@ export class Mitchell {
     this.panelTime+=dt;
     if(cockpit){
       this.throttles.rotation.x=.64-power*1.28;
+      this.propLevers.rotation.x=propFine===undefined?0:.8*(1-T.MathUtils.clamp(propFine,0,1));
       // Surface travel already includes pilot input smoothing. A gust alone
       // should not move the yoke, and the first cockpit frame must be current.
       const pitch=(controls?.elevatorDeflection??0)*.18;
@@ -725,7 +733,7 @@ export class Mitchell {
       mat.dispose();
     }
     for(const map of maps)map.dispose();
-    this.propMap.dispose();
+    this.blur.map?.dispose();
     this.instruments?.texture.dispose();
     this.root.removeFromParent();
   }

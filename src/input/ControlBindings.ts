@@ -13,11 +13,17 @@ export type AxisAction =
   | 'yaw'
   | 'throttle'
   | 'throttle2'
+  | 'propPitchAxis'
+  | 'coolingAxis'
   | 'flapsAxis'
   | 'leftBrake'
   | 'rightBrake';
 
 export type ButtonAction = KeyboardFlightAction
+  | 'propFiner'
+  | 'propCoarser'
+  | 'coolingOpen'
+  | 'coolingClose'
   | 'ordnance'
   | 'dropBomb'
   | 'bail'
@@ -105,6 +111,10 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
   yawRight: 'KeyE',
   throttleUp: 'ShiftLeft',
   throttleDown: 'ControlLeft',
+  propFiner: 'Digit9',
+  propCoarser: 'Digit0',
+  coolingOpen: 'Insert',
+  coolingClose: 'Delete',
   fire: 'Space',
   interact: 'KeyF',
   repair: 'KeyR',
@@ -200,6 +210,22 @@ export const AXIS_META: readonly AxisActionMeta[] = [
     defaultDeadzone: 0.05,
     defaultExpo: 0,
   },
+  {
+    action: 'propPitchAxis',
+    label: 'Propeller pitch',
+    description: 'Manual engine only · Spare lever, coarse to fine',
+    unipolar: true,
+    defaultDeadzone: 0,
+    defaultExpo: 0,
+  },
+  {
+    action: 'coolingAxis',
+    label: 'Engine cooling',
+    description: 'Manual engine only · Spare lever, closed to open',
+    unipolar: true,
+    defaultDeadzone: 0,
+    defaultExpo: 0,
+  },
 ];
 
 export interface KeyActionMeta {
@@ -222,6 +248,10 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'dropBomb', label: 'Drop bomb', description: 'Release selected ordnance', supportsButton: true },
   { action: 'bail', label: 'Bail out (hold)', description: 'Hold to escape a damaged arena aircraft above 100 m. Tap again to signal for rescue.', supportsButton: true },
   { action: 'engine', label: 'Engine start / stop', description: 'Tasman', supportsButton: true },
+  { action: 'propFiner', label: 'Finer propeller pitch', description: 'Manual engine · Hold for higher RPM', supportsButton: true },
+  { action: 'propCoarser', label: 'Coarser propeller pitch', description: 'Manual engine · Hold for lower RPM', supportsButton: true },
+  { action: 'coolingOpen', label: 'Open cooling', description: 'Manual engine · Hold to increase cooling', supportsButton: true },
+  { action: 'coolingClose', label: 'Close cooling', description: 'Manual engine · Hold to reduce cooling', supportsButton: true },
   { action: 'parking', label: 'Parking brake', description: 'Tasman', supportsButton: true },
   { action: 'destination', label: 'Next destination', description: 'Tasman', supportsButton: true },
   { action: 'pilotSeat', label: 'Pilot seat', description: 'Crew & aircraft', supportsButton: true },

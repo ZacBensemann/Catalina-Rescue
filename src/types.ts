@@ -301,6 +301,7 @@ export interface HudSnapshot {
   hullRatio: number;
   engineHeat: number;
   formationEngineHint?:string;
+  engineControls?:import('./game/EngineControls').EngineControls;
   isOnWater: boolean;
   isPlaning: boolean;
   isStalling: boolean;

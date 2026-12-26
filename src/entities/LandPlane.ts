@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {propRpmScale} from '../game/EngineControls.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ExteriorKit } from './ExteriorKit.ts';
 import { cessnaExterior } from './CessnaExterior.ts';
@@ -1491,7 +1492,7 @@ export class LandPlane {
 
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
        cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
-       input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number}):void {
+       input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number},propFine?:number):void {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilot.visible=!cockpit;
@@ -1520,8 +1521,9 @@ export class LandPlane {
     this.blades.visible=!running;
     this.blur.visible=running;
     if(running) {
-      this.prop.rotation.z += dt*(13+power*27);
-      this.blur.opacity=(cockpit ? cockpitPropOpacity : 1)*(1-.28*power);
+      const rpm=propRpmScale(propFine);
+      this.prop.rotation.z += dt*(13+power*27)*rpm;
+      this.blur.opacity=(cockpit ? cockpitPropOpacity : 1)*(1-.28*power)*rpm;
     }
     this.beam.intensity=night&&running?3200:0;
     this.glow.color.setHex(night && running ? 0xffefd0 : 0x937568);
