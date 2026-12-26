@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `3441428` · Solo Play or Multiplayer → Operation Blackout. In a B-25 on High, drop on the radar cue to weaken gunboats, then sink two. Or pass radar and hit fuel first to stop future waves, then scout two boats at 60–450 m. Overfly the tender at 60–450 m to finish. The other site is optional.
 - 2026-12-26 · `5b29349` · Multiplayer Canyon Racing for 2–12 pilots. Shared start, gate checks, penalty-adjusted results and automatic room return.
 - 2026-12-26 · `56ac2c0` · Solo Canyon Racing now supports forward, reverse and surprise routes, local ghosts, split timing, a two-turn chart preview and interactive replay.
 - 2026-12-26 · `f31eec9` · Canyon Run, Hurricane Hunter and Pacific highland scenery. Rift Valley and Fjord Run each have a 10.8 km course.

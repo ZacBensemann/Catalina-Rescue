@@ -14,6 +14,10 @@
 
 ---
 
+## 2026-12-27
+
+- Codex `3441428` — Operation Blackout. See GAME_DESIGN.md. Breakwater, CoastalGun, BombRack, MissionEntities, GameEngine, FuelDepot and DispatchProps implement the branches, shore installations and Rift Valley lane. FlightLabels, types, startGame, MultiplayerClient, server/relay.mjs, CrewLink, DispatchBrief, FlightMap, HudUI, LobbyUI, ModeLibrary, PublicFlights and naval-sight.css integrate setup, orders and results. Tests in package.json, tests/hosted.py, public-rooms.mjs, blackout.mjs, blackout_pair.py, blackout_solo.py and blackout_depot.py. Public npm run build passed with the existing chunk warning. All 1,568 npm tests passed. Edge exercised both site drops with live physics, desktop and emulated touch controls, two clients on Rift Valley and scripted scans or casualties and return for both debriefs.
+
 ## 2026-12-26
 
 - Codex `5b29349` — Fly v106 in Singapore passed HTTP health. Two private Edge clients on the live site verified shared Rift Valley setup, race countdown, rival positions and return to the same room. Rechecked solo splits and ghost replay locally. HANDOFF.md records the offline gallery update, now 53 milestones and 153 captures. All 151 prior checksums matched. Gallery controls passed desktop and narrow layout checks.

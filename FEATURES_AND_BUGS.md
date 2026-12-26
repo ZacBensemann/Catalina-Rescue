@@ -102,6 +102,9 @@
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
 - [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
+- [x] ~~Make naval mission orders and fighter launches respond to the first shore target destroyed.~~ *(Codex `3441428` — Operation Blackout, solo and co-op.)*
+- [x] ~~Keep the shore targets above water and clear of the Rift Valley headland.~~ *(Codex `3441428` — Western approach for all three patrol missions.)*
+- [ ] Fly Blackout with separate physical devices, including a crew bombing run from the low torpedo approach and a reconnect after the first strike.
 - [x] ~~Extend Canyon Racing to simultaneous multiplayer with shared route direction, start timing, checkpoint validation and finish order.~~ *(Codex `5b29349` — Host referees 2–12 pilots. Paired Edge check with simulated 180 ms inbound delay.)*
 - [ ] Check Canyon Racing with 12 physical clients across networks. Test touch reach, pause recovery and disconnects on real phones.
 - [x] ~~Build varied fly-through caverns and mountain channels for Canyon Run and give Hurricane Hunter a larger storm system.~~ *(Codex `f31eec9` — 14 formations, map-specific sequences, radar relief, weather, birds and vegetation.)*
