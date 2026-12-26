@@ -1,3 +1,4 @@
+import {playerActionButton} from './RoomRoster';
 import {PublicFlights} from './PublicFlights';
 import {arenaLoadoutHtml} from './ArenaLoadout';
 import {arenaKitLabel} from './RespawnKit';
@@ -457,6 +458,15 @@ export class CrewLink {
     net.on('error', error => this.status(error.message));
     net.on('roomClosed', reason => {
       this.release();
+      if(reason==='removed'){
+        this.code='';
+        this.savedSeat=undefined;
+        this.field<HTMLInputElement>('#link-code').value='';
+        this.render();
+        this.open();
+        this.status('The host removed you from the room.');
+        return;
+      }
       this.render();
       this.status(reason === 'connection_lost' ? 'Connection lost. Reconnect to the room or host a new one.' : 'The host closed this room.');
     });
@@ -1234,6 +1244,7 @@ export class CrewLink {
       const kit=document.createElement('div');
       kit.dataset.kit=player.host || player.seat==='wingman'?player.id:player.aircraftId || '';
       row.append(title,job,state,kit);
+      if(player.id!==net.playerId)row.append(playerActionButton(player.id,player.name));
       row.classList.toggle('is-ready',player.ready);
       row.classList.toggle('is-me',player.id===net.playerId);
       return row;

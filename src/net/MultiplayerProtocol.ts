@@ -124,6 +124,7 @@ export type JoinRoomMsg = {arenaCodec?:1|2; t:'join'; v:number; name:string} & (
 );
 export interface LeaveRoomMsg { t: 'leave'; }
 export interface RoomLockMsg { t: 'lock'; locked: boolean; }
+export interface RemovePlayerMsg { t:'remove'; playerId:string; lock:boolean; }
 export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; aircraftId?: string; }
 export interface PingMsg { t: 'ping'; ts: number; }
 export interface ListRoomsMsg { t: 'list'; }
@@ -247,7 +248,7 @@ export function isRoomListing(value:unknown):value is string {
 }
 
 export type ClientToRelayMsg =
-  | BrowseRoomsMsg | PublishRoomMsg
+  | BrowseRoomsMsg | PublishRoomMsg | RemovePlayerMsg
   | { t:'voteMap'; map:string|null }
   | { t:'wingKit'; kit:string }
   | { t:'arenaLoadout'; model:ArenaModelId; weapon:ArenaWeaponId }
@@ -262,7 +263,7 @@ export type ProtocolMsg = ClientToRelayMsg | RelayToClientMsg;
 
 const KNOWN_TYPES = new Set([
   'host', 'join', 'leave', 'rename', 'ready', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
-  'welcome', 'room', 'error', 'closed', 'pong', 'rooms', 'browse', 'publish', 'directory',
+  'welcome', 'room', 'error', 'closed', 'pong', 'rooms', 'browse', 'publish', 'directory', 'remove',
 ]);
 
 // ---------------------------------------------------------------------------

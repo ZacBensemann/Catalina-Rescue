@@ -636,6 +636,13 @@ export class MultiplayerClient {
     return this.isHost && this.send({t:'lock',locked});
   }
 
+  /** Wait for the authoritative roster before changing either membership or access. */
+  removePlayer(playerId:string,lock:boolean):boolean {
+    return this.inRoom && this.isHost && typeof lock==='boolean' && typeof playerId==='string' &&
+      !!playerId && playerId!==this.playerId && this.players.some(p=>p.id===playerId) &&
+      this.send({t:'remove',playerId,lock});
+  }
+
   setRoomListed(listed:boolean):boolean {
     return this.inRoom && this.isHost && typeof listed==='boolean' && this.send({t:'publish',listed});
   }
@@ -657,7 +664,7 @@ export class MultiplayerClient {
       p.id === this._playerId && p.seat === role && (!target || (p.aircraftId ?? room.hostId) === target));
     if (matches(this._room)) return true;
     const reply = this.awaitReply<boolean>((m) => {
-      if (m.t === 'error') return false;
+      if (m.t === 'error' || m.t === 'closed') return false;
       if (m.t === 'room' && matches(m)) return true;
       return undefined;
     });
@@ -880,7 +887,10 @@ export class MultiplayerClient {
         break;
       }
       case 'closed':
+        // Removal also ends the right to resume this pilot's score. The
+        // socket and its ID remain valid for browsing and joining elsewhere.
         if(this.roomProfile)this.scoreReturns.delete(this.roomProfile);
+        this.roomProfile=undefined;
         this.resetRoomState();
         if (this.isConnected) this.setStatus('connected');
         this.emit('roomClosed', msg.reason);

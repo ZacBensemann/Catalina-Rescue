@@ -615,6 +615,29 @@ function handleMessage(client, rawText) {
       return;
     }
 
+    case 'remove': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || room.players.get(client.id) !== client) {
+        sendError(client, 'HOST_ONLY', 'Only the pilot hosting this room can remove a player.');
+        return;
+      }
+      const target = room.players.get(msg.playerId);
+      if (typeof msg.playerId !== 'string' || !target || target === client || target.roomCode !== room.code ||
+          (msg.lock !== undefined && typeof msg.lock !== 'boolean') ||
+          Object.keys(msg).some(key => key !== 't' && key !== 'playerId' && key !== 'lock')) {
+        sendError(client, 'INVALID_REMOVE', 'Select another player in this room.');
+        return;
+      }
+      // One roster broadcast includes both the departure and the access change.
+      if (msg.lock === true) {
+        room.locked = true;
+        unpublish(room);
+      }
+      leaveCurrentRoom(target);
+      target.sendJson({ t: 'closed', reason: 'removed' });
+      return;
+    }
+
     case 'lock': {
       const room = rooms.get(client.roomCode);
       if (!room || room.hostId !== client.id || typeof msg.locked !== 'boolean') {
