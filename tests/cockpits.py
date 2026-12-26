@@ -122,7 +122,7 @@ def check(browser, aircraft, phone=False):
                 # Allow the panel to refresh and render after the first camera cut.
                 page.wait_for_timeout(450)
                 if phone:
-                    for control in ('#touch-stick', '#touch-flaps', '#touch-fire'):
+                    for control in ('#touch-stick', '#touch-flaps') + (() if tasman else ('#touch-fire',)):
                         locator = page.locator(control)
                         expect(locator).to_be_in_viewport(ratio=.99)
                         locator.tap(trial=True)
@@ -140,12 +140,17 @@ with sync_playwright() as driver:
     browser = driver.chromium.launch(channel='msedge', args=[
         '--enable-gpu', '--use-angle=d3d11', '--enable-unsafe-swiftshader', '--mute-audio'])
     try:
-        models = ('mustang', 'mitchell') if night else (
-            'catalina', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'cessna')
-        for model in models:
-            check(browser, model)
-        check(browser, 'mustang', phone=True)
-        if night:
-            check(browser, 'mitchell', phone=True)
+        if os.getenv('TASMAN_DETAIL')=='1':
+            for model in ('cessna','spitfire'):
+                check(browser,model)
+                check(browser,model,phone=True)
+        else:
+            models = ('mustang', 'mitchell') if night else (
+                'catalina', 'spitfire', 'corsair', 'zero', 'mustang', 'mitchell', 'cessna')
+            for model in models:
+                check(browser, model)
+            check(browser, 'mustang', phone=True)
+            if night:
+                check(browser, 'mitchell', phone=True)
     finally:
         browser.close()

@@ -3,6 +3,9 @@ import {
   Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
 
+import { trainerCabin } from './TrainerCabin.ts';
+import { spitfireCabin } from './SpitfireCabin.ts';
+
 type Point=[number,number,number];
 const cabins={
   cessna:  {frame:0xb19272, piping:0xe5c89b, pad:0x543525},
@@ -151,6 +154,8 @@ export function addCockpitDetails(group:Group, model:keyof typeof cabins){
       }
     }
   }
+  if(trainer)trainerCabin({box,rod});
+  else if(model==='spitfire')spitfireCabin({box,rod});
   unitBox.dispose();
   unitRod.dispose();
   const geometry=new BufferGeometry();

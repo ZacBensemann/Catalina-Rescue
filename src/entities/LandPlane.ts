@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { ExteriorKit } from './ExteriorKit.ts';
+import { cessnaExterior } from './CessnaExterior.ts';
+import { spitfireExterior } from './SpitfireExterior.ts';
 import { FlightPanel } from './FlightPanel.ts';
 import { addCockpitDetails } from './CockpitDetails.ts';
 import { propellerBlades, propellerTexture } from '../graphics/Propeller.ts';
@@ -875,6 +878,14 @@ export class LandPlane {
     this.buildCabin(frame,glass);
     if(detailed){
       this.exterior(model,color);
+      if(model==='cessna' || model==='spitfire'){
+        const kit:ExteriorKit={
+          box:this.box.bind(this),rod:this.rod.bind(this),part:this.part.bind(this),
+          paint:color,trim:this.trim,alloy:this.alloy,rubber:this.rubber
+        };
+        if(c)cessnaExterior(kit);
+        else spitfireExterior(kit);
+      }
       addCockpitDetails(this.cockpitGroup,model);
     }
     this.buildProp(zero?this.alloy:accent);
