@@ -957,7 +957,7 @@ export class HudUI {
     setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+this.assistHint);
     const missionPill = q('#hud-mission-pill');
     const operation=snap.breakwater;
-    const intercept=operation?.route==='strike' && (operation.stage==='strike'||operation.stage==='return');
+    const intercept=operation?.route==='strike' && !operation.coastalStrike && (operation.stage==='strike'||operation.stage==='return');
     if(!intercept && this.interceptNotice.parentElement)this.interceptNotice.remove();
     let pill = snap.extractionReady
       ? 'EXTRACT TO TENDER'
@@ -1149,7 +1149,12 @@ export class HudUI {
         setReadout(q('#run-guide'),cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm');
       }
     }
-    if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
+    if(operation?.coastalStrike){
+      const objectives=operation.stage==='strike'?
+        (operation.coastalSunk?'BOAT SUNK':'SINK 1 BOAT')+' · '+(operation.radarHp?'RADAR '+operation.radarHp+'%':'BATTERY OFF'):
+        operation.stage.toUpperCase()+' · '+snap.score+' PTS';
+      pill='COASTAL STRIKE  /  '+objectives;
+    }else if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
     this.deck.update(snap);
     if(snap.deckFlight){
       pill=snap.approachAssist && snap.deckFlight.phase==='approach'?'CV-47  /  GLIDE ASSIST · CONTROL POWER':'CV-47  /  CARRIER QUALIFICATION';
@@ -1427,8 +1432,9 @@ export class HudUI {
     if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9 &&
       !panel.hidesMarker(radar.screenX*width,radar.screenY*height,66)){
       const hp=operation!.radarHp;
+      const site=operation!.coastalStrike?'BATTERY RADAR':'RADAR';
       this.showMarker(visibleMarkers++,radar.screenX,radar.screenY,hp,
-        (hp?'RADAR '+hp+'%':'RADAR OFF')+' · '+Math.round(radar.distance)+'m',true);
+        site+' '+(hp?hp+'%':'OFF')+' · '+Math.round(radar.distance)+'m',true);
     }
     while(this.markersLayer.childElementCount>visibleMarkers)this.markersLayer.lastElementChild!.remove();
 
@@ -1547,6 +1553,15 @@ export class HudUI {
           setReadout(retry,'Retry route');
           (retry.hidden?q('#btn-end-lobby'):retry).focus({preventScroll:true});
         }
+        return;
+      }
+      if(operation?.coastalStrike&&!snap.standings?.rejoin){
+        const won=snap.missionState==='victory';
+        const boat=operation.coastalSunk?'Gunboat sunk':'Gunboat still required';
+        const battery=operation.radarHp?'Battery active':'Battery disabled';
+        const outcome=won?'Returned to tender':snap.impactReason || 'Return incomplete';
+        setReadout(q('#end-title'),won?'Coastal Strike complete':'Coastal Strike lost');
+        setReadout(q('#end-summary'),boat+' · '+battery+' · '+outcome+' · '+snap.score+' points');
         return;
       }
       if(operation && snap.missionState==='victory'){

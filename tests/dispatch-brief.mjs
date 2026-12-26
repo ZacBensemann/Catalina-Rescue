@@ -41,6 +41,18 @@ test('Breakwater explains the strike pursuit and recon choice at both entry heig
   }
 });
 
+test('Coastal Strike keeps one shore installation and either-order objectives at both heights',()=>{
+  for(const low of [true,false]){
+    const [title,orders,action]=dispatchBrief('free','coop','coastal','off','0','0',false,false,false,low);
+    assert.equal(title,'Coastal Strike');
+    assert.match(orders,low?/Torpedo.*bombs/:/B-25.*High/);
+    assert.match(orders,/any one gunboat.*radar-guided shore battery in either order/);
+    assert.match(orders,/No fighters.*Overfly the tender at 60–450 m/);
+    assert.doesNotMatch(orders,/reinforcements|45 seconds|scout/);
+    assert.equal(action,'Launch Coastal Strike');
+  }
+});
+
 test('Quick Play explains the round and vote in one sentence',()=>{
   for(const offline of [false,true]){
     const [,orders,action]=dispatchBrief('dogfight','quick','0','off','0','0',false,offline,true);

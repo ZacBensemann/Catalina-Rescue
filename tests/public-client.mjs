@@ -5,6 +5,7 @@ import {registerHooks,stripTypeScriptTypes} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {createRelayServer} from '../server/relay.mjs';
 import {decodeMsg,encodeMsg} from '../src/net/MultiplayerProtocol.ts';
+import {modeLabel} from '../src/game/FlightLabels.ts';
 
 const hooks=registerHooks({
   resolve(name,ctx,next){
@@ -21,6 +22,13 @@ hooks.deregister();
 
 const listing='a'.repeat(32);
 const entry={listing,players:3,capacity:16,active:true,mode:'control',map:'reach'};
+test('Coastal Strike has a separate flight log label from Breakwater and naval practice',()=>{
+  const config={sortie:'free',enemyGunboats:3,coastalStrike:true};
+  assert.equal(modeLabel(config),'Naval Practice');
+  assert.equal(modeLabel({...config,breakwater:true}),'Coastal Strike');
+  assert.equal(modeLabel({...config,breakwater:true,coastalStrike:false}),'Operation Breakwater');
+});
+
 test('The public directory and existing private list remain distinct on the wire',()=>{
   for(const message of [{t:'browse'},{t:'directory',rooms:[entry]},{t:'publish',listed:true},
     {t:'list'},{t:'rooms',rooms:[]},{t:'join',listing,name:'Pilot',v:1}]){
@@ -51,6 +59,11 @@ test('A host can publish and unpublish, and a public join receives its first cod
     const [first]=await guest.browseRooms();
     assert.match(first.listing,/^[0-9a-f]{32}$/);
     assert.deepEqual(first,{listing:first.listing,players:1,capacity:16,active:false});
+    for(const [choice,mode] of [['coastal','coastal'],['coop-coastal','coastal'],['breakwater','breakwater']]){
+      assert.ok(host.sendGameEvent('flightPlan',{choice,map:'lagoon',brief:'Private',fields:{'naval-count':mode}}));
+      await publish(true);
+      assert.deepEqual(await guest.browseRooms(),[{...first,mode,map:'lagoon'}]);
+    }
     assert.equal(guest.roomCode,null);
     await publish(false);
     assert.equal(await guest.joinListing(first.listing,'Crew'),null);

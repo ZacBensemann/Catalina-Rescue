@@ -38,15 +38,18 @@ export class CoastalRadar {
   private readonly array:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
   private readonly beacon=new T.Mesh(new T.SphereGeometry(.36,8,6),new T.MeshBasicMaterial({color:0xff3521,toneMapped:false}));
   private readonly wreckage:T.Mesh;
+  private readonly gun?:{mount:T.Mesh,barrels:T.Mesh};
   private time=0;
   private collapse=0;
 
-  constructor(scene:T.Scene,position:T.Vector3){
+  constructor(scene:T.Object3D,position:T.Vector3,coastalStrike=false){
     const base=new T.Group();
     base.position.copy(position);
     scene.add(base);
 
     const site=new Assembly();
+    const debris=new Assembly();
+    if(coastalStrike)this.gun=this.gunPit(base,site,debris);
     // Deep retaining wall for uneven coastal terrain.
     site.part(new T.CylinderGeometry(17,23,12,16),[0,-6,0],0x464942);
     for(let i=0;i<30;i++){
@@ -132,7 +135,6 @@ export class CoastalRadar {
     this.beacon.position.y=2.84;
     this.array.add(this.beacon);
 
-    const debris=new Assembly();
     for(let i=0;i<18;i++){
       const a=i*2.4,r=2+i%6;
       debris.box([Math.cos(a)*r,1.3+(i%3)*.24,Math.sin(a)*r-1],[.56,.6,2+i%3],i%2?coal:steel,a);
@@ -141,9 +143,72 @@ export class CoastalRadar {
     this.wreckage.visible=false;
   }
 
-  sync(dt:number,hp:number){
+  private gunPit(base:T.Group,site:Assembly,debris:Assembly){
+    // Concrete pit with an exposed loading gap towards the dock.
+    const olive=0x59614c, edge=0x88927e, yellow=0xe0a73d;
+    site.part(new T.CylinderGeometry(4.6,5.2,2.5,12),[10,1.25,0],0x575949);
+    site.bar([10,2.5,0],[10,2.82,0],4.75,concrete,12);
+    site.bar([10,2.82,0],[10,2.9,0],3.6,steel,16);
+    site.bar([10,2.9,0],[10,3.55,0],2.1,coal,12);
+    for(let i=1;i<12;i++){
+      const a=i*Math.PI/6,x=10+4.32*Math.sin(a),z=4.32*Math.cos(a);
+      site.box([x,3.28,z],[2.2,1,.65],concrete,a);
+      site.box([x,3.84,z],[2.24,.16,.72],i===1||i===11?yellow:0xb1a995,a);
+    }
+    for(let i=0;i<5;i++)site.box([10,2.6-i*.54,4.5+i*.5],[1.75,.56,.53],concrete);
+
+    // Central trunnion on the referee's firing ray, 6 m above the site datum.
+    const carriage=new Assembly(),guns=new Assembly();
+    carriage.bar([0,-2.5,0],[0,-2,0],2.38,olive,16);
+    carriage.box([0,-1.65,0],[3.75,.7,2.7],olive);
+    for(const side of [-1,1]){
+      const x=side*.76;
+      carriage.box([side*1.45,-.65,0],[.42,2.72,2.8],olive);
+      carriage.box([side*1.45,.72,0],[.52,.1,2.9],edge);
+      carriage.bar([side*1.65,0,0],[side*1.85,0,0],.54,steel,10);
+      carriage.bar([side*1.85,0,0],[side*1.92,0,0],.25,edge,8);
+      carriage.box([side*1.99,-.85,1.28],[1.47,3.6,.28],olive,side*.24);
+      carriage.box([side*1.99,.97,1.28],[1.49,.1,.32],edge,side*.24);
+      carriage.box([side*1.99,.56,1.45],[.84,.16,.08],coal,side*.24);
+      guns.box([x,0,-.57],[.83,.96,2.2],steel);
+      guns.bar([x,0,0],[x,0,2.35],.34,0x353833,10);
+      guns.bar([x,0,2.35],[x,0,5.3],.22,steel,10);
+      guns.bar([x,0,4.64],[x,0,4.84],.234,yellow,10);
+      guns.bar([x,0,5.08],[x,0,5.72],.33,coal,10);
+      guns.bar([x,0,5.71],[x,0,5.75],.22,0x090b09,10);
+      guns.bar([x,-.48,.32],[x,-.48,2.82],.135,edge,8);
+    }
+    const mount=carriage.bake(base),barrels=guns.bake(mount);
+    mount.name='Coastal gun mount';
+    barrels.name='Twin barrels';
+    mount.position.set(10,6,0);
+    barrels.rotation.x=-.3;
+
+    // Burnt rim and scattered shield plates share the collapsed mast draw.
+    debris.part(new T.CylinderGeometry(4,3.25,.48,14),[10,3.71,0],0x302b25);
+    debris.bar([10,3.95,0],[10,3.98,0],2.84,0x161512,14);
+    for(let i=0;i<9;i++){
+      const a=i*2.4,r=1+i%3;
+      debris.part(new T.BoxGeometry(1,.27,1.8).rotateX(.35+i*.16).rotateY(a),
+        [10+r*Math.sin(a),4.03,r*Math.cos(a)],i%2?coal:0x534a3e);
+    }
+    debris.bar([10,4.22,0],[14,4.37,-3],.23,coal,8);
+    return {mount,barrels};
+  }
+
+  sync(dt:number,hp:number,target?:{x:number,y:number,z:number}){
     this.time+=dt;
     this.beacon.visible=hp>0 && this.time%1.45<.28;
+    if(this.gun){
+      const {mount,barrels}=this.gun;
+      mount.visible=hp>0;
+      if(hp>0 && target){
+        const base=mount.parent!.position;
+        const dx=target.x-base.x-10,dz=target.z-base.z;
+        mount.rotation.y=Math.atan2(dx,dz);
+        barrels.rotation.x=-Math.max(0,Math.atan2(target.y-base.y-6,Math.hypot(dx,dz)));
+      }
+    }
     if(hp>0){
       this.array.rotation.y+=dt*(hp<40?.45:1.08);
       return;

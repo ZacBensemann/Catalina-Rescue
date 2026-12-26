@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 26, 'multi': 13}[group])
+        expect(choices).to_have_count({'solo': 28, 'multi': 15}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(26)
+        expect(choices).to_have_count(28)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -125,6 +125,10 @@ def check(browser, mobile):
         choose('solo', 'naval', 'free', naval_count='3', pacific_start='air')
         choose('solo', 'breakwater', 'free', naval_count='breakwater')
         expect(page.locator('#pacific-start')).to_be_hidden()
+        for group, mode in [('solo','coastal'), ('multi','coop-coastal')]:
+            choose(group,mode,'free',naval_count='coastal',pacific_plane='mitchell',naval_entry='high',pacific_start='air')
+            expect(page.locator('#pacific-start')).to_be_hidden()
+            expect(page.locator('.dispatch h2')).to_have_text('Coastal Strike')
         for group, prefix in [('solo', 'solo-'), ('multi', '')]:
             choose(group, prefix + 'quick', 'dogfight', fight_rules='quick')
             expect(page.locator('#quick-play-plan')).to_be_visible()
@@ -185,7 +189,7 @@ def check(browser, mobile):
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Room dock, Escape, previews and all 39 choices passed', flush=True)
+        print(name, 'Room dock, Escape, previews and mode choices passed', flush=True)
     finally:
         page.close()
 

@@ -86,6 +86,10 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return [title, orders, 'Fly dogfight'];
     }
     case 'free': {
+      if(naval==='coastal')return ['Coastal Strike',
+        (low?'Torpedo a gunboat and switch to bombs for the battery. ':'B-25 · High approach recommended. ')
+        +'Sink any one gunboat and destroy the radar-guided shore battery in either order. No fighters. Overfly the tender at 60–450 m to finish.',
+        'Launch Coastal Strike'];
       const breakwater='Sink a boat in 45 seconds for a strike or scout two patrols. '
         +'On strike, up to 6 fighters launch in pairs. Bomb the radar to stop reinforcements and earn 350 points. '
         +'Overfly the tender at 60–450 m to escape.';

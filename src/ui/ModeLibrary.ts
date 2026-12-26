@@ -19,6 +19,7 @@ const [solo,flight,multi]:Category[]=[
     ['circuit','Circuit','Race the clock through gates','M12 5a8 8 0 1 0 .1 0M9 2h6m-3 0v3m0 8 4-4'],
     ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
     ['breakwater','Operation Breakwater','Scout patrols or risk a fighter chase','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
+    ['coastal','Coastal Strike','Hit a gunboat and the shore battery','M2 20h20M3 16l2-5h8l3 5H3l-1 4M10 11l9-7m-7 8 9-7M7 7V3M5 5h4'],
     ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
     ['volcano','Volcanic Evacuation','Race to save three groups in the Catalina','M2 20 9 8h6l7 12ZM7 12l4 2 2-3 4 2M12 5V2M8 5 5 3m11 2 3-2'],
   ]},
@@ -56,6 +57,7 @@ solo.modes.push(...natureCards,
   ['skydive','Motueka Skydive','Fly the Cessna and land on target','M2 11a10 9 0 0 1 20 0Q19 8 16 11Q12 8 8 11Q5 8 2 11ZM8 11Q8 2 12 2Q16 2 16 11M2 11l8 7h4l8-7M8 11l3 7m5-7-3 7m-3 0v3h4v-3'],
   ['precision',natureNames.precision,'Follow the leader through gold gates','M5 11l7 -7 7 7M5 18l7 -7 7 7']
 );
+multi.modes.push(['coop-coastal','Coastal Strike','Split the gunboat and shore targets',solo.modes.find(m=>m[0]==='coastal')![3]]);
 for(const [id,name,detail,path] of natureCards){
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
 }
@@ -76,7 +78,7 @@ function sortie(id:string){
   if(id==='coop-tasman')return 'tasman';
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom')return '';
-  if(['formation','naval','breakwater','deck'].includes(id))return 'free';
+  if(['formation','naval','breakwater','coastal','coop-coastal','deck'].includes(id))return 'free';
   return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
 }
 

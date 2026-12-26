@@ -1642,6 +1642,10 @@ export class CrewLink {
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
     const rescue=snap.tasmanRescue;
+    const patrol=snap.breakwater;
+    const navalMode=patrol?.coastalStrike?'Coastal Strike':'Breakwater';
+    const site=patrol?.coastalStrike?(patrol.radarHp?' · Battery '+patrol.radarHp+'%':' · Battery disabled'):
+      patrol?.radarHp?'':' · Radar offline';
     const bail=!rescue && snap.missionState==='playing'?snap.tasmanBail:undefined;
     const goal = bail ? (bail.descending?'Watch for SOS after splashdown.':bail.ready?'Stand by for the pilot to bail out.':'Wait for the pilot to reach the bailout zone over water.')
       : rescue?.human ? humanAdvice[rescue.phase] : rescue ? ({signal:'Send SOS to call the launch',approach:'SOS received · Wait for the launch',
@@ -1649,14 +1653,14 @@ export class CrewLink {
       : snap.wildfire ? Math.round(snap.wildfire.litres)+' L · '+snap.wildfire.burning+' burning · Village '+Math.round(100*snap.wildfire.integrity)+'%'
       : snap.volcano ? snap.volcano.name+' · '+snap.volcano.aboard+'/'+snap.volcano.total+' rescued'
       : snap.nature==='tag' ? 'Stay within 150 m for 2 seconds to tag a pilot.'
-      : snap.breakwater ? snap.breakwater.order + (snap.breakwater.radarHp?'':' · Radar offline') + (snap.breakwater.target?' · '+Math.round(snap.breakwater.target.bearing)+'° / '+Math.round(snap.breakwater.target.distance)+' m':'')
+      : patrol ? patrol.order + (patrol.target?' · '+Math.round(patrol.target.bearing)%360+'° / '+Math.round(patrol.target.distance)+' m':'') + site
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
       : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
-    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:snap.breakwater?'Breakwater':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const sortie=!snap.airfield && snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
@@ -1669,7 +1673,7 @@ export class CrewLink {
         (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
     const result=(snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
       ? {title:snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
-          snap.breakwater?(snap.missionState==='victory'?'Breakwater complete':'Breakwater lost'):dogfightTitle(snap),
+          patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))

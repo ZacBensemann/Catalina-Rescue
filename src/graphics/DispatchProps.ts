@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {CoastalRadar} from '../entities/CoastalRadar';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
 import {Volcano} from './Volcano';
@@ -369,6 +370,7 @@ function recoveryDeck(root:T.Group){
 export class DispatchProps {
   private readonly root=new T.Group();
   private readonly escorts:T.Mesh[]=[];
+  private battery?:CoastalRadar;
   private flare?:T.Sprite;
   private volcano?:Volcano;
   private fire?:ReturnType<typeof fireRidge>;
@@ -439,7 +441,7 @@ export class DispatchProps {
       }
     }else if(opts.sortie==='circuit')this.root.add(circuit());
     else if(!opts.carrier && (opts.sortie==='run' || opts.sortie==='search' || opts.sortie==='emergency'
-      || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater')){
+      || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater' || opts.naval==='coastal')){
       const p=new Paint();
       if(opts.sortie!=='search')transport(p,-395,-241);
       if(opts.sortie==='run' || opts.sortie==='custom'||opts.sortie==='search'){
@@ -458,7 +460,8 @@ export class DispatchProps {
           p.oval(0xfff4d5,x,2,z,3.1,.58,3.1);
         }
       }else{
-        transport(p,-330,-330);
+        if(opts.naval==='coastal')this.battery=new CoastalRadar(this.root,new T.Vector3(-330,5,-330),true);
+        else transport(p,-330,-330);
         transport(p,-438,-355);
       }
       this.root.add(p.finish('Pacific shipping'));
@@ -483,6 +486,10 @@ export class DispatchProps {
 
   update(seconds:number,camera?:T.PerspectiveCamera){
     this.recovery?.update(seconds);
+    if(this.battery){
+      this.battery.sync(Math.min(.12,Math.max(0,seconds-this.lastShowTime)),100,camera?.position);
+      this.lastShowTime=seconds;
+    }
     this.volcano?.update(seconds,.86+.14*Math.sin(seconds*.64));
     this.fire?.update(seconds);
     if(this.cargo){

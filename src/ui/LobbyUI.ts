@@ -325,7 +325,8 @@ export class LobbyUI {
     status.classList.toggle('waiting',!!reason);
     // The detailed rule follows the map. Keep card descriptions out of the room plan.
     const sortieName=mode==='operation'?'Relief operations':evacuation?'Volcanic Evacuation':nature?natureNames[nature]:mode==='dogfight'?'Dogfight'
-      : drill?'Hull leak drill':mode==='free' && select('naval-count').value==='3'?'Naval patrol'
+      : drill?'Hull leak drill':mode==='free' && select('naval-count').value==='coastal'?'Coastal Strike'
+      : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
       : mode==='free'?'Free flight'
       : mode==='circuit'?'Circuit':'Rescue';
     const parts=mode==='custom'?['Custom mission']
@@ -378,6 +379,7 @@ export class LobbyUI {
     else if(carrier)parts.push('CV-47 · '+label('pacific-plane'));
     else if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
+    if(mode==='free' && select('naval-count').value==='coastal')parts.push('1 gunboat + shore battery · Overfly tender at 60–450 m');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     if(mode==='free' && !carrier && select('naval-count').value!=='0')parts.push(label('naval-entry'));
     if(drill)parts.push(hullDrillBrief);
@@ -689,7 +691,7 @@ export class LobbyUI {
             </select></label>
             <div id="arena-boost" aria-live="polite" hidden></div>
             <div id="aircraft-brief" aria-live="polite"></div>
-            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
+            <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option><option value="coastal">Coastal Strike</option></select></label>
             <label id="naval-run" hidden>Approach<select id="naval-entry"><option value="high">High · Bomb run</option><option value="low">Low · Torpedo run</option></select></label>
             <label hidden>Hull leak drill<select id="hull-drill"><option value="off">Off</option><option value="on">On · Water start</option></select></label>
           </div>
@@ -1118,9 +1120,10 @@ export class LobbyUI {
     const drill=this.container.querySelector<HTMLSelectElement>('#hull-drill')!;
     const canDrill=(mode?:string)=>mode==='free' && plane.value==='catalina' && launch.value==='air' && naval.value==='0';
     const drilling=(mode?:string)=>canDrill(mode) && drill.value==='on';
+    const shoreMission=()=>naval.value==='breakwater' || naval.value==='coastal';
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
-      const free=mode==='free' && naval.value!=='breakwater';
+      const free=mode==='free' && !shoreMission();
       const available=!tasmanSelected() && (teams || free);
       launch.parentElement!.hidden=!available;
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
@@ -1483,7 +1486,8 @@ export class LobbyUI {
     const reflectMode=()=>{
       const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')!.dataset.sortie!;
       let id=mode;
-      if(mode==='free')id=naval.value==='breakwater'?'breakwater':naval.value==='3'?'naval':launch.value==='carrier'?'deck':'free';
+      if(mode==='free')id=shoreMission()?naval.value:naval.value==='3'?'naval':launch.value==='carrier'?'deck':'free';
+      if(id==='coastal' && (multiplayer || net.inRoom))id='coop-coastal';
       if(mode==='dogfight'){
         id=rules.value;
         if(id==='coop' && !net.inRoom && !multiplayer)id='bots';
@@ -1535,8 +1539,9 @@ export class LobbyUI {
       if(id==='qualification' || id==='skydive' || id==='operation' || natureMode(id) || id==='coop-volcano')pick(id);
       else if(id==='coop-tasman')pick('tasman');
       else if(['run','volcano','circuit','tasman'].includes(id))pick(id);
-      else if(['formation','free','deck','naval','breakwater'].includes(id)){
-        naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
+      else if(['formation','free','deck','naval','breakwater','coastal','coop-coastal'].includes(id)){
+        naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':id==='coastal'||id==='coop-coastal'?'coastal':'0';
+        if(naval.value==='coastal')entry.value='high';
         if(id==='deck')starts.add(this.map);
         else starts.delete(this.map);
         if(naval.value!=='0')plane.value='mitchell';
@@ -1675,10 +1680,11 @@ export class LobbyUI {
         const model=sortie!=='circuit' && !duel && isFighter(plane.value)?plane.value:'catalina';
         if(sortie==='dogfight' && soloBots())savePilotKit(model);
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
-          carrierStart:sortie==='free' && naval.value!=='breakwater' && canLaunch() && launch.value==='carrier',
+          carrierStart:sortie==='free' && !shoreMission() && canLaunch() && launch.value==='carrier',
           hullDrill:drilling(sortie),
           navalLow:sortie==='free' && naval.value!=='0' && launch.value!=='carrier' && entry.value==='low',
-          breakwater:sortie==='free' && naval.value==='breakwater',
+          breakwater:sortie==='free' && shoreMission(),
+          coastalStrike:sortie==='free' && naval.value==='coastal',
           enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});
         return;

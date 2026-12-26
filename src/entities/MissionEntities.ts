@@ -4,6 +4,7 @@ import {wreckHull} from './WreckHull';
 import {buildEvacPassengers} from './EvacPassengers';
 import {wreckSlick} from './WreckSlick';
 import {wreckMotion} from '../game/WreckMotion';
+import {CoastalGun,shoreSpeed} from '../game/CoastalGun.ts';
 import {crossedHull} from '../game/Duel';
 import {escortsId} from '../game/FlightScores.ts';
 import {arenaWeapons} from '../../server/weapons.mjs';
@@ -242,6 +243,8 @@ export class MissionEntities {
   // One bit per launched patrol aircraft. Removal never reopens a slot.
   private scrambleMask = 0;
   private fighterHp = 52;
+  public coastalAuthority = true;
+  private shoreGun?:CoastalGun;
   public projectiles: Projectile[] = [];
   public readonly effects: SoftEffect[];
   private readonly plumes: CombatPlumes;
@@ -382,6 +385,7 @@ export class MissionEntities {
 
     const hpMult = difficulty === 'ace' ? 1.35 : difficulty === 'veteran' ? 1.0 : 0.72;
     this.scrambleMask = 0;
+    this.shoreGun = undefined;
     this.fighterHp = Math.round(52 * hpMult);
     for (let i = 0; i < enemyFighters; i++) {
       const pos = pickClearWaterSpot(380, 920);
@@ -1454,6 +1458,13 @@ export class MissionEntities {
       }
     }
 
+    // Resolve damage before firing, including the tick that destroys the radar.
+    const defence=this.world.coastalDefence;
+    if(!shared && this.coastalAuthority && defence?.state.coastalStrike){
+      const gun=this.shoreGun??=new CoastalGun();
+      const aim=gun.step(dt,defence.state,this.world,playerPos,playerVel,difficulty);
+      if(aim)this.spawnEnemyProjectile(gun.muzzle,aim,shoreSpeed,enemyDmg);
+    }
     this.tracers?.sync(this.projectiles);
     if(this.wrecks.length)this.updateWrecks(time,seaState,windX,windZ);
     this.updateEffects(dt);

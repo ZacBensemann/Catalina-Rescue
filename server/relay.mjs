@@ -335,7 +335,8 @@ function available(room, client) {
 const publicModes=new Map(Object.entries({
   arena:'ffa',teams:'teams',quick:'quick',control:'control',hop:'rotating',flags:'flags',
   duel:'duel',series:'series',coop:'coop',formation:'free',free:'free',deck:'deck',
-  naval:'naval',breakwater:'breakwater','coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag'
+  naval:'naval',breakwater:'breakwater',coastal:'coastal','coop-coastal':'coastal',
+  'coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag'
 }));
 function publicDirectory(client) {
   const results = [];

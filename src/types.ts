@@ -59,6 +59,7 @@ export interface MissionConfig {
   hullDrill?:boolean;
   carrierStart?:boolean;
   breakwater?:boolean;
+  coastalStrike?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
   localArena?:import('./game/LocalArena').LocalArenaOptions;

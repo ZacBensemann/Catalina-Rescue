@@ -1369,8 +1369,8 @@ export class GameEngine {
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
       if(config.breakwater && config.sortie==='free' && config.enemyGunboats===3){
-        this.formation.breakwater=this.world.coastalDefence=new Breakwater();
-        this.station=new CoastalRadar(this.scene,new THREE.Vector3().copy(radarSite));
+        this.formation.breakwater=this.world.coastalDefence=new Breakwater(config.coastalStrike);
+        this.station=new CoastalRadar(this.scene,new THREE.Vector3().copy(radarSite),config.coastalStrike);
         // A straight 14-second run to the first patrol, independent of cruise speed.
         if(!config.navalLow)this.flight.position.z=14*this.flight.velocity.length()-423;
         const patrols=[[108,-350],[1200,400],[-1040,400]];
@@ -2484,6 +2484,7 @@ export class GameEngine {
       this.bombHeld=held;
       this.bombs.step(dt,this.world,this.entities,environmentTime,weather.seaState,multiplayer.mySeat!=='wingman',()=>this.sound.playExplosion(true));
     }
+    this.entities.coastalAuthority=multiplayer.mySeat!=='wingman';
     this.entities.update(
       dt,
       this.simTime,
@@ -2509,13 +2510,13 @@ export class GameEngine {
 
     if(this.station && this.world.coastalDefence){
       const hp=this.world.coastalDefence.state.radarHp;
-      this.station.sync(dt,hp);
+      this.station.sync(dt,hp,this.flight.position);
       if(!hp && this.stationHealth>0){
         this.radarNoticeUntil=this.simTime+4;
         const base=new THREE.Vector3(radarSite.x,radarSite.y+4,radarSite.z);
         this.entities.spawnExplosion(base,0xff8329,30,16);
         this.sound.playExplosion(true);
-        this.coopCrew.say('OPS','Radar offline! Gunboats on visual range only.', 'info','radar_down',5);
+        this.coopCrew.say('OPS',this.config.coastalStrike?'Shore gun silenced! Gunboats on visual range only.':'Radar offline! Gunboats on visual range only.', 'info','radar_down',5);
       }
       this.stationHealth=hp;
       if(hp<60 && (this.stationSmoke-=dt)<=0){
@@ -2787,7 +2788,7 @@ export class GameEngine {
       radar:{x:radarSite.x,z:radarSite.z,distance:this.flight.position.distanceTo(this.mast),
         screenX:radarScreen.x,screenY:radarScreen.y,visible:radarScreen.inFront}
     }:undefined;
-    if(patrol && this.simTime<this.radarNoticeUntil && patrol.stage!=='complete'){
+    if(patrol && !patrol.coastalStrike && this.simTime<this.radarNoticeUntil && patrol.stage!=='complete'){
       patrol.order='Radar down +350 · Gunboat range 260 m';
       patrol.target=undefined;
     }
@@ -2795,7 +2796,7 @@ export class GameEngine {
       patrol.order=this.torpedoSelected?'Switch to bombs for radar':'DROP NOW · Coastal radar';
       patrol.target=undefined;
     }
-    if(patrol && !this.torpedoSelected && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
+    if(patrol && !patrol.coastalSunk && !this.torpedoSelected && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
        onBombRun(this.flight.position,this.flight.velocity,this.entities.enemies))patrol.order='DROP NOW · Bomb run';
     if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){
       if(lead)formation.recordLoss(this.flight);

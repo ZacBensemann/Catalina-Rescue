@@ -17,11 +17,79 @@ test('Breakwater credits an exact-deadline kill and awards each strike step once
   assert.equal(mission.state.stage,'return');
   assert.equal(mission.update(53,[],[home,home]),500);
   assert.equal(mission.update(54,[],[home]),0);
-  assert.deepEqual(mission.state,{stage:'complete',route:'strike',seconds:0,scanned:[],bonus:1250,radarHp:100,scrambled:4});
+  assert.deepEqual(mission.state,{stage:'complete',route:'strike',seconds:0,scanned:[],bonus:1250,radarHp:100,scrambled:4,coastalStrike:false});
 });
 
 const fighter={kind:'fighter',hp:52,id:'fighter-1',position:{x:82,z:-409},yaw:.84};
 const wreck={kind:'gunboat',hp:0,id:'wreck',position:{x:82,z:-409},yaw:.84};
+
+test('Coastal Strike prioritises the lead patrol for ten seconds without starting the recon timer',()=>{
+  const m=new Breakwater(true);
+  const patrol=[{...boats[2],id:'gunboat-1'},boats[0],boats[1]];
+  assert.equal(m.state.coastalStrike,true);
+  assert.equal(m.state.stage,'strike');
+  assert.equal(m.state.route,'strike');
+  m.update(9.9,patrol,[]);
+  const first=m.guide(patrol,home);
+  assert.equal(first.target.x,3000);
+  assert.match(first.order,/gunboat.*radar/i);
+  m.update(10,patrol,[]);
+  assert.equal(m.guide(patrol,home).target.x,1000);
+  m.update(120,patrol,[pass(1000),pass(2000)]);
+  assert.equal(m.state.stage,'strike');
+  assert.equal(m.state.scrambled,0);
+  assert.equal(m.state.bonus,0);
+});
+
+test('Any single sinking suffices, then a synced guest sees the radar marker before the return order',()=>{
+  const lead=new Breakwater(true),guest=new Breakwater();
+  const remaining=[boats[0],boats[2],fighter,wreck];
+  assert.equal(lead.update(4,remaining,[home]),250);
+  assert.equal(lead.update(15,remaining,[home]),0);
+  assert.equal(lead.state.scrambled,0);
+  guest.sync(JSON.parse(JSON.stringify(lead.state)));
+  const guide=guest.guide(boats,home);
+  assert.equal(guide.coastalStrike,true);
+  assert.equal(guide.target.x,radarSite.x);
+  assert.equal(guide.target.z,radarSite.z);
+  assert.match(guide.order,/sunk.*radar/i);
+  lead.damageRadar(100);
+  assert.equal(lead.update(20,remaining,[home]),850);
+  assert.equal(lead.state.stage,'return');
+  guest.sync(lead.state);
+  assert.equal(guest.guide(remaining,home).target.z,home.z);
+  assert.equal(lead.update(21,remaining,[home]),500);
+  assert.equal(lead.update(30,[],[home]),0);
+  assert.equal(lead.state.bonus,1600);
+  assert.equal(lead.guide([],home).order,'Coastal Strike complete');
+});
+
+test('Radar first leaves the ship task active and permits a later sinking without scrambling',()=>{
+  const m=new Breakwater(true);
+  m.damageRadar(100);
+  assert.equal(m.update(12,boats,[home]),350);
+  assert.equal(m.state.stage,'strike');
+  assert.match(m.guide(boats,home).order,/Radar down.*gunboat/);
+  assert.equal(m.guide(boats,home).target.x,1000);
+  assert.equal(m.update(90,boats.slice(0,2),[]),750);
+  assert.equal(m.state.stage,'return');
+  assert.equal(m.state.scrambled,0);
+  assert.equal(m.update(100,[],[home]),500);
+  assert.equal(m.state.bonus,1600);
+});
+
+test('Only the live coastal battery presents a raised collision roof east of the mast',()=>{
+  const coastal=new Breakwater(true),original=new Breakwater();
+  const {x,z}=radarSite;
+  const shot={x:x+10,y:12,z:z-9},velocity={x:0,y:0,z:-250};
+  assert.equal(coastal.radarHeight(x+10,z+4),12.5);
+  assert.equal(coastal.radarHeight(x+10,z+4.5),7);
+  assert.equal(coastal.hitsRadar(shot,velocity,.08),true);
+  assert.equal(original.hitsRadar(shot,velocity,.08),false);
+  coastal.damageRadar(100);
+  assert.equal(coastal.radarHeight(x+10,z),7);
+  assert.equal(coastal.hitsRadar(shot,velocity,.08),false);
+});
 
 test('Strike scrambles pairs on a cumulative clock even while returning, without replacing losses',()=>{
   const mission=new Breakwater(),away=[pass(3000)];

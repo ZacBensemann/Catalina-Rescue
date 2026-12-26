@@ -475,6 +475,15 @@ export class FlightMap {
         c.restore();
         return;
       }
+      if(kind==='battery'){
+        // A casemate and a raised barrel fit inside the active objective ring.
+        c.moveTo(-6,4);c.lineTo(-4,-1);c.lineTo(3,-1);c.lineTo(5,4);c.closePath();
+        c.fill();c.stroke();
+        c.strokeStyle=color;c.lineWidth=2.5;
+        line(0,0,5,-5);
+        c.restore();
+        return;
+      }
       if(kind==='radar'){
         c.strokeStyle=color;
         c.lineWidth=2;
@@ -700,7 +709,7 @@ export class FlightMap {
       for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
     }
     const radar=snap.breakwater?.radar;
-    if(radar)marker(radar.x,radar.z,snap.breakwater?.radarHp?'#ffac67':'#99acb0','radar');
+    if(radar)marker(radar.x,radar.z,snap.breakwater?.radarHp?'#ffac67':'#99acb0',snap.breakwater?.coastalStrike?'battery':'radar');
     const next=snap.breakwater?.target;
     if(next)marker(next.x,next.z,'#ffda68','breakwater');
     dot(14,14,10,'#041d29ca');
