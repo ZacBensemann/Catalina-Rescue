@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Squadron controls · Codex · `46279db`
+### Squadron controls · Codex · `46279db` · Fly v82
+
+- Production verified in a private room with a desktop host and emulated phone. Both joined, the host removed the wingman and locked the room from Squadron, and the guest saw the exit notice with no reconnect shortcut. Fly health passed after wake.
 
 - Added host removal with optional locking, a guest exit notice and on-device incident text downloads. See GAME_DESIGN.md under Game Feel. No ban or report service.
 - Changed server/relay.mjs, src/net/Multiplayer{Client,Protocol}.ts, src/ui/{CrewLink,RoomRoster,PlayerActions,IncidentReport}.ts and roster and action styles, package.json, tests/hosted.py and removal and incident tests.
