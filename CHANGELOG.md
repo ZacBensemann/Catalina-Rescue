@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v91 (`7d58810`). HTTP health passed. Dropping the live test host's socket in a private Coastal Strike room showed both interruption notices and cleared the obsolete invitation. The lead created a fresh room without reloading. No Edge page errors. Offline archive verified at phone and desktop widths with 31 milestones and 87 captures.
+
 - Codex `7d58810` — Interrupted flight recovery (GAME_DESIGN.md, Game Feel). GameEngine, MultiplayerClient, startGame, CrewLink, crew-link.css, client-traffic.mjs, hosted.py, arena_disconnect.py and coastal_disconnect.py. Public npm run build passed with existing chunk warning and 1,383 npm tests passed. Reproduced v90 continuing after host socket loss. Hosted Edge verified fresh rooms without losses during flight and settings, arena rejoin with the same round ID, voluntary exits and four returns to lobby.
 
 - Codex verified Fly v90 (`896d785`) with passing health, 64.2 s Coastal Strike and both live Edge clients showing victory after the tender overflight. The initial room disconnected during a long clock gap and was lost. tests/coastal.py now flags stale snapshots during the return test. A separate three-seat loopback run verified Ops releasing both bombs. Offline visual history verified at 390 and 1440 px, 30 stages and 86 captures.
