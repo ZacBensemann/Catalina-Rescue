@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v86 (`65b78fc`) on the live site with a 915×412 touch browser. The reserve deployed and the pilot held Flare, landed 13.9 m from centre and scored 811/1,000. Steering controls cleared at touchdown, no page errors and Fly HTTP check passed. Offline gameplay history verified at 1440 and 390 px, 25 milestones and 71 captures.
+
 - Codex `65b78fc` — Motueka Skydive, optional free-flight exit, first-person jump, manual and reserve opening, pilot steering, obstacle contact and precision scoring. See GAME_DESIGN.md under Game Feel. Updated JumpFlight, JumpRun, Skydive, GameEngine, FlightLabels, SkydiveScene, SkydiveAudio, SoundEngine, InputManager, SceneryContacts, HudUI, LobbyUI, ModeLibrary, SkydivePanel and CSS, startGame, types, package.json and hosted/skydiving tests. Public npm run build passed with the existing chunk warning. All 1,344 npm tests passed. Hosted Edge exercised the climb, exit, manual opening, pause/resume and touch landing.
 
 - Codex verified Fly v85 (`fed9e2d`) in a private two-browser room. The wingman armed Water assist on the 2 km approach, landed 719 m short and boarded the crew at 59 m and 5 kt. Both browsers reached Crew rescued with no page errors. Fly health passed.
