@@ -102,6 +102,8 @@
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
 - [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
+- [x] ~~Add a solo Queenstown flight area with the Remarkables, Lake Wakatipu, NZQN departures and landing practice.~~ *(2026-12-27 by Codex — `43273ae`. Five starts, nine landmarks and terrain-aware chart.)*
+- [ ] Extend Queenstown to shared flight and mountain rescue, add Wānaka and check alpine performance on a physical phone. Keep Queenstown unavailable to multiplayer until the relay, clients and chart agree on the region.
 - [x] ~~Keep the visual history comparison visible on phones as the number of scenes grows.~~ *(Codex `0b7446e` — Scene picker, previous and next, Latest and direct links.)*
 - [x] ~~Give pilots service medals in flight debriefs and track their progress in the logbook and portable saves.~~ *(Codex `a6d06a1` — Ten medals, peak altitude, low flight distance and safe landings.)*
 - [ ] Add Kiwi As once five distinct New Zealand airfields support landings. Extend The Last One Home to a squadron mission with a return objective.
