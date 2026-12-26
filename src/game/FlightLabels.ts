@@ -23,7 +23,7 @@ export function modeLabel(config: MissionConfig): string {
   if (config.arena?.zone) return config.arena.zone.rotating ? 'Island Hop' : 'Hold the Sky';
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
-  if (config.region === 'tasman') return 'Tasman Bay';
+  if (config.region === 'tasman') return config.tasmanDrill?'Tasman liferaft drill':'Tasman Bay';
   if (config.qualification) return 'Carrier qualification';
   if (config.nature) return natureNames[config.nature];
   if (config.volcano) return 'Volcanic Evacuation';

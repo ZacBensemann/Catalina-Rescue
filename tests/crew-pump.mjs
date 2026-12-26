@@ -63,6 +63,66 @@ test('Only the assigned Operations receiver gets flood telemetry from the pilot'
   }
 });
 
+test('The shared Ops action requires separate fresh taps for SOS and flare, even without a camera',t=>{
+  const {link,advance,field,repair,button}=setup(t);
+  const panel=field('#link-rescue');
+  const state={phase:'signal',seconds:30,distance:180,progress:0};
+  link.showFlood({phase:'ready',water:95,seconds:2});
+  link.startPump();
+  assert.equal(repair(),true);
+  link.showRescue(state);
+  assert.equal(repair(),false);
+  assert.equal(field('#link-flood').hidden,true);
+  assert.equal(panel.dataset.phase,'signal');
+  assert.equal(button.textContent,'Send SOS');
+  link.startPump();
+  assert.equal(repair(),true);
+  advance(200);
+  assert.equal(repair(),false);
+  link.showRescue({...state,phase:'approach'});
+  assert.equal(button.disabled,true);
+  link.startPump();
+  assert.equal(repair(),false);
+  link.showRescue({...state,phase:'flare',distance:40});
+  assert.equal(button.textContent,'Fire flare');
+  assert.equal(repair(),false);
+  link.startPump();
+  assert.equal(repair(),true);
+  link.showRescue({...state,phase:'pickup',progress:.9});
+  assert.equal(repair(),false);
+  assert.equal(field('#link-rescue progress').value,90);
+  link.showRescue(state);
+  advance(2501);
+  link.startPump();
+  assert.equal(repair(),false);
+  link.showRescue({...state,progress:2});
+  assert.equal(panel.hidden,true);
+  assert.equal(button.disabled,true);
+  link.showFlood();
+  assert.equal(button.textContent,'Repair');
+});
+
+test('Tasman Ops gets rescue telemetry and all stations receive the final outcome',t=>{
+  const {link,events,advance}=setup(t);
+  net.isHost=true;
+  net.mySeat='pilot';
+  net.playerId='lead';
+  const tasmanRescue={phase:'signal',seconds:30,distance:180,progress:0};
+  const snap={sortie:'free',missionState:'playing',tasmanRescue,objectives:[],speedKnots:0,altitudeMeters:0,hullRatio:0,score:150};
+  link.update(snap);
+  assert.deepEqual(events.find(e=>e.to==='operator').data.tasmanRescue,tasmanRescue);
+  for(const [missionState,title] of [['victory','Crew rescued'],['defeat','Rescue missed']]){
+    events.length=0;
+    advance(201);
+    link.update({...snap,missionState});
+    assert.equal(events.length,3);
+    for(const event of events){
+      assert.equal(event.data.result.title,title);
+      assert.equal(event.data.tasmanRescue,undefined);
+    }
+  }
+});
+
 test('Ops receives the approach instructions, can tap once, and must restart after moving',t=>{
   const {link,advance,repair,panel,button,field}=setup(t);
   const flood=new CrewFlood();

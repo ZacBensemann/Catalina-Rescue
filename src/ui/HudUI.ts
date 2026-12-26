@@ -1471,6 +1471,13 @@ export class HudUI {
           return;
         }
       }
+      if(snap.tasmanRescue){
+        const saved=snap.tasmanRescue.phase==='saved';
+        setReadout(q('#end-title'),saved?'Crew rescued':'Rescue missed');
+        setReadout(q('#end-summary'),saved?'All aboard the rescue launch · '+snap.score+' points':
+          snap.tasmanRescue.distance>40?'Send SOS within 30 seconds of boarding the raft.':'Fire the flare when the rescue launch reaches 40 m.');
+        return;
+      }
       if(snap.hullDrill){
         const recovered=snap.missionState==='victory';
         setReadout(q('#end-title'),recovered?'Catalina recovered':snap.impactReason==='Hull flooded'?'Catalina sank':'Drill unsuccessful');
