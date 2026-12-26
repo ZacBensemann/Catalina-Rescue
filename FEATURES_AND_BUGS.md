@@ -101,6 +101,8 @@
 - [x] ~~**4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.~~ *(Codex, 2026-12-26, `8390fa6` — Opt-in Poly Haven coastal lighting. Noordhoek Sunset is a lighting reference, not a Pacific location capture.)*
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
+- [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
+- [ ] Extend Canyon Racing to simultaneous multiplayer with shared route direction, start timing, checkpoint validation and finish order. Test high-latency racing and physical touch reach.
 - [x] ~~Build varied fly-through caverns and mountain channels for Canyon Run and give Hurricane Hunter a larger storm system.~~ *(Codex `f31eec9` — 14 formations, map-specific sequences, radar relief, weather, birds and vegetation.)*
 - [ ] Assess low-pass scenery transitions, waterfall visibility in heavy cloud and sustained phone performance across all six routes.
 - [ ] **Sculpted `.glb` 3D Asset Pipeline:** Add `GLTFLoader` support to swap procedural meshes for sculpted PBR `.glb` models (PBY-5A Catalina, Zero fighter, Seaplane Tender, tropical palms, coastal boulders) while preserving moving props, control surfaces, and hitboxes.
