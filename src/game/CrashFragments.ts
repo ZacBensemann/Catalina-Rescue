@@ -3,7 +3,8 @@ import {Box3,BufferAttribute,BufferGeometry,DoubleSide,InstancedMesh,
   type InterleavedBufferAttribute} from 'three';
 
 type Piece={
-  mesh:Mesh,velocity:Vector3,spin:Vector3,extent:Vector3,resting:boolean
+  mesh:Mesh,velocity:Vector3,spin:Vector3,extent:Vector3,resting:boolean,
+  contacted:boolean,submerged:boolean
 };
 
 // Aircraft are batched by paint, so detaching meshes directly would send
@@ -100,6 +101,10 @@ export class CrashFragments {
   });
   private readonly up=new Vector3();
   private readonly inverse=new Quaternion();
+  private center?:Vector3;
+
+  /** Live centre-section position for the local camera. */
+  get centerPiece():Vector3|undefined{return this.center;}
 
   constructor(scene:Scene,source:Object3D,origin:Vector3,rotation:Quaternion,velocity:Vector3){
     const parts=split(source);
@@ -123,42 +128,74 @@ export class CrashFragments {
       const mesh=new Mesh(geo,this.scorch);
       mesh.name='Crash fragment '+i;
       mesh.position.copy(center).applyQuaternion(rotation).add(origin);
+      if(i===0)this.center=mesh.position;
       mesh.quaternion.copy(rotation);
       const sign=i%2===0?1:-1;
       const kick=center.clone().normalize().multiplyScalar(i===0?1:7+i*.9).applyQuaternion(rotation);
       kick.addScaledVector(velocity,.24).clampLength(0,36);
       kick.y=Math.max(kick.y,0)+(i===0?3:6+i*1.35);
       const spin=new Vector3(.4+i*.37,sign*(.32+i*.19),sign*(.6+i*.46));
-      this.pieces.push({mesh,velocity:kick,spin,extent,resting:false});
+      this.pieces.push({mesh,velocity:kick,spin,extent,resting:false,contacted:false,submerged:false});
       scene.add(mesh);
     }
   }
 
-  update(dt:number,surface:(x:number,z:number)=>number){
+  update(dt:number,surface:(x:number,z:number)=>number,water=false,
+    onContact?:(position:Vector3,velocity:Vector3,water:boolean)=>void){
     const elapsed=Math.min(dt,.25);
     const count=Math.ceil(elapsed*60);
     if(count<=0)return;
     const h=elapsed/count;
+    const waterDrag=Math.exp(-3.8*h),skidDrag=Math.exp(-.85*h),spinDrag=Math.exp(-4*h);
     for(const part of this.pieces){
       const {mesh,velocity:v,spin,extent}=part;
       const p=mesh.position;
       for(let i=0;i<count && !part.resting;i++){
-        v.multiplyScalar(1-.54*h);
-        v.y-=9.81*h;
+        if(part.submerged){
+          // The wake quickly arrests the throw. The wreck settles through
+          // the surface instead of riding every subsequent wave crest.
+          v.x*=waterDrag;
+          v.z*=waterDrag;
+          v.y=-1.4+(v.y+1.4)*waterDrag;
+          spin.multiplyScalar(waterDrag);
+        }else{
+          v.multiplyScalar(1-.54*h);
+          v.y-=9.81*h;
+        }
         p.addScaledVector(v,h);
         mesh.rotateX(spin.x*h).rotateY(spin.y*h).rotateZ(spin.z*h);
+        if(part.submerged)continue;
         // Project the rotating part's half extents onto vertical. A
         // banking wing should strike tip first instead of at its pivot.
         const up=this.up.set(0,1,0).applyQuaternion(this.inverse.copy(mesh.quaternion).invert());
         const bottom=Math.abs(up.x)*extent.x+Math.abs(up.y)*extent.y+Math.abs(up.z)*extent.z;
-        const contact=surface(p.x,p.z)+bottom*.72;
+        const floor=surface(p.x,p.z);
+        const contact=floor+bottom*.72;
         if(p.y>=contact)continue;
         p.y=contact;
         if(v.y>=0)continue;
-        v.multiplyScalar(.56);
-        v.y*=-.45;
-        spin.multiplyScalar(.44);
-        part.resting=v.lengthSq()<.6;
+        if(!part.contacted){
+          part.contacted=true;
+          onContact?.(new Vector3(p.x,floor,p.z),v.clone(),water);
+        }
+        if(water){
+          part.submerged=true;
+          v.x*=.42;
+          v.z*=.42;
+          v.y=Math.max(-5,Math.min(-1.4,v.y*.26));
+          spin.multiplyScalar(.32);
+          continue;
+        }
+        // A hard strike sheds some momentum once. During a skid use
+        // time-based friction rather than a fixed impulse every frame.
+        const hard=v.y < -3;
+        const speed=Math.hypot(v.x,v.z);
+        const drag=hard?.78:Math.max(0,skidDrag-4.5*h/Math.max(.001,speed));
+        v.x*=drag;
+        v.z*=drag;
+        v.y=hard?-v.y*.18:0;
+        spin.multiplyScalar(hard?.46:spinDrag);
+        part.resting=!hard && v.lengthSq()<.04 && spin.lengthSq()<.04;
       }
     }
   }
@@ -169,6 +206,7 @@ export class CrashFragments {
       mesh.geometry.dispose();
     }
     this.pieces.length=0;
+    this.center=undefined;
     this.scorch.dispose();
   }
 }

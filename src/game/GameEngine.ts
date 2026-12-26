@@ -93,6 +93,7 @@ import {Arena,type ArenaState} from './Arena';
 import {Bailout} from './Bailout';
 import {TasmanBailPanel} from '../ui/TasmanBailPanel';
 import {Breakup} from './Breakup';
+import {showCrashFate} from '../ui/CrashFate';
 import {CrashReplay} from './CrashReplay';
 import {prepareCockpit,prepareArenaCockpit} from '../graphics/PrepareCockpit';
 import {readCareer,recordFlight} from './PilotLog';
@@ -376,8 +377,9 @@ export class GameEngine {
       this.entities.projectiles.length=0;
     }
     if(state.winner && !this.arena.state.winner && !this.crashReplay){
-      const ownLost=this.landPlane && this.arena.own?.hp && state.rows.some(r=>r.id===this.logPilot && !r.hp && !r.bailed);
-      if(ownLost)this.showCrash();
+      const ownLost=this.arena.own?.hp ? state.rows.find(r=>r.id===this.logPilot && !r.hp && !r.bailed) : undefined;
+      this.finalCollision=!!this.arena.finalCasualty(state)?.collision;
+      if(ownLost && (this.landPlane || ownLost.collision))this.showCrash(ownLost.collision);
       else {
         this.crashReplay=this.arena.finalFighter(state,this.world,this.simTime,this.weatherSystem.getState().seaState);
         if(this.crashReplay){
@@ -385,7 +387,7 @@ export class GameEngine {
           this.touch?.reset();
           this.sound.stopContinuous();
           if(!this.paused)this.sound.playExplosion(true);
-          this.fate.textContent='FINAL KILL  /  '+this.crashReplay.label;
+          this.fate.textContent=(this.finalCollision?'MIDAIR COLLISION':'FINAL KILL')+'  /  '+this.crashReplay.label;
         }else this.breakup=this.arena.finalLoss(state);
       }
       if(this.breakup){
@@ -454,7 +456,8 @@ export class GameEngine {
     this.fate.textContent='';
   }
 
-  private showCrash(){
+  private finalCollision=false;
+  private showCrash(collision=false){
     if(this.crashReplay || this.formation?.duel || this.impactReason==='Outside the Tasman chart')return;
     const {position,quaternion,velocity}=this.flight;
     const sea=this.weatherSystem.getState().seaState;
@@ -466,7 +469,11 @@ export class GameEngine {
     (this.landPlane?.root??this.aircraft.root).visible=false;
     this.touch?.reset();
     this.sound.stopContinuous();
-    this.fate.textContent='YOUR AIRCRAFT  /  '+this.crashReplay.label;
+    const impact=collision?'MIDAIR COLLISION':this.crashReplay.label;
+    // Do not infer fatalities from the hull state. Bailouts have their own camera.
+    showCrashFate(this.fate,impact,this.arena
+      ?'Aircraft lost · Pilot out of action'
+      :'Aircraft lost · Crew status unknown');
   }
   private fate=document.createElement('div');
   private holdBanner = document.createElement('div');
@@ -1709,7 +1716,7 @@ export class GameEngine {
         this.postFX.triggerDamageFlash(.7);
       });
       this.postFX.updateEffects(rawDt,1,weather.rainIntensity,this.simTime);
-      const who=this.arena?'FINAL KILL':this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
+      const who=this.arena?(this.finalCollision?'MIDAIR COLLISION':'FINAL KILL'):this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
     this.crewCamera.bombTarget=!this.torpedoSelected && this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
@@ -1858,7 +1865,7 @@ export class GameEngine {
         this.endInspection();
         const root=this.landPlane?.root??this.aircraft.root;
         if(root.visible){
-          if(this.landPlane && !state.bailed)this.showCrash();
+          if((this.landPlane || this.arena.own?.collision) && !state.bailed)this.showCrash(this.arena.own?.collision);
           if(state.sunk){
             this.entities.spawnWaterSplash(this.flight.position,1.2);
             this.sound.playSinking();

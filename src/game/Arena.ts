@@ -426,7 +426,7 @@ export class Arena {
   }
   // Only transition into a replay on the winning update. Late arrivals go
   // directly to results, and a pilot who bailed out is never shown dying.
-  private finalCasualty(next:ArenaState){
+  finalCasualty(next:ArenaState){
     if(this.state.id!==next.id || !this.canReplayFinalKill(next))return;
     return next.rows.find(r=>!r.hp && r.shotDown && !r.bailed && r.pose &&
       this.state.rows.some(old=>old.id===r.id && old.hp>0 && old.life===r.life));
@@ -753,7 +753,7 @@ export class Arena {
       : own.repair?(f.hullFlood>0?'PUMPING '+Math.ceil(f.hullFlood)+'%':'REPAIRING')+'  /  HOLD IDLE '+own.repair+' S'
       : moor?(own.leak?'FLOODING '+Math.ceil(f.hullFlood)+'%':'REPAIR')+'  /  '+moor
       : '';
-    if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose && this.lossTime<3.5 &&
+    if(!own.hp && !own.bailed && !own.collision && own.shotDown && !this.replay && !this.crashed && own.pose && this.lossTime<3.5 &&
         (!own.model || own.model==='catalina')){
       const section=this.damage.fracture || (own.slot%2?1:-1);
       this.replay=new Breakup([[own.slot,section,...own.pose]],this.scene,true);

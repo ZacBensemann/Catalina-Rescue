@@ -972,7 +972,7 @@ export class HudUI {
       pill=mode+'  /  '+a.count+' PILOTS  /  '+a.kills+' K · '+a.deaths+' D'+(a.teams?' · '+a.assists+' A':'');
       if(a.zone) pill=(a.zone.rotating?'ISLAND HOP':'HOLD THE SKY')+'  /  '+mode+'  /  '+(a.damage || a.kills+' K · '+a.deaths+' D · '+a.assists+' A');
       if(a.flags) pill='FLAG RUN  /  '+mode+'  /  FIRST TO '+a.flags.goal+' CAPTURES';
-      if(a.collision)pill='MIDAIR COLLISION  /  BOTH AIRCRAFT LOST';
+      if(a.collision)pill='MIDAIR COLLISION  /  AIRCRAFT LOST';
       else if(a.clock?.overtime)pill=mode+'  /  OVERTIME · NEXT LEAD WINS';
       else if(a.clock && a.clock.seconds<=60)pill=mode+'  /  FINAL MINUTE · '+(a.flags?'MOST CAPTURES':a.zone?'MOST CONTROL TIME':'MOST KILLS')+' WINS';
       else if(a.collisions && !a.waitingForRespawn)pill+='  /  CONTACT ON';
