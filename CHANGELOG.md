@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Public flights · Codex · `f7bc381`
+
+- Added opt-in discovery in Host / Join. The directory shows current room occupancy, known mode and map labels and active arena status. It omits callsigns, invite codes and profile fields. Locking or changing hosts revokes listings. Local LAN legacy discovery is unchanged.
+- See GAME_DESIGN.md → Game Feel. Touched server/relay.mjs, MultiplayerClient, MultiplayerProtocol, CrewLink, PublicFlights, related styles, package.json, tests/hosted.py and five public directory tests.
+- Public build and 1,296 tests passed. Hosted Edge checks covered phone discovery, direct code fallback, live arena joining, host migration and private handoff. Isolated UI checks covered stale replies, duplicate refreshes, retry and focus.
+
 ### Liferaft rescue · Codex · `79eb3b3` · Fly v80
 
 - Production health passed. Two fresh Edge contexts entered the public arena. Closing the host page left the emulated phone wingman in flight with a one-pilot scoreboard. The offline archive passed desktop and phone checks with 19 milestones and 54 captures.

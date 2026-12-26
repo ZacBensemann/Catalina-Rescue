@@ -16,6 +16,12 @@
 
 ---
 
+## Public flights · 2026-12-26
+
+- [x] ~~Browse opt-in rooms by mode, map and player count without entering an invite code.~~
+- [x] ~~Join an ongoing public arena, retain invite access and unlist on lock or host transfer.~~
+- [ ] Add a host-managed removal action and explicit player reporting path for open lobbies.
+
 ## Catalina damage control · 2026-12-26
 
 - [x] ~~Extend flooding, water drag, repair and sinking to Pacific Catalina crew flights.~~

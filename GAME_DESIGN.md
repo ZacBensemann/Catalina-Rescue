@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Find an open flight directly in the room panel.~~ *(Implemented 2026-12-26 by Codex — `f7bc381`: Browse and refresh on demand. Review the mode, map and occupancy before joining, then pick a seat. The host controls listing separately from locking.)*
+
 - [x] ~~Signal after sinking and float clear of a downed Catalina.~~ *(Implemented 2026-12-26 by Codex — `79eb3b3`: A seated survivor raises a flare from a shared raft mesh that follows local swell. The water detail moves with the survivor, and the rescuer gets taxi speed guidance.)*
 
 - [x] ~~Give the Catalina crew a chance to save a breached hull.~~ *(Implemented 2026-12-26 by Codex — `e1fa4f9`: Hold level at idle below 15 kt. The pilot or Ops starts the eight-second pump. Watch twin jets through the hull camera or see an unattended aircraft roll and sink.)*

@@ -122,7 +122,7 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 **Rank 2 · Catalina flooding in arena battles.** A hull hit can leave a leak. Water aboard increases drag and lowers the aircraft in the water. An untreated leak at low speed can sink a dry aircraft in 20 seconds. Planing slows the leak. Taking off drains water gradually, but the breach remains. To pump and seal it, settle upright on the water below 15 kt and hold idle for eight uninterrupted seconds. Watch the flood percentage and repair countdown. A fresh aircraft starts dry.
 
-**Next checks.** Ditch in rough water with one engine out, interrupt a repair with gunfire and reconnect while pumping. Compare the flood indication on both pilots’ screens and verify a single kill after sinking. Check phone readability when fire and flooding warnings overlap. Shared crew damage control and rescue of survivors from a sinking aircraft remain open.
+**Next checks.** Ditch in rough water with one engine out, interrupt a repair with gunfire and reconnect while pumping. Compare the flood indication on both pilots’ screens and verify a single kill after sinking. Check phone readability when fire and flooding warnings overlap. Pacific crew pumping and arena sinking rescues are playable. Tasman recovery is still open.
 
 Show penetration sparks, fragments, flutter under load, separation, rolling descent, recovery or bailout, impact spray, floating debris, spectating and respawn. Preserve momentum and energy. Simulate local atmosphere, engine performance, indicated versus true airspeed, propeller efficiency, climb limits, optional oxygen, condensation and contrails. Use service ceilings where practical.
 
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Public flights · f7bc381.** On Fly, rooms start private. In Host / Join, select List publicly to let other pilots find a room. Browse public flights to see the map, mode and occupancy. Choose Join and a station or Wingman. Unlist to stop public discovery while keeping codes valid. Lock to prevent new joins. Unlocking and changing hosts leave the room unlisted. The separate LAN-only relay retains legacy discovery.
 
 **26 December 2026 · Liferaft rescue · 79eb3b3.** If your Catalina sinks in a multiplayer arena, choose Signal SOS or press the bailout key. A friendly Catalina can taxi within 60 m at 23 kt or slower for three seconds. In free-for-all any human Catalina can help. You can still choose to respawn. SOS expires two minutes after sinking.
 
