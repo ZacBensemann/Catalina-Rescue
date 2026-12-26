@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `00fce79` on Fly v115. Singapore health, terrain assets, live 16-aircraft Free-for-all and paired Air Tag verified. The local visual history now has 64 milestones, 110 views and 201 captures. Earlier checksums, navigation and comparison checked at desktop and narrow widths. See HANDOFF.md.
+
 - Codex `00fce79` — Glendhu Bay dogfights and Wānaka Air Tag. See GAME_DESIGN.md. Changed server/{arena,bots,relay,rescue,rescue-ground,wanaka-grid,flood}, Docker packaging, network protocol and client, startGame, Arena, LocalArena, GameEngine, Formation, AirTag, TagRound, FlightLabels, WanakaGrid, Wanaka, AirframeContacts, DispatchScene, LobbyUI, CrewLink and FlightMap. Added tests/wanaka-{arena,battle-relay,ground,rescue,tag}.mjs and extended public client, network, crew, browser and menu coverage. All 1,777 tests and the public build passed. Edge exercised solo touch, paired battles, 14 bots, paired Air Tag, returning to Tasman, and desktop and mobile mode selection. The two-second local 16-aircraft sample recorded 59.9 FPS at 1440×900 on the guest.
 
 - Codex `dd3207b` on Fly v114. Verified Singapore health, terrain downloads, live Wānaka wing flight, navigator route, camera switch and return to lobby. The offline gallery now covers 63 milestones, 105 views and 196 captures. Preserved all earlier checksums and verified desktop and narrow layouts, comparison and zoom. See HANDOFF.md.
