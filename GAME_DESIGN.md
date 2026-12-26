@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Keep the crew involved after the Catalina sinks in Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `b1d1992`: A drifting camera follows the raft, visible smoke marks the call, and the second flare guides the launch alongside. A cut to the aft deck shows the survivors aboard.)*
+
 - [x] ~~Handle a disruptive pilot without interrupting the flight.~~ *(Implemented 2026-12-26 by Codex — `46279db`: Squadron and Crew offer per-player actions. Confirm removal by callsign with Cancel focused first. Locking also unlists the room. A removed player returns to Host or join.)*
 
 - [x] ~~Find an open flight directly in the room panel.~~ *(Implemented 2026-12-26 by Codex — `f7bc381`: Browse and refresh on demand. Review the mode, map and occupancy before joining, then pick a seat. The host controls listing separately from locking.)*

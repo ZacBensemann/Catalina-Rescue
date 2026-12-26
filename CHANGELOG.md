@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Tasman liferaft · Codex · `b1d1992`
+
+- Shared Tasman aircraft, a dedicated drill and a rescue launch after sinking. Pilot or Ops can signal and fire the flare. See GAME_DESIGN.md under Game Feel.
+- Changed game/{GameEngine,FlightLabels,TasmanRescue}, graphics/TasmanRescueScene, types, ui/{CrewLink,HudUI,LobbyUI,ModeLibrary,TasmanRescuePanel}, rescue and crew styles, package.json, tests/{hosted,crew-pump,tasman-rescue,tasman_rescue,tasman_crew}.
+- npm test passed 1,312 tests. Public npm run build passed with the chunk warning. Local hosted Edge verified solo and host with touch-emulated Ops, both signals, crew camera, pickup and debrief. The drill starts at sinking. An unplanned ditching through the complete sequence still needs a flight test.
+
 ### Squadron controls · Codex · `46279db` · Fly v82
 
 - Production verified in a private room with a desktop host and emulated phone. Both joined, the host removed the wingman and locked the room from Squadron, and the guest saw the exit notice with no reconnect shortcut. Fly health passed after wake.

@@ -18,13 +18,13 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room. Hosted team rounds can now run for 15 minutes or without a timer | Verify full rooms on home and mobile networks through sustained 20–40 minute sessions |
 | 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps and forward respawns under cross-network latency |
-| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Crew flights now support hull damage control. Arena pilots can call for rescue after sinking. Extend crew survival to Tasman |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Crew flights now support hull damage control. Arena pilots can call for rescue after sinking. Tasman crews can signal a rescue launch |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
-| 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Extend rescue to sinking hulls and Tasman Bay crews |
+| 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Add Tasman bailout and human Catalina pickup |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Civilian routes, skydiving and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Tasman liferaft · b1d1992.** In Solo or Multiplayer, choose Free flight · Tasman, then Liferaft drill under Starting position. The pilot or Operations has 30 seconds to send SOS. When the launch reaches 40 m, fire a flare within 18 seconds to finish the pickup. This is a shared aircraft with a computer-controlled rescue boat.
 
 **26 December 2026 · Squadron controls · 46279db.** Select ••• next to a pilot in Squadron or Crew. Hosts can remove a pilot while others continue flying. Locking prevents all joins until unlocked. Anyone can save a local incident report about another pilot. No report leaves the device automatically.
 
