@@ -300,6 +300,7 @@ export interface HudSnapshot {
   gForce: number;
   hullRatio: number;
   engineHeat: number;
+  formationEngineHint?:string;
   isOnWater: boolean;
   isPlaning: boolean;
   isStalling: boolean;

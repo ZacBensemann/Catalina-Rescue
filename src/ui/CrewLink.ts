@@ -1785,7 +1785,8 @@ export class CrewLink {
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
-      : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
+      : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
+        (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
     const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';

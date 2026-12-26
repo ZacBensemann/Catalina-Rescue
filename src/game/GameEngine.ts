@@ -25,6 +25,8 @@ import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
 import { CoastalRadar } from '../entities/CoastalRadar';
 import { Breakwater, onBombRun, radarSite } from './Breakwater';
+import {formationEngines,formationEngineHint} from './FormationEngines';
+import {FormationSmoke} from './FormationSmoke';
 import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
@@ -223,6 +225,7 @@ export class GameEngine {
   private aircraft!: CatalinaAircraft;
   private entities!: MissionEntities;
   private formation?: Formation;
+  private readonly radialSmoke=new FormationSmoke();
   private deckFlight?:DeckQualification;
   private recoveryDeck?:RecoveryDeck;
   private carrierLaunch?:CarrierLaunch;
@@ -1415,6 +1418,7 @@ export class GameEngine {
       this.flight.position.z=530;
     }
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
+    this.radialSmoke.reset();
     this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
           (x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap,config.allySkill,config.difficulty)
@@ -1803,6 +1807,25 @@ export class GameEngine {
     }
   }
 
+  private syncRadials(){
+    const f=this.flight;
+    const hull=this.aircraft.hull/this.aircraft.maxHull;
+    if(hull>=.65 && !f.leftEngineDamage && !f.rightEngineDamage &&
+        !this.aircraft.leftEngineDamage && !this.aircraft.rightEngineDamage)return;
+    const loss=formationEngines(hull,multiplayer.mySeat==='wingman');
+    this.aircraft.leftEngineDamage=f.leftEngineDamage=loss.left;
+    this.aircraft.rightEngineDamage=f.rightEngineDamage=loss.right;
+  }
+
+  private radialHint(){
+    if(!this.formation?.radialCombat || this.landPlane || this.aircraft.hull<=0 ||
+        this.missionState!=='playing')return;
+    const ratio=this.aircraft.hull/this.aircraft.maxHull;
+    if(ratio>=.65)return;
+    const hint=formationEngineHint(ratio,multiplayer.mySeat==='wingman',!!this.formation.duel);
+    return this.repairCooldown>0 && !this.formation.duel ? hint+' '+Math.ceil(this.repairCooldown)+'s' : hint;
+  }
+
   private friendlyContact(){
     // A teammate cannot end another pilot's sortie by ramming.
     if(this.aircraft.hull<=0)return;
@@ -2041,6 +2064,8 @@ export class GameEngine {
       pickup ? (pickup.assist??=new TasmanAssist()).control(dt,this.flight,pilotInput,pickup.x,pickup.z,windAtCraft,waveH) :
       this.deckFlight ? deckAssist(this.flight,this.deckFlight.hud,pilotInput) :
       this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22);
+    const radialCombat=this.formation?.radialCombat && !this.landPlane;
+    if(radialCombat)this.syncRadials();
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
     const previousAttempt=this.deckFlight?.hud.attempt;
     const previousPhase=this.deckFlight?.hud.phase;
@@ -2647,6 +2672,11 @@ export class GameEngine {
       this.score += 1000;
     }
 
+    // Resolve repairs and authoritative duel shots before audio and the next pose.
+    if(radialCombat){
+      this.syncRadials();
+      if(this.aircraft.hull>0)this.radialSmoke.update(dt,this.flight,this.entities);
+    }
     // Only arena and duel simulations report actual wing and tail hits.
     // Read current damage each frame so a full or partial repair also shows.
     if(damage)this.scars?.update(damage.left,damage.right,damage.tail);
@@ -3050,6 +3080,7 @@ export class GameEngine {
         gForce: this.flight.telemetry.gForce,
         hullRatio: this.aircraft.hull / this.aircraft.maxHull,
         engineHeat: this.flight.engineHeat,
+        formationEngineHint:this.radialHint(),
         isOnWater: this.flight.telemetry.isOnWater,
         isPlaning: this.flight.telemetry.isPlaning,
         isStalling: this.flight.telemetry.isStalling,

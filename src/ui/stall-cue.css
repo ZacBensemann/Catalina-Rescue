@@ -31,7 +31,13 @@
   font-size: 12px;
   letter-spacing: .04em;
 }
-#stall-cue {
+#climb-cue[data-engine] {
+  color: #ffcf81;
+  background: #281b11f5;
+  border-inline-width: 4px;
+  font-size: clamp(13px, 1.8vh, 16px);
+}
+#stall-cue, #climb-cue[data-engine] {
   box-sizing: border-box;
   width: max-content;
   max-width: 94%;

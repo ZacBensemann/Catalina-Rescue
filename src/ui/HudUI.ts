@@ -1296,12 +1296,28 @@ export class HudUI {
     // A pull can trade speed for height deliberately. Coach only sustained
     // speed loss at low power, and yield immediately to safety warnings.
     const climb=q('#climb-cue');
-    const clearForAdvice=dogfight && !level && !snap.isInverted &&
+    // A formation Catalina may need rudder advice even outside dogfights.
+    // Keep mission orders in the guide and give the pump priority on water.
+    const breach=snap.crewFlood;
+    const flooding=breach && breach.phase!=='air' && breach.phase!=='sealed';
+    const engine=snap.missionState==='playing' && snap.hullRatio>0 && !snap.arena &&
+      !level && !snap.isInverted && !flooding ? snap.formationEngineHint : undefined;
+    if(!engine && climb.hasAttribute('data-engine')){
+      climb.removeAttribute('data-engine');
+      climb.hidden=true;
+      setReadout(climb,'');
+    }
+    const clearForAdvice=dogfight && !level && !snap.isInverted && !flooding &&
       !snap.arena?.traffic && !snap.arena?.graze && !snap.arena?.fire?.mask &&
       !snap.arena?.engineWarning && !snap.arena?.damage && !leaking;
     const canCoach=clearForAdvice && snap.engineHeat<.88 &&
       snap.verticalSpeedMs>(climb.hidden ? 8 : 5) && snap.throttlePct<(climb.hidden ? 70 : 78);
-    if(clearForAdvice && snap.approachAssist){
+    if(engine){
+      this.climbSample=undefined;
+      if(!climb.hasAttribute('data-engine'))climb.setAttribute('data-engine','');
+      setReadout(climb,engine);
+      if(climb.hidden)climb.hidden=false;
+    }else if(clearForAdvice && snap.approachAssist){
       this.climbSample=undefined;
       setReadout(climb,'APPROACH HOLD · 22 M');
       if(climb.hidden)climb.hidden=false;

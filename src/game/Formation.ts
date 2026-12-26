@@ -3,6 +3,7 @@ import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed,WingCadence} from './SharedShots';
 import {Duel,DuelSeries,hitSection} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
+import {formationEngines} from './FormationEngines.ts';
 import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
 import {joinPosition} from './JoinPosition';
 import {outside,tagReentry} from './TagRound';
@@ -37,6 +38,10 @@ export class Formation {
   evacCoop?:import('./EvacCoop').EvacCoop;
   airTag?:unknown;
   tasmanArena=false;
+  get radialCombat():boolean{
+    return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
+      (!!this.duel || this.mode==='dogfight' || this.boats>0 || !!this.breakwater);
+  }
   private readonly patrolPilots:{x:number,y:number,z:number}[]=[];
   advancePatrol(time:number,entities:MissionEntities){
     return this.breakwater?.update(time,entities.enemies,this.patrolPilots)??0;
@@ -188,7 +193,7 @@ export class Formation {
     };
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle,livery?:unknown){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle,livery?:unknown,role?:'lead'|'wing'){
     if(this.models.length===this.used){
       const model=this.fighter==='mitchell'?new Mitchell(this.scene,false):this.fighter?new LandPlane(this.scene,this.fighter,false):new FormationPlane();
       this.scene.add(model.root);
@@ -202,7 +207,13 @@ export class Formation {
     model.root.quaternion.copy(q).normalize();
     if(model instanceof Mitchell)model.aim(turret.yaw,turret.pitch);
     if(model instanceof LandPlane || model instanceof Mitchell)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,gear);
-    else model.update(dt,power);
+    else {
+      // Pooled slots also fly AI escorts. Reset both sides before each prop step.
+      const loss=role && this.radialCombat ? formationEngines(integrity/100,role==='wing') : undefined;
+      model.leftEngineDamage=loss?.left??0;
+      model.rightEngineDamage=loss?.right??0;
+      model.update(dt,power);
+    }
     this.allies.push({x:position.x,z:position.z,integrity});
   }
 
@@ -281,7 +292,7 @@ export class Formation {
         const kills=shared.extra.rivalKills;
         if(kills===0 || kills===1)this.duel.kills.rival=kills;
       }
-      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear,shared.turret,shared.extra?.livery);
+      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,this.duel?.lead??shared.ship.hull*100,shared.ship.gear,shared.turret,shared.extra?.livery,'lead');
       const poses=shared.extra?.escorts;
       const health=shared.extra?.escortHealth;
       if(Array.isArray(poses)) for(const [index,row] of poses.slice(0,3).entries()){
@@ -303,7 +314,7 @@ export class Formation {
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
         if(this.breakwater && !guest && net.players.some(p=>p.id===w.id && p.ready))this.patrolPilots.push(w.pose.pos);
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret,w.livery);
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret,w.livery,'wing');
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
           this.rivalPosition=this.models[this.used-1].root.position;
@@ -338,10 +349,11 @@ export class Formation {
     }
     if(smoke)this.allies.forEach((ally,index)=>{
       if(ally.integrity<=50){
-        const root=this.models[index].root;
+        const model=this.models[index],root=model.root;
+        const right=model instanceof FormationPlane && model.rightEngineDamage>0;
         const part=index===0 && this.duel ? this.duel.surfaces[guest?'lead':'rival'].fracture : 0;
         const source=part===2 ? new Vector3(0,3.4,7.5)
-          : part ? new Vector3(part*3.9,3.24,-1) : new Vector3(-3.6,1.7,1);
+          : part ? new Vector3(part*3.9,3.24,-1) : new Vector3(right?3.6:-3.6,1.7,1);
         source.applyQuaternion(root.quaternion).add(root.position);
         entities.spawnSoftSmoke(source,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
       }
