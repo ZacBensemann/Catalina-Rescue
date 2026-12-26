@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Liferaft rescue · Codex · `79eb3b3`
+### Liferaft rescue · Codex · `79eb3b3` · Fly v80
+
+- Production health passed. Two fresh Edge contexts entered the public arena. Closing the host page left the emulated phone wingman in flight with a one-pilot scoreboard. The offline archive passed desktop and phone checks with 19 milestones and 54 captures.
 
 - Sunk arena pilots can use SOS, Nearby radio, pickup and manual respawn. Fixed the Enter shortcut when SOS has focus. See GAME_DESIGN.md → Game Feel for raft motion and appearance.
 - Changed server arena and rescue modules, Arena, GameEngine, Bailout, SurvivalRaft, RoomVoice, types, RespawnKit and RescueDisplay with styles. Added tests for host churn, sinking, raft rendering and Nearby radio. Updated package and hosted runners.
