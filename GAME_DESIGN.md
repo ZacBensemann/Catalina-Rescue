@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Give the Tasman approach distinctive visual references from jump altitude to the runway.~~ *(Implemented 2026-12-26 by Codex — `3cd08fb`: District roads, gardens and roof variants follow the 1,743 simulated homes. NZMK hangars have individual markings. Mown verges and orchard rows lead to the field. Terrain tiles share edge normals and the bay has tidal margins derived from the existing height samples.)*
+
 - [x] ~~Fly a jump run, step out in first person and steer home to Motueka.~~ *(Implemented 2026-12-26 by Codex — `65b78fc`: The Cessna carries on as the camera falls away. Gloves, wrist altimeter, strap tension, wind noise and fabric movement convey the opening. The 50 m grass target rewards accurate landings and a low flare.)*
 
 - [x] ~~Guide the Tasman pilot from final approach through water pickup.~~ *(Implemented 2026-12-26 by Codex — `fed9e2d`: Glide cues, distress flare and closing speed support manual approaches. Optional Water assist flies the approach with stick override. Separate taxi and cover starts give the crew distinct jobs. The debrief names the pilot who made contact.)*

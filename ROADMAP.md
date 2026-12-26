@@ -22,7 +22,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 2026-12-26 · `3cd08fb` · Motueka scenery. Local Edge 159, Radeon integrated D3D11, 1280×720, single C172 on approach from 2.9 to 2.4 km. Baseline v86 and final both measured 59.91 FPS over 600 animation frames, median 16.7 ms, p95 16.9 ms and p99 17.2 ms. A short display-limited comparison cannot measure GPU headroom or physical phone performance. The town and orchard artwork is illustrative. The elevation source and collision heights are unchanged.
 
 - 2026-12-26 · `65b78fc` · Solo Play → Flight school & contracts → Motueka Skydive. Keep the Cessna on 222° at 88% power. Exit above 600 m AGL within 1.6 km. Open early for a long glide or try a late exit near 315 m with reserve deployment at 240 m. Steer with left/right, drive forward with up and flare below 12 m with down. In solo Tasman free flight the same exit appears inside the jump window.
 
