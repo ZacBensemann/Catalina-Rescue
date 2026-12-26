@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `5b29349` — Fly v106 in Singapore passed HTTP health. Two private Edge clients on the live site verified shared Rift Valley setup, race countdown, rival positions and return to the same room. Rechecked solo splits and ghost replay locally. HANDOFF.md records the offline gallery update, now 53 milestones and 153 captures. All 151 prior checksums matched. Gallery controls passed desktop and narrow layout checks.
+
 - Codex `5b29349` — Multiplayer Canyon Racing. CanyonRace, CanyonRound, NatureMission, Formation, GameEngine, types and startGame handle the grid, course, reported gate validation, recovery, results and return. MultiplayerClient, server/relay.mjs, ModeLibrary, CrewLink, LobbyUI and PublicFlights integrate the roster and room listings. CanyonRaceDisplay, NatureDisplay, HudUI and nature.css show race status. See GAME_DESIGN.md. Updated tests/public-rooms.mjs for the 12-pilot cap. Registered tests/canyon-round.mjs and tests/canyon-recovery.mjs in package.json. Public npm run build passed with existing chunk warning. All 1,556 npm tests passed. tests/canyon_pair.py verified two Edge clients on reverse Island Fury, including a manual return after the first gate and a complete 14-gate run with 180 ms inbound delay on each browser, matching results and automatic lobby return.
 
 - Codex verified Fly v105 (`56ac2c0`) in Singapore and updated HANDOFF.md. Live HTTP check passed. Rift Valley menu preview, reverse and forward briefs, launch with ghost disabled, chart and HUD, exit and mode change verified in Edge. Offline gallery checked at 1440 and 390 px widths. The full record and retry flow used scripted samples locally. Real phone testing and simultaneous racing are outstanding.
