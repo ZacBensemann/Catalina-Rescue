@@ -102,6 +102,8 @@
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
 - [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
+- [x] ~~Explore Milford Sound / Piopiotahi in solo Free Flight.~~ *(2026-12-27 by Codex — `6c6decb`. Six starts, terrain-aware approach, local harbour, waterfalls and live menu views.)*
+- [ ] Add fjord pursuits, shared flight and rescue routes to Milford Sound. Check sustained frame times on a physical phone.
 - [x] ~~Extend skydiving to Wānaka.~~ *(2026-12-27 by Codex — `0c1847a`. Fly the climb, start close to the exit or jump from solo Free Flight. Both fields have steering cues and a scored grass landing.)*
 - [x] ~~Run team battles, free-for-all and Air Tag over Lake Wānaka alone or in a room.~~ *(2026-12-27 by Codex — `00fce79`. Ridge cover, safe bot turns, Glendhu Bay starts, raised lake flooding, upper lake rescue and guest map checks.)*
 - [x] ~~Share Wānaka Free Flight, including public flights, runway starts, late joins and crew navigation.~~ *(2026-12-27 by Codex — `dd3207b`. Both alpine regions now give Ops a terrain chart with a live course.)*
