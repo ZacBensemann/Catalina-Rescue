@@ -214,6 +214,8 @@
 
 ## Atmosphere & Sky
 
+- [x] ~~Fly through weather fronts and the eye of a hurricane~~ *(Implemented 2026-12-26 by Codex — `d152b9b`: Sample moving cloud cells for fog, turbulence, gusts, precipitation and recoverable icing. The render uses batched, shaded cloud sprites, branching lightning and delayed stereo thunder. Reduced motion suppresses the lightning flash. New Forces flights and ordinary Pacific Free Flight use the layer.)*
+
 - [x] ~~Shared formation weather~~ *(Implemented 2026-12-17 by Codex — `44a7135`: wingmen follow measured lead weather, mission lighting and ocean timing while retaining position-dependent wind effects)*
 
 - [ ] Physical Sky Atmosphere
@@ -367,6 +369,9 @@
 - [ ] Screen-Space Effects
 
 ## Game Feel
+
+- [x] ~~Make flying, searching and rescue the objective in Forces of Nature~~ *(Implemented 2026-12-26 by Codex — `d152b9b`: Solo pilots protect 18 villages across six maps, traverse a hurricane, follow signals to a drifting raft, land on one engine, or race through 14 physical arches. A full 2,000 L tank adds 2,000 kg. Shared firefighting tracks individual water loads. Shared volcanic evacuation credits each group to one plane and requires its own tender pass.)*
+- [x] ~~Add Air Tag and editable touch controls~~ *(Implemented 2026-12-26 by Codex — `d152b9b`: Three-minute unarmed chase, two-second tags within 150 m, terrain cover, solo bots and online score continuity. The touch editor shares live button geometry, size and opacity, with separate portrait and landscape saves.)*
 
 - [x] ~~Fly a changing volcanic rescue with real water approaches~~ *(Implemented 2026-12-22 by Codex — `a7ab310`: Choose Standard, Heavy lift, Aftershocks, Ashfall or a random incident. Three timed water pickups lead back to the tender. Passengers add 75 kg each. The first touchdown on each final approach earns a landing grade. Ash dims the horizon and gusts disturb the Catalina near the plume. The map marks the surge radius. Retry preserves the route, while New route changes the sites.)*
 

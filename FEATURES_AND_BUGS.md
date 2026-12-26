@@ -16,6 +16,14 @@
 
 ---
 
+## Forces of Nature · 2026-12-26
+
+- [x] ~~Protect coastal villages with a refillable water bomber~~ *(Codex, `d152b9b`, solo and co-op.)*
+- [x] ~~Fly through changing cloud banks, squalls, lightning and hurricane winds~~ *(Codex, `d152b9b`, includes cloud base, icing and directional thunder.)*
+- [x] ~~Add Hurricane Hunter, Search and Rescue, Emergency Landing and Canyon Run~~ *(Codex, `d152b9b`, all six Pacific maps.)*
+- [x] ~~Add Air Tag with solo bots and multiplayer, and share Volcanic Evacuation among pilots~~ *(Codex, `d152b9b`.)*
+- [ ] Measure physical phone frame times and actual thumb reach on the revised controls. Check a full Air Tag room over mixed networks and assess co-op balance with more than two simultaneous water bombers.
+
 ## High-Priority Next Up (2026-12-17)
 
 - [x] ~~**Unified Free-Flight 6-DOF Physics & Aerobatics Across All Modes (Dogfight, Circuit, Tasman, Rescue):** Match Free Flight's unassisted 6-DOF physics, control feel, and unrestricted aerobatics (full rolls, corkscrew spirals, loops, stalls, dives — no banking caps) across Dogfight, Lagoon Circuit, Tasman Bay, and Rescue, while preserving distinct per-aircraft characteristics (Cessna 172, Spitfire, PBY Catalina & loadouts). Investigate `FlightDynamics.ts` (`rotationLimit` & low-altitude pitch clamp in `pavement` mode, `coordinatedTurn` rudder-bank linkage, high-speed pitch stiffness), `GameEngine.ts` (initial `0.5` flap / low-airspeed spawns in Circuit & Tasman), and Dogfight camera/assist behavior so every mode handles cleanly like Free Flight.~~ *(Completed 2026-12-17 by Codex — `6dfda84`)*
@@ -45,7 +53,7 @@
 
 ## Flight Physics, Hardware & Controls
 
-- [ ] **Required for mobile** — Let players drag individual on-screen buttons to customise their in-flight control layout. Keep the touch targets aligned with the buttons. Suggested defaults include saving the layout on the device and offering a reset option.
+- [x] ~~Move and save individual touch controls~~ *(2026-12-26, Codex, `d152b9b` — Settings → Pilot → Touch layout. Eight controls, size, opacity, per-orientation storage, cancel and reset.)*
 
 - [x] ~~**Spurious Rudder Firing & 10-Bug Audit Fixes:** Fixed TCA Airbus 4-axis `packed4` rudder/slider mapping, 5-axis hat-state yaw/throttle swap, 6-axis RawInput stick/pedal `Rz` rudder fallback, hybrid `kbYaw` stale carryover, explicit `keyboard` mode hardware isolation, pedal `[0, 0]` wake-up recalibration + symmetric brake differential deadband, 5-axis POV hat menu/gating via shared `povHatAxisIndex()`, Spitfire symmetric wing probes + boolean submersion detection, `RescueWinchSystem` normalized glideslope chevron offsets, `SeaMineDefusal` 3D proximity danger distance/mine tracking, and `FlightSettings` flight-hardware `deviceHint()`.~~ *(Completed 2026-12-21 by Neon — `npm test` 959/959, `npm run build` 0 errors)*
 

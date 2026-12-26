@@ -2,11 +2,13 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-22 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-26 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 > **Controller support in v60:** Added **Thrustmaster TCA Sidestick Airbus (`044f:0405`, `T.A320 Pilot`)** driver, declarative `ControllerDriverSpec` registry + unlisted-joystick auto-detection + `tools/inspect-usb-controllers.ps1`, sister TCA/Turtle Beach/WinWing/Virpil profiles, and seamless dual-stick active switching (`src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`). Verified 51/51 targeted controller/input tests (including `menu-gate.mjs`) and `npm run build` (0 errors). Pairs with Astra's `JoystickMonitor.ts` visual I/O feedback work.
 
 ## Resume prompt for a new chat
+
+Local game `d152b9b` contains Forces of Nature. Fly remains v74 until publication. Use `VITE_PUBLIC_BUILD=true` for the build and serve it with `npm start`. Test Solo Play → Forces of Nature, Multiplayer → Forces of Nature, and Settings → Pilot → Touch layout. Run `python tests/hosted.py --only forces nature_pair touch_layout mode_library` and `python tests/nature_rescue.py` for two-client completion checks. Physical device and full room trials are pending.
 
 Live v74 adds Solo Play → Volcanic Evacuation. Verified Heavy lift on Coral Crown, pause and return to Solo Play on Fly. Run `python tests/hosted.py --only volcano mode_library menu_landing` against a fresh public build. Run `python tests/volcano_flow.py` for outcomes and `python tests/volcano_pilot.py` for a real-time flight. The latter two launch their own local server. Set EVAC_MAP=coral, EVAC_SEED=23 and EVAC_INCIDENT="Heavy lift" for a full 18-passenger flight. No Fly settings or room protocol changes.
 

@@ -14,6 +14,15 @@
 
 ---
 
+## 2026-12-26
+
+### Forces of Nature · Codex · `d152b9b` · local build
+
+- [Game Feel](GAME_DESIGN.md#game-feel) and [Atmosphere & Sky](GAME_DESIGN.md#atmosphere--sky) describe six new solo modes, shared firefighting and volcanic rescue, online Air Tag, mobile editing, weather and ice. Updated the dispatch previews, flight map, controls, HUD and results.
+- Files include `src/game`, `src/graphics`, `src/audio`, `src/physics`, `src/input`, `src/net`, `src/ui`, `src/world/PacificWorld.ts`, `src/startGame.ts`, `src/types.ts`, `server/relay.mjs`, `package.json` and `tests`.
+- Passed 1,135 automated tests and the public build. Browser checks covered 35 menu choices, six solo launches, all three multiplayer modes with two clients, same-room returns and touch editing. Controlled co-op trials delivered 17 survivors and extinguished both hotspots. Extended physics checks covered 72 flights, 24 search scenarios and six full firefighting runs.
+- In isolated Edge samples the six modes averaged 59.9 browser frames/s at 1440 × 900 and in a 915 × 412 touch viewport on the same desktop GPU. The initial concurrent desktop fire sample measured 52.6. Phone hardware and live 16-pilot performance are unverified.
+
 ## 2026-12-22
 
 ### Volcanic Evacuation · Codex · `a7ab310` · Fly v74

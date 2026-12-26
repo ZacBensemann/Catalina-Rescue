@@ -20,7 +20,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
-| 5 · Living Skies | Weather, wind and time-of-day effects | Weather fronts that change routes and visibility |
+| 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
@@ -255,7 +255,7 @@ Radio operator|Communications and detection|88|
 Air traffic controller|Friendly coordination|87|
 Squadron commander|Assignments and team direction|95|
 
-Mobile goals include gyro aim, touch maps and cockpit switches, independent cameras, gauges, optional haptics, movable controls, wired or wireless controllers, second displays, simpler rendering and both orientations. Release held inputs on focus loss.
+Pilots can move and resize flight controls and save separate layouts for each orientation. Mobile goals include gyro aim, touch maps and cockpit switches, independent cameras, gauges, optional haptics, wired or wireless controllers, second displays, simpler rendering and both orientations. Release held inputs on focus loss.
 
 ## Career, records and recognition
 
