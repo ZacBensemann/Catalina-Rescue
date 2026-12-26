@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Fly against other pilots above the Motueka strip and use high ground for cover.~~ *(Implemented 2026-12-26 by Codex — `34135d8`: Referee checks ridge obstruction, bots allow for rising terrain and combat starts on the 2 km chart. Air Tag draws its boundary around the airfield on the landscape and the chart. Landscape phones separate the score from the flight readout.)*
+
 - [x] ~~Give the Tasman approach distinctive visual references from jump altitude to the runway.~~ *(Implemented 2026-12-26 by Codex — `3cd08fb`: District roads, gardens and roof variants follow the 1,743 simulated homes. NZMK hangars have individual markings. Mown verges and orchard rows lead to the field. Terrain tiles share edge normals and the bay has tidal margins derived from the existing height samples.)*
 
 - [x] ~~Fly a jump run, step out in first person and steer home to Motueka.~~ *(Implemented 2026-12-26 by Codex — `65b78fc`: The Cessna carries on as the camera falls away. Gloves, wrist altimeter, strap tension, wind noise and fabric movement convey the opening. The 50 m grass target rewards accurate landings and a low flare.)*

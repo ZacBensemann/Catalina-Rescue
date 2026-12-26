@@ -87,7 +87,8 @@
 - [x] ~~**Tasman / Motueka Skydive Simulator (Easter Egg & Dedicated Game Mode):** On the Tasman (NZMK Motueka) map, allow jumping out of the plane as an Easter egg when flying loosely over Motueka Airport — plus a dedicated Skydive Simulator game mode where you fly yourself up to jump altitude and exit — featuring a first-person jump exit & freefall visual experience and controllable parachute canopy flight back to the drop zone (architected cleanly so it can later be split into a standalone Skydive Simulator if desired).~~ *(Codex, 2026-12-26, `65b78fc` — Solo Play and the optional Tasman free-flight exit.)*
 - [x] ~~Detail Motueka streets and homes, orchard blocks, NZMK hangars, grass, asphalt, shoreline and relief chart.~~ *(Codex, 2026-12-26, `3cd08fb` — 1,743 homes and 15 traffic loops, tidal colour from the existing height grid.)*
 - [ ] **High-Fidelity Motueka / Tasman Map & Future NZ Drop Zones:** Significantly upgrade the visual beauty, terrain detail, landmarks, coastline, and geographic accuracy of the Motueka / Tasman Bay region for low-altitude flight and skydiving, with future NZ expansion planned for **Lake Taupō** and **Wānaka / Queenstown**.
-- [ ] **Plane Tag & Tasman Dogfight Modes:** Add a plane-tag game mode alongside expanded multiplayer Dogfights (including dogfighting on the Tasman map as well as the Pacific).
+- [x] ~~**Plane Tag & Tasman Dogfight Modes:** Add a plane-tag game mode alongside expanded multiplayer Dogfights (including dogfighting on the Tasman map as well as the Pacific).~~ *(Codex, 2026-12-26, `34135d8` — Tasman · Motueka in solo and multiplayer Free-for-all, Team battle and Air Tag.)*
+- [ ] Measure a full Tasman room on physical phones and mixed home/mobile networks. Check ridge pursuit and re-entry in poor visibility.
 
 ## Graphics & Rendering Roadmap
 

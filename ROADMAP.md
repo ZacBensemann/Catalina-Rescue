@@ -373,6 +373,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `34135d8` · Select Free-for-all, Team battle or Air Tag, then Tasman · Motueka in Solo Play or Multiplayer. The Tasman starts are airborne. Quick Play, carrier launches, flag and zone objectives use Pacific locations. Two local browsers exercised a delayed guest entry with a failed first download, gunfire delivery, moving bots, return to the same lobby and complementary Air Tag roles.
+
 - 2026-12-26 · `3cd08fb` · Motueka scenery. Local Edge 159, Radeon integrated D3D11, 1280×720, single C172 on approach from 2.9 to 2.4 km. Baseline v86 and final both measured 59.91 FPS over 600 animation frames, median 16.7 ms, p95 16.9 ms and p99 17.2 ms. A short display-limited comparison cannot measure GPU headroom or physical phone performance. The town and orchard artwork is illustrative. The elevation source and collision heights are unchanged.
 
 - 2026-12-26 · `65b78fc` · Solo Play → Flight school & contracts → Motueka Skydive. Keep the Cessna on 222° at 88% power. Exit above 600 m AGL within 1.6 km. Open early for a long glide or try a late exit near 315 m with reserve deployment at 240 m. Steer with left/right, drive forward with up and flare below 12 m with down. In solo Tasman free flight the same exit appears inside the jump window.

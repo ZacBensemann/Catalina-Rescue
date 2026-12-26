@@ -8,6 +8,8 @@
 
 ## Resume prompt for a new chat
 
+Run `python tests/hosted.py --only tasman_battle tasman_tag tasman_solo`. Motueka uses the existing arena rules with `tasmanArena:true` and a lagoon compatibility field. Keep the terrain file available to both the relay and browser. The Tasman free-flight simulator uses its own control loop.
+
 Compare the Motueka town, orchards, NZMK runway and Abel Tasman coast in the visual history. Capture with `python tests/hosted.py --only tasman_gallery skydive` and a unique `GALLERY_LABEL`. The town shot is skydive-desktop-climb.jpg. Set `GALLERY_FRAMES=1` for the isolated 600-frame approach benchmark with tasman_gallery alone.
 
 Run `python tests/hosted.py --only skydive skydive_touch skydive_free` for manual opening, mobile landing and the optional Tasman jump. Test the simulation with `node --test tests/skydive.mjs`.
@@ -30,7 +32,7 @@ Fly v76 introduced `2fb063e`. Try Solo Play → Relief operations → Fireline. 
 
 ### Gameplay evolution
 
-Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 27 milestones and 79 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
+Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 28 milestones and 82 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
 
 For future visible changes use the vis-dev-hist skill. With a local build running, set `$env:GAME_URL='http://127.0.0.1:4187'` to the actual local origin and run `python tests/history_capture.py`. The baseline is Rescue, seed 4711, 1440×900, chase camera and two seconds after ignition. Inspect the new folder in screenshots. Append only verified milestones with stable scene IDs (rescue, menu, cockpit, circuit, touch, fighter, reef, carrier, bailout, disaster, weather, gates, contracts, raft, formation) using the skill writer and run its --check. Preserve the original HTML and check the slider offline.
 
