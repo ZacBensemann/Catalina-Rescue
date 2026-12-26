@@ -2,6 +2,7 @@ import './control-remapper.css';
 import {
   ACTION_META,
   AXIS_META,
+  buttonConflicts,
   detectMovedAxis,
   detectNewButtonPress,
   deviceKeyForGamepad,
@@ -14,6 +15,7 @@ import {
   type AxisAction,
   type ButtonAction,
   type ControlBindingsState,
+  type ControllerButtonBinding,
   type GamepadCaptureSnapshot,
   type KeyAction,
 } from '../input/ControlBindings';
@@ -23,7 +25,9 @@ import { pads as availablePads } from '../input/Devices';
 
 type CaptureMode =
   | { kind: 'axis'; action: AxisAction; baseline: GamepadCaptureSnapshot }
-  | { kind: 'button'; combo?: boolean; first?: {deviceKey:string;buttonIndex:number}; action: ButtonAction; baseline: GamepadCaptureSnapshot }
+  | { kind: 'button'; combo?: boolean; first?: {deviceKey:string;buttonIndex:number;index:number;name:string};
+      review?:{binding:ControllerButtonBinding;conflicts:ButtonAction[]}; retry?:boolean;
+      action: ButtonAction; baseline: GamepadCaptureSnapshot }
   | { kind: 'key'; action: KeyAction };
 
 let shared:ControlRemapper|undefined;
@@ -31,6 +35,14 @@ export function sharedControlRemapper(){return shared??=new ControlRemapper();}
 export function openControlRemapper(){sharedControlRemapper().open();}
 
 const standardButtons=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
+function buttonName(device:string,index:number){
+  return /xbox/i.test(device) && standardButtons[index] || 'Btn '+index;
+}
+function buttonLabel(b:ControllerButtonBinding){
+  return (b.modifier===undefined?'':buttonName(b.deviceName,b.modifier)+' + ')+buttonName(b.deviceName,b.buttonIndex);
+}
+const actionName=(action:ButtonAction)=>ACTION_META.find(m=>m.action===action)?.label??action;
+const textOnly=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export class ControlRemapper {
   private panel = document.createElement('dialog');
   private state: ControlBindingsState = loadControlBindings();
@@ -56,13 +68,18 @@ export class ControlRemapper {
         <header class="remap-header">
           <div>
             <h2 id="remap-title">Controls, Axes &amp; Keybindings</h2>
-            <small>Keyboard, joystick and gamepad changes save immediately.</small>
+            <small id="remap-save" role="status">Keyboard, joystick and gamepad changes save immediately.</small>
           </div>
           <button type="button" class="remap-close" id="remap-close" aria-label="Close controls">&times;</button>
         </header>
         <div class="remap-banner" id="remap-banner" hidden>
           <span id="remap-banner-text" role="status"></span>
           <button type="button" class="remap-btn" id="remap-cancel-capture">Cancel</button>
+        </div>
+        <div class="remap-banner" id="remap-review" hidden>
+          <span id="remap-review-text" role="status"></span>
+          <button type="button" class="remap-btn primary" id="remap-replace">Replace</button>
+          <button type="button" class="remap-btn" id="remap-keep">Keep old</button>
         </div>
         <div class="remap-body">
           <section class="remap-section">
@@ -86,7 +103,7 @@ export class ControlRemapper {
           </section>
           <section class="remap-section">
             <h3>3. Keyboard Keys &amp; Controller Buttons</h3>
-            <p class="remap-hint">Choose Combo, hold a modifier, then press another button on the same controller. The modifier becomes dedicated to combos. Release the second button first. Reassigning a key or button overrides its previous action.</p>
+            <p class="remap-hint">Choose Combo. Hold one button as a modifier and press another on the same controller. The modifier loses its normal action. The second button still works on its own. Try the combination in Test inputs.</p>
             <div class="remap-grid" id="remap-actions"></div>
           </section>
         </div>
@@ -121,6 +138,14 @@ export class ControlRemapper {
 
     this.panel.querySelector<HTMLButtonElement>('#remap-close')!.onclick = () => this.close();
     this.panel.querySelector<HTMLButtonElement>('#remap-done')!.onclick = () => this.close();
+    this.panel.querySelector<HTMLButtonElement>('#remap-replace')!.onclick = () => {
+      const c=this.capture;
+      if(c?.kind==='button' && c.review)this.assignButton(c.action,c.review.binding,c.review.conflicts);
+    };
+    this.panel.querySelector<HTMLButtonElement>('#remap-keep')!.onclick = () => {
+      this.capture=null;
+      this.renderControls();
+    };
     this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.onclick = () => {
       if(this.testing){this.testMode(false);return;}
       this.capture = null;
@@ -129,6 +154,7 @@ export class ControlRemapper {
     this.panel.querySelector<HTMLButtonElement>('#remap-reset')!.onclick = () => {
       this.capture = null;
       this.state = resetControlBindings();
+      this.panel.querySelector<HTMLElement>('#remap-save')!.textContent='Automatic controls restored.';
       this.renderControls();
     };
 
@@ -180,7 +206,7 @@ export class ControlRemapper {
           if(this.state.keys[other.action]===e.code)delete this.state.keys[other.action];
         }
         this.state.keys[action] = e.code;
-        saveControlBindings(this.state);
+        this.save();
         this.capture = null;
         this.renderControls();
       }
@@ -211,6 +237,21 @@ export class ControlRemapper {
     if (this.panel.open) this.panel.close();
   }
 
+  private save(message='Bindings saved on this device.'){
+    const status=this.panel.querySelector<HTMLElement>('#remap-save')!;
+    const persisted=saveControlBindings(this.state);
+    status.textContent=persisted?message:'Applied for this session only. Device storage unavailable.';
+    status.classList.toggle('session-only',!persisted);
+  }
+
+  private assignButton(action:ButtonAction,binding:ControllerButtonBinding,conflicts:ButtonAction[]){
+    for(const other of conflicts)delete this.state.buttons[other];
+    this.state.buttons[action]=binding;
+    this.save(actionName(action)+' · '+buttonLabel(binding)+' saved for '+binding.deviceName);
+    this.capture=null;
+    this.renderControls();
+  }
+
   private tick = (): void => {
     if (!this.panel.open) {
       this.rafId = 0;
@@ -231,39 +272,42 @@ export class ControlRemapper {
           deadzone: meta.defaultDeadzone,
           expo: meta.defaultExpo,
         };
-        saveControlBindings(this.state);
+        this.save();
         this.capture = null;
         this.renderControls();
       }
-    } else if (this.capture?.kind === 'button') {
+    } else if (this.capture?.kind === 'button' && !this.capture.review) {
       const capture=this.capture;
       const first=capture.first;
-      const candidates=first ? inputs.filter(gp=>gp?.connected && deviceKeyForGamepad(gp)===first.deviceKey && gp.buttons[first.buttonIndex]?.pressed) : inputs;
+      const candidates=first ? inputs.filter(gp=>gp?.connected && gp.index===first.index && deviceKeyForGamepad(gp)===first.deviceKey && gp.buttons[first.buttonIndex]?.pressed) : inputs;
+      if(first && !candidates.length){
+        // A released (or unplugged) modifier must never arm a later press.
+        // Ignore anything currently held until the player presses it again.
+        capture.first=undefined;
+        capture.retry=true;
+        capture.baseline=snapshotGamepadState(inputs);
+        this.renderControls();
+      }
       const hit = detectNewButtonPress(candidates, capture.baseline);
       if (hit) {
         if(capture.combo && !first){
-          capture.first=hit;
+          capture.first={deviceKey:hit.deviceKey,buttonIndex:hit.buttonIndex,index:hit.pad.index,name:hit.profile.shortName};
           capture.baseline.pressedByKey.get(hit.deviceKey)?.add(hit.buttonIndex);
           this.renderControls();
           this.rafId=requestAnimationFrame(this.tick);
           return;
         }
-        for(const other of ACTION_META){
-          const previous=this.state.buttons[other.action];
-          if(previous?.deviceKey!==hit.deviceKey)continue;
-          if((previous.buttonIndex===hit.buttonIndex && previous.modifier===first?.buttonIndex)
-            || (first && previous.buttonIndex===first.buttonIndex && previous.modifier===undefined)
-            || (!first && previous.modifier===hit.buttonIndex))delete this.state.buttons[other.action];
-        }
-        this.state.buttons[this.capture.action] = {
+        const binding:ControllerButtonBinding = {
           modifier:first?.buttonIndex,
           deviceKey: hit.deviceKey,
           deviceName: hit.profile.shortName,
           buttonIndex: hit.buttonIndex,
         };
-        saveControlBindings(this.state);
-        this.capture = null;
-        this.renderControls();
+        const conflicts=buttonConflicts(this.state,capture.action,binding);
+        if(conflicts.length){
+          capture.review={binding,conflicts};
+          this.renderControls();
+        }else this.assignButton(capture.action,binding,conflicts);
       }
     }
     this.updateLiveAxisOutputs(pads);
@@ -351,6 +395,19 @@ export class ControlRemapper {
     }
     const pad=active.find(p=>p.index===this.selected);
     if(this.testing){
+      if(pad){
+        const key=deviceKeyForGamepad(pad);
+        const matches:string[]=[];
+        for(const {action,label} of ACTION_META){
+          const b=this.state.buttons[action];
+          if(!b || b.deviceKey!==key || b.modifier===undefined || !pad.buttons[b.modifier]?.pressed)continue;
+          if(pad.buttons[b.buttonIndex]?.pressed)matches.push(buttonLabel(b)+' → '+label);
+        }
+        if(matches.length){
+          const text='#'+pad.index+' · '+matches.join(' · ');
+          if(this.activity.textContent!==text)this.activity.textContent=text;
+        }else if(this.activity.textContent?.includes(' → '))this.activity.textContent='Combo released';
+      }
       if(pad?.buttons[0]?.pressed && pad.buttons[1]?.pressed){
         const now=performance.now();
         this.exitHeld ||= now;
@@ -389,6 +446,8 @@ export class ControlRemapper {
     if(this.testing)this.testMode(false);
     const banner = this.panel.querySelector<HTMLElement>('#remap-banner')!;
     const bannerText = this.panel.querySelector<HTMLElement>('#remap-banner-text')!;
+    const reviewing=this.capture?.kind==='button' && !!this.capture.review;
+    this.panel.querySelector<HTMLElement>('#remap-review')!.hidden=!reviewing;
     if (this.capture) {
       banner.hidden = false;
       if (this.capture.kind === 'axis') {
@@ -396,9 +455,17 @@ export class ControlRemapper {
         bannerText.textContent = `Listening for axis movement for "${label}" — move the yoke, lever, or pedal now…`;
       } else if (this.capture.kind === 'button') {
         const label = ACTION_META.find((a) => a.action === this.capture!.action)?.label ?? this.capture.action;
-        bannerText.textContent = this.capture.combo
-          ? this.capture.first ? `Keep button ${this.capture.first.buttonIndex} held and press a second button for ${label}.` : `Hold the modifier button for ${label}.`
-          : `Listening for controller button for "${label}" — press a button or flip a switch now…`;
+        const {first,review,combo,retry}=this.capture;
+        if(review){
+          // The menu blocks pad navigation only while the capture banner is
+          // visible. Enable navigation for a deliberate confirmation.
+          banner.hidden=true;
+          this.panel.querySelector<HTMLElement>('#remap-review-text')!.textContent=buttonLabel(review.binding)+' for '+label+' will clear '+review.conflicts.map(actionName).join(', ')+'. Replace these bindings?';
+        }else if(first){
+          bannerText.textContent='2 of 2 · '+first.name+' · Keep '+buttonName(first.name,first.buttonIndex)+' held and press a second button for '+label+'.';
+        }else if(combo){
+          bannerText.textContent=(retry?'Modifier released. ':'')+'1 of 2 · Hold a modifier for '+label+'.';
+        }else bannerText.textContent='Press a button or flip a switch for '+label+'.';
       } else {
         const label = ACTION_META.find((a) => a.action === this.capture!.action)?.label ?? this.capture.action;
         bannerText.textContent = this.capture.action==='pause'
@@ -413,7 +480,7 @@ export class ControlRemapper {
     axesEl.innerHTML = AXIS_META.map((meta) => {
       const b = this.state.axes[meta.action];
       const capturing = this.capture?.kind === 'axis' && this.capture.action === meta.action;
-      const chipText = b ? `${b.deviceName} · Axis ${b.axisIndex}` : 'Auto-Detected';
+      const chipText = b ? `${textOnly(b.deviceName)} · Axis ${b.axisIndex}` : 'Auto-Detected';
       const dzPct = Math.round((b?.deadzone ?? meta.defaultDeadzone) * 100);
       return `
         <div class="remap-row">
@@ -440,13 +507,13 @@ export class ControlRemapper {
     const actionsEl = this.panel.querySelector<HTMLElement>('#remap-actions')!;
     actionsEl.innerHTML = ACTION_META.map((meta) => {
       const customKey = this.state.keys[meta.action];
-      const keyLabel = formatKeyCode(getEffectiveKey(this.state, meta.action));
+      const keyLabel = textOnly(formatKeyCode(getEffectiveKey(this.state, meta.action)));
       const capturingKey = this.capture?.kind === 'key' && this.capture.action === meta.action;
 
       const btnBinding = meta.supportsButton ? this.state.buttons[meta.action as ButtonAction] : undefined;
       const capturingBtn = this.capture?.kind === 'button' && this.capture.action === meta.action;
-      const buttonName=(index:number)=>btnBinding && /xbox/i.test(btnBinding.deviceName) && standardButtons[index] || 'Btn '+index;
-      const btnText = btnBinding ? btnBinding.deviceName+' · '+(btnBinding.modifier===undefined?'':buttonName(btnBinding.modifier)+' + ')+buttonName(btnBinding.buttonIndex) : 'Auto';
+      const capturingCombo=capturingBtn && this.capture?.kind==='button' && this.capture.combo;
+      const btnText = btnBinding ? textOnly(btnBinding.deviceName)+' · '+buttonLabel(btnBinding) : 'Auto';
 
       return `
         <div class="remap-action-row">
@@ -465,10 +532,10 @@ export class ControlRemapper {
             ${
               meta.supportsButton
                 ? `<span class="remap-chip ${btnBinding ? 'custom' : ''}">${btnText}</span>
-                   <button type="button" class="remap-btn ${capturingBtn ? 'capturing' : ''}" data-bind-btn="${meta.action}">
-                     ${capturingBtn ? 'Press Btn…' : 'Bind Btn'}
+                   <button type="button" class="remap-btn ${capturingBtn && !capturingCombo ? 'capturing' : ''}" data-bind-btn="${meta.action}">
+                     ${capturingBtn && !capturingCombo ? 'Press Btn…' : 'Bind Btn'}
                    </button>
-                   <button type="button" class="remap-btn" data-bind-combo="${meta.action}">Combo</button>
+                   <button type="button" class="remap-btn ${capturingCombo?'capturing':''}" data-bind-combo="${meta.action}">Combo</button>
                    ${btnBinding ? `<button type="button" class="remap-btn clear" data-clear-btn="${meta.action}" title="Reset button">×</button>` : ''}`
                 : `<small style="color:#6c90a3">Keyboard / Axis</small>`
             }
@@ -482,7 +549,7 @@ export class ControlRemapper {
     if(this.capture){
       const kind=this.capture.kind==='button' ? this.capture.combo?'combo':'btn' : this.capture.kind;
       this.captureFocus=`[data-bind-${kind}="${this.capture.action}"]`;
-      this.panel.querySelector<HTMLButtonElement>('#remap-cancel-capture')!.focus({preventScroll:true});
+      this.panel.querySelector<HTMLButtonElement>(reviewing?'#remap-keep':'#remap-cancel-capture')!.focus({preventScroll:true});
     }else if(this.captureFocus){
       const button=this.panel.querySelector<HTMLButtonElement>(this.captureFocus);
       this.captureFocus=undefined;
@@ -502,7 +569,7 @@ export class ControlRemapper {
       btn.onclick = () => {
         this.captureFocus=`[data-bind-axis="${btn.dataset.clearAxis}"]`;
         delete this.state.axes[btn.dataset.clearAxis as AxisAction];
-        saveControlBindings(this.state);
+        this.save();
         this.renderControls();
       };
     });
@@ -511,7 +578,7 @@ export class ControlRemapper {
         const b = this.state.axes[chk.dataset.invAxis as AxisAction];
         if (!b) return;
         b.inverted = chk.checked;
-        saveControlBindings(this.state);
+        this.save();
       };
     });
     axesEl.querySelectorAll<HTMLInputElement>('[data-dz-axis]').forEach((rng) => {
@@ -521,7 +588,7 @@ export class ControlRemapper {
         b.deadzone = Number(rng.value) / 100;
         const label = rng.parentElement?.querySelector('span');
         if (label) label.textContent = `${rng.value}%`;
-        saveControlBindings(this.state);
+        this.save();
       };
     });
 
@@ -536,7 +603,7 @@ export class ControlRemapper {
       btn.onclick = () => {
         this.captureFocus=`[data-bind-key="${btn.dataset.clearKey}"]`;
         delete this.state.keys[btn.dataset.clearKey as KeyAction];
-        saveControlBindings(this.state);
+        this.save();
         this.renderControls();
       };
     });
@@ -555,7 +622,7 @@ export class ControlRemapper {
       btn.onclick = () => {
         this.captureFocus=`[data-bind-btn="${btn.dataset.clearBtn}"]`;
         delete this.state.buttons[btn.dataset.clearBtn as ButtonAction];
-        saveControlBindings(this.state);
+        this.save();
         this.renderControls();
       };
     });

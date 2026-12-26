@@ -1,7 +1,7 @@
 import type {PacificMap} from '../world/PacificMaps';
 import {evacRoute} from './EvacRoutes.ts';
 
-export type FieldMode='hurricane'|'search'|'emergency'|'canyon';
+export type FieldMode='hurricane'|'search'|'emergency'|'canyon'|'cargo';
 export type Fix={x:number,y:number,z:number};
 export type Passage=Fix & {nx:number,nz:number,radius:number,name:string};
 type Point={x:number,z:number};
@@ -105,9 +105,31 @@ function bestRun(map:PacificMap,seed:number,ground:Ground){
   return best;
 }
 
+// Surveyed dispatches from the flying-boat chart. The usual evacuation
+// route checks A→B→C. Freight pilots can also fly A→C, so this list covers
+// only triangles with a clear direct lane and room to depart either site.
+export const freightCharts:Record<PacificMap,number[]>={
+  lagoon:[0,1,2,5,7,9,10,17,22,31,32,39],
+  spires:[5,9,10,31,32,39],
+  reach:[0,1,2,5,7,8,9,10,11,13,17,20,22,31,32,35,39,48],
+  coral:[1,2,7,17,22],
+  fjord:[0,1,2,5,7,8,9,10,11,17,20,22],
+  rift:[0,1,2,5,7,8,9,10,11,13,17,20,22,31,32,35,39,48]
+};
+
+function freight(map:PacificMap,seed:number){
+  const keys=freightCharts[map];
+  const route=evacRoute(map,keys[Math.floor((seed>>>0)/3)%keys.length]).pickups;
+  const origin={x:0,y:0,z:130};
+  origin.y=Math.min(86,Math.max(25,metres(origin,route[0])*.056));
+  const gates=route.map((p,i)=>passage({...p,y:1},route[i-1]??origin,p,80,p.name));
+  return {origin,gates};
+}
+
 export function itinerary(mode:FieldMode,map:PacificMap,seed:number,ground:Ground){
   if(mode==='canyon')return arches(map,seed);
   if(mode==='hurricane')return storm(map,seed);
+  if(mode==='cargo')return freight(map,seed);
   // These two legs have already been surveyed for shallow coastal water,
   // approach clearance and ship separation in the evacuation charts.
   const [from,to]=bestRun(map,seed,ground);

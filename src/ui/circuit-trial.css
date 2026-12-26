@@ -1,0 +1,45 @@
+#hud-root .hud-brand:has(#circuit-live:not([hidden])){
+  display:flex;
+  visibility:visible;
+  background:#061c2de8;
+  border-left:3px solid #ffbf5a;
+  border-radius:5px;
+  padding:9px 12px;
+  gap:5px;
+  max-width:min(310px,34vw);
+  font-variant-numeric:tabular-nums;
+}
+.hud-brand:has(#circuit-live:not([hidden])) :is(.brand-wordmark,.meta-sep,#hud-fps){display:none}
+.hud-brand:has(#circuit-live:not([hidden])) .brand-meta{
+  color:#ffd28c;letter-spacing:.04em;font-weight:750;max-width:100%;padding:0;background:none;
+}
+#circuit-live{font:600 13px/1.45 system-ui,sans-serif;color:#bcd4df}
+#circuit-live strong{color:#fff;font-size:14px}
+#circuit-live.ahead strong,#circuit-times .ahead td:last-child{color:#88eed5}
+#circuit-live.behind strong,#circuit-times .behind td:last-child{color:#ffbe90}
+#circuit-times{
+  min-height:85px;max-height:min(40vh,330px);overflow:auto;
+  color:#d0e4ec;background:#071b29;border-radius:6px;
+  font:600 13px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  touch-action:pan-y;overscroll-behavior:contain;
+}
+#circuit-times table{width:100%;border-collapse:collapse}
+#circuit-times :is(td,th,caption,.trial-class){padding:5px 8px}
+#circuit-times caption{color:#ffca7e;text-align:left}
+#circuit-times td:first-child{width:36px}
+#circuit-times td:last-child{text-align:right;white-space:nowrap}
+#circuit-times td:nth-child(2){text-align:left;overflow-wrap:anywhere}
+#circuit-times .trial-class{background:#143345}
+#circuit-times .pilot-time{color:#93efdc}
+#circuit-times summary{cursor:pointer;text-align:left;padding:10px;color:#ffd990;border-top:1px solid #375363}
+#circuit-times summary:focus-visible{outline:2px solid #ffbe60;outline-offset:-2px}
+#circuit-times details th{font-size:11px;color:#adccd8}
+@media(max-height:520px),(max-width:920px){
+  #hud-root .hud-brand:has(#circuit-live:not([hidden])){max-width:34vw;gap:2px;padding:5px 6px}
+  #circuit-live,#circuit-live strong{font-size:11px}
+  #circuit-times{font-size:12px}
+  #circuit-times :is(td,th,caption,.trial-class){padding:4px 5px}
+}
+@media(max-width:610px){
+  #hud-root .hud-brand:has(#circuit-live:not([hidden])){max-width:57vw;top:max(59px,env(safe-area-inset-top))}
+}

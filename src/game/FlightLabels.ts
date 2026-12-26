@@ -13,6 +13,7 @@ export function aircraftLabel(config: MissionConfig): string {
 }
 
 export const natureNames={
+  cargo:'Island Freight',precision:'Precision Formation',
   fire:'Aerial Firefighting',hurricane:'Hurricane Hunter',search:'Search and Rescue',
   emergency:'Emergency Landing',canyon:'Canyon Run',tag:'Air Tag'
 };

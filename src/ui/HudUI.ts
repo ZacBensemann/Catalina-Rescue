@@ -1,5 +1,6 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
+import {CircuitDisplay} from './CircuitDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
 import {natureNames} from '../game/FlightLabels';
 import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
@@ -160,6 +161,8 @@ function controlGuide(snap: HudSnapshot, route:Route, clock?:number) {
   if (snap.altitudeMeters < 10) return status+' / CLIMB ABOVE 10 M';
   if (snap.altitudeMeters > zone.ceiling) return `${status} / DESCEND BELOW ${zone.ceiling} M`;
   if(check)return status+' / IN ZONE'+check;
+  if(zone.airfield && zone.status===zone.airfield)return status+' / IN ZONE · FORWARD SPAWN';
+  if(zone.claim && zone.claim<6)return status+' / IN ZONE · AIRFIELD IN '+Math.ceil(6-zone.claim)+' S';
   return `${status} / IN ZONE · ${Math.floor(zone.radius - distance)} M TO EDGE`;
 }
 
@@ -167,6 +170,7 @@ export class HudUI {
   private navalLead!:NavalLead;
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
+  private readonly trial:CircuitDisplay;
   private readonly nature: NatureDisplay;
   private readonly evac:EvacDisplay;
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
@@ -244,6 +248,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
     this.evac=new EvacDisplay(this.container);
     this.quickVote=new QuickVote(this.arenaResults,callbacks.onArenaVote);
@@ -1060,12 +1065,13 @@ export class HudUI {
     if(snap.nature)pill=natureNames[snap.nature];
     if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
-    if (!snap.volcano && (snap.rescueRun || snap.sortie === 'circuit')) {
+    this.trial.update(snap.trial,snap.missionState);
+    if (!snap.volcano && snap.rescueRun) {
       if (snap.missionState === 'playing') this.runResult = '';
       if (snap.missionState === 'victory' && !this.runResult) {
         const seconds = snap.missionTime;
         this.runResult = seconds.toFixed(1) + ' s';
-        const record=recordBest(snap.rescueRun?'orangeSmoke':'circuit',snap.pacificMap,seconds);
+        const record=recordBest('orangeSmoke',snap.pacificMap,seconds);
         if(record)this.runResult+=record.improved
           ? '  /  New personal best' : '  /  Best '+record.best.toFixed(1)+' s';
       }
@@ -1395,7 +1401,13 @@ export class HudUI {
       if(snap.nature){
         const result=natureResult(snap);
         setReadout(q('#end-title'),result.title);
-        setReadout(q('#end-summary'),result.summary);
+        const dispatch=snap.dispatchResult;
+        const followup=dispatch?.next?'Next flight · '+natureNames[dispatch.next]:dispatch?.summary;
+        setReadout(q('#end-summary'),result.summary+(followup?' · '+followup:''));
+        if(dispatch){
+          q('#btn-end-restart').hidden=true;
+          setReadout(q('#btn-end-lobby'),dispatch.complete?'OPERATION REPORT':'NEXT BRIEFING');
+        }
         return;
       }
       if(snap.volcano){
@@ -1438,7 +1450,7 @@ export class HudUI {
           'Pilot connection lost · Round cancelled · Return to the lobby to reconnect';
         return;
       }
-      q('#end-summary').textContent = snap.sortie === 'circuit' && this.runResult ? this.runResult + '  /  ' + snap.score + ' points' : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
+      q('#end-summary').textContent = snap.sortie === 'circuit' && snap.trial?.summary ? snap.trial.summary : snap.sortie ? Math.round(snap.missionTime) + ' s in flight  /  ' + snap.score + ' points' : snap.rescueRun && this.runResult ? this.runResult + '  /  Score ' + snap.score : `Rescued: ${snap.rescued}/${snap.totalRescues} · Mines Defused: ${snap.defused}/${snap.totalMines} · Hostiles Destroyed: ${snap.enemiesDestroyed} · Time: ${Math.round(snap.missionTime)}s · Score: ${snap.score}`;
     } else {
       delete endModal.dataset.scored;
       endModal.classList.add('hidden');

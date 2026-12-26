@@ -1,6 +1,9 @@
 #nature-options:not([hidden]){display:grid;gap:8px;margin-top:12px}
 #pacific-options #nature-options label{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px}
 #nature-options select{min-width:0;padding:6px;border:1px solid #829aa6}
+#nature-options label[hidden],#trial-options[hidden]{display:none!important}
+#pacific-options #trial-options:not([hidden]){margin-top:10px;display:grid;gap:6px}
+#trial-ghost{min-height:42px;max-width:100%}
 #nature-plane{color:#a6d7e8;font:600 12px/1.35 system-ui}
 @media(pointer:coarse){.dispatch #nature-options select{min-height:44px;font-size:16px}}
 @media(max-width:1100px){#pacific-options #nature-options label{grid-template-columns:minmax(0,1fr)}}

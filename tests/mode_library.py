@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 22, 'multi': 13}[group])
+        expect(choices).to_have_count({'solo': 25, 'multi': 13}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(22)
+        expect(choices).to_have_count(25)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -153,7 +153,7 @@ def check(browser, mobile):
             expect(page.locator('#team-limit')).to_have_value(re.compile(r'^(10|15|20|30)$'))
             choose(group, prefix + 'arena', 'dogfight', fight_rules='arena')
         choose('solo', 'bots', 'dogfight', fight_rules='coop')
-        for mode in ('fire','hurricane','canyon','search','emergency','tag'):
+        for mode in ('fire','hurricane','canyon','search','emergency','tag','cargo','precision'):
             choose('solo',mode,mode,nature_cloud='350')
         for mode in ('coop-fire','coop-tag','coop-volcano'):
             choose('multi',mode,mode)
@@ -184,7 +184,7 @@ def check(browser, mobile):
                 expect(page.locator('#fight-rules')).to_have_value(mode)
         expect(page.locator('#hud-root')).to_be_hidden()
         assert not errors, errors
-        print(name, 'Room dock, Escape, previews and all 35 choices passed', flush=True)
+        print(name, 'Room dock, Escape, previews and all 38 choices passed', flush=True)
     finally:
         page.close()
 

@@ -1,4 +1,4 @@
-"""Fly the six Forces of Nature modes on a local public build."""
+"""Fly Forces of Nature and flight contracts on a local public build."""
 import os
 from pathlib import Path
 import re
@@ -39,7 +39,7 @@ def fly(browser,touch):
     press=page.tap if touch else page.click
     try:
         page.goto(url)
-        for mode,region in [('fire','coral'),('emergency','lagoon'),('search','spires'),('hurricane','reach'),('canyon','fjord'),('tag','rift')]:
+        for mode,region in [('fire','coral'),('emergency','lagoon'),('search','spires'),('hurricane','reach'),('canyon','fjord'),('tag','rift'),('cargo','coral'),('precision','lagoon')]:
             choose_sortie(page,mode,touch)
             page.select_option('#pacific-map',region)
             page.select_option('#nature-cloud','350')

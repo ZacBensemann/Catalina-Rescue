@@ -67,6 +67,7 @@
 }
 
 .remap-banner {
+  flex:none;
   padding: 10px 20px;
   background: #2b2109;
   border-bottom: 1px solid #ffb44388;
@@ -81,6 +82,14 @@
 
 .remap-banner[hidden] {
   display: none;
+}
+#remap-review { overflow-y:auto; max-height:34dvh }
+#remap-review-text {flex:1;overflow-wrap:anywhere}
+#remap-review button {flex:none}
+#control-remapper #remap-save.session-only { color:#ffbf70;display:block }
+@media(max-width:540px){
+  #remap-review {flex-wrap:wrap;gap:5px;padding:7px 12px}
+  #remap-review-text {flex-basis:100%}
 }
 
 .remap-body {

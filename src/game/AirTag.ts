@@ -259,7 +259,7 @@ export class AirTag {
       m.classList.toggle('below',(1-v.y)*innerHeight*.5<100);
       m.classList.toggle('it',p.id===frame.it);
       m.classList.toggle('target',frame.it===this.local && focus===p);
-      m.style.left=(50+v.x*50)+'%';
+      m.style.setProperty('--tag-x',(50+v.x*50)+'vw');
       m.style.top=(50-v.y*50)+'%';
       write(m,(p.id===frame.it?'IT · ':'')+this.name(p.id)+' · '+distance(p.position.distanceTo(flight.position)));
     }

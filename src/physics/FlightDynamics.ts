@@ -102,6 +102,14 @@ export class FlightDynamics {
   public hullFlood = 0;
   public icing = 0;
   public passengerKg = 0;
+
+  /** Spawn only. Keep ground track, including under a saved 50 kt tailwind. */
+  protectAirStart(wind:THREE.Vector3){
+    const speed=this.velocity.length();
+    if(speed<1)return;
+    const tail=wind.dot(this.velocity)/speed;
+    if(speed-tail<44)this.velocity.setLength(tail+44);
+  }
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
   public pitchLimiter = false;

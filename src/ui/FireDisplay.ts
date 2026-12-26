@@ -21,8 +21,9 @@ export class FireDisplay {
   private readonly point=new Vector3();
   private key='';
   private readonly bindings=()=>{
-    const code=getEffectiveKey(loadControlBindings(),'fire');
-    this.key=code?formatKeyCode(code):'Trigger';
+    const bindings=loadControlBindings();
+    const code=getEffectiveKey(bindings,'fire') || getEffectiveKey(bindings,'dropBomb');
+    this.key=code?formatKeyCode(code):'';
   };
 
   constructor(parent:HTMLElement){
@@ -72,19 +73,20 @@ export class FireDisplay {
     const bearing=Math.round(4*Math.atan2(h.windX,-h.windZ)/Math.PI);
     label(this.wind,knots?knots+' kt → '+drift[(bearing+8)%8]:'Calm');
     this.panel.style.setProperty('--tank',String(litres/h.capacity));
-    this.panel.classList.toggle('release',h.onTarget);
+    const release=h.onTarget && !h.warning;
+    this.panel.classList.toggle('release',release);
     this.panel.classList.toggle('danger',h.integrity<.4);
     const touch=document.documentElement.classList.contains('touch-flight');
-    const button=touch?'Drop':this.key;
-    const cue=h.onTarget ? (touch?'Tap Drop now':'Drop now · '+button)
+    const button=touch?'Tap Drop':this.key || 'Trigger or bind Fire';
+    const cue=release ? (touch?'Tap Drop now':'Drop now · '+button)
       :h.scooping?'Filling · Hold level over water'
-      :h.notice || h.warning || (h.litres<400?'Skim sea below 9 m · 20–110 kt'
+      :h.warning || h.notice || (h.litres<400?'Skim sea below 9 m · 20–110 kt'
         :h.litres<h.capacity && !h.ready?'Keep skimming or climb away'
-        :touch?'Ring on diamond · Tap Drop':'Ring on diamond · '+button);
+        :'Ring on diamond · '+button);
     label(this.order,cue);
     this.place(this.marker,camera,h,6);
     if(h.ready)this.place(this.ring,camera,h.aim,2);
     else this.ring.hidden=true;
-    this.ring.classList.toggle('release',h.onTarget);
+    this.ring.classList.toggle('release',release);
   }
 }

@@ -8,6 +8,7 @@ import {tasmanPine,tasmanTreeColor} from '../graphics/TasmanTrees.ts';
 import { createRunwayLights } from '../graphics/RunwayLights.ts';
 import { tasmanWindows } from '../graphics/TasmanWindows.ts';
 import { SceneryContacts } from './SceneryContacts.ts';
+import { TasmanActivity } from './TasmanActivity.ts';
 import * as T from 'three';
 
 // Local tangent plane, X east, -Z north. NZMK airfield datum ~11 m ASL.
@@ -262,9 +263,12 @@ export class Tasman {
     siteTasmanHomes(houses,trees,(x,z)=>this.height(x,z),strip,this.contacts);
     this.lights.add(tasmanWindows(houses,(x,z)=>this.height(x,z),runwayPosition));
     scene.add(createAirfieldVerge(this.wind,runwayPosition));
+    this.activity=new TasmanActivity(airport,scene,trees,(x,z)=>this.height(x,z),course);
   }
+  private readonly activity:TasmanActivity;
   private sock=new T.Group();
-  update(night:boolean,windX:number,windZ:number,t:number){
+  update(night:boolean,windX:number,windZ:number,t:number,pilot?:T.Vector3){
+    this.activity.update(t,night,pilot);
     this.wind.update(windX,windZ,t);
     this.lights.visible=night;
     this.sock.rotation.set(-1.45/(1+Math.hypot(windX,windZ)*.45)+Math.sin(t*6)*.04,

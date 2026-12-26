@@ -3,6 +3,8 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
 import {Volcano} from './Volcano';
 import {FireScene} from './FireScene';
+import {freightPier} from './FreightDepot';
+import {FormationShow} from './FormationShow';
 import {arch} from './NatureScene';
 import {NatureWeather} from './NatureWeather';
 import {WeatherSystem} from '../physics/WeatherSystem';
@@ -277,6 +279,11 @@ export class DispatchProps {
   private flare?:T.Sprite;
   private volcano?:Volcano;
   private fire?:ReturnType<typeof fireRidge>;
+  private cargo?:ReturnType<typeof freightPier>;
+  private precision?:FormationShow;
+  private lastShowTime=0;
+  private readonly leadPosition=new T.Vector3();
+  private readonly leadHeading=new T.Vector3();
   private storm?:{weather:NatureWeather,ambient:WeatherSystem,wind:T.Vector3};
 
   constructor(scene:T.Scene,opts:DispatchOptions){
@@ -289,6 +296,28 @@ export class DispatchProps {
     }
     if(opts.sortie==='volcano'||opts.sortie==='coop-volcano')this.volcano=eruption(this.root);
     else if(opts.sortie==='fire'||opts.sortie==='coop-fire')this.fire=fireRidge(this.root);
+    else if(opts.sortie==='cargo'){
+      this.cargo=freightPier();
+      const {group,relief}=this.cargo;
+      group.name='Island Freight · delivery pier';
+      group.position.set(-277,0,-118);
+      group.rotation.y=-.22;
+      group.scale.setScalar(1.61);
+      relief.name='Island Freight · relief stop';
+      relief.position.set(-531,0,-124);
+      relief.rotation.y=-.22;
+      relief.scale.setScalar(1.16);
+      this.root.add(group,relief);
+    }
+    else if(opts.sortie==='precision'){
+      // Use the same lead, smoke and bank markers as the flight. Keep the
+      // aerobatic pass just above the Catalina in the open part of the menu.
+      this.precision=new FormationShow([{x:0,y:0,z:0,bank:20,at:0}],13,false);
+      const {group}=this.precision;
+      group.position.set(-65,128,-29);
+      group.rotation.y=.57;
+      this.root.add(group);
+    }
     else if(opts.sortie==='canyon')canyon(this.root);
     else if(opts.sortie==='hurricane'){
       this.storm={weather:new NatureWeather(scene,{hurricane:true,cloudBase:210}),
@@ -355,6 +384,21 @@ export class DispatchProps {
   update(seconds:number,camera?:T.PerspectiveCamera){
     this.volcano?.update(seconds,.86+.14*Math.sin(seconds*.64));
     this.fire?.update(seconds);
+    if(this.cargo){
+      const {group,relief}=this.cargo;
+      group.children[2].position.y=16+Math.sin(seconds*1.5)*1.7;
+      relief.children[2].position.y=16+Math.cos(seconds*1.5)*1.7;
+      group.children[0].rotation.z=Math.sin(seconds*.75)*.034;
+      relief.children[0].rotation.z=Math.cos(seconds*.81)*.034;
+    }
+    if(this.precision){
+      const phase=seconds*.68;
+      this.leadPosition.set(Math.sin(phase)*3,Math.sin(phase*2)*1.8,-Math.cos(phase)*8);
+      this.leadHeading.set(.19*Math.cos(phase),.12*Math.cos(phase*2),-1);
+      this.precision.update(Math.min(.12,Math.max(0,seconds-this.lastShowTime)),0,
+        this.leadPosition,this.leadHeading,20+Math.sin(phase)*17);
+      this.lastShowTime=seconds;
+    }
     if(this.storm && camera){
       const {weather,ambient,wind}=this.storm;
       wind.set(0,0,0);
@@ -370,6 +414,9 @@ export class DispatchProps {
 
   dispose(){
     this.root.removeFromParent();
+    this.precision?.dispose();
+    this.precision=undefined;
+    this.cargo=undefined;
     this.volcano?.dispose();
     this.volcano=undefined;
     this.fire?.dispose();

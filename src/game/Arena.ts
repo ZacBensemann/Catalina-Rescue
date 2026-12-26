@@ -38,7 +38,7 @@ type Row={
   gunHits?:number,sunk?:boolean,leak?:boolean,flood?:number,graze?:1|2,collision?:boolean,fire?:{mask:number,age:number,idle:number},id:string,slot:number,life:number,hp:number,repair?:number,bailed?:boolean,shotDown?:boolean,engines?:[number,number],surfaces?:number[],kills:number,assists?:number,deaths:number,pose:number[]|null,seconds:number,team?:Team,bot?:boolean,name?:string,skill?:Difficulty
 };
 type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina,seen?:number};
-type Zone={rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
+type Zone={airfield?:Team,claim?:number,lanes?:Record<number,[number,number,number,number]>,rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
   quickPlay?:QuickPlayState,
   manualRespawn?:true,
@@ -610,7 +610,11 @@ export class Arena {
       // Break the head-on deadlock if both pilots respawn at the same instant.
       const flag=this.state.flags && own.team && flagLaunch(this.state.flags.bases,own.team,own.slot);
       if(flag)pos.set(flag.x,flag.y,flag.z);
-      const yaw=flag?.yaw??(heading+(this.state.collisions && own.deaths>0 ? .16 : 0));
+      const raw=this.state.zone?.lanes?.[own.slot];
+      const lane=Array.isArray(raw) && raw.length===4 && raw.every(Number.isFinite) &&
+        Math.abs(raw[0])<=10000 && Math.abs(raw[2])<=10000 && raw[1]>=400 && raw[1]<=1200 ? raw:undefined;
+      if(lane)pos.set(lane[0],lane[1],lane[2]);
+      const yaw=flag?.yaw??lane?.[3]??(heading+(this.state.collisions && own.deaths>0 ? .16 : 0));
       if(!onSpawn?.(pos,yaw,own)){
         f.reset(pos,yaw);
         f.velocity.setLength(72);

@@ -36,7 +36,7 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
     if(cfg.conditions)cfg.weather=cfg.conditions.weather;
     return;
   }
-  cfg.weather=cfg.nature==='hurricane'?'tropical_squall':'dynamic';
+  cfg.weather=cfg.nature==='hurricane'?'tropical_squall':cfg.nature==='cargo' && cfg.weather!=='dynamic'?'golden_clear':'dynamic';
   if(cfg.conditions)cfg.conditions={...cfg.conditions,weather:cfg.weather};
   if(cfg.nature==='fire' || cfg.nature==='tag'){
     cfg.model=cfg.nature==='tag'?'corsair':'catalina';

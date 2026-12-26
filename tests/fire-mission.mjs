@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FireMission} from '../src/game/FireMission.ts';
+import {registerHooks} from 'node:module';
+import {Camera} from 'three';
+import {createEmptyBindings,saveControlBindings,resetControlBindings} from '../src/input/ControlBindings.ts';
 
 const ground=(x,z)=>x>5000?-10:12;
 const create=(skill='veteran')=>new FireMission('lagoon',0,skill,ground);
@@ -22,6 +25,55 @@ function drop(m,cell,height){
   m.update(.01,{...p,drop:true});
   return structuredClone(m.release);
 }
+
+test('Tanker display updates release hints on rebind and withholds green cues for high passes',async t=>{
+  const hook=registerHooks({
+    resolve(name,ctx,next){
+      return next(name==='../input/ControlBindings'?name+'.ts':name,ctx);
+    },
+    load(url,ctx,next){
+      return url.endsWith('/fire-display.css')?{format:'module',source:'',shortCircuit:true}:next(url,ctx);
+    }
+  });
+  t.after(()=>hook.deregister());
+  const {FireDisplay}=await import('../src/ui/FireDisplay.ts');
+  const nodes=new Map();
+  let touch=false;
+  function element(){
+    const active=new Set();
+    return {style:{setProperty(){}},setAttribute(){},set id(id){nodes.set(id,this);},
+      querySelector(selector){const el=element();nodes.set(selector.slice(1),el);return el;},
+      classList:{toggle(name,on){if(on)active.add(name);else active.delete(name);},contains:name=>active.has(name)}};
+  }
+  globalThis.document={createElement:element,documentElement:{classList:{contains:()=>touch}}};
+  globalThis.window=new EventTarget();
+  t.after(()=>{resetControlBindings();delete globalThis.window;delete globalThis.document;});
+  const display=new FireDisplay({append(){}});
+  const mission=create(),cell=mission.hud.cells[10],camera=new Camera();
+  const cue=(height=100)=>{
+    display.update(mission.update(.01,aim(cell,height)),camera);
+    return nodes.get('fire-cue').textContent;
+  };
+  const green=id=>nodes.get(id).classList.contains('release');
+  assert.equal(cue(),'Drop now · Space');
+  assert.ok(green('fire-tank') && green('fire-sight'));
+  const bindings=createEmptyBindings();
+  bindings.keys.altFire='Space';
+  saveControlBindings(bindings);
+  assert.equal(cue(),'Drop now · Z');
+  bindings.keys.dropBomb='KeyQ';
+  saveControlBindings(bindings);
+  assert.equal(cue(),'Drop now · Q');
+  bindings.keys.fire='KeyY';
+  saveControlBindings(bindings);
+  assert.equal(cue(),'Drop now · Y');
+  touch=true;
+  assert.equal(cue(),'Tap Drop now');
+  assert.equal(cue(500),'High drop · Reduced effect');
+  assert.ok(mission.hud.onTarget && mission.hud.ready);
+  assert.ok(!green('fire-tank') && !green('fire-sight'));
+  display.update(undefined,camera);
+});
 
 test('Water has a real flight time. A second loaded pass can save the village',()=>{
   const m=create(),h=m.hud;

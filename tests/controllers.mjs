@@ -48,6 +48,8 @@ const {
 } = await import('../src/input/ControllerDrivers.ts');
 const {
   deviceKeyForGamepad,
+  buttonConflicts,
+  CONTROL_BINDINGS_KEY,
   loadControlBindings,
   saveControlBindings,
   resetControlBindings,
@@ -619,6 +621,38 @@ test('Live remap consumes held inputs until release and preserves engine binding
   assert.deepEqual(actions,['engine','engine']);
 });
 
+test('Chord conflicts preserve ordinary use of the second button and isolate each controller',t=>{
+  const state=resetControlBindings();
+  t.after(()=>resetControlBindings());
+  const button=(buttonIndex,modifier,deviceKey='id:stick')=>({deviceKey,deviceName:'Stick',buttonIndex,modifier});
+  state.buttons={fire:button(2),camera:button(1),mute:button(1,undefined,'id:pad')};
+  assert.deepEqual(buttonConflicts(state,'gear',button(2,1)),['camera']);
+  delete state.buttons.camera;
+  state.buttons.gear=button(2,1);
+  assert.deepEqual(buttonConflicts(state,'rearPeek',button(1,2)),['fire','gear']);
+  assert.deepEqual(buttonConflicts(state,'targetLock',button(3,1)),[]);
+  assert.deepEqual(buttonConflicts(state,'targetLock',button(2,1)),['gear']);
+  assert.deepEqual(buttonConflicts(state,'camera',button(1)),['gear']);
+  assert.deepEqual(buttonConflicts(state,'gear',button(2,1)),[]);
+  assert.equal(saveControlBindings(state),true);
+  assert.equal(loadControlBindings().buttons.gear.modifier,1);
+});
+
+test('Malformed stored chords, axes and keys cannot disable unrelated bindings',t=>{
+  resetControlBindings();
+  t.after(()=>resetControlBindings());
+  const device={deviceName:'Stick',deviceKey:'id:stick'};
+  localStorage.setItem(CONTROL_BINDINGS_KEY,JSON.stringify({
+    version:1,
+    keys:{pitchUp:9,gear:'KeyJ',fire:'<button>',unexpected:'KeyB'},
+    buttons:{camera:{...device,buttonIndex:9,modifier:9},pause:{...device,buttonIndex:-1},
+      bail:{...device,buttonIndex:2,modifier:'0'},gear:{...device,buttonIndex:3,modifier:0}},
+    axes:{throttle:{...device,axisIndex:2,deadzone:1,inverted:true,expo:0}}
+  }));
+  assert.deepEqual(loadControlBindings(),{version:1,keys:{gear:'KeyJ',fire:'<button>'},axes:{},
+    buttons:{gear:{...device,buttonIndex:3,modifier:0}}});
+});
+
 test('Storage failure keeps isolated live bindings and allows reset to the default engine key',t=>{
   resetControlBindings();
   const storage=globalThis.localStorage;
@@ -627,7 +661,7 @@ test('Storage failure keeps isolated live bindings and allows reset to the defau
   const state=loadControlBindings();
   globalThis.localStorage={...storage,setItem(){throw Error('quota');},removeItem(){throw Error('blocked');}};
   state.keys.engine='KeyN';
-  saveControlBindings(state);
+  assert.equal(saveControlBindings(state),false);
   state.keys.engine='KeyX';
   assert.equal(input.keyLabel('engine'),'N');
   assert.equal(loadControlBindings().keys.engine,'KeyN');

@@ -33,7 +33,7 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
       const control = limit === 'control' || limit === 'rotating';
       if (limit === 'rotating') orders.push('Island Hop has three sectors. Follow the active zone as it moves every 30 seconds.');
       orders.push(control
-        ? 'Hold the zone for 60 seconds total. Bots count. Contested zones pause scoring.'
+        ? 'Hold the zone for 60 seconds total. Bots count. Six uninterrupted seconds open a closer airfield. Contested zones pause scoring.'
         : limit === '0' ? 'No kill limit.' : `First team to ${limit} ${limit === '1' ? 'kill' : 'kills'} wins.`);
       if(beta)orders.push(minutes==='0' ? 'The beta clock ends play.'
         : `Up to ${minutes} ${minutes==='1'?'minute':'minutes'} plus overtime. The beta clock ends play even in a tie.`);

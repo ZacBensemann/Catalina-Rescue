@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Twilight } from '../graphics/Twilight';
 import { RainField } from '../graphics/RainField.ts';
+import { Seabirds } from './Seabirds.ts';
 import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
 import {highlandHeight} from '../../server/highlands.mjs';
@@ -117,6 +118,7 @@ export class PacificWorld {
   private tenderRadarDish!: THREE.Group;
   private valleyMists: Array<{ sprite: THREE.Sprite; baseX: number; baseZ: number; phase: number }> = [];
   private readonly rain:RainField;
+  private readonly seabirds?:Seabirds;
 
   constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon') {
     this.scene = scene;
@@ -130,6 +132,8 @@ export class PacificWorld {
     if (!tasman) {
       this.buildVolcanicIslands();
       this.buildSeaplaneTender();
+      this.seabirds=new Seabirds(this.islands);
+      this.group.add(this.seabirds.mesh);
     }
     this.rain=new RainField();
     this.group.add(this.rain.lines);
@@ -1403,6 +1407,7 @@ export class PacificWorld {
     }
 
     this.rain.update(dt,focusTarget,rain,windX,windZ,this.lightLevel.value);
+    this.seabirds?.update(time,focusTarget,orientation,windX,windZ,rain,this.lightLevel.value,this.ash);
 
     if (this.tasman) return;
     const mat = this.tenderBeaconRing.material as THREE.MeshBasicMaterial;

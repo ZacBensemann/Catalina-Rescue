@@ -197,8 +197,8 @@ export class DispatchScene {
       width=Math.min(.69,.30*h/w);
     }
     const horizontalSpan=r*shape/width;
-    if((opts.sortie==='fire'||opts.sortie==='coop-fire'||opts.sortie==='canyon') && w>700)y=.59;
-    if((opts.sortie==='emergency'||opts.sortie==='search') && w>700)y=.39;
+    if((opts.sortie==='fire'||opts.sortie==='coop-fire'||opts.sortie==='canyon'||opts.sortie==='precision') && w>700)y=.59;
+    if((opts.sortie==='emergency'||opts.sortie==='search'||opts.sortie==='cargo') && w>700)y=.39;
     if(opts.sortie==='volcano'||opts.sortie==='coop-volcano'){
       // Give the plume the upper half of the gap between the two menus.
       // On portrait phones only the narrow masthead is clear of controls.

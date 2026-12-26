@@ -3,12 +3,15 @@ import type {PacificMap} from '../world/PacificMaps';
 import {itinerary,heading,metres,blend,type Fix,type Passage,type FieldMode} from './NatureRoutes.ts';
 import {NatureScene} from '../graphics/NatureScene.ts';
 import {Quaternion,Vector3} from 'three';
+import {CargoContract} from './CargoContract.ts';
 
 export type NatureMode=FieldMode;
 export type NatureHud=Fix & {
   mode:FieldMode;
   phase:'playing'|'success'|'failed';
   crashed?:boolean;
+  payloadKg?:number;
+  diversion?:{x:number,z:number,name:string,seconds:number};
   title:string;
   objective:string;
   detail:string;
@@ -19,8 +22,8 @@ export type NatureHud=Fix & {
   rescued:number;
 };
 type Sample={position:Fix,velocity:Fix,onWater:boolean,bankDeg:number,wave?:number,quaternion?:Quaternion};
-const titles={canyon:'Canyon Run',hurricane:'Hurricane Hunter',search:'Search and Rescue',emergency:'Emergency Landing'};
-const limits={canyon:215,hurricane:260,search:285,emergency:95};
+const titles={canyon:'Canyon Run',hurricane:'Hurricane Hunter',search:'Search and Rescue',emergency:'Emergency Landing',cargo:'Island Freight'};
+const limits={canyon:215,hurricane:260,search:285,emergency:95,cargo:0};
 const rules={
   cadet:  {time:1.35,spot:390,strip:82,zone:300,band:115},
   veteran:{time:1,spot:320,strip:68,zone:240,band:90},
@@ -37,6 +40,7 @@ export class NatureMission{
   readonly gates:Passage[];
   readonly group;
   private readonly art:NatureScene;
+  private readonly cargo?:CargoContract;
   private readonly previous:Fix;
   private readonly priorRotation=new Quaternion();
   private readonly rule:typeof rules[Difficulty];
@@ -69,6 +73,7 @@ export class NatureMission{
       this.spawn.heading=heading(origin,this.area);
     }
     if(mode==='emergency')first.radius=this.hud.radius=this.rule.strip;
+    if(mode==='cargo')this.cargo=new CargoContract(seed,difficulty,origin,gates,this.hud);
     this.art=new NatureScene(mode,gates,this.rule.zone,this.rule.band);
     this.group=this.art.group;
     this.update(0,{position:origin,velocity:{x:0,y:0,z:0},bankDeg:0,onWater:false});
@@ -221,7 +226,11 @@ export class NatureMission{
     dt=Math.min(dt,h.seconds);
     this.elapsed+=dt;
     h.seconds-=dt;
-    if(h.mode==='search')this.search(dt,s);
+    if(this.cargo){
+      const summary=this.cargo.step(dt,s);
+      if(summary)this.end(true,summary);
+      this.art.cargo(this.elapsed,h.progress>=.5,!!h.diversion);
+    }else if(h.mode==='search')this.search(dt,s);
     else if(h.mode==='emergency')this.emergency(dt,s);
     else this.pass(s);
     if(h.seconds<=1e-7 && h.phase==='playing')this.end(false,'Time expired');

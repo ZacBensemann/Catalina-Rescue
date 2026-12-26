@@ -1,0 +1,53 @@
+#operation-panel[hidden]{display:none!important}
+/* The route owns the map. Keep its value for the live 3D preview while
+   showing the region once beside the current assignment. */
+#solo-setup #pacific-options:has(#operation-panel:not([hidden])){
+  >svg,>div>label:has(#pacific-map),#map-brief{display:none}
+  >div{flex:1;min-width:0;width:100%}
+  &:has(#operation-score[data-aircraft="true"]) #nature-plane{display:none}
+}
+#operation-panel .operation-card{
+  display:grid;gap:10px;min-width:0;margin:8px 0 12px;
+  font:600 13px/1.35 system-ui;color:#d4e6ec;
+}
+#operation-panel .operation-route{
+  display:flex;align-items:center;gap:10px;margin:0;
+  font:750 11px/1.25 system-ui;text-transform:uppercase;letter-spacing:.09em;
+  color:var(--gold,#ffbd5a)
+}
+#operation-panel #operation-route{
+  min-width:0;flex:1;min-height:44px;padding:7px 9px;color:#fffbef;
+  border:1px solid #a5cbdb7a;background:#112f40;border-radius:4px;
+  text-transform:none;letter-spacing:normal;font:650 15px/1.2 system-ui
+}
+#operation-panel #operation-route:disabled{opacity:1;-webkit-text-fill-color:#e4eef0;appearance:none}
+#operation-panel .operation-status{
+  display:grid;min-width:0;gap:7px;padding:11px 13px;background:#051b28c9;
+  border:1px solid #9bc6d434;border-radius:5px;font-variant-numeric:tabular-nums
+}
+#operation-panel :is(.operation-tally,.operation-flight){
+  display:flex;justify-content:space-between;align-items:baseline;gap:3px 10px;flex-wrap:wrap
+}
+#operation-step{font-size:11px;text-transform:uppercase;letter-spacing:.11em;color:#ffcb7b}
+#operation-panel :is(#operation-score,#operation-map){font-size:12px;color:#aacddd}
+#operation-panel .operation-strip{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:5px;list-style:none;
+  margin:0;padding:0;font:800 12px/20px system-ui;text-align:center
+}
+#operation-panel .operation-strip li{
+  border-radius:3px;background:#d5ebfc0c;color:#a3c6d5;border:1px solid #c4e1ec30
+}
+#operation-panel .operation-strip li[data-state=current]{background:#ffbd5a;color:#14222e}
+#operation-panel .operation-strip li[data-state=won]{background:#176050;color:#c0ffdf}
+#operation-panel .operation-strip li[data-state=lost]{background:#633429;color:#ffe4d7}
+#operation-mission{font-size:16px;color:#fff7e6}
+#operation-brief{font-weight:500;color:#d5e9f3}
+#operation-save{font-size:12px;color:#ffcb7b}
+#operation-result{
+  padding:6px 9px;border-left:2px solid #73e4cb;background:#16493f9e;
+  color:#b6fce9;font-size:12px
+}
+@media(max-height:580px){
+  #operation-panel .operation-card{gap:6px;margin:4px 0 7px}
+  #operation-panel .operation-status{gap:4px;padding:7px 9px}
+}

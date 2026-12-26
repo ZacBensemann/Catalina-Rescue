@@ -287,6 +287,56 @@ export function createEmptyBindings(): ControlBindingsState {
   return { version: 1, axes: {}, buttons: {}, keys: {} };
 }
 
+/** A modifier is dedicated on its own controller. A shared second button
+ * can still be used by itself. Reversed pairs activate together at runtime
+ * so they also require a deliberate reassignment. */
+export function buttonConflicts(state:ControlBindingsState,action:ButtonAction,next:ControllerButtonBinding){
+  const conflicts:ButtonAction[]=[];
+  for(const meta of ACTION_META){
+    if(meta.action===action)continue;
+    const old=state.buttons[meta.action];
+    if(!old || old.deviceKey!==next.deviceKey)continue;
+    if((old.buttonIndex===next.buttonIndex && old.modifier===next.modifier)
+      || (old.modifier===undefined && old.buttonIndex===next.modifier)
+      || (next.modifier===undefined && old.modifier===next.buttonIndex)
+      || (old.buttonIndex===next.modifier && old.modifier===next.buttonIndex)){
+      conflicts.push(meta.action);
+    }
+  }
+  return conflicts;
+}
+
+function validDevice(device:{deviceKey:string;deviceName:string}){
+  return typeof device.deviceKey==='string' && device.deviceKey.length>0 && device.deviceKey.length<=1024
+    && typeof device.deviceName==='string' && device.deviceName.length<=512;
+}
+
+function validIndex(index:number){return Number.isInteger(index) && index>=0 && index<1024;}
+
+// A partial or old browser save must not disable unrelated flight controls.
+// Only retain supported actions. Never replace missing buttons with index 0.
+function validatedBindings(data:Partial<ControlBindingsState>):ControlBindingsState {
+  const result=createEmptyBindings();
+  if(data?.version!==1)return result;
+  for(const {action} of AXIS_META){
+    const b=data.axes?.[action];
+    if(!b || !validDevice(b) || !validIndex(b.axisIndex) || typeof b.inverted!=='boolean'
+      || !Number.isFinite(b.deadzone) || b.deadzone<0 || b.deadzone>=1
+      || !Number.isFinite(b.expo) || b.expo<0 || b.expo>1)continue;
+    result.axes[action]=b;
+  }
+  for(const {action} of ACTION_META){
+    const key=data.keys?.[action];
+    if(typeof key==='string')result.keys[action]=key;
+    const b=data.buttons?.[action];
+    if(!b || !validDevice(b) || !validIndex(b.buttonIndex)
+      || (b.modifier!==undefined && (!validIndex(b.modifier)||b.modifier===b.buttonIndex))
+      || buttonConflicts(result,action,b).length)continue;
+    result.buttons[action]=b;
+  }
+  return result;
+}
+
 // Keep this session's mapping available to live listeners if browser storage
 // is blocked or full. Use a serialized copy so UI edits stay isolated.
 let sessionBindings:string|undefined;
@@ -297,21 +347,15 @@ export function loadControlBindings(): ControlBindingsState {
     const raw = sessionBindings ?? (typeof localStorage === 'undefined' ? null : localStorage.getItem(CONTROL_BINDINGS_KEY));
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<ControlBindingsState>;
-    if (!parsed || parsed.version !== 1) return fallback;
-    return {
-      version: 1,
-      axes: parsed.axes && typeof parsed.axes === 'object' ? { ...parsed.axes } : {},
-      buttons: parsed.buttons && typeof parsed.buttons === 'object' ? { ...parsed.buttons } : {},
-      keys: parsed.keys && typeof parsed.keys === 'object' ? { ...parsed.keys } : {},
-    };
+    return validatedBindings(parsed);
   } catch {
     return fallback;
   }
 }
 
-export function saveControlBindings(state: ControlBindingsState): void {
+export function saveControlBindings(state: ControlBindingsState): boolean {
   try {
-    sessionBindings=JSON.stringify(state);
+    sessionBindings=JSON.stringify(validatedBindings(state));
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(CONTROL_BINDINGS_KEY, sessionBindings);
       sessionBindings=undefined;
@@ -326,6 +370,7 @@ export function saveControlBindings(state: ControlBindingsState): void {
   } catch {
     // Ignore event dispatch failure in headless test shims.
   }
+  return sessionBindings===undefined;
 }
 
 export function resetControlBindings(): ControlBindingsState {

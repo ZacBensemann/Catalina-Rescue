@@ -37,11 +37,13 @@ export function isFighter(model:unknown):model is Fighter {
   return typeof model==='string' && Object.prototype.hasOwnProperty.call(fighters,model);
 }
 
-export type NatureMode='fire'|'hurricane'|'search'|'emergency'|'canyon'|'tag';
+export type NatureMode='cargo'|'precision'|'fire'|'hurricane'|'search'|'emergency'|'canyon'|'tag';
 
 export interface MissionConfig {
+  ghost?:boolean;
   nature?:NatureMode;
   natureSeed?:number;
+  dispatchToken?:string;
   cloudBase?:number;
   volcano?:{seed:number, incident?:'Random'|import('./game/EvacMission').EvacCondition};
   carrierStart?:boolean;
@@ -222,7 +224,9 @@ export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_
 
 export interface HudSnapshot {
   nature?:NatureMode;
-  natureFlight?:import('./game/NatureMission').NatureHud;
+  trial?:import('./game/CircuitTrial').TrialHud;
+  dispatchResult?:import('./game/DispatchChain').DispatchState;
+  natureFlight?:import('./game/NatureMission').NatureHud | import('./game/FormationChallenge').FormationChallenge['hud'];
   wildfire?:import('./game/FireMission').FireHud;
   icing?:number;
   volcano?:import('./game/EvacMission').EvacHud;

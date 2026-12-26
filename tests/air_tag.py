@@ -12,6 +12,30 @@ from volcano_flow import local_game
 shots=Path('screenshots')
 shots.mkdir(exist_ok=True)
 
+def edge_labels(browser):
+    """Check real CSS layout without starting a mission or reading the game DOM."""
+    page=browser.new_page()
+    page.set_content('<div class="tag-marker">IT · Kestrel on patrol · 1.8 km</div>')
+    page.add_style_tag(path='src/game/air-tag.css')
+    for width in (320,915,1440):
+        page.set_viewport_size(dict(width=width,height=412))
+        page.evaluate("""()=>{
+          const label=document.querySelector('.tag-marker');
+          for(const below of [true,false]){
+            label.classList.toggle('below',below);
+            for(const x of [2,50,98]){
+              label.style.setProperty('--tag-x',x+'vw');
+              const r=label.getBoundingClientRect();
+              const pointer=r.left+parseFloat(getComputedStyle(label,'::after').left);
+              if(r.left<3.9 || r.right>innerWidth-3.9 || Math.abs(pointer-innerWidth*x/100)>.1){
+                throw Error(JSON.stringify({x,below,r,pointer,width:innerWidth}));
+              }
+            }
+          }
+        }""")
+    page.close()
+    print('Air Tag labels and pointers fit both edges and centre at three widths',flush=True)
+
 def capture(route):
     response=route.fetch()
     route.fulfill(response=response,body=response.text()+"""
@@ -80,6 +104,7 @@ if __name__=='__main__':
     expect.set_options(timeout=45000)
     with local_game() as url,sync_playwright() as p:
         browser=p.chromium.launch(channel='msedge',args=['--mute-audio','--enable-unsafe-swiftshader'])
+        edge_labels(browser)
         for touch in [False,True]:
             viewport=dict(width=915,height=412) if touch else dict(width=1440,height=900)
             page=browser.new_page(viewport=viewport,is_mobile=touch,has_touch=touch)

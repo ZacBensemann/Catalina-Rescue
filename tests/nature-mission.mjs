@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {registerHooks} from 'node:module';
-import ts from 'typescript';
+import {terrain} from './nature-world.mjs';
 import {Group,Vector3,Quaternion} from 'three';
 import {pacificMaps} from '../src/world/PacificMaps.ts';
 
@@ -13,36 +11,6 @@ import {computeAircraftStats} from '../src/types.ts';
 import {NatureMission} from '../src/game/NatureMission.ts';
 import {CloudField} from '../src/physics/CloudField.ts';
 import {metres} from '../src/game/NatureRoutes.ts';
-// Resolve client imports as in tender-detail.mjs. Build the actual collision
-// triangles without a renderer, browser textures or animated foliage.
-const hooks=registerHooks({
-  resolve(name,ctx,next){
-    return next(name.startsWith('.') && !/\.\w+$/.test(name)?name+'.ts':name,ctx);
-  },
-  load(url,ctx,next){
-    if(!url.endsWith('/PacificWorld.ts'))return next(url,ctx);
-    const {outputText}=ts.transpileModule(readFileSync(new URL(url),'utf8'),{
-      compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
-    });
-    return {format:'module',shortCircuit:true,source:outputText};
-  }
-});
-const {PacificWorld}=await import('../src/world/PacificWorld.ts');
-hooks.deregister();
-
-function terrain(map){
-  const world=Object.assign(Object.create(PacificWorld.prototype),{
-    map,terrainGrids:[],textures:{bumpMap:null,roughnessMap:null,mistTexture:null,canopyMap:null},
-    sunDirection:new Vector3(0,1,0),
-    group:new Group(),valleyMists:[],foliageWind:{bind(){}}
-  });
-  world.buildVolcanicIslands();
-  assert.equal(world.terrainGrids.length,pacificMaps[map].islands.length);
-
-  world.tenderPosition=new Vector3(0,0,260);
-  world.islands=pacificMaps[map].islands.map(({x,z,r,h})=>({x,z,radius:r,peakHeight:h}));
-  return world;
-}
 const stats=computeAircraftStats({airframe:'rescue',engines:'standard',opsGear:'fast_winch'});
 const up=new Vector3(0,1,0);
 const clamp=(v,n=1)=>Math.min(n,Math.max(-n,v));
@@ -140,6 +108,17 @@ test('Timeout loses every nature mission, retry preserves course, disposal detac
 
 // Test pilots read the instruments five times a second and operate only
 // rudder, throttle, elevators, ailerons and flaps. No trajectory snapping.
+test('Airborne dispatch retains airspeed and track under a strong tailwind',()=>{
+  const plane=new FlightDynamics();
+  plane.reset(new Vector3(0,300,0));
+  const v=plane.velocity.clone();
+  plane.protectAirStart(new Vector3(0,0,15));
+  assert.deepEqual(plane.velocity,v);
+  plane.protectAirStart(new Vector3(0,0,-28));
+  assert.equal(-plane.velocity.z-28,44);
+  assert.equal(plane.velocity.x,0);
+});
+
 function fly(world,mode,seed){
   const emergency=mode==='emergency',hurricane=mode==='hurricane';
   const w=new WeatherSystem(hurricane?'tropical_squall':'dynamic');
@@ -154,7 +133,10 @@ function fly(world,mode,seed){
     v.applyAxisAngle(up,start.heading);
     f.quaternion.premultiply(new Quaternion().setFromAxisAngle(up,start.heading));
     f.leftEngineDamage=100;
-  }else f.throttle=.78;
+  }else {
+    f.throttle=.78;
+    f.protectAirStart(w.getWindAt(p,0,world.islands));
+  }
   const input={pitch:0,roll:0,yaw:0,flaps:emergency?1:0,throttleDelta:0,trimPitch:0};
   const dt=1/20,label=world.map+' '+mode+' seed '+seed;
   let damage=0;

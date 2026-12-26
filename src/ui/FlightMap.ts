@@ -553,6 +553,8 @@ export class FlightMap {
     const goal=snap.wildfire??snap.natureFlight;
     if(goal){
       c.save();
+      const diversion=snap.natureFlight?.diversion;
+      if(diversion)marker(diversion.x,diversion.z,'#6bf6ca','gate');
       if(snap.nature==='search' && snap.natureFlight && snap.natureFlight.progress<.5){
         c.beginPath();c.arc(X(goal.x),Y(goal.z),goal.radius*px,0,tau);
         c.fillStyle='#ffce591f';c.fill();c.strokeStyle='#ffce59';c.stroke();

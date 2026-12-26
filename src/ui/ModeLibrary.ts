@@ -49,7 +49,11 @@ const natureCards:Category['modes']=[
   ['canyon',natureNames.canyon,'Race through narrow passes','M1 18L7 4l5 12 5 -12 6 14M8 21l4 -3 4 3'],
   ['tag',natureNames.tag,'Stay free or pass the tag','M4 3h9l9 9 -10 10 -9 -9V3ZM7 8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']
 ];
-solo.modes.push(...natureCards);
+solo.modes.push(...natureCards,
+  ['operation','Relief operations','Three missions shaped by your results','M4 6h16v15H4zM9 3h6v5H9zM12 11v7M8.5 14.5h7'],
+  ['cargo',natureNames.cargo,'Deliver cargo and answer relief calls','M2 7l10 -5 10 5v10l-10 5 -10 -5ZM2 7l10 5 10 -5M12 12v10M7 5l10 5v5'],
+  ['precision',natureNames.precision,'Follow the leader through gold gates','M5 11l7 -7 7 7M5 18l7 -7 7 7']
+);
 for(const [id,name,detail,path] of natureCards){
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
 }
@@ -66,7 +70,7 @@ function icon(path:string){
 
 
 function sortie(id:string){
-  if(natureMode(id)||id==='coop-volcano')return id;
+  if(id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom')return '';
   if(['formation','naval','breakwater','deck'].includes(id))return 'free';
   return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
@@ -74,7 +78,7 @@ function sortie(id:string){
 
 function sectionTitle(id:string){
   const names:Record<string,string>={run:'Missions & challenges',free:'Free flight','solo-quick':'Battles with bots',
-    fire:'Forces of Nature','coop-fire':'Forces of Nature',quick:'Battles',duel:'Duels & co-op',formation:'Free flight'};
+    fire:'Forces of Nature','coop-fire':'Forces of Nature',cargo:'Flight school & contracts',quick:'Battles',duel:'Duels & co-op',formation:'Free flight'};
   return names[id]?`<div class="mode-section">${names[id]}</div>`:'';
 }
 

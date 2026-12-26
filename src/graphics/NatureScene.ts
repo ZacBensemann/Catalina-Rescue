@@ -2,6 +2,7 @@ import * as T from 'three';
 import {buildEvacPassengers} from '../entities/EvacPassengers.ts';
 import type {FieldMode,Fix,Passage} from '../game/NatureRoutes.ts';
 import {ArchContacts} from '../game/NatureContacts.ts';
+import {freightPier} from './FreightDepot.ts';
 
 const tau=2*Math.PI;
 const light=(color:number)=>new T.MeshBasicMaterial({color,toneMapped:false});
@@ -85,12 +86,18 @@ export class NatureScene{
   private floats:T.Object3D[]=[];
   private gates:Passage[];
   private current=-1;
+  private docks?:ReturnType<typeof freightPier>;
   readonly obstacles:ArchContacts[]=[];
 
   constructor(mode:FieldMode,gates:Passage[],zone:number,band:number){
     this.gates=gates;
     this.group.name='Forces of Nature · '+mode;
     if(mode==='search')this.buildRaft();
+    if(mode==='cargo'){
+      this.docks=freightPier();
+      orient(this.docks.relief,gates[1]);
+      this.group.add(this.docks.group,this.docks.relief);
+    }
     if(mode==='emergency')this.buildLane(gates[0],zone);
     if(mode==='canyon' || mode==='hurricane'){
       if(mode==='canyon'){
@@ -118,7 +125,19 @@ export class NatureScene{
         }
         const geom=new T.BufferGeometry();
         geom.setAttribute('position',new T.Float32BufferAttribute(buffer,3));
-        root.add(new T.LineSegments(geom,new T.LineBasicMaterial({color:material.color,toneMapped:false})));
+        const outline=new T.LineBasicMaterial({color:material.color,toneMapped:false});
+        if(mode==='hurricane'){
+          // Render the instrument overlay after the transparent eyewall.
+          // Depth testing still hides it behind the plane and terrain.
+          for(const mark of [outline,material]){
+            mark.transparent=true;
+            mark.fog=false;
+            mark.depthWrite=false;
+            mark.opacity=root===this.marker?1:.42;
+          }
+          root.renderOrder=root===this.marker?2:1;
+        }
+        root.add(new T.LineSegments(geom,outline));
         const bar=new T.BoxGeometry(1,1,1);
         for(const d of [-1,1]){
           const flag=new T.Mesh(bar,material);
@@ -186,6 +205,18 @@ export class NatureScene{
       buoy.position.y=1.4+Math.sin(t*1.22+i)*.58;
       buoy.rotation.z=Math.cos(t*1.44+i)*.11;
     });
+  }
+
+  cargo(t:number,second:boolean,priority:boolean){
+    const docks=this.docks!;
+    orient(docks.group,this.gates[second?2:0]);
+    docks.relief.visible=priority;
+    for(const pier of [docks.group,docks.relief]){
+      pier.children[0].position.y=.5+.55*Math.sin(1.55*t);
+      pier.children[0].rotation.z=.038*Math.cos(t*1.44);
+      pier.children[2].rotation.y=t;
+      pier.children[2].position.y=26+Math.sin(t*2)*2.5;
+    }
   }
 
   private buildRaft(){

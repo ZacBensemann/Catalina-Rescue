@@ -162,7 +162,9 @@ export function targetCost(bot,row,rows,baseCost,now){
 }
 
 function spawn(bot,flags){
-  const start=flags && flagLaunch(flags.bases,bot.team,bot.slot);
+  const lane=bot.reinforce;
+  const start=lane?{x:lane[0],y:lane[1],z:lane[2],yaw:lane[3]}:flags && flagLaunch(flags.bases,bot.team,bot.slot);
+  bot.reinforce=undefined;
   const yaw=start?.yaw??sectors[bot.slot]*Math.PI/8;
   bot.pose=[start?.x??460*sin(yaw),start?.y??550,start?.z??460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};

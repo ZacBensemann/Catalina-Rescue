@@ -32,7 +32,12 @@
 #air-tag small {display:block;color:var(--tag-accent);margin-top:.31em;font-size:.95em}
 .tag-marker {
   position:absolute;
-  transform:translate(-50%,calc(-100% - 20px));
+  left:var(--tag-x);
+  width:max-content;
+  /* The percentage resolves against the label width for both its transform
+     and the pointer's left offset. Keep the tip over the actual aircraft. */
+  --shift:clamp(calc(4px - var(--tag-x)), -50%, calc(100vw - var(--tag-x) - 100% - 4px));
+  transform:translate(var(--shift),calc(-100% - 20px));
   white-space:nowrap;
   color:#d6f8ff;
   font:700 12px system-ui,sans-serif;
@@ -45,7 +50,7 @@
 .tag-marker::after {
   content:'';
   position:absolute;
-  left:50%;
+  left:calc(0px - var(--shift));
   bottom:-7px;
   width:7px;
   height:7px;
@@ -53,7 +58,7 @@
   border:solid currentColor;
   border-width:0 2px 2px 0;
 }
-.tag-marker.below {transform:translate(-50%,20px)}
+.tag-marker.below {transform:translate(var(--shift),20px)}
 .tag-marker.below::after {top:-7px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
 #air-tag-results {margin:10px auto;max-height:26vh;overflow:auto;color:#d4e5ed;font:600 14px/1.55 system-ui,sans-serif}
 #air-tag-results strong {color:#ffc165}

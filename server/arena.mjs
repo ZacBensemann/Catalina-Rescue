@@ -5,7 +5,7 @@ import {firstRound,castVote,advancePlaylist} from './playlist.mjs';
 import {teamCarrierSites} from './carrier-sites.mjs';
 import {issueOrder,activeOrder,orderSnapshot} from './orders.mjs';
 import {flyBot} from './bots.mjs';
-import {advanceControl,createControl} from './control.mjs';
+import {advanceControl,createControl,reinforcement} from './control.mjs';
 import {advanceFlags,createFlags} from './flags.mjs';
 import {ignite,advanceFire} from './fire.mjs';
 import {advanceFlood} from './flood.mjs';
@@ -229,6 +229,8 @@ function applyPose(a,r,data,at,now){
   r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
   r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
   r.pose=p;r.at=at;
+  // Receipt of this life's first pose acknowledges the chosen launch lane.
+  r.reinforce=undefined;
   // Launch clearance is latched for the rest of this life, even on a low pass.
   if(r.onDeck){
     const site=a.carriers[r.team];
@@ -464,7 +466,10 @@ export function tickArena(room,now=Date.now()){
       r={id:p.id,scoreId,slot,kills:0,assists:0,deaths:0,gunHits:0,next:0,life:0,hp:0,at:0,pose:null,poseDue:0,
         // A voted aircraft applies to every pilot in subsequent rounds.
         model:a.settings.quickPlay?.round>1?a.settings.model:launch.model,weapon:launch.weapon,...saved};
-      if(r.hp && !a.winner)r.life=++a.serial;
+      if(r.hp && !a.winner){
+        r.life=++a.serial;
+        if(a.zone)r.awaitingLane=true;
+      }
       a.rows.set(p.id,r);
     }
     r.name=p.name;
@@ -538,9 +543,16 @@ export function tickArena(room,now=Date.now()){
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
     seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
   }));
+  // Keep transient lanes outside the negotiated row codec. Older clients
+  // reject entire snapshots containing unfamiliar optional row fields.
+  let zone=a.zone;
+  if(zone)for(const r of a.rows.values())if(r.hp && !r.bot && r.reinforce){
+    if(zone===a.zone)zone={...zone,lanes:{}};
+    zone.lanes[r.slot]=r.reinforce;
+  }
   multicast(room,'arenaState',{id:a.id,map:a.map,quickPlay:a.settings.quickPlay,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
-    collisions:a.settings.collisions,zone:a.zone,flags:a.flags,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
+    collisions:a.settings.collisions,zone,flags:a.flags,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
 
 // Catalina boxes in aircraft space, matching Duel.ts. Indices 0..2 are
@@ -637,6 +649,7 @@ function assignDeck(a,r){
 }
 
 function simulate(room,a,activeBots,now){
+  let arrivals=false;
   for(const r of a.rows.values()){
     if(r.pendingPose && now>=r.poseDue){
       const data=r.pendingPose;
@@ -655,12 +668,30 @@ function simulate(room,a,activeBots,now){
       r.surfaces=r.engines=r.lastHitBy=r.bailed=r.fire=r.collision=r.graze=r.grazeUntil=undefined;
       r.leak=r.flood=r.sunk=r.onWater=undefined;
       r.throttle=1;
-      if(a.settings.carrierStart && !r.bot)assignDeck(a,r);
+      if(a.zone && now>a.started){
+        r.deck=r.onDeck=r.reinforce=undefined;
+        r.awaitingLane=true;
+      }else if(a.settings.carrierStart && !r.bot)assignDeck(a,r);
     }
+    if(r.awaitingLane)arrivals=true;
   }
   const elapsed=Math.max(0,(now-a.time)/1000);
   const dt=Math.min(.1,elapsed);
   a.time=now;
+  if(arrivals){
+    // Project only this tick to resolve a sector change, new incursion or
+    // takeover at launch time. Scoring still runs once after combat below.
+    const live=[];
+    for(const r of a.rows.values())if(r.hp && r.pose && now>=r.shield && now-r.at<=livePoseMs)live.push(r);
+    const zone={...a.zone};
+    advanceControl(zone,live,dt,elapsed);
+    for(const r of a.rows.values())if(r.awaitingLane){
+      r.awaitingLane=undefined;
+      const forward=zone.airfield===r.team && (zone.status===r.team || zone.status==='open');
+      if(a.settings.carrierStart && !r.bot && !forward && now<r.shield)assignDeck(a,r);
+      if(!r.deck)r.reinforce=reinforcement(zone,r,a.rows,a.map);
+    }
+  }
   const red=a.orders && activeOrder(a,'red',now),blue=a.orders && activeOrder(a,'blue',now);
   for(let i=0;i<activeBots;i++){
     const bot=a.bots[i];

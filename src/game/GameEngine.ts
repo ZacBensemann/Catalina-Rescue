@@ -1,3 +1,4 @@
+import {dispatchFinish} from './DispatchChain';
 import {CarrierLaunch,carrierSite,teamCarrierSites} from './CarrierLaunch';
 import {createCarrier} from '../world/Carrier';
 import type {SquadOrder} from './Arena';
@@ -30,6 +31,7 @@ import { FireCoop } from './FireCoop';
 import { FireMission } from './FireMission';
 import { FireScene } from '../graphics/FireScene';
 import { FireDisplay } from '../ui/FireDisplay';
+import { FormationChallenge } from './FormationChallenge';
 import { NatureMission } from './NatureMission';
 import { NatureWeather } from '../graphics/NatureWeather';
 import { EvacMission } from './EvacMission';
@@ -264,6 +266,7 @@ export class GameEngine {
   private logPilot?:string;
   private logScoreId?:string;
   private careerOwner=activeProfile().id;
+  private dispatchResult?:ReturnType<typeof dispatchFinish>;
   private careerChange?:ReturnType<typeof recordFlight>;
 
   canFinishFreeFlight(){
@@ -304,6 +307,9 @@ export class GameEngine {
       : arena.state.winner===own?.team || (arena.state.winner==='ffa' && arena.state.winnerId===this.logPilot)?'Victory':'Defeat')
       : leaving?(this.canFinishFreeFlight()?'Completed':'Departed'):duel?.interruption==='cancelled'?'Interrupted':duel?.interruption==='forfeit'?'Victory'
       : duel?.draw?'Draw':this.missionState==='victory'?'Victory':'Defeat';
+    if(!leaving && this.config.dispatchToken && this.config.nature && !multiplayer.inRoom){
+      this.dispatchResult=dispatchFinish(this.careerOwner,this.config.dispatchToken,this.missionState==='victory',this.score);
+    }
     this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
@@ -437,7 +443,7 @@ export class GameEngine {
   }
   private circuit?: LagoonCircuit;
   private evacuation?:EvacMission;
-  private natureFlight?:NatureMission;
+  private natureFlight?:NatureMission|FormationChallenge;
   private natureWeather?:NatureWeather;
   private wildfire?:FireMission;
   private fireScene?:FireScene;
@@ -471,12 +477,13 @@ export class GameEngine {
       this.fireDisplay??=new FireDisplay(document.getElementById('hud-root')!);
       this.formation.fireCoop=new FireCoop(this.formation,this.wildfire);
     }else{
-      this.natureFlight=new NatureMission(mode,map,seed,config.difficulty,ground);
+      this.natureFlight=mode==='precision'?new FormationChallenge(map,seed,config.difficulty,ground)
+        :new NatureMission(mode,map,seed,config.difficulty,ground);
       this.scene.add(this.natureFlight.group);
     }
     const spawn=(this.natureFlight??this.wildfire)!.spawn;
     const pos=new THREE.Vector3(spawn.x,spawn.y,spawn.z);
-    const emergency=mode==='emergency';
+    const emergency=mode==='emergency' || mode==='cargo';
     this.flight.reset(pos,emergency?0:spawn.heading);
     if(emergency){
       const wind=this.weatherSystem.getWindAt(pos,0,this.world.islands);
@@ -484,10 +491,13 @@ export class GameEngine {
       this.flight.configureApproach(wind.applyAxisAngle(up,-spawn.heading));
       this.flight.velocity.applyAxisAngle(up,spawn.heading);
       this.flight.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(up,spawn.heading));
-      this.flight.leftEngineDamage=100;
+      if(mode==='emergency')this.flight.leftEngineDamage=100;
       this.input.resetControls(true);
-    }else this.flight.throttle=.78;
-    this.flight.passengerKg=this.wildfire?.hud.litres??0;
+    }else{
+      this.flight.throttle=.78;
+      this.flight.protectAirStart(this.weatherSystem.getWindAt(pos,0,this.world.islands));
+    }
+    this.flight.passengerKg=this.wildfire?.hud.litres??this.natureFlight?.hud.payloadKg??0;
   }
 
   private stepNature(dt:number,wind:THREE.Vector3,drop:boolean){
@@ -505,6 +515,7 @@ export class GameEngine {
       f.passengerKg=this.wildfire.hud.litres;
       this.fireScene?.update(this.simTime,this.wildfire.hud,position,velocity);
     }else this.natureFlight?.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion});
+    if(this.natureFlight)f.passengerKg=this.natureFlight.hud.payloadKg??0;
     const h=this.wildfire?.hud??this.natureFlight?.hud;
     if(!h)return;
     this.score=h.score;
@@ -842,6 +853,7 @@ export class GameEngine {
       this.logDeaths=0;
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
     this.logged=false;
+    this.dispatchResult=undefined;
     this.careerChange=undefined;
     this.waistTouch.setActive(false);
     this.touchWaist=this.waistActive=this.waistBlocked=false;
@@ -1018,7 +1030,7 @@ export class GameEngine {
     } else if (config.sortie && !config.volcano) {
       // All airborne Pacific sorties enter with the same clean energy state.
       if (config.sortie === 'circuit') {
-        this.circuit = new LagoonCircuit(config.pacificMap);
+        this.circuit = new LagoonCircuit(config.pacificMap,config);
         this.scene.add(this.circuit.group);
       }
       const solo=this.entities.soloDogfight;
@@ -1790,7 +1802,7 @@ export class GameEngine {
     if(this.tasman){
       const f=this.flight;
       this.gearContact?.update(this.config.model??'cessna',f.position,f.quaternion,f.gearExtension);
-      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime);
+      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime,this.flight.position);
       this.world.update(this.simTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
       if(f.engineRunning) this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall);
@@ -2109,7 +2121,7 @@ export class GameEngine {
     if(damage)this.scars?.update(damage.left,damage.right,damage.tail);
 
     if (this.circuit) {
-      const points = this.circuit.advance(this.flight.position);
+      const points = this.circuit.advance(this.flight.position,this.simTime,this.flight.quaternion,this.input.approachAssist,this.config.conditions);
       if (points) {
         this.score += points;
         if (this.circuit.index === this.circuit.gates.length) this.missionState = 'victory';
@@ -2415,6 +2427,7 @@ export class GameEngine {
         carrier:this.carrier,teamCarriers:this.teamCarriers,
         launchHint:this.carrierLaunch?.hint || (this.arena?.own?.deckProtected?'LAUNCH SHIELD / GUNS SAFE':undefined),
         rearThreat,
+        dispatchResult:this.dispatchResult,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
         bombs:impact?{...this.projectToScreen(impact),leads,
@@ -2474,6 +2487,7 @@ export class GameEngine {
         volcano: this.evacuation?.hud,
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
+        trial:this.circuit?.trial,
         gate: this.circuit?.guidance(this.flight.position),
         impactReason: this.impactReason,
         approachAssist: this.input.approachAssist,

@@ -1,5 +1,7 @@
 import type {PacificMap} from '../world/PacificMaps';
 import * as THREE from 'three';
+import type {Conditions,MissionConfig} from '../types';
+import {CircuitTrial} from './CircuitTrial.ts';
 
 export const start = new THREE.Vector3(-10, 76, 145);
 export const courses:Record<PacificMap,{name:string,points:number[][]}>={
@@ -51,8 +53,10 @@ export class LagoonCircuit {
   private preview = new THREE.MeshBasicMaterial({color:0xb2fff4, transparent:true, opacity:0.62, depthWrite:false});
   private flags = new THREE.MeshBasicMaterial({color:0xfff9d8});
   private hoops: THREE.Group[] = [];
+  private readonly timer?:CircuitTrial;
+  get trial(){return this.timer?.hud;}
 
-  constructor(region:PacificMap='lagoon') {
+  constructor(region:PacificMap='lagoon',config?:MissionConfig) {
     const route=courses[region].points.map(([x,y,z])=>new THREE.Vector3(x,y,z));
     this.gates=route.map((center,i)=>({
       center,
@@ -74,6 +78,7 @@ export class LagoonCircuit {
       this.group.add(hoop);
     }
     this.refresh();
+    if(config)this.timer=new CircuitTrial(region,config,this.gates.length,start,this.group);
   }
 
   private refresh() {
@@ -83,21 +88,25 @@ export class LagoonCircuit {
     });
   }
 
-  advance(position: THREE.Vector3): number {
+  advance(position: THREE.Vector3,time?:number,rotation?:THREE.Quaternion,assisted=false,conditions?:Conditions): number {
     const gate = this.gates[this.index];
     if (!gate) return 0;
     const {center,normal} = gate;
     const before = this.offset.subVectors(this.previous,center).dot(normal);
     const after = this.offset.subVectors(position,center).dot(normal);
     let points = 0;
+    let crossing:number|undefined;
     if (before < 0 && after >= 0) {
-      const miss = this.offset.lerpVectors(this.previous,position,-before/(after-before)).distanceTo(center);
+      const fraction=-before/(after-before);
+      const miss = this.offset.lerpVectors(this.previous,position,fraction).distanceTo(center);
       if (miss <= radius) {
+        crossing=fraction;
         points = 100 + Math.round(100*(1-miss/radius));
         this.index++;
         this.refresh();
       }
     }
+    if(this.timer && time!==undefined && rotation)this.timer.step(time,position,rotation,assisted,conditions,crossing);
     this.previous.copy(position);
     return points;
   }
