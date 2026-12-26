@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `eb3d234` · Solo Play → Custom mission and Multiplayer → Rescue crew. Fly a peaceful evacuation or set two rescues and a gunboat on Veteran for an interception after the first pickup.
 - 2026-12-26 · `56d81f0` · Crash playback. Ground debris skids, water debris sinks and the camera follows the airframe. A collision need not destroy both planes. Existing rescue, bailout and nonfatal mission recovery paths remain distinct.
 - 2026-12-26 · `7d58810` · After a network interruption, pilots can reconnect to a surviving arena or start a new private room after a closed co-op flight. A suspended heartbeat probes once before declaring a timeout.
 - 2026-12-26 · `896d785` · Solo Play or Multiplayer → Coastal Strike. Fly the B-25 High approach, release at the gunboat and coastal radar cues in sequence and turn home. Either objective can be completed first. Cross the tender at 60–450 m to finish. No fighter waves.

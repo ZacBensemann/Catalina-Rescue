@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `eb3d234` — Custom rescue acts, bounded reinforcement spawns, guest briefings and shared crew debriefs (GAME_DESIGN.md). Updated MissionDirector, CoopCrewSystem, MissionEntities, GameEngine, types, MultiplayerClient, relay, CrewLink, HudUI, LobbyUI, ModeLibrary, PublicFlights, SortieReport and related CSS. Added director and reinforcement tests in package.json and hosted.py, updated mode_library.py. Public npm run build passed with existing chunk warning and all 1,407 npm tests passed. Edge checks covered touch emulation, retry, private crew, a peaceful Grade A return and an armed Veteran interception.
+
 - Codex verified Fly v92 (`56d81f0`), HTTP health and a private Free-for-all. The lead hit water, saw the impact banner and respawned while the emulated mobile guest kept flying. Offline archive comparisons passed at 390 and 1440 px, 33 stages and 92 captures.
 
 - Codex `56d81f0` — Destruction playback (GAME_DESIGN.md, Game Feel). Arena, CrashFragments, CrashReplay, CrashContactFX, GameEngine, CrashFate, crash-fate.css, HudUI, package and crash camera, contact and replay tests. Public npm run build passed with existing chunk warning. 1,394 npm tests passed. Radeon desktop captures compared before and after at four stages. Hosted keyboard and landscape touch dives held water and ground banners for 3.05–3.06 s before results. Both restarted correctly. Private arena guest kept flying through the host crash and respawn.
