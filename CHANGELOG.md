@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Catalina damage control · Codex · `e1fa4f9`
+### Catalina damage control · Codex · `e1fa4f9` · Fly v79
+
+- Production health passed. Live desktop and emulated mobile both sealed the hull and returned to the menu. Verified the offline history at 1440 and 390 px with 18 milestones, 20 views and 51 captures.
 
 - See GAME_DESIGN.md → Game Feel. Added recoverable flooding to Pacific crew sorties, a dedicated water drill, above-water Ops view, visible discharge and a sinking sequence. The initial takeoff run encountered an island, so the drill now uses the clear lanes tested for carrier recovery.
 - Changed GameEngine, CrewFlood, CrewCamera, BilgeDischarge, InputManager, startGame, types, CrewLink, LobbyUI, HudUI, crew styles, test registration and six test files.
