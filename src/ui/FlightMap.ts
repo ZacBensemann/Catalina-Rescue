@@ -616,6 +616,33 @@ export class FlightMap {
     const goal=snap.wildfire??snap.natureFlight;
     if(goal){
       c.save();
+      // Look through the active arch to the next bends. The compact
+      // display shows two turns, the expanded chart shows the full route.
+      if(snap.canyonRoute && snap.trial){
+        const gates=snap.canyonRoute,next=snap.trial.times.length;
+        const end=this.expanded?gates.length:Math.min(gates.length,next+3);
+        c.lineWidth=1.7;
+        c.setLineDash([4,3]);
+        for(let i=this.expanded?1:next+1;i<end;i++){
+          const a=gates[i-1],b=gates[i],u=X(b.x),v=Y(b.z);
+          c.strokeStyle=i<=next?'#ffffff55':'#82f8f4';
+          line(X(a.x),Y(a.z),u,v);
+          if(i<=next || u<0 || v<0 || u>w || v>h)continue;
+          dot(u,v,4,'#091f2b');
+          dot(u,v,2.5,'#88f8ec');
+          if(this.expanded && Math.hypot(u-X(a.x),v-Y(a.z))>60){
+            c.font='bold 11px "Segoe UI",sans-serif';
+            c.textAlign='left';
+            c.setLineDash([]);
+            c.strokeStyle='#081f2a';c.lineWidth=3;
+            const label=(i+1)+' · '+b.y+' m';
+            c.strokeText(label,u+6,v-4);
+            c.fillStyle='#cbfffb';c.fillText(label,u+6,v-4);
+            c.lineWidth=1.7;c.setLineDash([4,3]);
+          }
+        }
+        c.setLineDash([]);
+      }
       const diversion=snap.natureFlight?.diversion;
       if(diversion)marker(diversion.x,diversion.z,'#6bf6ca','gate');
       if(snap.nature==='search' && snap.natureFlight && snap.natureFlight.progress<.5){

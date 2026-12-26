@@ -11,15 +11,17 @@ const byteLimit=1024*1024;
 
 function mountBests(host:HTMLElement,id:string){
   const bests=exportBests(id);
+  const modes:(keyof typeof bests)[]=['orangeSmoke','circuit'];
+  if(bests.canyon)modes.push('canyon');
   const maps=(Object.keys(pacificMaps) as PacificMap[]).filter(map=>
-    bests.orangeSmoke[map]!==undefined || bests.circuit[map]!==undefined);
+    modes.some(mode=>bests[mode]?.[map]!==undefined));
   if(!maps.length)return;
   const section=document.createElement('details');
   section.id='profile-bests';
   section.innerHTML=`
     <summary>Personal bests</summary>
     <table aria-label="Fastest completion times">
-      <thead><tr><th scope="col">Map</th><th scope="col">Orange Smoke</th><th scope="col">Circuit</th></tr></thead>
+      <thead><tr><th scope="col">Map</th><th scope="col">Orange Smoke</th><th scope="col">Circuit</th>${bests.canyon?'<th scope="col">Canyon Run</th>':''}</tr></thead>
       <tbody></tbody>
     </table>`;
   const body=section.querySelector('tbody')!;
@@ -30,8 +32,8 @@ function mountBests(host:HTMLElement,id:string){
     label.scope='row';
     label.textContent=pacificMaps[map].name;
     row.append(label);
-    for(const mode of ['orangeSmoke','circuit'] as const){
-      const time=bests[mode][map];
+    for(const mode of modes){
+      const time=bests[mode]?.[map];
       const cell=row.insertCell();
       cell.dataset.mode=mode;
       cell.textContent=time===undefined?'—':time.toFixed(1)+' s';

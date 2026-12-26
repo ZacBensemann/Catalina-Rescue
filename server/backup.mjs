@@ -55,10 +55,10 @@ function archive(row) {
 function bestTimes(input) {
   const result = {orangeSmoke:{}, circuit:{}};
   for (const [mode, times] of Object.entries(object(input))) {
-    check(Object.hasOwn(result, mode));
+    check(mode==='canyon' || Object.hasOwn(result, mode));
     for (const [map, seconds] of Object.entries(object(times))) {
       check(maps.includes(map) && bounded(seconds) && seconds > 0);
-      result[mode][map] = seconds;
+      (result[mode] ??= {})[map] = seconds;
     }
   }
   return result;

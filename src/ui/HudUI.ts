@@ -1195,7 +1195,7 @@ export class HudUI {
     if(snap.nature)pill=natureNames[snap.nature];
     if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
-    this.trial.update(snap.trial,snap.missionState);
+    this.trial.update(snap.trial,snap.missionState,snap.nature==='canyon'?this.nature.panel:undefined);
     if (!snap.volcano && snap.rescueRun) {
       if (snap.missionState === 'playing') this.runResult = '';
       if (snap.missionState === 'victory' && !this.runResult) {

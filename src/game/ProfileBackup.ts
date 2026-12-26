@@ -19,7 +19,8 @@ export function serializeProfile():string {
   const {flights:count,seconds,score,kills,assists,deaths,rescued,bestKills}=log.archived;
   const archived={flights:count,seconds,score,kills,assists,deaths,rescued,bestKills};
   const times=exportBests(id);
-  const bests=Object.keys(times.orangeSmoke).length || Object.keys(times.circuit).length ? times : undefined;
+  // Only fastest times travel. Per-division splits and flight traces stay local.
+  const bests=Object.values(times).some(entries=>Object.keys(entries).length) ? times : undefined;
   const kit=validatePilotKit(readPilotKit(id));
   return JSON.stringify({format,version,name,livery,log:{flights,archived},bests,kit},null,2);
 }

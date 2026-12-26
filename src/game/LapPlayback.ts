@@ -30,6 +30,19 @@ export function lapPoint(trace:LapTrace,ms:number){
   };
 }
 
+// Compare individual legs, not cumulative splits. A slow first turn must
+// not make every later arch look like a missed opportunity.
+export function reviewLeg(run:number[],best:number[]){
+  if(run.length!==best.length)return;
+  let result:{index:number,lost:number,from:number}|undefined;
+  for(let i=0;i<run.length;i++){
+    const start=run[i-1]??0,prior=best[i-1]??0;
+    const lost=run[i]-start-(best[i]-prior);
+    if(lost>(result?.lost??4))result={index:i,lost,from:Math.min(start,prior)};
+  }
+  return result;
+}
+
 /** Shared north-up map bounds for a lap and any comparison traces, in metres. */
 export function lapBounds(traces:LapTrace[]){
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;

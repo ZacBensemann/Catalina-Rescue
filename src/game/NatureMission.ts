@@ -1,4 +1,5 @@
-import type {Difficulty} from '../types';
+import type {CircuitTrial} from './CircuitTrial';
+import type {Conditions,Difficulty} from '../types';
 import type {PacificMap} from '../world/PacificMaps';
 import {itinerary,heading,metres,blend,type Fix,type Passage,type FieldMode} from './NatureRoutes.ts';
 import {NatureScene} from '../graphics/NatureScene.ts';
@@ -35,6 +36,9 @@ const knots=(v:Fix)=>Math.hypot(v.x,v.z)*1.94384;
 /** Mission-specific objectives use aircraft samples only. No changes to thrust,
  * position or the pilot's controls. Each route can be retried from its seed. */
 export class NatureMission{
+  trial?:CircuitTrial;
+  private crossing?:number;
+  private readonly trialPosition=new Vector3();
   readonly spawn:Fix & {heading:number};
   readonly hud:NatureHud;
   readonly gates:Passage[];
@@ -192,6 +196,7 @@ export class NatureMission{
         const x=blend(a.x,p.x,f)-g.x,z=blend(a.z,p.z,f)-g.z,y=blend(a.y,p.y,f);
         const dx=x*g.nz-z*g.nx;
         if(this.art.inOpening(g,dx,y) && y>3 && !s.onWater){
+          this.crossing=f;
           cleared=true;
           precision=ratio(1-Math.hypot(dx/g.radius,(y-g.y)/g.y));
         }
@@ -227,10 +232,11 @@ export class NatureMission{
     this.art.pass(this.index,this.elapsed);
   }
 
-  update(dt:number,s:Sample):NatureHud{
+  update(dt:number,s:Sample,assisted=false,conditions?:Conditions):NatureHud{
     const h=this.hud;
     if(h.phase!=='playing'||!Number.isFinite(dt)||dt<0)return h;
     dt=Math.min(dt,h.seconds);
+    this.crossing=undefined;
     this.elapsed+=dt;
     h.seconds-=dt;
     if(this.cargo){
@@ -241,6 +247,13 @@ export class NatureMission{
     else if(h.mode==='emergency')this.emergency(dt,s);
     else this.pass(s);
     if(h.seconds<=1e-7 && h.phase==='playing')this.end(false,'Time expired');
+    if(this.trial && !h.crashed){
+      // Record only validated crossings. The exact intersection fraction
+      // keeps splits independent of render rate, even on a skipped frame.
+      const {x,y,z}=s.position;
+      this.trial.step(this.elapsed,this.trialPosition.set(x,y,z),s.quaternion??this.priorRotation,
+        assisted,conditions,this.crossing);
+    }
     Object.assign(this.previous,s.position);
     return h;
   }

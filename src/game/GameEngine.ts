@@ -38,6 +38,7 @@ import { FireMission } from './FireMission';
 import { FireScene } from '../graphics/FireScene';
 import { FireDisplay } from '../ui/FireDisplay';
 import { FormationChallenge } from './FormationChallenge';
+import { CircuitTrial } from './CircuitTrial';
 import { NatureMission } from './NatureMission';
 import { NatureWeather } from '../graphics/NatureWeather';
 import { EvacMission } from './EvacMission';
@@ -568,6 +569,11 @@ export class GameEngine {
     const pos=new THREE.Vector3(spawn.x,spawn.y,spawn.z);
     const emergency=mode==='emergency' || mode==='cargo';
     this.flight.reset(pos,emergency?0:spawn.heading);
+    if(mode==='canyon' && this.natureFlight instanceof NatureMission){
+      const course=this.natureFlight;
+      course.trial=new CircuitTrial(map,config,course.gates.length,pos,course.group,this.flight.quaternion);
+      course.trial.hud.landmarks=course.gates.map(gate=>gate.name);
+    }
     if(emergency){
       const wind=this.weatherSystem.getWindAt(pos,0,this.world.islands);
       const up=new THREE.Vector3(0,1,0);
@@ -597,6 +603,9 @@ export class GameEngine {
       this.formation?.fireCoop?.update(dt);
       f.passengerKg=this.wildfire.hud.litres;
       this.fireScene?.update(this.simTime,this.wildfire.hud,position,velocity);
+    }else if(this.natureFlight instanceof NatureMission){
+      this.natureFlight.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion},
+        this.input.approachAssist,this.config.conditions);
     }else this.natureFlight?.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion});
     if(this.natureFlight)f.passengerKg=this.natureFlight.hud.payloadKg??0;
     const h=this.wildfire?.hud??this.natureFlight?.hud;
@@ -3183,6 +3192,7 @@ export class GameEngine {
         mitchell:this.crewCamera.bomber,
         nature:this.config.nature,
         rangeChart:this.world.rangeChart,
+        canyonRoute:this.natureFlight instanceof NatureMission && this.natureFlight.trial?this.natureFlight.gates:undefined,
         natureFlight:this.natureFlight?.hud,
         wildfire:this.wildfire?.hud,
         icing:this.flight.icing,
@@ -3190,7 +3200,7 @@ export class GameEngine {
         rescueRun: this.config.rescueRun,
         sortie: this.config.sortie,
         deckFlight:this.deckFlight?.hud,
-        trial:this.circuit?.trial,
+        trial:this.circuit?.trial??(this.natureFlight instanceof NatureMission?this.natureFlight.trial?.hud:undefined),
         gate: this.circuit?.guidance(this.flight.position),
         impactReason: this.impactReason,
         approachAssist: this.input.approachAssist,

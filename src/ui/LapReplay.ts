@@ -1,9 +1,11 @@
 import {raceTime,type TrialHud} from '../game/CircuitTrial';
-import {lapPoint} from '../game/LapPlayback';
+import {lapPoint,reviewLeg} from '../game/LapPlayback';
 import {LapChart} from './LapChart';
 import './lap-replay.css';
 
-export function lapReplay(replay:NonNullable<TrialHud['replay']>){
+export function lapReplay(replay:NonNullable<TrialHud['replay']>,names?:string[]){
+  const canyon=!!names;
+  const landmark=canyon?'Arch':'Gate',kind=canyon?'run':'lap';
   const {best,run}=replay;
   const gates=best.times;
   const finish=gates[gates.length-1];
@@ -12,14 +14,14 @@ export function lapReplay(replay:NonNullable<TrialHud['replay']>){
   root.className='lap-replay';
   root.innerHTML=`
     <summary>Replay personal best · ${raceTime(finish)}</summary>
-    <div class="lap-key"><span class="best">Best lap</span>${best===run?'':'<span class="run">This lap</span>'}</div>
-    <canvas role="img" aria-label="Flight path viewed from above with numbered gates"></canvas>
+    <div class="lap-key"><span class="best">Best ${kind}</span>${best===run?'':`<span class="run">This ${kind}</span>`}</div>
+    <canvas role="img" aria-label="Flight path viewed from above with numbered ${canyon?'arches':'gates'}"></canvas>
     <div class="lap-readout"><span></span><span></span><span></span></div>
     <input type="range" aria-label="Replay time" min="0" max="${duration}" step="1" data-pad-step="1000" value="0">
     <div class="lap-buttons">
-      <button type="button" aria-label="Previous gate">|‹</button>
+      <button type="button" aria-label="Previous ${landmark.toLowerCase()}">|‹</button>
       <button type="button">Play</button>
-      <button type="button" aria-label="Next gate">›|</button>
+      <button type="button" aria-label="Next ${landmark.toLowerCase()}">›|</button>
       <button type="button" aria-label="Playback speed">4×</button>
     </div>`;
   const [back,play,next,speed]=root.querySelectorAll('button');
@@ -31,7 +33,7 @@ export function lapReplay(replay:NonNullable<TrialHud['replay']>){
   function render(){
     chart.draw(ms);
     const p=lapPoint(best,ms);
-    gate.textContent='Gate '+p.gate+'/'+gates.length;
+    gate.textContent=landmark+' '+p.gate+'/'+gates.length;
     alt.textContent=Math.round(p.y)+' m · '+Math.round(p.speed*1.94384)+' kt';
     clock.textContent=raceTime(ms);
     slider.value=String(ms);
@@ -59,6 +61,21 @@ export function lapReplay(replay:NonNullable<TrialHud['replay']>){
     ms=t;
     stop();
     render();
+  }
+  const review=best!==run && names?reviewLeg(run.times,best.times):undefined;
+  if(review && names){
+    const jump=document.createElement('button');
+    jump.type='button';
+    jump.className='lap-review';
+    jump.textContent='Review arch '+(review.index+1)+' · '+names[review.index]+' · '+
+      (review.lost/1000).toFixed(2)+' s lost';
+    jump.onclick=()=>{
+      seek(review.from);
+      play.focus({preventScroll:true});
+      play.parentElement!.scrollIntoView({block:'nearest'});
+      play.click();
+    };
+    canvas.before(jump);
   }
   slider.oninput=()=>seek(slider.valueAsNumber);
   slider.onkeydown=e=>{

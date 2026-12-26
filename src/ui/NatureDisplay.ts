@@ -4,7 +4,7 @@ import {natureNames} from '../game/FlightLabels';
 const set=(el:HTMLElement,text:string)=>{if(el.textContent!==text)el.textContent=text;};
 
 export class NatureDisplay {
-  private panel=document.createElement('section');
+  readonly panel=document.createElement('section');
   private alternate=document.createElement('div');
   private ice=document.createElement('div');
   private lines:HTMLElement[];
@@ -53,8 +53,11 @@ export function natureResult(s:HudSnapshot){
   const win=s.missionState==='victory',f=s.wildfire;
   const title=s.impactReason || (win?{
     precision:'Formation complete',cargo:'Cargo delivered',fire:'Wildfire contained',hurricane:'Storm survey complete',tag:'Air Tag victory',
-    search:'Survivors safe',emergency:'Safe landing',canyon:'Course complete'
+    search:'Survivors safe',emergency:'Safe landing',canyon:'Canyon Run complete'
   }[s.nature!] : f && f.integrity<=0?'Village lost':s.nature==='tag'?'Air Tag complete':'Mission failed');
+  if(win && s.nature==='canyon' && s.trial?.summary){
+    return {title,summary:s.trial.summary+' · '+Math.round(s.score)+' points'};
+  }
   const detail=f?f.villageName+' · '+Math.round(f.integrity*100)+'% safe':s.natureFlight?.objective??'Air Tag';
   return {title,summary:detail+' · '+Math.round(s.missionTime)+' s · '+Math.round(s.score)+' points'};
 }

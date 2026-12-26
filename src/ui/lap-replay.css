@@ -1,6 +1,6 @@
 /* The end card owns the scroll while a replay is open. The usual
    standings scroller can shrink to less than a single row of controls. */
-#circuit-times:has(.lap-replay[open]) {
+#circuit-times:has(details[open]) {
   flex: none;
   max-height: none;
   overflow: visible;
@@ -74,6 +74,13 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.lap-replay button.lap-review {
+  display:block;
+  width:100%;
+  margin-bottom:6px;
+  color:var(--lap-amber);
+  font-size:13px;
+}
 .lap-replay button:nth-child(2) {
   background: var(--lap-mint);
   border-color: var(--lap-mint);
@@ -85,7 +92,7 @@
   outline: 2px solid var(--lap-amber);
   outline-offset: 1px;
 }
-@media (max-height: 380px) {
+@media (max-height: 480px) {
   .lap-replay canvas { height: clamp(120px, 42vh, 165px) }
   .lap-replay .lap-readout, .lap-replay .lap-key { padding-block: 3px }
 }

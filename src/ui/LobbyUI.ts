@@ -42,6 +42,7 @@ import {arenaWeapon,arenaWeapons,isArenaModelId,isArenaWeaponId,localBoostXp,typ
 import {MAX_ROOM_PLAYERS} from '../net/MultiplayerProtocol';
 import {kitLabel,wingKit} from '../game/WingKits';
 import {courses} from '../game/LagoonCircuit';
+import {itinerary,metres} from '../game/NatureRoutes';
 import {pacificMaps,readPacificMap,type PacificMap} from '../world/PacificMaps';
 import { roleBadge, summarizeFlightRig } from '../input/ControllerDrivers';
 import { sharedControlRemapper } from './ControlRemapper';
@@ -438,7 +439,7 @@ export class LobbyUI {
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const map=sortie==='custom'?'lagoon':value('pacific-map')==='tasman'?'tasman':this.map;
-    return {map,sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
+    return {map,canyonReverse:sortie==='canyon' && value('canyon-direction')==='reverse',sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -667,6 +668,9 @@ export class LobbyUI {
               <div id="map-brief" aria-live="polite"></div>
               <div id="operation-panel" hidden></div>
               <div id="nature-options" hidden>
+                <label hidden>Direction<select id="canyon-direction" aria-describedby="map-brief">
+                  <option value="forward">Forward</option><option value="reverse">Reverse</option><option value="random">Surprise</option>
+                </select></label>
                 <label>Difficulty<select id="nature-difficulty">${skillOptions}</select></label>
                 <label>Cloud base<select id="nature-cloud">
                   <option value="120">Low · 120 m</option><option value="350" selected>Normal · 350 m</option><option value="700">High · 700 m</option>
@@ -1075,6 +1079,8 @@ export class LobbyUI {
     };
     updatePlate();
     const maps=this.container.querySelector<HTMLElement>('#pacific-options')!;
+    const direction=maps.querySelector<HTMLSelectElement>('#canyon-direction')!;
+    const ghost=maps.querySelector<HTMLSelectElement>('#trial-ghost')!;
     const picker=maps.querySelector('select')!;
     for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
     const motueka=new Option('Tasman · Motueka','tasman');
@@ -1108,8 +1114,17 @@ export class LobbyUI {
         const course=courses[this.map];
         title.textContent='04  /  '+course.name;
         maps.querySelector('#map-brief')!.textContent=course.points.length+' gates · '+region.description;
+      }else if(!direction.parentElement!.hidden){
+        // Canyon gates use chart coordinates, independent of terrain sampling.
+        const {origin,gates}=itinerary('canyon',this.map,direction.value==='reverse'?1:0,()=>0);
+        const length=gates.reduce((sum,g,i)=>sum+metres(g,gates[i-1]??origin),0);
+        const first=gates[0];
+        const start=direction.value==='random'?'Direction drawn at launch':
+          'First arch · '+first.name+' at '+first.y+' m';
+        maps.querySelector('#map-brief')!.textContent=(length/1000).toFixed(1)+' km · '+gates.length+' arches · '+start;
       }
     };
+    direction.onchange=preview;
     preview();
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
@@ -1469,8 +1484,9 @@ export class LobbyUI {
       natureOptions.querySelector('#nature-payload')!.parentElement!.hidden=nature!=='cargo';
       natureOptions.querySelector('#cargo-weather')!.parentElement!.hidden=nature!=='cargo';
       fields.querySelector<HTMLElement>('#deck-options')!.hidden=mode!=='qualification';
-      fields.querySelector<HTMLElement>('#trial-options')!.hidden=mode!=='circuit';
-      if(nature)natureOptions.querySelector('#nature-plane')!.textContent=nature==='tag'?'F4U Corsair · Unarmed':'PBY Catalina · '+(nature==='fire'?'Water bomber':nature==='cargo'?'Freight':nature==='precision'?'Formation':'Rescue');
+      direction.parentElement!.hidden=mode!=='canyon';
+      fields.querySelector<HTMLElement>('#trial-options')!.hidden=mode!=='circuit' && mode!=='canyon';
+      if(nature)natureOptions.querySelector('#nature-plane')!.textContent=nature==='tag'?'F4U Corsair · Unarmed':'PBY Catalina · '+(nature==='fire'?'Water bomber':nature==='cargo'?'Freight':nature==='precision'?'Formation':nature==='canyon'?'Canyon Run':'Rescue');
       volcanoOptions.hidden=mode!=='volcano' && mode!=='coop-volcano';
       if(!volcanoOptions.hidden)describeIncident();
       if(mode==='dogfight' && sortie!==mode && !restoring)loadKit();
@@ -1639,7 +1655,10 @@ export class LobbyUI {
         if(net.inRoom && nature!=='fire' && nature!=='tag')return;
         const difficulty=natureOptions.querySelector<HTMLSelectElement>('#nature-difficulty')!.value as Difficulty;
         const cargo=natureOptions.querySelector<HTMLSelectElement>('#nature-payload')!.value;
-        const natureSeed=nature==='cargo' && cargo!=='random' ?
+        const canyon=nature==='canyon' && !dispatch;
+        if(canyon)cfg.ghost=ghost.value==='on';
+        const natureSeed=canyon?(direction.value==='random'?Math.floor(Math.random()*2):Number(direction.value==='reverse')):
+          nature==='cargo' && cargo!=='random' ?
           Math.floor(Math.random()*1431655765)*3+Number(cargo) : Math.floor(Math.random()*0x100000000);
         this.onLaunch({...cfg,sortie:'free',nature,natureSeed:dispatch?.seed??natureSeed,dispatchToken:dispatch?.token,pacificMap:dispatch?.map??cfg.pacificMap,
           cloudBase:Number(natureOptions.querySelector<HTMLSelectElement>('#nature-cloud')!.value),
@@ -1671,7 +1690,7 @@ export class LobbyUI {
         return;
       }
       if (sortie) {
-        if(sortie==='circuit')cfg.ghost=fields.querySelector<HTMLSelectElement>('#trial-ghost')!.value==='on';
+        if(sortie==='circuit')cfg.ghost=ghost.value==='on';
         if (sortie === 'circuit') cfg.seats.gunner = {role:'gunner', control:'ai', label:'AI', gamepadIndex:-1};
         else if (cfg.seats.gunner.control === 'ai') cfg.seats.gunner = {role:'gunner', control:'keyboard', label:'MOUSE', gamepadIndex:-1};
         if(sortie==='dogfight' && isArena()){

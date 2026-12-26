@@ -11,6 +11,7 @@ export type LapTrace={times:number[],poses:Pose[]};
 type Lap=LapTrace & {division:string};
 type PilotTime={name:string,time:number,own:boolean};
 export type TrialHud={
+  landmarks?:string[],
   replay?:{best:LapTrace,run:LapTrace},
   times:number[],previous?:number[],leaders:PilotTime[],elapsed:number,
   assisted:boolean,practice:boolean,ghost:boolean,summary:string,conditions:string,sessionOnly:boolean
@@ -130,25 +131,34 @@ export class CircuitTrial {
   private readonly priorRotation=new Quaternion();
 
   private readonly region:PacificMap;
+  private readonly canyon:boolean;
   private readonly config:MissionConfig;
   private readonly count:number;
   private readonly group:Group;
-  constructor(region:PacificMap,config:MissionConfig,count:number,start:Vector3,group:Group){
+  constructor(region:PacificMap,config:MissionConfig,count:number,start:Vector3,group:Group,initialRotation?:Quaternion){
     this.region=region;
+    this.canyon=config.nature==='canyon';
     this.config=config;
     this.count=count;
     this.group=group;
     this.initial=config.conditions && {...config.conditions};
     const sky=this.initial;
     const kit=config.loadout;
-    this.prefix=JSON.stringify([config.model??'catalina',kit.airframe,kit.engines,kit.opsGear,config.difficulty,
-      sky?.weather??config.weather,sky?.windFrom,sky?.windSpeed,sky?.hour,sky?.timeRate]);
-    this.key='mayday.trial.v1.'+region;
+    const division=[config.model??'catalina',kit.airframe,kit.engines,kit.opsGear,config.difficulty,
+      sky?.weather??config.weather,sky?.windFrom,sky?.windSpeed,sky?.hour,sky?.timeRate];
+    // Preserve the original circuit division exactly. Canyon courses reverse
+    // on odd seeds and use the same cloud-base limits as CloudField.
+    if(this.canyon)division.push((config.natureSeed??0)&1,Math.min(1900,Math.max(75,config.cloudBase??350)));
+    this.prefix=JSON.stringify(division);
+    this.key=(this.canyon?'mayday.canyon.v1.':'mayday.trial.v1.')+region;
     this.records=load(profileKey(this.key,this.owner),count);
     this.priorPosition=start.clone();
+    if(initialRotation)this.priorRotation.copy(initialRotation);
     this.samples=[encode(0,start,this.priorRotation)];
     this.hud={times:[],leaders:[],elapsed:0,assisted:false,ghost:false,summary:'',
-      practice:false,conditions:info(sky,config.weather),sessionOnly:false};
+      practice:false,conditions:info(sky,config.weather)+(this.canyon
+        ? ' · '+(((config.natureSeed??0)&1)?'Reverse':'Forward')+' · Cloud base '+(config.cloudBase??350)+' m'
+        : ''),sessionOnly:false};
   }
 
   private compare(assisted:boolean){
@@ -235,7 +245,7 @@ export class CircuitTrial {
     else if(best.poses.length>=2 && best.poses[0][0]===0 && best.poses.at(-1)?.[0]===best.times.at(-1)){
       h.replay={best:{times:best.times,poses:best.poses},run};
     }
-    recordBest('circuit',this.region,h.elapsed/1000,this.owner);
+    recordBest(this.canyon?'canyon':'circuit',this.region,h.elapsed/1000,this.owner);
     h.sessionOnly=memoryOnly.has(id);
     h.summary=raceTime(h.elapsed)+(faster?' · Personal best':' · Best '+raceTime(best!.times[this.count-1]));
     for(const profile of listProfiles()){

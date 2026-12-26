@@ -25,6 +25,16 @@
 #nature-hud p{margin:.2em 0;font-size:.95em;color:#d3eaf5}
 #nature-hud footer{color:#8fead6;white-space:pre;font-size:.91em}
 #nature-hud i{position:absolute;inset:auto 0 0;height:3px;background:#69e2c4;transform-origin:left}
+#nature-hud #circuit-live:not([hidden]){
+  border-top:1px solid #8ec9db40;margin-top:.45em;padding-top:.4em;
+  font:600 .88em/1.35 system-ui;font-variant-numeric:tabular-nums
+}
+#nature-hud #circuit-live strong{
+  display:block;font-size:1.05em;text-transform:none;letter-spacing:0;color:#fffaf0
+}
+#nature-hud #circuit-live.ahead strong{color:#88eed5}
+#nature-hud #circuit-live.behind strong{color:#ffbe90}
+#nature-hud #circuit-live div{color:#acd1e0}
 /* Room voice controls occupy the top left even in the chase camera. */
 body:has(> #voice-chat:not([hidden])) #hud-root :is(#nature-hud,#evac-hud){top:max(60px,env(safe-area-inset-top))}
 @media(max-height:560px) and (orientation:landscape){
@@ -37,6 +47,8 @@ body:has(> #voice-chat:not([hidden])) #hud-root :is(#nature-hud,#evac-hud){top:m
 @media(max-height:560px),(max-width:900px){
  #nature-hud:not([hidden]){top:max(5px,env(safe-area-inset-top));left:max(7px,env(safe-area-inset-left));font-size:12px;width:min(32vw,276px);padding:.35em .65em .5em}
  #nature-hud strong{letter-spacing:.03em}
+ #nature-hud:has(#circuit-live:not([hidden])){width:clamp(222px,32vw,276px)}
+ #nature-hud #circuit-live:not([hidden]){font-size:11px;line-height:1.25;margin-top:.25em;padding-top:.25em}
 }
 @media(orientation:portrait) and (max-width:620px){
  #nature-hud:not([hidden]){top:max(52px,calc(env(safe-area-inset-top) + 48px));width:64vw}

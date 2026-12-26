@@ -16,6 +16,7 @@ export type DispatchOptions={
   weather:WeatherPreset;
   livery?:Livery;
   roomDock?:boolean;
+  canyonReverse?:boolean;
 };
 
 function stance(options:DispatchOptions){
@@ -98,7 +99,7 @@ export class DispatchScene {
       ortho.top=ortho.right=r;
       ortho.updateProjectionMatrix();
     }
-    if(!old || old.map!==options.map || old.sortie!==options.sortie || old.carrier!==options.carrier ||
+    if(!old || old.map!==options.map || old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
        old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
       this.props?.dispose();
       this.props=new DispatchProps(this.scene,options);
@@ -151,6 +152,7 @@ export class DispatchScene {
     const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
     const root=plane.root;
+    root.position.x=root.position.z=0;
     if(recovery){
       // Match the deck's relative range along a shallow glide path. The
       // taxi model keeps the main wheels extended throughout the approach.
@@ -207,13 +209,31 @@ export class DispatchScene {
     }
     const horizontalSpan=r*shape/width;
     // Frame the ramp just above the fighter even as the centre gap narrows.
-    const yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
-    const pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
+    let yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
+    let pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
       (air ? .204 : .132)+.026*Math.sin(.18*t);
+    const canyon=this.props?.canyon;
+    if(canyon){
+      // Look along this route's actual first approach. Rotate the aircraft
+      // and key light with the camera to retain the familiar quarter view.
+      const {first,height}=canyon;
+      const rotation=canyon.yaw-1.15;
+      const span=horizontalSpan/(distance*aspect);
+      const range=T.MathUtils.clamp(Math.max(350,height/.34)/span,345,810);
+      root.position.set(first.x+Math.sin(canyon.yaw)*range,first.y+root.position.y-120,
+        first.z+Math.cos(canyon.yaw)*range);
+      root.rotation.y=rotation;
+      focus.copy(root.position);
+      this.sun.target.position.copy(focus);
+      this.sun.position.set(-38,30,-29).applyAxisAngle(T.Object3D.DEFAULT_UP,rotation).add(focus);
+      yaw+=rotation;
+      y=tall ? y : .66;
+      pitch=Math.atan((tall ? .105 : .245)*span)+.009*Math.sin(.18*t);
+    }
     const reach=distance*Math.cos(pitch);
     camera.position.set(Math.sin(yaw)*reach,distance*Math.sin(pitch),Math.cos(yaw)*reach).add(focus);
     camera.lookAt(focus);
-    if((opts.sortie==='fire'||opts.sortie==='coop-fire'||opts.sortie==='canyon'||opts.sortie==='precision') && w>700)y=.59;
+    if((opts.sortie==='fire'||opts.sortie==='coop-fire'||opts.sortie==='precision') && w>700)y=.59;
     if((opts.sortie==='emergency'||opts.sortie==='search'||opts.sortie==='cargo') && w>700)y=.39;
     if(opts.sortie==='volcano'||opts.sortie==='coop-volcano'){
       // Give the plume the upper half of the gap between the two menus.

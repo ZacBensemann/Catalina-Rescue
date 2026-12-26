@@ -6,7 +6,9 @@ import {Volcano} from './Volcano';
 import {FireScene} from './FireScene';
 import {freightPier} from './FreightDepot';
 import {FormationShow} from './FormationShow';
-import {arch} from './NatureScene';
+import {arch,stoneAt} from './NatureArch';
+import {itinerary} from '../game/NatureRoutes';
+import {readPacificMap} from '../world/PacificMaps';
 import {NatureWeather} from './NatureWeather';
 import {WeatherSystem} from '../physics/WeatherSystem';
 import type {DispatchOptions} from './DispatchScene';
@@ -255,23 +257,47 @@ function fireRidge(root:T.Group){
   return {update:(t:number)=>scene.update(t+5,front,root.position,root.position),dispose:()=>scene.dispose()};
 }
 
-function canyon(root:T.Group){
+function canyon(root:T.Group,map:string,reverse=false){
+  const {origin,gates}=itinerary('canyon',readPacificMap(map),reverse?1:0,()=>0);
+  const first=gates[0];
+  const yaw=Math.atan2(origin.x-first.x,origin.z-first.z);
+  const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true});
+  let height=0;
   for(let i=0;i<2;i++){
-    const yaw=i?1.03:1.17;
-    const distance=i?510:220;
-    const gate={x:0,y:i?66:84,z:0,nx:0,nz:1,radius:92,name:'Arch'};
-    const stone=new T.Mesh(arch(gate,i),new T.MeshLambertMaterial({
-      side:T.DoubleSide,vertexColors:true,flatShading:true
-    }));
-    stone.position.set(-distance*Math.sin(yaw),0,-distance*Math.cos(yaw));
-    stone.rotation.y=yaw;
+    const gate=gates[i];
+    const stone=new T.Mesh(arch(gate,i),material);
+    stone.name=gate.name;
+    stone.position.set(gate.x,0,gate.z);
+    stone.rotation.y=Math.atan2(gate.nx,gate.nz);
+    if(!i){
+      stone.geometry.computeBoundingBox();
+      height=stone.geometry.boundingBox!.max.y-gate.y;
+    }
     root.add(stone);
-    const guide=new T.Mesh(new T.TorusGeometry(42,1.55,6,52),
-      new T.MeshBasicMaterial({color:i?0x8fdfd8:0xffb236,toneMapped:false}));
-    guide.position.copy(stone.position).y=gate.y;
-    guide.rotation.y=yaw;
-    root.add(guide);
+    // Widen the in-flight dashed guide slightly for the reduced menu scale.
+    const points:number[]=[];
+    for(let j=0;j<48;j++){
+      for(const k of [0,1,2,0,2,3]){
+        const a=(j+(k===1||k===2 ? .72 : 0))*Math.PI/24;
+        const band=k<2?-1.25:1.25;
+        const x=Math.cos(a)*(.66*gate.radius+band);
+        const y=Math.min(Math.sin(a)*(.73*gate.y+band),stoneAt(gate,x,i)-7-gate.y);
+        points.push(x,y,0);
+      }
+    }
+    for(const side of [-1,1]){
+      const a=side*.38*gate.radius,b=side*.58*gate.radius;
+      points.push(a,-1.6,0,b,-1.6,0,b,1.6,0,a,-1.6,0,b,1.6,0,a,1.6,0);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    const guide=new T.Mesh(geometry,new T.MeshBasicMaterial({
+      color:i?0x8ef7ed:0xffbd36,toneMapped:false,side:T.DoubleSide
+    }));
+    guide.position.y=gate.y;
+    stone.add(guide);
   }
+  return {first,yaw,height};
 }
 
 // Separate the sea-level wake from the pitching hull. A single translucent
@@ -369,6 +395,7 @@ function recoveryDeck(root:T.Group){
 
 export class DispatchProps {
   private readonly root=new T.Group();
+  readonly canyon?:ReturnType<typeof canyon>;
   private readonly escorts:T.Mesh[]=[];
   private battery?:CoastalRadar;
   private flare?:T.Sprite;
@@ -419,7 +446,7 @@ export class DispatchProps {
       group.rotation.y=.57;
       this.root.add(group);
     }
-    else if(opts.sortie==='canyon')canyon(this.root);
+    else if(opts.sortie==='canyon')this.canyon=canyon(this.root,opts.map,opts.canyonReverse);
     else if(opts.sortie==='hurricane'){
       this.storm={weather:new NatureWeather(scene,{hurricane:true,cloudBase:210}),
         ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
