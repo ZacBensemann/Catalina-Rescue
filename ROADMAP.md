@@ -276,6 +276,8 @@ Pilots can move and resize flight controls and save separate layouts for each or
 
 **Promotion.** Every ten seconds of logged flight time earns 1 XP. Kills add 3 XP each, assists 2 and rescues 6. The combined bonus cannot exceed half the XP earned from flight time. Pilots can reach every rank through flying alone.
 
+**Service medals.** Track low flying, landings and peak altitude in the pilot logbook. Carrier qualification, emergency landing, gliding, engine or wing damage, severe storms, low flying, personal rescues, full-crew victories and sole-survivor team wins each have a medal. These grant no combat advantage.
+
 **Earned badges.** First flight requires one record, Wingman one assist, Ace five kills in a single flight and Lifeline one rescue. Arena respawns count toward the same flight.
 
 **Solo paint.** Open **Pilot logbook → Solo paint**. The preview arrows cycle through all four finishes on a sample aircraft, including locked colours, without changing the saved selection. Choose an unlocked swatch to apply it on the next solo launch. Stock and Rescue are available immediately. Lagoon and Night unlock at 30 and 120 XP. The preview uses a single illustration, so exact markings vary by aircraft. Multiplayer keeps standard markings.
@@ -373,6 +375,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `a6d06a1` · Pilot logbook → Service medals. Ten illustrated goals appear in flight history and debriefs. The new counters start with flights on this build. Records survive log rollover and portable backup. The Last One Home currently rewards a team victory as the only surviving allied pilot. The squadron return and five-airfield Kiwi As are still open.
 - 2026-12-27 · `3441428` · Solo Play or Multiplayer → Operation Blackout. In a B-25 on High, drop on the radar cue to weaken gunboats, then sink two. Or pass radar and hit fuel first to stop future waves, then scout two boats at 60–450 m. Overfly the tender at 60–450 m to finish. The other site is optional.
 - 2026-12-26 · `5b29349` · Multiplayer Canyon Racing for 2–12 pilots. Shared start, gate checks, penalty-adjusted results and automatic room return.
 - 2026-12-26 · `56ac2c0` · Solo Canyon Racing now supports forward, reverse and surprise routes, local ghosts, split timing, a two-turn chart preview and interactive replay.

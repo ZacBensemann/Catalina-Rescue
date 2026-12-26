@@ -102,6 +102,9 @@
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
 - [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
+- [x] ~~Give pilots service medals in flight debriefs and track their progress in the logbook and portable saves.~~ *(Codex `a6d06a1` — Ten medals, peak altitude, low flight distance and safe landings.)*
+- [ ] Add Kiwi As once five distinct New Zealand airfields support landings. Extend The Last One Home to a squadron mission with a return objective.
+- [ ] Verify human crew and rescue medals with separate physical devices and a full three-seat co-op sortie.
 - [x] ~~Make naval mission orders and fighter launches respond to the first shore target destroyed.~~ *(Codex `3441428` — Operation Blackout, solo and co-op.)*
 - [x] ~~Keep the shore targets above water and clear of the Rift Valley headland.~~ *(Codex `3441428` — Western approach for all three patrol missions.)*
 - [ ] Fly Blackout with separate physical devices, including a crew bombing run from the low torpedo approach and a reconnect after the first strike.
