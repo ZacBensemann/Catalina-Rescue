@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v101 (`bfc5f8a`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge confirmed the automatic default, selected manual operation, advanced pitch from the keyboard and displayed 13% pitch, 100% cooling and 3% heat in the live Catalina cockpit. The offline gallery passed desktop and mobile checks with 43 milestones and 126 captures.
+
 - Codex `bfc5f8a` — Manual engine management in EngineControls, FlightDynamics, GameEngine, types, ControlBindings, InputManager, FlightSettings, HudUI, flight-settings.css and engine-readout.css. Catalina, Mitchell, LandPlane, CatalinaTextures and SoundEngine reflect RPM. See GAME_DESIGN.md. Updated package.json and engine tests. All 1,513 npm tests passed and public npm run build passed with the existing chunk warning. Edge verified keyboard controls, automatic circuit override, preference persistence and in-flight adjustments on desktop and emulated phone. Physical hardware remains untested.
 
 - Codex verified Fly v100 (`3a52c67`) in Singapore and updated HANDOFF.md. HTTP health passed. Both Edge pilots launched into a private production duel with the new bundle and healthy engines. Failure and recovery used local fixtures only. The local history passed desktop and mobile checks with 42 milestones and 123 captures.
