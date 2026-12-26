@@ -3,6 +3,7 @@ import {FlightScores,escortsId} from './FlightScores';
 import {readShot,wingShotAllowed,WingCadence} from './SharedShots';
 import {Duel,DuelSeries,hitSection} from './Duel';
 import {FriendlyContacts} from './FriendlyContacts';
+import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
 import {joinPosition} from './JoinPosition';
 import {outside,tagReentry} from './TagRound';
 import {Quaternion, Scene, Vector3} from 'three';
@@ -22,6 +23,8 @@ type Mode = 'dogfight'|'free';
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
+  public livery='stock';
+  private get pilotPaint(){return this.duel || this.livery==='stock'?undefined:this.livery;}
   airframe:import('../types').AirframeVariant='rescue';
   fighter?:import('../types').Fighter;
   turret={...idle};
@@ -53,6 +56,10 @@ export class Formation {
   }
 
   hideTraffic(){for(const m of this.models)m.root.visible=false;}
+
+  dispose(){
+    for(const model of this.models)disposeRemotePaint(model.root);
+  }
 
   readonly duel?:Duel;
   readonly duelist?:string;
@@ -90,7 +97,7 @@ export class Formation {
       this.join(f,world,terrain);
     }else if(result==='waiting'){
       // Retire the old pose immediately so it cannot attract fire or collide.
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,0),turret:idle});
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,0),turret:idle});
     }
     return {result,mission:world.mission} as const;
   }
@@ -181,13 +188,15 @@ export class Formation {
     };
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle,livery?:unknown){
     if(this.models.length===this.used){
       const model=this.fighter==='mitchell'?new Mitchell(this.scene,false):this.fighter?new LandPlane(this.scene,this.fighter,false):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
     const model=this.models[this.used++];
+    // The same slot may represent a different wingman or an AI escort next frame.
+    paintRemote(model.root,!this.duel && typeof livery==='string'?livery:undefined);
     model.root.visible=true;
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
@@ -272,7 +281,7 @@ export class Formation {
         const kills=shared.extra.rivalKills;
         if(kills===0 || kills===1)this.duel.kills.rival=kills;
       }
-      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear,shared.turret);
+      this.draw(dt,shared.ship.pos,shared.ship.quat,shared.ship.throttle,shared.ship.hull*100,shared.ship.gear,shared.turret,shared.extra?.livery);
       const poses=shared.extra?.escorts;
       const health=shared.extra?.escortHealth;
       if(Array.isArray(poses)) for(const [index,row] of poses.slice(0,3).entries()){
@@ -280,7 +289,7 @@ export class Formation {
         const hp=Array.isArray(health)&&Number.isFinite(health[index])?health[index]:100;
         this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75,hp);
       }
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:this.turret,
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,hull),turret:this.turret,
         onWater:this.evacCoop && f.telemetry.isOnWater});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
@@ -294,7 +303,7 @@ export class Formation {
         if(w.flightId!==(guest?this.joinedId:this.flightId) || w.name!==this.mode || !net.players.some(p=>p.id===w.id && p.seat==='wingman'))continue;
         if(w.pose.hull<=0 || (this.duel && w.id!==this.duelist))continue;
         if(this.breakwater && !guest && net.players.some(p=>p.id===w.id && p.ready))this.patrolPilots.push(w.pose.pos);
-        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret);
+        this.draw(dt,w.pose.pos,w.pose.quat,w.pose.throttle,this.duel?.rival ?? w.pose.hull*100,w.pose.gear,w.turret,w.livery);
         if(!guest && this.mode==='dogfight'){
           this.rivalVelocity.copy(w.pose.vel);
           this.rivalPosition=this.models[this.used-1].root.position;
@@ -337,7 +346,11 @@ export class Formation {
         entities.spawnSoftSmoke(source,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
       }
     });
-    for(let i=this.used;i<this.models.length;i++)this.models[i].root.visible=false;
+    for(let i=this.used;i<this.models.length;i++){
+      const {root}=this.models[i];
+      if(root.visible)disposeRemotePaint(root);
+      root.visible=false;
+    }
     // Interpolate the lead aircraft visually, but consume the exact mission
     // score from the same packet as the passenger manifest. The final tender
     // bonus otherwise arrives one frame after the wingman's debrief freezes.
@@ -361,7 +374,7 @@ export class Formation {
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp,
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
-      extra:{carrierStart:this.carrierStart || undefined,
+      extra:{carrierStart:this.carrierStart || undefined,livery:this.pilotPaint,
         nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,
         tasmanArena:this.tasmanArena || undefined,
         volcano:this.evacCoop?.config,evac:this.evacCoop?.snapshot(),

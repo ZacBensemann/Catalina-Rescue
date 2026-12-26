@@ -104,7 +104,7 @@ export function openPilotLog(locked:()=>boolean):void {
         </section>
         <details id="pilot-log-paint">
           <summary>Aircraft paint · <span id="pilot-log-current"></span></summary>
-          <p>Applies to your next solo flight or arena battle. Other pilots see your paint in Quick Play, free-for-all and team battles.</p>
+          <p>Your paint takes effect on your next flight. Other pilots see it in co-op and arena battles.</p>
           <div id="pilot-log-hangar">
             <div id="pilot-log-viewer">
               <div id="pilot-log-preview"></div>

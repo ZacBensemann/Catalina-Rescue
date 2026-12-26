@@ -483,7 +483,8 @@ function servicePaint(ctx:CanvasRenderingContext2D,model:Model,wing:boolean,coat
   ctx.restore();
 }
 
-function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false,coat?:Coats,detail?:Model) {
+export const fighterBands={red:0xf44236,blue:0x259cff} as const;
+function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=false,coat?:Coats,detail?:Model,team?:keyof typeof fighterBands) {
   const {texture,ctx:c} = canvasMap(1024,512);
   c.fillStyle = coat?.primary??(cessna ? '#ede9dd' : '#68716a');
   c.fillRect(0,0,1024,512);
@@ -513,6 +514,22 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
       }
     }
   } else trainerSkin(c,isWing,coat?.accent??'#173e62');
+  if(team){
+    // Wrap the entire airfoil and the rear fuselage. These UV stations
+    // clear the outer roundels, serials and star-and-bar on all four types.
+    const x=isWing?348:750,width=isWing?188:88;
+    c.fillStyle='#15222a';
+    c.fillRect(x-4,0,width+8,512);
+    c.fillStyle='#fff3d5';
+    c.fillRect(x,0,width,512);
+    c.fillStyle='#'+fighterBands[team].toString(16);
+    c.fillRect(x+9,0,width-18,512);
+    if(team==='blue'){
+      // A split stripe distinguishes the two teams without relying on hue.
+      c.fillStyle='#fff3d5';
+      c.fillRect(x+width/2-6,0,12,512);
+    }
+  }
   for(let x=0; x<1024; x+=64) {
     c.fillStyle = '#111c2638';
     c.fillRect(x,0,1.7,512);
@@ -536,8 +553,8 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
 
 // Remote templates share the same painted panels without the cockpit or
 // close-up stencil pass used on the player's own aircraft.
-export function remotePanel(model:Exclude<Model,'cessna'>,wing:boolean,livery:Livery){
-  return paint(false,wing,model==='corsair',model==='zero',model==='mustang',colours(livery));
+export function remotePanel(model:Exclude<Model,'cessna'>,wing:boolean,livery?:Livery,team?:keyof typeof fighterBands){
+  return paint(false,wing,model==='corsair',model==='zero',model==='mustang',livery && colours(livery),undefined,team);
 }
 
 // A single player-only atlas. The top half follows the chord on both faces
@@ -676,6 +693,10 @@ export class LandPlane {
     const skin = paint(c,false,f,zero,m,coat,detail), foil = paint(c,true,f,zero,m,coat,detail);
     const color = finish(custom?.primary??(m?0xc5cfd6:zero?0x17473e:f?0x183956:c ? 0xf3eddf : 0x53634d));
     const accent = finish(custom?.accent??(m?0xb01a27:zero?0xc2cabd:f?0xe9e8d6:c ? 0x163b5e : 0x9c3528));
+    if(!detailed && !c){
+      color.userData.remoteCoat='primary';
+      accent.userData.remoteCoat='accent';
+    }
     const glass = new THREE.MeshPhysicalMaterial({color:0x86adbd,transparent:true,opacity:0.38,
       depthWrite:false,metalness:0.24,roughness:0.11,clearcoat:1,side:THREE.DoubleSide});
     const stations: Station[] = m ? [

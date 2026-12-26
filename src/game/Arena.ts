@@ -664,7 +664,7 @@ export class Arena {
         catalina.rightEngineDamage=row.engines?.[1]??0;
         catalina.update(dt,.86,row.team,row.bot && own?.hp ? root.position.distanceToSquared(f.position) : 0);
       }
-      if(!row.bot)paintRemote(root,row.livery);
+      paintRemote(root,row.bot?undefined:row.livery,row.team);
       // Snapshot deltas give a confirmed section, not an exact bullet hole.
       // Place the spark on that section of the interpolated visible plane.
       const struck=model.damage.update(row);

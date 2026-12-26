@@ -12,6 +12,27 @@ const tau=Math.PI*2;
 const ringSteps=24;
 const vec=(p:Point)=>new T.Vector3(...p);
 
+// Remote B-25s share one stock shell. Keep the paint mask on the CPU:
+// positive values carry panel lighting, -1 identifies trim, zero preserves
+// insignia, glazing, the belly and all other non-paint surfaces.
+let stockShell:T.BufferGeometry|undefined;
+const masks=new WeakMap<T.BufferGeometry,Float32Array>();
+export function remoteMitchellSkin(source:T.BufferGeometry,paint:Livery){
+  const skin=source.clone(),mask=masks.get(source);
+  if(!mask || paint.id==='stock')return skin;
+  const colors=skin.attributes.color,trim=new T.Color(paint.accent);
+  const primary=new T.Color(paint.primary),base=new T.Color(olive);
+  const dr=primary.r-base.r,dg=primary.g-base.g,db=primary.b-base.b;
+  for(let i=0;i<mask.length;i++){
+    const weight=mask[i];
+    if(weight<0)colors.setXYZ(i,trim.r,trim.g,trim.b);
+    else if(weight===2)colors.setXYZ(i,primary.r,primary.g,primary.b);
+    else if(weight>0)colors.setXYZ(i,Math.min(1,colors.getX(i)+dr*weight),
+      Math.min(1,colors.getY(i)+dg*weight),Math.min(1,colors.getZ(i)+db*weight));
+  }
+  return skin;
+}
+
 // A single greyscale sheet modulates the pilot's chosen colour. Each region
 // runs root to tip horizontally, leading to trailing edge vertically.
 const sheets={wing:[16,16,992,264],tail:[16,304,432,192],fin:[480,304,352,192]};
@@ -149,8 +170,9 @@ function loft(rows:Ring[],top:number,bottom=top,sheet?:keyof typeof sheets,side=
 // Colour the existing triangles after smooth normals have been computed.
 // Adjacent sheets can have different finishes without adding seams to the
 // silhouette, a texture lookup, or another draw in either cockpit view.
-function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1,paintBody=false){
+function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1,paintBody=false,mask=false){
   const mesh=g.toNonIndexed(), colors=mesh.attributes.color;
+  const weights=mask?new Float32Array(colors.count):undefined;
   const c=new T.Color();
   if(paintBody){
     const uv=new Float32Array(colors.count*2);
@@ -189,9 +211,11 @@ function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1,paint
         if(station===1 && up>0)soot=.19*(1-forward)*.5;
       }else if(up>.7)wear=.009*(up-.7)/.3;
       c.fromBufferAttribute(colors,j).multiplyScalar(tint*(1-soot));
+      if(weights && up>=-.25)weights[j]=tint*(1-soot);
       colors.setXYZ(j,Math.min(1,c.r+wear),Math.min(1,c.g+wear),Math.min(1,c.b+wear*.9));
     }
   }
+  if(weights)masks.set(mesh,weights);
   return mesh;
 }
 
@@ -199,7 +223,7 @@ function weatherSkin(g:T.BufferGeometry,part:'body'|'wing'|'engine',side=1,paint
 class Parts {
   private pieces:T.BufferGeometry[]=[];
   mapped=false;
-  add(g:T.BufferGeometry,color?:number,p:Point=[0,0,0]){
+  add(g:T.BufferGeometry,color?:number,p:Point=[0,0,0],fin=false){
     g.translate(...p);
     if(color!==undefined){
       const c=new T.Color(color), rgb=new Float32Array(g.attributes.position.count*3);
@@ -211,7 +235,10 @@ class Parts {
       g.setAttribute('uv',g.attributes.panelUV??new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
       g.deleteAttribute('panelUV');
     }else g.deleteAttribute('uv');
-    this.pieces.push(g.index?g.toNonIndexed():g);
+    const part=g.index?g.toNonIndexed():g;
+    // Both fin surfaces take the custom primary coat, including the moss face.
+    if(fin)masks.set(part,new Float32Array(part.attributes.color.count).fill(2));
+    this.pieces.push(part);
   }
   box(p:Point,size:Point,c:number){this.add(new T.BoxGeometry(...size),c,p);}
   placard(p:Point,w:number,h:number,rect:[number,number,number,number],color:number,yaw=0){
@@ -228,11 +255,29 @@ class Parts {
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));
     this.add(g,c,vec(a).lerp(vec(b),.5).toArray());
   }
-  flush(group:T.Group,mat:T.Material){
-    const mesh=new T.Mesh(mergeGeometries(this.pieces),mat);
+  flush(group:T.Group,mat:T.Material,shared=false){
+    const geometry=shared && stockShell || mergeGeometries(this.pieces);
+    if(shared && !stockShell){
+      const colors=geometry.attributes.color,mask=new Float32Array(colors.count),sample=new T.Color();
+      let offset=0;
+      for(const part of this.pieces){
+        const weights=masks.get(part),end=offset+part.attributes.color.count;
+        if(weights)mask.set(weights,offset);
+        else for(let i=offset;i<end;i++){
+          const hex=sample.fromBufferAttribute(colors,i).getHex();
+          if(hex===gold)mask[i]=-1;
+          else if(hex===olive)mask[i]=1;
+        }
+        offset=end;
+      }
+      masks.set(geometry,mask);
+      stockShell=geometry;
+    }
+    const mesh=new T.Mesh(geometry,mat);
     mesh.castShadow=mesh.receiveShadow=true;
     group.add(mesh);
     this.pieces=[];
+    return mesh;
   }
 }
 export class Mitchell {
@@ -257,13 +302,15 @@ export class Mitchell {
   constructor(scene:T.Scene,detailed=true,livery?:Livery){
     // Bake paint into the existing batches. Keep markings and prop safety tips intact.
     const custom=livery?.id==='stock' ? undefined : livery;
+    const remote=!detailed && !custom,mask=remote && !stockShell;
+    if(remote)this.root.name='mitchell';
     const primary=custom?.primary??olive, accent=custom?.accent??gold;
     this.cockpitGroup.userData.interior=true;
     const skin=new Parts(), windows=new Parts(), pilots=new Parts();
     skin.mapped=detailed;
     const glass=0x77b4d3;
     skin.add(weatherSkin(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
-      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body',1,detailed));
+      [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body',1,detailed,mask));
     windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
     skin.add(loft([[-6.55,.79,.69,-.13],[-6.4,.8,.7,-.13]],moss));
     skin.add(loft([[-7.45,.68,.6,-.15],[-7.39,.69,.61,-.15]],moss));
@@ -351,11 +398,11 @@ export class Mitchell {
       const points=wing.attributes.position;
       for(let i=0;i<points.count;i++)points.setX(i,points.getX(i)+s*(.5-.086*points.getZ(i)));
       wing.computeVertexNormals();
-      skin.add(weatherSkin(wing,'wing',s).rotateY(s*Math.PI/2));
+      skin.add(weatherSkin(wing,'wing',s,false,mask).rotateY(s*Math.PI/2));
       skin.box([s*9.83,.525,.32],[.25,.21,1.45],accent);
       skin.add(new T.SphereGeometry(.09,8,6),s<0?0xed3639:0x33ec97,[s*10.26,.5,.36]);
       const x=s*3.45;
-      skin.add(weatherSkin(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],primary,belly),'engine'),undefined,[x,0,0]);
+      skin.add(weatherSkin(loft([[-3.71,.82,.82,.14],[-3.59,.91,.91,.14],[-2,.91,.91,.14],[-.74,.85,.81,.13],[1.23,.53,.47,.15],[2.8,.03,.03,.28]],primary,belly),'engine',1,false,mask),undefined,[x,0,0]);
       skin.rod([x,.14,-3.72],[x,.14,-3.57],.846,accent,24);
       skin.rod([x,.14,-3.73],[x,.14,-3.72],.742,black,24);
       for(let i=0;i<14;i++){
@@ -376,7 +423,7 @@ export class Mitchell {
       this.wheel(x,-.45,.28,.465);
       skin.add(loft([[0,1.17,.13,.78],[2.84,.92,.104,.78],[3.62,.74,.076,.78],[3.7,.01,.01,.78]],primary,belly,detailed?'tail':undefined,s).rotateY(s*Math.PI/2),undefined,[0,0,6.61]);
       const fin=loft([[-.34,.038,.05,7.16],[-.15,.13,.83,7.19],[1.63,.13,.89,7.03],[2.48,.1,.62,7.18],[2.7,.014,.28,7.32]],custom?.primary??moss,primary,detailed?'fin':undefined);
-      skin.add(fin.rotateX(-Math.PI/2).rotateY(Math.PI),undefined,[s*3.4,0,0]);
+      skin.add(fin.rotateX(-Math.PI/2).rotateY(Math.PI),undefined,[s*3.4,0,0],mask);
       skin.box([s*3.4,2.18,7.14],[.237,.25,1.36],accent);
       const light=new T.Mesh(new T.SphereGeometry(.094,10,6),this.lamp);
       light.position.set(s*5.25,.57,-1.58);this.root.add(light);
@@ -395,7 +442,7 @@ export class Mitchell {
     this.wheel(0,-.66,-5.55,.32);
     const outerPaint=detailed?this.paint.clone():this.paint;
     if(detailed)outerPaint.map=panelPaint();
-    skin.flush(this.root,outerPaint);
+    skin.flush(this.root,outerPaint,remote).name='Mitchell airframe';
     pilots.flush(this.pilots,this.paint);
     this.root.add(this.pilots);
     guns.flush(this.guns,this.paint);
@@ -671,7 +718,7 @@ export class Mitchell {
         materials.add(o.material);
       }
     });
-    for(const geo of geometries)geo.dispose();
+    for(const geo of geometries)if(geo!==stockShell)geo.dispose();
     const maps=new Set<T.Texture>();
     for(const mat of materials){
       if(mat instanceof T.MeshStandardMaterial && mat.map)maps.add(mat.map);

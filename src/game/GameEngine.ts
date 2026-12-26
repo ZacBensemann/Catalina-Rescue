@@ -439,6 +439,7 @@ export class GameEngine {
     this.recovery=undefined;
     this.running=false;
     this.setPaused(true);
+    this.formation?.dispose();
     this.formation=undefined;
     this.leadHold.clear();
     this.holdBanner.textContent='';
@@ -1152,12 +1153,13 @@ export class GameEngine {
     this.stopRadio();
     this.sound.init(config.sortie==='dogfight' || !!config.arena || !!config.duel);
     this.clearCrash();
+    this.formation?.dispose();
     this.arena?.dispose(!!retained);
     this.fightersInUse.clear();
     this.kitChoice=undefined;
-    // Freeze the pilot's paint at launch for offline and replicated arena aircraft.
+    // Freeze the pilot's paint at launch. Head-to-head duels use matching stock aircraft.
     // Respawns and aircraft swaps keep it for this round, even after a pause.
-    const paintAllowed=!!config.arena || (!multiplayer.inRoom && !config.duel);
+    const paintAllowed=!config.duel;
     const pilotXp=paintAllowed ? careerRank(readCareer(this.careerOwner)).xp : 0;
     const livery=paintAllowed ? getLivery(pilotXp,this.careerOwner) : undefined;
     this.arenaLivery=config.localArena || config.arena ? livery : undefined;
@@ -1420,6 +1422,7 @@ export class GameEngine {
     if(this.formation){
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.carrierStart=!!this.carrier;
+      this.formation.livery=livery?.id??'stock';
       this.formation.airframe=config.loadout.airframe;
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
@@ -1532,6 +1535,7 @@ export class GameEngine {
         if(this.running && !this.paused && this.missionState==='playing')this.input.approachAssist=!this.input.approachAssist;
       });
     }
+    if(this.tasmanFlight)this.tasmanFlight.livery=livery?.id??'stock';
     if(nz && config.tasmanDrill && config.tasmanBailout){
       this.flight.configureLand('catalina','air',new THREE.Vector3(raftX,140,raftZ),0);
       this.bailPanel=new TasmanBailPanel(()=>{if(!this.paused)this.bailTap=true;});

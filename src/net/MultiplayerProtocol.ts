@@ -91,6 +91,7 @@ export interface WorldSnapshot {
 
 /** Pose of a remote wingman aircraft (each wingman simulates its own ship). */
 export interface WingmanState {
+  livery?: string;
   onWater?: boolean; // evacuation flights only
   flightId?: number;
   id: string;            // relay player id (filled in on receive)
@@ -172,6 +173,7 @@ export interface WorldSnapshotMsg {
 
 /** Wingman pose, wingman -> relay -> everyone else. */
 export interface WingmanStateMsg {
+  livery?: string;
   wet?: boolean;
   flightId?: number;
   t: 'wing';
@@ -387,6 +389,17 @@ export function unpackTurret(a: unknown): TurretState {
 
 const MISSION_CODES: MissionStateCode[] = ['playing', 'victory', 'defeat'];
 
+function formationLivery(value:unknown):string|undefined{
+  return value==='stock' || value==='rescue' || value==='lagoon' || value==='night' ? value : undefined;
+}
+
+// Preserve the rest of the extension data and avoid copying valid frames.
+function formationExtra(extra:Record<string,unknown>){
+  if(extra.livery===undefined || formationLivery(extra.livery))return extra;
+  const {livery,...rest}=extra;
+  return rest;
+}
+
 export function packWorldSnapshot(s: WorldSnapshot, ts: number): WorldSnapshotMsg {
   const msg: WorldSnapshotMsg = {
     t: 'snap',
@@ -406,7 +419,7 @@ export function packWorldSnapshot(s: WorldSnapshot, ts: number): WorldSnapshotMs
       s.mission.rescued | 0, s.mission.defused | 0, s.mission.enemiesDestroyed | 0,
     ],
   };
-  if (s.extra) msg.x = s.extra;
+  if (s.extra) msg.x = formationExtra(s.extra);
   return msg;
 }
 
@@ -447,7 +460,7 @@ export function unpackWorldSnapshot(m: WorldSnapshotMsg): WorldSnapshot {
       defused: num(mm[4]),
       enemiesDestroyed: num(mm[5]),
     },
-    extra: m.x && typeof m.x === 'object' ? m.x : undefined,
+    extra: m.x && typeof m.x === 'object' ? formationExtra(m.x) : undefined,
   };
 }
 
@@ -456,6 +469,7 @@ export function unpackWorldSnapshot(m: WorldSnapshotMsg): WorldSnapshot {
 export function packWingmanState(w: Omit<WingmanState, 'id'>, ts: number): WingmanStateMsg {
   return {
     t: 'wing',
+    livery:formationLivery(w.livery),
     flightId:w.flightId,
     wet:w.onWater || undefined,
     ts: Math.round(ts),
@@ -472,6 +486,7 @@ export function unpackWingmanState(m: WingmanStateMsg): WingmanState {
     a === 'rescue' || a === 'gunship' || a === 'scout' || a === 'escort' ? a : 'rescue';
   return {
     id: String(m.from ?? ''),
+    livery:formationLivery(m.livery),
     flightId:m.flightId,
     onWater:m.wet===true || undefined,
     name: typeof m.n === 'string' ? m.n : 'Wingman',

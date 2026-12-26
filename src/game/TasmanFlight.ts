@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import type {FlightDynamics} from '../physics/FlightDynamics';
+import {disposeRemotePaint,paintRemote} from './RemotePaint.ts';
 import {FormationPlane} from '../entities/FormationPlane';
 import {createTasmanRaft} from '../graphics/TasmanRescueScene';
 import {TasmanAssist} from './TasmanAssist';
@@ -12,6 +13,7 @@ export const readyRescuers=()=>net.players.filter(p=>p.seat==='wingman'&&p.ready
 
 /** The host owns survivor clocks. Wingmen only fly and publish normal aircraft poses. */
 export class TasmanFlight {
+  livery='stock';
   private readonly planes=new Map<string,FormationPlane>();
   private slots=new Map<string,number>();
   private lastSend=0;
@@ -33,7 +35,10 @@ export class TasmanFlight {
   }
   dispose(){
     this.panel?.dispose();
-    for(const model of this.planes.values())model.root.removeFromParent();
+    for(const model of this.planes.values()){
+      disposeRemotePaint(model.root);
+      model.root.removeFromParent();
+    }
     this.planes.clear();
   }
 
@@ -70,6 +75,7 @@ export class TasmanFlight {
         this.planes.set(w.id,model);
         this.scene.add(model.root);
       }
+      paintRemote(model.root,w.livery);
       model.root.visible=true;
       const {pos,quat,throttle}=w.pose;
       model.root.position.set(pos.x,pos.y,pos.z);
@@ -84,6 +90,7 @@ export class TasmanFlight {
       }
     }
     for(const [id,plane] of this.planes)if(!plane.root.visible && !net.players.some(p=>p.id===id)){
+      disposeRemotePaint(plane.root);
       plane.root.removeFromParent();
       this.planes.delete(id);
     }
@@ -99,7 +106,7 @@ export class TasmanFlight {
     if(status.phase==='saved'||status.phase==='lost')this.resultTime+=dt;
     const {position:pos,velocity:vel,quaternion:quat,throttle,flaps}=f;
     const wet=f.telemetry.isOnWater;
-    net.sendWingmanState({name:'tasman',airframe:'rescue',flightId:this.flightId,onWater:wet,
+    net.sendWingmanState({name:'tasman',livery:this.livery,airframe:'rescue',flightId:this.flightId,onWater:wet,
       pose:{pos,quat,vel,throttle,flaps,hull},turret:{yaw:0,pitch:0,firing:false}});
     this.contacts(dt);
     this.raft!.update(dt,status,waveY);

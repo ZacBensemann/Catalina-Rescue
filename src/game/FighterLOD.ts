@@ -9,6 +9,7 @@ function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
   const span=mustang?5.65:zero?6:corsair?6.25:5.62;
   const tail=mustang?4.47:corsair?4.75:4.17;
   const parts:BufferGeometry[]=[];
+  const recognition=new Set<BufferGeometry>();
   const char=0x322621;
   function add(part:BufferGeometry,x:number,y:number,z:number,tint=paint,batch=parts){
     part.translate(x,y,z);
@@ -35,7 +36,9 @@ function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
     add(cap,0,.1,cut,char);
   }else add(oval(radius,.71,length),0,.1,center);
   add(oval(.43,.55,1.06),0,.76,.87,0x32495a);
-  add(new BoxGeometry(.17,1.55,1.02),0,.99,tail+.18,paint,aft);
+  const fin=new BoxGeometry(.17,1.55,1.02);
+  if(!section)recognition.add(fin);
+  add(fin,0,.99,tail+.18,paint,aft);
   add(oval(corsair?2.13:mustang?2.01:1.8,.12,.66),0,.39,tail,paint,aft);
   if(zero || corsair)add(oval(.72,.72,.88),0,.16,nose+.86);
   if(mustang)add(oval(.42,.46,.48),0,.18,nose+.43,0xb01a27);
@@ -55,7 +58,16 @@ function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
   }
   for(const sign of [-1,1])for(let i=1;i<stations.length;i++){
     const inner=stations[i-1],outer=stations[i];
-    if(section===sign && i===1){
+    if(!section && i===(corsair?2:1)){
+      // Match the 348..536 wing texture stations without an overlay mesh.
+      // Keep the existing Corsair kink just inboard of the recognition band.
+      const at=(u:number)=>inner.map((v,k)=>v+(outer[k]-v)*(u*span-inner[0])/(outer[0]-inner[0]));
+      const start=at(348/1024),end=at(536/1024);
+      wingPanel(sign,inner,start);
+      wingPanel(sign,start,end);
+      recognition.add(parts[parts.length-1]);
+      wingPanel(sign,end,outer);
+    }else if(section===sign && i===1){
       // Split inboard of the Corsair kink. The short dark panels close
       // both torn edges without changing the taper or dihedral.
       const at=(x:number)=>inner.map((v,k)=>v+(outer[k]-v)*x/outer[0]);
@@ -67,6 +79,16 @@ function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
     }else wingPanel(sign,inner,outer,paint,section===sign?fragment:parts);
   }
   const geometry=mergeGeometries(parts);
+  if(recognition.size){
+    const ranges:number[]=[];
+    let offset=0;
+    for(const part of parts){
+      const end=offset+part.attributes.position.count;
+      if(recognition.has(part))ranges.push(offset,end);
+      offset=end;
+    }
+    geometry.userData.fighterBands=ranges;
+  }
   geometry.computeBoundingSphere();
   return new Mesh(geometry,new MeshStandardMaterial({vertexColors:true,roughness:.55}));
 }

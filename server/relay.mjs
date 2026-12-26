@@ -18,6 +18,7 @@
  */
 
 import {arenaEvent,beforeSeatChange,isArenaMap,settleArenaDeadline,tickArena,updateArenaLoadout} from './arena.mjs';
+import {isArenaLivery} from './arena-codec.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -844,6 +845,10 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || client.id !== room.hostId) return;
       if (room.players.size < 2) return;
+      if (msg.x?.livery !== undefined && !isArenaLivery(msg.x.livery)) {
+        delete msg.x.livery;
+        rawText = JSON.stringify(msg);
+      }
       for (const p of room.players.values()) {
         // Controller phones receive the compact instruments event at 5 Hz.
         // Send formation data only to devices rendering the 3D scene.
@@ -857,6 +862,7 @@ function handleMessage(client, rawText) {
       if (client.seat !== 'wingman') return;
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || room.players.size < 2) return;
+      if (msg.livery !== undefined && !isArenaLivery(msg.livery)) delete msg.livery;
       msg.from = client.id;
       const out = JSON.stringify(msg);
       for (const p of room.players.values()) {
