@@ -86,6 +86,10 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return [title, orders, 'Fly dogfight'];
     }
     case 'free': {
+      if(naval==='blackout')return ['Operation Blackout',
+        (low?'Switch to bombs. ':'')+
+        'Bomb radar, then sink two boats. Or bomb fuel, then scout two. Fly over the tender at 60–450 m to finish.',
+        'Launch Blackout'];
       if(naval==='coastal')return ['Coastal Strike',
         (low?'Torpedo a gunboat and switch to bombs for the battery. ':'B-25 · High approach recommended. ')
         +'Sink any one gunboat and destroy the radar-guided shore battery in either order. No fighters. Overfly the tender at 60–450 m to finish.',

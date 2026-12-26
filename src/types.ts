@@ -60,6 +60,7 @@ export interface MissionConfig {
   carrierStart?:boolean;
   breakwater?:boolean;
   coastalStrike?:boolean;
+  blackout?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
   arena?:import('./game/Arena').ArenaState;
   localArena?:import('./game/LocalArena').LocalArenaOptions;
@@ -266,6 +267,7 @@ export interface HudSnapshot {
   breakwater?:import('./game/Breakwater').Breakwater['state'] & {
     order:string;
     pursuers:number;
+    fuel?:{x:number,z:number,distance:number,screenX:number,screenY:number,visible:boolean};
     radar:{x:number,z:number,distance:number,screenX:number,screenY:number,visible:boolean};
     target?:{x:number,z:number,bearing:number,distance:number};
   };

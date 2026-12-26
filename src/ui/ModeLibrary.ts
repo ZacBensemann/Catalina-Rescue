@@ -29,6 +29,7 @@ const [solo,flight,multi]:Category[]=[
     ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
     ['breakwater','Operation Breakwater','Scout patrols or risk a fighter chase','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
     ['coastal','Coastal Strike','Hit a gunboat and the shore battery','M2 20h20M3 16l2-5h8l3 5H3l-1 4M10 11l9-7m-7 8 9-7M7 7V3M5 5h4'],
+    ['blackout','Operation Blackout','Choose a radar strike or a fuel raid','M5 5a10 10 0 0 0 14 14ZM12 12l7-7M17 4a3 3 0 0 1 3 3M16 1a7 7 0 0 1 7 7M9 16l-4 6h14l-4-4'],
     ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
     ['volcano','Volcanic Evacuation','Race to save three groups in the Catalina','M2 20 9 8h6l7 12ZM7 12l4 2 2-3 4 2M12 5V2M8 5 5 3m11 2 3-2'],
   ]},
@@ -68,6 +69,7 @@ solo.modes.push(...natureCards,
 );
 multi.modes.push(['coop-custom','Rescue crew','Share one Catalina · Pilot, Gunner and Ops',solo.modes.find(m=>m[0]==='custom')![3]]);
 multi.modes.push(['coop-coastal','Coastal Strike','Split the gunboat and shore targets',solo.modes.find(m=>m[0]==='coastal')![3]]);
+multi.modes.push(['coop-blackout','Operation Blackout','Choose a target together and cover the return',solo.modes.find(m=>m[0]==='blackout')![3]]);
 for(const [id,name,detail,path] of natureCards){
   if(id==='canyon')multi.modes.push(['coop-canyon','Canyon Racing','Race through the arches · 2–12 pilots',path]);
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
@@ -89,7 +91,7 @@ function sortie(id:string){
   if(id==='coop-tasman')return 'tasman';
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom'||id==='coop-custom')return '';
-  if(['formation','naval','breakwater','coastal','coop-coastal','deck'].includes(id))return 'free';
+  if(['formation','naval','breakwater','coastal','coop-coastal','blackout','coop-blackout','deck'].includes(id))return 'free';
   return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
 }
 

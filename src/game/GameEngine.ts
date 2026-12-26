@@ -24,8 +24,9 @@ import {viewport,watchViewport} from '../ui/Viewport';
 import {standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
 import {TouchPilot} from '../input/TouchPilot';
 import type {Graphics} from '../graphics/Graphics';
+import { FuelDepot } from '../entities/FuelDepot';
 import { CoastalRadar } from '../entities/CoastalRadar';
-import { Breakwater, onBombRun, radarSite } from './Breakwater';
+import { Breakwater, onBombRun } from './Breakwater';
 import {formationEngines,formationEngineHint} from './FormationEngines';
 import {FormationSmoke} from './FormationSmoke';
 import { Formation } from './Formation';
@@ -130,7 +131,10 @@ export class GameEngine {
     this.inspecting=false;
   }
   private station?:CoastalRadar;
-  private readonly mast=new THREE.Vector3(radarSite.x,radarSite.y+20,radarSite.z);
+  private depot?:FuelDepot;
+  private depotHp=100;
+  private readonly tanks=new THREE.Vector3();
+  private readonly mast=new THREE.Vector3();
   private radarNoticeUntil=0;
   private stationHealth=100;
   private stationSmoke=0;
@@ -1292,6 +1296,9 @@ export class GameEngine {
     this.bilge=undefined;
     this.pumpRequested=this.hullDrill=false;
     this.wetGrace=this.sunkElapsed=0;
+    this.depot?.dispose();
+    this.depot=undefined;
+    this.depotHp=100;
     this.torpedoes?.dispose();
     this.natureWeather?.dispose();
     this.natureWeather=undefined;
@@ -1519,11 +1526,19 @@ export class GameEngine {
       this.formation.fighter=this.landPlane && isFighter(config.model)?config.model:undefined;
       this.formation.boats=config.enemyGunboats;
       if(config.breakwater && config.sortie==='free' && config.enemyGunboats===3){
-        this.formation.breakwater=this.world.coastalDefence=new Breakwater(config.coastalStrike);
+        const operation=new Breakwater(config.coastalStrike,config.blackout,config.pacificMap);
+        this.formation.breakwater=this.world.coastalDefence=operation;
+        const {radarSite,fuelSite,patrols}=operation;
+        this.mast.set(radarSite.x,radarSite.y+20,radarSite.z);
+        this.tanks.set(fuelSite.x,fuelSite.y+10,fuelSite.z);
+        if(config.blackout){
+          this.depot=new FuelDepot(this.scene);
+          this.depot.root.position.copy(fuelSite);
+        }
         this.station=new CoastalRadar(this.scene,new THREE.Vector3().copy(radarSite),config.coastalStrike);
         // A straight 14-second run to the first patrol, independent of cruise speed.
         if(!config.navalLow)this.flight.position.z=14*this.flight.velocity.length()-423;
-        const patrols=[[108,-350],[1200,400],[-1040,400]];
+        this.flight.position.x+=operation.laneX;
         this.entities.enemies.forEach((boat,i)=>{
           boat.position.set(patrols[i][0],0,patrols[i][1]);
           boat.mesh.position.copy(boat.position);
@@ -2716,7 +2731,18 @@ export class GameEngine {
       shared ? undefined : this.formation?.escorts
     );
 
+    if(this.depot && this.world.coastalDefence){
+      const hp=this.world.coastalDefence.state.fuelHp??100;
+      this.depot.update(dt,hp);
+      if(!hp && this.depotHp>0){
+        this.entities.spawnExplosion(this.tanks,0xff9229,40,24);
+        this.sound.playExplosion(true);
+        this.coopCrew.say('OPS','Fuel depot destroyed. No more fighters can launch.', 'info','depot_down',5);
+      }
+      this.depotHp=hp;
+    }
     if(this.station && this.world.coastalDefence){
+      const {radarSite}=this.world.coastalDefence;
       const hp=this.world.coastalDefence.state.radarHp;
       this.station.sync(dt,hp,this.flight.position);
       if(!hp && this.stationHealth>0){
@@ -2741,6 +2767,7 @@ export class GameEngine {
       if(op.state.scrambled>dispatched){
         this.entities.scramblePatrol(op.state.scrambled);
         this.coopCrew.say('OPS',dispatched?'Two more fighters inbound!':
+          op.state.blackout?'Fighters inbound! Hit the fuel tanks to stop reinforcements.':
           op.state.radarHp?'Fighters inbound! Knock out the radar to stop reinforcements.':'Two fighters inbound! Radar down, no reinforcements.',
           'warn','patrol_scramble',5);
       }
@@ -3036,20 +3063,36 @@ export class GameEngine {
     const lead=multiplayer.isHost;
     const formation=this.formation;
     const radarScreen=this.station?this.projectToScreen(this.mast):undefined;
+    const fuelScreen=this.depot?this.projectToScreen(this.tanks):undefined;
     const patrol=formation?.breakwater && radarScreen ? {
+      fuel:fuelScreen?{x:this.tanks.x,z:this.tanks.z,distance:this.flight.position.distanceTo(this.tanks),
+        screenX:fuelScreen.x,screenY:fuelScreen.y,visible:fuelScreen.inFront}:undefined,
       ...formation.breakwater.guide(this.entities.enemies,this.flight.position),
-      radar:{x:radarSite.x,z:radarSite.z,distance:this.flight.position.distanceTo(this.mast),
+      radar:{x:this.mast.x,z:this.mast.z,distance:this.flight.position.distanceTo(this.mast),
         screenX:radarScreen.x,screenY:radarScreen.y,visible:radarScreen.inFront}
     }:undefined;
-    if(patrol && !patrol.coastalStrike && this.simTime<this.radarNoticeUntil && patrol.stage!=='complete'){
+    if(patrol && !patrol.coastalStrike && !patrol.blackout && this.simTime<this.radarNoticeUntil && patrol.stage!=='complete'){
       patrol.order='Radar down +350 · Gunboat range 260 m';
       patrol.target=undefined;
+    }
+    if(patrol?.blackout && patrol.stage==='opening' && !this.torpedoSelected && this.simTime>=this.bombReady){
+      const run=formation?.breakwater?.approach(this.flight.position,this.flight.velocity);
+      if(run){
+        const off=Math.round(Math.abs(run.lateral));
+        const aim=off>18?(run.lateral<0?'Left ':'Right ')+off+' m':'On line';
+        patrol.order=run.name+' · '+aim+' · Release in '+Math.ceil(run.seconds)+' s';
+        patrol.target=undefined;
+      }
     }
     if(patrol && this.simTime>=this.bombReady && formation?.breakwater?.radarRun(this.flight.position,this.flight.velocity)){
       patrol.order=this.torpedoSelected?'Switch to bombs for radar':'DROP NOW · Coastal radar';
       patrol.target=undefined;
     }
-    if(patrol && !patrol.coastalSunk && !this.torpedoSelected && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
+    if(patrol?.blackout && this.simTime>=this.bombReady && formation?.breakwater?.fuelRun(this.flight.position,this.flight.velocity)){
+      patrol.order=this.torpedoSelected?'Switch to bombs for fuel depot':'DROP NOW · Fuel depot';
+      patrol.target=undefined;
+    }
+    if(patrol && !(patrol.blackout && patrol.stage==='opening') && !patrol.coastalSunk && !this.torpedoSelected && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
        onBombRun(this.flight.position,this.flight.velocity,this.entities.enemies))patrol.order='DROP NOW · Bomb run';
     if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){
       if(lead)formation.recordLoss(this.flight);

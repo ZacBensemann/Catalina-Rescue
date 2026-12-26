@@ -1447,6 +1447,11 @@ export class MissionEntities {
       let remove=this.advanceRound(p,dt,time,seaState);
 
       const radar=this.world.coastalDefence;
+      if(!remove && p.fromPlayer && radar?.state.blackout && radar.hitsFuel(p.position,p.velocity,dt)){
+        if(!shared && radar.state.fuelHp)radar.damageFuel(p.damage);
+        this.spawnFireFlash(p.position,0xffad4c,4,.12);
+        remove=true;
+      }
       if(!remove && p.fromPlayer && radar?.hitsRadar(p.position,p.velocity,dt)){
         if(!shared && radar.state.radarHp)radar.damageRadar(p.damage);
         this.spawnFireFlash(p.position,0xffad4c,4,.12);
@@ -1514,7 +1519,7 @@ export class MissionEntities {
     // Resolve damage before firing, including the tick that destroys the radar.
     const defence=this.world.coastalDefence;
     if(!shared && this.coastalAuthority && defence?.state.coastalStrike){
-      const gun=this.shoreGun??=new CoastalGun();
+      const gun=this.shoreGun??=new CoastalGun(defence.radarSite);
       const aim=gun.step(dt,defence.state,this.world,playerPos,playerVel,difficulty);
       if(aim)this.spawnEnemyProjectile(gun.muzzle,aim,shoreSpeed,enemyDmg);
     }

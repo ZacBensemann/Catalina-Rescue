@@ -34,11 +34,18 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
   if(cfg.volcano && cfg.sortie==='free'){
     cfg.loadout=wingKit();
     cfg.model='catalina';
-    cfg.carrierStart=cfg.coastalStrike=cfg.breakwater=false;
+    cfg.carrierStart=cfg.blackout=cfg.coastalStrike=cfg.breakwater=false;
     cfg.rescueCount=3;
     cfg.enemyGunboats=cfg.enemyFighters=cfg.mineCount=cfg.escorts=0;
   }
   if(!cfg.nature){
+    if(cfg.blackout && cfg.sortie==='free'){
+      cfg.breakwater=true;
+      cfg.coastalStrike=cfg.carrierStart=false;
+      cfg.enemyGunboats=3;
+      cfg.model??='mitchell';
+      cfg.navalLow??=false;
+    }
     if(cfg.conditions)cfg.weather=cfg.conditions.weather;
     return;
   }
@@ -54,7 +61,7 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
   if(cfg.nature==='fire' || cfg.nature==='tag' || racing){
     cfg.model=cfg.nature==='tag'?'corsair':'catalina';
     cfg.loadout=wingKit();
-    cfg.carrierStart=cfg.coastalStrike=cfg.breakwater=cfg.duel=cfg.series=false;
+    cfg.carrierStart=cfg.blackout=cfg.coastalStrike=cfg.breakwater=cfg.duel=cfg.series=false;
     cfg.mineCount=cfg.rescueCount=cfg.escorts=cfg.enemyGunboats=cfg.enemyFighters=0;
   }
 }
@@ -596,9 +603,10 @@ export function startGame(crew: CrewLink) {
       cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);
     }
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
-    const patrol=world.extra?.breakwater as {coastalStrike?:boolean}|undefined;
+    const patrol=world.extra?.breakwater as {coastalStrike?:boolean,blackout?:boolean}|undefined;
     cfg.breakwater=cfg.enemyGunboats===3 && !!patrol;
     cfg.coastalStrike=cfg.breakwater && patrol?.coastalStrike===true;
+    cfg.blackout=cfg.breakwater && !cfg.coastalStrike && patrol?.blackout===true;
     cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
     prepareFlight(cfg,settings);
     lastConfig=cfg;

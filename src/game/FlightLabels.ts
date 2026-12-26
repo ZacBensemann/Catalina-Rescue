@@ -30,6 +30,7 @@ export function modeLabel(config: MissionConfig): string {
   if (config.qualification) return 'Carrier qualification';
   if (config.nature) return natureNames[config.nature];
   if (config.volcano) return 'Volcanic Evacuation';
+  if (config.blackout) return 'Operation Blackout';
   if (config.breakwater) return config.coastalStrike?'Coastal Strike':'Operation Breakwater';
   if (config.sortie === 'circuit') return courses[config.pacificMap ?? 'lagoon'].name;
   if (config.sortie === 'dogfight') return 'Island Fury';

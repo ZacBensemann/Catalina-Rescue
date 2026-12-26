@@ -338,6 +338,7 @@ const publicModes=new Map(Object.entries({
   arena:'ffa',teams:'teams',quick:'quick',control:'control',hop:'rotating',flags:'flags',
   duel:'duel',series:'series',coop:'coop',formation:'free',free:'free',deck:'deck',
   naval:'naval',breakwater:'breakwater',coastal:'coastal','coop-coastal':'coastal','coop-custom':'rescue',
+  blackout:'blackout','coop-blackout':'blackout',
   'coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag','coop-canyon':'canyon'
 }));
 function publicDirectory(client) {

@@ -12,6 +12,18 @@
   margin-top:2px;
 }
 #breakwater-pursuit.clear { color:#91efd5 }
+#breakwater-pursuit.blackout-choice {
+  white-space:pre-line;
+  color:#91efd5;
+  font-weight:650;
+}
+#breakwater-pursuit.blackout-choice::first-line { color:#ffbf83 }
+#hud-markers .fuel-target .em-dist {color:#98f8ea}
+#hud-markers .fuel-target .em-hp i {background:#7ff5e5}
+#hud-markers .fuel-target.below-site {
+  transform:translate(-50%,90%);
+  flex-direction:column-reverse;
+}
 @media(max-height:540px),(max-width:910px) {
   #hud-root #run-guide:has(#breakwater-pursuit) {
     font-size:11px;

@@ -8,7 +8,8 @@ type Terrain={getIslandCollisionHeight(x:number,z:number):number};
 /** A ranging pair followed by corrected pairs. The mount does not track
  * through terrain. Once fired, each tracer flies straight for up to 2.6 s. */
 export class CoastalGun {
-  readonly muzzle=new Vector3(radarSite.x+10,13,radarSite.z);
+  readonly muzzle:Vector3;
+  constructor(site=radarSite){this.muzzle=new Vector3(site.x+10,13,site.z);}
   private delay=.65;
   private fired=0;
 

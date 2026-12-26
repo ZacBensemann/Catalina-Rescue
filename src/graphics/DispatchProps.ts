@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {FuelDepot} from '../entities/FuelDepot';
 import {CoastalRadar} from '../entities/CoastalRadar';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
@@ -397,6 +398,7 @@ export class DispatchProps {
   private readonly root=new T.Group();
   readonly canyon?:ReturnType<typeof canyon>;
   private readonly escorts:T.Mesh[]=[];
+  private depot?:FuelDepot;
   private battery?:CoastalRadar;
   private flare?:T.Sprite;
   private volcano?:Volcano;
@@ -468,7 +470,7 @@ export class DispatchProps {
       }
     }else if(opts.sortie==='circuit')this.root.add(circuit());
     else if(!opts.carrier && (opts.sortie==='run' || opts.sortie==='search' || opts.sortie==='emergency'
-      || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater' || opts.naval==='coastal')){
+      || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater' || opts.naval==='coastal' || opts.naval==='blackout')){
       const p=new Paint();
       if(opts.sortie!=='search')transport(p,-395,-241);
       if(opts.sortie==='run' || opts.sortie==='custom'||opts.sortie==='search'){
@@ -487,7 +489,11 @@ export class DispatchProps {
           p.oval(0xfff4d5,x,2,z,3.1,.58,3.1);
         }
       }else{
-        if(opts.naval==='coastal')this.battery=new CoastalRadar(this.root,new T.Vector3(-330,5,-330),true);
+        if(opts.naval==='blackout'){
+          this.depot=new FuelDepot(this.root);
+          this.depot.root.position.set(-330,5,-330);
+          this.battery=new CoastalRadar(this.root,new T.Vector3(-222,5,-275),false);
+        }else if(opts.naval==='coastal')this.battery=new CoastalRadar(this.root,new T.Vector3(-330,5,-330),true);
         else transport(p,-330,-330);
         transport(p,-438,-355);
       }
@@ -549,6 +555,7 @@ export class DispatchProps {
 
   dispose(){
     this.root.removeFromParent();
+    this.depot?.dispose();
     this.recovery?.dispose();
     this.recovery=undefined;
     this.precision?.dispose();

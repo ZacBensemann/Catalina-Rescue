@@ -1814,8 +1814,11 @@ export class CrewLink {
     const series=snap.duel?.series;
     const rescue=snap.tasmanRescue;
     const patrol=snap.breakwater;
-    const navalMode=patrol?.coastalStrike?'Coastal Strike':'Breakwater';
-    const site=patrol?.coastalStrike?(patrol.radarHp?' · Battery '+patrol.radarHp+'%':' · Battery disabled'):
+    const navalMode=patrol?.blackout?'Operation Blackout':patrol?.coastalStrike?'Coastal Strike':'Breakwater';
+    const site=patrol?.blackout
+      ? patrol.stage==='return' || patrol.stage==='complete'?''
+        :' · Radar '+(patrol.radarHp?patrol.radarHp+'%':'offline')+' · Fuel '+(patrol.fuelHp?patrol.fuelHp+'%':'destroyed')
+      : patrol?.coastalStrike?(patrol.radarHp?' · Battery '+patrol.radarHp+'%':' · Battery disabled'):
       patrol?.radarHp?'':' · Radar offline';
     const bail=!rescue && snap.missionState==='playing'?snap.tasmanBail:undefined;
     const goal = bail ? (bail.descending?'Watch for SOS after splashdown.':bail.ready?'Stand by for the pilot to bail out.':'Wait for the pilot to reach the bailout zone over water.')

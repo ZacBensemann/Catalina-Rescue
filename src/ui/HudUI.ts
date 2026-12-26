@@ -50,6 +50,17 @@ function clockText(seconds:number):string {
   return String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
 }
 
+// A boat which was scouted and later sunk still counts once.
+function blackoutProgress(snap:HudSnapshot,op:NonNullable<HudSnapshot['breakwater']>){
+  let remaining=0;
+  for(const e of snap.enemies){
+    if(e.kind!=='gunboat' || e.hpRatio<=0)continue;
+    if(op.firstSite==='fuel' && op.scanned.includes(e.id))continue;
+    remaining++;
+  }
+  return Math.min(2,3-remaining);
+}
+
 function betaClosed(arena:HudSnapshot['arena']):boolean {
   return !!arena && !arena.local && (!!arena.betaEnded || arena.betaSeconds===0);
 }
@@ -902,7 +913,7 @@ export class HudUI {
 
   // Only the visible slots are attached. Slots carry no aircraft or team
   // identity, so a camera cut or team switch can reuse them immediately.
-  private showMarker(index:number,x:number,y:number,hp:number,text:string,coastal=false){
+  private showMarker(index:number,x:number,y:number,hp:number,text:string,coastal=false,fuel=false){
     let marker=this.markerPool[index];
     if(!marker){
       const root=document.createElement('div');
@@ -920,6 +931,7 @@ export class HudUI {
       marker=this.markerPool[index]={root,bar,fill,label,coastal:false};
     }
     const {root,bar,fill,label}=marker;
+    if(coastal || marker.coastal)root.classList.toggle('fuel-target',fuel);
     if(coastal!==marker.coastal){
       marker.coastal=coastal;
       root.classList.toggle('coastal-target',coastal);
@@ -992,7 +1004,7 @@ export class HudUI {
       setReadout(q('#mission-act-notice'),director.notice || (director.cover?'Tender AA cover active':''));
     }
     const operation=snap.breakwater;
-    const intercept=operation?.route==='strike' && !operation.coastalStrike && (operation.stage==='strike'||operation.stage==='return');
+    const intercept=operation?.blackout || (operation?.route==='strike' && !operation.coastalStrike && (operation.stage==='strike'||operation.stage==='return'));
     if(!intercept && this.interceptNotice.parentElement)this.interceptNotice.remove();
     let pill = snap.extractionReady
       ? 'EXTRACT TO TENDER'
@@ -1027,16 +1039,17 @@ export class HudUI {
     if(operation){
       const guide=q('#run-guide');
       const target=operation.target;
-      let cue=operation.order;
+      let cue=operation.blackout && !operation.firstSite && operation.target?'Choose your first target':operation.order;
       if(target){
         const course=String(Math.round(target.bearing)%360).padStart(3,'0');
         const distance=target.distance<1000 ? Math.round(target.distance/5)*5+' m' : (target.distance/1000).toFixed(1)+' km';
-        cue+='  /  '+course+'° · '+distance;
+        const site=operation.blackout && !operation.firstSite && !cue.includes('DROP NOW')?
+          (target.z===operation.fuel?.z?'Fuel ':'Radar '):'';
+        cue+='  /  '+site+course+'° · '+distance;
       }
       setReadout(guide,cue);
       if(intercept){
-        // A radar hit prevents future pairs only. Keep live threats visible
-        // alongside the original order, including time-critical drop cues.
+        // Keep live threats visible alongside time-critical drop cues.
         const notice=this.interceptNotice;
         if(!notice.parentElement){
           notice.id='breakwater-pursuit';
@@ -1046,10 +1059,16 @@ export class HudUI {
         const fighters=operation.pursuers;
         const count=fighters?fighters+(fighters===1?' fighter':' fighters'):'Skies clear';
         const pending=6-operation.scrambled;
-        const warning=!operation.radarHp?'Radar off · '+count:
+        const opening=operation.blackout && !operation.firstSite;
+        notice.classList.toggle('blackout-choice',!!opening);
+        const warning=opening?'Radar first → Sink 2 boats · Weaker guns\nFuel first → Scout 2 boats · Stop launches'+(fighters?'\n'+count+' in pursuit':''):
+          operation.blackout?count+' · '+(!operation.fuelHp?
+            (operation.radarHp?'Launches stopped · Radar optional':'Launches stopped · Guns weakened'):
+            pending>0?'Fuel optional · Stop launches':'All waves launched'):
+          !operation.radarHp?'Radar off · '+count:
           pending>0?count+' · Destroy radar to stop '+pending+' more':
           fighters?count+' in pursuit · Evade or engage':'Skies clear · All waves down';
-        notice.classList.toggle('clear',!fighters&&(!operation.radarHp||!pending));
+        notice.classList.toggle('clear',!fighters&&(!(operation.blackout?operation.fuelHp:operation.radarHp)||!pending));
         setReadout(notice,warning);
       }
     }else if (snap.sortie && !snap.arena) {
@@ -1185,7 +1204,12 @@ export class HudUI {
         setReadout(q('#run-guide'),cue + '   ·   ' + turn + '   ·   ' + Math.round(target.distance) + 'm');
       }
     }
-    if(operation?.coastalStrike){
+    if(operation?.blackout){
+      const task=!operation.firstSite?'CHOOSE FIRST SITE':
+        operation.stage==='return'?'RETURN TO TENDER':operation.stage==='complete'?'COMPLETE':
+        (operation.firstSite==='fuel'?'SCOUT ':'SINK ')+blackoutProgress(snap,operation)+'/2';
+      pill='BLACKOUT  /  '+task;
+    }else if(operation?.coastalStrike){
       const objectives=operation.stage==='strike'?
         (operation.coastalSunk?'BOAT SUNK':'SINK 1 BOAT')+' · '+(operation.radarHp?'RADAR '+operation.radarHp+'%':'BATTERY OFF'):
         operation.stage.toUpperCase()+' · '+snap.score+' PTS';
@@ -1495,12 +1519,24 @@ export class HudUI {
       }
     }
     const radar=operation?.radar;
+    const fuel=operation?.fuel;
+    let radarShown=false;
     if(radar?.visible && radar.screenX>.06 && radar.screenX<.94 && radar.screenY>.1 && radar.screenY<.9 &&
       !panel.hidesMarker(radar.screenX*width,radar.screenY*height,66)){
       const hp=operation!.radarHp;
       const site=operation!.coastalStrike?'BATTERY RADAR':'RADAR';
       this.showMarker(visibleMarkers++,radar.screenX,radar.screenY,hp,
         site+' '+(hp?hp+'%':'OFF')+' · '+Math.round(radar.distance)+'m',true);
+      radarShown=true;
+    }
+    if(operation?.blackout && fuel?.visible && fuel.screenX>.06 && fuel.screenX<.94 &&
+       fuel.screenY>.1 && fuel.screenY<.9 && !panel.hidesMarker(fuel.screenX*width,fuel.screenY*height,66)){
+      const hp=operation.fuelHp??100;
+      const marker=this.showMarker(visibleMarkers++,fuel.screenX,fuel.screenY,hp,
+        'FUEL '+(hp?hp+'%':'OFF')+' · '+Math.round(fuel.distance)+'m',true,true);
+      // Both landmarks are close to the default flight line. Split labels on a head-on pass.
+      marker.classList.toggle('below-site',!!radar && radarShown &&
+        Math.abs(fuel.screenX-radar.screenX)*width<150 && Math.abs(fuel.screenY-radar.screenY)*height<32);
     }
     while(this.markersLayer.childElementCount>visibleMarkers)this.markersLayer.lastElementChild!.remove();
 
@@ -1620,6 +1656,17 @@ export class HudUI {
           setReadout(retry,'Retry route');
           (retry.hidden?q('#btn-end-lobby'):retry).focus({preventScroll:true});
         }
+        return;
+      }
+      if(operation?.blackout&&!snap.standings?.rejoin){
+        const won=snap.missionState==='victory';
+        const route=!operation.firstSite?'Neither site disabled':
+          (operation.firstSite==='fuel'?'Fuel first · Recon ':'Radar first · Strike ')+blackoutProgress(snap,operation)+'/2';
+        const sites=!operation.fuelHp&&!operation.radarHp?' · Both sites disabled':'';
+        const pursuit=operation.scrambled?' · '+operation.pursuers+' of '+operation.scrambled+' fighters left':'';
+        const outcome=won?'Tender reached':snap.impactReason || 'Return incomplete';
+        setReadout(q('#end-title'),won?'Blackout complete':'Blackout lost');
+        setReadout(q('#end-summary'),route+sites+pursuit+' · '+outcome+' · '+snap.score+' points');
         return;
       }
       if(operation?.coastalStrike&&!snap.standings?.rejoin){

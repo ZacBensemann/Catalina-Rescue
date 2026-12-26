@@ -514,6 +514,15 @@ export class FlightMap {
         c.restore();
         return;
       }
+      if(kind==='fuel'){
+        c.moveTo(0,-6);
+        c.bezierCurveTo(-1,-4,-5,0,-5,2);
+        c.bezierCurveTo(-5,8,5,8,5,2);
+        c.bezierCurveTo(5,0,1,-4,0,-6);
+        c.fill();c.stroke();
+        c.restore();
+        return;
+      }
       if(kind==='radar'){
         c.strokeStyle=color;
         c.lineWidth=2;
@@ -767,6 +776,8 @@ export class FlightMap {
     }
     const radar=snap.breakwater?.radar;
     if(radar)marker(radar.x,radar.z,snap.breakwater?.radarHp?'#ffac67':'#99acb0',snap.breakwater?.coastalStrike?'battery':'radar');
+    const depot=snap.breakwater?.fuel;
+    if(depot)marker(depot.x,depot.z,snap.breakwater?.fuelHp?'#7ff5e5':'#99acb0','fuel');
     const next=snap.breakwater?.target;
     if(next)marker(next.x,next.z,'#ffda68','breakwater');
     dot(14,14,10,'#041d29ca');

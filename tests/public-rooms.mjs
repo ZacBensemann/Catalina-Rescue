@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createRelayServer} from '../server/relay.mjs';
+import {packWorldSnapshot,unpackWorldSnapshot} from '../src/net/MultiplayerProtocol.ts';
+import {Breakwater} from '../src/game/Breakwater.ts';
 
 // Use hosted routing on an ephemeral loopback listener. The static handler
 // rejects unregistered assets just as hosted.mjs does for /rooms.
@@ -109,10 +111,49 @@ test('The lobby preview only shows a host-selected known game and map',async t=>
   plan(host,'coop-canyon','rift');
   await host.publish(true);
   assert.deepEqual(await visitor.browse(),[{listing,players:2,capacity:12,active:false,mode:'canyon',map:'rift'}]);
+  for(const choice of ['blackout','coop-blackout']){
+    plan(host,choice,'lagoon');
+    await host.publish(true);
+    assert.deepEqual(await visitor.browse(),[{listing,players:2,capacity:16,active:false,mode:'blackout',map:'lagoon'}]);
+  }
   for(const [choice,map] of [['__proto__','rift'],['duel','Secret']]){
     plan(host,choice,map);
     await host.publish(true);
     onlyListing(await visitor.browse(),2);
+  }
+});
+
+test('Operation Blackout shares the chosen branch and site damage with a late wingman only inside the flight',{timeout:8000},async t=>{
+  const {host,visitor,open}=await setup(t);
+  host.send({t:'evt',kind:'flightPlan',data:{choice:'coop-blackout',map:'lagoon'}});
+  await host.publish(true);
+  const [{listing}]=await visitor.browse();
+  const boats=[1,2,3].map(n=>({id:'gunboat-'+n,position:{x:500*n,z:0}}));
+  let wing;
+  for(const firstSite of ['radar','fuel']){
+    const strike=firstSite==='radar';
+    const mission=new Breakwater(false,true);
+    mission.damageRadar(strike?100:25);
+    mission.damageFuel(strike?60:100);
+    mission.update(45,boats,[]);
+    assert.equal(mission.state.route,strike?'strike':'recon');
+    const extra={sortie:'free',map:'lagoon',flightId:strike?42:43,boats:3,fighter:'mitchell',breakwater:mission.state};
+    if(!wing){
+      wing=await open();
+      await wing.request({t:'join',listing},'welcome');
+    }
+    const snap=wing.request(null,'snap');
+    host.send(packWorldSnapshot({
+      ship:{pos:{x:0,y:320,z:0},quat:{x:0,y:0,z:0,w:1},vel:{x:0,y:0,z:-60},hull:1,throttle:.8,flaps:0},
+      tick:1,turret:{yaw:0,pitch:0,firing:false},enemies:[],objectives:[],
+      mission:{state:'playing',missionTime:45,score:350,rescued:0,defused:0,enemiesDestroyed:0},extra
+    },5000));
+    const received=unpackWorldSnapshot(await snap).extra;
+    assert.deepEqual(received,extra);
+    const remote=new Breakwater(false,received.breakwater.blackout);
+    remote.sync(received.breakwater);
+    assert.deepEqual(remote.state,mission.state);
+    assert.deepEqual(await visitor.browse(),[{listing,players:2,capacity:16,active:false,mode:'blackout',map:'lagoon'}]);
   }
 });
 
