@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `d96281c` verified on Fly v119 in Singapore. Checked four terrain files, their credits and the two-pilot Homeward Run reconnaissance, matching points and return to the same private room. The offline history contains 69 milestones across 141 views with 236 captures. Tested navigation and comparisons at desktop and narrow widths with all 227 earlier image checksums preserved. See HANDOFF.md.
+
 - Codex `d96281c` — Fjord Pursuit. See GAME_DESIGN.md for the three courses, pursuit, HUD, visibility, evasion and scoring. Added FjordRoutes, FjordHunters, FjordPursuit, FjordScene, FjordDisplay and fjord-display.css. Updated server/relay.mjs, AlpineJoin, FighterLOD, FlightLabels, Formation, GameEngine, DispatchProps, DispatchScene, MultiplayerClient, MultiplayerProtocol, startGame, style.css, types, CrewLink, DispatchBrief, DispatchPreview, FlightMap, HudUI, LobbyUI, ModeLibrary, PublicFlights, package.json, tests/fjord*, flight_menu.py, hosted.py, mode_library.py, profile_network.mjs and public-client.mjs. Passed 1,899 tests and the public build. Real flight dynamics and simulated control inputs escaped all three routes in calm air. Browser checks covered recon and pursuit, desktop, cockpit, touch, squall, rear contacts, an actual fighter tag, the debrief, paired pilots, lobby return and mode selection.
 
 - Codex `787f0d6` verified on Fly v118 in Singapore. Confirmed the terrain files and credits, then used a private production room to guide the lead C172 to Stirling Falls with an emulated touch navigator. The wing pilot stayed on NZMF. The local history now has 68 milestones, 132 views and 227 captures. Verified the previous 220 image hashes and tested desktop and phone layouts offline. See HANDOFF.md.
