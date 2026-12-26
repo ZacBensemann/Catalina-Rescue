@@ -605,7 +605,7 @@ export class MultiplayerClient {
       const {listing,players,capacity,active,map,mode}=entry;
       const view:PublicRoom={listing,players,capacity,active};
       if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift','tasman','queenstown'].includes(map))view.map=map;
-      if(typeof mode==='string' && ['quick','ffa','teams','flags','rotating','control','duel','series','coop','free','deck','naval','breakwater','coastal','blackout','rescue','volcano','fire','tag','canyon'].includes(mode))view.mode=mode;
+      if(typeof mode==='string' && ['quick','ffa','teams','flags','rotating','control','duel','series','coop','free','deck','naval','breakwater','coastal','blackout','rescue','volcano','fire','tag','canyon','alpine'].includes(mode))view.mode=mode;
       return view;
     });
   }
@@ -626,7 +626,7 @@ export class MultiplayerClient {
         }
       }
       const reply=await this.awaitReply<RoomStateMsg|false>(
-        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true,alpineFlight:true});
+        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true,alpineFlight:true,alpineRescue:true});
       return reply || null;
     } finally {
       this.joining=false;

@@ -84,6 +84,7 @@ export class CrewLink {
   private raceWaiting=false;
   private raftDrill=false;
   private alpineFlight=false;
+  private mountainRescue=false;
   private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
   private mapSelectable=false;
@@ -239,7 +240,8 @@ export class CrewLink {
           <small id="link-controller"></small><p id="link-instruments">Waiting for the pilot</p>
           <div id="link-objective" aria-live="polite"></div>
           <section id="link-navigation" hidden>
-            <p>Choose a destination for the pilot. The gold course line updates on the flight map.</p>
+            <p id="link-navigation-prompt">Choose a destination for the pilot. The gold course line updates on the flight map.</p>
+            <p id="link-rescue-target" hidden></p>
             <div class="link-grid" id="link-destinations"></div>
           </section>
           <div id="link-monitor" hidden>
@@ -637,7 +639,16 @@ export class CrewLink {
       this.received = performance.now();
       this.field('#link-sortie').textContent = (this.pilot()===net.room?.hostId?'Lead flight · ':'Wing flight · ') + String(msg.data.sortie ?? 'Waiting');
       const navigation=msg.data.navigation===true && !this.raftPhase && net.mySeat!=='wingman';
-      if(navigation)this.destinations(msg.data.queenstown===true,msg.data.destination);
+      if(navigation){
+        const target=msg.data.queenstown===true && typeof msg.data.rescueTarget==='string'
+          ? msg.data.rescueTarget.slice(0,180) : '';
+        this.field('#link-navigation-prompt').hidden=!!target;
+        this.field('#link-destinations').hidden=!!target;
+        const detail=this.field('#link-rescue-target');
+        detail.hidden=!target;
+        if(target)detail.textContent=target;
+        else this.destinations(msg.data.queenstown===true,msg.data.destination);
+      }
       this.field('#link-navigation').hidden=!navigation;
       if(navigation)this.field('#link-mouse').hidden=true;
       // Share the read-only navigation layout without displaying the waypoint
@@ -1020,12 +1031,13 @@ export class CrewLink {
 
   private showKits(){
     const me=net.players.find(p=>p.id===net.playerId);
-    this.field('[data-station=wingman]').textContent=this.canyonRace?'Wingman · Race a Catalina':this.raftDrill?'Wingman · Catalina rescuer':
+    this.field('[data-station=wingman]').textContent=this.canyonRace?'Wingman · Race a Catalina':this.raftDrill || this.mountainRescue?'Wingman · Catalina rescuer':
       this.alpineFlight && this.leadKit?'Wingman · '+this.leadKit:'Wingman · Fly your own aircraft';
     if(me?.seat==='wingman'){
       const number=net.players.filter(p=>p.seat==='wingman').indexOf(me)+1;
       this.field('#link-wingman p').textContent=this.raftDrill
         ? 'Catalina rescuer · Fly to the SOS. After the flare, hold on water within 60 m at 23 kt or less for 3 s.'
+        : this.mountainRescue?'Mountain Rescue · Search together in Catalinas. Any pilot can land on the lake and pick up the survivors.'
         : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over Queenstown. The host chooses the aircraft type.'
         : 'Wingman '+number+' · You fly your own aircraft when the host launches.';
     }
@@ -1094,7 +1106,8 @@ export class CrewLink {
       ? data.loadout : undefined;
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
-    this.alpineFlight=data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked';
+    this.mountainRescue=data.choice==='coop-alpine' && data.map==='queenstown' && this.wingMode==='locked';
+    this.alpineFlight=this.mountainRescue || (data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked');
     this.raftDrill=data.map==='tasman' && this.wingMode==='locked';
     // A host can change flight type without a room or seat update.
     if(net.room && (wasRace!==this.canyonRace || wasWaiting!==this.raceWaiting))this.render();
@@ -1847,6 +1860,7 @@ export class CrewLink {
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
     const rescue=snap.tasmanRescue;
+    const mountain=snap.alpineRescue;
     const patrol=snap.breakwater;
     const navalMode=patrol?.blackout?'Operation Blackout':patrol?.coastalStrike?'Coastal Strike':'Breakwater';
     const site=patrol?.blackout
@@ -1858,6 +1872,7 @@ export class CrewLink {
     const goal = bail ? (bail.descending?'Watch for SOS after splashdown.':bail.ready?'Stand by for the pilot to bail out.':'Wait for the pilot to reach the bailout zone over water.')
       : rescue?.human ? humanAdvice[rescue.phase] : rescue ? ({signal:'Send SOS to call the launch',approach:'SOS received · Wait for the launch',
       flare:'Fire the flare now',pickup:'Flare spotted · Stand by for pickup',saved:'Crew rescued',lost:'Rescue missed'})[rescue.phase] : series ? 'First to 3 · '+series.own+'–'+series.other+' · Round '+series.round+' · '+series.kills+' kills' : snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
+      : mountain ? mountain.objective+' · '+Math.round(mountain.bearing)%360+'° / '+Math.round(mountain.distance)+' m · '+Math.ceil(mountain.seconds)+' s'
       : snap.wildfire ? Math.round(snap.wildfire.litres)+' L · '+snap.wildfire.burning+' burning · Village '+Math.round(100*snap.wildfire.integrity)+'%'
       : snap.volcano ? snap.volcano.name+' · '+snap.volcano.aboard+'/'+snap.volcano.total+' rescued'
       : snap.nature==='tag' ? 'Stay within 150 m for 2 seconds to tag a pilot.'
@@ -1872,7 +1887,8 @@ export class CrewLink {
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
       : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + altitude + '   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
         (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
-    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = mountain?'Mountain Rescue · '+mountain.name:
+      bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const act=snap.director;
@@ -1885,10 +1901,11 @@ export class CrewLink {
     const guidance=rack?.ordnance==='torpedo' ?
       snap.ordnanceNote || (rack.reload?'Reload '+rack.reload+'s':cue?.warning ||
         (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
-    const result=(alpine || snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
-      ? {title:alpine?(snap.standings?.rejoin?'Queenstown · Rejoining':'Queenstown · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
+    const result=(mountain || alpine || snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
+      ? {title:mountain&&!snap.standings?.rejoin?(mountain.phase==='saved'?'Mountain Rescue · '+mountain.rescued+' rescued':'Mountain Rescue · Rescue missed'):
+          alpine?(snap.standings?.rejoin?'Queenstown · Rejoining':'Queenstown · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
-          points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
+          points:mountain?.score??snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     const frame=snap.missionState==='playing'?this.signals:undefined;
     const radio=frame?.radio, mark=frame?.marks.at(-1);
     const signals=frame?{
@@ -1916,6 +1933,8 @@ export class CrewLink {
           gunHits:p.id===seats.gunner?snap.gunHits:undefined,
           reload:snap.mitchell?snap.bombs?.reload:undefined,goal:stationResult?.title??(act?goal+' · '+act.hint:goal),
           sortie,navigation:!!snap.airfield && !stationResult && !bail,
+          rescueTarget:mountain && !stationResult?mountain.hint+
+            (mountain.progress>0?' · '+Math.round(mountain.progress*100)+'%':''):undefined,
           queenstown:alpine||undefined,destination:snap.airfield?.destination,
           result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
         },p.id);

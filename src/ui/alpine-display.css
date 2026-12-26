@@ -1,0 +1,78 @@
+.alpine-rescue:not([hidden]) {
+  position:absolute;
+  top:clamp(76px,12vh,120px);
+  left:max(20px,env(safe-area-inset-left));
+  display:grid;
+  grid-template-columns:auto auto;
+  align-items:center;
+  gap:4px 10px;
+  min-width:232px;
+  padding:11px 14px;
+  background:linear-gradient(110deg,#051c2df2,#0c2637da);
+  border-left:3px solid #ffba55;
+  border-radius:3px 8px 8px 3px;
+  color:#fff7e6;
+  font:600 13px/1.24 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+.alpine-rescue span {color:#ffc876;font:bold 11px/1 system-ui;letter-spacing:.13em}
+.alpine-rescue time {justify-self:end;color:#fff}
+.alpine-rescue strong,.alpine-rescue div,.alpine-rescue progress,#alpine-assist {grid-column:1/-1}
+.alpine-rescue strong {font-size:17px}
+.alpine-rescue div {color:#c7e6ed}
+.alpine-rescue progress {width:100%;height:6px;accent-color:#78ffcb}
+#alpine-assist {
+  pointer-events:auto;
+  cursor:pointer;
+  background:#11394c;
+  color:#eafeff;
+  border:1px solid #7ebbc9;
+  font:700 13px/1.1 system-ui;
+  border-radius:4px;
+  margin-top:3px;
+  padding:8px;
+  touch-action:manipulation;
+}
+#alpine-assist[aria-pressed=true] {background:#94f8ce;border-color:#93ffc8;color:#092c33}
+#alpine-assist:is(:focus-visible,:hover) {outline:2px solid #ffcb77}
+.alpine-beacon:not([hidden]) {
+  position:absolute;
+  pointer-events:none;
+  transform:translate(-50%,-100%);
+  font:800 10px/1 system-ui;
+  color:#ffda87;
+  background:#031a29d9;
+  border:1px solid #ffc65d;
+  padding:3px 6px;
+  letter-spacing:.09em;
+  border-radius:4px;
+}
+.alpine-beacon::after {content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#ffca61}
+.alpine-rescue.urgent time {color:#ff986b}
+.alpine-beacon.raised {transform:translate(-50%,calc(-100% - 11vh))}
+.alpine-beacon.raised::before {
+  content:'';
+  position:absolute;
+  left:50%;
+  top:100%;
+  height:11vh;
+  border-left:1px dashed #ffe49faa;
+}
+html[data-map-side=left] .alpine-rescue {left:auto;right:max(20px,env(safe-area-inset-right))}
+@media (max-height:600px),(max-width:780px) {
+  #hud-root:has(.alpine-rescue:not([hidden])) .hud-brand {display:none}
+  body:has(> #voice-chat:not([hidden])) .alpine-rescue:not([hidden]) {top:max(54px,env(safe-area-inset-top))}
+  .alpine-rescue:not([hidden]) {
+    top:max(10px,env(safe-area-inset-top));
+    left:max(8px,env(safe-area-inset-left));
+    font-size:11px;
+    gap:3px 6px;
+    padding:6px 9px;
+    min-width:184px;
+  }
+  html[data-map-side=left] .alpine-rescue:not([hidden]) {left:auto;right:max(8px,env(safe-area-inset-right))}
+  .alpine-rescue strong {font-size:13px}
+  .alpine-rescue span {font-size:9px}
+  #alpine-assist {font-size:12px;padding:7px}
+}

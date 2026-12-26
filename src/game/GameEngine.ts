@@ -35,6 +35,9 @@ import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
 import {queenstownTagStart} from './TagRound';
 import {alpineLeadStart} from './AlpineJoin';
+import {AlpineRescue,type AlpinePilot} from './AlpineRescue';
+import {alpineRoutes} from './AlpineRoutes';
+import {AlpineRescueScene} from '../graphics/AlpineRescueScene';
 import { AirTag } from './AirTag';
 import { EvacCoop } from './EvacCoop';
 import { FireCoop } from './FireCoop';
@@ -174,6 +177,28 @@ export class GameEngine {
   }
   private crewCamera=new CrewCamera();
   private tasman?: Tasman|Queenstown;
+  private alpine?:AlpineRescue;
+  private alpineScene?:AlpineRescueScene;
+  private alpineAssist?:TasmanAssist;
+  private readonly alpineTarget=new THREE.Vector3();
+
+  toggleAlpineAssist(){
+    if(this.alpine && this.canResume() && !this.paused && this.alpine.snapshot().phase!=='search')
+      this.input.approachAssist=!this.input.approachAssist;
+  }
+
+  private alpinePilot():AlpinePilot{
+    const f=this.flight,{x,y,z}=f.position;
+    return {id:multiplayer.playerId??'solo',x,y,z,speed:Math.hypot(f.velocity.x,f.velocity.z),onWater:f.telemetry.isOnWater};
+  }
+
+  private alpineHud(){
+    if(!this.alpine)return;
+    const v=this.alpine.view(this.alpinePilot());
+    const name=(id?:string)=>id==='solo'?'You':id?multiplayer.players.find(p=>p.id===id)?.name:undefined;
+    return {...v,scoutName:name(v.scout),pickupName:name(v.by),
+      screen:this.projectToScreen(this.alpineTarget.set(v.x,v.y+(v.viaFinal?0:18),v.z))};
+  }
   private gearContact?:GearContact;
   private landPlane?: LandPlane|Mitchell;
   private dorsalReady=0;
@@ -341,7 +366,7 @@ export class GameEngine {
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
-      this.config.sortie==='free' && !this.config.skydive && !this.jump?.state && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
+      this.config.sortie==='free' && !this.alpine && !this.config.skydive && !this.jump?.state && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
       !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
   }
 
@@ -1114,7 +1139,7 @@ export class GameEngine {
     this.input = new InputManager({
       onLandAction: action=>{
         if(!this.tasman || this.paused || !this.canResume())return;
-        if(action==='destination') this.destination=(this.destination+1)%(this.config.queenstown?queenstownLandmarks:landmarks).length;
+        if(action==='destination' && !this.alpine) this.destination=(this.destination+1)%(this.config.queenstown?queenstownLandmarks:landmarks).length;
         if(action==='engine') this.flight.engineRunning=!this.flight.engineRunning;
         if(action==='parking') this.parkingBrake=!this.parkingBrake;
       },
@@ -1215,7 +1240,7 @@ export class GameEngine {
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
         this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
-      if (!multiplayer.playerId || !this.tasman || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
+      if (!multiplayer.playerId || !this.tasman || this.alpine || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
           !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
       const seats=multiplayer.crewSeats(multiplayer.playerId);
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
@@ -1316,6 +1341,10 @@ export class GameEngine {
     this.recovery=undefined;
     this.tasmanFlight?.dispose();
     this.tasmanFlight=undefined;
+    this.alpineScene?.dispose();
+    this.alpineScene=undefined;
+    this.alpine=undefined;
+    this.alpineAssist=undefined;
     this.bilge=undefined;
     this.pumpRequested=this.hullDrill=false;
     this.wetGrace=this.sunkElapsed=0;
@@ -1453,7 +1482,14 @@ export class GameEngine {
       const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
-      if(config.queenstown){
+      if(config.queenstown && config.alpineRescue && this.tasman){
+        const {route,practice}=config.alpineRescue;
+        this.alpine=new AlpineRescue(route,practice);
+        this.alpineScene=new AlpineRescueScene(this.scene,route,this.tasman.height);
+        const entry=practice?alpineRoutes[route].final:alpineRoutes[route].start;
+        this.flight.configureLand('catalina','air',new THREE.Vector3(entry.x,entry.y,entry.z),entry.heading);
+        this.input.setFlaps(0);
+      }else if(config.queenstown){
         const entry=alpineFlight && start!=='air'?alpineLeadStart():queenstownStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.skydive){
@@ -1554,6 +1590,7 @@ export class GameEngine {
     if(this.formation){
       if(alpineFlight){
         this.formation.alpineFlight=this.formation.queenstown=true;
+        this.formation.alpineRescue=this.alpine;
         this.formation.alpineModel=config.model??'cessna';
         this.formation.alpineStart=config.start??'runway';
         this.formation.alpineSpawn=config.airSpawn==='bay'||config.airSpawn==='peaks'?config.airSpawn:undefined;
@@ -2018,6 +2055,7 @@ export class GameEngine {
     this.input.resetControls();
     this.touch?.reset();
     if(recovery.alpineStart)this.enterAlpineFormation(recovery.alpineStart);
+    this.alpineAssist=undefined;
     this.cameraRig.reset();
     if(this.wildfire)this.flight.passengerKg=this.wildfire.hud.litres;
     if(this.formation?.evacCoop)this.flight.passengerKg=this.formation.evacCoop.passengers*75;
@@ -2226,7 +2264,11 @@ export class GameEngine {
     this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
     const pickup=this.tasmanFlight?.order?this.tasmanFlight:undefined;
     if(pickup && !this.input.approachAssist)pickup.assist=undefined;
+    const raft=this.alpine && alpineRoutes[this.config.alpineRescue!.route].raft;
+    if(this.alpine && this.alpine.snapshot().phase==='search')this.input.approachAssist=false;
+    if(!this.input.approachAssist)this.alpineAssist=undefined;
     const controls = !humanPilot || !this.input.approachAssist ? pilotInput :
+      raft ? (this.alpineAssist??=new TasmanAssist()).control(dt,this.flight,pilotInput,raft.x,raft.z,windAtCraft,waveH) :
       pickup ? (pickup.assist??=new TasmanAssist()).control(dt,this.flight,pilotInput,pickup.x,pickup.z,windAtCraft,waveH) :
       this.deckFlight ? deckAssist(this.flight,this.deckFlight.hud,pilotInput) :
       this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22);
@@ -2513,7 +2555,19 @@ export class GameEngine {
         const lead=this.formation.update(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.entities);
         if(lead && lead.mission.state!=='playing' && this.aircraft.hull>0){
           this.missionState=lead.mission.state;
-          this.impactReason='Lead flight ended';
+          if(lead.mission.state==='defeat')this.impactReason='Lead flight ended';
+        }
+      }
+      if(this.alpine){
+        const state=multiplayer.mySeat==='wingman'?this.alpine.snapshot():
+          this.alpine.update(dt,[this.alpinePilot(),...this.formation?.rescuePilots(this.tasman.height)??[]]);
+        const site=alpineRoutes[state.routeIndex].raft;
+        this.alpineScene?.update(dt,environmentTime,state.phase,
+          this.world.getWaveHeight(site.x,site.z,environmentTime,weather.seaState));
+        this.score=state.score;
+        if(state.phase==='saved' || state.phase==='lost'){
+          this.missionState=state.phase==='saved'?'victory':'defeat';
+          this.sound.stopContinuous();
         }
       }
       const rescue=this.tasmanFlight;
@@ -3099,7 +3153,7 @@ export class GameEngine {
     const latestRadio = this.coopCrew.getLatestMessage();
     const radio=latestRadio && this.simTime-latestRadio.time<5.5?latestRadio:undefined;
     const marking=this.canMark();
-    this.touch?.markAvailable(marking,!!this.tasman && !this.config.tasmanArena && !this.config.skydive && !this.config.tasmanDrill && !this.config.tasmanPilot);
+    this.touch?.markAvailable(marking,!!this.tasman && !this.alpine && !this.config.tasmanArena && !this.config.skydive && !this.config.tasmanDrill && !this.config.tasmanPilot);
     const crewSignals=marking?{
       radio:radio && {id:radio.id,speaker:radio.speaker,text:radio.text,priority:radio.priority},
       marks:this.coopCrew.getActivePings().map(p=>{
@@ -3238,7 +3292,7 @@ export class GameEngine {
       this.heardOrder=order;
       this.sound.updateRadio(call==='tracking' && reply ? reply : call??reply);
     }else this.stopRadio();
-    this.saveFlight(rescued);
+    this.saveFlight(this.alpine?.snapshot().rescued??rescued);
     const rescue=!this.config.sortie && !this.evacuation;
     if(rescue && this.missionState!=='playing' && !this.report){
       this.report=this.director.computeDebrief({
@@ -3298,6 +3352,7 @@ export class GameEngine {
         flightGear:this.flight.gearState,
         queenstown:this.config.queenstown,
         airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
+        alpineRescue:this.alpineHud(),
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
         groundSpeedMs:Math.hypot(this.flight.velocity.x,this.flight.velocity.z),

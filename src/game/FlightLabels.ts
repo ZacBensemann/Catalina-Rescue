@@ -24,6 +24,7 @@ export function modeLabel(config: MissionConfig): string {
   if (config.arena?.zone) return config.arena.zone.rotating ? 'Island Hop' : 'Hold the Sky';
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
+  if (config.alpineRescue) return config.alpineRescue.practice ? 'Mountain Rescue · Practice' : 'Mountain Rescue';
   if (config.queenstown) return 'Queenstown · Lake Wakatipu';
   if (config.skydive) return 'Motueka Skydive';
   if (config.tasmanPilot) return 'Tasman rescue flight';

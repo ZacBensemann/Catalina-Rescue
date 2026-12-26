@@ -53,6 +53,7 @@ export interface MissionConfig {
   tasmanArena?:boolean;
   tasmanBailout?:boolean;
   tasmanDrill?:boolean;
+  alpineRescue?:{route:number,practice:boolean};
   tasmanAirRescue?:boolean;
   tasmanCover?:boolean;
   tasmanPilot?:import('./game/TasmanContact').RescueOrder;
@@ -327,6 +328,11 @@ export interface HudSnapshot {
   opsActionLabel: string;
   repairCooldown: number;
   tasmanBail?:{altitude:number,ready:boolean,descending:boolean};
+  alpineRescue?:import('./game/AlpineRescue').AlpineRescueView & {
+    screen:{x:number,y:number,inFront:boolean};
+    scoutName?:string;
+    pickupName?:string;
+  };
   tasmanRescue?:import('./game/TasmanRescue').TasmanRescueStatus;
   crewFlood?:import('./game/CrewFlood').CrewFloodStatus;
   hullDrill?:boolean;

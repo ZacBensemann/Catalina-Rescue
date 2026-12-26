@@ -82,7 +82,8 @@ test('Two local pilots sharing a room code and callsign keep separate scores acr
     assert.equal(sent.arenaCodec,2);
     assert.equal(sent.queenstown,true);
     assert.equal(sent.alpineFlight,true);
-    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['alpineFlight','arenaCodec','code','name','queenstown','t','v']);
+    assert.equal(sent.alpineRescue,true);
+    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['alpineFlight','alpineRescue','arenaCodec','code','name','queenstown','t','v']);
     assert.equal(sent.name,'Crew');
     net.leaveRoom();
   }

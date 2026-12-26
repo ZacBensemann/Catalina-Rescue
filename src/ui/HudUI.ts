@@ -5,6 +5,7 @@ import {CircuitDisplay} from './CircuitDisplay';
 import {NavalSight} from './NavalSight';
 import {DeckDisplay} from './DeckDisplay';
 import {RescueDisplay} from './RescueDisplay';
+import {AlpineDisplay} from './AlpineDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
 import {natureNames} from '../game/FlightLabels';
 import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
@@ -212,6 +213,7 @@ export class HudUI {
   private readonly trial:CircuitDisplay;
   private readonly crewSignals:CrewSignals;
   private readonly sortieReport:SortieReport;
+  private readonly alpine:AlpineDisplay;
   private readonly nature: NatureDisplay;
   private readonly navalSight:NavalSight;
   private readonly deck: DeckDisplay;
@@ -273,6 +275,7 @@ export class HudUI {
     container: HTMLElement,
     callbacks: {
       onPump?:()=>void;
+      onAlpineAssist?:()=>void;
       onOrdnance:()=>void;
       onDropBomb: () => void;
       onBailHeld: (held:boolean) => void;
@@ -300,6 +303,7 @@ export class HudUI {
     this.crewSignals=new CrewSignals(this.container);
     this.sortieReport=new SortieReport(this.readouts.get('#end-summary')!.parentElement!);
     this.trial=new CircuitDisplay(this.container);
+    this.alpine=new AlpineDisplay(this.container,callbacks.onAlpineAssist);
     this.nature=new NatureDisplay(this.container);
     this.navalSight=new NavalSight(this.container,callbacks.onOrdnance);
     this.deck=new DeckDisplay(this.container);
@@ -1240,6 +1244,11 @@ export class HudUI {
       pill=snap.approachAssist && snap.deckFlight.phase==='approach'?'CV-47  /  GLIDE ASSIST · CONTROL POWER':'CV-47  /  CARRIER QUALIFICATION';
       setReadout(guide,'');
     }
+    this.alpine.update(snap,this.assistHint);
+    if(snap.alpineRescue){
+      pill='NZQN · '+snap.alpineRescue.name.toUpperCase()+' / '+snap.score+' PTS';
+      setReadout(guide,snap.alpineRescue.hint);
+    }
     if(snap.nature)pill=natureNames[snap.nature];
     if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
@@ -1264,7 +1273,8 @@ export class HudUI {
     this.drawCompassTape(snap.headingDeg);
     const evacTurn=this.evac.update(snap,snap.volcano?clockText(snap.volcano.seconds):'');
     const natureTurn=this.nature.update(snap);
-    if(natureTurn!=null && !snap.peekBehind)this.drawCourse(natureTurn);
+    if(snap.alpineRescue && !snap.peekBehind)this.drawCourse(normalizeAngleDelta(snap.alpineRescue.bearing-snap.headingDeg));
+    else if(natureTurn!=null && !snap.peekBehind)this.drawCourse(natureTurn);
     else if(evacTurn!=null && !snap.peekBehind)this.drawCourse(evacTurn);
     else if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
       this.drawCourse(normalizeAngleDelta(this.route.bearing-snap.headingDeg));
@@ -1613,13 +1623,21 @@ export class HudUI {
       setReadout(q('#btn-end-lobby'),net.inRoom?'CREW LOBBY':'MAIN MENU');
       q('#btn-end-leave').hidden=!net.inRoom;
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
-      if((snap.nature || snap.volcano) && net.inRoom && !net.isHost){
+      if((snap.nature || snap.volcano || snap.alpineRescue) && net.inRoom && !net.isHost){
         q('#btn-end-restart').hidden=true;
         if(snap.standings?.rejoin){
           setReadout(q('#end-title'),'Replacement aircraft');
           setReadout(q('#end-summary'),'Rejoining your crew in '+Math.ceil(snap.standings.rejoin)+' s · '+snap.score+' team points');
           return;
         }
+      }
+      if(snap.alpineRescue){
+        const r=snap.alpineRescue,ok=r.phase==='saved';
+        const who=r.pickupName && r.pickupName!=='You'?' · Pickup by '+r.pickupName:'';
+        setReadout(q('#end-title'),ok?'Rescue complete':r.phase==='lost'?'Search window closed':'Flight ended');
+        setReadout(q('#end-summary'),r.name+' · '+(ok?'3 hikers aboard'+who+' · '+Math.ceil(360-r.seconds)+' s':
+          snap.impactReason || (r.scout?'Land and hold alongside the raft':'Fly over the ridge beacon'))+' · '+r.score+' points');
+        return;
       }
       if(snap.jumpResult){
         const {safe,distance,score}=snap.jumpResult;

@@ -2,7 +2,8 @@ import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {briefingKeys,keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
-import {arenaTimePlan, dispatchBrief, incidentBriefs} from './DispatchBrief';
+import {alpineBrief, arenaTimePlan, dispatchBrief, incidentBriefs} from './DispatchBrief';
+import {alpineRoutes} from '../game/AlpineRoutes';
 import {dispatchPlate} from './DispatchPlate';
 import {drawDispatchMap} from './DispatchMap';
 import {sortieIcon} from './SortieIcons';
@@ -318,10 +319,12 @@ export class LobbyUI {
     const quick=duel && select('fight-rules').value==='quick';
     const arena=teams || quick || (duel && select('fight-rules').value==='arena');
     const location=select('pacific-map').value;
-    const alpineFlight=mode==='queenstown';
+    const alpineRescue=mode==='alpine';
+    const alpineFlight=mode==='queenstown' || alpineRescue;
     const tasmanArena=(arena || nature==='tag') && (location==='queenstown' || location==='tasman');
     const queenstown=alpineFlight || (tasmanArena && location==='queenstown');
-    const needsRefresh=(queenstown && net.room?.queenstownBlocked) || (alpineFlight && net.room?.alpineFlightBlocked);
+    const needsRefresh=(queenstown && net.room?.queenstownBlocked) || (alpineFlight && net.room?.alpineFlightBlocked)
+      || (alpineRescue && net.room?.alpineRescueBlocked);
     const remaining=net.betaSeconds;
     const beta=arena ? remaining : undefined;
     run.disabled=beta===0 || !!needsRefresh;
@@ -349,6 +352,7 @@ export class LobbyUI {
       : mode==='circuit'?'Circuit':'Rescue';
     const parts=mode==='custom'?['Custom mission',this.config.rescueCount+' to rescue',this.config.mineCount+' mines',
       this.config.enemyFighters+' fighters',this.config.enemyGunboats+' gunboats',this.config.difficulty,this.config.weather.replace(/_/g,' ')]
+      : alpineRescue?['Mountain Rescue','Queenstown',label('alpine-route'),label('alpine-entry'),'PBY Catalina','Rescue three hikers']
       : alpineFlight?['Queenstown · NZQN',label('nz-plane'),label('nz-start'),'Wingmen fly the host aircraft type']
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [sortieName,label('pacific-map')];
@@ -426,12 +430,14 @@ export class LobbyUI {
     const leadKit=race?'PBY Catalina · Race setup':raft?'PBY Catalina · Liferaft drill':drill?'PBY Catalina · Hull leak drill':evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
+      : alpineRescue?'PBY Catalina · Mountain Rescue'
       : alpineFlight || (mode==='tasman' && select('nz-plane').value!=='catalina')?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
     // Share only flight controls. Personal settings and room credentials stay local.
     const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select'),
       field=>[field.id,field.value]));
     if(mode==='custom')fields['pacific-map']=map;
+    if(alpineRescue){fields['nz-plane']='catalina';fields['nz-start']='air';}
     const plan={choice:mode==='custom'?'coop-custom':choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,tasmanArena:tasmanArena||undefined,
       queenstown:queenstown||undefined,
       selectable:!alpineFlight && !tasmanArena && mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
@@ -461,9 +467,9 @@ export class LobbyUI {
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const location=value('pacific-map');
     const map=sortie==='custom'?'lagoon':location==='tasman'||location==='queenstown'?location:this.map;
-    const queenstown=sortie==='queenstown' || map==='queenstown';
+    const queenstown=sortie==='queenstown' || sortie==='alpine' || map==='queenstown';
     const canyon=natureMode(sortie)==='canyon';
-    return {map,queenstown,canyonReverse:canyon && value('canyon-direction')==='reverse',sortie:canyon?'canyon':sortie==='skydive'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
+    return {map,queenstown,canyonReverse:canyon && value('canyon-direction')==='reverse',sortie:canyon?'canyon':sortie==='skydive'||sortie==='alpine'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -740,6 +746,22 @@ export class LobbyUI {
             <label hidden>Red allies<select id="bot-allies">${botCounts}</select></label>
             <label><span>Ally skill</span><select id="ally-skill">${skillOptions}</select></label>
             ${botRosterHtml(MAX_ROOM_PLAYERS-1,rosterOpen)}
+          </div>
+          <div id="alpine-options" hidden>
+            <strong style="color:var(--gold)">Queenstown · PBY Catalina</strong>
+            <div style="display:grid;gap:8px;margin:10px 0;font-size:13px">
+              <label style="display:grid;gap:4px">Rescue route
+                <select id="alpine-route" aria-describedby="alpine-route-note"></select>
+              </label>
+              <label style="display:grid;gap:4px">Starting point
+                <select id="alpine-entry">
+                  <option value="search">Ridge search · 6 min</option>
+                  <option value="final">Final approach · Practice</option>
+                </select>
+              </label>
+            </div>
+            <p id="alpine-route-note" aria-live="polite"></p>
+            <small><a href="/terrain-credits.txt" target="_blank" rel="noopener" style="color:inherit">Mapzen Terrain Tiles</a></small>
           </div>
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option>${fighterOptions}<option value="catalina">PBY Catalina</option></select></label>
@@ -1079,6 +1101,23 @@ export class LobbyUI {
     };
     const nzPlane=this.container.querySelector<HTMLSelectElement>('#nz-plane')!;
     const nzStart=this.container.querySelector<HTMLSelectElement>('#nz-start')!;
+    const alpineOptions=this.container.querySelector<HTMLElement>('#alpine-options')!;
+    const alpineRoute=alpineOptions.querySelector<HTMLSelectElement>('#alpine-route')!;
+    const alpineEntry=alpineOptions.querySelector<HTMLSelectElement>('#alpine-entry')!;
+    alpineRoutes.forEach((route,i)=>alpineRoute.add(new Option(route.name,String(i))));
+    const rescuePlan=()=>({
+      route:Math.max(0,alpineRoute.selectedIndex),
+      practice:alpineEntry.value==='final',
+    });
+    const describeRoute=()=>{
+      const {route,practice}=rescuePlan();
+      const note=alpineOptions.querySelector<HTMLElement>('#alpine-route-note')!;
+      note.textContent=practice?'Skip the ridge search and practise landing near the raft.':alpineRoutes[route].brief;
+    };
+    alpineRoute.onchange=alpineEntry.onchange=()=>{
+      describeRoute();
+      briefing.textContent=brief('alpine')[1];
+    };
     // Install the region's options before applying shared or restored values.
     const motuekaStarts=Array.from(nzStart.options);
     const queenstownStarts=[
@@ -1156,7 +1195,7 @@ export class LobbyUI {
       }
       this.map=readPacificMap(picker.value);
       const region=pacificMaps[this.map];
-      this.container.dataset.map=queenstown?'queenstown':maps.hidden?'tasman':this.map;
+      this.container.dataset.map=queenstown || !alpineOptions.hidden?'queenstown':maps.hidden?'tasman':this.map;
       maps.querySelector('#map-brief')!.textContent=region.description;
       drawDispatchMap(maps.querySelector('svg')!,this.map,sortie==='circuit');
       if(sortie==='circuit'){
@@ -1338,6 +1377,7 @@ export class LobbyUI {
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
+      if(mode==='alpine')return alpineBrief(rescuePlan().practice,net.inRoom || multiplayer);
       if(mode==='queenstown'){
         const key=briefingKeys();
         const hint=nzStart.value==='cold' && !document.documentElement.classList.contains('touch-flight')
@@ -1479,7 +1519,7 @@ export class LobbyUI {
         control.disabled=locked;
       }
       for(const button of this.container.querySelectorAll<HTMLButtonElement>('#list-solo [data-sortie]')){
-        if(button.dataset.sortie==='queenstown' || button.dataset.sortie==='qualification' || button.dataset.sortie==='skydive' || button.dataset.sortie==='operation' || button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
+        if(button.dataset.sortie==='alpine' || button.dataset.sortie==='queenstown' || button.dataset.sortie==='qualification' || button.dataset.sortie==='skydive' || button.dataset.sortie==='operation' || button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
       }
     };
     lockSetup();
@@ -1499,6 +1539,7 @@ export class LobbyUI {
         if(inRoom && !volcanoOptions.hidden)choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=coop-volcano]')!);
         if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         if(queenstown)briefing.textContent=brief('queenstown')[1];
+        if(!alpineOptions.hidden)briefing.textContent=brief('alpine')[1];
         this.showProfile();
         ruleLabels();
         if(!inRoom && rules.value!=='coop'){
@@ -1532,7 +1573,9 @@ export class LobbyUI {
       selectRegion(mode==='queenstown');
       const nz=mode==='tasman' || queenstown;
       if(nz)syncTasman();
-      maps.hidden=nz || mode==='skydive';
+      alpineOptions.hidden=mode!=='alpine';
+      if(!alpineOptions.hidden)describeRoute();
+      maps.hidden=nz || mode==='skydive' || mode==='alpine';
       syncMaps(mode);
       fields.querySelector<HTMLElement>('#skydive-orders')!.hidden=mode!=='skydive';
       operationHost.hidden=mode!=='operation';
@@ -1605,7 +1648,7 @@ export class LobbyUI {
         if(id==='teams' && goal()==='rotating')id='hop';
       }
       if(id==='free' && (multiplayer || net.inRoom))id='formation';
-      if((id==='tasman' || id==='queenstown') && (multiplayer || net.inRoom))id='coop-'+id;
+      if((id==='tasman' || id==='queenstown' || id==='alpine') && (multiplayer || net.inRoom))id='coop-'+id;
       if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','flags','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
       if(guest())run.textContent='Open Crew';
@@ -1617,7 +1660,7 @@ export class LobbyUI {
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
       if(id==='coop-custom')return;
-      if(!selected || id==='queenstown' || id==='qualification' || id==='skydive' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
+      if(!selected || id==='alpine' || id==='queenstown' || id==='qualification' || id==='skydive' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
       multiplayer=true;
       selectRegion(id==='coop-queenstown');
       for(const field of fields.querySelectorAll('select')){
@@ -1660,6 +1703,7 @@ export class LobbyUI {
       if(id==='qualification' || id==='skydive' || id==='operation' || natureMode(id) || id==='coop-volcano')pick(id);
       else if(id==='coop-tasman')pick('tasman');
       else if(id==='coop-queenstown')pick('queenstown');
+      else if(id==='alpine' || id==='coop-alpine')pick('alpine');
       else if(['run','volcano','circuit','tasman','queenstown'].includes(id))pick(id);
       else if(['formation','free','deck','naval','breakwater','coastal','coop-coastal','blackout','coop-blackout'].includes(id)){
         const patrol=id.replace(/^coop-/,'');
@@ -1699,8 +1743,10 @@ export class LobbyUI {
       }
       const cfg = structuredClone(this.config);
       cfg.tasmanArena=nzMapSelected() || undefined;
-      cfg.queenstown=queenstown || picker.value==='queenstown' || undefined;
-      if((cfg.queenstown && net.room?.queenstownBlocked) || (queenstown && net.room?.alpineFlightBlocked)){
+      const alpineRescue=!alpineOptions.hidden;
+      cfg.queenstown=alpineRescue || queenstown || picker.value==='queenstown' || undefined;
+      if((cfg.queenstown && net.room?.queenstownBlocked) || ((queenstown || alpineRescue) && net.room?.alpineFlightBlocked)
+        || (alpineRescue && net.room?.alpineRescueBlocked)){
         this.updatePlan();
         return;
       }
@@ -1758,6 +1804,13 @@ export class LobbyUI {
         this.onLaunch({...cfg,sortie:coop?'free':undefined,model:'catalina',rescueRun:false,volcano:{seed:Math.floor(Math.random()*0x100000000),incident:incident()},
           rescueCount:3,mineCount:0,enemyFighters:0,enemyGunboats:0,escorts:0,difficulty,weather:'golden_clear',
           loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
+        return;
+      }
+      if(alpineRescue){
+        if(net.joiningRoom)return;
+        this.onLaunch({...cfg,region:'tasman',queenstown:true,model:'catalina',start:'air',airSpawn:undefined,
+          sortie:'free',alpineRescue:rescuePlan(),weather:'golden_clear',rescueRun:false,
+          enemyFighters:0,enemyGunboats:0,rescueCount:0,mineCount:0,escorts:0});
         return;
       }
       if (!this.container.querySelector<HTMLElement>('#nz-options')!.hidden) {

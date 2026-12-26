@@ -3,6 +3,14 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
+export function alpineBrief(practice:boolean,shared:boolean):Brief{
+  const search=practice?'Start on final approach. ':
+    'Spend 2 s within 400 m of the ridge marker, 70–460 m above it. ';
+  const pickup='Land on the lake. Stay within 75 m of the raft below 13 kt for 4 s to rescue three hikers.';
+  const crew=shared && !practice?' Different pilots can scout and collect.':'';
+  return ['Mountain Rescue',search+pickup+crew,practice?'Practise pickup':'Start rescue'];
+}
+
 export const incidentBriefs={
   Random:'The incident is picked at launch.',
   Standard:'Three pickups with no extra hazards.',

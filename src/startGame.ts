@@ -78,6 +78,7 @@ export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
     if(cfg.queenstown && net.room?.queenstownBlocked)return false;
     if(cfg.queenstown && cfg.region==='tasman' && net.room?.alpineFlightBlocked)return false;
+    if(cfg.alpineRescue && net.room?.alpineRescueBlocked)return false;
     return crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag',cfg.nature==='canyon' && net.inRoom);
   }
   void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
@@ -107,6 +108,7 @@ export function startGame(crew: CrewLink) {
   const hud = new HudUI(hudRoot, {
     onRearPeek: held => engine.setRearPeek(held),
     onPump:()=>engine.requestPump(),
+    onAlpineAssist:()=>engine.toggleAlpineAssist(),
     onOrdnance:()=>engine.toggleOrdnance(),
     onDropBomb: () => engine.dropBomb(),
     onBailHeld: held => engine.setBailHeld(held),
@@ -585,6 +587,15 @@ export function startGame(crew: CrewLink) {
       cfg.model=model;
       cfg.start=start;
       cfg.airSpawn=spawn;
+      const rescue=world.extra?.alpineRescue;
+      if(rescue!==undefined){
+        if(typeof rescue==='object' && rescue && 'phase' in rescue && (rescue.phase==='saved'||rescue.phase==='lost'))return;
+        if(model!=='catalina'|| start!=='air'|| !rescue || typeof rescue!=='object' ||
+           !('routeIndex' in rescue) || !('practice' in rescue) ||
+           typeof rescue.routeIndex!=='number' || !Number.isInteger(rescue.routeIndex) ||
+           rescue.routeIndex<0 || rescue.routeIndex>=3 || typeof rescue.practice!=='boolean')return;
+        cfg.alpineRescue={route:rescue.routeIndex,practice:rescue.practice};
+      }
     }else if(world.extra?.queenstown && nature!=='tag')return;
     if(nature!==undefined){
       if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;

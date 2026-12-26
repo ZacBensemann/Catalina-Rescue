@@ -7,6 +7,7 @@ import {formationEngines} from './FormationEngines.ts';
 import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
 import {joinPosition} from './JoinPosition';
 import {alpineJoin} from './AlpineJoin';
+import type {AlpinePilot,AlpineRescue} from './AlpineRescue';
 import {outside,tagReentry} from './TagRound';
 import {Quaternion, Scene, Vector3} from 'three';
 import {Mitchell} from '../entities/Mitchell';
@@ -43,6 +44,8 @@ export class Formation {
   tasmanArena=false;
   queenstown=false;
   alpineFlight=false;
+  alpineRescue?:AlpineRescue;
+  private lastWet=-Infinity;
   alpineModel:NonNullable<MissionConfig['model']>='cessna';
   alpineStart:NonNullable<MissionConfig['start']>='air';
   alpineSpawn?:'peaks'|'bay';
@@ -99,6 +102,7 @@ export class Formation {
     const result=this.recovery.update(world.mission.missionTime,world.mission.state);
     this.scores?.sync(world.extra.scores);
     this.breakwater?.sync(world.extra.breakwater);
+    this.alpineRescue?.sync(world.extra.alpineRescue);
     this.fireCoop?.read();
     if(world.mission.state!=='playing' && this.evacCoop){
       const {x,y,z}=f.position;
@@ -292,7 +296,24 @@ export class Formation {
   private matchesAlpine(world:WorldSnapshot){
     const x=world.extra;
     return x?.alpineFlight===true && x.queenstown===true && !x.tasmanArena && x.sortie==='free' &&
-      x.alpineModel===this.alpineModel;
+      x.alpineModel===this.alpineModel && !!x.alpineRescue===!!this.alpineRescue;
+  }
+
+  /** Only the lead may credit a rescue. A dry pass can spot the raft but
+   * pulling alongside also requires a wet hull at lake level. */
+  rescuePilots(terrain?:AlpineTerrain):AlpinePilot[]{
+    const crew:AlpinePilot[]=[];
+    if(!this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
+    for(const w of net.getInterpolatedWingmen(undefined,500)){
+      if(w.flightId!==this.flightId || w.name!==this.mode || !(w.pose.hull>0) ||
+        !net.players.some(p=>p.id===w.id && !p.host && p.seat==='wingman' && p.ready))continue;
+      const {x,y,z}=w.pose.pos;
+      const speed=Math.hypot(w.pose.vel.x,w.pose.vel.z);
+      if(!Number.isFinite(x+y+z+speed))continue;
+      const onWater=w.onWater===true && Math.abs(y-2.15)<=4 && (terrain?.(x,z)??0)<=0;
+      crew.push({id:w.id,x,y,z,speed,onWater});
+    }
+    return crew;
   }
 
   private updateAlpine(dt:number,f:FlightDynamics,hull:number){
@@ -301,12 +322,17 @@ export class Formation {
     const latest=guest?net.getLatestSnapshot():null;
     const shared=latest && id!==undefined && latest.extra?.flightId===id && this.matchesAlpine(latest)?latest:null;
     if(shared){
+      this.alpineRescue?.sync(shared.extra?.alpineRescue);
       const smooth=net.getInterpolatedSnapshot();
       const lead=smooth?.extra?.flightId===id && smooth && this.matchesAlpine(smooth)?smooth:shared;
       const pilot=net.players.find(p=>p.host);
       if(pilot)this.drawAlpine(dt,lead.ship,pilot,lead.extra?.livery,lead.extra?.alpineRunning!==false);
       if(shared.mission.state==='playing'){
-        net.sendWingmanState({flightId:id,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,hull),turret:idle});
+        // Briefly bridge bobbing over a wave crest during a water pickup.
+        const now=this.alpineRescue?performance.now():0;
+        if(this.alpineRescue && f.telemetry.isOnWater)this.lastWet=now;
+        net.sendWingmanState({flightId:id,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,
+          onWater:this.alpineRescue && now-this.lastWet<250,pose:this.pose(f,hull),turret:idle});
       }
     }
     if(net.isHost || shared){
@@ -464,6 +490,7 @@ export class Formation {
         ship:this.pose(f,hull),turret:idle,mission,objectives:[],enemies:[],
         extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:true,alpineFlight:true,
           alpineModel:this.alpineModel,alpineStart:this.alpineStart,alpineSpawn:this.alpineSpawn,
+          alpineRescue:this.alpineRescue?.snapshot(),
           alpineRunning:f.engineRunning,livery:this.pilotPaint,difficulty:this.difficulty,
           sky:weather.formationSample(mission.missionTime)}
       });

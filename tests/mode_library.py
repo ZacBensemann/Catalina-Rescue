@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 30, 'multi': 19}[group])
+        expect(choices).to_have_count({'solo': 31, 'multi': 20}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -79,7 +79,7 @@ def check(browser, mobile):
     def choose(group, mode, sortie, **fields):
         select(group, mode)
         expect(room).to_be_hidden()
-        preview('tasman' if sortie == 'queenstown' else sortie)
+        preview('tasman' if sortie in ('queenstown', 'alpine') else sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
         if 'pacific_start' in fields:
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(30)
+        expect(choices).to_have_count(31)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -134,7 +134,28 @@ def check(browser, mobile):
             starts.select_option(start)
             preview('tasman', start=start)
         page.screenshot(path=shots / f'mode-queenstown-{name}.png')
+        for group, mode in [('solo','alpine'), ('multi','coop-alpine')]:
+            choose(group, mode, 'alpine', alpine_route='0', alpine_entry='search')
+            preview('tasman', map='queenstown', model='catalina', start='air')
+            expect(page.locator('.dispatch h2')).to_have_text('Mountain Rescue')
+            expect(page.locator('#alpine-route option')).to_have_count(3)
+            for control in ('nz-options','pacific-options','aircraft-options','escort-options','naval-options'):
+                expect(page.locator('#'+control)).to_be_hidden()
+            note=page.locator('#alpine-route-note')
+            seen=set()
+            for route in ('0','1','2'):
+                page.select_option('#alpine-route',route)
+                seen.add(note.inner_text())
+            assert len(seen)==3 and all(seen)
+            page.select_option('#alpine-entry','final')
+            expect(note).to_contain_text('Skip the ridge')
+            if group=='solo':
+                expect(launch).to_have_text('Practise pickup')
+            page.select_option('#alpine-entry','search')
+            page.select_option('#alpine-route','0')
+            page.screenshot(path=shots / f'mode-{mode}-{name}.png')
         choose('multi', 'coop-queenstown', 'queenstown', nz_plane='cessna', nz_start='peaks')
+        expect(page.locator('#alpine-options')).to_be_hidden()
         expect(page.locator('[data-mode-choice=coop-queenstown]')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#pacific-map')).to_be_hidden()
         expect(page.locator('#arena-weapon')).to_be_hidden()

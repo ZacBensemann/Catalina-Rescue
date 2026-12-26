@@ -669,7 +669,18 @@ export class FlightMap {
         c.fillText(name,left,top);
       }
     }
-    if(chart && snap.airfield) {
+    if(chart && snap.alpineRescue){
+      const {x,z,phase}=snap.alpineRescue;
+      c.save();
+      c.setLineDash([5,4]);
+      c.strokeStyle='#ffda6e';c.lineWidth=2;
+      line(w/2,h/2,X(x),Y(z));
+      c.setLineDash([]);
+      c.beginPath();c.arc(X(x),Y(z),Math.max(7,px*(phase==='search'?400:75)),0,tau);
+      c.fillStyle='#ffbd4438';c.fill();c.stroke();
+      c.restore();
+      marker(x,z,'#ffcf6b','rescue');
+    }else if(chart && snap.airfield) {
       const [,x,z]=(snap.airfield.queenstown?queenstownLandmarks:landmarks)[snap.airfield.destination];
       c.setLineDash([6,4]);
       c.strokeStyle='#ffcc69';c.lineWidth=1.6;
