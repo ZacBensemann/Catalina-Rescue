@@ -1052,7 +1052,7 @@ export class CrewLink {
     this.render();
   }
 
-  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,queenstown?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
     const wasRace=this.canyonRace,wasWaiting=this.raceWaiting;
     // An empty brief marks launch. Keep racing seats locked until a fresh
     // setup arrives or the guest leaves the room.
@@ -1071,12 +1071,13 @@ export class CrewLink {
     const plan=this.field('#link-plan');
     plan.hidden=typeof data.brief!=='string'||!data.brief;
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,320);
-    // Tasman battles retain a fallback Pacific map for launch compatibility.
+    // New Zealand battles retain a fallback Pacific map for launch compatibility.
     // They aren't a liferaft drill, even with Air Tag's locked Corsair kit.
-    const map=data.tasmanArena===true?'tasman':String(data.map);
-    this.field('#link-briefing').dataset.map=map==='tasman'||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
-    this.mapSelectable=map!=='tasman' && data.selectable===true;
-    this.field('#link-ballot').hidden=map==='tasman';
+    const map=data.tasmanArena===true?(data.queenstown===true?'queenstown':'tasman'):String(data.map);
+    const nz=map==='tasman'||map==='queenstown';
+    this.field('#link-briefing').dataset.map=nz||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
+    this.mapSelectable=!nz && data.selectable===true;
+    this.field('#link-ballot').hidden=nz;
     this.updateVotes();
   }
 

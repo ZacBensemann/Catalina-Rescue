@@ -43,5 +43,7 @@
 !server/orders.mjs
 !server/carrier-sites.mjs
 !server/carrier-sites.d.mts
+!server/queenstown-grid.mjs
+!server/queenstown-grid.d.mts
 !server/highlands.mjs
 !server/highlands.d.mts

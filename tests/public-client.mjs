@@ -107,7 +107,7 @@ test('A listing request cannot carry an existing ticket, private code or profile
   net.leaveRoom();
   assert.equal(await net.joinListing('12345','Crew'),null);
   assert.equal(await net.joinListing(listing,'Crew'),null);
-  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2});
+  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true});
   await net.joinRoom('12345','Crew');
   assert.equal(messages[2].scoreTicket,'private');
 });

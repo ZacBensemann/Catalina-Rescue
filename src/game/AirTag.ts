@@ -57,11 +57,12 @@ export class AirTag {
   result?:'victory'|'defeat';
 
   constructor(scene:Scene,private formation:Formation,difficulty:Difficulty,
-      private height:(x:number,z:number)=>number,map:PacificMap='lagoon',tasmanArena=false){
+      private height:(x:number,z:number)=>number,map:PacificMap='lagoon',tasmanArena=false,queenstown=false){
     this.formation.tasmanArena=tasmanArena;
+    this.formation.queenstown=tasmanArena && queenstown;
     this.around=boundary(tasmanArena?height:undefined);
     this.panel.id='air-tag';
-    this.panel.dataset.map=tasmanArena?'tasman':map;
+    this.panel.dataset.map=this.formation.queenstown?'queenstown':tasmanArena?'tasman':map;
     this.panel.setAttribute('aria-label','Air Tag');
     this.panel.innerHTML='<header><strong></strong><b></b></header><div></div><p></p><i><span></span></i><small></small>';
     this.mode=this.panel.querySelector('strong')!;
@@ -78,7 +79,7 @@ export class AirTag {
     if(!this.online){
       for(let i=0;i<names.length;i++){
         const plane=new LandPlane(scene,'corsair',false);
-        this.bots.push({pilot:new TagBot(i,difficulty,height),plane});
+        this.bots.push({pilot:new TagBot(i,difficulty,height,this.formation.queenstown),plane});
       }
     }
   }

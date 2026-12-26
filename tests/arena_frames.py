@@ -6,6 +6,7 @@ MOBILE_ARENA=1 approximates Galaxy S24 Ultra landscape touch layout on the
 host GPU. Set ARENA_AIRCRAFT=mustang to measure a fighter on either profile.
 ARENA_GPU=1 also times GPU commands from first clear through render completion
 when supported. ARENA_FIXED_HIGH=1 holds High settings at fixed resolution.
+ARENA_MAP=queenstown or tasman selects the corresponding New Zealand terrain.
 Set ARENA_SECONDS=60 for a longer run (default 12, range 1–600), ARENA_1080P=1
 for a desktop 1920x1080 viewport, ARENA_PRESET=mobile|balanced|high and
 ARENA_RESOLUTION=auto|fixed to override the installed defaults. ARENA_SQUALL=1
@@ -33,6 +34,7 @@ viewport = dict(width=915, height=360) if mobile else dict(width=1280, height=72
 if full_hd:
     viewport = dict(width=1920, height=1080)
 dpr = 3.5 if mobile else 1
+area = os.environ.get('ARENA_MAP', 'lagoon')
 model = os.environ.get('ARENA_AIRCRAFT', 'catalina')
 gpu = os.environ.get('ARENA_GPU') == '1'
 fixed_high = os.environ.get('ARENA_FIXED_HIGH') == '1'
@@ -226,6 +228,7 @@ with sync_playwright() as driver:
             assert graphics['detail'] == '1.75' and graphics['effects'] == 'bloom' and graphics['shadows'] == 'on'
         choose_sortie(page, 'dogfight', touch=mobile)
         page.select_option('#fight-rules', 'arena')
+        page.select_option('#pacific-map', area)
         page.select_option('#pacific-plane', model)
         page.select_option('#arena-weapon', 'fifty_cal')
         page.select_option('#bot-enemies', '15')
@@ -234,6 +237,8 @@ with sync_playwright() as driver:
         press('#btn-run')
         bots = page.locator('#arena-scores tr[data-bot=cadet]')
         expect(bots).to_have_count(15)
+        if area in ('queenstown', 'tasman'):
+            expect(page.locator('.flight-map-bar span').first).to_have_text('NZQN' if area=='queenstown' else 'TASMAN')
         camera = page.locator('#btn-hud-cam')
         expect(camera).to_contain_text('CHASE')
         press('#btn-hud-cam')
@@ -266,8 +271,10 @@ with sync_playwright() as driver:
             report['weather'] = dict(saved['conditions'], browserSeed=1942)
         if report['includesRespawn']:
             print('Respawn occurred. Compare activeFlight only. Whole-run and GPU figures include replay.', flush=True)
-        report.update(profile=profile, aircraft=model, viewport=viewport, dpr=dpr, renderer=renderer)
+        report.update(map=area, profile=profile, aircraft=model, viewport=viewport, dpr=dpr, renderer=renderer)
         print('Arena rAF', json.dumps(report, sort_keys=True), flush=True)
+        if area == 'queenstown':
+            page.screenshot(path=f'screenshots/queenstown-ffa-{profile}.jpg',quality=94,scale='css')
         assert report['activeFlight']['frames'], 'No active flight intervals in this sample'
         expect(camera).to_contain_text('FPV')
         expect(bots).to_have_count(15)

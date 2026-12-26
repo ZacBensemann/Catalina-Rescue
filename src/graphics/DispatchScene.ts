@@ -164,7 +164,9 @@ export class DispatchScene {
       root.position.y=27.25-.5*Math.sin(t*.24)+.14*Math.sin(t*.79);
       root.rotation.set(.084+.009*Math.cos(t*.54),0,.031*Math.sin(t*.57),'YXZ');
     }else if(air){
-      root.position.y=(opts.queenstown?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120)+Math.sin(t*.32)*.95;
+      // Battle escorts fly at 120 m. The higher scenic starts are solo only.
+      const scenic=opts.queenstown && opts.sortie==='tasman';
+      root.position.y=(scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120)+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;

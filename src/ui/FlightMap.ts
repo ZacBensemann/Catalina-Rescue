@@ -284,7 +284,7 @@ export class FlightMap {
       this.canvas.height = Math.round(h*dpi);
     }
     const span = scales[this.zoom], px = w/span;
-    const alpine=!!snap.airfield?.queenstown;
+    const alpine=!!snap.queenstown;
     const title=chart ? (alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
     const scale=distance(span);
     if(this.title.textContent!==title)this.title.textContent=title;

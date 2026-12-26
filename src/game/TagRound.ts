@@ -13,8 +13,24 @@ export type TagFrame={
   time:number,it:string,target:string,hold:number,grace:number,waiting:number,rows:TagRow[]
 };
 
-export function outside(p:Vector3){
+export function outside(p:{x:number,y:number,z:number}){
   return Math.hypot(p.x,p.z)>arenaRadius || p.y>arenaCeiling;
+}
+
+// Face out along the reciprocal of runway 05, through the Frankton Arm.
+// All positions (including scoring) stay in metres above the lake datum.
+const lakeCourse=102*Math.PI/180;
+function valleyEntry(x:number,z:number,y:number,height:(x:number,z:number)=>number){
+  const c=Math.cos(lakeCourse),s=Math.sin(lakeCourse);
+  const pos=new Vector3(x*c+z*s,y,z*c-x*s);
+  for(let d=0;d<=720;d+=40){
+    pos.y=Math.max(pos.y,height(pos.x-d*s,pos.z-d*c)+120);
+  }
+  return pos;
+}
+
+export function queenstownTagStart(height:(x:number,z:number)=>number){
+  return {pos:valleyEntry(0,130,245,height),heading:lakeCourse};
 }
 
 /** Rejoin pointing towards the field. Each of the 16 sectors is more than
@@ -199,14 +215,18 @@ export class TagBot implements TagPose {
 
   private readonly index:number;
   private readonly height:(x:number,z:number)=>number;
-  constructor(index:number,difficulty:Difficulty,height:(x:number,z:number)=>number){
+  private readonly queenstown:boolean;
+  constructor(index:number,difficulty:Difficulty,height:(x:number,z:number)=>number,queenstown=false){
     this.index=index;
     this.height=height;
+    this.queenstown=queenstown;
     this.id='runner-'+index;
     this.skill=skills[difficulty];
     const x=[-56,255,-340][index],z=[-160,-320,-470][index];
-    this.position=new Vector3(x,Math.max(325+index*38,height(x,z)+80),z);
-    this.velocity.set(0,0,-this.speed);
+    this.position=queenstown?valleyEntry(x,z,250+index*38,height):
+      new Vector3(x,Math.max(325+index*38,height(x,z)+80),z);
+    this.heading=queenstown?-lakeCourse:0;
+    this.velocity.set(Math.sin(this.heading)*this.speed,0,-Math.cos(this.heading)*this.speed);
   }
 
   step(dt:number,time:number,it:string,poses:TagPose[]){
@@ -216,7 +236,7 @@ export class TagBot implements TagPose {
     const r=Math.hypot(pos.x,pos.z);
     const angle=time*.102+this.index*2.1;
     const wave=Math.sin(time*.39+this.index);
-    const drift=370+this.index*48+120*wave;
+    const drift=(this.queenstown?280:370)+this.index*48+120*wave;
     let speed=this.skill.speed;
     if(chasing){
       let best=Infinity;

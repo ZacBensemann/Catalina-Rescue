@@ -12,6 +12,8 @@ let grid:Float32Array;
 let loading:Promise<void>|undefined;
 export let lakeShore:Uint8Array|undefined;
 
+export const queenstownReady=()=>!!grid;
+export const alpineGround={height:(x:number,z:number)=>queenstownHeight(grid,x,z)};
 export function loadQueenstown(){
   if(grid)return Promise.resolve();
   return loading??=fetch(new URL('queenstown.bin',document.baseURI)).then(async response=>{
@@ -56,7 +58,7 @@ export class Queenstown {
     const district=createQueenstownDistrict(scene,this.height,detailed);
     this.updateTiles=createAlpineTiles(scene,grid,rgb,alpineSurface(detailed,district),detailed);
   }
-  height(x:number,z:number){return queenstownHeight(grid,x,z);}
+  readonly height=alpineGround.height;
   update(night:boolean,_windX:number,_windZ:number,_time:number,pilot:T.Vector3){
     this.lights.visible=night;
     this.updateTiles(pilot.x,pilot.z);

@@ -1,24 +1,39 @@
 import {lowlands} from './pacific-islands.mjs';
 import {highlands,highlandHeight} from './highlands.mjs';
+import {queenstownGrid,queenstownHeight} from './queenstown-grid.mjs';
 
 // A local referee reuses the flight's existing grid. The standalone relay
 // loads only the elevation raster, once, without importing Three or the DOM.
-let tasman;
+let tasman,queenstown;
 export function setTasmanGround(world){
   // Keep the height query's grid, never the entire rendered scene.
   tasman=world && {grid:world.grid,height:world.height};
 }
 
-function tasmanTerrain(){
+export function setQueenstownGround(world){
+  // Queenstown.height reads its module's shared grid, not the scene.
+  queenstown=world && {height:world.height};
+}
+
+function readTerrain(region){
   const fs=globalThis.process?.getBuiltinModule?.('node:fs');
-  if(!fs)throw Error('Tasman terrain must be registered before starting a local battle');
+  if(!fs)throw Error(region+' terrain must be registered before starting a local battle');
   const root=import.meta.url;
-  const file=['../public/tasman.bin','../dist/tasman.bin'].map(path=>new URL(path,root))
+  const file=['../public/','../dist/'].map(path=>new URL(path+region.toLowerCase()+'.bin',root))
     .find(path=>fs.existsSync(path));
-  if(!file)throw Error('Tasman elevation grid unavailable');
+  if(!file)throw Error(region+' elevation grid unavailable');
   const bytes=fs.readFileSync(file);
-  if(bytes.length!==601*801*2)throw Error('Invalid Tasman elevation grid');
-  const source=new Int16Array(bytes.buffer,bytes.byteOffset,601*801);
+  if(bytes.length!==601*801*2)throw Error('Invalid '+region+' elevation grid');
+  return new Int16Array(bytes.buffer,bytes.byteOffset,601*801);
+}
+
+function queenstownTerrain(){
+  const grid=queenstownGrid(readTerrain('Queenstown'));
+  return {height:(x,z)=>queenstownHeight(grid,x,z)};
+}
+
+function tasmanTerrain(){
+  const source=readTerrain('Tasman');
   const h=new Float32Array(source);
   // Mirror CoastalHeights.ts using the unmodified neighbours throughout.
   for(let a=602;a<h.length-602;a++){
@@ -152,6 +167,7 @@ export function islandSampler(map,seed){
 // Flight collision uses the highest surface where multiple islands overlap.
 export function rescueGround(map,x,z){
   if(map==='tasman')return (tasman??=tasmanTerrain()).height(x,z)??-10;
+  if(map==='queenstown')return (queenstown??=queenstownTerrain()).height(x,z)??-10;
   let ground=-10;
   for(const grid of maps.get(map)??[])ground=Math.max(ground,grid.sample(x,z));
   return ground;

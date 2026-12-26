@@ -602,7 +602,7 @@ export class MultiplayerClient {
       // Copy only public fields, even if a different relay includes extras.
       const {listing,players,capacity,active,map,mode}=entry;
       const view:PublicRoom={listing,players,capacity,active};
-      if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift','tasman'].includes(map))view.map=map;
+      if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift','tasman','queenstown'].includes(map))view.map=map;
       if(typeof mode==='string' && ['quick','ffa','teams','flags','rotating','control','duel','series','coop','free','deck','naval','breakwater','coastal','blackout','rescue','volcano','fire','tag','canyon'].includes(mode))view.mode=mode;
       return view;
     });
@@ -624,7 +624,7 @@ export class MultiplayerClient {
         }
       }
       const reply=await this.awaitReply<RoomStateMsg|false>(
-        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2});
+        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true});
       return reply || null;
     } finally {
       this.joining=false;

@@ -82,7 +82,7 @@ export class PublicFlights {
         const title=document.createElement('strong');
         const info=document.createElement('span');
         const button=document.createElement('button');
-        const map=room.map==='tasman'?'Tasman · Motueka':
+        const map=room.map==='queenstown'?'Queenstown · NZQN':room.map==='tasman'?'Tasman · Motueka':
           room.map&&Object.hasOwn(pacificMaps,room.map)?pacificMaps[room.map as PacificMap].name:'';
         const mode=modes.get(room.mode??'');
         title.textContent=room.active?(mode??'In flight'):mode?'In lobby · '+mode:'In lobby';

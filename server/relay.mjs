@@ -353,7 +353,7 @@ function publicDirectory(client) {
       const rules = arena.settings;
       // Listings show the actual scenery. The arena keeps its Pacific
       // fallback ID for older launch protocols.
-      summary.map = arena.tasmanArena===true ? 'tasman' : arena.map;
+      summary.map = arena.queenstown ? 'queenstown' : arena.tasmanArena ? 'tasman' : arena.map;
       summary.mode = rules.quickPlay ? 'quick' : rules.flags ? 'flags' :
         rules.rotating ? 'rotating' : rules.control ? 'control' : rules.teams ? 'teams' : 'ffa';
     }
@@ -394,6 +394,14 @@ function isArenaPilot(room, player) {
   return player.seat === 'wingman' || (player.seat === 'pilot' && player.id === room.hostId);
 }
 
+// Queenstown retains Tasman's wire map. Clients which don't know the second
+// flag would otherwise simulate a different coastline in the same flight.
+function queenstownBlocked(room) {
+  for (const p of room.players.values()) if (!p.queenstown) return true;
+  return false;
+}
+const refreshQueenstown='Refresh the game on every device before flying Queenstown.';
+
 function serializeRoomState(room) {
   const players = [];
   for (const p of room.players.values()) {
@@ -417,6 +425,7 @@ function serializeRoomState(room) {
     hostId: room.hostId,
     locked: room.locked,
     listed: !!room.listing,
+    queenstownBlocked: room.players.get(room.hostId)?.queenstown && queenstownBlocked(room) || undefined,
     betaSeconds: betaSeconds(room.betaEndsAt),
     maxPlayers: MAX_ROOM_PLAYERS,
     players,
@@ -600,6 +609,7 @@ function handleMessage(client, rawText) {
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
       client.arenaCodec = msg.arenaCodec===2 || msg.arenaCodec===1 ? msg.arenaCodec : 0;
+      client.queenstown = msg.queenstown === true;
       client.seat = 'pilot';
       // A lead can rejoin as a wingman after an arena host transfer.
       client.scoreId=client.id;
@@ -696,10 +706,15 @@ function handleMessage(client, rawText) {
         client.sendJson(serializeRoomState(room));
         return;
       }
+      if ((room.arena?.queenstown || room.queenstownTag) && msg.queenstown !== true) {
+        sendError(client,'NOT_READY',refreshQueenstown);
+        return;
+      }
       leaveCurrentRoom(client, 'host_left');
       client.name = sanitizeName(msg.name);
       client.roomCode = code;
       client.arenaCodec = msg.arenaCodec===2 || msg.arenaCodec===1 ? msg.arenaCodec : 0;
+      client.queenstown = msg.queenstown === true;
       client.ready = false;
 
       const previous=room.scoreReturns.get(msg.scoreTicket);
@@ -849,6 +864,16 @@ function handleMessage(client, rawText) {
     case 'snap': {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || client.id !== room.hostId) return;
+      if (msg.x?.queenstown === true) {
+        if (msg.x.tasmanArena !== true || msg.x.map !== 'lagoon' || msg.x.nature !== 'tag') return;
+        if (queenstownBlocked(room)) {
+          if (!room.queenstownWarning) sendError(client,'NOT_READY',refreshQueenstown);
+          room.queenstownWarning=true;
+          return;
+        }
+        room.queenstownTag=true;
+      } else room.queenstownTag=false;
+      room.queenstownWarning=false;
       if (room.players.size < 2) return;
       if (msg.x?.livery !== undefined && !isArenaLivery(msg.x.livery)) {
         delete msg.x.livery;
@@ -904,7 +929,8 @@ function handleMessage(client, rawText) {
         const mode=publicModes.get(msg.data?.choice);
         const tasman=msg.data?.tasmanArena===true && msg.data.map==='lagoon' &&
           (mode==='ffa' || mode==='teams' || mode==='tag');
-        room.preview=mode && isArenaMap(msg.data.map)?{mode,map:tasman?'tasman':msg.data.map}:undefined;
+        room.preview=mode && isArenaMap(msg.data.map)?
+          {mode,map:tasman?(msg.data.queenstown===true?'queenstown':'tasman'):msg.data.map}:undefined;
       }
       if(msg.kind==='crewMark'){
         // The pilot resolves the target from the crew station's current sight.
@@ -965,8 +991,14 @@ function handleMessage(client, rawText) {
       }
       const previous=room.arena;
       const previousKit=client.arenaLoadout;
+      if(msg.kind==='arenaOpen' && room.hostId===client.id && msg.data?.map==='lagoon' &&
+         msg.data.tasmanArena===true && msg.data.queenstown===true && queenstownBlocked(room)){
+        sendError(client,'NOT_READY',refreshQueenstown);
+        return;
+      }
       if(arenaEvent(room,client,msg.kind,msg.data)){
         if(previous!==room.arena){
+          room.queenstownTag=false;
           if(previousKit!==client.arenaLoadout)broadcastRoomState(room);
           if(room.arena && rooms.get(room.code)===room)room.arenaClock.add(room);
           else room.arenaClock.remove(room);
@@ -1021,6 +1053,7 @@ function log(msg) {
 const startedAt = Date.now();
 
 function returnToLobby(room){
+  room.queenstownTag=room.queenstownWarning=false;
   // Co-op, duel and free flight have no relay arena. Acknowledge to
   // everyone first, including the host, without changing seats or kits.
   let notice,from;

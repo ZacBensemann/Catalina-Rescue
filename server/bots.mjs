@@ -1,6 +1,7 @@
 import {flagLaunch} from './flag-launch.mjs';
 import {teamCarrierSites} from './carrier-sites.mjs';
 import {arenaWeapons} from './weapons.mjs';
+import {rescueGround} from './rescue-ground.mjs';
 
 const {speed:shotSpeed,lifeSeconds:shotLife}=arenaWeapons.fifty_cal;
 
@@ -167,13 +168,52 @@ export function targetCost(bot,row,rows,baseCost,now){
 // No raster fetch or terrain sampling in the bot loop.
 const tasmanFloor=(x,z)=>Math.min(1660,170+Math.max(-.13*x,.03*x,.08*Math.abs(z)));
 
+const alpineGround=(x,z)=>Math.max(0,rescueGround('queenstown',x,z));
+// Estimate the height needed now to clear the rising ground ahead at a
+// sustainable climb. Reserve space to pull out of a diving pursuit first.
+function alpinePath(x,z,dx,dz,gradient){
+  let required=0;
+  for(let d=160;d<=2400;d+=d<960?160:240){
+    required=Math.max(required,alpineGround(x+dx*d,z+dz*d)+175-gradient*d);
+  }
+  return required;
+}
+
+// Short-range clearance on both wings covers abrupt changes of heading.
+// If climbing alone won't clear the ridge, bank towards the lower pass.
+// Sample at 5 Hz per pilot, keeping the flight controls smooth every tick.
+function alpineScan(s,p,loss,now){
+  if(now<s.nextScan)return;
+  s.nextScan=now+200;
+  const x=p[0],z=p[2],dx=-sin(s.yaw),dz=-cos(s.yaw);
+  const gradient=Math.max(0,.255-.4*loss);
+  const ahead=alpinePath(x,z,dx,dz,gradient);
+  let floor=Math.max(230,alpineGround(x,z)+195,ahead);
+  for(let d=240;d<=480;d+=240){
+    for(let side=-1;side<=1;side+=2){
+      const h=alpineGround(x+d*(dx+side*dz),z+d*(dz-side*dx));
+      floor=Math.max(floor,h+170-1.414*d*gradient);
+    }
+  }
+  s.alpineFloor=floor;
+  if(ahead>p[1] && !(now<s.bankUntil)){
+    const left=alpinePath(x,z,.6*dx+.8*dz,.6*dz-.8*dx,gradient);
+    const right=alpinePath(x,z,.6*dx-.8*dz,.6*dz+.8*dx,gradient);
+    if(Math.min(left,right)<ahead-45 || ahead>p[1]+120){
+      s.alpineTurn=left<right?1:-1;
+      s.bankUntil=now+1800;
+    }
+  }
+}
+
 function spawn(bot,flags){
   const lane=bot.reinforce;
   const start=lane?{x:lane[0],y:lane[1],z:lane[2],yaw:lane[3]}:flags && flagLaunch(flags.bases,bot.team,bot.slot);
   bot.reinforce=undefined;
   const yaw=start?.yaw??sectors[bot.slot]*Math.PI/8;
   bot.pose=[start?.x??460*sin(yaw),start?.y??550,start?.z??460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
-  if(bot.tasmanArena && start)bot.pose[1]=Math.max(start.y,tasmanFloor(start.x,start.z));
+  if(bot.queenstown)bot.pose[1]=Math.max(bot.pose[1],alpineGround(bot.pose[0],bot.pose[2])+380);
+  else if(bot.tasmanArena && start)bot.pose[1]=Math.max(start.y,tasmanFloor(start.x,start.z));
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
@@ -385,7 +425,12 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const damage=bot.surfaces;
   if(damage)climb=clamp(climb,-.42,.33)*(1-.005*damage[2]);
   let floor=395;
-  if(highland || bot.tasmanArena){
+  if(bot.queenstown){
+    alpineScan(s,p,loss,now);
+    floor=s.alpineFloor;
+    climb=Math.max(climb,(floor-p[1])*.014);
+    if(now<s.bankUntil && !evading)turn=s.alpineTurn;
+  }else if(highland || bot.tasmanArena){
     // highlands.mjs caps every cliff at 300 m + 19% beyond 900 m
     // (1650 m absolute). Begin lifting 200 m early, retaining wing and
     // pull-out clearance even in a full dive. No terrain noise per tick.

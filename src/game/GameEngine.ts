@@ -33,6 +33,7 @@ import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
+import {queenstownTagStart} from './TagRound';
 import { AirTag } from './AirTag';
 import { EvacCoop } from './EvacCoop';
 import { FireCoop } from './FireCoop';
@@ -72,7 +73,7 @@ import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
 import {TasmanAssist} from './TasmanAssist';
-import {setTasmanGround} from '../../server/rescue-ground.mjs';
+import {setTasmanGround,setQueenstownGround} from '../../server/rescue-ground.mjs';
 import {JumpFlight} from './JumpFlight';
 import {jumpStart} from './JumpRun';
 import {DZ_RADIUS} from './Skydive';
@@ -81,7 +82,7 @@ import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
 import { TasmanRescueScene } from '../graphics/TasmanRescueScene';
 import { TasmanRescuePanel } from '../ui/TasmanRescuePanel';
-import {Queenstown,lakeShore} from '../world/Queenstown';
+import {Queenstown,lakeShore,alpineGround} from '../world/Queenstown';
 import {lakeDatum,queenstownFinal,queenstownLandmarks,queenstownStart,queenstownStrip} from '../world/QueenstownGrid';
 import { Tasman, landmarks, course, strip, runwayPosition } from '../world/Tasman';
 import { Mitchell } from '../entities/Mitchell';
@@ -285,6 +286,7 @@ export class GameEngine {
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
     // zone starts keep the common 550 m entry for a level contest.
+    if(this.arena?.state.queenstown)pos.y=Math.max(pos.y,this.world.getIslandCollisionHeight(pos.x,pos.z)+380);
     if(this.localArena && !this.arena?.state.tasmanArena && !this.arena?.state.zone && !this.arena?.state.flags)pos.y=800;
     if(this.landPlane)this.landPlane.root.visible=false;
     this.aircraft.root.visible=model==='catalina';
@@ -568,7 +570,7 @@ export class GameEngine {
     }
     if(!mode || !this.formation)return;
     if(mode==='tag'){
-      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map,!!config.tasmanArena);
+      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map,!!config.tasmanArena,!!config.queenstown);
       return;
     }
     if(mode==='fire'){
@@ -1274,6 +1276,8 @@ export class GameEngine {
     this.arenaLivery=config.localArena || config.arena ? livery : undefined;
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
+    // A local referee may sample the valley when constructing the bot roster.
+    setQueenstownGround(config.localArena && config.queenstown?alpineGround:undefined);
     this.localArena=retained ?? (config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
       state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined);
     if(this.localArena){
@@ -1381,7 +1385,7 @@ export class GameEngine {
     this.tasman = config.queenstown ? new Queenstown(this.scene,!this.showTouch && Number(this.graphics.detail)>=1)
       : useTasman ? new Tasman(this.scene,detailedNZ) : undefined;
     if(config.tasmanArena)this.world.regionalTerrain=this.tasman;
-    setTasmanGround(this.localArena && config.tasmanArena ? this.tasman : undefined);
+    setTasmanGround(this.localArena && config.tasmanArena && !config.queenstown ? this.tasman : undefined);
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
     if(this.gearContact)this.scene.add(this.gearContact.mesh);
     this.bombs=!nz && !config.qualification && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
@@ -1498,6 +1502,9 @@ export class GameEngine {
           this.scene.add(ship);
           const wing=multiplayer.inRoom && multiplayer.mySeat==='wingman';
           this.carrierLaunch=new CarrierLaunch(this.flight,config.model,x,z,wing);
+        }else if(config.nature==='tag' && config.queenstown){
+          const {pos,heading}=queenstownTagStart((x,z)=>this.world.getIslandCollisionHeight(x,z));
+          this.flight.configureLand(config.model,'air',pos,heading);
         }else this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         if(solo)this.flight.throttle=Math.max(.82,this.flight.throttle);
         this.aircraft.root.visible=false;
@@ -1861,7 +1868,8 @@ export class GameEngine {
     if(this.formation && multiplayer.mySeat==='wingman'){
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
-      if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena){
+      if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena &&
+          !!world.extra?.queenstown===!!this.config.queenstown){
         if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
           // Recreate objectives, damage state and enemies on a same-mode host retry.
           this.startMission(this.config);
@@ -2232,7 +2240,7 @@ export class GameEngine {
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
     if(this.tasman && this.config.tasmanArena){
       const {x,z}=this.flight.position;
-      this.impactReason ||= Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
+      this.impactReason ||= Math.abs(x)>23900 || z< -39900 || z>23900 ? (this.config.queenstown?'Outside the Queenstown chart':'Outside the Tasman chart')
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model??'catalina');
     }
     if(this.deckFlight)this.impactReason ||= this.deckFlight.impactReason ?? '';
@@ -3253,6 +3261,7 @@ export class GameEngine {
           flightId:this.torpedoes?(multiplayer.mySeat==='wingman'?this.formation?.joinedId:this.formation?.flightId):undefined,
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.reduce((count,e)=>count+Number(e.kind==='gunboat'),0)}:undefined,
         flightGear:this.flight.gearState,
+        queenstown:this.config.queenstown,
         airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,

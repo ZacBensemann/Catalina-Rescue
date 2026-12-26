@@ -39,6 +39,7 @@ export class Formation {
   airTag?:unknown;
   race?:import('./CanyonRound').RaceFrame & {hostPing:number};
   tasmanArena=false;
+  queenstown=false;
   get radialCombat():boolean{
     return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
       (!!this.duel || this.mode==='dogfight' || this.boats>0 || !!this.breakwater);
@@ -141,6 +142,7 @@ export class Formation {
   join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number){
     const id=world.extra?.flightId;
     if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
+    if(this.nature==='tag' && !!world.extra?.queenstown!==this.queenstown)return;
     if(this.nature==='canyon'){this.joinedId=id;return;}
     if(this.duel){
       const p=new Vector3(30,Math.max(320,terrain(30,-430)+80),-430);
@@ -161,7 +163,7 @@ export class Formation {
     // A chocked lead still supplies a heading. Wingmen stay airborne in
     // echelon (at least 63 m abeam and 75 m ASL), clear of the catapult.
     const spawn=joinPosition(world.ship,slot,terrain,traffic);
-    if(this.nature==='tag' && outside(spawn.pos)){
+    if(this.nature==='tag' && (outside(spawn.pos) || this.queenstown && outside(world.ship.pos))){
       // A late wingman can otherwise appear beyond the scoring boundary
       // behind a lead returning from an excursion.
       const entry=tagReentry(slot+1,terrain,[world.ship.pos,...traffic]);
@@ -395,7 +397,7 @@ export class Formation {
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
       extra:{carrierStart:this.carrierStart || undefined,livery:this.pilotPaint,
         nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,race:this.race,
-        tasmanArena:this.tasmanArena || undefined,
+        tasmanArena:this.tasmanArena || undefined,queenstown:this.queenstown || undefined,
         volcano:this.evacCoop?.config,evac:this.evacCoop?.snapshot(),
         sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
         sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}

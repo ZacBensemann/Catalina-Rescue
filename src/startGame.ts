@@ -11,7 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
-import {loadQueenstown} from './world/Queenstown';
+import {loadQueenstown,queenstownReady} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
 import {readRescueOrder,type RescueOrder} from './game/TasmanContact';
@@ -75,6 +75,7 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
+    if(cfg.queenstown && net.room?.queenstownBlocked)return false;
     return crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag',cfg.nature==='canyon' && net.inRoom);
   }
   void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
@@ -427,26 +428,31 @@ export function startGame(crew: CrewLink) {
   }
   // The relay sends continuous snapshots. During the first download only the
   // next current packet may start a flight, so leaving never replays a stale launch.
-  let retryTerrainAt=0,loadingTerrain=false;
+  const retryTerrainAt={queenstown:0,tasman:0};
+  let loadingTerrain='';
   const waiting=document.createElement('output');
   waiting.className='terrain-loading';
   waiting.style.cssText='position:fixed;bottom:12%;left:50%;transform:translateX(-50%);padding:12px 18px;background:#071e2f;color:white;z-index:1000;pointer-events:none';
-  function readyForTasman(){
-    if(terrainReady())return true;
-    if(!loadingTerrain && performance.now()>=retryTerrainAt){
-      loadingTerrain=true;
-      waiting.textContent='Loading Motueka terrain…';
+  function readyForRegion(alpine:boolean){
+    if(alpine?queenstownReady():terrainReady())return true;
+    const region=alpine?'queenstown':'tasman';
+    if(loadingTerrain!==region && performance.now()>=retryTerrainAt[region]){
+      loadingTerrain=region;
+      waiting.textContent=alpine?'Loading Queenstown terrain…':'Loading Motueka terrain…';
       document.body.append(waiting);
-      void loadTerrain().then(()=>waiting.remove(),()=>{
-        retryTerrainAt=performance.now()+3000;
-        waiting.textContent='Terrain download failed · Retrying…';
-      }).finally(()=>{loadingTerrain=false;});
+      void (alpine?loadQueenstown():loadTerrain()).then(()=>{
+        if(loadingTerrain===region)waiting.remove();
+      },()=>{
+        retryTerrainAt[region]=performance.now()+3000;
+        if(loadingTerrain===region)waiting.textContent='Terrain download failed · Retrying…';
+      }).finally(()=>{if(loadingTerrain===region)loadingTerrain='';});
     }
     return false;
   }
   lobbyRoot.addEventListener('change',event=>{
-    if(event.target instanceof HTMLSelectElement && event.target.id==='pacific-map' && event.target.value==='tasman')
-      void loadTerrain().catch(()=>{}); // Launch retries a failed prefetch.
+    if(!(event.target instanceof HTMLSelectElement) || event.target.id!=='pacific-map')return;
+    if(event.target.value==='tasman')void loadTerrain().catch(()=>{});
+    if(event.target.value==='queenstown')void loadQueenstown().catch(()=>{});
   });
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
   // A relay close resets the room and emits status before roomClosed.
@@ -515,7 +521,8 @@ export function startGame(crew: CrewLink) {
       return;
     }
     const cfg=structuredClone(defaultConfig);
-    if(state.tasmanArena && !readyForTasman())return;
+    if(state.tasmanArena && !readyForRegion(!!state.queenstown))return;
+    cfg.queenstown=state.tasmanArena && state.queenstown;
     waiting.remove();
     cfg.tasmanArena=state.tasmanArena;
     cfg.arena=state;
@@ -566,7 +573,8 @@ export function startGame(crew: CrewLink) {
       if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;
       cfg.nature=nature;
       if(nature==='tag' && world.extra?.tasmanArena===true){
-        if(!readyForTasman())return;
+        cfg.queenstown=world.extra.queenstown===true;
+        if(!readyForRegion(cfg.queenstown))return;
         cfg.tasmanArena=true;
       }
       const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;
