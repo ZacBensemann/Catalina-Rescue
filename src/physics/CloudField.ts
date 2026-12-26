@@ -35,6 +35,7 @@ export class CloudField {
   private exposure=0;
   immersion=0;
   wall=0;
+  localStorm=0;
   icing=0;
 
   constructor(options:WeatherOptions){
@@ -127,7 +128,7 @@ export class CloudField {
     this.wall=wall;
     const altitude=smooth(45,230,p.y)*(1-smooth(790,1300,p.y));
     this.immersion=Math.max(vapor*(1-eye),wall*altitude*.87);
-    const local=Math.max(rain*(1-eye),wall*(1-smooth(720,1250,p.y)));
+    const local=this.localStorm=Math.max(rain*(1-eye),wall*(1-smooth(720,1250,p.y)));
 
     // Sustained exposure to moisture in the cloud, not flying through
     // surface rain. A brief fly-through never costs power. Dry air thaws it.

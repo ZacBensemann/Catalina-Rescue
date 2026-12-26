@@ -14,10 +14,10 @@ export function serializeProfile():string {
   const livery=getLivery(careerRank(logCareer(log)).xp,id).id;
   // Export portable fields only. The active profile ID, local multiplayer match
   // references and all connection settings belong to the original browser.
-  const flights=log.flights.map(({aircraft,mode,seconds,score,kills,captures,assists,deaths,rescued,result,at})=>
-    ({aircraft,mode,seconds,score,kills,captures,assists,deaths,rescued,result,at}));
-  const {flights:count,seconds,score,kills,assists,deaths,rescued,bestKills}=log.archived;
-  const archived={flights:count,seconds,score,kills,assists,deaths,rescued,bestKills};
+  const flights=log.flights.map(({aircraft,mode,seconds,score,kills,captures,assists,deaths,rescued,result,at,service})=>
+    ({aircraft,mode,seconds,score,kills,captures,assists,deaths,rescued,result,at,service}));
+  const {flights:count,seconds,score,kills,assists,deaths,rescued,bestKills,service}=log.archived;
+  const archived={flights:count,seconds,score,kills,assists,deaths,rescued,bestKills,service};
   const times=exportBests(id);
   // Only fastest times travel. Per-division splits and flight traces stay local.
   const bests=Object.values(times).some(entries=>Object.keys(entries).length) ? times : undefined;

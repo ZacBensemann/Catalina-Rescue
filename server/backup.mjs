@@ -6,6 +6,8 @@ const paintXP = new Map([['stock', 0], ['rescue', 0], ['lagoon', 30], ['night', 
 const maps = ['lagoon', 'spires', 'coral', 'reach', 'fjord', 'rift'];
 const unsafeText = /[\p{Cc}\p{Cs}\u200b\u202a-\u202e\u2066-\u2069]/u;
 const counts = ['flights', 'kills', 'assists', 'deaths', 'rescued'];
+const awardIds = new Set(['prayer','wing','ditch','guardian','glide','storm','deck','low','crew','survivor']);
+const serviceLimits = {lowMetres:1e12, landings:1e7, peakMetres:100000};
 
 function check(valid) {
   if (!valid) throw new Error('Invalid pilot backup.');
@@ -29,6 +31,24 @@ function text(value, name = false) {
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const bounded = n => Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER;
 
+function serviceRecord(input) {
+  const clean = {};
+  for (const [field, value] of Object.entries(object(input))) {
+    if (field === 'awards') {
+      check(Array.isArray(value) && value.length > 0 && value.length <= awardIds.size);
+      const unique = new Set(value);
+      check(unique.size === value.length);
+      for (const id of unique) check(awardIds.has(id));
+      clean.awards = [...unique];
+    } else {
+      check(Object.hasOwn(serviceLimits, field) && count(value) && value <= serviceLimits[field]);
+      clean[field] = value;
+    }
+  }
+  check(Object.keys(clean).length > 0);
+  return clean;
+}
+
 function stats(row) {
   const {seconds, score, kills, assists, deaths, rescued} = object(row);
   check(bounded(seconds) && seconds >= 0 && bounded(score));
@@ -40,7 +60,13 @@ function flight(row) {
   const fields = stats(row);
   const {aircraft, mode, result, at} = row;
   check(count(at) && at <= 8.64e15);
-  return {aircraft:text(aircraft), mode:text(mode), ...fields, result:text(result), at};
+  const clean = {aircraft:text(aircraft), mode:text(mode), ...fields, result:text(result), at};
+  if (row.captures !== undefined) {
+    check(count(row.captures));
+    clean.captures = row.captures;
+  }
+  if (row.service !== undefined) clean.service = serviceRecord(row.service);
+  return clean;
 }
 
 function archive(row) {
@@ -49,7 +75,12 @@ function archive(row) {
   check(count(flights) && count(bestKills) && bestKills <= fields.kills);
   check(bestKills * flights >= fields.kills);
   if (!flights) check(Object.values(fields).every(n => n === 0));
-  return {flights, ...fields, bestKills};
+  const clean = {flights, ...fields, bestKills};
+  if (row.service !== undefined) {
+    check(flights > 0);
+    clean.service = serviceRecord(row.service);
+  }
+  return clean;
 }
 
 function bestTimes(input) {

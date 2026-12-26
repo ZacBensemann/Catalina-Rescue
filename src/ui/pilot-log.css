@@ -81,15 +81,100 @@
 #pilot-log-progress::-webkit-progress-bar {background:#315165}
 #pilot-log-progress::-webkit-progress-value {background:#f4c971}
 #pilot-log-progress::-moz-progress-bar {background:#f4c971}
-#pilot-log-paint {margin-top:12px; background:#102633; border-radius:7px}
-#pilot-log-paint summary {
+#pilot-log-paint, #pilot-log-service {margin-top:12px; background:#102633; border-radius:7px}
+#pilot-log-paint summary, #pilot-log-service summary {
   min-height:44px;
   padding:12px;
   cursor:pointer;
   color:#d6edf7;
   font-weight:600;
 }
-#pilot-log-current {color:#f4c971}
+#pilot-log-current, #service-count {color:#f4c971}
+#pilot-log-service {
+  --medal-size:52px;
+  margin-top:8px;
+  background:linear-gradient(120deg,#173549,#0d2434 70%);
+  border:1px solid #385769;
+}
+#pilot-log-service summary {touch-action:manipulation}
+#pilot-log-service summary:hover {color:#ffe3a0}
+#pilot-log-service summary::marker {color:#f4c971}
+#pilot-log-service .service-stats {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  padding:10px 0;
+  margin:0 10px;
+  background:#071c2b;
+  border-radius:5px;
+}
+#pilot-log-service .service-stats div {padding:0 12px}
+#pilot-log-service .service-stats div + div {border-left:1px solid #305267}
+#pilot-log-service dd {margin-top:3px; font-size:17px}
+#service-progress {
+  display:block;
+  width:100%;
+  height:6px;
+  margin-top:5px;
+  accent-color:#8ce4cd;
+}
+#service-next {padding:10px 14px; color:#ffe3a0; font-size:13px}
+#service-awards {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,284px),1fr));
+  gap:7px;
+  padding:0 10px 10px;
+}
+#service-awards li {
+  display:grid;
+  grid-template-columns:var(--medal-size) minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  padding:10px;
+  border-radius:5px;
+  border:1px solid #2c4c60;
+  background:#091e2d;
+  font-size:13px;
+}
+#service-awards li[data-earned=true] {
+  background:linear-gradient(115deg,#423424,#1d282d 72%);
+  border-color:#9b7946;
+}
+#service-awards li > div > span {
+  display:block;
+  font:700 10px/1.25 system-ui,sans-serif;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:#99bcd0;
+}
+#service-awards [data-earned=true] > div > span {color:#ffce7a}
+#service-awards strong {display:block; margin:2px 0; color:#fff8e8; font-size:15px}
+#pilot-log-history .flight-medals {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:4px;
+}
+#pilot-log-history .flight-medals [data-award] {
+  text-align:left;
+  background:#342e23;
+  color:#ffda8f;
+  border-left:3px solid #eab962;
+  border-radius:2px 5px 5px 2px;
+  padding:3px 8px;
+  font-size:12px;
+  font-weight:600;
+}
+@media(max-width:530px){
+  #pilot-log-service {--medal-size:44px}
+  #pilot-log-service .service-stats {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:10px}
+  #pilot-log-service .service-stats div:first-child {grid-column:1/-1}
+  #pilot-log-service .service-stats div:nth-child(2) {border:0}
+  #pilot-log-service .service-stats div {padding-inline:8px}
+  #pilot-log-service dt {font-size:10px; letter-spacing:.06em}
+  #pilot-log-service dd {font-size:15px}
+  #service-awards li {gap:8px; padding:8px}
+}
 #pilot-log-paint p {padding:0 12px; font-size:13px}
 #pilot-log-hangar {
   display:grid;

@@ -1,5 +1,6 @@
 import {activeProfile, listProfiles, profileKey, profilesSessionOnly} from './Profiles.ts';
 import {careerRank, type CareerChange} from './Career.ts';
+import {mergeService, normalizeService, type ServiceRecord} from './ServiceRecord.ts';
 
 export type FlightRecord = {
   aircraft: string;
@@ -17,6 +18,7 @@ export type FlightRecord = {
   at: number;
   /** Arena UUID and public scoreboard ID. Never store the join code or return ticket. */
   match?: string;
+  service?: ServiceRecord;
 };
 
 const key = 'mayday.pilotLog.v1';
@@ -25,12 +27,13 @@ const key = 'mayday.pilotLog.v1';
 const archiveKey = 'mayday.pilotArchive.v1';
 const limit = 100;
 const empty = { flights: 0, seconds: 0, score: 0, kills: 0, assists: 0, deaths: 0, rescued: 0, bestKills: 0 };
-export type Career = typeof empty;
+export type Career = typeof empty & {service?: ServiceRecord};
 type LogState = {rows: FlightRecord[], archived: Career, sessionOnly: boolean};
 const logs = new Map<string, LogState>();
 const staged = new Set<string>();
 
 function addFlight(totals: Career, row: FlightRecord): Career {
+  const service = mergeService(totals.service, row.service);
   return {
     flights: totals.flights + 1,
     seconds: totals.seconds + row.seconds,
@@ -40,6 +43,7 @@ function addFlight(totals: Career, row: FlightRecord): Career {
     deaths: totals.deaths + row.deaths,
     rescued: totals.rescued + row.rescued,
     bestKills: Math.max(totals.bestKills, row.kills),
+    ...(service && {service}),
   };
 }
 
@@ -52,11 +56,16 @@ function readJSON(name: string): unknown {
 
 function parseArchive(data: unknown): Career | undefined {
   if (!data || typeof data !== 'object') return;
-  const { flights, seconds, score, kills, assists, deaths, rescued, bestKills } = data as Career;
+  const { flights, seconds, score, kills, assists, deaths, rescued, bestKills, service } = data as Career;
   if (![flights, kills, assists, deaths, rescued, bestKills].every(n => Number.isSafeInteger(n) && n >= 0)
     || bestKills > kills || !Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(score)) return;
-  if (!flights && (seconds || score || kills || assists || deaths || rescued)) return;
-  return { flights, seconds, score, kills, assists, deaths, rescued, bestKills };
+  if (!flights && (seconds || score || kills || assists || deaths || rescued || service !== undefined)) return;
+  const archive: Career = { flights, seconds, score, kills, assists, deaths, rescued, bestKills };
+  if (service !== undefined) {
+    archive.service = normalizeService(service);
+    if (!archive.service) return;
+  }
+  return archive;
 }
 
 function label(value: unknown): value is string {
@@ -71,6 +80,11 @@ function normalize(value: unknown): FlightRecord | undefined {
   if (!Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(score)) return;
   if (![kills, assists, deaths, rescued].every(n => Number.isSafeInteger(n) && n >= 0)) return;
   const flight: FlightRecord = { aircraft, mode, seconds, score, kills, assists, deaths, rescued, result, at };
+  const service = (value as FlightRecord).service;
+  if (service !== undefined) {
+    flight.service = normalizeService(service);
+    if (!flight.service) return;
+  }
   if (captures !== undefined) {
     if (!Number.isSafeInteger(captures) || captures < 0) return;
     flight.captures = captures;
@@ -109,12 +123,21 @@ function load(id: string): LogState {
   return log;
 }
 
-export function readFlights(id = activeProfile().id): FlightRecord[] {
-  return load(id).rows.map(row => ({ ...row }));
+// Reads and exports must not expose the in-memory award lists on quota failure.
+function copyRecord<T extends {service?: ServiceRecord}>(row: T): T {
+  return row.service ? {...row, service: normalizeService(row.service)} : {...row};
 }
 
-function totals({rows, archived}: LogState): Career {
-  return rows.reduce(addFlight, { ...archived });
+export function readFlights(id = activeProfile().id): FlightRecord[] {
+  return load(id).rows.map(copyRecord);
+}
+
+function totals({rows, archived}: Pick<LogState,'rows'|'archived'>): Career {
+  // A restored archive can be the entire history. Derive distance awards
+  // even when there are no recent flights to fold into it.
+  const start = {...archived};
+  if (archived.service) start.service = mergeService(archived.service);
+  return rows.reduce(addFlight, start);
 }
 
 export function readCareer(id = activeProfile().id): Career {
@@ -130,11 +153,11 @@ type BackupLog = {flights: FlightRecord[], archived: Career};
 export function exportLog(id = activeProfile().id): BackupLog {
   const {rows, archived} = load(id);
   // Arena references only support local reconnects. Keep them off portable copies.
-  return {flights: rows.map(({match, ...row}) => row), archived: {...archived}};
+  return {flights: rows.map(({match, ...row}) => copyRecord(row)), archived: copyRecord(archived)};
 }
 
 export function logCareer(log: BackupLog): Career {
-  return log.flights.reduce(addFlight, {...log.archived});
+  return totals({rows: log.flights, archived: log.archived});
 }
 
 // Local recovery skips damaged rows. A backup, by contrast, must be complete
@@ -145,7 +168,7 @@ function parseLog(data: unknown) {
   const {flights, archived} = data as BackupLog;
   const history = parseArchive(archived);
   if (!Array.isArray(flights) || flights.length > limit || !history ||
-      Object.keys(archived).length !== Object.keys(empty).length ||
+      Object.keys(archived).length !== Object.keys(history).length ||
       history.bestKills * history.flights < history.kills) throw invalid;
   const rows: FlightRecord[] = [];
   const matches = new Set<string>();
@@ -223,22 +246,30 @@ export function recordFlight(row: FlightRecord, id = activeProfile().id): Career
   if (flight.match) {
     const index = rows.findIndex(r => r.match === flight.match);
     if (index !== -1) {
-      // The relay restores cumulative stats. Only local time is per connection.
-      if (rows[index].result !== 'Departed') return;
-      flight.seconds += rows[index].seconds;
+      // Combat stats come from the cumulative scoreboard. Flight time and
+      // locally observed service metrics cover only this connection.
+      const prior = rows[index];
+      if (prior.result !== 'Departed' || (flight.result === 'Departed' && flight.at <= prior.at)) return;
+      flight.seconds += prior.seconds;
+      const service = mergeService(prior.service, flight.service);
+      if (service) flight.service = service;
       rows.splice(index, 1);
     }
   }
   // Compare the same log before and after the merge. A resumed flight may
   // already have earned part of its XP from a previous connection.
-  const before = careerRank(totals(log));
+  const before = totals(log);
   const previous = log.rows;
   log.rows = [flight, ...rows].sort(newestFirst);
   // A delayed result can itself be the evicted row.
   const evicted = log.rows.length > limit ? log.rows.pop() : undefined;
   if (evicted) log.archived = addFlight(log.archived, evicted);
   persistFlight(log, id, previous, evicted);
-  return {before, after: careerRank(totals(log)), sessionOnly: log.sessionOnly};
+  const after = totals(log);
+  const change: CareerChange = {before: careerRank(before), after: careerRank(after), sessionOnly: log.sessionOnly};
+  const earned = after.service?.awards?.filter(id => !before.service?.awards?.includes(id));
+  if (earned?.length) change.newAwards = earned;
+  return change;
 }
 
 function persistFlight(log: LogState, id: string, previous: FlightRecord[], evicted?: FlightRecord): void {

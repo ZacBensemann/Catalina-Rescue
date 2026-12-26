@@ -1,12 +1,17 @@
 """Follow the deck glide path with the normal assist key in a public build."""
+import argparse
 import os
 import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from flight_menu import choose_sortie
 
-url=os.environ['GAME_URL'].rstrip('/')
-assert re.fullmatch(r'http://127\.0\.0\.1:\d+',url)
+parser=argparse.ArgumentParser()
+parser.add_argument('--live',action='store_true')
+live=parser.parse_args().live
+url='https://mayday-pacific.fly.dev/' if live else os.environ['GAME_URL'].rstrip('/')
+prefix='live-qualification-' if live else 'qualification-'
+assert live or re.fullmatch(r'http://127\.0\.0\.1:\d+',url)
 shots=Path('screenshots')
 shots.mkdir(exist_ok=True)
 expect.set_options(timeout=45000)
@@ -19,7 +24,7 @@ with sync_playwright() as pw:
     def phase(name):
         expect(deck).to_have_attribute('data-phase',name)
         print(deck.inner_text(),flush=True)
-        p.screenshot(path=shots/('qualification-'+name+'.jpg'),quality=94)
+        p.screenshot(path=shots/(prefix+name+'.jpg'),quality=94)
     try:
         p.goto(url)
         choose_sortie(p,'qualification')
@@ -43,11 +48,22 @@ with sync_playwright() as pw:
             p.keyboard.up('s')
             p.keyboard.up('Shift')
         print(p.locator('#end-summary').inner_text())
-        p.screenshot(path=shots/'qualification-pass.jpg')
+        expect(p.locator('#end-career .career-award[data-award=deck]')).to_have_count(1)
+        expect(p.locator('#end-career .career-award[data-award=deck]')).to_be_visible()
+        service=p.evaluate("JSON.parse(localStorage.getItem('mayday.pilotLog.v1'))[0].service")
+        assert service['landings']==1 and service['awards'].count('deck')==1,service
+        print('Deckhand',service,flush=True)
+        p.screenshot(path=shots/(prefix+'pass.jpg'))
+        p.reload()
+        p.click('#btn-pilot-log')
+        p.click('#pilot-log-service > summary')
+        expect(p.locator('#service-awards > li[data-award=deck]')).to_have_attribute('data-earned','true')
+        expect(p.locator('#service-landings')).to_have_text('1')
+        print('Deckhand persisted after reload',flush=True)
         assert not errors,errors
     except Exception:
         print(errors,deck.inner_text(),p.locator('#end-summary').inner_text(),flush=True)
-        p.screenshot(path=shots/'qualification-error.jpg')
+        p.screenshot(path=shots/(prefix+'error.jpg'))
         raise
     finally:
         b.close()

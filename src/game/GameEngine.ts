@@ -106,6 +106,7 @@ import {Breakup} from './Breakup';
 import {showCrashFate} from '../ui/CrashFate';
 import {CrashReplay} from './CrashReplay';
 import {prepareCockpit,prepareArenaCockpit} from '../graphics/PrepareCockpit';
+import {FlightService,soleSurvivor} from './FlightService.ts';
 import {readCareer,recordFlight} from './PilotLog';
 import {activeProfile} from './Profiles';
 import {careerRank} from './Career';
@@ -278,6 +279,7 @@ export class GameEngine {
   private readonly fightersInUse=new Map<ArenaModelId,LandPlane>();
   private arenaLivery?:Livery;
   private spawnInArena=(pos:THREE.Vector3,heading:number,row:ArenaState['rows'][number])=>{
+    this.service.interrupt();
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
     // zone starts keep the common 550 m entry for a level contest.
@@ -323,6 +325,7 @@ export class GameEngine {
   };
   private logged=false;
   private logSeconds=0;
+  private service=new FlightService();
   private logDeaths=0;
   private logPilot?:string;
   private logScoreId?:string;
@@ -383,7 +386,15 @@ export class GameEngine {
     }
     const pickup=this.tasmanFlight?.order?.status;
     if(pickup?.phase==='saved' && pickup.rescuerId===multiplayer.playerId && result==='Victory')rescued=1;
-    this.careerChange=recordFlight({at:Date.now(),mode:this.jumpResult?'Motueka Skydive':modeLabel(this.config),aircraft:aircraftLabel(this.config),
+    const seats=this.logPilot && multiplayer.inRoom && !arena?multiplayer.crewSeats(this.logPilot):undefined;
+    const service=this.service.finish({
+      emergency:this.config.nature==='emergency' && result==='Victory',
+      humanRescue:(own?.rescues??0)>0 || (!!this.logPilot && pickup?.phase==='saved' &&
+        pickup.rescuerId===this.logPilot && result==='Victory'),
+      fullCrew:result==='Victory' && !!seats && seats.pilot===this.logPilot && !!seats.gunner && !!seats.ops,
+      survivor:result==='Victory' && !!arena && !!own && soleSurvivor(own,arena.state.rows)
+    });
+    this.careerChange=recordFlight({service,at:Date.now(),mode:this.jumpResult?'Motueka Skydive':modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
       rescued:own ? own.rescues??0 : this.natureFlight ? (this.missionState==='victory'?this.natureFlight.hud.rescued:0) : this.evacuation?.delivered??rescued,
@@ -608,6 +619,7 @@ export class GameEngine {
   }
 
   private recoverRacer(){
+    this.service.interrupt();
     this.race!.crash(this.flight);
     this.sound.playExplosion(true);
     this.postFX.triggerDamageFlash(.6);
@@ -1232,9 +1244,11 @@ export class GameEngine {
     this.endInspection();
     if(this.arena)this.saveFlight(0,true);
     if(!continuing && !(config.series && this.formation?.series && !this.logged && this.missionState!=='playing')){
+      this.service=new FlightService();
       this.logSeconds=0;
       this.logDeaths=0;
     }else if(this.aircraft?.hull<=0)this.logDeaths++;
+    this.service.interrupt();
     this.logged=false;
     this.dispatchResult=undefined;
     this.careerChange=undefined;
@@ -1943,6 +1957,7 @@ export class GameEngine {
 
   private recoverWing(){
     if(this.aircraft.hull>0 || this.missionState!=='defeat')return;
+    this.service.interrupt();
     const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z));
     if(!recovery)return;
     const {result,mission}=recovery;
@@ -2217,6 +2232,7 @@ export class GameEngine {
     if(this.carrierLaunch)this.impactReason ||= this.carrierLaunch.impactReason ?? '';
     if((!this.tasman || this.config.tasmanArena) && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
+      this.service.interrupt();
       if(this.race){this.recoverRacer();return;}
       if((this.wildfire || this.formation?.evacCoop) && multiplayer.isHost && multiplayer.inRoom &&
           multiplayer.players.some(p=>p.seat==='wingman')){
@@ -2266,6 +2282,24 @@ export class GameEngine {
       this.checkBreach();
       if(this.tasman && physHit.splashDamage>=10)this.bilge?.breach();
       if (physHit.splashDamage > 2) this.cameraRig.addTrauma(0.38);
+    }
+
+    if(!this.logged && this.aircraft.hull>0 && !this.race?.held){
+      const f=this.flight,p=f.position;
+      const phase=this.deckFlight?.hud.phase;
+      const stopped=phase==='service'||phase==='ready';
+      const contact=stopped?'deck':this.deckFlight && (phase==='arrest'||phase==='bolter')?'taxi':
+        f.grounded?f.onRunway&&!this.carrierLaunch&&!this.deckFlight?'runway':'taxi':
+        f.telemetry.isOnWater?'water':'air';
+      const ground=this.tasman?f.groundHeight??this.tasman.height(p.x,p.z)??-10:
+        this.world.getIslandCollisionHeight(p.x,p.z);
+      const disabled=f.leftEngineDamage>=100 && f.rightEngineDamage>=100 &&
+        (!this.landPlane || this.config.model==='mitchell');
+      this.service.sample(dt,{
+        altitude:p.y,clearance:p.y-Math.max(waveH,ground),speed:Math.hypot(f.velocity.x,f.velocity.z),
+        contact,disabled,idle:!f.engineRunning||disabled||f.throttle<=.02,
+        wing:damage?Math.max(damage.left,damage.right):0,storm:this.natureWeather?.field.localStorm??0
+      });
     }
 
     if(this.landPlane){

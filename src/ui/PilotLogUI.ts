@@ -2,6 +2,8 @@ import {readCareer,readFlights} from '../game/PilotLog';
 import {careerRank} from '../game/Career';
 import {getLivery,liveries,setLivery} from '../game/Livery';
 import {paintPreview} from './PaintPreview';
+import {serviceAwards,type ServiceRecord} from '../game/ServiceRecord.ts';
+import {serviceMedal} from './ServiceMedals';
 import './pilot-log.css';
 import {mountProfiles, refreshProfileStorage} from './PilotProfiles';
 import './pilot-profiles.css';
@@ -10,6 +12,69 @@ function duration(seconds:number){
   const total=Math.floor(seconds), minutes=Math.floor(total/60);
   return minutes>=60 ? Math.floor(minutes/60)+'h '+minutes%60+'m'
     : minutes ? minutes+'m '+total%60+'s' : total+'s';
+}
+
+function servicePanel(record?:ServiceRecord){
+  const earned=new Set(record?.awards);
+  const low=record?.lowMetres??0;
+  const pending=serviceAwards.filter(a=>!earned.has(a.id));
+  const next=(low>0 && pending.find(a=>a.id==='low')) || pending[0];
+  const panel=document.createElement('details');
+  panel.id='pilot-log-service';
+  panel.innerHTML=`
+    <summary>Service medals · <span id="service-count"></span></summary>
+    <dl class="service-stats">
+      <div><dt>Below 30 m</dt><dd id="service-low"></dd>
+        <progress aria-label="Low flight distance" id="service-progress" max="10000"></progress>
+      </div>
+      <div><dt>Safe landings</dt><dd id="service-landings"></dd></div>
+      <div><dt>Peak altitude</dt><dd id="service-peak"></dd></div>
+    </dl>
+    <p id="service-next"></p>
+    <ul id="service-awards" aria-label="Medal requirements"></ul>`;
+  panel.querySelector('#service-count')!.textContent=(serviceAwards.length-pending.length)+' / '+serviceAwards.length+' earned';
+  // Truncate partial kilometres so a near miss cannot display as 10/10.
+  const km=Math.floor(Math.min(low,10000)/10)/100;
+  const distance=km.toLocaleString()+' / 10 km';
+  panel.querySelector('#service-low')!.textContent=distance;
+  const progress=panel.querySelector<HTMLProgressElement>('#service-progress')!;
+  progress.value=low;
+  progress.setAttribute('aria-valuetext',distance+' below 30 metres above ground or water');
+  panel.querySelector('#service-landings')!.textContent=(record?.landings??0).toLocaleString();
+  panel.querySelector('#service-peak')!.textContent=Math.floor(record?.peakMetres??0).toLocaleString()+' m ASL';
+  panel.querySelector('#service-next')!.textContent=next?'Next goal · '+next.name+' — '+next.goal:'All service medals earned.';
+  const list=panel.querySelector('#service-awards')!;
+  for(const {id,name,goal} of serviceAwards){
+    const won=earned.has(id);
+    const item=document.createElement('li');
+    item.dataset.award=id;
+    item.dataset.earned=String(won);
+    const copy=document.createElement('div');
+    const title=document.createElement('strong'),status=document.createElement('span');
+    title.textContent=name;
+    status.textContent=won?'Earned':'Locked';
+    copy.append(status,title,goal);
+    item.append(serviceMedal(id,won),copy);
+    list.append(item);
+  }
+  return panel;
+}
+
+function flightMedals(row:HTMLElement,record:ServiceRecord|undefined,reachedLow:boolean){
+  if(!record?.awards?.length && !reachedLow)return;
+  // Keep up to 100 history rows lightweight. Full-size art lives in the case.
+  const medals=document.createElement('div');
+  medals.className='flight-medals';
+  medals.setAttribute('role','group');
+  medals.setAttribute('aria-label','Medals earned on this flight');
+  for(const {id,name} of serviceAwards){
+    if(id==='low' ? !reachedLow : !record?.awards?.includes(id))continue;
+    const label=document.createElement('span');
+    label.dataset.award=id;
+    label.textContent=name;
+    medals.append(label);
+  }
+  if(medals.childElementCount)row.append(medals);
 }
 
 function paintSelector(dialog:HTMLDialogElement,xp:number){
@@ -130,6 +195,7 @@ export function openPilotLog(locked:()=>boolean):void {
     dialog.querySelector('#pilot-log-next')!.textContent=rank.nextXp===null
       ? 'Highest rank' : (rank.nextXp-rank.xp).toLocaleString()+' XP to '+rank.nextTitle;
     paintSelector(dialog,rank.xp);
+    dialog.querySelector('#pilot-log-paint')!.after(servicePanel(career.service));
     const stats=dialog.querySelector('#pilot-log-stats')!;
     const totals=[
       ['Flights',career.flights],['Flight time',duration(career.seconds)],['Rescues',career.rescued],
@@ -167,6 +233,9 @@ export function openPilotLog(locked:()=>boolean):void {
       history.replaceWith(empty);
     }
     const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
+    // History is newest first. Walk back from the lifetime total (which
+    // includes archived flights) to locate the single 10 km crossing.
+    let lowTotal=career.service?.lowMetres??0;
     for(const f of flights){
       const row=document.createElement('li');
       const title=document.createElement('strong'),result=document.createElement('b');
@@ -179,6 +248,9 @@ export function openPilotLog(locked:()=>boolean):void {
       const objective=f.captures===undefined?'Rescues '+f.rescued:'Captures '+f.captures+(f.rescued?' · Rescues '+f.rescued:'');
       detail.textContent='Kills '+f.kills+' · Assists '+f.assists+' · Deaths '+f.deaths+' · '+objective;
       row.append(title,result,time,detail);
+      const prior=lowTotal-(f.service?.lowMetres??0);
+      flightMedals(row,f.service,lowTotal>=10000 && prior<10000);
+      lowTotal=prior;
       history.append(row);
     }
     dialog.querySelector('#pilot-log-close')!.addEventListener('click',()=>dialog.close());

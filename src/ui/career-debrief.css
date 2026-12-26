@@ -31,6 +31,70 @@
 .career-strip progress::-moz-progress-bar { background: var(--rank-color) }
 .career-strip small { flex-basis: 100%; color: #ffda93; font-size: 12px }
 
+.career-awards:not([hidden]) {
+  --medal-size: 46px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr));
+  gap: 6px;
+  flex: 0 0 100%;
+  min-width: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.career-award {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: linear-gradient(105deg,#564632 0%,#223643 42%,#102a3b);
+  border: 1px solid #fec67c4f;
+  border-radius: 4px;
+  text-align: left;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.career-award .award-new {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #ffd08d;
+}
+.career-award .award-name { font-size: 16px; font-weight: 850; color: #fff6e6 }
+.career-award .award-goal { font-size: 12px; color: #c5deec }
+#hud-end-modal .end-card:has(.career-award) .end-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #0c1c2a;
+  box-shadow: 0 4px 0 4px #0c1c2a;
+}
+#hud-end-modal .end-card:has(.career-award) #end-score-scroll { min-height: 76px }
+@media (max-height: 520px), (max-width: 480px) {
+  .career-awards:not([hidden]) {
+    --medal-size: 31px;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr));
+    gap: 4px;
+    margin: 0;
+  }
+  .career-award { padding: 3px 6px; gap: 6px }
+  .career-award .award-new { font-size: 9px }
+  .career-award .award-name { font-size: 13px }
+  .career-award .award-goal { font-size: 11px }
+}
+/* On short screens let the ballot come first. Keep the footer sticky below
+   the medals, even when the standard Quick Play XP strip is hidden. */
+@media (max-height: 520px) {
+  #arena-results:has(#arena-vote:not([hidden])) #arena-career:not([hidden]):has(.career-award) {
+    display: flex;
+    order: 1;
+    padding: 0;
+  }
+  #arena-results:has(#arena-vote:not([hidden])) #arena-career:has(.career-award) > :not(.career-awards) { display: none }
+  #arena-results:has(#arena-vote:not([hidden])) footer { order: 2 }
+}
+
 /* Keep replay and lobby actions outside the scrolling flight standings. */
 #hud-end-modal .end-card {
   display: flex;

@@ -1,4 +1,5 @@
 import type { Career } from './PilotLog';
+import type { AwardId } from './ServiceRecord.ts';
 
 const ranks = [
   [0, 'Cadet'],
@@ -23,6 +24,7 @@ export type CareerChange = {
   before: CareerRank;
   after: CareerRank;
   sessionOnly: boolean;
+  newAwards?: AwardId[];
 };
 
 /** Even a pilot who never fires a shot can reach every rank. */

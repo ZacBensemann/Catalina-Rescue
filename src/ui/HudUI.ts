@@ -14,6 +14,8 @@ import {GunHit} from './GunHit';
 import {CockpitSight} from './CockpitSight';
 import {localBoostXp} from '../../server/weapons.mjs';
 import type {CareerChange} from '../game/Career';
+import {serviceAwards} from '../game/ServiceRecord';
+import {serviceMedal} from './ServiceMedals';
 import {arenaKitLabel} from './RespawnKit';
 import {CameraButton} from './CameraButton';
 import {briefingKeys} from './ControlHints';
@@ -70,11 +72,15 @@ function careerStrip(id:string){
     <strong></strong> <b></b> <span></span>
     <progress max="1"></progress>
     <small hidden></small>
+    <ul class="career-awards" aria-label="New service medals" hidden></ul>
   </section>`;
 }
 
 function showCareer(strip:HTMLElement,change?:CareerChange){
   strip.hidden=!change;
+  const medals=strip.querySelector<HTMLUListElement>('.career-awards')!;
+  medals.replaceChildren();
+  medals.hidden=true;
   if(!change)return;
   const {before,after,sessionOnly}=change;
   const gained=after.xp-before.xp;
@@ -93,6 +99,20 @@ function showCareer(strip:HTMLElement,change?:CareerChange){
   const note=strip.querySelector('small')!;
   note.hidden=!notes.length;
   note.textContent=notes.join(' · ');
+  if(!change.newAwards?.length)return;
+  for(const {id,name,goal} of serviceAwards){
+    if(!change.newAwards.includes(id))continue;
+    const row=document.createElement('li');
+    row.className='career-award';
+    row.dataset.award=id;
+    const caption=document.createElement('div');
+    caption.innerHTML='<div class="award-new">Medal earned</div><div class="award-name"></div><div class="award-goal"></div>';
+    caption.querySelector('.award-name')!.textContent=name;
+    caption.querySelector('.award-goal')!.textContent=goal;
+    row.append(serviceMedal(id,true),caption);
+    medals.append(row);
+  }
+  medals.hidden=!medals.childElementCount;
 }
 
 function normalizeAngleDelta(deg: number): number {
