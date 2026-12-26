@@ -104,7 +104,8 @@
 - [x] ~~Race personal ghosts through Canyon Run and compare arch splits, individually paced sections and local standings.~~ *(Codex `56ac2c0` — All six maps, both directions. Profile backups retain fastest times. Flight traces stay on the original device.)*
 - [x] ~~Explore Milford Sound / Piopiotahi in solo Free Flight.~~ *(2026-12-27 by Codex — `6c6decb`. Six starts, terrain-aware approach, local harbour, waterfalls and live menu views.)*
 - [x] ~~Share Milford Sound Free Flight with other pilots and an Operations navigator.~~ *(2026-12-27 by Codex — `787f0d6`. Public and private crews, six starts, terrain preloading, live navigation, coordinated runway queues and late arrivals.)*
-- [ ] Add fjord pursuits and rescue routes to Milford Sound. Check sustained frame times on a physical phone. Measure full-room performance on separate networks with mixed devices and a busy runway.
+- [x] ~~Add fjord pursuits to Milford Sound.~~ *(2026-12-27 by Codex — `d96281c`. Solo and shared low-level Corsair reconnaissance with two pursuing fighters, three courses and terrain-aware sight lines.)*
+- [ ] Add rescue routes to Milford Sound. Check sustained frame times on a physical phone. Measure full-room performance on separate networks with mixed devices and a busy runway.
 - [x] ~~Extend skydiving to Wānaka.~~ *(2026-12-27 by Codex — `0c1847a`. Fly the climb, start close to the exit or jump from solo Free Flight. Both fields have steering cues and a scored grass landing.)*
 - [x] ~~Run team battles, free-for-all and Air Tag over Lake Wānaka alone or in a room.~~ *(2026-12-27 by Codex — `00fce79`. Ridge cover, safe bot turns, Glendhu Bay starts, raised lake flooding, upper lake rescue and guest map checks.)*
 - [x] ~~Share Wānaka Free Flight, including public flights, runway starts, late joins and crew navigation.~~ *(2026-12-27 by Codex — `dd3207b`. Both alpine regions now give Ops a terrain chart with a live course.)*

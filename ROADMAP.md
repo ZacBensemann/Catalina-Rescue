@@ -22,7 +22,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights, Air Tag and solo skydiving playable. Milford Sound solo and shared Free Flight with live Ops charts playable. Add fjord pursuits and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights, Air Tag and solo skydiving playable. Milford Sound solo and shared Free Flight, live Ops charts and three pursuit courses playable. Add fiord rescues and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka and Wānaka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
@@ -375,6 +375,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `d96281c` · Fjord Pursuit opens three solo and co-op routes in Milford Sound. Full flight simulations reached all exits in under four minutes at 30 and 60 Hz. Human difficulty feedback and a Milford rescue remain open.
 - 2026-12-27 · `787f0d6` · Shared Milford Sound. Pilots switch regions without leaving the room. A navigator can steer the lead toward a landmark while another pilot flies independently. The queue reserves spare runway stations and supports late joins. Internet latency at full capacity and sustained phone rendering remain to be measured.
 - 2026-12-27 · `6c6decb` · Milford Sound / Piopiotahi opens to solo Free Flight. Low fiord entry, Mitre Peak, Stirling Falls, Runway 11 approach, Runway 29 and cold start. Multiplayer and pursuit routes remain open.
 - 2026-12-27 · `0c1847a` · Wānaka Skydive and solo Free Flight jumps. Wānaka and Motueka both offer a full climb and a short practice final.
