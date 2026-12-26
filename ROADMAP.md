@@ -22,7 +22,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Expand to Wānaka, Milford Sound and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Expand to Wānaka, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
@@ -375,6 +375,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `ae01034` · Multiplayer → Free flight · Queenstown. Share the host aircraft type and weather, fly independently and use the chart to regroup. Pilots can cycle destinations or invite Ops to guide them.
 - 2026-12-27 · `3a55799` · Select Queenstown in Free-for-all, Team battle or Air Tag, solo or with a crew. The relay and local game agree on mountain cover. Shared sightseeing, mountain rescue and Wānaka remain open.
 - 2026-12-27 · `43273ae` · Solo Play → Free flight · Queenstown. Choose The Remarkables, Queenstown Bay or Final approach, or take off from NZQN cold or running. Cycle nine destinations. Select NZQN to see final alignment and glide cues when inbound. Competition, rescue and Wānaka expansion remain open.
 - 2026-12-27 · `a6d06a1` · Pilot logbook → Service medals. Ten illustrated goals appear in flight history and debriefs. The new counters start with flights on this build. Records survive log rollover and portable backup. The Last One Home currently rewards a team victory as the only surviving allied pilot. The squadron return and five-airfield Kiwi As are still open.
