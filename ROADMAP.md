@@ -18,7 +18,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room. Hosted team rounds can now run for 15 minutes or without a timer | Verify full rooms on home and mobile networks through sustained 20–40 minute sessions |
 | 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps and forward respawns under cross-network latency |
-| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Crew flights now support hull damage control. Extend recovery to sinking crews |
+| 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Crew flights now support hull damage control. Arena pilots can call for rescue after sinking. Extend crew survival to Tasman |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
@@ -103,7 +103,7 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 ## Battle and lobby specification
 
 - The [local capacity test](tests/arena.py) used one rendered pilot and 15 simulated clients. All 16 relay connections exchanged aircraft positions in unique slots. The relay refused a 17th connection. The next capacity test needs 16 physical devices across home and mobile networks with voice enabled.
-- Three browser pilots verified late entry, host respawn and host migration. The match kept its scores and the former host rejoined as a wingman with the original death count. Check duplicate damage and scoring after delayed packets and repeated reconnects.
+- Three browser pilots verified late entry, host respawn and host migration. The match kept its scores and the former host rejoined as a wingman with the original death count. Four local sockets verified five host transfers, retained scores and rejection of delayed events from earlier lives (79eb3b3). Cross-network timing remains to be checked.
 - Keep individual aircraft, shared crews, red and blue teams, free-for-all and configurable AI. Extend the rules to cover lives (none, limited, unlimited), friendly fire, aircraft restrictions, damage, time, score, weather and daylight. Show kills, assists, deaths and points per pilot and aircraft with clear team attribution.
 - Hangar with rotating selected aircraft, scenery matching the map, animated ground crew and weather. Persistent party across aircraft, loadout, controls, settings, career and customization. Show callsign, colour, emblem, equipment, team, seat occupancy, invitations, QR, code, ready state and launch countdown. Offer public/private rooms, saved reconnect, map voting and rematches.
 - Quick play has sensible automatic graphics, input and crew defaults. Advanced pilots can save curves, sensitivity, dead zones, camera, HUD, assistance, weather and equipment independently. Never silently change a user's bindings.
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Liferaft rescue · 79eb3b3.** If your Catalina sinks in a multiplayer arena, choose Signal SOS or press the bailout key. A friendly Catalina can taxi within 60 m at 23 kt or slower for three seconds. In free-for-all any human Catalina can help. You can still choose to respawn. SOS expires two minutes after sinking.
 
 **26 December 2026 · Catalina damage control · e1fa4f9.** Choose Free flight · Pacific → PBY Catalina → Airborne, no naval targets, then Hull leak drill → On. Keep level at idle below 15 kt. Press R or tap Pump once. Ops can start the pump from the hull camera. Hold steady for eight seconds. Select takeoff flaps, use full power, raise the nose at 60 kt and climb to 55 m. Ordinary Pacific Catalina flights can spring a leak when damage leaves at most 65% hull. Arena rules remain separate. Special nature, evacuation, circuit, duel, Breakwater and Tasman missions are excluded.
 

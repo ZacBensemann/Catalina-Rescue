@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Signal after sinking and float clear of a downed Catalina.~~ *(Implemented 2026-12-26 by Codex — `79eb3b3`: A seated survivor raises a flare from a shared raft mesh that follows local swell. The water detail moves with the survivor, and the rescuer gets taxi speed guidance.)*
+
 - [x] ~~Give the Catalina crew a chance to save a breached hull.~~ *(Implemented 2026-12-26 by Codex — `e1fa4f9`: Hold level at idle below 15 kt. The pilot or Ops starts the eight-second pump. Watch twin jets through the hull camera or see an unattended aircraft roll and sink.)*
 
 - [x] ~~Recover on CV-47 and launch again.~~ *(Implemented 2026-12-26 by Codex — `90d65cf`: Glide guidance, arrest, service and launch on a moving deck. Distant island reflections fade on final.)*

@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Liferaft rescue · Codex · `79eb3b3`
+
+- Sunk arena pilots can use SOS, Nearby radio, pickup and manual respawn. Fixed the Enter shortcut when SOS has focus. See GAME_DESIGN.md → Game Feel for raft motion and appearance.
+- Changed server arena and rescue modules, Arena, GameEngine, Bailout, SurvivalRaft, RoomVoice, types, RespawnKit and RescueDisplay with styles. Added tests for host churn, sinking, raft rendering and Nearby radio. Updated package and hosted runners.
+- 1,286 tests and production build passed. Two local Edge clients with scripted aircraft poses verified sinking, touch SOS, pickup and return, then parachute rescue and keyboard SOS. Four sockets completed five host transfers on a controlled clock without duplicating scores. No physical-device or cross-network claim.
+
 ### Catalina damage control · Codex · `e1fa4f9` · Fly v79
 
 - Production health passed. Live desktop and emulated mobile both sealed the hull and returned to the menu. Verified the offline history at 1440 and 390 px with 18 milestones, 20 views and 51 captures.

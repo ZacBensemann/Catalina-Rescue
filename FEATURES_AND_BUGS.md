@@ -38,7 +38,10 @@
 - [x] ~~Add opt-in Nearby radio for arena pilots, with distance and stale-feed checks.~~
 - [x] ~~Replicate earned arena paint on human aircraft through respawn and reconnect.~~
 - [ ] Check SOS and radio between physical devices on separate networks, including real microphone routing, headset switching and browser backgrounding.
-- [ ] Extend raft recovery to sinking hulls and Tasman crew flights.
+- [x] ~~Extend raft recovery to sinking hulls in Pacific arenas.~~
+- [x] ~~Keep SOS keyboard controls separate from respawn and compute pickup guidance from horizontal ground speed.~~
+- [x] ~~Test score retention across repeated host transfers, duplicate requests and delayed life events.~~
+- [ ] Extend raft recovery to Tasman crew flights.
 
 ## Flight operations · 2026-12-26
 
