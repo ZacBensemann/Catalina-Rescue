@@ -370,6 +370,9 @@
 
 ## Game Feel
 
+- [x] ~~Recover on CV-47 and launch again.~~ *(Implemented 2026-12-26 by Codex — `90d65cf`: Glide guidance, arrest, service and launch on a moving deck. Distant island reflections fade on final.)*
+- [x] ~~Fly a low naval strike with a shared bombardier sight.~~ *(Implemented 2026-12-26 by Codex — `a5f7f3e`: A circle and diamond compare course and intercept. Allow 60 m to arm. Reload takes six seconds. Switch to bombs for the radar.)*
+
 - [x] ~~Steer a parachute, light a distress flare and wait for a human rescue~~ *(Implemented 2026-12-26 by Codex — `4822a5f`: Authoritative ocean and terrain checks, a yellow raft, directional guidance and a three-second pickup. Kill attribution and the rescue medal are independent.)*
 - [x] ~~Let distance and aircraft paint identify pilots in an arena~~ *(Implemented 2026-12-26 by Codex — `4822a5f`: Nearby transmission cuts out past one kilometre. Shared paint retains team markings across detail levels.)*
 

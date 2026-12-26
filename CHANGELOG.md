@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Carrier qualification and Pacific Strike · Codex · `90d65cf` and `a5f7f3e`
+
+- Added moving carrier recovery, assisted and manual approach, service and launch. See GAME_DESIGN.md → Game Feel. Touched DeckQualification, DeckAssist, CarrierRoutes, RecoveryDeck, PacificWorld, DispatchScene, DispatchProps, SoundEngine, DeckDisplay, menu, HUD, mission configuration and tests.
+- Added high and low naval entries, weapon switching, projected course, water entry, wake and crew controls. Shifted the low lane 32 m to port after a three-client test reproduced a tender mast collision. Touched GameEngine, TorpedoRack, TorpedoLead, TorpedoTrail, NavalSight, CrewLink, DispatchBrief, HudUI, LobbyUI, bindings, startGame, types, relay, package scripts and tests.
+- Verified 1,263 tests and public production build. Edge covered carrier recovery, 39 mode choices, naval strikes on desktop and emulated touch, plus three local clients sharing a B-25 rack and launching independently from a wing aircraft. Physical devices and internet timing remain untested.
+
 ### Guardian Angel · Codex · `4822a5f` · Fly v77
 
 - Verified live health after idle start, Nearby and rescue UI registration and the updated pilot paint menu.

@@ -16,6 +16,14 @@
 
 ---
 
+## Pacific Strike · 2026-12-26
+
+- [x] ~~Land a Corsair on a moving carrier, catch a wire, service and launch again across six maps.~~
+- [x] ~~Soften distant island reflections on approach.~~
+- [x] ~~Choose high or low naval entry, clear the tender mast, and switch between bombs and torpedoes with keyboard, touch or a mapped button.~~
+- [x] ~~Let B-25 Ops select and release the pilot's weapon with independent wing aircraft.~~
+- [ ] Check wing strikes and track alignment between physical devices with high relay latency.
+
 ## Guardian Angel · 2026-12-26
 
 - [x] ~~Steer an arena parachute, signal from a raft and recover a human pilot with a Catalina.~~

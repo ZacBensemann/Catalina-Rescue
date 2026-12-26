@@ -19,7 +19,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room. Hosted team rounds can now run for 15 minutes or without a timer | Verify full rooms on home and mobile networks through sustained 20–40 minute sessions |
 | 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps and forward respawns under cross-network latency |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
-| 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
+| 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
@@ -372,6 +372,10 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Carrier qualification · 90d65cf.** Fly the Corsair at about 100 kt with gear down. Aim for wire three. After service, advance to at least 90% power and climb through 55 m beyond the bow.
+
+**26 December 2026 · Pacific Strike · a5f7f3e.** Choose Naval patrol or Operation Breakwater and select Low. Switch racks with / and release with Z or tap the weapon switch and TORP. Keep level between 8 and 85 m and align the circle with the diamond. B-25 Ops can switch with T and release using the action button. Wing pilots have their own reload.
 
 **26 December 2026 · Guardian Angel · 4822a5f.** Hold the bailout key (default C) when damaged above 100 m. Steer with roll and tap the key again to signal. A human Catalina on your team, or another pilot in free-for-all, can taxi within 60 m at 23 kt or less and hold for three seconds. SOS ends two minutes after bailout. Manual respawn stays optional. Voice → Nearby transmits to pilots including opponents, entering at 950 m and leaving beyond 1 km. The three-client test decoded synthetic microphone audio. Earned paint carries into arena battles.
 
