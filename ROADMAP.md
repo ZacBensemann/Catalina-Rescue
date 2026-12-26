@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `c0bf18e` · Operation Breakwater. In a B-25 on High, drop on the first gunboat at the cue and continue straight to bomb the radar. A direct hit cuts the last pair from the pursuit. Finish the boats and cross the tender at 60–450 m. Let the opening 45 seconds expire without sinking a boat for recon.
 - 2026-12-26 · `34135d8` · Select Free-for-all, Team battle or Air Tag, then Tasman · Motueka in Solo Play or Multiplayer. The Tasman starts are airborne. Quick Play, carrier launches, flag and zone objectives use Pacific locations. Two local browsers exercised a delayed guest entry with a failed first download, gunfire delivery, moving bots, return to the same lobby and complementary Air Tag roles.
 
 - 2026-12-26 · `3cd08fb` · Motueka scenery. Local Edge 159, Radeon integrated D3D11, 1280×720, single C172 on approach from 2.9 to 2.4 km. Baseline v86 and final both measured 59.91 FPS over 600 animation frames, median 16.7 ms, p95 16.9 ms and p99 17.2 ms. A short display-limited comparison cannot measure GPU headroom or physical phone performance. The town and orchard artwork is illustrative. The elevation source and collision heights are unchanged.

@@ -372,6 +372,7 @@
 - [x] ~~Add the B-25 Mitchell with twin engines and crew stations. Verify each station from a second browser.~~ *(Completed 2026-12-19 by Codex — `f0a2e31`)*
 - [x] ~~Branch a mission based on the outcome of a previous encounter. Share objectives with all players.~~ *(Completed 2026-12-19 by Codex — `899e518`)*
 - [x] ~~Stop wingman browsers simulating a second gunboat patrol and firing duplicate tracers.~~ *(Completed 2026-12-19 by Codex — `899e518`)*
+- [x] ~~Make an early naval strike trigger fighter pursuit and let the crew prevent later waves.~~ *(Codex, 2026-12-26, `c0bf18e` — Breakwater sends three pairs unless radar is destroyed. Recon stays clear of fighters.)*
 - [x] ~~Make coastal infrastructure affect naval defence in Breakwater and synchronize its damage with wingmen.~~ *(Completed 2026-12-19 by Codex — `78fd21c`)*
 - [ ] Give the bombardier a way to follow a released bomb to impact and return to the sight without distracting the pilot.
 - [ ] Fly both Breakwater routes through the final tender approach with a physical mobile crew.
