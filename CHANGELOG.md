@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `9252d1e` — Detail effects in Graphics, FlightSettings, GameEngine, PostFX, EdgePass, ContactPass and n8ao.d.ts. Package manifests, public/detail-fx-notices.txt, hosted.mjs and .dockerignore deliver optional dependencies and notices. See GAME_DESIGN.md. Tests in detail-fx.mjs and detail_fx.py. All 1,522 npm tests passed, public npm run build passed with existing chunk warning. Matched Catalina frames restored exactly in the sampled area. Short 1440×810 Radeon Edge free flight measured 59.91 FPS with standard, SMAA and contact modes (2.4 s each).
+
 - Codex verified Fly v102 (`8390fa6`) in Singapore and updated HANDOFF.md. HTTP health passed. A fresh Edge session made no default HDR request. One opt-in request returned 200 and reached Ready after 4.34 seconds on this connection. Disabling the sky during flight succeeded. Local history comparison passed at desktop and mobile widths with 45 milestones and 129 captures.
 
 - Codex `8390fa6` — Photographic lighting across Graphics, FlightSettings and CSS, GameEngine, PacificWorld and PhotoEnvironment, PhotoDecode.worker and PhotoPixels. HDR and attribution in public/lighting, streamed by server/hosted.mjs with Docker allowlist. See GAME_DESIGN.md. Tests in tests/hosted.py, photo_sky.py, photo_pixels.mjs and photo_lifecycle.mjs registered through the harness and package.json. All 1,517 npm tests passed and public npm run build passed with the existing chunk warning. Edge verified no default request, a matching 16:00 flight, fallback after download failure, camera switching and disabling.

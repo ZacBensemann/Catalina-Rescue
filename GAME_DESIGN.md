@@ -86,7 +86,7 @@
 - [ ] Ray-Traced Shadows
 - [ ] Cloud Shadows
 - [ ] Shadow Bias / Slope Bias
-- [ ] Ambient Occlusion (AO)
+- [x] ~~Ambient Occlusion (AO)~~ *(Implemented 2026-12-26 by Codex — `9252d1e`: Optional half-resolution N8AO uses one beauty render and skips extra transparency passes.)*
 - [ ] SSAO
 - [ ] HBAO+
 - [ ] GTAO
@@ -314,7 +314,7 @@
 - [ ] XeSS
 - [ ] MSAA
 - [ ] FXAA
-- [ ] SMAA
+- [x] ~~SMAA~~ *(Implemented 2026-12-26 by Codex — `9252d1e`: Optional medium SMAA replaces grade smoothing before lens effects. Both optional passes suspend under frame pressure.)*
 - [ ] Temporal Reprojection
 - [ ] Jitter
 - [ ] Motion Vectors
