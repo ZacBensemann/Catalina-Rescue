@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `896d785` — Coastal Strike (GAME_DESIGN.md, Game Feel). Changed CoastalRadar, MissionEntities, Breakwater, CoastalGun, FlightLabels, GameEngine, DispatchProps, startGame, types, crew, map, HUD, menus, public listings, client, relay and test registration. Added coastal.py and coastal-gun.mjs, extended mission, briefing, mode and public-room tests. All 1,380 npm tests passed, public npm run build passed with existing bundle warning. Hosted pilot and emulated phone wingman verified both strikes, return orders and no fighter waves. Both desktop and touch mode-library tests passed.
+
 - Codex verified Fly v89 (`c0bf18e`), passing HTTP health and two live Edge clients tracking six fighters after the first gunboat sank at 14 s. Local direct radar run limited the wave to four on both screens. Offline visual history now has 29 milestones and 84 captures verified at 390 and 1440 px. Physical phone and full tender approach still pending.
 
 - Codex `c0bf18e` — Breakwater strike response (GAME_DESIGN.md, Game Feel). Changed MissionEntities, Breakwater, GameEngine, types, DispatchBrief, HudUI, ModeLibrary, naval-sight.css, package.json, breakwater.mjs/.py, dispatch-brief.mjs and scramble.mjs. Public npm run build passed with the existing chunk warning. npm test passed 1,371 tests. Two hosted Edge clients verified the initial pair, radar destruction, and a separate recon flight with no fighters.

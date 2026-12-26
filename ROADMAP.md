@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `896d785` · Solo Play or Multiplayer → Coastal Strike. Fly the B-25 High approach, release at the gunboat and coastal radar cues in sequence and turn home. Either objective can be completed first. Cross the tender at 60–450 m to finish. No fighter waves.
 - 2026-12-26 · `c0bf18e` · Operation Breakwater. In a B-25 on High, drop on the first gunboat at the cue and continue straight to bomb the radar. A direct hit cuts the last pair from the pursuit. Finish the boats and cross the tender at 60–450 m. Let the opening 45 seconds expire without sinking a boat for recon.
 - 2026-12-26 · `34135d8` · Select Free-for-all, Team battle or Air Tag, then Tasman · Motueka in Solo Play or Multiplayer. The Tasman starts are airborne. Quick Play, carrier launches, flag and zone objectives use Pacific locations. Two local browsers exercised a delayed guest entry with a failed first download, gunfire delivery, moving bots, return to the same lobby and complementary Air Tag roles.
 
