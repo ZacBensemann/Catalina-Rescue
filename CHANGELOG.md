@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `524538e` — Seated cockpit VR (GAME_DESIGN.md). Updated GameEngine, FlightVR, CockpitSession, SeatedRig, CockpitKneeboard, CockpitVR and CSS, ControlBindings, InputManager, package.json, hosted.py and five targeted test files. Public npm run build passed with the existing chunk warning and all 1,433 npm tests passed. Emulated WebXR in Edge rendered both eyes and verified permission denial, re-entry, head turn, recenter, Escape, system exit and desktop restoration. Physical Quest 3 verification pending.
+
 - Codex verified Fly v94 (`1a2b17c`) in Singapore and updated HANDOFF.md. HTTP health passed. Private three-client production rescue confirmed a gunner sector mark, Ops rescue pod mark and pilot C mark with distance and text radio feedback at each station. Phone input was emulated.
 
 - Codex `1a2b17c` — Rescue radio captions and crew spotting (GAME_DESIGN.md). Changed GameEngine, Spotter, startGame, types, HudUI, CrewSignals, CrewLink, CSS, relay, input bindings, TouchPilot, TouchEditor and TouchLayout. Updated package.json and hosted tests with spotter, mark_binding, mark_relay, crew_marks, director and touch_layout coverage. Public npm run build passed with the existing chunk warning. 1,416 npm tests passed. Checked a private three-seat crew, keyboard, touch emulation, marker expiry and retry in Edge.

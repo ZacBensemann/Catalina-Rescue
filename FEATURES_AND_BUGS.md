@@ -298,7 +298,8 @@
 - [x] ~~**Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.~~ *(Codex, 2026-12-26, `1a2b17c` — Shared rescue radio captions and ten-second crew marks.)*
 - [x] ~~**Mission Director Acts & WWII Medals Debrief UI:** Wire Act II/III reinforcement spawns and the `MissionDirector.computeDebrief()` medal/MVP breakdown into the end-of-sortie screen.~~ *(Codex, 2026-12-26, `eb3d234` — Custom mission waves, shared grades, medals and station reports.)*
 - [ ] Flight-test the Ace return wave with human crew and check briefing readability on a physical phone.
-- [ ] **Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.
+- [x] ~~**Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.~~ *(Codex, 2026-12-26, `524538e` — Solo seated WebXR implementation. Stereo rendering, yaw and recentering checked in emulation.)*
+- [ ] Validate binocular scale, seat position, comfort, input routing and sustained frame timing on a physical Quest 3. Check the kneeboard on the narrower airframes.
 - [x] ~~**Fly.io Production Deployment (Next Pickup with Astra):** Deploy latest `main` (including USB controller auto-detection drivers and latest multiplayer host fixes) to `mayday-pacific.fly.dev` (`fly deploy` on single Machine) and verify live multi-crew / wingman play over HTTPS + WSS.~~ *(Deployed 2026-12-17 by Neon — `1c3dda4`, release v3 `deployment-01MA1GPYN71JEKDDBX8DTY45P1`, single Machine `7845740ad01628` in `sin`, `/health` 200)*
 
 ## Known Bugs & Polish Queue

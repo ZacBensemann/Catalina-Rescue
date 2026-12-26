@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `524538e` · Seated WebXR in solo free flight, circuits, rescue and aerial firefighting. Enter VR on a supported browser, face forward and use F8 to recenter. Escape returns to the previous view. Physical headset checks remain open.
 - 2026-12-26 · `1a2b17c` · Rescue radio. Use C with default bindings or MARK. Gunner and pilot mark the current sighting for ten seconds. Ops identifies the nearest remaining task or the tender.
 - 2026-12-26 · `eb3d234` · Solo Play → Custom mission and Multiplayer → Rescue crew. Fly a peaceful evacuation or set two rescues and a gunboat on Veteran for an interception after the first pickup.
 - 2026-12-26 · `56d81f0` · Crash playback. Ground debris skids, water debris sinks and the camera follows the airframe. A collision need not destroy both planes. Existing rescue, bailout and nonfatal mission recovery paths remain distinct.
