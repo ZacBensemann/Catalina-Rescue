@@ -71,6 +71,8 @@ export class CrewLink {
   private field = <T extends HTMLElement = HTMLElement>(selector: string) => this.panel.querySelector<T>(selector)!;
   private nextUpdate = 0;
   private lastDebrief?: HudSnapshot['debrief'];
+  signals?: import('./CrewSignals').CrewSignalsFrame;
+  private nextMark=0;
   private received = 0;
   private voteLeader='';
   private leadKit='';
@@ -217,10 +219,17 @@ export class CrewLink {
             <p>Your aircraft stays linked when you close this panel. Select the same Dogfight or Free Flight sortie as the lead pilot.</p>
 
           </section>
-          <select id="link-view" aria-label="Crew camera">
-            <option value="nose">Live · Nose</option><option value="rear">Live · Tail</option>
-            <option value="below">Live · Downward</option><option value="off">Controls only</option>
-          </select>
+          <div id="link-view-row">
+            <select id="link-view" aria-label="Crew camera">
+              <option value="nose">Live · Nose</option><option value="rear">Live · Tail</option>
+              <option value="below">Live · Downward</option><option value="off">Controls only</option>
+            </select>
+            <button id="link-mark" hidden aria-keyshortcuts="C" title="Mark for the crew (C)">MARK · C</button>
+            <div id="link-signals" hidden>
+              <div id="link-last-mark"></div>
+              <div id="link-radio" aria-live="polite"></div>
+            </div>
+          </div>
           <small id="link-controller"></small><p id="link-instruments">Waiting for the pilot</p>
           <div id="link-objective" aria-live="polite"></div>
           <section id="link-navigation" hidden>
@@ -359,6 +368,7 @@ export class CrewLink {
       try{localStorage.setItem('mayday.crewSaver',saver.checked?'1':'0');}catch{}
       this.requestView(true);
     };
+    this.field('#link-mark').onclick=()=>this.sendMark();
     this.field('#link-view').onchange=()=>{
       if(this.savedSeat)this.savedSeat.view=this.field<HTMLSelectElement>('#link-view').value;
       this.requestView(true); this.stream(); };
@@ -409,6 +419,7 @@ export class CrewLink {
       if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
          (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
       if(event.code==='KeyF')this.toggleScreen();
+      if(event.code==='KeyC' && !event.isComposing)this.sendMark();
       if(event.code==='KeyT' && net.mySeat==='ops')this.switchRack();
       if(event.code==='KeyG' && net.mySeat==='ops' || event.code==='KeyO' && net.mySeat==='gunner')
         this.field('#link-swap').click();
@@ -597,6 +608,9 @@ export class CrewLink {
         this.field('[data-action=interact]').textContent=bombStation
           ? (msg.data.reload?'Reload '+msg.data.reload+'s':this.rack?.ordnance==='torpedo'?'Launch torpedo':'Drop bomb'):'Hold to assist';
         this.setResult(msg.data.result);
+        // Enter the station once. Keep the player's choice if they reopen Crew & seats.
+        if(!this.received && !this.resultVisible && msg.data.signals)this.focusView(true);
+        this.showSignals(this.resultVisible?undefined:msg.data.signals);
         // Count hits for this aircraft only while the gunner can see the sight.
         const visible=net.mySeat==='gunner' && this.panel.open && !document.hidden &&
           !this.resultVisible && !msg.data.navigation && !this.field('#link-pad i').hidden;
@@ -643,6 +657,7 @@ export class CrewLink {
     window.setInterval(() => {
       if (!this.panel.open || !net.inRoom || net.isHost || document.hidden) return;
       if (this.received && performance.now() - this.received > 2500) {
+        if(!this.field('#link-mark').hidden)this.showSignals();
         if(this.floodPhase || this.raftPhase)this.showFlood(undefined,true);
         if(this.rack)this.clearRack();
         this.gunHit.update(undefined);
@@ -674,6 +689,36 @@ export class CrewLink {
 
   private pilot(){
     return net.players.find(p=>p.id===net.playerId)?.aircraftId ?? net.room?.hostId;
+  }
+
+  private sendMark(){
+    const now=performance.now(),pilot=this.pilot();
+    if(!pilot || !net.inRoom || net.isHost || (net.mySeat!=='ops' && net.mySeat!=='gunner') ||
+       !this.received || now-this.received>2500 || now<this.nextMark || this.field('#link-mark').hidden ||
+       this.docked || !this.panel.open || this.restoring || this.returnedToRoom || this.resultVisible || document.hidden)return;
+    if(net.sendGameEvent('crewMark',{},pilot)){
+      this.nextMark=now+1000;
+      this.field('#link-mark').setAttribute('aria-disabled','true');
+    }
+  }
+
+  private showSignals(raw?:unknown){
+    const frame=raw as {radio?:{speaker?:unknown,text?:unknown},mark?:{role?:unknown,label?:unknown,distance?:unknown}};
+    const active=!!frame && typeof frame==='object' && !Array.isArray(frame);
+    const button=this.field('#link-mark');
+    button.hidden=!active;
+    if(!active)this.nextMark=0;
+    button.setAttribute('aria-disabled',String(performance.now()<this.nextMark));
+    const radio=frame?.radio, mark=frame?.mark;
+    const line=typeof radio?.speaker==='string' && typeof radio.text==='string'
+      ? radio.speaker.slice(0,16)+' · '+radio.text.slice(0,110) : '';
+    const tag=typeof mark?.role==='string' && typeof mark.label==='string' && typeof mark.distance==='number' &&
+      Number.isFinite(mark.distance) && mark.distance>=0
+      ? mark.role.slice(0,12)+' · '+mark.label.slice(0,38)+' · '+Math.round(mark.distance)+' m' : '';
+    const message=this.field('#link-radio'), latest=this.field('#link-last-mark');
+    if(message.textContent!==line)message.textContent=line;
+    if(latest.textContent!==tag)latest.textContent=tag;
+    this.field('#link-signals').hidden=!active || (!line && !tag);
   }
 
   private showRescue(raw:unknown){
@@ -1145,6 +1190,7 @@ export class CrewLink {
     this.setResult();
     this.gunHit.update(undefined);
     this.received=this.lastFrame=this.nextUpdate=0;
+    this.showSignals();
     this.cameraRtt=undefined;
     this.station='';
     const video=this.field<HTMLImageElement>('#link-video');
@@ -1370,6 +1416,7 @@ export class CrewLink {
       this.field('#link-navigation').hidden = true;
       this.field('#link-remote').classList.remove('navigating');
       this.received = 0;
+      this.showSignals();
       this.field('#link-instruments').textContent = 'Waiting for the pilot';
       this.field('#link-objective').textContent = '';
       return;
@@ -1468,6 +1515,7 @@ export class CrewLink {
       const sameSeat=previous && previous.role===net.mySeat && previous.pilot===this.pilot();
       this.field<HTMLSelectElement>('#link-view').value=sameSeat?previous.view:net.mySeat==='ops'?'below':'nose';
       this.received=0;
+      this.showSignals();
       this.requestView(true);
     }
     if(!Array.from(picker.options).some(o=>o.value===this.aircraft))this.aircraft=room.hostId;
@@ -1755,6 +1803,12 @@ export class CrewLink {
       ? {title:snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
+    const frame=snap.missionState==='playing'?this.signals:undefined;
+    const radio=frame?.radio, mark=frame?.marks.at(-1);
+    const signals=frame?{
+      radio:radio?{speaker:radio.speaker,text:radio.text}:undefined,
+      mark:mark?{role:mark.role,label:mark.label,distance:Math.round(mark.distance)}:undefined
+    }:undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman')){
         const role=p.id===seats.ops?'ops':'gunner';
@@ -1765,6 +1819,7 @@ export class CrewLink {
           callout:((role==='ops'?'Ops':'Gunner')+' · '+card.title+' · '+card.text).slice(0,220)
         } : result;
         net.sendGameEvent('instruments',{
+          signals:p.seat==='wingman'?undefined:signals,
           flight:p.id===seats.ops && guidance?flight+' · Torpedo · '+guidance:flight,
           bailing:bail?true:undefined,armed:bail?false:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,
           crewFlood:p.id===seats.ops && !result && !bail?snap.crewFlood:undefined,

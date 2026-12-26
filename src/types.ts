@@ -235,6 +235,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  crewSignals?: import('./ui/CrewSignals').CrewSignalsFrame;
   director?:{act:number,title:string,hint:string,notice:string,cover:boolean};
   debrief?:import('./coop/MissionDirector').Debrief;
   jumpResult?:{safe:boolean,distance:number,score:number};

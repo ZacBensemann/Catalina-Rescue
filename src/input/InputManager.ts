@@ -10,6 +10,7 @@ import {
 } from './Devices.ts';
 import {
   CONTROL_BINDINGS_EVENT,
+  DEFAULT_KEYS,
   deviceKeyForGamepad,
   formatKeyCode,
   getEffectiveKey,
@@ -93,6 +94,8 @@ export class InputManager {
   private gearTap?:{index:number;start:number};
   private onToggleGear?: (down?: boolean) => void;
   private onTargetLock?: () => void;
+  private onCrewMark?: () => void;
+  private canCrewMark?: () => boolean;
   private onToggleCamera?: () => void;
   private onHotSwapRole?: (role: CrewRole) => void;
   private onPauseToggle?: () => void;
@@ -179,6 +182,8 @@ export class InputManager {
     onLandAction?: (action:'engine'|'parking'|'destination')=>void;
     onToggleGear?: (down?: boolean) => void;
     onTargetLock?: () => void;
+    onCrewMark?: () => void;
+    canCrewMark?: () => boolean;
     onToggleCamera?: () => void;
     onHotSwapRole?: (role: CrewRole) => void;
     onPauseToggle?: () => void;
@@ -187,6 +192,8 @@ export class InputManager {
     this.onLandAction = callbacks?.onLandAction;
     this.onToggleGear = callbacks?.onToggleGear;
     this.onTargetLock = callbacks?.onTargetLock;
+    this.onCrewMark = callbacks?.onCrewMark;
+    this.canCrewMark = callbacks?.canCrewMark;
     this.onToggleCamera = callbacks?.onToggleCamera;
     this.onHotSwapRole = callbacks?.onHotSwapRole;
     this.onPauseToggle = callbacks?.onPauseToggle;
@@ -413,12 +420,20 @@ export class InputManager {
     const isFirstPress = !this.keys.has(e.code);
     // A key first seen on repeat belongs to a previous menu or dialog.
     if (isFirstPress && e.repeat) return;
+    // Rescue borrows C only with stock keys. Never carry a mark into a held bailout.
+    if (isFirstPress && e.code===DEFAULT_KEYS.bail && this.keyCode('bail')===e.code &&
+        this.keyCode('crewMark')===DEFAULT_KEYS.crewMark && !this.isKeyReassignedElsewhere(e.code,'bail') &&
+        this.onCrewMark && this.canCrewMark?.()) {
+      this.onCrewMark();
+      return;
+    }
     this.keys.add(e.code);
     if(isFirstPress && e.code===this.keyCode('fire'))this.firePress++;
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
     if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();
     if (e.code === this.keyCode('targetLock') && isFirstPress && !e.repeat) this.onTargetLock?.();
+    if (e.code === this.keyCode('crewMark') && isFirstPress && !e.repeat) this.onCrewMark?.();
     if (e.code === this.keyCode('camera') && isFirstPress && !e.repeat) this.onToggleCamera?.();
     if(isFirstPress && !e.repeat){
       for(const action of ['engine','parking','destination'] as const){
@@ -894,6 +909,7 @@ export class InputManager {
         case 'trimDown': if (pressed) extraTrimDir -= 1; break;
         case 'assist': if (rising) this.approachAssist = !this.approachAssist; break;
         case 'targetLock': if (rising) this.onTargetLock?.(); break;
+        case 'crewMark': if (rising) this.onCrewMark?.(); break;
         case 'camera': if (rising) this.onToggleCamera?.(); break;
         case 'flapsDown': if (rising) this.stepFlaps(1); break;
         case 'flapsUp': if (rising) this.stepFlaps(-1); break;

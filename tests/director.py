@@ -58,6 +58,14 @@ def check(page, touch):
     if not touch:
         page.mouse.move(640, 360)
     page.screenshot(path=shots / f'director-act-{name}.jpg')
+    if touch:
+        page.tap('#touch-mark')
+    else:
+        page.keyboard.press('Semicolon')
+    marker = page.locator('#crew-signals .crew-mark[data-role=pilot] > div')
+    expect(marker).to_be_visible()
+    page.screenshot(path=shots / f'crew-spot-{name}.jpg')
+    expect(marker).to_be_hidden(timeout=60000)
     dive(page, touch)
     expect(page.locator('#hud-end-modal')).to_be_visible()
     expect(report).to_be_visible()

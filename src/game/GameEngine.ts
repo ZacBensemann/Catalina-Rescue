@@ -82,6 +82,7 @@ import { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import { localSeat } from '../ui/FlightSettings';
 import { RescueWinchSystem } from '../mechanics/RescueWinchSystem';
 import { SeaMineDefusal } from '../mechanics/SeaMineDefusal';
+import { pickSpot, projectSpot } from '../coop/Spotter';
 import { CoopCrewSystem } from '../coop/CoopCrewSystem';
 import { MissionDirector } from '../coop/MissionDirector';
 import { CameraRig, ExtendedCameraMode } from '../graphics/CameraRig';
@@ -997,6 +998,8 @@ export class GameEngine {
         if(action==='parking') this.parkingBrake=!this.parkingBrake;
       },
       onToggleGear: down => this.toggleGear(down),
+      canCrewMark:()=>this.canMark(),
+      onCrewMark:()=>this.markContact(this.activeKeyboardRole),
       onTargetLock: () => {
         if(!this.paused && this.missionState==='playing' && !this.peeking && this.aircraft.hull>0)callbacks.onTargetLock();
       },
@@ -1030,7 +1033,14 @@ export class GameEngine {
         this.skyTime=Math.abs(delta)>.4?time:this.skyTime+.3*delta;
       }
     });
+    window.addEventListener('crew-mark',()=>this.markContact('pilot'));
     multiplayer.on('gameEvent',msg=>{
+      if(msg.kind==='crewMark' && msg.from && multiplayer.playerId && this.canMark()){
+        const seats=multiplayer.crewSeats(multiplayer.playerId);
+        if(msg.from===seats.gunner)this.markContact('gunner',msg.from);
+        else if(msg.from===seats.ops)this.markContact('ops',msg.from);
+        return;
+      }
       if(msg.kind==='waterDrop' && msg.from && msg.data && this.canResume())this.formation?.fireCoop?.receive(msg.from,msg.data);
       if(msg.from && msg.from===multiplayer.room?.hostId && multiplayer.mySeat==='wingman' &&
         this.formation?.joinedId!==undefined && msg.data?.flightId===this.formation.joinedId && this.canResume()){
@@ -2666,6 +2676,34 @@ export class GameEngine {
     return blips;
   };
 
+  private canMark(){
+    return this.canResume() && !this.paused && !this.config.sortie && !this.evacuation && !this.arena && this.aircraft.hull>0;
+  }
+
+  private markContact(role:CrewRole,remoteId?:string){
+    if(!this.canMark())return;
+    const position=this.flight.position;
+    const contacts=this.entities.objectives.filter(o=>!o.completed).map(o=>({position:o.position,label:o.label}));
+    const home={position:this.world.tenderPosition,label:'Tender'};
+    let spot;
+    if(role==='ops'){
+      spot=contacts.sort((a,b)=>position.distanceToSquared(a.position)-position.distanceToSquared(b.position))[0]??home;
+    }else{
+      contacts.push(home);
+      for(const e of this.entities.enemies)if(e.hp>0)contacts.push({position:e.position,label:e.kind==='gunboat'?'Gunboat':'Fighter'});
+      if(remoteId){
+        const input=multiplayer.getLatestRemoteInputs().gunner?.input;
+        const ray=this.crewCamera.aim(remoteId,input?.aimX??0,input?.aimY??0,position,this.flight.quaternion);
+        spot=pickSpot(contacts,ray.origin,ray.direction);
+      }else{
+        const aim=role==='gunner'||this.waistActive;
+        const dir=aim?sightDirection(this.camera,this.camera.position,this.reticleNormX,this.reticleNormY):this.camera.getWorldDirection(new THREE.Vector3());
+        spot=pickSpot(contacts,this.camera.position,dir);
+      }
+    }
+    this.coopCrew.triggerPing(spot.position,spot.label,role);
+  }
+
   private projectToScreen(worldPos: THREE.Vector3): { x: number; y: number; inFront: boolean } {
     const p = worldPos.clone().project(this.camera);
     return {
@@ -2775,7 +2813,18 @@ export class GameEngine {
     });
 
     const latestRadio = this.coopCrew.getLatestMessage();
-    const statusBanner = latestRadio && this.simTime - latestRadio.time < 5.5 ? latestRadio.formatted : this.opsStatusText;
+    const radio=latestRadio && this.simTime-latestRadio.time<5.5?latestRadio:undefined;
+    const marking=this.canMark();
+    this.touch?.markAvailable(marking);
+    const crewSignals=marking?{
+      radio:radio && {id:radio.id,speaker:radio.speaker,text:radio.text,priority:radio.priority},
+      marks:this.coopCrew.getActivePings().map(p=>{
+        const point=new THREE.Vector3(p.x,p.y,p.z);
+        const {x,y,inFront}=this.projectToScreen(point);
+        return {...projectSpot(x,y,inFront),role:p.senderRole,label:p.label,life:p.life01,distance:Math.round(this.flight.position.distanceTo(point))};
+      })
+    }:undefined;
+    const statusBanner = !marking && radio ? radio.formatted : this.opsStatusText;
     const camMode: CameraMode = this.cameraRig.getMode();
 
     // The chart uses contacts for both teams. The gun sight needs a 3D
@@ -2978,6 +3027,7 @@ export class GameEngine {
           gunner:crewSeats?.gunner ? {...hudSeats.gunner,label:'REMOTE'} : localSeat(hudSeats.gunner),
           ops:crewSeats?.ops ? {...hudSeats.ops,label:'REMOTE'} : localSeat(hudSeats.ops),
         },
+        crewSignals,
         opsStatusText: statusBanner,
         opsActionProgress: this.opsActionProgress,
         opsActionLabel: this.opsActionLabel,

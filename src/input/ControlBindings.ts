@@ -36,6 +36,7 @@ export type ButtonAction = KeyboardFlightAction
   | 'assist'
   | 'camera'
   | 'targetLock'
+  | 'crewMark'
   | 'rearPeek'
   | 'flapsDown'
   | 'flapsUp'
@@ -109,6 +110,7 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
   assist: 'KeyB',
   camera: 'KeyV',
   targetLock: 'Comma',
+  crewMark: 'Semicolon',
   rearPeek: 'Period',
   flapsDown: 'BracketRight',
   flapsUp: 'BracketLeft',
@@ -230,6 +232,7 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'repair', label: 'Hull Repair', description: 'Emergency field patch', supportsButton: true },
   { action: 'assist', label: 'Flight Assist Toggle', description: 'Coordinated bank & hold', supportsButton: true },
   { action: 'targetLock', label: 'Lock target', description: 'Mark an enemy aircraft or release the mark', supportsButton: true },
+  { action: 'crewMark', label: 'Mark for crew', description: 'Share a contact or objective. C also works with default keys during rescue.', supportsButton: true },
   { action: 'rearPeek', label: 'Look behind', description: 'Hold for a rear view', supportsButton: true },
   { action: 'camera', label: 'Cycle Camera', description: 'Chase / FPV / Blister / Winch', supportsButton: true },
   { action: 'flapsDown', label: 'Flaps Down', description: 'Extend flaps (0 -> 50 -> 100%)', supportsButton: true },

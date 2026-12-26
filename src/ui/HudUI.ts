@@ -1,3 +1,4 @@
+import { CrewSignals } from './CrewSignals';
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
 import {CircuitDisplay} from './CircuitDisplay';
@@ -177,6 +178,7 @@ export class HudUI {
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly trial:CircuitDisplay;
+  private readonly crewSignals:CrewSignals;
   private readonly sortieReport:SortieReport;
   private readonly nature: NatureDisplay;
   private readonly navalSight:NavalSight;
@@ -263,6 +265,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.crewSignals=new CrewSignals(this.container);
     this.sortieReport=new SortieReport(this.readouts.get('#end-summary')!.parentElement!);
     this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
@@ -370,6 +373,7 @@ export class HudUI {
   }
 
   public hide(): void {
+    this.crewSignals.update();
     this.releasePeek?.();
     this.gunHit.update(undefined);
     this.blisterHintUntil=undefined;
@@ -1044,6 +1048,7 @@ export class HudUI {
       if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),snap.launchHint || cue);
     }
     this.container.classList.toggle('arena-respawning',!!snap.arena?.waitingForRespawn);
+    this.crewSignals.update(snap.crewSignals);
     this.rescue.update(snap);
     const bail=q('#arena-bail');
     bail.hidden=!snap.arena?.canBail;

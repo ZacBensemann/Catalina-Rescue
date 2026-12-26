@@ -231,6 +231,7 @@ export function startGame(crew: CrewLink) {
       hud.update(snap,islands);
       squadron.update(snap.missionState==='playing' && !engine.isPaused ? snap.arena?.squadron : undefined);
       flightMap.update(snap,islands,engine.chart);
+      crew.signals=snap.crewSignals;
       crew.update(snap);
     },
     onGamepadPoll: (pads) => lobby.updateGamepads(pads),

@@ -106,6 +106,7 @@ class WsClient {
     this.alive = true;
     this.closed = false;
     this.lastSeen = Date.now();
+    this.nextCrewMark = 0;
 
     this._onMessage = onMessage;
     this._onClose = onClose;
@@ -893,6 +894,22 @@ function handleMessage(client, rawText) {
         const tasman=msg.data?.tasmanArena===true && msg.data.map==='lagoon' &&
           (mode==='ffa' || mode==='teams' || mode==='tag');
         room.preview=mode && isArenaMap(msg.data.map)?{mode,map:tasman?'tasman':msg.data.map}:undefined;
+      }
+      if(msg.kind==='crewMark'){
+        // The pilot resolves the target from the crew station's current sight.
+        // Never forward a supplied target, coordinates or sender identity.
+        if(room.arena || room.players.get(client.id)!==client || !client.ready ||
+           (client.seat!=='gunner' && client.seat!=='ops') ||
+           rawText.length>256 || !msg.data || typeof msg.data!=='object' ||
+           Array.isArray(msg.data) || Object.keys(msg.data).length)return;
+        const pilot=room.players.get(client.aircraftId);
+        if(!pilot || msg.to!==pilot.id ||
+           (pilot.id!==room.hostId && (pilot.seat!=='wingman' || !pilot.ready)))return;
+        const now=Date.now();
+        if(now<client.nextCrewMark)return;
+        client.nextCrewMark=now+750;
+        pilot.sendJson({t:'evt',kind:'crewMark',from:client.id,to:pilot.id,data:{}});
+        return;
       }
       if(msg.kind==='selectOrdnance' || msg.kind==='wingBomb' || msg.kind==='flightBomb'){
         // Crew members request a rack setting from their own pilot. Only

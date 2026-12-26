@@ -81,6 +81,39 @@ html.touch-flight #touch-fire {
   font:700 14px system-ui;
 }
 html.touch-flight #touch-fire:active {background:#e46521}
+/* Keep the marker beside the steering thumb. The bailout and weapon
+   controls stay on the opposite side of the screen. */
+html.touch-flight #touch-mark {
+  position:absolute;
+  pointer-events:auto;
+  touch-action:manipulation;
+  right:calc(max(16px,env(safe-area-inset-right)) + 121px);
+  bottom:max(12px,env(safe-area-inset-bottom));
+  width:54px;
+  height:46px;
+  background:#0c4149eb;
+  border:1px solid #92e8d9;
+  border-radius:8px;
+  color:#bcffef;
+  padding:0;
+  font:750 12px/1 system-ui;
+}
+html.touch-flight #touch-mark:active { color:#092331; background:#81ecd1 }
+@media(min-width:561px) and (max-width:620px) {
+  html.touch-flight #touch-pilot:not(.touch-custom) #touch-mark {
+    left:calc(max(14px,env(safe-area-inset-left)) + 116px);
+    right:auto;
+    width:clamp(42px,50% - 239px,54px);
+    font-size:11px;
+  }
+}
+@media(max-width:560px) {
+  html.touch-flight #touch-pilot:not(.touch-custom) #touch-mark {
+    left:calc(50% - 27px);
+    right:auto;
+    bottom:calc(max(12px,env(safe-area-inset-bottom)) + 57px);
+  }
+}
 html.touch-flight .short-screen #hud-root #touch-fire {bottom:calc(max(9px,env(safe-area-inset-bottom)) + 102px)}
 
 /* Keep guidance high in the windscreen and clear of the instrument panel. */

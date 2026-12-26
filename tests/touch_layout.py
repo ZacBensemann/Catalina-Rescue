@@ -40,7 +40,8 @@ def controls(page, url):
 
     def check_editor():
         expect(editor).to_be_visible()
-        expect(editor.locator('[data-control]')).to_have_count(8)
+        expect(editor.locator('[data-control]')).to_have_count(9)
+        expect(editor.locator('[data-control=mark]')).to_have_accessible_name('Crew mark position')
         for button in editor.locator('button').all():
             expect(button).to_be_in_viewport(ratio=.99)
         assert editor.evaluate('e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight')
@@ -68,6 +69,10 @@ def controls(page, url):
     add.press('ArrowRight')
     power=add.bounding_box()
     assert abs(power['x']-279)<2,power
+    mark=editor.locator('[data-control=mark]')
+    drag(mark,630,155)
+    marked=mark.bounding_box()
+    assert abs(marked['x']+marked['width']/2-630)<3,marked
     screenshot('landscape')
     page.set_viewport_size(dict(width=360,height=800))
     expect(editor.locator('#te-side')).to_have_text('portrait')
@@ -111,6 +116,7 @@ def controls(page, url):
     page.tap('#pause-settings')
     opener.tap()
     expect(editor).to_be_visible()
+    assert mark.bounding_box()==marked
     page.tap('#te-reset')
     page.tap('#te-cancel')
     opener.tap()

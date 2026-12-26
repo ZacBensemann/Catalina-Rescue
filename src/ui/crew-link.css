@@ -151,6 +151,14 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   width:100%; margin:6px 0; padding:9px; border:1px solid #477186; border-radius:6px;
   color:#fff; background:#102f42; font:inherit;
 }
+#link-view-row { display:flex; flex-wrap:wrap; align-items:stretch; gap:4px; min-width:0; margin:6px 0; }
+#link-view-row:has(#link-view[hidden]) { display:none; }
+#link-view-row #link-view { min-width:0; flex:1; margin:0; }
+#crew-link #link-mark { padding:6px 9px; border-color:#be944d; color:#ffda84; font-size:13px; }
+#crew-link #link-mark[aria-disabled=true] { color:#85efd0; border-color:#65ae9a; background:#163f44; }
+#link-signals { flex:1 0 100%; min-width:0; font-size:13px; line-height:1.25; overflow-wrap:anywhere; }
+#link-last-mark { color:#85efd0; font-weight:700; font-variant-numeric:tabular-nums; }
+#link-radio { color:#ffda84; }
 #link-pad { width:100%; aspect-ratio:16/9; height:auto; }
 #link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #link-gunner { grid-template-columns:1fr; }
@@ -193,6 +201,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #crew-link.viewing > header, #crew-link.viewing #link-room > :not(#link-remote),
 #crew-link.viewing #link-remote > :is(#link-saver-row,#link-aircraft,[data-station],.link-grid:not(#link-ops),small:last-child) { display:none; }
 #crew-link.viewing #link-room:not([hidden]) { display:block; }
+#crew-link.viewing #link-swap:disabled {display:none}
 #crew-link.viewing #link-focus { width:100%; }
 #crew-link.viewing #link-pad { max-width:125dvh; margin:auto; }
 #crew-link.viewing #link-monitor { margin:5px 0; }
@@ -203,7 +212,9 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link.viewing #link-monitor { grid-column:2; grid-row:1/10; margin:0; align-self:center; }
   #crew-link.viewing #link-remote #link-pad { max-width:calc(168dvh - 42px); }
   #crew-link.viewing #link-tools { grid-row:1; }
-  #crew-link.viewing #link-view { grid-row:2; }
+  #crew-link.viewing #link-view-row { grid-row:2; }
+  #crew-link.viewing #link-view-row:has(#link-mark:not([hidden])) #link-view { padding-inline:3px; font-size:12px; }
+  #crew-link.viewing #link-signals { font-size:11px; }
   #crew-link.viewing :is(#link-gunner,#link-ops) { grid-row:3; }
   #crew-link.viewing #link-ops { grid-template-columns:1fr; gap:4px; }
   #crew-link.viewing :is(#link-instruments,#link-objective) { font-size:12px; }

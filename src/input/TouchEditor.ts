@@ -202,8 +202,19 @@ export function editTouchLayout(opener:HTMLButtonElement,report:(message:string)
     paint();
     help.textContent='Default '+side+' controls. Save to confirm.';
   };
+  // After a rotated drag, mobile browsers can deliver touchend without a
+  // synthetic click. Commit only a release inside the original button.
+  const save=el('save');
+  save.addEventListener('touchend',event=>{
+    if(event.touches.length || event.changedTouches.length!==1 || !event.cancelable)return;
+    const finger=event.changedTouches[0];
+    if(!save.contains(document.elementFromPoint(finger.clientX,finger.clientY)))return;
+    event.preventDefault();
+    save.click();
+  },{passive:false});
   el('cancel').onclick=()=>panel.close();
-  el('save').onclick=()=>{
+  save.onclick=()=>{
+    if(!panel.open)return;
     let persistent=true;
     for(const name of touched){
       const layout=drafts[name];

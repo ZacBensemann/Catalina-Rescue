@@ -11,6 +11,7 @@ export class TouchPilot {
   private dropPointer=-1;
   private knob: HTMLElement;
   private action: HTMLButtonElement;
+  private mark: HTMLButtonElement;
   private pad=document.createElement('div');
   constructor(flaps:()=>number){
     this.pad.id='touch-pilot';
@@ -24,6 +25,7 @@ export class TouchPilot {
       </div>
       <button id="touch-flaps" data-control="flaps">Flaps</button>
       <button id="touch-fire" data-input="fire" aria-label="Hold to fire forward" hidden>Fire</button>
+      <button type="button" id="touch-mark" data-control="mark" aria-label="Mark a target for the crew" hidden>MARK</button>
       <div id="touch-stick" data-control="stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
     for(const input of this.pad.querySelectorAll<HTMLElement>('[data-input]')){
       input.dataset.control=input.dataset.input;
@@ -35,6 +37,13 @@ export class TouchPilot {
     const stick=this.pad.querySelector<HTMLElement>('#touch-stick')!;
     this.knob=stick.querySelector('i')!;
     this.fire=this.pad.querySelector('#touch-fire')!;
+    this.mark=this.pad.querySelector('#touch-mark')!;
+    // One deliberate tap per mark, independent of held flight controls.
+    this.mark.onpointerdown=e=>e.stopPropagation();
+    this.mark.onmousedown=e=>e.stopPropagation();
+    this.mark.onclick=()=>{
+      if(!this.mark.hidden)window.dispatchEvent(new Event('crew-mark'));
+    };
     this.action=this.pad.querySelector<HTMLButtonElement>('[data-input=ground]')!;
     const move=(e:PointerEvent)=>{
       if(e.pointerId!==this.stick)return;
@@ -79,8 +88,12 @@ export class TouchPilot {
     this.held.clear();
     this.dropPointer=-1;
     this.fire.hidden=true;
+    this.mark.hidden=true;
     this.center();
     this.pad.querySelector('#touch-flaps')!.textContent='Flaps';
+  }
+  markAvailable(active:boolean){
+    if(this.mark.hidden===active)this.mark.hidden=!active;
   }
   ground(running:boolean,parked:boolean,grounded:boolean){
     const label=!running?'Start engine':parked?'Release brake':grounded?'Brake':'';

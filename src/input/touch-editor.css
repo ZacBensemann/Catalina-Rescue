@@ -23,7 +23,7 @@ html.touch-flight #hud-root #touch-pilot.touch-custom [data-control] {
   z-index:3;
   font-size:calc(20px * var(--touch-scale));
 }
-html.touch-flight #hud-root #touch-pilot.touch-custom :is(#touch-flaps,#touch-fire,[data-control=ground]){
+html.touch-flight #hud-root #touch-pilot.touch-custom :is(#touch-flaps,#touch-fire,#touch-mark,[data-control=ground]){
   font-size:calc(12px * var(--touch-scale));
   line-height:1.1;
   padding:2px;
@@ -113,12 +113,13 @@ body:has(#touch-editor[open]) #flight-settings::backdrop { background:transparen
   font-size:calc(21px * var(--touch-scale));
   box-shadow:0 2px 10px #02152766;
 }
-#te-area :is([data-control=flaps],[data-control=fire],[data-control=ground]){
+#te-area :is([data-control=flaps],[data-control=fire],[data-control=ground],[data-control=mark]){
   font-size:calc(12px * var(--touch-scale));
   line-height:1.1;
 }
 #te-area [data-control=fire]{background:#843322}
 #te-area [data-control=ground]{background:#3b3329}
+#te-area [data-control=mark]{background:#0c4a4d;color:#acf9e7}
 #te-area [data-control=stick] {
   border-radius:50%;
   background:linear-gradient(transparent 49%,#fff5 50%,transparent 51%),linear-gradient(90deg,transparent 49%,#fff5 50%,transparent 51%),#0c2b3d;

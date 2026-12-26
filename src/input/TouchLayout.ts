@@ -6,7 +6,8 @@ export const controls={
   reduce:['Reduce power','−'],add:['Add power','+'],
   left:['Left rudder','◀'],right:['Right rudder','▶'],
   flaps:['Flaps','Flaps'], fire:['Fire / drop','Fire / drop'],
-  ground:['Start / brake','Start / brake']
+  ground:['Start / brake','Start / brake'],
+  mark:['Crew mark','MARK']
 } as const;
 export type Control=keyof typeof controls;
 export const keys=Object.keys(controls) as Control[];
@@ -73,8 +74,9 @@ export function locate(key:Control,w:number,h:number,p?:Placement):Box{
   const bh=Math.min(h,Math.max(42,Math.round(height*scale)));
   const column=key==='add'||key==='right'||key==='fire'?1:0;
   const row=ground?3:key==='fire'||key==='flaps'?2:key==='reduce'||key==='add'?1:0;
-  const x=p?p.x*(w-bw):stick?w-bw-6:6+column*59;
-  const y=p?p.y*(h-bh):h-bh-3-row*51;
+  // New controls come last so existing saved positions win when fitting.
+  const x=p?p.x*(w-bw):stick?w-bw-6:key==='mark'?w-bw-121:6+column*59;
+  const y=p?p.y*(h-bh):key==='mark'?h-bh-(w<530?98:64):h-bh-3-row*51;
   return {x:clamp(Math.round(x),w-bw),y:clamp(Math.round(y),h-bh),w:bw,h:bh};
 }
 
