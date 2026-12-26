@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v90 (`896d785`) with passing health, 64.2 s Coastal Strike and both live Edge clients showing victory after the tender overflight. The initial room disconnected during a long clock gap and was lost. tests/coastal.py now flags stale snapshots during the return test. A separate three-seat loopback run verified Ops releasing both bombs. Offline visual history verified at 390 and 1440 px, 30 stages and 86 captures.
+
 - Codex `896d785` — Coastal Strike (GAME_DESIGN.md, Game Feel). Changed CoastalRadar, MissionEntities, Breakwater, CoastalGun, FlightLabels, GameEngine, DispatchProps, startGame, types, crew, map, HUD, menus, public listings, client, relay and test registration. Added coastal.py and coastal-gun.mjs, extended mission, briefing, mode and public-room tests. All 1,380 npm tests passed, public npm run build passed with existing bundle warning. Hosted pilot and emulated phone wingman verified both strikes, return orders and no fighter waves. Both desktop and touch mode-library tests passed.
 
 - Codex verified Fly v89 (`c0bf18e`), passing HTTP health and two live Edge clients tracking six fighters after the first gunboat sank at 14 s. Local direct radar run limited the wave to four on both screens. Offline visual history now has 29 milestones and 84 captures verified at 390 and 1440 px. Physical phone and full tender approach still pending.

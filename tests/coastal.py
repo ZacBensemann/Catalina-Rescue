@@ -90,9 +90,14 @@ with sync_playwright() as p:
         lead.keyboard.down('e')
         turning=True
         last=-1
+        stale=0
+        previous=None
         for _ in range(1800):
             lead.wait_for_timeout(100)
             frame=snapshots['lead'][-1]
+            stale=stale+1 if previous is frame else 0
+            previous=frame
+            assert stale<100,'No fresh flight snapshots for ten seconds'
             if frame['x']['breakwater']['stage']=='complete' or frame['m'][0]!=0:break
             x,y,z=frame['s'][:3]
             vx,vy,vz=frame['s'][7:10]
