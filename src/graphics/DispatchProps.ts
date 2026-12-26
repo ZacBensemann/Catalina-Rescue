@@ -424,6 +424,7 @@ export class DispatchProps {
     }
     else if(opts.sortie==='tasman')this.root.add(airfield());
     else if(opts.sortie==='dogfight' || opts.sortie==='tag' || opts.sortie==='coop-tag'){
+      if(opts.map==='tasman')this.root.add(airfield());
       const escort=fighter(opts.carrier);
       this.escorts.push(escort,escort.clone());
       this.root.add(...this.escorts);

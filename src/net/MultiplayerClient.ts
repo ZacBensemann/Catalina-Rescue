@@ -581,7 +581,7 @@ export class MultiplayerClient {
       // Copy only public fields, even if a different relay includes extras.
       const {listing,players,capacity,active,map,mode}=entry;
       const view:PublicRoom={listing,players,capacity,active};
-      if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift'].includes(map))view.map=map;
+      if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift','tasman'].includes(map))view.map=map;
       if(typeof mode==='string' && ['quick','ffa','teams','flags','rotating','control','duel','series','coop','free','deck','naval','breakwater','volcano','fire','tag'].includes(mode))view.mode=mode;
       return view;
     });

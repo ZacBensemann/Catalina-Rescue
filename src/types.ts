@@ -50,6 +50,7 @@ export interface MissionConfig {
   cloudBase?:number;
   volcano?:{seed:number, incident?:'Random'|import('./game/EvacMission').EvacCondition};
   navalLow?:boolean;
+  tasmanArena?:boolean;
   tasmanBailout?:boolean;
   tasmanDrill?:boolean;
   tasmanAirRescue?:boolean;

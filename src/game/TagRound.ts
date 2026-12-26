@@ -17,6 +17,37 @@ export function outside(p:Vector3){
   return Math.hypot(p.x,p.z)>arenaRadius || p.y>arenaCeiling;
 }
 
+/** Rejoin pointing towards the field. Each of the 16 sectors is more than
+ * 250 m from the adjacent sectors, so a peer cannot occupy two starts. */
+export function tagReentry(slot:number,height:(x:number,z:number)=>number,
+    traffic:readonly {x:number,y:number,z:number}[]=[]){
+  const pos=new Vector3();
+  let heading=0;
+  for(let n=0;n<16;n++){
+    heading=(slot+n)*Math.PI/8;
+    pos.set(650*Math.sin(heading),420,650*Math.cos(heading));
+    for(let k=0;k<=10;k++)pos.y=Math.max(pos.y,height(pos.x*(1-k/10),pos.z*(1-k/10))+100);
+    if(!traffic.some(p=>pos.distanceToSquared(p)<120*120))break;
+  }
+  return {pos,heading};
+}
+
+// Keep the lower rail above trees and rooftops on the Motueka side of
+// the field. Its horizontal footprint remains the exact scoring radius.
+export function tagBoundary(height?:(x:number,z:number)=>number){
+  const points:Vector3[]=[];
+  for(let n=0;n<120;n++){
+    const a=n*Math.PI/60;
+    const x=arenaRadius*Math.cos(a),z=arenaRadius*Math.sin(a);
+    const x1=arenaRadius*Math.cos(a+.035),z1=arenaRadius*Math.sin(a+.035);
+    const base=Math.max(0,height?.(x,z)??0);
+    const rail=Math.max(40,base+28,(height?.(x1,z1)??0)+28);
+    points.push(new Vector3(x,base+4,z),new Vector3(x,n%5===0?arenaCeiling:base+120,z));
+    for(const y of [rail,arenaCeiling])points.push(new Vector3(x,y,z),new Vector3(x1,y,z1));
+  }
+  return points;
+}
+
 // Five samples are sufficient at the short tag radius. Test against actual
 // terrain so the two pilots cannot tag each other through a ridge.
 function clear(a:Vector3,b:Vector3,height:(x:number,z:number)=>number){

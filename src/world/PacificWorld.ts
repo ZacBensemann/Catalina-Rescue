@@ -1267,7 +1267,10 @@ export class PacificWorld {
     this.group.add(ship);
   }
 
+  regionalTerrain?:{height(x:number,z:number):number|null};
+  get hasTender(){return !this.tasman;}
   public getIslandCollisionHeight(x: number, z: number): number {
+    if(this.regionalTerrain)return this.regionalTerrain.height(x,z)??-10;
     let maxH = this.coastalDefence?.radarHeight(x,z) ?? -10;
     // Sample the same two triangles per cell as PlaneGeometry, including coastal inlets.
     for (const grid of this.terrainGrids) {

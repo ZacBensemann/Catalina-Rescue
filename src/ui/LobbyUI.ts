@@ -151,6 +151,7 @@ export class LobbyUI {
         || this.container.querySelector<HTMLElement>('#pacific-options')!.hidden
         || !Object.prototype.hasOwnProperty.call(pacificMaps,id))return;
       const picker=this.container.querySelector<HTMLSelectElement>('#pacific-map')!;
+      if(picker.value==='tasman')return;
       picker.value=id;
       picker.dispatchEvent(new Event('change',{bubbles:true}));
     });
@@ -380,7 +381,8 @@ export class LobbyUI {
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     if(mode==='free' && !carrier && select('naval-count').value!=='0')parts.push(label('naval-entry'));
     if(drill)parts.push(hullDrillBrief);
-    const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
+    const tasmanArena=mode!=='custom' && select('pacific-map').value==='tasman';
+    const map=mode==='tasman'?'tasman':mode==='custom' || tasmanArena?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
     const wingMode=evacuation || nature || drill || raft?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
@@ -405,7 +407,8 @@ export class LobbyUI {
     // Share only flight controls. Personal settings and room credentials stay local.
     const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select'),
       field=>[field.id,field.value]));
-    const plan={choice:choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,selectable:mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
+    const plan={choice:choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,tasmanArena:tasmanArena||undefined,
+      selectable:!tasmanArena && mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
   }
@@ -428,7 +431,8 @@ export class LobbyUI {
     const livery=net.inRoom && !['quick','arena','teams'].includes(rules)?undefined:getLivery(careerRank(readCareer(pilot)).xp,pilot);
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
-    return {map:sortie==='custom'?'lagoon' as const:this.map,sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
+    const map=sortie==='custom'?'lagoon':value('pacific-map')==='tasman'?'tasman':this.map;
+    return {map,sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -1049,9 +1053,28 @@ export class LobbyUI {
     const maps=this.container.querySelector<HTMLElement>('#pacific-options')!;
     const picker=maps.querySelector('select')!;
     for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
+    const motueka=new Option('Tasman · Motueka','tasman');
+    motueka.disabled=motueka.hidden=true;
+    picker.add(motueka);
+    const tasmanSelected=()=>picker.value==='tasman';
     picker.value=this.map;
     let sortie: MissionConfig['sortie'];
     const preview=()=>{
+      if(tasmanSelected()){
+        this.container.dataset.map='tasman';
+        maps.querySelector('#map-brief')!.textContent='New Zealand · Motueka airfield and coastal hills · Airborne start';
+        const chart=maps.querySelector('svg')!;
+        chart.setAttribute('viewBox','-50 -50 100 100');
+        chart.innerHTML=`<g stroke="none" fill="none">
+          <circle r="49" fill="#0c394c"/>
+          <path d="M-22 -43Q0 -30 9 -34L19 -14 13 0 31 11 25 23 31 37A49 49 0 0 1 -22 -43" fill="#438c80" stroke="#a1ecd5" stroke-width="2"/>
+          <path d="M-36 -15L-24 -31 -15 -19 -9 -25 0 -12 -11 1 -24 -6 -35 13 -42 5Z" fill="#92a563"/>
+          <g transform="rotate(20)"><rect x="-7" y="-26" width="14" height="52" fill="#203640" stroke="#ffcd68" stroke-width="2"/>
+          <path d="M0 -22V22" stroke="#fff6d9" stroke-width="2" stroke-dasharray="6 4"/></g>
+          <path d="M0 -49L3 -42L0 -43L-3 -42Z" fill="#ffdb8c"/>
+        </g>`;
+        return;
+      }
       this.map=readPacificMap(picker.value);
       const region=pacificMaps[this.map];
       this.container.dataset.map=maps.hidden?'tasman':this.map;
@@ -1067,6 +1090,19 @@ export class LobbyUI {
     const rules=this.container.querySelector<HTMLSelectElement>('#fight-rules')!;
     const teamLimit=this.container.querySelector<HTMLSelectElement>('#team-limit')!;
     const roundEnd=this.container.querySelector<HTMLSelectElement>('#round-end')!;
+    // Leave the last Pacific choice and its carrier preference untouched.
+    // Sector, flag and playlist layouts still depend on Pacific landmarks.
+    const syncMaps=(mode?:string)=>{
+      const tdm=rules.value==='teams' && (roundEnd.value==='time' || !['control','rotating','flags'].includes(teamLimit.value));
+      const available=natureMode(mode)==='tag' || (mode==='dogfight' && (rules.value==='arena'||tdm));
+      motueka.disabled=motueka.hidden=!available;
+      if(!available && tasmanSelected()){
+        picker.value=this.map;
+        preview();
+        return true;
+      }
+      return false;
+    };
     const ffaLimit=this.container.querySelector<HTMLSelectElement>('#ffa-limit')!;
     const target=()=>rules.value==='teams'?teamLimit:ffaLimit;
     const teamMinutes=this.container.querySelector<HTMLSelectElement>('#team-minutes')!;
@@ -1085,7 +1121,7 @@ export class LobbyUI {
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
       const free=mode==='free' && naval.value!=='breakwater';
-      const available=teams || free;
+      const available=!tasmanSelected() && (teams || free);
       launch.parentElement!.hidden=!available;
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
@@ -1109,7 +1145,7 @@ export class LobbyUI {
         title.textContent=heading;
         briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':description;
       }
-      drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
+      if(!tasmanSelected())drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
         deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map,goal()==='flags'):undefined);
     };
     launch.onchange=()=>{
@@ -1177,7 +1213,7 @@ export class LobbyUI {
       if(duel)plane.value='catalina';
       else if(!plane.value || (editable && plane.value==='mitchell'))plane.value='catalina';
       if(editable && (net.inRoom || multiplayer)){
-        const kit=this.hostLoadout(rules.value==='teams' && starts.has(this.map));
+        const kit=this.hostLoadout(!tasmanSelected() && rules.value==='teams' && starts.has(this.map));
         if(plane.value!==kit.model)plane.value=kit.model;
         if(weapon.value!==kit.weapon)weapon.value=kit.weapon;
       }
@@ -1240,6 +1276,7 @@ export class LobbyUI {
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low');
     };
     const showFightBrief=()=>{
+      if(sortie==='dogfight' && syncMaps(sortie))syncAircraft(sortie);
       const timed=roundEnd.value==='time';
       const objective=['rotating','control','flags'].includes(goal());
       battle.querySelector<HTMLElement>('#quick-play-plan')!.hidden=!quick();
@@ -1392,6 +1429,7 @@ export class LobbyUI {
       const mode = button.dataset.sortie;
       if(mode==='tasman')syncTasman();
       maps.hidden=mode==='tasman' || mode==='skydive';
+      syncMaps(mode);
       fields.querySelector<HTMLElement>('#skydive-orders')!.hidden=mode!=='skydive';
       operationHost.hidden=mode!=='operation';
       picker.disabled=mode==='operation';
@@ -1472,9 +1510,11 @@ export class LobbyUI {
         if(typeof value==='string' && Array.from(field.options).some(option=>option.value===value))field.value=value;
       }
       const count=fighters.value;
-      this.map=readPacificMap(picker.value);
-      if(launch.value==='carrier')starts.add(this.map);
-      else starts.delete(this.map);
+      if(!tasmanSelected()){
+        this.map=readPacificMap(picker.value);
+        if(launch.value==='carrier')starts.add(this.map);
+        else starts.delete(this.map);
+      }
       choose(selected,true);
       applyRules();
       fighters.value=count;
@@ -1530,7 +1570,8 @@ export class LobbyUI {
         return;
       }
       const cfg = structuredClone(this.config);
-      cfg.pacificMap=maps.hidden ? undefined : this.map;
+      cfg.tasmanArena=tasmanSelected() || undefined;
+      cfg.pacificMap=maps.hidden ? undefined : cfg.tasmanArena?'lagoon':this.map;
       cfg.seats.ops = {role:'ops', control:'ai', label:'AI', gamepadIndex:-1};
       if (cfg.seats.pilot.control === 'ai') {
         const stick = this.currentGamepads.find(
@@ -1601,8 +1642,8 @@ export class LobbyUI {
           const rotating=teams && goal()==='rotating';
           const control=rotating || (teams && goal()==='control');
           const flags=teams && goal()==='flags';
-          const battle={map:this.map,teams,control,rotating,flags,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
-            carrierStart:teams && launch.value==='carrier',killLimit:control || flags?0:Number(goal()),
+          const battle={map:cfg.pacificMap??this.map,tasmanArena:cfg.tasmanArena,teams,control,rotating,flags,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
+            carrierStart:!cfg.tasmanArena && teams && launch.value==='carrier',killLimit:control || flags?0:Number(goal()),
             minutes:Number(minutes()),collisions:!quick() && collisions.value==='on',enemies,allies:quick()?undefined:allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:(quick()?enemySkill.value:allySkill.value) as Difficulty};
           if(!net.inRoom){

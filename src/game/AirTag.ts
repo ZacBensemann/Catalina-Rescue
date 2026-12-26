@@ -6,7 +6,7 @@ import type {FlightDynamics} from '../physics/FlightDynamics';
 import type {Difficulty} from '../types';
 import type {PacificMap} from '../world/PacificMaps';
 import type {Formation} from './Formation';
-import {TagBot, TagRound, arenaRadius, arenaCeiling, order, outside, readTagFrame, tagTime, type TagPose, type TagFrame} from './TagRound';
+import {TagBot, TagRound, arenaRadius, arenaCeiling, order, outside, readTagFrame, tagBoundary, tagReentry, tagTime, type TagPose, type TagFrame} from './TagRound';
 import './air-tag.css';
 
 const names=['Kestrel','Swift','Osprey'];
@@ -17,17 +17,8 @@ function write(node:HTMLElement,value:string){
 function distance(m:number){return m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';}
 function tags(n:number){return n+(n===1?' tag':' tags');}
 
-function boundary(){
-  const points:Vector3[]=[];
-  for(let n=0;n<120;n++){
-    const a=n*Math.PI/60;
-    const x=arenaRadius*Math.cos(a),z=arenaRadius*Math.sin(a);
-    points.push(new Vector3(x,4,z),new Vector3(x,n%5===0?arenaCeiling:120,z));
-    for(const altitude of [40,arenaCeiling]){
-      points.push(new Vector3(x,altitude,z),new Vector3(arenaRadius*Math.cos(a+.035),altitude,arenaRadius*Math.sin(a+.035)));
-    }
-  }
-  const line=new LineSegments(new BufferGeometry().setFromPoints(points),
+function boundary(height?:(x:number,z:number)=>number){
+  const line=new LineSegments(new BufferGeometry().setFromPoints(tagBoundary(height)),
     new LineBasicMaterial({color:0xffbd4b,transparent:true,opacity:.56,depthWrite:false}));
   line.name='Air Tag boundary';
   return line;
@@ -44,7 +35,7 @@ export class AirTag {
   private readonly panel=document.createElement('section');
   private readonly standings=document.createElement('section');
   private readonly p=new Vector3();
-  private readonly around=boundary();
+  private readonly around:ReturnType<typeof boundary>;
   private readonly attitude=new Euler(0,0,0,'YXZ');
   private readonly world=new Vector3();
   private readonly last=new Map<string,Vector3>();
@@ -66,8 +57,11 @@ export class AirTag {
   result?:'victory'|'defeat';
 
   constructor(scene:Scene,private formation:Formation,difficulty:Difficulty,
-      private height:(x:number,z:number)=>number,_map?:PacificMap){
+      private height:(x:number,z:number)=>number,map:PacificMap='lagoon',tasmanArena=false){
+    this.formation.tasmanArena=tasmanArena;
+    this.around=boundary(tasmanArena?height:undefined);
     this.panel.id='air-tag';
+    this.panel.dataset.map=tasmanArena?'tasman':map;
     this.panel.setAttribute('aria-label','Air Tag');
     this.panel.innerHTML='<header><strong></strong><b></b></header><div></div><p></p><i><span></span></i><small></small>';
     this.mode=this.panel.querySelector('strong')!;
@@ -110,11 +104,8 @@ export class AirTag {
   // Bring a pilot back into play without terminating a shared round.
   crash(flight:FlightDynamics){
     const slot=net.players.findIndex(p=>p.id===net.playerId)+1;
-    const angle=slot*Math.PI/8;
-    const x=650*Math.sin(angle),z=650*Math.cos(angle);
-    let y=420;
-    for(let k=0;k<=10;k++)y=Math.max(y,this.height(x*(1-k/10),z*(1-k/10))+100);
-    flight.configureLand(this.formation.fighter??'corsair','air',new Vector3(x,y,z),angle);
+    const {pos,heading}=tagReentry(slot,this.height,this.poses.filter(p=>p.id!==this.local).map(p=>p.position));
+    flight.configureLand(this.formation.fighter??'corsair','air',pos,heading);
     this.excursion=0;
     this.round.crash(this.local);
     this.notice='Rejoining · 5 s scoring pause';
@@ -124,7 +115,10 @@ export class AirTag {
   update(dt:number,flight:FlightDynamics,camera:Camera){
     if(this.result || !Number.isFinite(dt) || dt<=0)return;
     this.time+=dt;
-    if(outside(flight.position)){
+    // A conventional landing on the Tasman runway is possible. Returning
+    // to the air avoids collecting survival points while parked.
+    if(this.formation.tasmanArena && flight.grounded)this.crash(flight);
+    else if(outside(flight.position)){
       this.excursion+=dt;
       if(this.excursion>=6)this.crash(flight);
     }else this.excursion=0;

@@ -972,7 +972,7 @@ export class CrewLink {
     });
   }
 
-  private preview(data:{brief?:unknown,map?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+  private preview(data:{brief?:unknown,map?:unknown,tasmanArena?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
     this.hostKit=net.isHost && isArenaModelId(data.loadout?.model) && isArenaWeaponId(data.loadout?.weapon)
       ? data.loadout : undefined;
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
@@ -982,9 +982,12 @@ export class CrewLink {
     const plan=this.field('#link-plan');
     plan.hidden=typeof data.brief!=='string'||!data.brief;
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,320);
-    const map=String(data.map);
+    // Tasman battles retain a fallback Pacific map for launch compatibility.
+    // They aren't a liferaft drill, even with Air Tag's locked Corsair kit.
+    const map=data.tasmanArena===true?'tasman':String(data.map);
     this.field('#link-briefing').dataset.map=map==='tasman'||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
-    this.mapSelectable=data.selectable===true;
+    this.mapSelectable=map!=='tasman' && data.selectable===true;
+    this.field('#link-ballot').hidden=map==='tasman';
     this.updateVotes();
   }
 

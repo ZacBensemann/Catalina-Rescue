@@ -161,12 +161,19 @@ export function targetCost(bot,row,rows,baseCost,now){
   return cost;
 }
 
+// The 1486 m western ranges demand an earlier climb than the open bay.
+// Every corrected Tasman sample fits under these slopes + 11 m. Allow
+// 15 m across a cell diagonal, then room for wings and a dive pull-out.
+// No raster fetch or terrain sampling in the bot loop.
+const tasmanFloor=(x,z)=>Math.min(1660,170+Math.max(-.13*x,.03*x,.08*Math.abs(z)));
+
 function spawn(bot,flags){
   const lane=bot.reinforce;
   const start=lane?{x:lane[0],y:lane[1],z:lane[2],yaw:lane[3]}:flags && flagLaunch(flags.bases,bot.team,bot.slot);
   bot.reinforce=undefined;
   const yaw=start?.yaw??sectors[bot.slot]*Math.PI/8;
   bot.pose=[start?.x??460*sin(yaw),start?.y??550,start?.z??460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
+  if(bot.tasmanArena && start)bot.pose[1]=Math.max(start.y,tasmanFloor(start.x,start.z));
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
 
@@ -378,15 +385,15 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const damage=bot.surfaces;
   if(damage)climb=clamp(climb,-.42,.33)*(1-.005*damage[2]);
   let floor=395;
-  if(highland){
+  if(highland || bot.tasmanArena){
     // highlands.mjs caps every cliff at 300 m + 19% beyond 900 m
     // (1650 m absolute). Begin lifting 200 m early, retaining wing and
     // pull-out clearance even in a full dive. No terrain noise per tick.
-    floor=Math.min(1780,395+.19*Math.max(0,radius-700));
+    floor=bot.tasmanArena ? Math.max(395,tasmanFloor(p[0],p[2])) : Math.min(1780,395+.19*Math.max(0,radius-700));
     climb=Math.max(climb,(floor-p[1])*.014);
     // With one engine out the sustained climb is shallower than the
     // ridges. Turn back toward lower ground before running out of height.
-    if(loss>.31 && radius>700 && p[1]<floor+140){
+    if(loss>.31 && (bot.tasmanArena?floor>395:radius>700) && p[1]<floor+140){
       const home=atan2(p[0],p[2])-s.yaw;
       turn=atan2(sin(home),cos(home));
     }

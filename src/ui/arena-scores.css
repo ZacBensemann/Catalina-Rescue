@@ -210,6 +210,40 @@ html[data-map-side=right] #arena-panel {
   #arena-scores :is(th,td) { padding-block: 1px }
 }
 
+/* Reserve the first 44 px for telemetry on landscape phones. Keep the
+   standings and bailout controls in their normal slots above the triggers. */
+@media (min-width:561px) and (max-height:520px) {
+  html.touch-flight #hud-root:has(> #arena-panel:not([hidden])) {
+    .hud-brand {
+      top:4px;
+      left:max(12px,env(safe-area-inset-left));
+      width:min(228px,34vw);
+    }
+    .brand-wordmark,.meta-sep { display:none }
+    .brand-meta {
+      width:100%;
+      max-width:100%;
+      flex-direction:column;
+      align-items:flex-start;
+      gap:1px;
+      padding:2px 6px;
+      font-size:10px;
+      line-height:11px;
+      letter-spacing:0;
+    }
+    #hud-fps { white-space:nowrap }
+    #hud-mission-pill {
+      display:-webkit-box;
+      -webkit-box-orient:vertical;
+      -webkit-line-clamp:2;
+      overflow:hidden;
+    }
+    .hud-compass-wrap { width:clamp(72px,100vw - 540px,440px) }
+    .compass-tape-mask { display:flex; justify-content:center; width:100%; overflow:hidden }
+    #hud-compass-canvas { flex:none }
+  }
+}
+
 @media (max-height:360px) {
   html #hud-root #arena-panel:has(#arena-kit-current:not([hidden])) {
     top: 44px;

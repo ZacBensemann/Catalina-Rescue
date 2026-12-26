@@ -20,14 +20,20 @@ export const runwayPosition = (cross:number, along:number, y=11) =>
   new T.Vector3(cross,y,-along).applyAxisAngle(new T.Vector3(0,1,0),course);
 export { landmarks } from './landmarks.ts';
 let data:Int16Array;
-export async function loadTerrain(){
-  if(data) return;
+let fetching:Promise<void>|undefined;
+export const terrainReady=()=>!!data;
+export function loadTerrain(){
+  if(data)return Promise.resolve();
+  return fetching??=downloadTerrain().finally(()=>{fetching=undefined;});
+}
+async function downloadTerrain(){
   const r=await fetch(new URL('tasman.bin',document.baseURI));
   if(!r.ok)throw Error('Terrain unavailable');
   const buf=await r.arrayBuffer();
   if(buf.byteLength!==601*801*2)throw Error('Invalid elevation grid');
-  data=coastalHeights(new Int16Array(buf),601);
-  prepareTasmanCoast(data);
+  const grid=coastalHeights(new Int16Array(buf),601);
+  prepareTasmanCoast(grid);
+  data=grid;
 }
 const c=Math.cos(course),s=Math.sin(course);
 export function strip(x:number,z:number){

@@ -64,6 +64,7 @@ import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
 import {TasmanAssist} from './TasmanAssist';
+import {setTasmanGround} from '../../server/rescue-ground.mjs';
 import {JumpFlight} from './JumpFlight';
 import {jumpStart} from './JumpRun';
 import {DZ_RADIUS} from './Skydive';
@@ -251,7 +252,7 @@ export class GameEngine {
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
     // zone starts keep the common 550 m entry for a level contest.
-    if(this.localArena && !this.arena?.state.zone && !this.arena?.state.flags)pos.y=800;
+    if(this.localArena && !this.arena?.state.tasmanArena && !this.arena?.state.zone && !this.arena?.state.flags)pos.y=800;
     if(this.landPlane)this.landPlane.root.visible=false;
     this.aircraft.root.visible=model==='catalina';
     this.config.model=model;
@@ -508,7 +509,7 @@ export class GameEngine {
     }
     if(!mode || !this.formation)return;
     if(mode==='tag'){
-      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map);
+      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map,!!config.tasmanArena);
       return;
     }
     if(mode==='fire'){
@@ -1180,7 +1181,10 @@ export class GameEngine {
     this.scene.clear();
 
     this.weatherSystem = new WeatherSystem(this.config.weather ?? 'golden_clear', config.conditions);
+    // The Tasman airfield simulator has its own control loop. Competitive
+    // flights share the terrain but keep their normal referee and aircraft.
     const nz = config.region === 'tasman';
+    const useTasman=nz || !!config.tasmanArena;
     this.camera.fov=64;
     this.camera.far = 50000;
     this.camera.near = nz ? 0.12 : 0.22;
@@ -1201,8 +1205,10 @@ export class GameEngine {
         this.scene.add(ship);
       }
     }
-    this.world = new PacificWorld(this.scene,nz,config.pacificMap);
-    this.tasman = nz ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
+    this.world = new PacificWorld(this.scene,useTasman,config.pacificMap);
+    this.tasman = useTasman ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
+    if(config.tasmanArena)this.world.regionalTerrain=this.tasman;
+    setTasmanGround(this.localArena && config.tasmanArena ? this.tasman : undefined);
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
     if(this.gearContact)this.scene.add(this.gearContact.mesh);
     this.bombs=!nz && !config.qualification && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
@@ -1658,7 +1664,7 @@ export class GameEngine {
     if(this.formation && multiplayer.mySeat==='wingman'){
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
-      if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie){
+      if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena){
         if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
           // Recreate objectives, damage state and enemies on a same-mode host retry.
           this.startMission(this.config);
@@ -1938,12 +1944,12 @@ export class GameEngine {
     const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const wasGrounded=this.flight.grounded;
-    if(this.tasman){
+    this.tasman?.contacts.begin(this.flight.position,this.flight.quaternion);
+    if(this.tasman && !this.config.tasmanArena){
       const {x,z}=this.flight.position;
       const r=strip(x,z);
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
-      this.tasman.contacts.begin(this.flight.position,this.flight.quaternion);
       const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) || this.input.padGround;
       if(ground && !this.touchGroundHeld){
         if(!this.flight.engineRunning)this.flight.engineRunning=true;
@@ -1979,7 +1985,7 @@ export class GameEngine {
       if(previousPhase!==h.phase && (h.phase==='arrest'||h.phase==='launch'))this.sound.playDeckGear(h.phase);
       if(previousPhase!=='ready' && h.phase==='ready')this.input.setFlaps(.5);
     }
-    if(this.tasman){
+    if(this.tasman && !this.config.tasmanArena){
       const {x,y,z}=this.flight.position;
       this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
         : physHit.terrainDamage>=100 ? (this.flight.grounded && this.flight.gearExtension < 1 ? 'Landing gear not locked down' : 'Hard ground impact')
@@ -1991,9 +1997,14 @@ export class GameEngine {
       }
     } else this.impactReason = this.contacts.check(this.flight.position, this.flight.quaternion, this.world,
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
+    if(this.tasman && this.config.tasmanArena){
+      const {x,z}=this.flight.position;
+      this.impactReason ||= Math.abs(x)>23900 || z< -39900 || z>23900 ? 'Outside the Tasman chart'
+        : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model??'catalina');
+    }
     if(this.deckFlight)this.impactReason ||= this.deckFlight.impactReason ?? '';
     if(this.carrierLaunch)this.impactReason ||= this.carrierLaunch.impactReason ?? '';
-    if(!this.tasman && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
+    if((!this.tasman || this.config.tasmanArena) && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
       if((this.wildfire || this.formation?.evacCoop) && multiplayer.isHost && multiplayer.inRoom &&
           multiplayer.players.some(p=>p.seat==='wingman')){
@@ -2177,11 +2188,11 @@ export class GameEngine {
     const localGunner = localSeat(this.config.seats.gunner);
     this.waistBlocked=false;
     const wasAtWaist=this.waistActive;
-    this.waistActive=view==='blister_gunner' && !this.landPlane && !crewSeats?.gunner && !this.tasman;
+    this.waistActive=view==='blister_gunner' && !this.landPlane && !crewSeats?.gunner && (!this.tasman || !!this.arena);
     if(wasAtWaist && !this.waistActive)this.aircraft.setWaistAim(null);
     const touchWaist=this.touchWaist=this.waistActive && this.showTouch && localGunner.control!=='gamepad';
     this.waistTouch.setActive(touchWaist);
-    const localAim = crewSeats?.gunner || this.tasman ? null : this.input.getGunnerInput(
+    const localAim = crewSeats?.gunner || (this.tasman && !this.arena) ? null : this.input.getGunnerInput(
       (this.waistActive || this.activeKeyboardRole==='gunner') && localGunner.control==='ai'
         ? {...localGunner,control:'keyboard'} : localGunner);
     const modeForPeek=this.cameraRig.getMode();
@@ -2210,7 +2221,7 @@ export class GameEngine {
       winchExtension: winchState.cableExtension01,
     });
 
-    if(this.tasman){
+    if(this.tasman && !this.config.tasmanArena){
       const f=this.flight;
       const rescue=this.tasmanFlight;
       if(rescue?.order){
@@ -2448,6 +2459,7 @@ export class GameEngine {
       }
     }
 
+    this.tasman?.update(atmosphere.night,weather.windX,weather.windZ,this.simTime,this.flight.position);
     // 6. Update World, Enemies & VFX
     this.world.update(
       environmentTime,
@@ -2881,7 +2893,7 @@ export class GameEngine {
           flightId:this.torpedoes?(multiplayer.mySeat==='wingman'?this.formation?.joinedId:this.formation?.flightId):undefined,
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
         flightGear:this.flight.gearState,
-        airfield: this.tasman ? this.fieldStatus() : undefined,
+        airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
         groundSpeedMs:Math.hypot(this.flight.velocity.x,this.flight.velocity.z),

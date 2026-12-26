@@ -46,6 +46,7 @@ type Row={
 type RemotePlane={kind:ArenaModelId,root:Group,motion:RemoteMotion,damage:DamageContact,catalina?:ArenaCatalina,seen?:number};
 type Zone={airfield?:Team,claim?:number,lanes?:Record<number,[number,number,number,number]>,rotating?:boolean,sector?:number,remaining?:number,nextX?:number,nextZ?:number,x:number,z:number,radius:number,ceiling:number,red:number,blue:number,goal:number,status:string};
 export type ArenaState={
+  tasmanArena?:true,
   quickPlay?:QuickPlayState,
   manualRespawn?:true,
   carrierStart?:boolean,

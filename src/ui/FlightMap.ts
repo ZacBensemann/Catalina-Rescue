@@ -1,4 +1,5 @@
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
+import {arenaRadius as tagRadius} from '../game/TagRound';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {reliefFor,reliefSize} from './DispatchMap';
@@ -270,7 +271,7 @@ export class FlightMap {
     // manual zoom in flight, including after respawns.
     const region=snap.pacificMap;
     const touring=!!snap.volcano || snap.sortie==='free' || snap.sortie==='circuit';
-    const defaultZoom=chart ? 5 : !touring ? 3 :
+    const defaultZoom=snap.arena ? 3 : chart ? 5 : !touring ? 3 :
       region==='fjord' || region==='rift' ? 5 : region==='reach' ? 4 : 3;
     if(snap.missionTime < this.time || this.chart !== chart || this.defaultZoom!==defaultZoom) {
       this.track = [];
@@ -348,6 +349,19 @@ export class FlightMap {
         dot(x,y,r*.92,'#648361');
         dot(x,y,r*.57,'#42634c');
       }
+    }
+    if(snap.nature==='tag'){
+      c.save();
+      c.beginPath();
+      c.arc(X(0),Y(0),tagRadius*px,0,2*Math.PI);
+      c.lineWidth=3;
+      c.strokeStyle='#132634bb';
+      c.stroke();
+      c.setLineDash([7,3]);
+      c.lineWidth=1.6;
+      c.strokeStyle='#ffcd71';
+      c.stroke();
+      c.restore();
     }
     const zone=snap.arena?.zone,flags=snap.arena?.flags;
     if(flags){

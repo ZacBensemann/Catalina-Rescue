@@ -1,6 +1,54 @@
 import {lowlands} from './pacific-islands.mjs';
 import {highlands,highlandHeight} from './highlands.mjs';
 
+// A local referee reuses the flight's existing grid. The standalone relay
+// loads only the elevation raster, once, without importing Three or the DOM.
+let tasman;
+export function setTasmanGround(world){
+  // Keep the height query's grid, never the entire rendered scene.
+  tasman=world && {grid:world.grid,height:world.height};
+}
+
+function tasmanTerrain(){
+  const fs=globalThis.process?.getBuiltinModule?.('node:fs');
+  if(!fs)throw Error('Tasman terrain must be registered before starting a local battle');
+  const root=import.meta.url;
+  const file=['../public/tasman.bin','../dist/tasman.bin'].map(path=>new URL(path,root))
+    .find(path=>fs.existsSync(path));
+  if(!file)throw Error('Tasman elevation grid unavailable');
+  const bytes=fs.readFileSync(file);
+  if(bytes.length!==601*801*2)throw Error('Invalid Tasman elevation grid');
+  const source=new Int16Array(bytes.buffer,bytes.byteOffset,601*801);
+  const h=new Float32Array(source);
+  // Mirror CoastalHeights.ts using the unmodified neighbours throughout.
+  for(let a=602;a<h.length-602;a++){
+    if(source[a]<=60 || source[a-1]>30 || source[a+1]>30 || a%601===0 || a%601===600)continue;
+    const ns=[-602,-601,-600,-1,1,600,601,602].map(d=>source[a+d]);
+    const high=Math.max(0,...ns);
+    if(high>30 || source[a]-high<=60 || Math.min(...ns)>0)continue;
+    ns.sort((a,b)=>a-b);
+    h[a]=Math.max(1,Math.round((Math.max(0,ns[3])+Math.max(0,ns[4]))/2));
+  }
+  // Tasman flattens bathymetry before triangulation and feathers the
+  // airstrip into its surroundings. Only vertices within 860 m can blend.
+  for(let a=0;a<h.length;a++)if(h[a]<=0)h[a]=-4;
+  const course=-42*Math.PI/180,c=Math.cos(course),s=Math.sin(course);
+  for(let x=-880;x<=880;x+=80)for(let z=-880;z<=880;z+=80){
+    const a=(x+24000)/80+(z+40000)/80*601;
+    const edge=Math.max(Math.abs(x*c-z*s)-210,Math.abs(-x*s-z*c)-540);
+    const t=Math.max(0,Math.min(1,edge/210)),w=t*t*(3-2*t);
+    h[a]=(1-w)*11+w*h[a];
+  }
+  return {height(x,z){
+    const u=(x+24000)/80,v=(z+40000)/80;
+    if(u<0 || u>=600 || v<0 || v>=800)return null;
+    const a=Math.floor(u)+Math.floor(v)*601,f=u%1,g=v%1;
+    const y=f+g<=1?h[a]*(1-f-g)+h[a+1]*f+h[a+601]*g:
+      h[a+602]*(f+g-1)+h[a+601]*(1-f)+h[a+1]*(1-g);
+    return y>0?y:null;
+  }};
+}
+
 // Match PacificWorld.buildVolcanicIslands without creating a scene on the relay.
 function hash(x,y){
   const s=Math.sin(x*127.1+y*311.7)*43758.5453123;
@@ -72,6 +120,7 @@ for(const [map,islands] of Object.entries({...lowlands,...highlands})){
 // PacificWorld.getIslandCollisionHeight uses the diagonal between (1,0)
 // and (0,1), and the highest surface where multiple islands overlap.
 export function rescueGround(map,x,z){
+  if(map==='tasman')return (tasman??=tasmanTerrain()).height(x,z)??-10;
   let ground=-10;
   for(const grid of maps.get(map)??[]){
     const {size,segs,vertex}=grid;

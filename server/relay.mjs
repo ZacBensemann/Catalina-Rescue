@@ -347,7 +347,9 @@ function publicDirectory(client) {
     // Never forward arbitrary flight plans, player names, codes or identifiers.
     if (active && isArenaMap(arena.map)) {
       const rules = arena.settings;
-      summary.map = arena.map;
+      // Listings show the actual scenery. The arena keeps its Pacific
+      // fallback ID for older launch protocols.
+      summary.map = arena.tasmanArena===true ? 'tasman' : arena.map;
       summary.mode = rules.quickPlay ? 'quick' : rules.flags ? 'flags' :
         rules.rotating ? 'rotating' : rules.control ? 'control' : rules.teams ? 'teams' : 'ffa';
     }
@@ -887,7 +889,9 @@ function handleMessage(client, rawText) {
       if(voiceEvent(room,client,msg))return;
       if(msg.kind==='flightPlan' && room.hostId===client.id){
         const mode=publicModes.get(msg.data?.choice);
-        room.preview=mode && isArenaMap(msg.data.map)?{mode,map:msg.data.map}:undefined;
+        const tasman=msg.data?.tasmanArena===true && msg.data.map==='lagoon' &&
+          (mode==='ffa' || mode==='teams' || mode==='tag');
+        room.preview=mode && isArenaMap(msg.data.map)?{mode,map:tasman?'tasman':msg.data.map}:undefined;
       }
       if(msg.kind==='selectOrdnance' || msg.kind==='wingBomb' || msg.kind==='flightBomb'){
         // Crew members request a rack setting from their own pilot. Only

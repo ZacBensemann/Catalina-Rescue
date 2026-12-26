@@ -11,7 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
-import { loadTerrain } from './world/Tasman';
+import { loadTerrain, terrainReady } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
 import {readRescueOrder,type RescueOrder} from './game/TasmanContact';
 import { FlightMap } from './ui/FlightMap';
@@ -162,12 +162,17 @@ export function startGame(crew: CrewLink) {
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
     if(!crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag'))return;
     if(launching)return;
-    if(cfg.region==='tasman'){
+    if(cfg.region==='tasman' || cfg.tasmanArena){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
+      const label=button.textContent;
+      const room=net.roomCode;
+      launching=true;
       button.disabled=true;button.textContent='Loading Tasman...';
       try {await loadTerrain();}
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
-      button.disabled=false;button.textContent='Fly NZMK';
+      finally{launching=false;}
+      button.disabled=false;button.textContent=label;
+      if(room!==net.roomCode || !lobby.isVisible() || !crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag'))return;
     }
     if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaStop');
     prepareFlight(cfg,settings);
@@ -396,9 +401,32 @@ export function startGame(crew: CrewLink) {
     hud.hide();
     lobby.show(false);
   }
+  // The relay sends continuous snapshots. During the first download only the
+  // next current packet may start a flight, so leaving never replays a stale launch.
+  let retryTerrainAt=0,loadingTerrain=false;
+  const waiting=document.createElement('output');
+  waiting.className='terrain-loading';
+  waiting.style.cssText='position:fixed;bottom:12%;left:50%;transform:translateX(-50%);padding:12px 18px;background:#071e2f;color:white;z-index:1000;pointer-events:none';
+  function readyForTasman(){
+    if(terrainReady())return true;
+    if(!loadingTerrain && performance.now()>=retryTerrainAt){
+      loadingTerrain=true;
+      waiting.textContent='Loading Motueka terrain…';
+      document.body.append(waiting);
+      void loadTerrain().then(()=>waiting.remove(),()=>{
+        retryTerrainAt=performance.now()+3000;
+        waiting.textContent='Terrain download failed · Retrying…';
+      }).finally(()=>{loadingTerrain=false;});
+    }
+    return false;
+  }
+  lobbyRoot.addEventListener('change',event=>{
+    if(event.target instanceof HTMLSelectElement && event.target.id==='pacific-map' && event.target.value==='tasman')
+      void loadTerrain().catch(()=>{}); // Launch retries a failed prefetch.
+  });
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
   net.on('status',status=>{
-    if(!net.inRoom)cancelReturn();
+    if(!net.inRoom){cancelReturn();waiting.remove();}
     // Leaving voluntarily keeps the socket connected without a roomClosed event.
     if(!net.inRoom && status==='connected')exitWingFlight();
     if(!lastConfig.arena || net.inRoom || engine.betaBattleFinished)return;
@@ -410,6 +438,7 @@ export function startGame(crew: CrewLink) {
       exitWingFlight();
       joined=undefined;
     }
+    if(!arenaPilot())waiting.remove();
     if(!arenaPilot() || (net.inRoom && lastConfig.localArena))exitArena();
   });
   net.on('gameEvent',msg=>{
@@ -419,6 +448,7 @@ export function startGame(crew: CrewLink) {
       if(order)void joinRescue(order,msg.from);
       return;
     }
+    if(msg.kind==='arenaClosed' || (msg.kind==='returnToLobby' && msg.from===net.room?.hostId))waiting.remove();
     if(msg.kind==='returnToLobby' && net.inRoom && msg.from===net.room?.hostId){
       returnToRoom();
       return;
@@ -446,6 +476,9 @@ export function startGame(crew: CrewLink) {
       return;
     }
     const cfg=structuredClone(defaultConfig);
+    if(state.tasmanArena && !readyForTasman())return;
+    waiting.remove();
+    cfg.tasmanArena=state.tasmanArena;
     cfg.arena=state;
     cfg.sortie='dogfight';
     cfg.pacificMap=readPacificMap(state.map);
@@ -476,6 +509,10 @@ export function startGame(crew: CrewLink) {
     if(nature!==undefined){
       if(mode!=='free' || (nature!=='fire' && nature!=='tag'))return;
       cfg.nature=nature;
+      if(nature==='tag' && world.extra?.tasmanArena===true){
+        if(!readyForTasman())return;
+        cfg.tasmanArena=true;
+      }
       const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;
       if(typeof seed==='number' && Number.isSafeInteger(seed))cfg.natureSeed=seed>>>0;
       if(typeof base==='number' && Number.isFinite(base))cfg.cloudBase=Math.max(0,Math.min(5000,base));
@@ -489,6 +526,7 @@ export function startGame(crew: CrewLink) {
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
+    waiting.remove();
     pendingRescue=undefined;
     joined=id;
     cfg.series=cfg.duel && Array.isArray(world.extra?.series);
