@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Match chart coastlines and summit heights to the actual islands.~~ *(Implemented 2026-12-26 by Codex — `7c9eab0`: The map uses shaded relief, shelves and contour bands. Expanded Pacific charts include a metric grid. Non-arena flights can see actual peak elevations where space allows.)*
 - [x] ~~Fly from a tracked seat with physical instruments and a cockpit flight card.~~ *(Implemented 2026-12-26 by Codex — `524538e`: A metre of head motion moves the viewpoint one world metre. Recenter restores forward yaw without levelling the aircraft. No flat HUD, post-processing or artificial camera shake in the headset.)*
 - [x] ~~Give rescue crews a common visual reference for calls and spotted contacts.~~ *(Implemented 2026-12-26 by Codex — `1a2b17c`: Show the sender, position and changing range of each sighting. Keep captions clear of one another and open remote stations straight into camera view.)*
 - [x] ~~Show the changing rescue objective in flight and recognise individual crew contributions on return.~~ *(Implemented 2026-12-26 by Codex — `eb3d234`: Custom missions announce reinforcement waves during pickup and return. Peaceful runs stay peaceful. The shared grade expands into citations and role results.)*

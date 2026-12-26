@@ -425,7 +425,7 @@
 - [x] ~~Design new circuit gate routes for Twin Spires and Coral Crown with preview charts and separate records.~~ *(Completed 2026-12-18 by Codex — `d4b643f`)*
 - [ ] Add Tasman combat starts and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
 - [ ] Add per-gate split times and a replay of the personal best to each course. Verify full manual laps on physical controllers.
-- [ ] Replace circular island chart symbols with surveyed procedural coastlines and check AI clearance on extended high-cliff pursuits.
+- [x] ~~Replace circular island chart symbols with surveyed procedural coastlines and check AI clearance on extended high-cliff pursuits.~~ *(Codex, 2026-12-26, `7c9eab0` — Terrain-derived dispatch and flight maps across 48 islands. All 24 sustained cliff pursuit cases cleared 60 m.)*
 - [x] ~~Restore the previous pilot, role and view on manual reconnect in the same tab~~ *(Completed 2026-12-17 by Codex — `6edfc76`)*
 - [ ] Verify rejoining after extended background throttling and reconnecting during a restart.
 - [x] ~~AI escorts take damage, draw enemy attention and report damage across the formation~~ *(Completed 2026-12-17 by Codex — `372a765`)*
