@@ -356,6 +356,7 @@ export class LobbyUI {
     else if(mode==='free' || mode==='dogfight')parts.push(duel?'PBY Catalina':label('pacific-plane'));
     if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
+    if(mode==='free' && !carrier && select('naval-count').value!=='0')parts.push(label('naval-entry'));
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
@@ -657,6 +658,7 @@ export class LobbyUI {
             <div id="arena-boost" aria-live="polite" hidden></div>
             <div id="aircraft-brief" aria-live="polite"></div>
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
+            <label id="naval-run" hidden>Approach<select id="naval-entry"><option value="high">High · Bomb run</option><option value="low">Low · Torpedo run</option></select></label>
           </div>
           <div id="escort-options" hidden>
             <label>Enemy fighters
@@ -1021,6 +1023,7 @@ export class LobbyUI {
     const launch=this.container.querySelector<HTMLSelectElement>('#pacific-start')!;
     const starts=this.carrierMaps;
     const canLaunch=()=>isFighter(plane.value) && plane.value!=='mitchell';
+    const entry=this.container.querySelector<HTMLSelectElement>('#naval-entry')!;
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
       const free=mode==='free' && naval.value!=='breakwater';
@@ -1029,6 +1032,7 @@ export class LobbyUI {
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
       launch.value=deck?'carrier':'air';
+      entry.parentElement!.hidden=deck || mode!=='free' || naval.value==='0';
       if(deck && !canLaunch() && !(teams && (net.inRoom || multiplayer))){
         plane.value='corsair';
         showHandling();
@@ -1151,7 +1155,7 @@ export class LobbyUI {
       if(mode==='coop-volcano')return ['Volcanic Evacuation','Share three pickups. Taxi within 80 m at 35 kt or less. Every loaded plane must pass over the tender below 100 m.','Launch rescue'];
       const nature=natureMode(mode);
       return nature?[natureNames[nature],natureOrders[nature],nature==='fire'?'Launch water bomber':nature==='tag'?'Play Air Tag':'Launch flight']:dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
-      document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
+      document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low');
     };
     const showFightBrief=()=>{
       const timed=roundEnd.value==='time';
@@ -1319,6 +1323,7 @@ export class LobbyUI {
       syncAircraft(mode);
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
       this.container.querySelector<HTMLElement>('#naval-options')!.hidden=mode!=='free';
+
       fightOptions.hidden=battle.hidden=mode!=='dogfight';
       if(mode==='dogfight')battle.querySelector('#battle-brief')!.append(briefing);
       else title.after(briefing);
@@ -1328,7 +1333,8 @@ export class LobbyUI {
       preview();
       syncStart(mode);
     };
-    naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=free]')!);
+    naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie=free]')!);
+    entry.onchange=()=>{briefing.textContent=brief('free')[1];};
     choices.forEach(button=>button.addEventListener('refreshBrief',()=>choose(button)));
     if(previousMode){
       for(const {id,value} of previousOptions){
@@ -1525,6 +1531,7 @@ export class LobbyUI {
         if(sortie==='dogfight' && soloBots())savePilotKit(model);
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           carrierStart:sortie==='free' && naval.value!=='breakwater' && canLaunch() && launch.value==='carrier',
+          navalLow:sortie==='free' && naval.value!=='0' && launch.value!=='carrier' && entry.value==='low',
           breakwater:sortie==='free' && naval.value==='breakwater',
           enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
           allySkill:sortie==='dogfight'?allySkill.value as Difficulty:'veteran', weather:sortie === 'free' ? 'dynamic' : 'golden_clear'});

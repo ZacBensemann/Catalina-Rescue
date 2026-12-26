@@ -77,6 +77,7 @@ export function startGame(crew: CrewLink) {
 
   const hud = new HudUI(hudRoot, {
     onRearPeek: held => engine.setRearPeek(held),
+    onOrdnance:()=>engine.toggleOrdnance(),
     onDropBomb: () => engine.dropBomb(),
     onBailHeld: held => engine.setBailHeld(held),
     onSignalSurvivor: ()=>engine.signalSurvivor(),

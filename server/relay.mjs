@@ -778,6 +778,33 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
+      if(msg.kind==='selectOrdnance' || msg.kind==='wingBomb' || msg.kind==='flightBomb'){
+        // Crew members request a rack setting from their own pilot. Only
+        // the lead aircraft can publish the actual release coordinates.
+        const {flightId,ordnance,drop}=msg.data??{};
+        if(room.arena || rawText.length>512 || room.players.get(client.id)!==client ||
+           !Number.isSafeInteger(flightId) || flightId<1 ||
+           (ordnance!==undefined && ordnance!=='bomb' && ordnance!=='torpedo'))return;
+        const event={t:'evt',kind:msg.kind,from:client.id,data:{flightId,ordnance}};
+        if(msg.kind==='selectOrdnance'){
+          const pilot=room.players.get(client.aircraftId);
+          if(client.seat!=='ops' || !client.ready || !pilot || msg.to!==pilot.id || !ordnance ||
+             (pilot.id!==room.hostId && (pilot.seat!=='wingman' || !pilot.ready)))return;
+          pilot.sendJson({...event,to:pilot.id});
+        }else if(msg.kind==='wingBomb'){
+          if(client.seat!=='wingman' || !client.ready || msg.to!==room.hostId)return;
+          room.players.get(room.hostId)?.sendJson({...event,to:room.hostId});
+        }else{
+          if(client.id!==room.hostId || !Array.isArray(drop) || drop.length!==6 ||
+             !drop.every(v=>Number.isFinite(v) && Math.abs(v)<1e5))return;
+          event.data.drop=drop;
+          const wire=JSON.stringify(event);
+          for(const pilot of room.players.values()){
+            if(pilot.seat==='wingman' && pilot.ready)pilot.sendRawText(wire);
+          }
+        }
+        return;
+      }
       if(msg.kind==='waterDrop'){
         if(client.seat!=='wingman' || !client.ready || msg.to!==room.hostId ||
             !Number.isSafeInteger(msg.data?.flightId) || rawText.length>1024)return;

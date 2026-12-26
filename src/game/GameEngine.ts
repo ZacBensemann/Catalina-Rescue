@@ -92,6 +92,8 @@ import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from './Gun
 import {DuelSeries} from './Duel';
 import {bombFallTime,predictBoat} from './BombLead';
 import type {NavalCue} from '../ui/NavalLead';
+import {TorpedoRack,torpedoWarning} from './TorpedoRack';
+import {torpedoCue} from './TorpedoLead';
 import {BombRack,seaImpact} from './BombRack';
 
 export class GameEngine {
@@ -109,6 +111,13 @@ export class GameEngine {
   private stationSmoke=0;
   bombLead=true;
   private bombs?:BombRack;
+  private torpedoes?:TorpedoRack;
+  private torpedoSelected=false;
+  private ordnanceHeld=false;
+
+  public toggleOrdnance(){
+    if(this.torpedoes && this.canResume() && !this.paused)this.torpedoSelected=!this.torpedoSelected;
+  }
   private bombReady=0;
   private bombHeld=false;
   private wingBombs=new Map<string,number>();
@@ -116,15 +125,18 @@ export class GameEngine {
 
   public dropBomb(){
     if(!this.bombs || !this.canResume() || this.paused || this.simTime<this.bombReady || this.flight.telemetry.isOnWater)return;
-    this.bombReady=this.simTime+5;
+    if(this.torpedoSelected && torpedoWarning(this.flight.position,this.flight.velocity))return;
+    this.bombReady=this.simTime+(this.torpedoSelected?6:5);
     if(multiplayer.mySeat==='wingman'){
-      multiplayer.sendGameEvent('wingBomb',{flightId:this.formation?.joinedId},multiplayer.room?.hostId);
+      multiplayer.sendGameEvent('wingBomb',{ordnance:this.torpedoSelected?'torpedo':undefined,flightId:this.formation?.joinedId},multiplayer.room?.hostId);
     }else this.releaseBomb(this.flight.position,this.flight.velocity);
   }
 
-  private releaseBomb(p:THREE.Vector3,v:THREE.Vector3){
-    this.bombs?.release(p,v);
-    if(multiplayer.isHost)multiplayer.sendGameEvent('flightBomb',{flightId:this.formation?.flightId,drop:[...p.toArray(),...v.toArray()]});
+  private releaseBomb(p:THREE.Vector3,v:THREE.Vector3,torpedo=this.torpedoSelected,local=true){
+    if(torpedo){
+      if(!this.torpedoes?.release(p,v,local))return;
+    }else this.bombs?.release(p,v);
+    if(multiplayer.isHost)multiplayer.sendGameEvent('flightBomb',{ordnance:torpedo?'torpedo':undefined,flightId:this.formation?.flightId,drop:[...p.toArray(),...v.toArray()]});
   }
   private crewCamera=new CrewCamera();
   private tasman?: Tasman;
@@ -800,19 +812,25 @@ export class GameEngine {
         this.showArenaTracer(msg.data.shot as number[]);
       }
       if(this.bombs && this.formation && msg.from && msg.data && this.canResume() && !this.paused){
-        if(msg.kind==='wingBomb' && multiplayer.isHost && msg.data.flightId===this.formation.flightId &&
+        const torpedo=msg.data.ordnance==='torpedo';
+        const flightId=multiplayer.mySeat==='wingman'?this.formation.joinedId:this.formation.flightId;
+        if(msg.kind==='selectOrdnance' && this.torpedoes && this.crewCamera.bomber && multiplayer.playerId &&
+           flightId!==undefined && msg.data.flightId===flightId && (torpedo || msg.data.ordnance==='bomb') &&
+           msg.from===multiplayer.crewSeats(multiplayer.playerId).ops)this.torpedoSelected=torpedo;
+        const valid=torpedo?!!this.torpedoes:msg.data.ordnance===undefined || msg.data.ordnance==='bomb';
+        if(valid && msg.kind==='wingBomb' && multiplayer.isHost && msg.data.flightId===this.formation.flightId &&
            this.simTime>=(this.wingBombs.get(msg.from)??0) && multiplayer.players.some(p=>p.id===msg.from && p.ready && p.seat==='wingman')){
           const pilot=multiplayer.getInterpolatedWingmen(undefined,500).find(w=>w.id===msg.from && w.flightId===this.formation?.flightId);
-          if(pilot && pilot.pose.hull>0 && pilot.pose.pos.y>2){
-            this.wingBombs.set(msg.from,this.simTime+4.8);
-            this.releaseBomb(new THREE.Vector3().copy(pilot.pose.pos),new THREE.Vector3().copy(pilot.pose.vel));
+          if(pilot && pilot.pose.hull>0 && pilot.pose.pos.y>2 && (!torpedo || !torpedoWarning(pilot.pose.pos,pilot.pose.vel))){
+            this.wingBombs.set(msg.from,this.simTime+(torpedo?5.8:4.8));
+            this.releaseBomb(new THREE.Vector3().copy(pilot.pose.pos),new THREE.Vector3().copy(pilot.pose.vel),torpedo,false);
           }
         }
         const drop=msg.data.drop;
-        if(msg.kind==='flightBomb' && msg.from===multiplayer.room?.hostId && multiplayer.mySeat==='wingman' &&
+        if(valid && msg.kind==='flightBomb' && msg.from===multiplayer.room?.hostId && multiplayer.mySeat==='wingman' &&
           this.formation.joinedId!==undefined && msg.data.flightId===this.formation.joinedId &&
           Array.isArray(drop) && drop.length===6 && drop.every(Number.isFinite))
-          this.bombs.release(new THREE.Vector3().fromArray(drop),new THREE.Vector3().fromArray(drop,3));
+          this.releaseBomb(new THREE.Vector3().fromArray(drop),new THREE.Vector3().fromArray(drop,3),torpedo,false);
       }
       if(msg.kind==='duelCrash' && multiplayer.isHost && msg.from && msg.from===this.formation?.duelist &&
         msg.data?.flightId===this.formation.flightId)this.formation.duel?.hit('rival',100);
@@ -906,6 +924,7 @@ export class GameEngine {
     this.recoveryDeck?.dispose();
     this.recoveryDeck=undefined;
     this.deckFlight=undefined;
+    this.torpedoes?.dispose();
     this.natureWeather?.dispose();
     this.natureWeather=undefined;
     this.tag?.dispose();
@@ -964,6 +983,8 @@ export class GameEngine {
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
     if(this.gearContact)this.scene.add(this.gearContact.mesh);
     this.bombs=!nz && !config.qualification && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
+    this.torpedoes=this.bombs && config.enemyGunboats===3?new TorpedoRack(this.scene):undefined;
+    this.torpedoSelected=this.ordnanceHeld=false;
     this.bombReady=0;
     this.bombHeld=false;
     this.wingBombs.clear();
@@ -1042,7 +1063,7 @@ export class GameEngine {
         this.scene.add(this.circuit.group);
       }
       const solo=this.entities.soloDogfight;
-      const entryAltitude=solo ? 800 : config.sortie === 'free' || config.duel ? 320 : 155;
+      const entryAltitude=config.navalLow && this.torpedoes ? 43 : solo ? 800 : config.sortie === 'free' || config.duel ? 320 : 155;
       this.flight.reset(this.circuit ? circuitStart : new THREE.Vector3(0, entryAltitude, 130));
       this.flight.velocity.setLength(72);
       this.flight.throttle = 0.86;
@@ -1079,6 +1100,12 @@ export class GameEngine {
       });
     }
     this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena,livery):undefined;
+    if(config.navalLow && this.torpedoes && !this.carrierLaunch){
+      // Retain each aircraft's level cruise trim and keep the approach in the central channel.
+      // Split the 63 m formation gap around the tender's 46.8 m mast.
+      this.flight.position.x=this.world.tenderPosition.x-32;
+      this.flight.position.z=530;
+    }
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
     this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
@@ -1094,7 +1121,7 @@ export class GameEngine {
         this.formation.breakwater=this.world.coastalDefence=new Breakwater();
         this.station=new CoastalRadar(this.scene,new THREE.Vector3().copy(radarSite));
         // A straight 14-second run to the first patrol, independent of cruise speed.
-        this.flight.position.z=14*this.flight.velocity.length()-423;
+        if(!config.navalLow)this.flight.position.z=14*this.flight.velocity.length()-423;
         const patrols=[[108,-350],[1200,400],[-1040,400]];
         this.entities.enemies.forEach((boat,i)=>{
           boat.position.set(patrols[i][0],0,patrols[i][1]);
@@ -1399,7 +1426,7 @@ export class GameEngine {
       const who=this.arena?'FINAL KILL':this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
-    this.crewCamera.bombTarget=this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
+    this.crewCamera.bombTarget=!this.torpedoSelected && this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
       this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined);
     this.postFX.setCockpit(this.cameraRig.getMode()==='fpv' && !this.breakup && !this.crashReplay &&
@@ -2098,6 +2125,10 @@ export class GameEngine {
     const shared = this.formation?.update(dt,this.flight,this.aircraft.hull/this.aircraft.maxHull,this.entities);
     if(!this.config.volcano && !this.config.nature && this.formation?.leadContact)this.friendlyContact();
     if(this.bombs){
+      const switchHeld=this.input.ordnancePressed();
+      if(switchHeld && !this.ordnanceHeld)this.toggleOrdnance();
+      this.ordnanceHeld=switchHeld;
+      this.torpedoes?.step(dt,this.world,this.entities,environmentTime,weather.seaState,multiplayer.mySeat!=='wingman',()=>this.sound.playExplosion(true));
       const held=this.input.dropBombPressed() || !!(this.crewCamera.bomber && crewSeats?.ops && remoteInputs.ops?.input.interact);
       if(held && !this.bombHeld)this.dropBomb();
       this.bombHeld=held;
@@ -2314,7 +2345,7 @@ export class GameEngine {
 
     const gunOrigin=this.waistActive ? this.waist.pivot : this.flight.position.clone().addScaledVector(this.flight.getForwardVector(),4.5);
     const impact=this.bombs?seaImpact(this.flight.position,this.flight.velocity):undefined;
-    const seconds=impact && this.bombLead && this.missionState==='playing' && !this.flight.telemetry.isOnWater &&
+    const seconds=impact && !this.torpedoSelected && this.bombLead && this.missionState==='playing' && !this.flight.telemetry.isOnWater &&
       !this.breakup && !this.crashReplay ? bombFallTime(this.flight.position,this.flight.velocity) : 0;
     const leads:NavalCue[]|undefined=seconds?[]:undefined;
     const crewLeads=seconds && this.crewCamera.bomber && this.crewCamera.requestedBelow() ?
@@ -2402,10 +2433,10 @@ export class GameEngine {
       patrol.target=undefined;
     }
     if(patrol && this.simTime>=this.bombReady && formation?.breakwater?.radarRun(this.flight.position,this.flight.velocity)){
-      patrol.order='DROP NOW · Coastal radar';
+      patrol.order=this.torpedoSelected?'Switch to bombs for radar':'DROP NOW · Coastal radar';
       patrol.target=undefined;
     }
-    if(patrol && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
+    if(patrol && !this.torpedoSelected && (patrol.stage==='opening'||patrol.stage==='strike') && this.simTime>=this.bombReady &&
        onBombRun(this.flight.position,this.flight.velocity,this.entities.enemies))patrol.order='DROP NOW · Bomb run';
     if(formation?.duel && !formation.duel.interruption && this.missionState!=='playing' && !this.breakup){
       if(lead)formation.recordLoss(this.flight);
@@ -2493,7 +2524,14 @@ export class GameEngine {
         dispatchResult:this.dispatchResult,
         careerChange:this.careerChange,
         allies:this.arena?.contacts??this.formation?.allies,
+        torpedo:this.torpedoes?torpedoCue(this.flight.position,this.flight.velocity,this.entities.enemies,
+          this.bombLead && this.torpedoSelected,p=>this.projectToScreen(p),(x,z)=>this.world.getIslandCollisionHeight(x,z)):undefined,
+        torpedoSelected:this.torpedoSelected,
+        ordnanceKey:this.input.keyLabel('ordnance'),dropKey:this.input.keyLabel('dropBomb'),
+        ordnanceNote:this.torpedoes?.feedback,ordnanceCooldown:Math.max(0,this.bombReady-this.simTime),
         bombs:impact?{...this.projectToScreen(impact),leads,
+          ordnance:this.torpedoes?(this.torpedoSelected?'torpedo':'bomb'):undefined,
+          flightId:this.torpedoes?(multiplayer.mySeat==='wingman'?this.formation?.joinedId:this.formation?.flightId):undefined,
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
         flightGear:this.flight.gearState,
         airfield: this.tasman ? this.fieldStatus() : undefined,

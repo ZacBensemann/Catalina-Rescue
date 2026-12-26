@@ -801,6 +801,10 @@ export class InputManager {
     return this.keys.has(this.keyCode('groundBrake'));
   }
 
+  public ordnancePressed():boolean {
+    return this.keys.has(this.keyCode('ordnance')) || this.isCustomButtonPressed('ordnance');
+  }
+
   public dropBombPressed():boolean {
     return this.keys.has(this.keyCode('dropBomb')) || this.pilotStickBomb || this.isCustomButtonPressed('dropBomb');
   }

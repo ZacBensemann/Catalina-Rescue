@@ -52,6 +52,8 @@ export class CrewLink {
   private bomber=false;
   private fixedGuns=false;
   private bombStation=false;
+  private rack?:{pilot:string,flightId:number,ordnance:'bomb'|'torpedo'};
+  private rackHeld=true;
   private resultVisible=false;
   // A wingman's final camera packets can arrive after the host ends a match.
   private returnedToRoom=false;
@@ -193,6 +195,7 @@ export class CrewLink {
             <button data-action="fire">Hold to fire</button>
           </div>
           <div id="link-ops" class="link-grid" hidden>
+            <button id="link-ordnance" type="button" aria-pressed="false" aria-keyshortcuts="T" hidden>Switch to torpedo</button>
             <button data-action="interact">Hold to assist</button>
             <button data-action="repair">Repair</button>
           </div>
@@ -289,6 +292,7 @@ export class CrewLink {
       if(this.savedSeat)this.savedSeat.view=this.field<HTMLSelectElement>('#link-view').value;
       this.requestView(true); this.stream(); };
     this.field('#link-focus').onclick=()=>this.focusView(!this.panel.classList.contains('viewing'));
+    this.field('#link-ordnance').onclick=()=>this.switchRack();
     this.field('#link-screen').onclick=()=>this.toggleScreen();
     document.addEventListener('fullscreenchange',()=>{
       if(!document.fullscreenElement)this.screenState(false);
@@ -327,6 +331,7 @@ export class CrewLink {
       if(event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
          (net.mySeat!=='gunner' && net.mySeat!=='ops'))return;
       if(event.code==='KeyF')this.toggleScreen();
+      if(event.code==='KeyT' && net.mySeat==='ops')this.switchRack();
       if(event.code==='KeyG' && net.mySeat==='ops' || event.code==='KeyO' && net.mySeat==='gunner')
         this.field('#link-swap').click();
     };
@@ -453,7 +458,20 @@ export class CrewLink {
         const bomber=msg.data.mitchell===true;
         const fixedGuns=msg.data.fixedGuns===true;
         const bombStation=bomber && typeof msg.data.reload==='number';
-        if(this.armed!==(msg.data.armed!==false) || this.bomber!==bomber || this.fixedGuns!==fixedGuns || this.bombStation!==bombStation){
+        const {flightId,ordnance}=msg.data;
+        const previous=this.rack;
+        const selectable=bombStation && net.mySeat==='ops' && !msg.data.result && typeof flightId==='number' &&
+          Number.isSafeInteger(flightId) && flightId>0 && (ordnance==='bomb' || ordnance==='torpedo');
+        if(selectable){
+          if(previous?.flightId!==flightId || previous.ordnance!==ordnance || previous.pilot!==msg.from){
+            this.rack={pilot:msg.from,flightId,ordnance};
+            const button=this.field('#link-ordnance');
+            button.hidden=false;
+            button.setAttribute('aria-pressed',String(ordnance==='torpedo'));
+            button.textContent=ordnance==='torpedo'?'Switch to bomb':'Switch to torpedo';
+          }
+        }else if(previous)this.clearRack();
+        if(this.armed!==(msg.data.armed!==false) || this.bomber!==bomber || this.fixedGuns!==fixedGuns || this.bombStation!==bombStation || previous!==this.rack){
           this.bomber=bomber;
           this.fixedGuns=fixedGuns;
           if(fixedGuns)this.centerAim();
@@ -463,7 +481,7 @@ export class CrewLink {
           this.requestView();
         }
         this.field('[data-action=interact]').textContent=bombStation
-          ? (msg.data.reload?'Reload '+msg.data.reload+'s':'Drop bomb'):'Hold to assist';
+          ? (msg.data.reload?'Reload '+msg.data.reload+'s':this.rack?.ordnance==='torpedo'?'Launch torpedo':'Drop bomb'):'Hold to assist';
         this.setResult(msg.data.result);
         // Count hits for this aircraft only while the gunner can see the sight.
         const visible=net.mySeat==='gunner' && this.panel.open && !document.hidden &&
@@ -488,7 +506,7 @@ export class CrewLink {
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
         this.requestView();
-        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?(this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair'):net.mySeat==='gunner'?(!this.armed?'LB/RB view · Guns safe':this.fixedGuns?'LB/RB view · RT fire forward':'LB/RB view · LS aim/click to centre · RT fire'):'';
+        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?(this.rack?'LB/RB view · Y switch · A release · X repair':this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair'):net.mySeat==='gunner'?(!this.armed?'LB/RB view · Guns safe':this.fixedGuns?'LB/RB view · RT fire forward':'LB/RB view · LS aim/click to centre · RT fire'):'';
         const video=this.field<HTMLImageElement>('#link-video');
         const now=performance.now();
         this.updateBetaClock();
@@ -508,6 +526,7 @@ export class CrewLink {
       if (!this.panel.open || !net.inRoom || net.isHost || document.hidden) return;
       this.stream();
       if (this.received && performance.now() - this.received > 2500) {
+        if(this.rack)this.clearRack();
         this.gunHit.update(undefined);
         this.field('#link-instruments').textContent = 'Waiting for flight data';
         this.field('#link-objective').textContent = '';
@@ -536,6 +555,24 @@ export class CrewLink {
 
   private pilot(){
     return net.players.find(p=>p.id===net.playerId)?.aircraftId ?? net.room?.hostId;
+  }
+
+  private clearRack(){
+    this.rack=undefined;
+    this.rackHeld=true;
+    this.field('#link-ordnance').hidden=true;
+  }
+
+  private switchRack(){
+    const rack=this.rack;
+    if(!rack || !net.inRoom || net.mySeat!=='ops' || this.pilot()!==rack.pilot ||
+       this.docked || this.resultVisible || this.returnedToRoom || this.restoring ||
+       document.hidden || !this.panel.open || performance.now()-this.received>2500)return;
+    // The aircraft confirms the switch in its instruments feed. Never
+    // predict the new load or generate a release from a switch press.
+    net.sendGameEvent('selectOrdnance',{
+      flightId:rack.flightId,ordnance:rack.ordnance==='torpedo'?'bomb':'torpedo',
+    },rack.pilot);
   }
 
   private screenState(on:boolean){
@@ -609,7 +646,7 @@ export class CrewLink {
     this.field('#link-mouse').hidden=!active;
     const observer=role==='gunner' && !this.armed;
     this.field('[data-action=fire]').hidden=observer;
-    view.querySelector('option[value="below"]')!.textContent=this.bombStation?'Live · Bombsight':'Live · Downward';
+    view.querySelector('option[value="below"]')!.textContent=this.bombStation && this.rack?.ordnance!=='torpedo'?'Live · Bombsight':'Live · Downward';
     const fixed=role==='gunner' && this.fixedGuns && !observer;
     this.field('#link-pad').classList.toggle('fixed-guns',fixed);
     const sight=this.field('#link-pad');
@@ -619,6 +656,8 @@ export class CrewLink {
     this.field('#link-mouse').textContent=fixed?(view.value==='nose' || view.value==='off'?'Pilot aims · Hold to fire forward':'Observation only · Switch to nose to fire')
       :this.bomber && role==='gunner' && view.value==='below'?'Observation only · Switch to nose or rear to fire'
       :this.bomber && role==='gunner' && view.value==='off'?'Dorsal turret · Fire above the line'
+      :this.rack?.ordnance==='torpedo'?'Torpedo · Fly level at 8–85 m · T to switch'
+      :this.rack?'Bombsight · T to switch to torpedo'
       :this.bombStation && role==='ops'?'Bombsight · Centre marks sea-level impact'
       :observer?'Observer · Guns safe':role!=='gunner'?'Hold Assist for hoist or defusal'
       :matchMedia('(pointer:coarse)').matches?'Drag to aim · Hold Fire':'Mouse or arrows to aim · Hold left click or Space to fire';
@@ -820,6 +859,7 @@ export class CrewLink {
   returnToLobby(){
     if(!net.inRoom)return;
     this.returnedToRoom=true;
+    this.clearRack();
     this.release();
     this.focusView(false);
     this.setResult();
@@ -1029,6 +1069,7 @@ export class CrewLink {
       this.preview({});
       this.invitation = '';
       this.station='';
+      this.clearRack();
       this.setResult();
       this.focusView(false);
       this.field('#link-sortie').textContent = '';
@@ -1106,6 +1147,7 @@ export class CrewLink {
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
       this.station=station;
+      this.clearRack();
       this.fixedGuns=this.bomber=this.bombStation=false;
       this.armed=true;
       this.setResult();
@@ -1333,6 +1375,9 @@ export class CrewLink {
         if(!pad.buttons[7]?.pressed)this.releaseTrigger=false;
         else if(!this.releaseTrigger)keys.push('fire');
       } else if(net.mySeat==='ops'){
+        const switching=!!pad.buttons[3]?.pressed;
+        if(switching && !this.rackHeld)this.switchRack();
+        this.rackHeld=switching;
         if(pad.buttons[0]?.pressed)keys.push('interact');
         if(pad.buttons[2]?.pressed)keys.push('repair');
       }
@@ -1370,12 +1415,20 @@ export class CrewLink {
     const sortie=snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
+    const rack=snap.mitchell && snap.missionState==='playing' ? snap.bombs : undefined;
+    const cue=snap.torpedo;
+    const guidance=rack?.ordnance==='torpedo' ?
+      snap.ordnanceNote || (rack.reload?'Reload '+rack.reload+'s':cue?.warning ||
+        (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
     const result=(snap.sortie==='dogfight' || snap.breakwater) && snap.missionState!=='playing'
       ? {title:snap.breakwater?(snap.missionState==='victory'?'Breakwater complete':'Breakwater lost'):dogfightTitle(snap),points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
       if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
         net.sendGameEvent('instruments',{
-          flight,armed:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,
+          flight:p.id===seats.ops && guidance?flight+' · Torpedo · '+guidance:flight,
+          armed:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,
+          ordnance:p.id===seats.ops && p.ready?rack?.ordnance:undefined,
+          flightId:p.id===seats.ops && p.ready?rack?.flightId:undefined,
           gunHits:p.id===seats.gunner?snap.gunHits:undefined,
           reload:snap.mitchell?snap.bombs?.reload:undefined,goal:result?.title??goal,
           sortie,navigation:!!snap.airfield,result:p.seat==='wingman'?undefined:result

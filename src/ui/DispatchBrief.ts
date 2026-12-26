@@ -59,7 +59,7 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
 
 // A tab change and a rule change must give the pilot the same orders.
 export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisions = 'off',
-                              limit = '0', minutes = '0', touch = false, offline = false, beta = false): Brief {
+                              limit = '0', minutes = '0', touch = false, offline = false, beta = false, low = false): Brief {
   switch (mode) {
     case 'dogfight': {
       if(rule==='quick')return ['Quick Play',
@@ -86,6 +86,13 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return [title, orders, 'Fly dogfight'];
     }
     case 'free': {
+      if(low && naval!=='0'){
+        const attack=touch?'Tap Torpedo, then TORP to release.':'Select torpedoes with '+briefingKeys()('ordnance')+' and release with '+briefingKeys()('dropBomb')+'.';
+        const strike=naval==='breakwater';
+        return [strike?'Operation Breakwater':'Naval patrol',
+          'Start at 43 m. '+attack+' Stay level at 8–85 m. '+(strike?'Sink a boat in 45 seconds or scout two. Switch to bombs for radar.':'Lead the gunboats and allow 60 m to arm.'),
+          strike?'Launch Breakwater':'Launch patrol'];
+      }
       if (naval === 'breakwater') return ['Operation Breakwater',
         'Sink a gunboat in 45 seconds to start the strike, or scout two patrols. Destroy radar for 350 points and shorter enemy gun range. Follow the gold ring home.',
         'Launch Breakwater'];

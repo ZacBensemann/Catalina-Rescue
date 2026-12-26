@@ -1,0 +1,114 @@
+#naval-sight:not([hidden]) {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  color:#fff7e6;
+  font:700 12px/1.25 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  --naval-accent:#ffcc73;
+}
+#naval-sight.torpedo-ready { --naval-accent:#87ffbc }
+#naval-sight .naval-rack {
+  position:absolute;
+  top:max(56px,calc(env(safe-area-inset-top) + 48px));
+  right:max(20px,env(safe-area-inset-right));
+  display:flex;
+  flex-direction:row-reverse;
+  align-items:center;
+  gap:5px;
+}
+#naval-switch,#torpedo-guidance {
+  border:1px solid #abcdd271;
+  border-radius:6px;
+  background:#061d2df2;
+  color:#bdd2df;
+  padding:5px 9px;
+  text-align:center;
+}
+#naval-switch {
+  min-height:44px;
+  font:inherit;
+  pointer-events:auto;
+  touch-action:manipulation;
+  cursor:pointer;
+  -webkit-touch-callout:none;
+}
+#naval-switch span { padding-block:3px }
+#naval-switch[aria-pressed=false] span:first-child,
+#naval-switch[aria-pressed=true] span:last-of-type {
+  color:var(--naval-accent);
+  border-bottom:2px solid;
+}
+#naval-switch kbd:not(:empty) {
+  display:inline-block;
+  margin-left:7px;
+  padding:1px 4px;
+  font:inherit;
+  font-size:.9em;
+  border-radius:3px;
+  border:1px solid #8cb4c875;
+}
+#naval-switch:focus-visible { outline:2px solid #ffca78; outline-offset:2px }
+#naval-switch:is(:hover,:active) { border-color:var(--naval-accent) }
+#torpedo-guidance { min-width:160px }
+#torpedo-guidance strong {
+  display:block;
+  color:var(--naval-accent);
+  text-transform:uppercase;
+  letter-spacing:.025em;
+}
+#naval-sight.torpedo-ready #torpedo-guidance {
+  background:#093429ef;
+  border-color:var(--naval-accent);
+}
+#naval-sight .torpedo-marks {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  color:var(--naval-accent);
+}
+#naval-sight line {
+  stroke:currentColor;
+  stroke-width:1.5;
+  stroke-dasharray:4 4;
+  filter:drop-shadow(0 1px 1px #01131d);
+}
+#torpedo-lead,#torpedo-aim {
+  position:absolute;
+  width:24px;
+  height:24px;
+  border:2px solid;
+  transform:translate(-50%,-50%) rotate(45deg);
+  box-shadow:0 0 2px #04121d, inset 0 0 2px #04121d;
+}
+#torpedo-aim {
+  width:13px;
+  height:13px;
+  border-radius:50%;
+  color:#fff;
+}
+@media(max-height:540px),(max-width:910px) {
+  #naval-sight .naval-rack {
+    top:max(47px,calc(env(safe-area-inset-top) + 43px));
+    right:max(8px,env(safe-area-inset-right));
+    font-size:11px;
+  }
+  #naval-switch,#torpedo-guidance { padding-inline:6px }
+  #torpedo-guidance { min-width:0 }
+  html[data-map-side=right] #naval-sight .naval-rack { right:calc(150px + env(safe-area-inset-right)) }
+}
+@media(max-width:560px) {
+  html #hud-root #naval-sight .naval-rack {
+    top:max(56px,calc(env(safe-area-inset-top) + 50px));
+    right:9px;
+    flex-direction:column;
+    align-items:end;
+    max-width:48%;
+  }
+  #hud-root:has(#naval-sight:not([hidden])) .hud-brand { display:none }
+  #naval-switch kbd:not(:empty) { display:none }
+  #hud-root:has(#naval-sight:not([hidden])).fpv-mode #run-guide { top:156px }
+}
+@media(pointer:coarse) {
+  #naval-switch kbd:not(:empty) { display:none }
+}

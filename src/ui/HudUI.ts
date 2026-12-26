@@ -1,6 +1,7 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
 import {CircuitDisplay} from './CircuitDisplay';
+import {NavalSight} from './NavalSight';
 import {DeckDisplay} from './DeckDisplay';
 import {RescueDisplay} from './RescueDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
@@ -174,6 +175,7 @@ export class HudUI {
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly trial:CircuitDisplay;
   private readonly nature: NatureDisplay;
+  private readonly navalSight:NavalSight;
   private readonly deck: DeckDisplay;
   private readonly rescue: RescueDisplay;
   private readonly evac:EvacDisplay;
@@ -231,6 +233,7 @@ export class HudUI {
   constructor(
     container: HTMLElement,
     callbacks: {
+      onOrdnance:()=>void;
       onDropBomb: () => void;
       onBailHeld: (held:boolean) => void;
       onSignalSurvivor: ()=>void;
@@ -256,6 +259,7 @@ export class HudUI {
     this.buildDom();
     this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
+    this.navalSight=new NavalSight(this.container,callbacks.onOrdnance);
     this.deck=new DeckDisplay(this.container);
     this.rescue=new RescueDisplay(this.container,callbacks.onSignalSurvivor,callbacks.onSteerSurvivor);
     this.evac=new EvacDisplay(this.container);
@@ -1021,11 +1025,15 @@ export class HudUI {
     const bomb=q('#btn-hud-bomb') as HTMLButtonElement;
     const marker=q('#bomb-sight');
     const b=snap.bombs;
+    this.navalSight.update(snap);
     bomb.hidden=!b;
-    marker.hidden=!b || !b.boats || !b.inFront || b.x<0 || b.x>1 || b.y<0 || b.y>1;
+    marker.hidden=!!snap.torpedoSelected || !b || !b.boats || !b.inFront || b.x<0 || b.x>1 || b.y<0 || b.y>1;
     if(b){
       bomb.disabled=b.reload>0;
-      setReadout(bomb,b.reload?'BOMB '+b.reload+'s':'BOMB');
+      const label=snap.torpedoSelected?'TORP':'BOMB';
+      setReadout(bomb,b.reload?label+' '+b.reload+'s':label);
+      const title=(snap.torpedoSelected?'Release torpedo':'Drop bomb')+(snap.dropKey && snap.dropKey!=='Unbound'?' ['+snap.dropKey+']':'');
+      if(bomb.title!==title)bomb.title=title;
       if(b.boats)pill+=' / '+b.boats+' NAVAL';
       if(!marker.hidden){
         marker.style.left=b.x*100+'%';

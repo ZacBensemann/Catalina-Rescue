@@ -131,6 +131,11 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-pad { width:100%; aspect-ratio:16/9; height:auto; }
 #link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #link-gunner { grid-template-columns:1fr; }
+#crew-link #link-ordnance { grid-column:1/-1; color:#ffd18d; border-color:#b08042; }
+#crew-link #link-ordnance[aria-pressed=true] { background:#183f4e; color:#92ebd5; border-color:#63b7a6; }
+#crew-link #link-ops:has(#link-ordnance:not([hidden])) [data-action=interact] {
+  background:#ffb952; color:#122331; line-height:1.15;
+}
 #crew-link:has(#link-room:not([hidden]) #link-monitor:not([hidden])) { width:min(660px,96vw); }
 @media (orientation:landscape) and (max-height:540px) {
   #crew-link:has(#link-room:not([hidden]) #link-monitor:not([hidden])) { width:98vw; }

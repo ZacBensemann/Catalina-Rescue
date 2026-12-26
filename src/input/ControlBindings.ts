@@ -18,6 +18,7 @@ export type AxisAction =
   | 'rightBrake';
 
 export type ButtonAction = KeyboardFlightAction
+  | 'ordnance'
   | 'dropBomb'
   | 'bail'
   | 'engine'
@@ -83,6 +84,7 @@ export interface ControlBindingsState {
 }
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
+  ordnance: 'Slash',
   dropBomb: 'KeyZ',
   bail: 'KeyC',
   engine: 'KeyK',
@@ -212,7 +214,8 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'yawRight', label: 'Rudder Right', description: 'Digital yaw right', supportsButton: true },
   { action: 'throttleUp', label: 'Throttle Up', description: 'Increase power', supportsButton: true },
   { action: 'throttleDown', label: 'Throttle Down', description: 'Decrease power', supportsButton: true },
-  { action: 'dropBomb', label: 'Drop bomb', description: 'Crew & aircraft', supportsButton: true },
+  { action: 'ordnance', label: 'Switch ordnance', description: 'Bombs or torpedoes on naval patrols', supportsButton: true },
+  { action: 'dropBomb', label: 'Drop bomb', description: 'Release selected ordnance', supportsButton: true },
   { action: 'bail', label: 'Bail out (hold)', description: 'Hold to escape a damaged arena aircraft above 100 m. Tap again to signal for rescue.', supportsButton: true },
   { action: 'engine', label: 'Engine start / stop', description: 'Tasman', supportsButton: true },
   { action: 'parking', label: 'Parking brake', description: 'Tasman', supportsButton: true },
