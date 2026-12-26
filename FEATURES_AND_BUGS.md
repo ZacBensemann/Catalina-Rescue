@@ -295,7 +295,7 @@
 
 - [x] ~~**Live LAN / Online Multiplayer Lobby UI:** Wire Host/Join room codes, player roster, seat claiming (`Pilot` / `Gunner` / `Ops` / `Wingman`), and latency readout in `LobbyUI.ts` to `MultiplayerClient.ts` + `server/relay.mjs`.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
 - [x] ~~**Wingman Multi-Ship Rendering:** Render remote players' aircraft in 3D using `MultiplayerClient.getInterpolatedWingmen()` at 60 FPS.~~ *(Completed 2026-12-17 by Codex — `12bf9c2`)*
-- [ ] **Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.
+- [x] ~~**Live Crew Radio Chatter & 3D Spotter Pings UI:** Render the `CoopCrewSystem` radio feed banner and `C`-key 3D teammate target pings in `HudUI.ts`.~~ *(Codex, 2026-12-26, `1a2b17c` — Shared rescue radio captions and ten-second crew marks.)*
 - [x] ~~**Mission Director Acts & WWII Medals Debrief UI:** Wire Act II/III reinforcement spawns and the `MissionDirector.computeDebrief()` medal/MVP breakdown into the end-of-sortie screen.~~ *(Codex, 2026-12-26, `eb3d234` — Custom mission waves, shared grades, medals and station reports.)*
 - [ ] Flight-test the Ace return wave with human crew and check briefing readability on a physical phone.
 - [ ] **Meta Quest 3 WebXR VR Cockpit Mode:** Enable `renderer.xr.enabled = true`, real-world 1:1 seated cockpit alignment, VR recenter hotkey, and diegetic-only HUD mode.

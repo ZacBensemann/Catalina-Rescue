@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Give rescue crews a common visual reference for calls and spotted contacts.~~ *(Implemented 2026-12-26 by Codex — `1a2b17c`: Show the sender, position and changing range of each sighting. Keep captions clear of one another and open remote stations straight into camera view.)*
 - [x] ~~Show the changing rescue objective in flight and recognise individual crew contributions on return.~~ *(Implemented 2026-12-26 by Codex — `eb3d234`: Custom missions announce reinforcement waves during pickup and return. Peaceful runs stay peaceful. The shared grade expands into citations and role results.)*
 - [x] ~~Follow the wreck through touchdown with surface-specific secondary impacts.~~ *(Implemented 2026-12-26 by Codex — `56d81f0`: After the initial flash the camera tracks the fuselage. Ground fragments skid with sparks and dust, water fragments throw spray and sink. A two-line fate banner distinguishes crew uncertainty from a confirmed loss.)*
 - [x] ~~Show clear recovery choices when a multiplayer flight is interrupted.~~ *(Implemented 2026-12-26 by Codex — `7d58810`: Connection loss stops a live hosted mission without a defeat. Keep Reconnect for a surviving arena, clear expired codes for a closed crew room and focus the available action after settings close.)*

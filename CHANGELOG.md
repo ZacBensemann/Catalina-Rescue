@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `1a2b17c` — Rescue radio captions and crew spotting (GAME_DESIGN.md). Changed GameEngine, Spotter, startGame, types, HudUI, CrewSignals, CrewLink, CSS, relay, input bindings, TouchPilot, TouchEditor and TouchLayout. Updated package.json and hosted tests with spotter, mark_binding, mark_relay, crew_marks, director and touch_layout coverage. Public npm run build passed with the existing chunk warning. 1,416 npm tests passed. Checked a private three-seat crew, keyboard, touch emulation, marker expiry and retry in Edge.
+
 - Codex verified Fly v93 (`eb3d234`) in Singapore. HTTP health passed. A private three-client Edge flight checked the read-only custom briefing, Act I and shared Grade C after a deliberate impact, with separate gunner and Ops callouts. HANDOFF.md updated.
 
 - Codex `eb3d234` — Custom rescue acts, bounded reinforcement spawns, guest briefings and shared crew debriefs (GAME_DESIGN.md). Updated MissionDirector, CoopCrewSystem, MissionEntities, GameEngine, types, MultiplayerClient, relay, CrewLink, HudUI, LobbyUI, ModeLibrary, PublicFlights, SortieReport and related CSS. Added director and reinforcement tests in package.json and hosted.py, updated mode_library.py. Public npm run build passed with existing chunk warning and all 1,407 npm tests passed. Edge checks covered touch emulation, retry, private crew, a peaceful Grade A return and an armed Veteran interception.
