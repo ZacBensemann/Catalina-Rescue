@@ -47,7 +47,7 @@
 - [ ] Bent Normals
 - [ ] Spherical Harmonics (SH) Lighting
 - [x] ~~Image-Based Lighting (IBL)~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: PMREM environment map in GameEngine.ts)*
-- [ ] HDRI Environment Lighting
+- [x] ~~HDRI Environment Lighting~~ *(Implemented 2026-12-26 by Codex — `8390fa6`: Optional 4K Radiance coastal source, worker conversion, 2K sky and stock-size PMREM reflections with dynamic cloud, twilight and ash blending.)*
 - [ ] Physical Sun & Sky
 - [x] ~~Directional Light~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: Pacific sun light in PacificWorld.ts)*
 - [ ] Point / Spot / Rect / Area Lights

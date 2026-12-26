@@ -98,7 +98,8 @@
 - [ ] Measure sustained frame times with several smoking wrecks and a connected gunner.
 
 - [ ] **WebGPU Renderer Upgrade:** Migrate Three.js renderer to `THREE.WebGPURenderer` (with automatic WebGL2 fallback) + TSL volumetric 3D clouds and GPU compute FFT ocean waves.
-- [ ] **4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.
+- [x] ~~**4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.~~ *(Codex, 2026-12-26, `8390fa6` — Opt-in Poly Haven coastal lighting. Noordhoek Sunset is a lighting reference, not a Pacific location capture.)*
+- [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
 - [ ] **Sculpted `.glb` 3D Asset Pipeline:** Add `GLTFLoader` support to swap procedural meshes for sculpted PBR `.glb` models (PBY-5A Catalina, Zero fighter, Seaplane Tender, tropical palms, coastal boulders) while preserving moving props, control surfaces, and hitboxes.
 - [ ] **Post-Processing Polish:** Integrate `pmndrs/postprocessing` (`SMAA` anti-aliasing + `N8AO` ambient occlusion) for crisp edges and grounded cockpit/wing contact shadows at 60 FPS.
 
