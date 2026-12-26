@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Show clear recovery choices when a multiplayer flight is interrupted.~~ *(Implemented 2026-12-26 by Codex — `7d58810`: Connection loss stops a live hosted mission without a defeat. Keep Reconnect for a surviving arena, clear expired codes for a closed crew room and focus the available action after settings close.)*
 - [x] ~~Give the bombing crew an identifiable shore target with fire they can suppress.~~ *(Implemented 2026-12-26 by Codex — `896d785`: Coastal Strike pairs twin tracking barrels with a rotating radar, ranging fire, terrain cover, a burnt gun pit, chart symbol and shared two-target debrief.)*
 - [x] ~~Make the return from a successful strike a choice between engagement and evasion.~~ *(Implemented 2026-12-26 by Codex — `c0bf18e`: An early sinking triggers fighter pairs at 0, 7 and 14 seconds. Radar loss stops later launches. Ridges block firing lanes. The HUD separates the threat count from the next order and the crew can finish without shooting down the patrol.)*
 - [x] ~~Fly against other pilots above the Motueka strip and use high ground for cover.~~ *(Implemented 2026-12-26 by Codex — `34135d8`: Referee checks ridge obstruction, bots allow for rising terrain and combat starts on the 2 km chart. Air Tag draws its boundary around the airfield on the landscape and the chart. Landscape phones separate the score from the flight readout.)*

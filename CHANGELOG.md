@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `7d58810` — Interrupted flight recovery (GAME_DESIGN.md, Game Feel). GameEngine, MultiplayerClient, startGame, CrewLink, crew-link.css, client-traffic.mjs, hosted.py, arena_disconnect.py and coastal_disconnect.py. Public npm run build passed with existing chunk warning and 1,383 npm tests passed. Reproduced v90 continuing after host socket loss. Hosted Edge verified fresh rooms without losses during flight and settings, arena rejoin with the same round ID, voluntary exits and four returns to lobby.
+
 - Codex verified Fly v90 (`896d785`) with passing health, 64.2 s Coastal Strike and both live Edge clients showing victory after the tender overflight. The initial room disconnected during a long clock gap and was lost. tests/coastal.py now flags stale snapshots during the return test. A separate three-seat loopback run verified Ops releasing both bombs. Offline visual history verified at 390 and 1440 px, 30 stages and 86 captures.
 
 - Codex `896d785` — Coastal Strike (GAME_DESIGN.md, Game Feel). Changed CoastalRadar, MissionEntities, Breakwater, CoastalGun, FlightLabels, GameEngine, DispatchProps, startGame, types, crew, map, HUD, menus, public listings, client, relay and test registration. Added coastal.py and coastal-gun.mjs, extended mission, briefing, mode and public-room tests. All 1,380 npm tests passed, public npm run build passed with existing bundle warning. Hosted pilot and emulated phone wingman verified both strikes, return orders and no fighter waves. Both desktop and touch mode-library tests passed.
