@@ -51,6 +51,13 @@
 #crew-custom-plan:not([hidden]){padding:16px;background:#102a3a;color:#e2f3fa;line-height:1.7;overflow-wrap:anywhere}
 #solo-setup:has(#crew-custom-plan:not([hidden])) #match-fields{display:none!important}
 #match-fields{display:contents;border:0;margin:0;padding:0;min-width:0}
+#skydive-orders .jump-settings{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));
+  gap:10px;color:var(--gold);font-size:13px
+}
+#skydive-orders label{display:grid;gap:4px;min-width:0}
+#skydive-orders select{min-width:0;min-height:44px}
+#skydive-orders a{color:inherit}
 #lobby-root.guest-setup{
   #match-fields select:disabled,#mode-library button:disabled{
     opacity:1;color:#d5e6ef;-webkit-text-fill-color:currentColor;cursor:default

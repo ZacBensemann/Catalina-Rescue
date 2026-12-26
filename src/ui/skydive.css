@@ -43,7 +43,13 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
   letter-spacing:.09em;
   font-size:.91em;
 }
-#jump-bearing {color:#ffd192}
+#jump-bearing {color:#ffd192; font-weight:750; white-space:nowrap}
+#skydive-panel.jump-inside #jump-distance {color:#8ff1d5}
+#skydive-panel:not([data-phase=briefing]) #jump-hint {
+  border-top:1px solid #acd5e533;
+  padding-top:4px;
+  text-wrap:balance;
+}
 #skydive-panel .jump-stats {
   display:grid;
   grid-template-columns:repeat(3,1fr);

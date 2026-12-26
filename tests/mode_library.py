@@ -79,7 +79,7 @@ def check(browser, mobile):
     def choose(group, mode, sortie, **fields):
         select(group, mode)
         expect(room).to_be_hidden()
-        preview('tasman' if sortie in ('queenstown', 'alpine', 'wanaka') else sortie)
+        preview('tasman' if sortie in ('queenstown', 'alpine', 'wanaka', 'skydive') else sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
         if 'pacific_start' in fields:
@@ -258,6 +258,32 @@ def check(browser, mobile):
             preview('dogfight', rules='teams', map='rift')
         choose('solo', 'bots', 'dogfight', fight_rules='coop')
         choose('solo','qualification','qualification',deck_assist='manual')
+        choose('solo','skydive','skydive',jump_zone='motueka',jump_start='run')
+        preview('tasman',map='tasman',model='cessna',start='air')
+        expect(page.locator('#nz-options')).to_be_hidden()
+        expect(page.locator('#pacific-options')).to_be_hidden()
+        expect(page.locator('#list-multi [data-sortie=skydive]')).to_have_count(0)
+        for field in ('jump-zone','jump-start'):
+            item=page.locator('#'+field)
+            expect(item).to_be_visible()
+            assert item.bounding_box()['height']>=44
+        page.select_option('#jump-zone','wanaka')
+        preview('tasman',map='wanaka',model='cessna',start='air')
+        expect(page.locator('.dispatch h2')).to_have_text('Wānaka Skydive')
+        expect(page.locator('#match-fields > p').first).to_contain_text('600 m')
+        page.select_option('#jump-start','exit')
+        expect(page.locator('#match-fields > p').first).to_contain_text('780 m')
+        expect(launch).to_have_text('Start skydive')
+        assert setup.evaluate('node => node.scrollWidth <= node.clientWidth+1')
+        page.screenshot(path=shots / f'mode-skydive-wanaka-{name}.png')
+        page.select_option('#jump-zone','motueka')
+        preview('tasman',map='tasman',model='cessna',start='air')
+        expect(page.locator('#jump-start')).to_have_value('exit')
+        expect(page.locator('.dispatch h2')).to_have_text('Motueka Skydive')
+        page.select_option('#jump-zone','wanaka')
+        choose('solo','tasman','tasman')
+        preview('tasman',map='tasman')
+        expect(page.locator('#skydive-orders')).to_be_hidden()
         for mode in ('fire','hurricane','canyon','search','emergency','tag','cargo','precision'):
             choose('solo',mode,mode,nature_cloud='350')
         for mode in ('coop-fire','coop-tag','coop-volcano'):

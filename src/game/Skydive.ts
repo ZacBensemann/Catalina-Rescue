@@ -1,7 +1,9 @@
-// Motueka grass beside the runway. The flight world supplies terrain height
-// in metres above sea level, with a negative value denoting open water.
+// Coordinates use each region's local datum. Negative terrain denotes
+// water even when the surface of a second lake sits above that datum.
 export const DZ_X=-127,DZ_Z=34,DZ_RADIUS=50,MIN_JUMP=600,MAX_RANGE=1600;
-export const distanceToDZ=(x:number,z:number)=>Math.hypot(x-DZ_X,z-DZ_Z);
+export type DropZone={x:number,y:number,z:number};
+export const MOTUEKA:DropZone=Object.freeze({x:DZ_X,y:11,z:DZ_Z});
+export const distanceToDZ=(x:number,z:number,zone:DropZone=MOTUEKA)=>Math.hypot(x-zone.x,z-zone.z);
 const clamp=(n:number)=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
 const reserve=240,openingTime=2;
 
@@ -19,19 +21,27 @@ export class Skydive {
   impactSpeed=0;
   private inflation=0;
   private entryVy=0;
+  public readonly zone:DropZone;
 
-  constructor(x:number,y:number,z:number,yaw:number){
+  constructor(x:number,y:number,z:number,yaw:number,zone:DropZone=MOTUEKA){
     this.x=x;this.y=y;this.z=z;this.yaw=yaw;
-    this.agl=Math.max(0,y-11);
-    this.distance=distanceToDZ(x,z);
+    this.zone=zone;
+    this.agl=Math.max(0,y-zone.y);
+    this.distance=distanceToDZ(x,z,zone);
   }
 
-  step(dt:number,turn:number,drive:number,deploy:boolean,ground:(x:number,z:number)=>number):void{
+  private clearance(floor:number,waterLevel?:(x:number,z:number)=>number){
+    const surface=floor<0 ? waterLevel?.(this.x,this.z)??0 : floor;
+    this.agl=Math.max(0,this.y-surface);
+    return surface;
+  }
+
+  step(dt:number,turn:number,drive:number,deploy:boolean,ground:(x:number,z:number)=>number,
+      waterLevel?:(x:number,z:number)=>number):void{
     if(this.phase==='landed' || !Number.isFinite(dt) || dt<0)return;
     turn=clamp(turn);
     drive=clamp(drive);
-    let floor=ground(this.x,this.z);
-    this.agl=Math.max(0,this.y-Math.max(0,floor));
+    this.clearance(ground(this.x,this.z),waterLevel);
     // Short steps keep steering, deployment and the reserve independent of
     // rendering cadence, including a slow frame at the edge of the field.
     while(dt>1e-10){
@@ -70,18 +80,18 @@ export class Skydive {
       this.x+=Math.sin(heading)*travel;
       this.z-=Math.cos(heading)*travel;
       this.y+=(lastVy+this.vy)*.5*h;
-      floor=ground(this.x,this.z);
-      this.agl=Math.max(0,this.y-Math.max(0,floor));
+      const floor=ground(this.x,this.z);
+      const surface=this.clearance(floor,waterLevel);
       if(this.agl===0){
-        this.land(floor);
+        this.land(floor,surface);
         return;
       }
     }
-    this.distance=distanceToDZ(this.x,this.z);
+    this.distance=distanceToDZ(this.x,this.z,this.zone);
   }
 
-  private land(floor:number){
-    this.distance=distanceToDZ(this.x,this.z);
+  private land(floor:number,surface:number){
+    this.distance=distanceToDZ(this.x,this.z,this.zone);
     this.impactSpeed=-this.vy;
     this.safe=floor>=0 && this.phase==='canopy' && this.impactSpeed<=7 && this.speed<=12;
     if(this.safe){
@@ -92,7 +102,7 @@ export class Skydive {
       const flare=Math.max(0,Math.min(1,(5.5+this.vy)/3.5));
       this.score=Math.round(400*field+aim*(500+100*flare));
     }
-    this.y=Math.max(0,floor);
+    this.y=surface;
     this.vy=this.speed=0;
     this.phase='landed';
   }

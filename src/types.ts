@@ -41,6 +41,7 @@ export type NatureMode='cargo'|'precision'|'fire'|'hurricane'|'search'|'emergenc
 
 export interface MissionConfig {
   skydive?:boolean;
+  jumpExit?:boolean;
   ghost?:boolean;
   qualification?:boolean;
   glideAssist?:boolean;

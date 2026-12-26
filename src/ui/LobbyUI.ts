@@ -148,7 +148,7 @@ export class LobbyUI {
     });
     window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
       const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
-      if(current && (current.dataset.sortie==='free'||nzFlight(current.dataset.sortie)))current.dispatchEvent(new Event('refreshBrief'));
+      if(current && (current.dataset.sortie==='free'||current.dataset.sortie==='skydive'||nzFlight(current.dataset.sortie)))current.dispatchEvent(new Event('refreshBrief'));
     });
     document.addEventListener('apply-map-vote',event=>{
       const id=(event as CustomEvent).detail;
@@ -439,7 +439,7 @@ export class LobbyUI {
       : alpineFlight || (mode==='tasman' && select('nz-plane').value!=='catalina')?label('nz-plane')
       : kitLabel(mode==='run'?{...wingKit(),turret:this.config.loadout.turret}:this.config.loadout);
     // Share only flight controls. Personal settings and room credentials stay local.
-    const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select'),
+    const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select:not(#skydive-orders select)'),
       field=>[field.id,field.value]));
     if(mode==='custom')fields['pacific-map']=map;
     if(alpineRescue){fields['nz-plane']='catalina';fields['nz-start']='air';}
@@ -471,11 +471,12 @@ export class LobbyUI {
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const location=value('pacific-map');
-    const map=sortie==='custom'||sortie==='wanaka'?'lagoon':nzFlight(location)?location:this.map;
-    const wanaka=sortie==='wanaka' || map==='wanaka';
+    const map=sortie==='custom'||sortie==='wanaka'||sortie==='skydive'?'lagoon':nzFlight(location)?location:this.map;
+    const wanaka=sortie==='wanaka' || map==='wanaka' || (sortie==='skydive' && value('jump-zone')==='wanaka');
     const queenstown=sortie==='queenstown' || sortie==='alpine' || map==='queenstown';
     const canyon=natureMode(sortie)==='canyon';
-    return {map,queenstown,wanaka,canyonReverse:canyon && value('canyon-direction')==='reverse',sortie:canyon?'canyon':sortie==='skydive'||sortie==='alpine'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
+    return {map,queenstown,wanaka,skydive:sortie==='skydive',canyonReverse:canyon && value('canyon-direction')==='reverse',
+      sortie:canyon?'canyon':sortie==='skydive'||sortie==='alpine'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -656,9 +657,22 @@ export class LobbyUI {
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
           <div id="skydive-orders" hidden>
-            <p><strong>Jump</strong> · Press Space or tap Jump to exit. Press Space again or tap Open chute to deploy.</p>
-            <p><strong>Land</strong> · Steer toward the target with the arrows. At 12 m, hold ↓ to flare.</p>
-            <p>Mapzen Terrain Tiles · NZMK scenery for simulation only</p>
+            <div class="jump-settings">
+              <label>Drop zone
+                <select id="jump-zone">
+                  <option value="motueka">Motueka</option>
+                  <option value="wanaka">Wānaka</option>
+                </select>
+              </label>
+              <label>Start
+                <select id="jump-start">
+                  <option value="run">Fly the climb</option>
+                  <option value="exit">Short final</option>
+                </select>
+              </label>
+            </div>
+            <p>Tap <strong>Jump</strong>, then <strong>Open chute</strong><span id="jump-key-hint"></span>. Steer with the arrows and hold ▼ at 12 m to flare.</p>
+            <small><a href="/terrain-credits.txt" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Simulation only</small>
           </div>
           <div id="battle-options" hidden>
             <label class="battle-rule">Game mode
@@ -1107,6 +1121,13 @@ export class LobbyUI {
     };
     const nzPlane=this.container.querySelector<HTMLSelectElement>('#nz-plane')!;
     const nzStart=this.container.querySelector<HTMLSelectElement>('#nz-start')!;
+    const jumpOrders=this.container.querySelector<HTMLElement>('#skydive-orders')!;
+    const jumpZone=jumpOrders.querySelector<HTMLSelectElement>('#jump-zone')!;
+    const jumpStart=jumpOrders.querySelector<HTMLSelectElement>('#jump-start')!;
+    jumpZone.onchange=jumpStart.onchange=()=>{
+      [title.textContent,briefing.textContent]=brief('skydive');
+      preview();
+    };
     const alpineOptions=this.container.querySelector<HTMLElement>('#alpine-options')!;
     const alpineRoute=alpineOptions.querySelector<HTMLSelectElement>('#alpine-route')!;
     const alpineEntry=alpineOptions.querySelector<HTMLSelectElement>('#alpine-entry')!;
@@ -1221,7 +1242,8 @@ export class LobbyUI {
       }
       this.map=readPacificMap(picker.value);
       const region=pacificMaps[this.map];
-      this.container.dataset.map=!alpineOptions.hidden?'queenstown':maps.hidden?nzRegion:this.map;
+      this.container.dataset.map=!jumpOrders.hidden?(jumpZone.value==='wanaka'?'wanaka':'tasman'):
+        !alpineOptions.hidden?'queenstown':maps.hidden?nzRegion:this.map;
       maps.querySelector('#map-brief')!.textContent=region.description;
       drawDispatchMap(maps.querySelector('svg')!,this.map,sortie==='circuit');
       if(sortie==='circuit'){
@@ -1415,8 +1437,10 @@ export class LobbyUI {
         const orders=net.inRoom || multiplayer?'Choose Wingman to fly the same aircraft type as the host. ':'Fly the valleys around Lake Wakatipu. ';
         return ['Queenstown · NZQN',orders+hint,'Fly NZQN'];
       }
-      if(mode==='skydive')return ['Motueka Skydive',
-        'Start at 450 m in a Cessna 172. Climb to 600 m above the airfield (611 m ASL) and fly within 1.6 km of the target.',
+      if(mode==='skydive')return [jumpZone.value==='wanaka'?'Wānaka Skydive':'Motueka Skydive',
+        jumpStart.value==='exit'
+          ? 'Start 780 m above the drop zone in a Cessna 172. Jump immediately or fly about 5 seconds to the ideal exit.'
+          : 'Fly the Cessna 172 from 450 m to 600 m above the airfield. Jump within 1.6 km of the target.',
         'Start skydive'];
       if(mode==='tasman' && nzStart.value==='rescue'){
         const crew=net.inRoom || multiplayer;
@@ -1604,7 +1628,11 @@ export class LobbyUI {
       if(!alpineOptions.hidden)describeRoute();
       maps.hidden=nz || mode==='skydive' || mode==='alpine';
       syncMaps(mode);
-      fields.querySelector<HTMLElement>('#skydive-orders')!.hidden=mode!=='skydive';
+      jumpOrders.hidden=mode!=='skydive';
+      if(!jumpOrders.hidden){
+        const fire=briefingKeys()('fire');
+        jumpOrders.querySelector('#jump-key-hint')!.textContent=fire==='Unbound'?'':`, or press ${fire} for each`;
+      }
       operationHost.hidden=mode!=='operation';
       picker.disabled=mode==='operation';
       if(!operationHost.hidden){
@@ -1791,7 +1819,8 @@ export class LobbyUI {
       }
       if(this.container.querySelector('[data-sortie=skydive][aria-pressed=true]')){
         if(net.inRoom || net.joiningRoom)return;
-        this.onLaunch({...cfg,skydive:true,region:'tasman',model:'cessna',start:'air',sortie:'free',
+        this.onLaunch({...cfg,skydive:true,wanaka:jumpZone.value==='wanaka',jumpExit:jumpStart.value==='exit',
+          region:'tasman',model:'cessna',start:'air',sortie:'free',
           enemyFighters:0,enemyGunboats:0,mineCount:0,rescueCount:0,escorts:0,rescueRun:false,
           weather:'golden_clear',difficulty:'veteran'});
         return;

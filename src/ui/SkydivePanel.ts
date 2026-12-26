@@ -1,7 +1,38 @@
-import {DZ_X,DZ_Z,DZ_RADIUS,type Skydive} from '../game/Skydive';
+import {DZ_RADIUS,type Skydive} from '../game/Skydive';
 import './skydive.css';
 
 const write=(el:HTMLElement,text:string)=>{if(el.textContent!==text)el.textContent=text;};
+
+function guidance(s:Skydive,turn:number){
+  if(s.phase==='landed')return s.score+' points';
+  if(s.phase==='opening')return 'Canopy deploying';
+  const inside=s.distance<=DZ_RADIUS;
+  // Estimate a straight-in glide to field elevation, not the terrain under
+  // the jumper. Ground clearance still governs the reserve and final flare.
+  const height=s.y-s.zone.y;
+  if(s.phase==='freefall'){
+    // Opening at terminal speed can consume about 55 m in two seconds.
+    // Allow extra height for a turn or a late response to the cue.
+    if(s.distance>300 && s.distance>(height-85)*7/5.5)return 'Open now for a longer glide';
+    if(!inside && Math.abs(turn)>12)return 'Turn toward the DZ · Auto at 240 m';
+    if(inside)return 'Over the DZ · Brake to limit drift';
+    return s.distance>300?'Open early for range · Auto at 240 m':'Auto chute at 240 m AGL';
+  }
+  if(s.agl<=12)return 'Hold ▼ to flare now';
+  // Leave room to coast while braking. Only recommend a precision pass
+  // when facing the centre with enough clearance to stop and flare.
+  if(inside){
+    if(s.agl>24 && Math.abs(turn)<15 && s.distance>6+.8*s.speed)return 'Ease off drive · Aim for centre';
+    return s.speed>1?'Over the DZ · Hold ▼ to brake':'Hold ▼ to stay over the DZ';
+  }
+  if(s.agl<26)return 'Ease off drive · Flare at 12 m';
+  if(Math.abs(turn)>12)return 'Turn toward the DZ before driving';
+  // At neutral the canopy travels 7 m per 5.5 m of descent. Allow a
+  // little slack near the centre so the cue won't oscillate under drive.
+  const glide=(height-12)*7/5.5;
+  if(s.distance>glide+18)return 'Drive ▲ for range · Flare at 12 m';
+  return 'Glide toward the DZ · Flare at 12 m';
+}
 
 export class SkydivePanel {
   private readonly root=document.createElement('section');
@@ -150,7 +181,7 @@ export class SkydivePanel {
         phase==='canopy'?'Under canopy':s.safe?'Landed':'Hard landing');
       if(phase==='landed')this.reset();
     }
-    const angle=Math.atan2(DZ_X-s.x,s.z-DZ_Z)-s.yaw;
+    const angle=Math.atan2(s.zone.x-s.x,s.z-s.zone.z)-s.yaw;
     const turn=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*180/Math.PI);
     const metres=String(Math.ceil(distance)),height=String(Math.max(0,Math.ceil(agl)));
     if(data.agl!==height)data.agl=height;
@@ -159,18 +190,15 @@ export class SkydivePanel {
     write(this.agl,height+' m');
     write(this.distance,metres+' m');
     write(this.sink,Math.max(0,-s.vy).toFixed(1)+' m/s');
-    write(this.bearing,distance<1?'On target':Math.abs(turn)<4?'↑ DZ ahead':
+    const inside=distance<=DZ_RADIUS;
+    this.root.classList.toggle('jump-inside',inside);
+    write(this.bearing,phase==='landed'?(inside?'Inside DZ':'Outside DZ'):
+      distance<1?'On target':Math.abs(turn)<4?'↑ DZ ahead':
       turn<0?'← DZ left '+(-turn)+'°':'DZ right '+turn+'° →');
     const flare=phase==='canopy'&&agl<=12;
     this.root.classList.toggle('jump-flare-now',flare);
-    write(this.brake,phase==='canopy'?'Flare':'Brake');
-    write(this.hint,phase==='landed'?s.score+' points':
-      phase==='opening'?'Canopy deploying':
-      phase==='freefall'?'Open early for range · Auto at 240 m':
-      flare?'Hold ▼ to flare now':
-      agl<45?'Prepare to flare at 12 m':
-      distance<DZ_RADIUS?'Over the zone · Brake to slow':
-      'Steer toward the zone · Flare at 12 m');
+    write(this.brake,flare?'Flare':'Brake');
+    write(this.hint,guidance(s,turn));
   }
 
   dispose(){

@@ -79,7 +79,7 @@ import { WeatherSystem } from '../physics/WeatherSystem';
 import {TasmanAssist} from './TasmanAssist';
 import {setTasmanGround,setQueenstownGround,setWanakaGround} from '../../server/rescue-ground.mjs';
 import {JumpFlight} from './JumpFlight';
-import {jumpStart} from './JumpRun';
+import {jumpStart,jumpZone} from './JumpRun';
 import {DZ_RADIUS} from './Skydive';
 import {TasmanFlight,readyRescuers} from './TasmanFlight';
 import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
@@ -213,7 +213,12 @@ export class GameEngine {
   private climbCueUntil=0;
   private landing='';
   get chart(){return this.tasman?.chart;}
-  setConditions(conditions:Conditions){if(this.config)this.config.conditions=conditions;this.weatherSystem?.setConditions(conditions);}
+  get fixedJumpWeather(){return !!this.config?.skydive && this.canResume();}
+  setConditions(conditions:Conditions){
+    if(this.fixedJumpWeather)return;
+    if(this.config)this.config.conditions=conditions;
+    this.weatherSystem?.setConditions(conditions);
+  }
   get isPaused(){return this.paused;}
   private renderer: THREE.WebGLRenderer;
   private postFX: PostFX;
@@ -429,7 +434,7 @@ export class GameEngine {
       fullCrew:result==='Victory' && !!seats && seats.pilot===this.logPilot && !!seats.gunner && !!seats.ops,
       survivor:result==='Victory' && !!arena && !!own && soleSurvivor(own,arena.state.rows)
     });
-    this.careerChange=recordFlight({service,at:Date.now(),mode:this.jumpResult?'Motueka Skydive':modeLabel(this.config),aircraft:aircraftLabel(this.config),
+    this.careerChange=recordFlight({service,at:Date.now(),mode:modeLabel(this.jumpResult || this.jump?.state?{...this.config,skydive:true}:this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
       rescued:own ? own.rescues??0 : this.natureFlight ? (this.missionState==='victory'?this.natureFlight.hud.rescued:0) : this.evacuation?.delivered??rescued,
@@ -1490,7 +1495,12 @@ export class GameEngine {
       const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
-      if(config.wanaka){
+      if(config.skydive){
+        const run=jumpStart(config.wanaka,config.jumpExit);
+        this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
+        this.flight.throttle=.88;
+        this.input.setFlaps(0);
+      }else if(config.wanaka){
         const entry=alpineFlight && start!=='air'?alpineLeadStart(true):wanakaStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.queenstown && config.alpineRescue && this.tasman){
@@ -1503,14 +1513,9 @@ export class GameEngine {
       }else if(config.queenstown){
         const entry=alpineFlight && start!=='air'?alpineLeadStart():queenstownStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
-      }else if(config.skydive){
-        const run=jumpStart();
-        this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
-        this.flight.throttle=.88;
-        this.input.setFlaps(0);
       }else this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course,!abel && !mapua);
-      if(!multiplayer.inRoom && !config.tasmanDrill && !config.tasmanPilot && this.tasman instanceof Tasman){
-        this.jump=new JumpFlight(this.scene,this.camera,this.tasman!,!!config.skydive,model==='cessna'?2.3:model==='catalina'?6:4);
+      if(!multiplayer.inRoom && !config.tasmanDrill && !config.tasmanPilot && (this.tasman instanceof Tasman || this.tasman instanceof Wanaka)){
+        this.jump=new JumpFlight(this.scene,this.camera,this.tasman,jumpZone(config.wanaka),!!config.skydive,model==='cessna'?2.3:model==='catalina'?6:4);
       }
       this.destination=0;
       this.parkingBrake=start==='cold';

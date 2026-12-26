@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {DZ_X,DZ_Z,type Skydive} from '../game/Skydive.ts';
+import {MOTUEKA,type DropZone,type Skydive} from '../game/Skydive.ts';
 
 const ink=0x142331, leather=0x283033, seam=0x64777c, tape=0xffefc3;
 const blaze=0xff5512, gold=0xffbd22, metal=0xc6d5d7, tau=Math.PI*2;
@@ -38,20 +38,46 @@ function batch(){
   return {add,box,oval,rod,finish};
 }
 
-function landingZone(){
+function landingZone(zone:DropZone){
   const {add,box,rod,finish}=batch();
+  const alpine=zone.x!==MOTUEKA.x || zone.z!==MOTUEKA.z;
+  const lake=0x007e9e,navy=0x103657,snow=0xfff9eb;
   const ring=(r:number,R:number,color:number,y=.02,start=0,arc=tau)=>{
     add(new T.RingGeometry(r,R,Math.ceil(128*arc/tau),1,start,arc).rotateX(-Math.PI/2).translate(0,y,0),color);
   };
   // The 100 m boundary leaves grass between the sighting panels. A soft
   // chequered mat and four inbound arrowheads identify the centre.
-  ring(46,47,tape);
+  ring(alpine?44:46,47,alpine?navy:tape);
   ring(23,24.3,tape);
   ring(0,4,blaze);
   ring(4,6,tape);
   ring(6,7,ink);
-  ring(10,14,blaze);
+  ring(10,14,alpine?lake:blaze);
   ring(14,16,tape);
+  if(alpine){
+    // Large, high-contrast fabric sectors read through haze at jump height.
+    // The blue pad and four snow-capped pennants echo the lake and ridges.
+    ring(16,18,navy);
+    ring(18,22,blaze);
+    ring(22,23,navy);
+    for(let i=0;i<4;i++){
+      const a=tau*(i+.5)/4;
+      const panel=(width:number,length:number,r:number,color:number,y:number)=>{
+        add(new T.BoxGeometry(width,.012,length).translate(0,y,r).rotateY(a),color);
+      };
+      panel(12,16,35,navy,.025);
+      panel(11.5,12.6,33.8,lake,.04);
+      panel(11.5,1.7,41.6,blaze,.04);
+      // A folded V on each panel points inward. The dark hem and white
+      // chevron stay in the same indexed mesh as the field markings.
+      for(const side of [-1,1]){
+        add(new T.BoxGeometry(2.2,.012,10).rotateY(side*.49)
+          .translate(side*2.3,.057,34.4).rotateY(a),snow);
+        for(const end of [-1,1])add(new T.BoxGeometry(.36,.04,.6)
+          .translate(side*5.56,.068,35+end*7.5).rotateY(a),metal);
+      }
+    }
+  }
   for(let i=0;i<32;i++){
     const a=tau*i/32;
     ring(47,50,i%2?blaze:tape,.04,a+.007,tau/32-.014);
@@ -67,7 +93,7 @@ function landingZone(){
   // Creases in the centre pad, seam tape and reinforced tie-downs.
   for(let i=0;i<16;i++){
     const a=i*tau/16;
-    add(new T.BoxGeometry(.026,.016,5.92).translate(0,.047,13).rotateY(a),0xb4471c);
+    add(new T.BoxGeometry(.026,.016,5.92).translate(0,.047,13).rotateY(a),alpine?navy:0xb4471c);
     add(new T.BoxGeometry(.36,.06,.67).translate(0,.05,15.7).rotateY(a),ink);
     add(new T.TorusGeometry(.11,.026,5,10).rotateX(Math.PI/2).translate(0,.09,15.82).rotateY(a),metal);
   }
@@ -77,8 +103,8 @@ function landingZone(){
   box(ink,-42,.12,36,1.4,.24,1.4);
   rod(metal,[-42,0,36],[-42,8,36],.12,.074);
   for(let i=0;i<4;i++)rod(blaze,[-42,i*2,36],[-42,i*2+1,36],.127-.011*i);
-  const ground=finish('Motueka precision landing zone');
-  ground.position.set(DZ_X,11.065,DZ_Z);
+  const ground=finish((alpine?'Wānaka':'Motueka')+' precision landing zone');
+  ground.position.set(zone.x,zone.y+.065,zone.z);
   ground.receiveShadow=true;
   ground.material.polygonOffset=true;
   ground.material.polygonOffsetFactor=-2;
@@ -183,7 +209,7 @@ function riser(){
 
 export class SkydiveScene{
   private readonly camera:T.PerspectiveCamera;
-  private readonly zone=landingZone();
+  private readonly zone:ReturnType<typeof landingZone>;
   private readonly rig=new T.Group();
   private readonly hands=[-1,1].map(side=>{
     const hand=new T.Group(),open=glove(false),closed=glove(true),strap=riser();
@@ -199,8 +225,9 @@ export class SkydiveScene{
   private bank=0;
   private lastYaw?:number;
 
-  constructor(scene:T.Scene,camera:T.PerspectiveCamera){
+  constructor(scene:T.Scene,camera:T.PerspectiveCamera,zone:DropZone=MOTUEKA){
     this.camera=camera;
+    this.zone=landingZone(zone);
     this.needle.position.set(0,-.15,.115);
     this.hands[0].hand.add(this.needle);
     for(const {hand,strap} of this.hands)this.rig.add(hand,strap);

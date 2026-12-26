@@ -1645,7 +1645,7 @@ export class HudUI {
         const title=snap.missionState==='victory'?'On target':safe?'Outside the drop zone':'Rough landing';
         const detail=safe?score+' / 1,000 points':snap.impactReason || 'Aim for grass and flare before touchdown';
         setReadout(q('#end-title'),title);
-        setReadout(q('#end-summary'),'Motueka · '+distance.toFixed(1)+' m from centre · '+detail);
+        setReadout(q('#end-summary'),(snap.wanaka?'Wānaka':'Motueka')+' · '+distance.toFixed(1)+' m from centre · '+detail);
         return;
       }
       if(snap.tasmanRescue){

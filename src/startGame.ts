@@ -77,6 +77,7 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
+    if(cfg.skydive && (net.inRoom || net.joiningRoom || cfg.queenstown || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.wanaka){
       if(net.joiningRoom || cfg.queenstown)return false;
       if(cfg.tasmanArena){
@@ -712,7 +713,8 @@ export function startGame(crew: CrewLink) {
       const minutes=Math.floor(sky.hour*60);
       const clock=sky.sharedClock?String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'):'Mission time';
       settings.leadWeather('Following lead weather / '+label+' / '+clock+' / '+Math.round(weather.windSpeedKnots)+' kt');
-    } else settings.leadWeather(net.inRoom && !net.isHost?'The host sets flight conditions.':'');
+    } else if(engine.fixedJumpWeather)settings.leadWeather('Skydive · Clear sky · 16:00 · Calm wind');
+    else settings.leadWeather(net.inRoom && !net.isHost?'The host sets flight conditions.':'');
     resumeAfterSettings=engine.canResume() && !engine.isPaused;
     if(resumeAfterSettings)engine.setPaused(true);
   });

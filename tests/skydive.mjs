@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DZ_X,DZ_Z,DZ_RADIUS,MIN_JUMP,MAX_RANGE,Skydive,distanceToDZ} from '../src/game/Skydive.ts';
+import {DZ_X,DZ_Z,DZ_RADIUS,MIN_JUMP,MAX_RANGE,MOTUEKA,Skydive,distanceToDZ} from '../src/game/Skydive.ts';
 
 import {jumpStart,jumpHint} from '../src/game/JumpRun.ts';
 import {SceneryContacts} from '../src/world/SceneryContacts.ts';
@@ -108,4 +108,47 @@ test('Water, a fast unbraked arrival and a collision during inflation cannot ear
     assert.equal(s.safe,false);
     assert.equal(s.score,0);
   }
+});
+
+test('Independent drop zones use local AGL, distance and touchdown scoring',()=>{
+  const reference=jump(321.5,780);
+  assert.equal(reference.zone,MOTUEKA);
+  reference.step(60,0,0,false,field);
+  for(const zone of [{x:-1400,y:47,z:1900},{x:2000,y:71,z:-20000}]){
+    const s=new Skydive(zone.x,zone.y+780,zone.z+321.5,0,zone);
+    assert.equal(s.agl,780);
+    assert.equal(s.distance,321.5);
+    assert.equal(distanceToDZ(zone.x+30,zone.z+40,zone),50);
+    const terrain=()=>zone.y;
+    s.step(1,0,0,false,terrain);
+    assert.equal(s.distance,distanceToDZ(s.x,s.z,zone));
+    assert.ok(s.distance<321.5);
+    s.step(60,0,0,false,terrain,()=>assert.fail('dry ground must not query lake height'));
+    assert.equal(s.y,zone.y);
+    assert.equal(s.safe,true);
+    assert.ok(s.distance<1);
+    assert.equal(s.score,reference.score);
+  }
+});
+
+test('Hāwea reserve and splashdown follow the raised waterline without treating water as land',()=>{
+  const lake=()=>-10;
+  const surface=(x,z)=>z<300?65:0;
+  const zone={x:0,y:65,z:0};
+  const s=new Skydive(0,305,310,0,zone);
+  s.step(.1,0,0,false,lake,surface);
+  assert.equal(s.phase,'freefall');
+  assert.ok(s.agl>300);
+  s.step(1,0,0,false,lake,surface);
+  assert.equal(s.phase,'opening');
+  assert.equal(s.agl,s.y-65);
+  s.step(60,0,0,false,lake,surface);
+  assert.equal(s.phase,'landed');
+  assert.equal(s.y,65);
+  assert.equal(s.safe,false);
+  assert.equal(s.score,0);
+  const low=jump();
+  low.step(60,0,0,false,lake);
+  assert.equal(low.y,0);
+  assert.equal(low.safe,false);
 });

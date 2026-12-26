@@ -29,9 +29,9 @@ export function modeLabel(config: MissionConfig): string {
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
   if (config.alpineRescue) return config.alpineRescue.practice ? 'Mountain Rescue · Practice' : 'Mountain Rescue';
+  if (config.skydive) return config.wanaka?'Wānaka Skydive':'Motueka Skydive';
   if (config.queenstown) return 'Queenstown · Lake Wakatipu';
   if (config.wanaka) return 'Wānaka · Southern Lakes';
-  if (config.skydive) return 'Motueka Skydive';
   if (config.tasmanPilot) return 'Tasman rescue flight';
   if (config.region === 'tasman') return config.tasmanDrill?'Tasman liferaft drill':'Tasman Bay';
   if (config.qualification) return 'Carrier qualification';

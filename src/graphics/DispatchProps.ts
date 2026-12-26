@@ -154,11 +154,100 @@ function poplar(p:Paint,x:number,z:number,base:number,i:number){
     0xffc747,x-radius*.35,base+h*.77,z-radius*.15);
 }
 
+// Aerial view of the dry terraces beside NZWF. All paddocks share edges
+// and the same draw as the runway. Sloping gravel margins meet the lake.
+function wanakaTerraces(p:Paint){
+  let seed=723;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const pasture=[0x908341,0xb89756,0x7b8544,0x8e914c,0x947543,0x758445,0xb7a363,0xa28a49];
+  const xs=[-1050,-845,-620,-455,-294,-214,-88,153,328,528,760,980];
+  const zs=[-1230,-960,-805,-635,-406,-184,60,260,460,631,727,918,1140];
+  const flat=(x:number,z:number)=>new T.Vector3(x,3.8,z);
+  function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,color:number){
+    const g=new T.BufferGeometry().setFromPoints([a,b,c,d]);
+    g.setIndex([0,1,2,0,2,3]);
+    g.computeVertexNormals();
+    p.shape(g,color,0,0,0);
+  }
+  const rows=zs.map(rowZ=>xs.map(x=>{
+    let z=rowZ;
+    const edge=Math.abs(x)>760 || Math.abs(z)>918;
+    // Taper whole rows at the water rather than pushing individual corner
+    // points through adjacent parcels and reversing their winding.
+    if(Math.abs(z)>918){
+      x*=1-Math.max(0,Math.abs(z)-920)*.00055;
+      z+=random()*78-39-Math.sign(z)*Math.abs(x)*.09;
+    }
+    if(Math.abs(x)>760)x+=72*random()-36;
+    if(!edge && (Math.abs(x)>310 || Math.abs(z)>720)){
+      x+=random()*54-27;
+      z+=random()*68-34;
+    }
+    return flat(x,z);
+  }));
+  for(let j=1;j<rows.length;j++){
+    for(let i=1;i<xs.length;i++){
+      const a=rows[j-1][i-1],b=rows[j][i-1],c=rows[j][i],d=rows[j-1][i];
+      const strip=i===7 && j>=4 && j<=9;
+      const tint=strip?0x9b914f:pasture[Math.floor(random()*pasture.length)];
+      const furrows=!strip && (i+j*2)%4===0;
+      if(!furrows)quad(a,b,c,d,tint);
+      else for(let k=0;k<16;k++){
+        const t=k/16,u=(k+1)/16;
+        quad(a.clone().lerp(d,t),b.clone().lerp(c,t),b.clone().lerp(c,u),a.clone().lerp(d,u),k%2?tint:0x87904e);
+      }
+    }
+  }
+  const shore=[...rows[0],...rows.slice(1).map(r=>r[r.length-1]),
+    ...rows[rows.length-1].slice(0,-1).reverse(),...rows.slice(1,-1).reverse().map(r=>r[0])];
+  for(let i=0;i<shore.length;i++){
+    const a=shore[i],b=shore[(i+1)%shore.length];
+    quad(a,b,b.clone().multiplyScalar(1.04).setY(-1),a.clone().multiplyScalar(1.04).setY(-1),0xb4a078);
+  }
+  // The road skirts the airfield, then bends around the southern fields.
+  const bends=[[-263,-939],[-263,-418],[-238,-176],[-238,550],[-300,720],[-655,899]];
+  for(let i=1;i<bends.length;i++){
+    const [x,z]=bends[i-1],[xx,zz]=bends[i],yaw=Math.atan2(xx-x,zz-z);
+    for(const verge of [true,false])p.shape(new T.PlaneGeometry(verge?14:8,Math.hypot(xx-x,zz-z)+4)
+      .rotateX(-Math.PI/2),verge?0xc4ac78:0x67665a,(x+xx)/2,verge?3.91:4.01,(z+zz)/2,0,yaw);
+  }
+  // Cypress shelter belts have long, cool shadows baked into the ground.
+  for(const [x,z,dx,dz,n] of [[-297,-393,0,13,31],[-608,252,12,0,24],[-446,475,0,12,20],
+    [-217,477,0,11,14],[-286,718,14,0,32],[181,-622,0,14,25],[211,450,14,0,23],[-423,-813,13,0,41]]){
+    for(let i=0;i<n;i++){
+      const px=x+i*dx+random()*5,pz=z+i*dz+random()*5,h=11+random()*12;
+      p.shape(new T.ConeGeometry(6+random()*3,h,5),i%3?0x344932:0x535b32,px,3.8+h/2,pz);
+      p.shape(new T.CircleGeometry(1,6).scale(5,h*.74,1).rotateX(-Math.PI/2),
+        0x545434,px+h*.51,3.92,pz+h*.32,0,1.02);
+    }
+  }
+  for(const [x,z] of [[-347,502],[-530,-359],[256,397],[-356,602]]){
+    p.box(0xd0bb93,x,8,z,31,8.5,17);
+    for(const s of [-1,1])p.shape(new T.BoxGeometry(33,.9,10).rotateX(.32*s),
+      x===-347?0x934a32:0x758184,x,13.6,z+s*4.6);
+  }
+  // Repeat the jump mat's white and orange outer panels and blue core.
+  const tau=Math.PI*2;
+  const ring=(r:number,R:number,tint:number,a=0,arc=tau)=>{
+    p.shape(new T.RingGeometry(r,R,Math.ceil(64*arc/tau),1,a,arc).rotateX(-Math.PI/2),
+      tint,-148,4.05,348);
+  };
+  const navy=0x103657,orange=0xff5718,snow=0xfff9eb;
+  ring(0,7,orange);ring(7,11,snow);ring(11,18,0x007e9e);ring(18,22,orange);ring(22,25,snow);
+  ring(43,46,navy);
+  for(let i=0;i<24;i++)ring(46,51,i%2?orange:snow,i*tau/24,tau/24);
+  for(let i=0;i<8;i++)for(const s of [-1,1]){
+    const panel=new T.BoxGeometry(3,.04,11).rotateY(s*.64).translate(s*3,0,34).rotateY(i*tau/8);
+    p.shape(panel,i%2?0x086984:snow,-148,4.05,348);
+  }
+}
+
 // The strip runs down local -Z, as do the preview aircraft. Keep the
 // approach view over the threshold and move the hangars to the far side.
 function wanakaField(start:string){
   const p=new Paint(),white=0xeee9d6;
-  p.shape(new T.CylinderGeometry(1,1.06,14,36).scale(720,1,1140),0x977c46,0,-3.2,0);
+  if(start==='air')wanakaTerraces(p);
+  else p.shape(new T.CylinderGeometry(1,1.06,14,36).scale(720,1,1140),0x977c46,0,-3.2,0);
   p.box(0x818244,-56,3.86,0,48,.12,1020);
   p.box(0x383e42,0,3.89,0,30,.18,1200);
   p.box(0x807e6e,93,3.86,-52,96,.18,344);

@@ -3,6 +3,7 @@ import type {Livery} from '../game/Livery';
 import type {MissionConfig,WeatherPreset} from '../types';
 import {HangarModel} from './HangarModel';
 import {DispatchLandscape,wanakaViews} from './DispatchLandscape';
+import {dispatchJumper} from './DispatchJumper';
 import {DispatchProps} from './DispatchProps';
 
 export type DispatchOptions={
@@ -19,6 +20,7 @@ export type DispatchOptions={
   canyonReverse?:boolean;
   queenstown?:boolean;
   wanaka?:boolean;
+  skydive?:boolean;
 };
 
 export function previewRegion(options:DispatchOptions){
@@ -55,6 +57,7 @@ export class DispatchScene {
   private plane?:HangarModel;
   private world?:DispatchLandscape;
   private props?:DispatchProps;
+  private jumper?:ReturnType<typeof dispatchJumper>;
   private current?:DispatchOptions;
   private visible=true;
   private disposed=false;
@@ -117,6 +120,10 @@ export class DispatchScene {
       this.props?.dispose();
       this.props=new DispatchProps(this.scene,options);
     }
+    if(options.skydive && !this.jumper){
+      this.jumper=dispatchJumper();
+      this.scene.add(this.jumper);
+    }else if(!options.skydive)this.releaseJumper();
     this.current={...options};
     const storm=options.weather==='tropical_squall'||options.sortie==='hurricane';
     this.sun.intensity=storm ? 1.15 : 3.25;
@@ -267,13 +274,34 @@ export class DispatchScene {
       const range=r*3.05;
       this.props?.frameVolcano(horizontalSpan/(range*aspect),range,y,portrait?-.2:-.065);
     }
+    if(opts.skydive && !tall)y=.68;
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(horizontalSpan/(2*distance*aspect)));
     camera.setViewOffset(w,h,w*(.5-x),h*(.5-y),w,h);
     camera.updateMatrixWorld();
+    if(this.jumper){
+      // Keep the canopy clear of the wing and side panels throughout the orbit.
+      // Portrait layouts only have enough room for the Cessna.
+      const rig=this.jumper;
+      rig.visible=!tall;
+      const sweep=Math.sin(.39*t);
+      const depth=Math.max(1.65*distance,37*distance*aspect/horizontalSpan);
+      const span=depth*horizontalSpan/distance;
+      rig.position.set(span*width*(.09+.14*sweep),span/aspect*(y-.32-.03*Math.sin(.62*t)),-depth)
+        .applyMatrix4(camera.matrixWorld);
+      rig.rotation.set(0,yaw+.26+.32*sweep,.11*Math.cos(.39*t),'YXZ');
+    }
     this.world?.update(t,camera);
     this.props?.update(t,camera);
     this.renderer.render(this.scene,camera);
   };
+
+  private releaseJumper(){
+    if(!this.jumper)return;
+    this.jumper.removeFromParent();
+    this.jumper.geometry.dispose();
+    this.jumper.material.dispose();
+    this.jumper=undefined;
+  }
 
   dispose(){
     if(this.disposed)return;
@@ -282,6 +310,7 @@ export class DispatchScene {
     this.resize.disconnect();
     this.reduced.removeEventListener('change',this.invalidate);
     document.removeEventListener('visibilitychange',this.invalidate);
+    this.releaseJumper();
     this.plane?.dispose();
     this.props?.dispose();
     this.world?.dispose();

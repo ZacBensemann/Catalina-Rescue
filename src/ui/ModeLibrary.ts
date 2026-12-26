@@ -68,7 +68,7 @@ solo.modes.push(...natureCards,
   ['operation','Relief operations','Three missions shaped by your results','M4 6h16v15H4zM9 3h6v5H9zM12 11v7M8.5 14.5h7'],
   ['cargo',natureNames.cargo,'Deliver cargo and answer relief calls','M2 7l10 -5 10 5v10l-10 5 -10 -5ZM2 7l10 5 10 -5M12 12v10M7 5l10 5v5'],
   ['qualification','Carrier qualification','Catch a wire and launch again','M2 15h20l-4 5H6zM12 2v10m-4-4 4 4 4-4M4 11h2m12 0h2'],
-  ['skydive','Motueka Skydive','Fly the Cessna and land on target','M2 11a10 9 0 0 1 20 0Q19 8 16 11Q12 8 8 11Q5 8 2 11ZM8 11Q8 2 12 2Q16 2 16 11M2 11l8 7h4l8-7M8 11l3 7m5-7-3 7m-3 0v3h4v-3'],
+  ['skydive','Skydive','Jump over Motueka or Wānaka','M2 11a10 9 0 0 1 20 0Q19 8 16 11Q12 8 8 11Q5 8 2 11ZM8 11Q8 2 12 2Q16 2 16 11M2 11l8 7h4l8-7M8 11l3 7m5-7-3 7m-3 0v3h4v-3'],
   ['precision',natureNames.precision,'Follow the leader through gold gates','M5 11l7 -7 7 7M5 18l7 -7 7 7']
 );
 multi.modes.push(['coop-custom','Rescue crew','Share one Catalina · Pilot, Gunner and Ops',solo.modes.find(m=>m[0]==='custom')![3]]);

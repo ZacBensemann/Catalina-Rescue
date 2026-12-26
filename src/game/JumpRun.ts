@@ -1,20 +1,25 @@
-import {DZ_X,DZ_Z,MIN_JUMP,MAX_RANGE,distanceToDZ} from './Skydive.ts';
+import {MOTUEKA,MIN_JUMP,MAX_RANGE,distanceToDZ,type DropZone} from './Skydive.ts';
 
-// Reciprocal of NZMK's 042° runway, offset over the west grass. Compass
-// heading increases eastwards. Negate it for FlightDynamics.configureLand.
-const inbound=-138*Math.PI/180;
-const run=3200;
+// Clear of both strips and on the opposite side from the hangar apron.
+const WANAKA:DropZone=Object.freeze({x:110,y:71,z:-80});
+export function jumpZone(wanaka=false):DropZone{
+  return wanaka?WANAKA:MOTUEKA;
+}
 
-export function jumpStart(){
-  // Motueka town lies about 5 m ASL here. At 88% power in calm air the
-  // Cessna clears the jump minimum about 1.4 km before the target.
-  return {x:DZ_X-Math.sin(inbound)*run,y:455,z:DZ_Z+Math.cos(inbound)*run,yaw:inbound};
+export function jumpStart(wn=false,exit=false){
+  // Compass yaw increases eastwards. Negate for FlightDynamics.configureLand.
+  // At NZWF pass parallel to 11/29 on the northeast grass with the
+  // mountains ahead. The valley on entry lies 46 m below the field.
+  const zone=jumpZone(wn),yaw=(wn?-40:-138)*Math.PI/180;
+  const run=exit?560:3200;
+  const y=exit?zone.y+780:wn?480:455;
+  return {x:zone.x-Math.sin(yaw)*run,y,z:zone.z+Math.cos(yaw)*run,yaw};
 }
 
 /** x and z in map metres, y above terrain, yaw clockwise from north. */
-export function jumpHint(x:number,y:number,z:number,yaw:number):string{
-  const range=distanceToDZ(x,z);
-  const bearing=Math.atan2(DZ_X-x,z-DZ_Z);
+export function jumpHint(x:number,y:number,z:number,yaw:number,zone=jumpZone()):string{
+  const range=distanceToDZ(x,z,zone);
+  const bearing=Math.atan2(zone.x-x,z-zone.z);
   const offset=Math.atan2(Math.sin(bearing-yaw),Math.cos(bearing-yaw))*180/Math.PI;
   const course=String((Math.round(bearing*180/Math.PI)+360)%360).padStart(3,'0')+'°';
   const climb=y<MIN_JUMP;
@@ -23,8 +28,9 @@ export function jumpHint(x:number,y:number,z:number,yaw:number):string{
   if(climb)return steer+' · Climb to '+MIN_JUMP+' m AGL';
   if(range>MAX_RANGE)return steer+' · Close to '+MAX_RANGE+' m';
   if(Math.abs(offset)>7)return steer+' · Line up with the DZ';
-  // A neutral jumper from the normal run covers about 315 m with reserve
-  // deployment. Earlier exits leave room to open manually and glide.
-  if(range>355)return steer+' · Jump near 315 m out';
-  return range>=280?'Jump now · Aim for the grass':'Jump now · Brake under canopy';
+  // Neutral travel is about 315 m from 700 m AGL. Extra freefall adds
+  // 4 m forward per 50 m down. Allow a short reaction before release.
+  const aim=5*Math.round((315+.08*(y-700))/5);
+  if(range>aim+10)return steer+' · Jump near '+aim+' m out';
+  return range>=aim-35?'Jump now · Aim for the grass':'Jump now · Brake under canopy';
 }
