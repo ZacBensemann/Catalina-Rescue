@@ -26,6 +26,10 @@ import {wingKit} from './game/WingKits';
 // change the handling or the storm between a launch and a retry.
 function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
   cfg.conditions=settings.conditions;
+  // Give the precision run the same calm approach for every pilot and retry.
+  if(cfg.skydive){
+    cfg.conditions={weather:'golden_clear',hour:16,timeRate:0,windSpeed:0,windFrom:0};
+  }
   if(cfg.volcano && cfg.sortie==='free'){
     cfg.loadout=wingKit();
     cfg.model='catalina';

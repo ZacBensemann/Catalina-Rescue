@@ -64,6 +64,9 @@ import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
 import {TasmanAssist} from './TasmanAssist';
+import {JumpFlight} from './JumpFlight';
+import {jumpStart} from './JumpRun';
+import {DZ_RADIUS} from './Skydive';
 import {TasmanFlight,readyRescuers} from './TasmanFlight';
 import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
@@ -299,7 +302,7 @@ export class GameEngine {
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
-      this.config.sortie==='free' && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
+      this.config.sortie==='free' && !this.config.skydive && !this.jump?.state && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
       !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
   }
 
@@ -307,6 +310,7 @@ export class GameEngine {
     if(!this.canFinishFreeFlight())return false;
     this.saveFlight(0,true);
     if(!this.logged)return false;
+    this.clearJump();
     this.running=false;
     this.input.resetControls();
     return true;
@@ -340,7 +344,7 @@ export class GameEngine {
     }
     const pickup=this.tasmanFlight?.order?.status;
     if(pickup?.phase==='saved' && pickup.rescuerId===multiplayer.playerId && result==='Victory')rescued=1;
-    this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
+    this.careerChange=recordFlight({at:Date.now(),mode:this.jumpResult?'Motueka Skydive':modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
       rescued:own ? own.rescues??0 : this.natureFlight ? (this.missionState==='victory'?this.natureFlight.hud.rescued:0) : this.evacuation?.delivered??rescued,
@@ -401,6 +405,7 @@ export class GameEngine {
   leaveWingFlight(){
     // A fresh lead snapshot owns the next launch. Pausing alone would leave
     // Escape able to resume a stale copy of the lead's mission offline.
+    this.clearJump();
     this.clearTasmanBail();
     this.recovery?.panel.dispose();
     this.tasmanFlight?.dispose();
@@ -651,6 +656,45 @@ export class GameEngine {
   private hullDrill=false;
   private wetGrace=0;
   private sunkElapsed=0;
+  private jump?:JumpFlight;
+  private jumpResult?:HudSnapshot['jumpResult'];
+  private clearJump(){
+    this.jump?.dispose();
+    this.jump=undefined;
+    this.jumpResult=undefined;
+  }
+  private updateJump(dt:number){
+    const jump=this.jump!,f=this.flight;
+    const leaving=!jump.state;
+    const deploy=jump.poll(dt,this.input,f,this.sound);
+    if(!jump.state)return false;
+    const plane=this.landPlane??this.aircraft;
+    if(leaving){
+      this.stopRadio();
+      this.endInspection();
+      this.touch?.reset();
+      this.landPlane?.sync(f.position,f.quaternion,0,f.throttle,true,false,this.weatherSystem.night,
+        f.telemetry.airspeedMs,f.telemetry.altitudeMeters,f.gearExtension,f.telemetry);
+    }
+    this.simTime+=dt;
+    const control=this.input.getPilotInput(this.config.seats.pilot,true);
+    const done=jump.step(dt,control?.roll??0,(control?.pitch??0)*(this.config.invertPitch?1:-1),deploy,plane.root,f);
+    const weather=this.weatherSystem.update(dt,this.simTime,f.position);
+    this.tasman!.update(this.weatherSystem.night,weather.windX,weather.windZ,this.simTime,f.position);
+    this.world.update(this.simTime,dt,false,f.position,undefined,false,weather);
+    this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
+    if(done){
+      const {score,distance,safe}=jump.state;
+      this.jumpResult={score,distance,safe};
+      this.score=score;
+      this.impactReason=jump.obstacle;
+      this.missionState=safe && distance<=DZ_RADIUS?'victory':'defeat';
+      jump.dispose();
+      this.jump=undefined;
+      this.emitHud(weather);
+    }
+    return true;
+  }
   private tasmanFlight?:TasmanFlight;
   private bailPanel?:TasmanBailPanel;
   private chute?:Bailout;
@@ -1093,6 +1137,7 @@ export class GameEngine {
     this.deckFlight=undefined;
     this.discharge?.dispose();
     this.discharge=undefined;
+    this.clearJump();
     this.clearTasmanBail();
     this.recovery?.panel.dispose();
     this.recovery=undefined;
@@ -1221,7 +1266,15 @@ export class GameEngine {
       const abel=config.airSpawn==='abel', mapua=config.airSpawn==='mapua';
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
-      this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course,!abel && !mapua);
+      if(config.skydive){
+        const run=jumpStart();
+        this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
+        this.flight.throttle=.88;
+        this.input.setFlaps(0);
+      }else this.flight.configureLand(model,start,spawn,abel ? Math.PI-0.22 : mapua ? 0.54 : course,!abel && !mapua);
+      if(!multiplayer.inRoom && !config.tasmanDrill && !config.tasmanPilot){
+        this.jump=new JumpFlight(this.scene,this.camera,this.tasman!,!!config.skydive,model==='cessna'?2.3:model==='catalina'?6:4);
+      }
       this.destination=0;
       this.parkingBrake=start==='cold';
       this.braking=false;
@@ -1456,6 +1509,7 @@ export class GameEngine {
     if(!p && this.paused)this.input.suppressMenuButtons();
     if(p)this.kitPanel.update(false,'catalina','fifty_cal',0);
     this.paused = p;
+    this.jump?.pause(p);
     if(p)this.stopRadio();
     if(p)this.endInspection();
     this.announceFlight();
@@ -1649,7 +1703,7 @@ export class GameEngine {
       this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.chute || this.recovery || this.sunkElapsed || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined,
       hullPhase && hullPhase!=='air'?this.aircraft.exteriorGroup:undefined);
     this.postFX.setCockpit(this.cameraRig.getMode()==='fpv' && !this.breakup && !this.crashReplay &&
-      !this.chute && !this.recovery && !this.sunkElapsed && !this.sinkingTime && !(this.arena && !this.aircraft.hull),this.inspecting);
+      !this.jump?.state && !this.chute && !this.recovery && !this.sunkElapsed && !this.sinkingTime && !(this.arena && !this.aircraft.hull),this.inspecting);
     this.postFX.render();
   };
 
@@ -1815,6 +1869,7 @@ export class GameEngine {
         return;
       }
     }
+    if(this.jump && this.missionState==='playing' && !this.sunkElapsed && !this.recovery && !this.breakup && !this.crashReplay && this.updateJump(dt))return;
     if(this.bailPanel && this.missionState==='playing' && this.updateTasmanBail(dt))return;
     if(this.sunkElapsed>0 && this.sunkElapsed<4){
       const elapsed=Math.min(dt,4-this.sunkElapsed);
@@ -2747,6 +2802,7 @@ export class GameEngine {
         if(multiplayer.mySeat==='wingman')multiplayer.setReady(false);
       }
     }
+    if(this.jump && (this.missionState!=='playing' || this.recovery || this.sunkElapsed))this.clearJump();
     if(this.bailPanel && this.missionState!=='playing')this.clearTasmanBail();
     if(!this.arena && !this.sunkElapsed && !this.recovery && this.missionState==='defeat' && this.aircraft.hull<=0)this.showCrash();
     const falling=(this.breakup && !this.breakup.done) || (this.crashReplay && !this.crashReplay.done);
@@ -2859,6 +2915,7 @@ export class GameEngine {
         opsActionProgress: this.opsActionProgress,
         opsActionLabel: this.opsActionLabel,
         repairCooldown: this.repairCooldown,
+        jumpResult:this.jumpResult,
         tasmanBail:this.bailPanel?{altitude:this.flight.position.y,ready:this.canBailTasman(),descending:!!this.chute}:undefined,
         tasmanRescue:this.recovery?.mission.status??this.tasmanFlight?.order?.status,
         crewFlood:this.recovery?undefined:this.bilge?.status,hullDrill:this.hullDrill,

@@ -336,6 +336,10 @@ export class InputManager {
     return this.keys.has(this.keyCode('rearPeek')) || this.isCustomButtonPressed('rearPeek');
   }
 
+  // Preserve a short keyboard tap between render frames for single actions.
+  private firePress=0;
+  get fireSequence(){return this.firePress;}
+
   public pilotFireKey(){
     return this.keys.has(this.keyCode('fire'));
   }
@@ -410,6 +414,7 @@ export class InputManager {
     // A key first seen on repeat belongs to a previous menu or dialog.
     if (isFirstPress && e.repeat) return;
     this.keys.add(e.code);
+    if(isFirstPress && e.code===this.keyCode('fire'))this.firePress++;
 
     if (e.code === this.keyCode('assist') && isFirstPress) this.approachAssist = !this.approachAssist;
     if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();

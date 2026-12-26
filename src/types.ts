@@ -40,6 +40,7 @@ export function isFighter(model:unknown):model is Fighter {
 export type NatureMode='cargo'|'precision'|'fire'|'hurricane'|'search'|'emergency'|'canyon'|'tag';
 
 export interface MissionConfig {
+  skydive?:boolean;
   ghost?:boolean;
   qualification?:boolean;
   glideAssist?:boolean;
@@ -232,6 +233,7 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  jumpResult?:{safe:boolean,distance:number,score:number};
   nature?:NatureMode;
   trial?:import('./game/CircuitTrial').TrialHud;
   deckFlight?:import('./game/DeckQualification').DeckHud;

@@ -421,14 +421,14 @@ export class LobbyUI {
     const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier' &&
       value('pacific-plane')!=='catalina';
     const start=sortie==='tasman'?value('nz-start'):carrier?'carrier':'air';
-    const plane=sortie==='qualification'||natureMode(sortie)==='tag'?'corsair':sortie==='tasman'?value('nz-plane'):
+    const plane=sortie==='skydive'?'cessna':sortie==='qualification'||natureMode(sortie)==='tag'?'corsair':sortie==='tasman'?value('nz-plane'):
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
     const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
     const pilot=activeProfile().id;
     const livery=net.inRoom && !['quick','arena','teams'].includes(rules)?undefined:getLivery(careerRank(readCareer(pilot)).xp,pilot);
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
-    return {map:sortie==='custom'?'lagoon' as const:this.map,sortie,model,start,naval,rules,carrier,livery,weather};
+    return {map:sortie==='custom'?'lagoon' as const:this.map,sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -607,6 +607,11 @@ export class LobbyUI {
           <fieldset id="match-fields" aria-label="Match settings">
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
+          <div id="skydive-orders" hidden>
+            <p><strong>Jump</strong> · Press Space or tap Jump to exit. Press Space again or tap Open chute to deploy.</p>
+            <p><strong>Land</strong> · Steer toward the target with the arrows. At 12 m, hold ↓ to flare.</p>
+            <p>Mapzen Terrain Tiles · NZMK scenery for simulation only</p>
+          </div>
           <div id="battle-options" hidden>
             <label class="battle-rule">Game mode
               <select id="fight-rules"><option value="coop">${net.inRoom?'Co-op':'Solo vs bots'}</option><option value="quick">Quick Play</option><option value="duel">Duel · 2 pilots</option><option value="series">First to 3 · 2 pilots</option><option value="arena">Free-for-all · 2–${MAX_ROOM_PLAYERS} pilots</option><option value="teams">Team battle · 2–${MAX_ROOM_PLAYERS} pilots</option></select>
@@ -993,6 +998,7 @@ export class LobbyUI {
     const plate=this.container.querySelector<HTMLElement>('#dispatch-airframe')!;
     const selectedPlane=()=>{
       const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+      if(mode==='skydive')return 'cessna';
       const model=mode==='tasman'?'nz-plane':mode==='free'||mode==='dogfight'?'pacific-plane':null;
       return model?this.container.querySelector<HTMLSelectElement>('#'+model)!.value || 'catalina':'catalina';
     };
@@ -1207,6 +1213,9 @@ export class LobbyUI {
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
+      if(mode==='skydive')return ['Motueka Skydive',
+        'Start at 450 m in a Cessna 172. Climb to 600 m above the airfield (611 m ASL) and fly within 1.6 km of the target.',
+        'Start skydive'];
       if(mode==='tasman' && nzStart.value==='rescue'){
         const crew=net.inRoom || multiplayer;
         const pilots=net.inRoom && net.players.some(p=>p.seat==='wingman');
@@ -1332,7 +1341,7 @@ export class LobbyUI {
         control.disabled=locked;
       }
       for(const button of this.container.querySelectorAll<HTMLButtonElement>('#list-solo [data-sortie]')){
-        if(button.dataset.sortie==='qualification' || button.dataset.sortie==='operation' || button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
+        if(button.dataset.sortie==='qualification' || button.dataset.sortie==='skydive' || button.dataset.sortie==='operation' || button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
       }
     };
     lockSetup();
@@ -1342,7 +1351,7 @@ export class LobbyUI {
         hosting=net.isHost;
         lockSetup();
         // A pilot can open Host / Join with a solo challenge still selected.
-        if(inRoom && (!natureOptions.hidden || this.container.querySelector('[data-sortie=qualification][aria-pressed=true]'))){
+        if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive])[aria-pressed=true]'))){
           const id=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
           if(id && !id.startsWith('coop-')){
             const choice=id==='tag'?'coop-tag':id==='fire'?'coop-fire':'formation';
@@ -1382,7 +1391,8 @@ export class LobbyUI {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       if(mode==='tasman')syncTasman();
-      maps.hidden=mode==='tasman';
+      maps.hidden=mode==='tasman' || mode==='skydive';
+      fields.querySelector<HTMLElement>('#skydive-orders')!.hidden=mode!=='skydive';
       operationHost.hidden=mode!=='operation';
       picker.disabled=mode==='operation';
       if(!operationHost.hidden){
@@ -1455,7 +1465,7 @@ export class LobbyUI {
     this.mirrorSetup=(id,values)=>{
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
-      if(!selected || id==='qualification' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
+      if(!selected || id==='qualification' || id==='skydive' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
       multiplayer=true;
       for(const field of fields.querySelectorAll('select')){
         const value=values[field.id];
@@ -1482,7 +1492,7 @@ export class LobbyUI {
         if(sortie==='dogfight')loadKit();
       }
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
-      if(id==='qualification' || id==='operation' || natureMode(id) || id==='coop-volcano')pick(id);
+      if(id==='qualification' || id==='skydive' || id==='operation' || natureMode(id) || id==='coop-volcano')pick(id);
       else if(id==='coop-tasman')pick('tasman');
       else if(['run','volcano','circuit','tasman'].includes(id))pick(id);
       else if(['formation','free','deck','naval','breakwater'].includes(id)){
@@ -1529,6 +1539,13 @@ export class LobbyUI {
         cfg.seats.pilot = stick
           ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
           : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };
+      }
+      if(this.container.querySelector('[data-sortie=skydive][aria-pressed=true]')){
+        if(net.inRoom || net.joiningRoom)return;
+        this.onLaunch({...cfg,skydive:true,region:'tasman',model:'cessna',start:'air',sortie:'free',
+          enemyFighters:0,enemyGunboats:0,mineCount:0,rescueCount:0,escorts:0,rescueRun:false,
+          weather:'golden_clear',difficulty:'veteran'});
+        return;
       }
       if(this.container.querySelector('[data-sortie=qualification][aria-pressed=true]')){
         if(net.inRoom)return;

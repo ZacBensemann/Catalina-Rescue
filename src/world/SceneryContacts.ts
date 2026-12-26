@@ -65,6 +65,21 @@ export class SceneryContacts {
     return '';
   }
 
+  // The jumper has a narrow upright body, without the aircraft wing probes.
+  jumper(position:Vector3){
+    const cx=bucket(position.x),cz=bucket(position.z);
+    for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++){
+      const items=this.cells.get(key(x,z));
+      if(!items)continue;
+      for(const o of items){
+        const p=this.a.copy(position).sub(o.centre).applyQuaternion(o.inverse);
+        if(Math.abs(p.x)<o.half.x+.35 && Math.abs(p.z)<o.half.z+.35 &&
+           p.y<o.half.y && p.y+1.8>-o.half.y)return o.label;
+      }
+    }
+    return '';
+  }
+
   private hit(o:Obstacle, p:Vector3, q:Quaternion, x:number,y:number,z:number,r:number) {
     const a=this.a.set(x,y,z).applyQuaternion(this.orientation).add(this.before).sub(o.centre).applyQuaternion(o.inverse);
     const delta=this.b.set(x,y,z).applyQuaternion(q).add(p).sub(o.centre).applyQuaternion(o.inverse).sub(a);

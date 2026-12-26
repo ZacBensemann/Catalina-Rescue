@@ -4,6 +4,7 @@ import {startEngine} from './EngineStart.ts';
 import {eruption} from './Eruption.ts';
 import {thunder} from './Thunder.ts';
 import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
+import type {SkydiveAudio} from './SkydiveAudio.ts';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -420,6 +421,11 @@ export class SoundEngine {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  connectSkydive(audio:SkydiveAudio){
+    if(this.ctx && this.masterGain && this.noiseBuffer)
+      audio.connect(this.ctx,this.masterGain,this.noiseBuffer);
   }
 
   public setMusicEnabled(enabled:boolean):void {
