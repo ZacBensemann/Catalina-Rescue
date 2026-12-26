@@ -5,8 +5,11 @@ export type TasmanRescueStatus={
   progress:number;
   human?:boolean;
   hold?:number;
+  rescuerId?:string;
+  rescuer?:string;
+  speedKnots?:number;
 };
-type PilotContact={id?:string,distance:number,speed:number,wet:boolean};
+type PilotContact={id?:string,name?:string,distance:number,speed:number,wet:boolean};
 
 const start=180,standOff=40,approachTime=12,pickupTime=6;
 const epsilon=1e-9;
@@ -21,6 +24,8 @@ export class TasmanRescue {
   private human:boolean;
   private hold=0;
   private pilot?:string;
+  private callsign?:string;
+  private speedKnots?:number;
   private progress=0;
 
   constructor(human=false){
@@ -83,6 +88,7 @@ export class TasmanRescue {
   }
 
   private stepPilot(dt:number,pressed:boolean,contact?:PilotContact){
+    this.speedKnots=contact && Number.isFinite(contact.speed) && contact.speed>=0?Math.round(contact.speed*1.94384):undefined;
     this.distance=contact && Number.isFinite(contact.distance) && contact.distance>=0?contact.distance:99999;
     if(pressed && this.phase==='signal'){
       this.phase='approach';
@@ -105,6 +111,7 @@ export class TasmanRescue {
       const eligible=contact?.wet && this.distance<=60 && contact.speed>=0 && contact.speed<=12;
       if(!eligible || contact.id!==this.pilot)this.hold=0;
       this.pilot=eligible?contact.id:undefined;
+      this.callsign=eligible?contact.name:undefined;
       if(eligible)this.hold+=Math.min(dt,this.remaining);
       if(this.hold>=3-epsilon){
         this.phase='saved';
@@ -124,7 +131,9 @@ export class TasmanRescue {
 
   get status():TasmanRescueStatus{
     const common={phase:this.phase,seconds:Math.max(0,Math.ceil(this.remaining-epsilon)),distance:this.distance};
-    return this.human?{...common,human:true,hold:this.hold,progress:this.progress}
+    return this.human?{...common,human:true,hold:this.hold,progress:this.progress,
+      ...(this.hold && this.pilot?{rescuerId:this.pilot,...(this.callsign?{rescuer:this.callsign}:{})}:{}),
+      ...(this.speedKnots!==undefined?{speedKnots:this.speedKnots}:{})}
       :{...common,progress:(start-this.distance)/start};
   }
 }

@@ -136,25 +136,40 @@ function spray(count:number,flare=false,beacon=false){
   g.setAttribute('size',new T.BufferAttribute(new Float32Array(count),1));
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,toneMapped:false,
-    uniforms:{scale:{value:500},opacity:{value:1}},
+    uniforms:{scale:{value:500},opacity:{value:1},pulse:{value:0}},
     vertexShader:`
       attribute float size;
-      uniform float scale;
-      varying float spark;
+      uniform float scale,pulse;
+      varying float spark,fade;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(abs(size)*scale/max(1.,-p.z),${beacon?'15.':'1.'},230.);
+        float farView=smoothstep(190.,1500.,-p.z);
+        float apparent=abs(size)*scale/max(1.,-p.z);
+        float minimum=${beacon?'mix(12.,32.+10.*pulse,farView)':flare?'1.+11.*farView':'1.'};
+        gl_PointSize=clamp(apparent,minimum,230.);
         spark=step(size,0.);
+        fade=${beacon?'mix(smoothstep(110.,370.,-p.z),1.,spark)':flare?'mix(1.-.92*smoothstep(1.,10.,size),1.,spark)':'1.'};
       }`,
     fragmentShader:`
-      varying float spark;
-      uniform float opacity;
+      varying float spark,fade;
+      uniform float opacity,pulse;
       void main(){
         vec2 d=2.*gl_PointCoord-1.;
         float q=max(0.,1.-dot(d,d));
-        vec3 tint=${flare?'mix(vec3(1.,.025,.002),vec3(1.,1.,.63),spark*smoothstep(.45,.93,q))':'vec3(.78,.97,1.)'};
-        gl_FragColor=vec4(tint,opacity*q*q*(.49+spark));
+        ${beacon?`
+        // A small incandescent core and amber bloom remain distinct
+        // against both pale sea mist and dark, rain-covered water.
+        float r=length(d);
+        float core=1.-smoothstep(.09,.26,r);
+        float rays=exp(-38.*min(abs(d.x),abs(d.y)))*q*pulse;
+        vec3 tint=mix(vec3(1.,.05,.002),vec3(1.,1.,.69),min(1.,core+rays));
+        float glow=.51*q*q+1.-smoothstep(.19,.46,r)+rays;
+        gl_FragColor=vec4(tint,fade*min(1.,glow*(.72+.6*pulse)));
+        `:`
+        vec3 tint=${flare?'mix(vec3(.98,.055,.008),vec3(1.,1.,.63),spark*smoothstep(.45,.93,q))':'vec3(.78,.97,1.)'};
+        gl_FragColor=vec4(tint,opacity*fade*q*q*(${flare?'.32':'.49'}+spark));
+        `}
         #include <colorspace_fragment>
       }`
   });
@@ -181,10 +196,12 @@ class RescueDinghy{
     if(remote){
       // Keep a bright point above the spray at distance. Depth testing
       // stays on so a ridge still hides a survivor behind it.
-      const beacon=this.beacon=spray(1,true,true);
+      const beacon=this.beacon=spray(2,true,true);
       beacon.name='Raft distress strobe';
       beacon.position.copy(this.smoke.position);
       beacon.geometry.attributes.size.setX(0,-.46);
+      beacon.geometry.attributes.size.setX(1,1.1);
+      beacon.renderOrder=1;
       beacon.visible=false;
       this.boat.raft.add(beacon);
     }
@@ -203,11 +220,19 @@ class RescueDinghy{
       (phase==='flare' && this.phase!=='approach')))this.age=0;
     this.phase=phase;
     if(passengers.parent===raft)passengers.visible=phase!=='saved';
+    const age=this.age+=dt;
     if(this.beacon){
       this.beacon.visible=active;
-      this.beacon.material.uniforms.opacity.value=.5+.5*Math.cos(t*6)**8;
+      this.beacon.material.uniforms.pulse.value=Math.cos(t*4)**8;
+      // A parachute flare above the column clears the cockpit coaming.
+      // Let it drift downwind as it burns, then launch a fresh signal.
+      const flight=age%18;
+      const lift=1-(1-Math.min(1,flight/1.2))**2;
+      const altitude=lift*(99-3.6*flight);
+      const {position}=this.beacon.geometry.attributes;
+      position.setXYZ(1,.77*flight,altitude,1.5*Math.sin(flight*.52));
+      position.needsUpdate=true;
     }
-    const age=this.age+=dt;
     const sustained=!!this.beacon && active;
     this.smoke.visible=active && (sustained || age<5.6);
     if(!this.smoke.visible)return;
@@ -216,11 +241,14 @@ class RescueDinghy{
     position.setXYZ(0,0,0,0);
     size.setX(0,-.68-.09*Math.sin(age*29));
     for(let i=1;i<position.count;i++){
-      const a=(age*.4+i/position.count)%1;
-      const life=Math.min(1,age*.4)*a;
-      const drift=life*(2.5+.34*Math.sin(i*19-age*3));
-      position.setXYZ(i,drift,life*(sustained?30:10),life*Math.cos(i*12+age));
-      size.setX(i,.22+life*(sustained?8:3.7));
+      const a=(age*(sustained?.16:.4)+i/position.count)%1;
+      const life=Math.min(1,age*(sustained?.72:.4))*a;
+      const drift=life*(2.5+.49*Math.sin(i*19-age*1.8));
+      const curl=life*Math.sin(15*life-age*1.4);
+      position.setXYZ(i,sustained?drift*4+2*curl:drift,life*(sustained?61:10),
+        life*Math.cos(i*12+age)+(sustained?2*curl:0));
+      const puff=1+.19*Math.sin(28*life-age*2.1);
+      size.setX(i,sustained?.6+life*(12+2*curl)*puff:.22+life*3.5*puff);
     }
     position.needsUpdate=size.needsUpdate=true;
   }
@@ -249,6 +277,7 @@ export class TasmanRescueScene{
   private bearing:number;
   private tracked=false;
   private close=0;
+  private recovered=0;
   private elevation=0;
   pilot?:T.Vector3;
   waveHeight?:(x:number,z:number)=>number;
@@ -328,19 +357,21 @@ export class TasmanRescueScene{
         this.bearing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(this.tracked?1-Math.exp(-5*dt):1);
       }
     }
-    const close=saved?1:1-T.MathUtils.smoothstep(distance,12,95);
+    this.recovered=saved?Math.min(1,this.recovered+dt):0;
+    const settle=T.MathUtils.smoothstep(this.recovered,0,1);
+    const close=1-T.MathUtils.smoothstep(distance,12,95)*(1-settle);
     this.close=this.tracked?T.MathUtils.damp(this.close,close,4,dt):close;
     const narrow=Math.min(1,Math.max(.35,camera.aspect)/1.45);
     const back=(7.6+this.close*17)/narrow;
-    const height=3.1+this.close*(saved?6.8:4.5);
+    const height=3.1+this.close*(4.5+2.3*settle);
     const rise=Math.min(.72,Math.atan2(altitude,distance+back));
     this.elevation=this.tracked?T.MathUtils.damp(this.elevation,rise,4,dt):rise;
     this.tracked=true;
     const fov=46+this.close*10+this.elevation*28;
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     const c=Math.cos(this.bearing),s=Math.sin(this.bearing);
-    const side=-3.3-this.close*(saved?11:5);
-    const ahead=3.2+this.close*(saved?7:4);
+    const side=-3.3-this.close*(5+6*settle);
+    const ahead=3.2+this.close*(4+3*settle);
     camera.position.set(origin.x+side*c-back*s,sea+height,origin.z-side*s-back*c);
     this.target.set(origin.x+ahead*s,sea+1.4+(back+ahead)*Math.tan(this.elevation*.5),origin.z+ahead*c);
     camera.up.set(0,1,0);

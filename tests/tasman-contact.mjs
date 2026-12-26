@@ -135,3 +135,12 @@ test('Eligible crews outrank closer flypasts and fast taxis, with nearest eligib
     {...edge,distance:60.01}])assert.ok(pickupRank(edge)<pickupRank(other));
   assert.ok(pickupRank({...edge,distance:61})<pickupRank({...edge,distance:90}));
 });
+
+test('Out-of-range speed and malformed rescuer details never reach the pilot readout',()=>{
+  const order={flightId:5,slot:0,air:true,status:{phase:'pickup',distance:48,seconds:76,human:true,
+    hold:2,progress:.85,rescuerId:'pilot',rescuer:'Kea',speedKnots:14}};
+  assert.deepEqual(readRescueOrder(order),order);
+  for(const invalid of [{speedKnots:-1},{speedKnots:Infinity},{rescuer:{}},{rescuerId:[]},{rescuer:'x'.repeat(49)}]){
+    assert.equal(readRescueOrder({...order,status:{...order.status,...invalid}}),undefined);
+  }
+});

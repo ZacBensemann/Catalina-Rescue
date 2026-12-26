@@ -65,7 +65,7 @@ test('Phase changes and continuous travel agree at different frame rates',()=>{
   }
 });
 
-const pilot={id:'wing',distance:60,speed:12,wet:true};
+const pilot={id:'wing',name:'Kea',distance:60,speed:12,wet:true};
 function flare(){
   const rescue=new TasmanRescue(true);
   rescue.step(.1,false);
@@ -97,7 +97,7 @@ test('A wingman has three minutes after SOS to reach the raft, then the crew mus
   assert.equal(r.status.seconds,90);
   assert.equal(r.status.hold,.1);
   r.step(2.9,false,pilot);
-  assert.deepEqual(r.status,{phase:'saved',seconds:0,human:true,hold:3,distance:60,progress:1});
+  assert.deepEqual(r.status,{phase:'saved',seconds:0,human:true,hold:3,distance:60,progress:1,rescuerId:'wing',rescuer:'Kea',speedKnots:23});
   r.fallbackToLaunch();
   assert.equal(r.status.phase,'saved');
 });
@@ -167,4 +167,22 @@ test('Fallback before SOS grants at most the normal launch window and never exte
     r.step(1,true);
     assert.equal(r.status.seconds,11);
   }
+});
+
+test('The boarding pilot alone keeps credit after closing the final three seconds',()=>{
+  const rescue=flare();
+  rescue.step(2,true,pilot);
+  assert.equal(rescue.status.rescuer,'Kea');
+  rescue.step(.01,false);
+  assert.equal(rescue.status.rescuer,undefined);
+  assert.equal(rescue.status.speedKnots,undefined);
+  const other={...pilot,id:'second',name:'Tui',speed:5};
+  rescue.step(2,false,other);
+  assert.equal(rescue.status.phase,'pickup');
+  assert.equal(rescue.status.speedKnots,10);
+  rescue.step(1,false,other);
+  rescue.step(1,false,pilot);
+  assert.equal(rescue.status.phase,'saved');
+  assert.equal(rescue.status.rescuer,'Tui');
+  assert.equal(rescue.status.rescuerId,'second');
 });

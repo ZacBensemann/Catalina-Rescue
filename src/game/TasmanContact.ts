@@ -18,6 +18,9 @@ export function readRescueOrder(raw:unknown):RescueOrder|undefined{
      !Number.isFinite(s.seconds)||s.seconds<0||s.seconds>180||
      !Number.isFinite(s.distance)||s.distance<0||s.distance>99999||
      !Number.isFinite(s.progress)||s.progress<0||s.progress>1||
+     (s.rescuer!==undefined && (typeof s.rescuer!=='string'||s.rescuer.length>48))||
+     (s.rescuerId!==undefined && (typeof s.rescuerId!=='string'||s.rescuerId.length>64))||
+     (s.speedKnots!==undefined && (!Number.isFinite(s.speedKnots)||s.speedKnots<0||s.speedKnots>2000))||
      (s.human!==undefined && typeof s.human!=='boolean')||
      (s.hold!==undefined && (!Number.isFinite(s.hold)||s.hold<0||s.hold>3)))return;
   // Legacy orders omit both coordinates. A moving rescue needs the full

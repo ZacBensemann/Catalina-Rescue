@@ -37,7 +37,18 @@ const humanAdvice:Record<RaftStatus['phase'],string>={
   pickup:'Pilot must stay afloat within 60 m at 23 kt or less for 3 s.',
 };
 function raftRange(data:RaftStatus){
-  return data.human && data.distance>=99999?'Awaiting Catalina':Math.round(data.distance)+' m';
+  if(data.human && data.distance>=99999)return 'Awaiting Catalina';
+  const speed=data.speedKnots;
+  return Math.round(data.distance)+' m'+(data.human && typeof speed==='number' && Number.isFinite(speed)
+    && speed>=0 && speed<=500?' · '+Math.round(speed)+' kt':'');
+}
+function boardingPilot(data:RaftStatus){
+  if(!data.human || data.phase!=='pickup' || !(data.hold && data.hold>0) || data.distance>60)return '';
+  // Prefer the roster when an ID is supplied. Ignore stale IDs after a
+  // disconnect instead of crediting another aircraft with the same name.
+  const name=data.rescuerId===undefined?data.rescuer:
+    typeof data.rescuerId==='string' && net.players.find(p=>p.id===data.rescuerId && p.seat==='wingman')?.name;
+  return typeof name==='string' && name.length<=20 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)?name.trim():'';
 }
 const pumpAdvice:Record<CrewFloodStatus['phase'],string>={
   air:'Hull breach · Land on water to pump.',
@@ -685,7 +696,7 @@ export class CrewLink {
       :raftRange(data)+' · '+Math.ceil(data.seconds)+' s';
     const hold=this.field('#link-rescue-hold');
     hold.hidden=!data.human || data.phase!=='pickup';
-    if(!hold.hidden)hold.textContent='Pickup hold · '+(Math.floor((data.hold??0)*10)/10).toFixed(1)+' / 3 s';
+    hold.textContent=hold.hidden?'':(boardingPilot(data)||'Pickup hold')+' · '+(Math.floor((data.hold??0)*10)/10).toFixed(1)+' / 3 s';
     const progress=this.field<HTMLProgressElement>('#link-rescue progress');
     progress.value=100*data.progress;
   }

@@ -52,6 +52,7 @@ export interface MissionConfig {
   tasmanBailout?:boolean;
   tasmanDrill?:boolean;
   tasmanAirRescue?:boolean;
+  tasmanCover?:boolean;
   tasmanPilot?:import('./game/TasmanContact').RescueOrder;
   hullDrill?:boolean;
   carrierStart?:boolean;

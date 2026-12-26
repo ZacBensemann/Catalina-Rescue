@@ -1474,7 +1474,8 @@ export class HudUI {
       if(snap.tasmanRescue){
         const saved=snap.tasmanRescue.phase==='saved';
         setReadout(q('#end-title'),saved?'Crew rescued':'Rescue missed');
-        setReadout(q('#end-summary'),saved?(snap.tasmanRescue.human?'Catalina pickup complete':'All aboard the rescue launch')+' · '+snap.score+' points':
+        const pilot=snap.tasmanRescue.rescuer;
+        setReadout(q('#end-summary'),saved?(pilot?'Rescued by '+pilot:snap.tasmanRescue.human?'Catalina pickup complete':'All aboard the rescue launch')+' · '+snap.score+' points':
           snap.tasmanRescue.human?'Signal, fire the flare and stay alongside for three seconds.':
           snap.tasmanRescue.distance>40?'Send SOS within 30 seconds of boarding the raft.':'Fire the flare when the rescue launch reaches 40 m.');
         return;

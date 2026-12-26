@@ -46,7 +46,7 @@ body:has(#lobby-root:not(.hidden),#photo-mode[open],#flight-settings[open],#cont
 #tasman-rescue strong { display:block; color:var(--raft-accent); font-weight:800 }
 #raft-clock,#raft-distance strong { font-size:21px }
 #tasman-rescue .raft-order { flex:1; min-width:0; text-wrap:pretty }
-#tasman-rescue .raft-order strong { margin-bottom:2px; font-size:1.08em }
+#tasman-rescue .raft-order strong { margin-bottom:2px; font-size:1.08em; overflow-wrap:anywhere }
 #tasman-rescue:is([data-phase=saved],[data-phase=lost]) { width:max-content; max-width:94%; text-align:center }
 #raft-signal {
   pointer-events:auto;
@@ -103,7 +103,11 @@ body:has(#tasman-pilot:not([hidden])) #hud-root #run-guide { display:none!import
   top:calc(78px + env(safe-area-inset-top));
   left:50%;
   transform:translateX(-50%);
-  width:min(344px,94vw);
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  column-gap:10px;
+  align-items:center;
+  width:min(396px,94vw);
   pointer-events:none;
   background:linear-gradient(110deg,#041826f7,#103447f5);
   border:1px solid #98cbe466;
@@ -115,23 +119,61 @@ body:has(#tasman-pilot:not([hidden])) #hud-root #run-guide { display:none!import
   font-variant-numeric:tabular-nums;
   padding:6px 10px;
 }
-#tasman-pilot > div:first-child {
+#tasman-pilot > div { grid-column:1 }
+#tasman-pilot [role=status] { overflow-wrap:anywhere; text-wrap:pretty }
+#tasman-pilot .pilot-course {
   display:flex;
   align-items:center;
   justify-content:space-between;
   color:#90efd4;
   margin-bottom:2px;
 }
+#tasman-glide { color:#c2ddec }
+#tasman-glide.sink-warning { color:#ffa380 }
+#tasman-assist {
+  grid-column:2;
+  grid-row:1 / span 3;
+  align-self:stretch;
+  min-height:46px;
+  width:108px;
+  padding:4px;
+  color:#fff5da;
+  border:1px solid #e7ac57;
+  background:#1a3646;
+  border-radius:5px;
+  pointer-events:auto;
+  touch-action:manipulation;
+  cursor:pointer;
+  font:750 13px/1.3 system-ui;
+  user-select:none;
+}
+#tasman-assist span { color:#ffc36b; text-transform:uppercase }
+#tasman-assist[aria-pressed=true] { background:#90efd4; border-color:#aff7e6; color:#082333 }
+#tasman-assist[aria-pressed=true] span { color:inherit }
+#tasman-assist:focus-visible { outline:2px solid white; outline-offset:2px }
+#tasman-assist kbd:not(:empty) {
+  display:inline-block;
+  margin-left:5px;
+  padding:0 4px;
+  border:1px solid currentColor;
+  border-radius:3px;
+  font:650 11px/1.2 system-ui;
+  overflow-wrap:anywhere;
+  max-width:100%;
+}
+html.touch-flight #tasman-assist kbd { display:none }
 #tasman-pilot [role=timer] { flex:none; color:#ffc36b; font-weight:800 }
 #tasman-pilot.raft-urgent [role=timer],#tasman-pilot[data-phase=lost] { color:#ffa380 }
 #tasman-pilot[data-phase=saved] { color:#90efd4 }
 @media(max-width:840px),(max-height:520px) {
   #tasman-pilot {
     top:calc(54px + env(safe-area-inset-top));
-    width:min(296px,94vw);
-    padding:4px 8px;
+    width:min(336px,96vw);
+    padding:4px 6px;
+    column-gap:6px;
     font-size:12px;
   }
+  #tasman-assist { width:88px; min-height:44px; font-size:12px; padding:2px }
 }
 @media(max-width:560px) and (min-height:521px) {
   #tasman-pilot { top:calc(114px + env(safe-area-inset-top)) }

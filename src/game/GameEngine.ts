@@ -63,6 +63,7 @@ import { CatalinaAircraft } from '../entities/Catalina';
 import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
+import {TasmanAssist} from './TasmanAssist';
 import {TasmanFlight,readyRescuers} from './TasmanFlight';
 import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
@@ -337,6 +338,8 @@ export class GameEngine {
     if(!leaving && this.config.dispatchToken && this.config.nature && !multiplayer.inRoom){
       this.dispatchResult=dispatchFinish(this.careerOwner,this.config.dispatchToken,this.missionState==='victory',this.score);
     }
+    const pickup=this.tasmanFlight?.order?.status;
+    if(pickup?.phase==='saved' && pickup.rescuerId===multiplayer.playerId && result==='Victory')rescued=1;
     this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
@@ -344,7 +347,7 @@ export class GameEngine {
       kills:own?.kills??duelKills??personal?.kills??(soloFighters?this.entities.personalKills:formation?.scores?0:this.enemiesDestroyed),
       captures:arena?.state.flags && own ? arena.state.flags.captures?.[own.id]??0 : undefined,
       assists:own?.assists??personal?.assists??(soloFighters?this.entities.personalAssists:0),
-      deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0))},this.careerOwner);
+      deaths:own?.deaths??(this.logDeaths+Number(this.aircraft.hull<=0 && this.recovery?.mission.status.phase!=='saved'))},this.careerOwner);
     this.logged=true;
   }
   vote(choice:number){
@@ -768,7 +771,7 @@ export class GameEngine {
     r.mission.step(dt,r.signal || this.input.bailHeld() || !!remote,contact);
     r.signal=false;
     const status=r.mission.status;
-    this.tasmanFlight?.publish(status,!!this.config.tasmanAirRescue);
+    this.tasmanFlight?.publish(status,!!this.config.tasmanAirRescue,!!this.config.tasmanCover);
     r.scene.update(dt,status,this.camera);
     this.world.update(this.simTime,dt,false,this.camera.position,undefined,false,weather);
     this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
@@ -1408,7 +1411,9 @@ export class GameEngine {
         this.flight.velocity.set(0,0,0);
         this.flight.throttle=0;
       }
-      this.tasmanFlight=new TasmanFlight(this.scene,config.tasmanPilot);
+      this.tasmanFlight=new TasmanFlight(this.scene,config.tasmanPilot,config.tasmanPilot.x,config.tasmanPilot.z,()=>{
+        if(this.running && !this.paused && this.missionState==='playing')this.input.approachAssist=!this.input.approachAssist;
+      });
     }
     if(nz && config.tasmanDrill && config.tasmanBailout){
       this.flight.configureLand('catalina','air',new THREE.Vector3(raftX,140,raftZ),0);
@@ -1896,7 +1901,10 @@ export class GameEngine {
     this.contacts.begin(this.flight.position, this.flight.quaternion);
 
     this.flight.pitchLimiter=this.fighterPullLimiter && !!humanPilot && !this.input.approachAssist;
+    const pickup=this.tasmanFlight?.order?this.tasmanFlight:undefined;
+    if(pickup && !this.input.approachAssist)pickup.assist=undefined;
     const controls = !humanPilot || !this.input.approachAssist ? pilotInput :
+      pickup ? (pickup.assist??=new TasmanAssist()).control(dt,this.flight,pilotInput,pickup.x,pickup.z,windAtCraft,waveH) :
       this.deckFlight ? deckAssist(this.flight,this.deckFlight.hud,pilotInput) :
       this.flight.assistApproach(pilotInput, this.circuit ? 76 : 22);
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
@@ -2151,7 +2159,7 @@ export class GameEngine {
       const f=this.flight;
       const rescue=this.tasmanFlight;
       if(rescue?.order){
-        rescue.fly(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.world.getWaveHeight(rescue.x,rescue.z,this.simTime,weather.seaState));
+        rescue.fly(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.world.getWaveHeight(rescue.x,rescue.z,this.simTime,weather.seaState),this.input.approachAssist,this.input.keyLabel('assist'));
         const phase=rescue.order.status.phase;
         if(rescue.finished){
           rescue.dispose();

@@ -61,7 +61,13 @@ const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value
 const hullDrillBrief='Start on the water. You have 20 seconds before sinking. Idle below 15 kt and tap Pump to seal the leak. Take off and climb to 55 m.';
 const raftBrief='Send an SOS from the raft. Fire a flare when the rescue boat arrives.';
 const raftCrew='Pilot or Ops can signal. Gunner observes.';
-const raftPickup='Pilot or Ops sends SOS. Fire a flare when a Catalina is within 100 m. Any wingman can pick up survivors by taxiing within 60 m at 23 kt or less for 3 seconds. Others can circle.';
+function raftPickup(start:string,assistKey?:string){
+  const air=start==='air';
+  const approach=air?'glide down, land and taxi':'taxi';
+  const assist=assistKey && assistKey!=='Unbound'?`press ${assistKey} or tap Water assist`:'tap Water assist';
+  if(start==='mixed')return `First wingman taxis, others fly cover. SOS, then flare at 100 m. Hold within 60 m at 23 kt or less for 3 s. For help, ${assist}.`;
+  return `Pilot or Ops sends SOS, then fires a flare when a Catalina is within 100 m. Wingmen, ${approach} within 60 m. Hold 23 kt or less for 3 s. For help, ${assist}.`;
+}
 
 export class LobbyUI {
   canPhotograph=()=>false;
@@ -361,7 +367,8 @@ export class LobbyUI {
     if(raft){
       parts.push(label('nz-raft-entry'));
       if(select('nz-raft-entry').value==='bailout')parts.push('Pilot parachutes over open water');
-      if(wings)parts.push(label('nz-rescue-start'),raftPickup);
+      // A shared plan cannot assume another pilot's key binding.
+      if(wings)parts.push(label('nz-rescue-start'),raftPickup(select('nz-rescue-start').value));
       else parts.push(raftBrief,raftCrew);
     }
     if(nature)parts.push(label('nature-difficulty'),label('nature-cloud'));
@@ -694,7 +701,7 @@ export class LobbyUI {
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option>${fighterOptions}<option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option><option value="rescue">Liferaft drill · Catalina</option></select></label>
             <label hidden>Raft entry<select id="nz-raft-entry"><option value="sinking">Sinking Catalina</option><option value="bailout">Bailout · 140 m</option></select></label>
-            <label hidden>Catalina rescuer<select id="nz-rescue-start"><option value="taxi">Taxi practice · 145 m</option><option value="air">Airborne · 2 km</option></select></label>
+            <label hidden>Rescue wingmen<select id="nz-rescue-start"><option value="taxi">Taxi practice · 145 m</option><option value="air">Airborne glide · 2 km</option><option value="mixed">Taxi + airborne cover</option></select></label>
             <span id="nz-gear-hint">Fighter gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
@@ -1028,7 +1035,7 @@ export class LobbyUI {
       this.container.querySelector<HTMLElement>('#nz-gear-hint')!.hidden=rescue;
       updatePlate();
     };
-    nzStart.onchange=raftEntry.onchange=()=>{
+    nzStart.onchange=raftEntry.onchange=rescueStart.onchange=()=>{
       syncTasman();
       [title.textContent,briefing.textContent]=brief('tasman');
     };
@@ -1210,7 +1217,9 @@ export class LobbyUI {
           entry=guest()?'The pilot starts at 140 m and parachutes into open water. ':
             `Start at 140 m. Over open water, ${action} to parachute to the raft. `;
         }
-        const orders=pilots?raftPickup:crew?raftBrief+' '+raftCrew+' Add a wingman for a Catalina pickup.':raftBrief;
+        const orders=pilots
+          ?raftPickup(rescueStart.value,net.mySeat==='wingman'?briefingKeys()('assist'):undefined)
+          :crew?raftBrief+' '+raftCrew+' Add a wingman for a Catalina pickup.':raftBrief;
         return ['Tasman · Liferaft drill',entry+orders,'Start liferaft drill'];
       }
       if(drilling(mode))return ['Hull leak drill',hullDrillBrief,'Start drill'];
@@ -1559,8 +1568,9 @@ export class LobbyUI {
         const model=tasmanDrill?'catalina':nzPlane.value as MissionConfig['model'];
         const airSpawn=spawn==='abel' || spawn==='mapua' ? spawn : undefined;
         const start=spawn==='cold' || spawn==='runway' ? spawn : 'air';
+        const tasmanCover=tasmanDrill && net.isHost && rescueStart.value==='mixed';
         const tasmanAirRescue=tasmanDrill && net.isHost && rescueStart.value==='air' && net.players.some(p=>p.seat==='wingman');
-        this.onLaunch({...cfg,region:'tasman',model,start,airSpawn,tasmanDrill,tasmanBailout,tasmanAirRescue,sortie:'free',weather:'golden_clear',
+        this.onLaunch({...cfg,region:'tasman',model,start,airSpawn,tasmanDrill,tasmanBailout,tasmanAirRescue,tasmanCover,sortie:'free',weather:'golden_clear',
           enemyFighters:0,enemyGunboats:0,rescueCount:0,mineCount:0});
         return;
       }

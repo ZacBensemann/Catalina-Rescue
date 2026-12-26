@@ -172,6 +172,37 @@ test('Ops can signal a human Catalina, monitor interrupted pickup, and fall back
   assert.equal(repair(),false);
 });
 
+test('Ops shows approach speed and credits only the current boarding pilot',t=>{
+  const {link,field}=setup(t);
+  const range=field('#link-rescue-range'),hold=field('#link-rescue-hold');
+  net.players.find(p=>p.id==='wing').name='Silver Gull';
+  const contact={phase:'approach',seconds:82,human:true,progress:.1,distance:345.3,speedKnots:78.6,hold:0};
+  link.showRescue(contact);
+  assert.equal(range.textContent,'345 m · 79 kt · 82 s');
+  assert.equal(hold.hidden,true);
+  const pickup={...contact,phase:'pickup',distance:48,speedKnots:0,hold:1.4,rescuerId:'wing',rescuer:'Old name'};
+  link.showRescue(pickup);
+  assert.equal(range.textContent,'48 m · 0 kt · 82 s');
+  assert.equal(hold.textContent,'Silver Gull · 1.4 / 3 s');
+  for(const patch of [{hold:0},{distance:61},{rescuerId:'operator'},{rescuerId:'left'},{rescuerId:5}]){
+    link.showRescue({...pickup,...patch});
+    assert.match(hold.textContent,/^Pickup hold/);
+  }
+  link.showRescue({...pickup,rescuerId:undefined,rescuer:'Falcon'});
+  assert.match(hold.textContent,/^Falcon/);
+  for(const name of [null,{},'X'.repeat(21),'Bad\nname','Bad\u202ename']){
+    link.showRescue({...pickup,rescuerId:undefined,rescuer:name});
+    assert.match(hold.textContent,/^Pickup hold/);
+  }
+  for(const speedKnots of [-1,NaN,'80',Infinity,501]){
+    link.showRescue({...contact,speedKnots});
+    assert.equal(range.textContent,'345 m · 82 s');
+    assert.equal(hold.textContent,'');
+  }
+  link.showRescue({...contact,distance:99999});
+  assert.equal(range.textContent,'Awaiting Catalina · 82 s');
+});
+
 test('Ops receives the approach instructions, can tap once, and must restart after moving',t=>{
   const {link,advance,repair,panel,button,field}=setup(t);
   const flood=new CrewFlood();
