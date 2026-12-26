@@ -5,6 +5,7 @@ import { RainField } from '../graphics/RainField.ts';
 import { Seabirds } from './Seabirds.ts';
 import { AircraftShadow } from '../graphics/AircraftShadow';
 import { FoliageWind } from './Tasman';
+import {primeIsland} from '../../server/rescue-ground.mjs';
 import {highlandHeight} from '../../server/highlands.mjs';
 import {pacificMaps,type PacificMap} from './PacificMaps';
 import {oceanSegments,oceanIndices,oceanRanges,oceanLevel} from './OceanGrid';
@@ -954,6 +955,11 @@ export class PacificWorld {
       }
 
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const peak=primeIsland(this.map,d.seed,pos.array);
+      const info=this.islands?.[this.terrainGrids.length-1];
+      if(info && peak!==undefined)info.summit={
+        x:d.x+pos.getX(peak),z:d.z+pos.getZ(peak),metres:Math.ceil(pos.getY(peak))
+      };
       geo.computeVertexNormals();
       // Expose weathered basalt along sharply cut ridges, with warm sandy margins.
       for (let i=0; i<pos.count; i++) {

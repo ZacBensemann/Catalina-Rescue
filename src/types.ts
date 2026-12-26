@@ -185,6 +185,7 @@ export interface IslandInfo {
   z: number;
   radius: number;
   peakHeight: number;
+  summit?: {x:number,z:number,metres:number};
 }
 
 export interface WeatherState {

@@ -28,11 +28,14 @@ with sync_playwright() as p:
         if region in highlands:
             expect(page.locator('#pacific-map option:checked')).to_have_text(highlands[region])
             expect(page.locator('#pacific-options circle')).to_have_count(8)
-        backgrounds.add(page.locator('#lobby-root').evaluate('node=>getComputedStyle(node).backgroundImage'))
+        scene=page.locator('#dispatch-scene')
+        expect(scene).to_have_attribute('data-map',region)
+        backgrounds.add(scene.get_attribute('data-map'))
     assert len(backgrounds)==len(regions),backgrounds
     page.select_option('#pacific-plane','spitfire')
-    choose_sortie(page, 'dogfight')
-    page.select_option('#fight-rules','duel')
+    page.click('#group-multi')
+    page.click('#list-multi [data-mode-choice=duel]')
+    expect(page.locator('#fight-rules')).to_have_value('duel')
     expect(page.locator('#pacific-plane')).to_be_disabled()
     expect(page.locator('#pacific-plane')).to_have_value('catalina')
     for mode,region in [('free','coral'),('run','spires'),('free','fjord'),('free','rift')]:

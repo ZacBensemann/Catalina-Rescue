@@ -2,7 +2,7 @@ import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindin
 import {arenaRadius as tagRadius} from '../game/TagRound';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
-import {reliefFor,reliefSize} from './DispatchMap';
+import {reliefTile} from './ChartTile';
 import type { HudSnapshot, IslandInfo } from '../types';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
@@ -19,40 +19,12 @@ const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
 type Traffic = {x:number;y:number;friendly:boolean;color:string;count:number;crowded:boolean};
 
-type Island=(typeof pacificMaps)['lagoon']['islands'][number];
-const tiles=new WeakMap<Island,HTMLCanvasElement>();
-function reliefTile(map:'fjord'|'rift',island:Island){
-  const cached=tiles.get(island);
-  if(cached)return cached;
-  const tile=document.createElement('canvas');
-  tile.width=tile.height=reliefSize;
-  const ctx=tile.getContext('2d')!,image=ctx.createImageData(reliefSize,reliefSize);
-  const heights=reliefFor(map,island);
-  // Northwest light across stepped elevation bands. The one-cell shelf
-  // gives small inlets a bright, legible edge without filling the channel.
-  for(let i=0;i<heights.length;i++){
-    const h=heights[i];
-    const n=heights[i-reliefSize]??0,s=heights[i+reliefSize]??0;
-    const w=heights[i-1]??0,e=heights[i+1]??0;
-    if(h<=0 && Math.max(n,s,w,e)<=0)continue;
-    const shade=h<=0?0:Math.max(-35,Math.min(35,(s+e-n-w)*.22));
-    const color=h<=0?0x31848b:h<45?0xd2bf8c:h<350?0x5b8667:h<750?0x426653:
-      h<1050?0x8b8065:h<1300?0xb2aa90:0xe0eded;
-    image.data[i*4]=(color>>16)+shade;
-    image.data[i*4+1]=((color>>8)&255)+shade;
-    image.data[i*4+2]=(color&255)+shade;
-    image.data[i*4+3]=255;
-  }
-  ctx.putImageData(image,0,0);
-  tiles.set(island,tile);
-  return tile;
-}
-
 /** North-up chart. The displayed scale is the full width in metres. */
 export class FlightMap {
   private readonly panel = document.createElement('section');
   private readonly canvas = document.createElement('canvas');
   private readonly ctx = this.canvas.getContext('2d')!;
+  private readonly key=document.createElement('div');
   private readonly scale = document.createElement('span');
   private readonly title = document.createElement('span');
   private readonly expand = document.createElement('button');
@@ -212,7 +184,14 @@ export class FlightMap {
       b.setAttribute('aria-label',b.title);
     }
     bar.append(this.title,this.scale,this.minus,this.plus,this.expand);
-    this.panel.append(this.canvas,bar);
+    this.key.id='chart-key';
+    for(const [band,label] of [['shore','Coast'],['land','Ridge'],['peak','Summit']]){
+      const swatch=document.createElement('span');
+      swatch.setAttribute('data-band',band);
+      swatch.textContent=label;
+      this.key.append(swatch);
+    }
+    this.panel.append(this.canvas,this.key,bar);
     root.append(this.panel);
     // The HUD writes styles just before update(). Observe the CSS box after
     // layout so drawing never forces another layout on the same frame.
@@ -269,7 +248,7 @@ export class FlightMap {
   update(snap:HudSnapshot,islands:IslandInfo[],chart?:HTMLCanvasElement):void {
     // Keep the tighter combat scale even on the largest maps. Never override
     // manual zoom in flight, including after respawns.
-    const region=snap.pacificMap;
+    const region=snap.pacificMap??'lagoon';
     const touring=!!snap.volcano || snap.sortie==='free' || snap.sortie==='circuit';
     const defaultZoom=snap.arena ? 3 : chart ? 5 : !touring ? 3 :
       region==='fjord' || region==='rift' ? 5 : region==='reach' ? 4 : 3;
@@ -310,6 +289,7 @@ export class FlightMap {
     const widest=this.zoom===scales.length-1, closest=this.zoom===0;
     if(this.minus.disabled!==widest)this.minus.disabled=widest;
     if(this.plus.disabled!==closest)this.plus.disabled=closest;
+    if(this.key.hidden!==!!chart)this.key.hidden=!!chart;
     const c = this.ctx;
     const X = (x:number)=>w/2+(x-snap.shipX)*px;
     const Y = (z:number)=>h/2+(z-snap.shipZ)*px;
@@ -335,19 +315,65 @@ export class FlightMap {
       c.setLineDash([4,3]);
       line(X(a.x),Y(a.z),X(b.x),Y(b.z));
       c.setLineDash([]);
-    } else if(region==='fjord'||region==='rift'){
+    } else {
+      if(this.expanded){
+        // The grid moves with the world, with one interval per scale bar.
+        const step=span/8;
+        c.lineWidth=1;
+        c.strokeStyle='#87d1dc26';
+        const firstX=Math.ceil((snap.shipX-span/2)/step)*step;
+        const firstZ=Math.ceil((snap.shipZ-h/(2*px))/step)*step;
+        for(let i=0;i<8;i++){
+          const x=X(firstX+i*step);
+          line(x,0,x,h);
+        }
+        for(let i=0;i<Math.ceil(8*h/w);i++){
+          const y=Y(firstZ+i*step);
+          line(0,y,w,y);
+        }
+      }
       for(const island of pacificMaps[region].islands){
         const x=X(island.x),y=Y(island.z),r=island.r*1.1*px;
         if(x+r<0 || x-r>w || y+r<0 || y-r>h)continue;
         c.drawImage(reliefTile(region,island),x-r,y-r,2*r,2*r);
       }
-    } else {
-      for(const island of islands) {
-        const x = X(island.x), y = Y(island.z), r = island.radius*px;
-        dot(x,y,r*1.14,'#247682');
-        dot(x,y,r,'#c4b585');
-        dot(x,y,r*.92,'#648361');
-        dot(x,y,r*.57,'#42634c');
+      if(this.expanded){
+        // Label the highest actual vertex, not the nominal island height.
+        // Preserve room for the aircraft, radio contacts and scale.
+        if(!snap.arena && !snap.duel && w>=200 && h>=115){
+          const placed:{x:number,y:number}[]=[];
+          c.save();
+          c.font='bold 10px "Segoe UI"';
+          c.textAlign='center';
+          for(const island of islands){
+            if(!island.summit || island.radius*px<17)continue;
+            const {x,z,metres}=island.summit;
+            const u=X(x),v=Y(z);
+            if(u<22 || u>w-22 || v<10 || v>h-19 || u<38 && v<30 ||
+               u<90 && v>h-43 || Math.abs(u-w/2)<32 && Math.abs(v-h/2)<29 ||
+               placed.some(p=>Math.abs(p.x-u)<46 && Math.abs(p.y-v)<26))continue;
+            placed.push({x:u,y:v});
+            c.fillStyle='#08212ad9';
+            c.fillRect(u-19,v+3,38,13);
+            c.fillStyle='#fff5cf';
+            c.fillText(metres+' m',u,v+13);
+            c.beginPath();
+            c.moveTo(u,v-5);c.lineTo(u-4,v+2);c.lineTo(u+4,v+2);c.closePath();
+            c.lineWidth=2;c.strokeStyle='#08212a';c.stroke();c.fill();
+          }
+          c.restore();
+        }
+        const unit=span/8,bar=w/8;
+        c.save();
+        c.fillStyle='#041d29dc';
+        c.fillRect(6,h-25,Math.max(52,bar+12),21);
+        c.fillStyle='#e5f5ef';
+        c.font='bold 10px "Segoe UI"';
+        c.textAlign='left';
+        c.fillText(distance(unit),11,h-13);
+        c.fillRect(11,h-10,bar,2);
+        for(let i=0;i<=2;i++)c.fillRect(11+bar*i/2,h-12,1,4);
+        c.restore();
       }
     }
     if(snap.nature==='tag'){

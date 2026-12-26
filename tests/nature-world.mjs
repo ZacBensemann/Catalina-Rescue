@@ -24,7 +24,7 @@ hooks.deregister();
 
 export function terrain(map){
   const world=Object.assign(Object.create(PacificWorld.prototype),{
-    map,terrainGrids:[],textures:{bumpMap:null,roughnessMap:null,mistTexture:null,canopyMap:null},
+    map,terrainGrids:[],islands:pacificMaps[map].islands.map(({x,z,r,h})=>({x,z,radius:r,peakHeight:h})),textures:{bumpMap:null,roughnessMap:null,mistTexture:null,canopyMap:null},
     sunDirection:new Vector3(0,1,0),
     group:new Group(),valleyMists:[],foliageWind:{bind(){}}
   });
@@ -32,6 +32,5 @@ export function terrain(map){
   assert.equal(world.terrainGrids.length,pacificMaps[map].islands.length);
 
   world.tenderPosition=new Vector3(0,0,260);
-  world.islands=pacificMaps[map].islands.map(({x,z,r,h})=>({x,z,radius:r,peakHeight:h}));
   return world;
 }

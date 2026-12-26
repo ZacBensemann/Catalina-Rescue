@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawDispatchMap} from '../src/ui/DispatchMap.ts';
+import {drawDispatchMap,reliefFor,reliefSize} from '../src/ui/DispatchMap.ts';
 import {courses, start} from '../src/game/LagoonCircuit.ts';
 import {pacificMaps} from '../src/world/PacificMaps.ts';
-import {highlandHeight} from '../server/highlands.mjs';
 
 function pair(text) {
   const xy=text.split(',').map(Number);
@@ -11,6 +10,24 @@ function pair(text) {
   assert.ok(xy.every(Number.isFinite));
   assert.ok(Math.hypot(...xy)<=42.01,'Point overlaps compass ticks: '+text);
   return xy;
+}
+
+// Reconstruct the compound paths with a ray crossing count. Every sample
+// centre is strictly inside or outside, never on a marching-squares edge.
+function region(path){
+  assert.match(path,/^(M[-0-9, ]+Z)+$/);
+  const loops=path.match(/M[^Z]+Z/g).map(loop=>loop.slice(1,-1).split(' ').map(pair));
+  return (x,y)=>{
+    let inside=false;
+    for(const loop of loops){
+      let [a,b]=loop.at(-1);
+      for(const [c,d] of loop){
+        if((b>y)!==(d>y) && x<a+(c-a)*(y-b)/(d-b))inside=!inside;
+        a=c;b=d;
+      }
+    }
+    return inside;
+  };
 }
 
 for(const [id,{islands}] of Object.entries(pacificMaps)){
@@ -22,7 +39,9 @@ for(const [id,{islands}] of Object.entries(pacificMaps)){
       const markup=svg.innerHTML;
       assert.doesNotMatch(markup,/NaN|Infinity|undefined/);
       assert.equal(markup.match(/<circle\b/g)?.length,islands.length);
-      const centres=Array.from(markup.matchAll(/<g transform="translate\(([^)]+)\)"/g),m=>pair(m[1]));
+      assert.ok(markup.length<16000,'Oversized chart for '+id);
+      const art=[...markup.matchAll(/<g transform="translate\(([^)]+)\) scale\(([^)]+)\)">([\s\S]*?)<\/g>/g)];
+      const centres=art.map(m=>pair(m[1]));
       assert.equal(centres.length,islands.length);
 
       // Infer the projected scale from the farthest east/west island. The
@@ -36,18 +55,30 @@ for(const [id,{islands}] of Object.entries(pacificMaps)){
         assert.ok(Math.abs(v-(z-centreZ)*scale)<.025);
       };
       islands.forEach(({x,z},i)=>check(centres[i],x,z));
-      if(id==='fjord'||id==='rift'){
-        const relief=[...markup.matchAll(/<polygon points="([^"]+)" fill="([^"]+)"/g)];
-        assert.equal(relief.length,2*islands.length);
-        islands.forEach((island,i)=>{
-          assert.ok(Math.abs(highlandHeight(id,island,0,0)-island.h)<1,'summit at chart centre');
-          const coast=relief[2*i][1].split(' ').map(pair);
-          const ridge=relief[2*i+1][1].split(' ').map(pair);
-          assert.equal(coast.length,ridge.length);
-          assert.ok(coast.every((p,k)=>Math.hypot(...p)+.02>=Math.hypot(...ridge[k])));
-          assert.ok(coast.some((p,k)=>Math.hypot(...p)>Math.hypot(...ridge[k])+.5));
-        });
-      }
+      if(!circuit)islands.forEach((island,i)=>{
+        const heights=reliefFor(id,island);
+        assert.equal(heights.length,reliefSize**2);
+        assert.equal(reliefSize,96);
+        const [, ,factor,body]=art[i];
+        assert.ok(Math.abs(Number(factor)*24-island.r*scale*1.1)<.01);
+        const regions=[...body.matchAll(/<path d="([^"]+)"/g)].map(m=>region(m[1]));
+        assert.equal(regions.length,4);
+        const [,u,v]=body.match(/<circle cx="([^"]+)" cy="([^"]+)"/);
+        const peak=((Number(v)+24)*2-.5)*96+(Number(u)+24)*2-.5;
+        assert.equal(heights[peak],Math.max(...heights));
+        const samples=[];
+        for(let z=2;z<96;z+=4)for(let x=2;x<96;x+=4){
+          const k=z*96+x;
+          const h=(heights[k]+heights[k-1]+heights[k-96]+heights[k-97])/4;
+          samples.push({x:x/2-24,z:z/2-24,h});
+        }
+        const top=Math.max(...samples.map(s=>s.h));
+        for(const [band,level] of [-2.5,0,top*.32,top*.65].entries()){
+          for(const {x,z,h} of samples){
+            assert.equal(regions[band](x,z),h>level,`${id} island ${i} band ${band} at ${x},${z}`);
+          }
+        }
+      });
       const paths=[...markup.matchAll(/<polyline points="([^"]+)"/g)];
       assert.equal(paths.length,circuit?1:0);
       if(!circuit)continue;

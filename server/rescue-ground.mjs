@@ -113,24 +113,46 @@ for(const [map,islands] of Object.entries({...lowlands,...highlands})){
       }
       return heights[index];
     }
-    return {x:island.x,z:island.z,size,segs,vertex};
+    // Match the two triangles of each PacificWorld collision cell.
+    function sample(x,z){
+      const u=((x-island.x)/size+.5)*segs,v=((z-island.z)/size+.5)*segs;
+      if(u<0 || v<0 || u>=segs || v>=segs)return -10;
+      const i=Math.floor(u),j=Math.floor(v),dx=u-i,dz=v-j;
+      return dx+dz<=1
+        ? vertex(i,j)*(1-dx-dz)+vertex(i+1,j)*dx+vertex(i,j+1)*dz
+        : vertex(i+1,j+1)*(dx+dz-1)+vertex(i,j+1)*(1-dx)+vertex(i+1,j)*(1-dz);
+    }
+    // A rendered Pacific island already has every vertex in triangle order.
+    // Copy just the heights so unloading its geometry never retains a scene.
+    function prime(vertices){
+      const count=(segs+1)**2;
+      if(vertices.length!==count*3)return;
+      heights??=new Float32Array(count);
+      let peak=0;
+      for(let i=0;i<count;i++){
+        heights[i]=vertices[3*i+1];
+        if(heights[i]>heights[peak])peak=i;
+      }
+      return peak;
+    }
+    return {seed:island.seed,sample,prime};
   }));
 }
 
-// PacificWorld.getIslandCollisionHeight uses the diagonal between (1,0)
-// and (0,1), and the highest surface where multiple islands overlap.
+// Resolve once per chart tile. Sampling the whole map would draw adjacent
+// islands twice where their bounding squares overlap.
+export function primeIsland(map,seed,vertices){
+  return maps.get(map)?.find(grid=>grid.seed===seed)?.prime(vertices);
+}
+
+export function islandSampler(map,seed){
+  return maps.get(map)?.find(grid=>grid.seed===seed)?.sample;
+}
+
+// Flight collision uses the highest surface where multiple islands overlap.
 export function rescueGround(map,x,z){
   if(map==='tasman')return (tasman??=tasmanTerrain()).height(x,z)??-10;
   let ground=-10;
-  for(const grid of maps.get(map)??[]){
-    const {size,segs,vertex}=grid;
-    const u=((x-grid.x)/size+.5)*segs,v=((z-grid.z)/size+.5)*segs;
-    if(u<0 || v<0 || u>=segs || v>=segs)continue;
-    const i=Math.floor(u),j=Math.floor(v),dx=u-i,dz=v-j;
-    const height=dx+dz<=1
-      ? vertex(i,j)*(1-dx-dz)+vertex(i+1,j)*dx+vertex(i,j+1)*dz
-      : vertex(i+1,j+1)*(dx+dz-1)+vertex(i,j+1)*(1-dx)+vertex(i+1,j)*(1-dz);
-    ground=Math.max(ground,height);
-  }
+  for(const grid of maps.get(map)??[])ground=Math.max(ground,grid.sample(x,z));
   return ground;
 }

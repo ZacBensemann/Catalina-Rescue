@@ -6,15 +6,20 @@
   left: 20px;
   transform: translateY(-50%);
   width: clamp(180px, 16vw, 244px);
-  border: 1px solid #acd8dd59;
-  border-radius: 9px;
+  container: chart / inline-size;
+  border: 1px solid #99c4cd94;
+  border-radius: 7px;
   overflow: hidden;
-  box-shadow: 0 5px 22px #00121f47;
-  background: #071e2beb;
+  box-shadow: 0 3px 12px #00121f54, 0 0 0 1px #0517245c;
+  background: #071e2bf5;
   pointer-events: auto;
   color: #fff8e7;
 }
-.flight-map.expanded { width: min(36vw, 52vh, 460px); }
+.flight-map.expanded {
+  width: min(36vw, 52vh, 460px);
+  border-color: #b9d8d2;
+  box-shadow: 0 0 0 2px #0b2532b8, 0 9px 24px #03182170;
+}
 html[data-map-side=right] .flight-map { left: auto; right: 20px; }
 html[data-map-side=off] .flight-map, .flight-map[hidden] { display: none; }
 .flight-map canvas {
@@ -24,22 +29,79 @@ html[data-map-side=off] .flight-map, .flight-map[hidden] { display: none; }
   aspect-ratio: 1.27;
   opacity: .92;
 }
-.flight-map-bar { display: flex; align-items: center; padding: 3px 4px 3px 9px; gap: 3px; }
+.flight-map.expanded canvas { opacity: 1 }
+.flight-map-bar {
+  display: flex;
+  align-items: center;
+  padding: 3px 4px 3px 9px;
+  gap: 3px;
+  background: linear-gradient(110deg,#0a2330,#133746);
+  box-shadow: inset 0 1px #acd8dd33;
+}
 .flight-map-bar span { font: 700 10px 'Segoe UI',sans-serif; letter-spacing: .06em; }
-.flight-map-bar span:nth-child(2) { color: #b6cfd2; margin-right: auto; margin-left: 4px; font-weight: 500; }
+.flight-map-bar span:nth-child(2) {
+  color: #c2e0e8;
+  margin-right: auto;
+  margin-left: 4px;
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .flight-map-bar button {
   background: #c0eafa15;
   color: #fdfcf4;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border-radius: 4px;
   border: 0;
   font: 600 16px/1 'Segoe UI',sans-serif;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.flight-map-bar button:hover { background: #c0eafa38; }
-.flight-map-bar button:disabled { opacity: .4; }
+.flight-map-bar button[aria-expanded] { color:#ffda92; background:#ffc77821 }
+.flight-map-bar button[aria-expanded=true] { color:#071d29; background:#ffca7d }
+.flight-map-bar button:enabled:is(:hover,:active) { background:#b6eee6; color:#061c2b }
+.flight-map-bar button:focus-visible { outline:2px solid white; outline-offset:-2px }
+.flight-map-bar button:disabled { opacity:.45; cursor:default }
+.flight-map.expanded .flight-map-bar button { width:32px; height:32px }
+.flight-map.expanded .flight-map-bar span:first-child { color:#ffda92; letter-spacing:.13em }
+#chart-key { display:none }
+.flight-map.expanded #chart-key:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:space-evenly;
+  padding:5px 3px;
+  background:#051a26;
+  color:#d8e8ef;
+  font:600 11px/1.2 system-ui,sans-serif;
+}
+#chart-key [data-band] { display:flex; align-items:center; gap:4px }
+#chart-key [data-band]::before {
+  content:'';
+  width:12px;
+  height:8px;
+  border-radius:2px;
+  box-shadow:inset 0 0 0 1px #fff2;
+}
+#chart-key [data-band=shore]::before { background:#e0c58c }
+#chart-key [data-band=land]::before { background:linear-gradient(135deg,#416750,#877b5e) }
+#chart-key [data-band=peak]::before { background:linear-gradient(135deg,#c5c4b2,#e3eee9) }
+@container chart (max-width:205px) {
+  .flight-map.expanded #chart-key:not([hidden]) { padding:3px 1px; font-size:10px }
+  #chart-key [data-band] { gap:3px }
+  #chart-key [data-band]::before { width:8px; height:7px }
+}
+@container chart (max-width:178px) {
+  .flight-map-bar span:first-child { display:none }
+  .flight-map-bar { gap:2px; padding-inline:3px }
+  .flight-map-bar span:nth-child(2) { margin-left:0; letter-spacing:0 }
+  .flight-map.expanded .flight-map-bar button { width:29px; height:30px }
+}
+@container chart (max-width:151px) {
+  #chart-key [data-band] { flex-direction:column; gap:2px }
+  #chart-key [data-band]::before { width:22px; height:4px }
+}
 @media (max-width: 760px), (max-height: 610px) {
   .flight-map { width: 137px; left: 10px; top: 44%; }
   .flight-map.expanded { width: min(46vw, 42vh); }
@@ -69,6 +131,7 @@ html.touch-flight[data-map-side=right] .short-screen #hud-root .flight-map {
 html.touch-flight .short-screen #hud-root .flight-map.expanded {
   width: min(32vw, 235px);
   height: min(214px, var(--chart-room));
+  container-type: size;
 }
 html.touch-flight .short-screen #hud-root .flight-map canvas {
   height: calc(100% - 34px);
@@ -82,4 +145,49 @@ html.touch-flight .short-screen #hud-root .flight-map button {
   min-width: 24px;
   height: 30px;
   touch-action: manipulation;
+}
+/* A fixed-height chart flexes the canvas around its key. Keep the zoom
+   and collapse buttons above the throttle and stick on short screens. */
+@media (orientation:landscape) and (max-height:520px) {
+  html.touch-flight #flight-screen:not(.short-screen) #hud-root .flight-map.expanded {
+    --chart-top:58px;
+    --thumb-height:166px;
+    --chart-room:calc(100% - var(--chart-top) - var(--thumb-height) - max(8px,env(safe-area-inset-bottom)));
+    top:var(--chart-top);
+    transform:none;
+    width:min(32vw,235px);
+    height:min(224px,var(--chart-room));
+    container-type:size;
+  }
+  html.touch-flight[data-map-side=right] #flight-screen:not(.short-screen) #hud-root .flight-map.expanded {
+    --chart-top:48px;
+    --thumb-height:132px;
+  }
+  html.touch-flight #hud-root .flight-map.expanded .flight-map-bar { padding:2px; gap:2px }
+  html.touch-flight #hud-root .flight-map.expanded button { flex:1 1 26px; min-width:24px; height:30px }
+}
+html.touch-flight:not([data-map-side=off]) #hud-root .flight-map.expanded:not([hidden]) {
+  display:flex;
+  flex-direction:column;
+}
+html.touch-flight #hud-root .flight-map.expanded canvas { flex:auto; min-height:0 }
+@container chart (max-height:118px) {
+  /* Beside the canvas, the key costs no vertical space on short phones. */
+  .flight-map.expanded #chart-key:not([hidden]) {
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:0;
+    width:54px;
+    padding:2px;
+    flex-direction:column;
+    align-items:flex-start;
+    font-size:10px;
+  }
+  .flight-map.expanded #chart-key [data-band] { flex-direction:row }
+  .flight-map.expanded #chart-key [data-band]::before { width:6px; height:6px }
+  .flight-map.expanded:has(#chart-key:not([hidden])) :is(canvas,.flight-map-bar) {
+    margin-left:54px;
+    width:calc(100% - 54px);
+  }
 }

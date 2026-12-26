@@ -40,6 +40,7 @@ import { NatureWeather } from '../graphics/NatureWeather';
 import { EvacMission } from './EvacMission';
 import { dispatchEvac, ashfallAt } from './EvacRoutes';
 import { Volcano } from '../graphics/Volcano';
+import {prepareFlightChart} from '../ui/ChartTile';
 import { FlightVR } from './FlightVR';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
@@ -1259,6 +1260,7 @@ export class GameEngine {
       }
     }
     this.world = new PacificWorld(this.scene,useTasman,config.pacificMap);
+    if(!useTasman)prepareFlightChart(config.pacificMap??'lagoon');
     this.tasman = useTasman ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
     if(config.tasmanArena)this.world.regionalTerrain=this.tasman;
     setTasmanGround(this.localArena && config.tasmanArena ? this.tasman : undefined);

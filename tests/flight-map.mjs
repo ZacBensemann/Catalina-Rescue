@@ -30,7 +30,7 @@ function setup(t,width=204,height=161){
     stroke(){if(this.path)strokes.push([this.strokeStyle,...this.path]);}
   };
   const createElement=()=>({clientWidth:width,clientHeight:height,getContext(){return Object.assign(Object.create(ctx),{canvas:this});},
-    append:noop,setAttribute:noop,classList:{add:noop},remove:noop});
+    append:noop,setAttribute:noop,classList:{add:noop,toggle:noop},remove:noop});
   globalThis.window={addEventListener:noop};
   globalThis.document={createElement,documentElement:{dataset:{}}};
   const map=new FlightMap(createElement());
@@ -95,10 +95,9 @@ test('edge counts are per team, reset on each draw and leave close threats intac
 });
 
 test('Storm Reach starts with land in view, preserves pilot zoom and restores the combat scale',t=>{
-  const {draw,fills,map}=setup(t);
+  const {draw,tiles,map}=setup(t);
   assert.equal(draw('free'),'4 km');
-  const visible=fills.filter(([color,x,y,r])=>color==='#648361' && y+r>0 && y-r<161 && x+r>0 && x-r<204);
-  assert.ok(visible.some(([,x])=>x<102) && visible.some(([,x])=>x>102));
+  assert.ok(tiles.some(([,x,,w])=>x+w/2<102) && tiles.some(([,x,,w])=>x+w/2>102));
   map.plus.onclick();
   assert.equal(draw('free'),'2 km');
   map.plus.onclick();
@@ -128,4 +127,22 @@ test('Team flight map labels are colored by carrier and retire after the sortie'
   assert.deepEqual(labels.filter(([,id])=>id.startsWith('CV-')),[['#ff8080','CV-47'],['#6cdcff','CV-48']]);
   draw('free','lagoon');
   assert.ok(!labels.some(([,id])=>id.startsWith('CV-')));
+});
+
+for(const region of ['lagoon','spires','reach','coral'])test(region+' draws eight terrain tiles at overview zoom and a metric grid on expansion',t=>{
+  const {draw,tiles,map,labels}=setup(t,400,315);
+  draw('free',region);
+  map.toggle();
+  for(let i=0;i<5;i++)map.minus.onclick();
+  assert.equal(draw('free',region),'64 km');
+  assert.equal(tiles.length,8);
+  assert.ok(labels.some(([,label])=>label==='8 km'));
+  const cached=tiles.map(([tile])=>tile);
+  draw('free',region);
+  tiles.forEach(([tile,x,y,w,h],i)=>{
+    assert.equal(tile,cached[i]);
+    const island=pacificMaps[region].islands[i];
+    assert.ok(Math.abs(x+w/2-200-island.x/160)<.001);
+    assert.ok(Math.abs(y+h/2-157.5-(island.z-130)/160)<.001);
+  });
 });

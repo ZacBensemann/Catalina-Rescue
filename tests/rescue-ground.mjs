@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pacificMaps} from '../src/world/PacificMaps.ts';
-import {rescueGround} from '../server/rescue-ground.mjs';
+// Keep the standalone referee cache independent from PacificWorld's vertex upload.
+import {rescueGround} from '../server/rescue-ground.mjs?standalone';
 import {terrain} from './nature-world.mjs';
 
 for(const map of Object.keys(pacificMaps)){
