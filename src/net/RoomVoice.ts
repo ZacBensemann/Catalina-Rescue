@@ -26,7 +26,7 @@ function position(row?: Pilot) {
   // Dead aircraft retain their last pose for crash effects. Only a live
   // parachute or survivor can use the radio after leaving the aircraft.
   const s = row.rescue;
-  const p = row.hp === 0 && row.bailed && s && !s.savedBy ? [s.x,s.y,s.z] :
+  const p = row.hp === 0 && (row.bailed || row.sunk) && s && !s.savedBy ? [s.x,s.y,s.z] :
     !row.bailed && row.hp > 0 && Array.isArray(row.pose) ? row.pose : undefined;
   if (p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])) return p;
 }
@@ -53,7 +53,7 @@ export class RoomVoice {
   private nearbyRoom?: string | null;
   private nearbySide?: Pilot['team'];
   private nearbyLife?: number;
-  private nearbyBailed = false;
+  private nearbySurvivor = false;
   private nearbyExpiry = 0;
   private nearbyTimer?: number;
   private listeners = new Map<string,number>();
@@ -244,7 +244,7 @@ export class RoomVoice {
     const now = performance.now();
     const reset = state.id !== this.nearbyArena || net.roomCode !== this.nearbyRoom ||
       own.life !== this.nearbyLife || own.team !== this.nearbySide ||
-      !!own.bailed !== this.nearbyBailed || now >= this.nearbyExpiry;
+      !!(own.bailed || own.sunk) !== this.nearbySurvivor || now >= this.nearbyExpiry;
     this.nearbyExpiry = now + 750;
     if (this.nearbyTimer === undefined) this.checkNearby();
     const next = new Map<string,number>();
@@ -266,7 +266,7 @@ export class RoomVoice {
     this.nearbyRoom = net.roomCode;
     this.nearbyLife = own.life;
     this.nearbySide = own.team;
-    this.nearbyBailed = !!own.bailed;
+    this.nearbySurvivor = !!(own.bailed || own.sunk);
     this.listeners = next;
     if (reset && this.nearbyOnly) this.disarm();
     else {

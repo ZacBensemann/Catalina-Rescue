@@ -1,4 +1,5 @@
 #respawn-kit {
+  container: loadout / inline-size;
   --kit-width: 440px;
   --kit-bottom: max(14px, env(safe-area-inset-bottom));
   position: absolute;
@@ -185,6 +186,17 @@ html #hud-root:has(#respawn-kit.manual:not([hidden])) :is(#duel-fate:not(:empty)
 }
 @media(max-width:360px){
   #respawn-kit.manual .kit-picker { grid-template-columns:36px minmax(0,1fr) 36px }
+}
+/* The HUD zoom can leave less space than a viewport query reports.
+   Shrink the arrow columns in CSS pixels only as the labels need room. */
+@container loadout (max-width:306px) {
+  #respawn-kit.manual .kit-picker { grid-template-columns:34px minmax(0,1fr) 34px }
+  #respawn-kit.manual .kit-picker small { letter-spacing:0; font-size:9px }
+  #respawn-kit.manual .kit-picker kbd { display:none }
+}
+@container loadout (max-width:254px) {
+  #respawn-kit.manual .kit-picker { grid-template-columns:28px minmax(0,1fr) 28px }
+  #respawn-kit.manual output { font-size:10px }
 }
 
 /* Show the hat or D-pad axes in the shortcut slot on a connected controller. */

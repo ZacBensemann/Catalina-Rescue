@@ -834,6 +834,7 @@ function simulate(room,a,activeBots,now){
     if(a.winner)break;
     if(r.hp && r.leak && advanceFlood(r,dt,now)){
       r.sunk=true;
+      startRescue(r,now,a.map);
       down(a,r,scorer(a,r.lastHitBy),now);
     }
   }

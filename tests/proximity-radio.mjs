@@ -96,6 +96,28 @@ test('Nearby gates each sender at 1 km in 3D, with hysteresis, preserving playba
   assert.deepEqual(live(),[]);
 });
 
+test('A submerged Catalina has no radio, but its live raft can call nearby pilots until recovery',async t=>{
+  const {voice,send,own,other,live}=await setup(t);
+  voice.setNearbyOnly(true);
+  send();
+  voice.setOpenMic(true);
+  Object.assign(own,{hp:0,sunk:true,rescue:{x:0,y:0,z:1800}});
+  send();
+  assert.equal(voice.openMic,false);
+  voice.setTalking(true);
+  assert.deepEqual(live(),[]);
+  Object.assign(other,{hp:0,sunk:true,rescue:{x:0,y:0,z:1820}});
+  send();
+  assert.deepEqual(live(),['enemy']);
+  other.rescue=undefined;
+  send();
+  assert.deepEqual(live(),[]);
+  own.rescue.savedBy='ally';
+  send();
+  assert.equal(voice.canTransmit,false);
+  assert.equal(voice.talking,false);
+});
+
 test('Nearby uses parachutes and rafts, never a death pose, a rescued pilot or a forged snapshot',async t=>{
   const {voice,send,own,other,live}=await setup(t);
   voice.setNearbyOnly(true);

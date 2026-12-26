@@ -42,6 +42,8 @@
   -webkit-touch-callout:none;
 }
 #rescue-display #rescue-signal { padding:0 9px; font:750 13px/1 system-ui; color:#092334; background:#ffc36b }
+#rescue-display #rescue-signal[data-key]:not([data-key=""])::after { content:' · ' attr(data-key) }
+html.touch-flight #rescue-display #rescue-signal[data-key]::after { content:none }
 #rescue-display #rescue-signal[aria-pressed=true] { background:#8ff0d7 }
 #rescue-display button:active { color:#092334; background:#ffc36b }
 #rescue-display button:focus-visible { outline:2px solid white; outline-offset:1px }
@@ -52,16 +54,49 @@
   #rescue-display { font-size:11px; padding:4px; gap:3px; top:54px; width:min(242px,94%) }
   #rescue-display[data-role=down] { bottom:calc(138px + env(safe-area-inset-bottom)); width:min(394px,96%) }
   #rescue-display #rescue-signal { font-size:11px; padding:0 5px }
+  #rescue-display .rescue-readout span { white-space:normal; text-wrap:balance }
+  #rescue-display .rescue-readout strong { letter-spacing:0 }
 }
-@media(max-width:660px) and (min-height:521px) {
-  html.touch-flight #hud-root:has(#respawn-kit.manual:not([hidden])) #rescue-display[data-role=down] {
-    bottom:calc(298px + env(safe-area-inset-bottom));
+/* Steering and SOS replace the touch stick until launch. Keep the kit
+   and beacon together at the bottom, even in portrait or timed respawns. */
+html.touch-flight #hud-root:has(#rescue-display[data-role=down]:not([hidden])) {
+  #touch-pilot { display:none!important }
+  #respawn-kit { --kit-bottom:max(6px,env(safe-area-inset-bottom)) }
+}
+@media(min-width:840px) and (max-height:520px) {
+  /* Put rescue and launch under separate thumbs, clear of the raft. */
+  html.touch-flight #hud-root:has(#rescue-display[data-role=down]:not([hidden])):has(#respawn-kit.manual:not([hidden])) {
+    #rescue-display {
+      width:min(378px,calc(50% - 12px - env(safe-area-inset-left)));
+      transform:translateX(calc(-100% - 4px));
+      bottom:max(6px,env(safe-area-inset-bottom));
+      min-height:84px;
+      font-size:12px;
+    }
+    #respawn-kit {
+      width:min(394px,calc(50% - 12px - env(safe-area-inset-right)));
+      transform:translateX(4px);
+    }
   }
 }
 @media(max-width:560px) {
   #rescue-display[data-role=pilot] { top:auto; bottom:calc(296px + env(safe-area-inset-bottom)) }
 }
-@media(max-width:350px) {
-  #rescue-display[data-role=down] { width:99%; padding-inline:2px }
+@media(max-width:400px) {
+  /* The loadout header can wrap at 135% HUD zoom. Give the canopy
+     controls their own row so the centre readout stays legible. */
+  #rescue-display[data-role=down] {
+    width:98%; padding-inline:3px;
+    bottom:calc(156px + env(safe-area-inset-bottom));
+  }
+  #rescue-display[data-role=down]:not([hidden]):has(#rescue-left:not([hidden])) {
+    display:grid;
+    grid-template-columns:44px minmax(0,1fr) 44px;
+    grid-template-areas:'left readout right' 'left signal right';
+    #rescue-left { grid-area:left }
+    #rescue-right { grid-area:right }
+    .rescue-readout { grid-area:readout }
+    #rescue-signal { grid-area:signal }
+  }
   #rescue-display #rescue-signal { padding-inline:3px }
 }

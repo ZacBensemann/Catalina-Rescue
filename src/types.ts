@@ -276,6 +276,7 @@ export interface HudSnapshot {
   sortie?: 'dogfight' | 'free' | 'circuit';
   fps: number;
   speedKnots: number;
+  groundSpeedMs?:number;
   altitudeMeters: number;
   verticalSpeedMs: number;
   headingDeg: number;

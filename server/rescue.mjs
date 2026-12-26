@@ -1,9 +1,34 @@
 import {rescueGround} from './rescue-ground.mjs';
 
-// A bailout keeps the aircraft's last pose for the wreck. Its pilot has
-// an independent trajectory, measured from the referee's bailout time.
+// Preserve the wreck pose for replays. A flooded hull leaves its pilot
+// directly on the water, with no inherited momentum or canopy descent.
 export function startRescue(r,now,map){
-  const [x,y,z,,,,,vx,,vz]=r.pose;
+  if(r.bot || r.rescue || !r.pose)return;
+  let [x,y,z,,,,,vx,,vz]=r.pose;
+  if(r.sunk){
+    // advanceFlood already validated fresh water contact, including for
+    // legacy clients. Reject a reported waterline inside mapped terrain.
+    if(r.model!=='catalina' || r.onWater===false || rescueGround(map,x,z)>0)return;
+    x=Math.round(x*10)/10;
+    z=Math.round(z*10)/10;
+    if(rescueGround(map,x,z)>0)return;
+    // Float clear of the sinking wing. Prefer the bow so that the wreck
+    // remains visible behind the survivor. Never move a raft across a beach.
+    const course=Math.atan2(vx,-vz);
+    for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+      const dx=Math.sin(course+offset),dz=-Math.cos(course+offset);
+      let clear=true;
+      for(let i=1;i<=24;i++){
+        if(rescueGround(map,x+i*dx,z+i*dz)>0){clear=false;break;}
+      }
+      if(!clear)continue;
+      const px=Math.round((x+24*dx)*10)/10,pz=Math.round((z+24*dz)*10)/10;
+      if(rescueGround(map,px,pz)>0)continue;
+      x=px;z=pz;
+      break;
+    }
+    y=vx=vz=0;
+  }
   const heading=vx||vz?Math.atan2(vx,-vz):0;
   const speed=Math.min(95,Math.hypot(vx,vz));
   r.rescue={x,y,z,map,heading,speed,at:now,until:now+120000,
@@ -59,11 +84,11 @@ export function releasePickup(s){
 
 export function rescueInput(r,kind,data,now){
   const s=r.rescue;
-  if(!s || !r.bailed || r.hp || r.launch || s.savedBy || s.onLand || now>=s.until)return;
+  if(!s || !(r.bailed || r.sunk) || r.hp || r.launch || s.savedBy || s.onLand || now>=s.until)return;
   if(kind==='arenaSignal'){
     s.signal=s.signal?0:Math.ceil((s.until-now)/1000);
     releasePickup(s);
-  }else if(Number.isFinite(data.turn) && Math.abs(data.turn)<=1){
+  }else if(s.y>0 && Number.isFinite(data.turn) && Math.abs(data.turn)<=1){
     move(s,now);
     s.turn=data.turn;
     s.turnUntil=now+500;

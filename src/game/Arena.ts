@@ -56,6 +56,14 @@ export type ArenaState={
 };
 const points=(kills:number,assists=0)=>kills*1000+assists*250;
 
+// Older bailout snapshots can animate a local descent without a rescue
+// record. A sinking never has that fallback, even after its beacon expires.
+function survivor(row:Row){
+  return !row.hp && !row.bot && (row.sunk
+    ? row.rescue?.y===0 && !row.rescue.onLand
+    : !!row.bailed);
+}
+
 // Bake the gear-up exterior once per fighter type. Keep painted surfaces,
 // canopy and prop blur, but combine all solid trim into a single draw.
 function fighterTemplate(scene:Scene,kind:Exclude<ArenaModelId,'catalina'>):Group {
@@ -185,7 +193,7 @@ export class Arena {
   }
   private get canSignal(){
     const row=this.own;
-    return !!row?.bailed && !row.hp && !!row.rescue && !row.rescue.savedBy && !row.rescue.onLand &&
+    return !!row && survivor(row) && !!row.rescue && !row.rescue.savedBy && !row.rescue.onLand &&
       !this.pendingLaunch && !this.contactsExpired && !this.state.winner;
   }
   signalBail(){
@@ -198,7 +206,7 @@ export class Arena {
   }
   steerBail(turn:number){
     const row=this.own;
-    if(!this.canSignal || !row?.rescue || row.rescue.y<=1){
+    if(!this.canSignal || !row?.bailed || row.sunk || !row.rescue || row.rescue.y<=1){
       this.steering=false;
       this.nextSteerAt=0;
       return;
@@ -219,13 +227,13 @@ export class Arena {
     const rows=this.state.rows;
     for(const [id,entry] of this.chutes){
       const row=rows.find(r=>r.id===id);
-      if(!row?.bailed || row.hp || row.life!==entry.life || row.rescue?.savedBy){
+      if(!row || !survivor(row) || row.life!==entry.life || row.rescue?.savedBy){
         entry.chute.dispose();
         this.chutes.delete(id);
       }
     }
     for(const row of rows){
-      if(!row.bailed || row.hp || row.rescue?.savedBy)continue;
+      if(!survivor(row) || row.rescue?.savedBy)continue;
       const rescue=row.rescue;
       let entry=this.chutes.get(row.id);
       if(!entry){
@@ -339,11 +347,6 @@ export class Arena {
   lossCamera(dt:number,camera:PerspectiveCamera,world:PacificWorld,fx:MissionEntities,time:number,sea:number,impact:()=>void){
     const casualty=this.own;
     if(!casualty || casualty.hp>0 || this.state.winner)return;
-    if(casualty.sunk && casualty.pose){
-      this.sinkCamera(camera,world,casualty.pose);
-      this.view='HULL SUNK';
-      return;
-    }
     if(this.playerId && this.chutes.get(this.playerId)?.chute.root.visible){
       this.view=casualty.rescue?.onLand?'LANDED':casualty.rescue && casualty.rescue.y<=1?'AWAITING RESCUE':'PARACHUTE';
       return;
@@ -372,6 +375,11 @@ export class Arena {
     const target=killer || (rescuer && rows.find(r=>r.id===rescuer && eligible(r))) ||
       rows.find(r=>r.id===this.watching && eligible(r)) || rows.find(eligible);
     if(!target){
+      if(casualty.sunk && casualty.pose){
+        this.sinkCamera(camera,world,casualty.pose);
+        this.view='HULL SUNK';
+        return;
+      }
       this.view=this.replay?.focus?this.replay.label:'';
       return;
     }
@@ -542,12 +550,12 @@ export class Arena {
     const survivors:Survivor[]=[];
     if(own && !winner && !this.contactsExpired)for(const row of this.state.rows){
       const r=row.rescue;
-      if(!r || r.onLand || !row.bailed || row.hp || (own.team && row.team!==own.team) || (!r.signal && !r.savedBy))continue;
+      if(!r || r.onLand || !survivor(row) || (own.team && row.team!==own.team) || (!r.signal && !r.savedBy))continue;
       survivors.push({...r,id:row.id,name:this.pilotName(row)});
     }
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,flags:this.state.flags,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
-      rescue:own?.rescue,rescues:own?.rescues??0,canSignal:this.canSignal,survivors,
+      sunk:!!own?.sunk,rescue:own && survivor(own)?own.rescue:undefined,rescues:own?.rescues??0,canSignal:this.canSignal,survivors,
       quickPlay:this.state.quickPlay,playerId:this.playerId,
       manualRespawn:!!this.state.manualRespawn,respawnPending:this.respawnPending,
       waitingForRespawn:!!own && !own.hp && !winner,

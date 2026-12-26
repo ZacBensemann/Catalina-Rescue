@@ -1576,14 +1576,15 @@ export class GameEngine {
       const sea=this.weatherSystem.getState().seaState;
       this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,sea);
       this.arena.sites.update(dt,this.world,this.entities,this.simTime,sea,this.camera.position);
-      this.arena.updateChutes(dt,this.world,this.simTime,sea,this.camera);
+      this.arena.updateChutes(dt,this.world,this.simTime+dt,sea,this.camera);
       // A held bailout command must be released before it can toggle the beacon.
       // Poll the assigned stick even when the regular flight simulation is stopped.
-      const canopy=state.bailed ? this.input.getPilotInput(this.config.seats.pilot,true) : null;
+      const survivor=(state.bailed || state.sunk) && this.arena.own?.rescue;
+      const canopy=survivor ? this.input.getPilotInput(this.config.seats.pilot,true) : null;
       const bailHeld=this.input.bailHeld();
-      if(state.bailed && this.arena.own?.rescue){
+      if(survivor && !survivor.savedBy){
         if(bailHeld && !this.beaconHeld)this.arena.signalBail();
-        this.arena.steerBail(this.canopyTurn || canopy?.roll || 0);
+        if(state.bailed && survivor.y>0)this.arena.steerBail(this.canopyTurn || canopy?.roll || 0);
       }else this.canopyTurn=0;
       this.beaconHeld=bailHeld;
       this.arena.holdBail(dt,bailHeld,this.input.bailKeyLabel());
@@ -1620,7 +1621,8 @@ export class GameEngine {
         }
         this.simTime+=dt;
         const weather=this.weatherSystem.update(dt,this.simTime);
-        this.world.update(this.simTime,dt,false,this.flight.position,undefined,false,weather);
+        // The nearby ocean mesh follows the survivor after the aircraft is lost.
+        this.world.update(this.simTime,dt,false,survivor && !survivor.savedBy?this.camera.position:this.flight.position,undefined,false,weather);
         if(!this.crashReplay || this.crashReplay.done)this.arena.lossCamera(dt,this.camera,this.world,this.entities,this.simTime,weather.seaState,()=>{
           this.sound.playExplosion(true);
           this.postFX.triggerDamageFlash(.5);
@@ -2628,6 +2630,7 @@ export class GameEngine {
         airfield: this.tasman ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
+        groundSpeedMs:Math.hypot(this.flight.velocity.x,this.flight.velocity.z),
         altitudeMeters: this.carrierLaunch && this.flight.groundHeight!==null ? Math.max(0,this.flight.position.y-1.5) : this.flight.telemetry.altitudeMeters,
         verticalSpeedMs: this.flight.telemetry.verticalSpeedMs,
         headingDeg: this.flight.telemetry.headingDeg,

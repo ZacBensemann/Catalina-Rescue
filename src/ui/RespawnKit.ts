@@ -96,6 +96,9 @@ export class RespawnKit {
 
   private keydown=(event:KeyboardEvent)=>{
     const confirm=this.manual && (event.code==='Enter' || event.code==='NumpadEnter');
+    // The kit listens in capture, before a focused SOS or canopy button
+    // can consume Enter. Let that button handle its own activation.
+    if(confirm && event.target instanceof HTMLElement && event.target.closest('#rescue-display button'))return;
     if((!confirm && event.code!=='Digit7' && event.code!=='Digit8') || this.remapped.includes(event.code) ||
        event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey ||
        !this.panel.getClientRects().length || document.querySelector('dialog[open]') ||

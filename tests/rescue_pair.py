@@ -177,6 +177,14 @@ def check(host, guest, errors):
     guest.screenshot(path=shots/'rescue-beacon.png')
     host.wait_for_function('rescuePair.beacon.y===0', timeout=45000)
     expect(down.locator('strong')).to_have_text('In the water')
+    # Enter on a focused SOS button must not launch the selected aircraft.
+    # Space should toggle the same button without firing the pilot's guns.
+    expect(host.locator('#kit-respawn')).to_be_enabled()
+    signal.press('Enter')
+    expect(signal).to_have_attribute('aria-pressed', 'false')
+    signal.press('Space')
+    expect(signal).to_have_attribute('aria-pressed', 'true')
+    assert host.evaluate('rescuePair.own.life') == old_life
     host.screenshot(path=shots/'rescue-survivor.png')
     guest.evaluate("rescuePair.approach='fast'")
     guest.wait_for_function('rescuePair.own?.pose?.[1]===2')

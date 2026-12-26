@@ -41,7 +41,12 @@ export class RescueDisplay {
     this.signal.onclick=()=>{if(!root.hidden&&!this.signal.hidden)toggleSignal();};
     root.onmousedown=e=>e.stopPropagation();
     root.onpointerdown=e=>e.stopPropagation();
-    root.onkeydown=e=>{if(e.code==='Space'||e.code==='Enter')e.stopPropagation();};
+    root.onkeydown=e=>{
+      if(e.key==='Enter'||e.code==='Space'){
+        e.stopPropagation();
+        if(e.repeat)e.preventDefault();
+      }
+    };
     this.bind(this.left,-1);
     this.bind(this.right,1);
     window.addEventListener('blur',this.release);
@@ -59,14 +64,14 @@ export class RescueDisplay {
       if(e.pointerId===this.pointer)this.release();
     };
     button.onkeydown=e=>{
-      if(e.code!=='Space'&&e.code!=='Enter')return;
+      if(e.code!=='Space'&&e.key!=='Enter')return;
       e.preventDefault();
       if(!e.repeat&&this.pointer===undefined&&!this.keyboard){
         this.keyboard=button;
         this.steer(turn);
       }
     };
-    button.onkeyup=e=>{if(e.code==='Space'||e.code==='Enter')this.release();};
+    button.onkeyup=e=>{if(e.code==='Space'||e.key==='Enter')this.release();};
     button.onblur=()=>{if(this.keyboard===button)this.release();};
   }
 
@@ -112,17 +117,22 @@ export class RescueDisplay {
       if(!r||r.onLand)return this.hide();
       const pilot=(id:string)=>a.ranks.find(p=>p.id===id)?.name??'a Catalina';
       if(r.savedBy)return this.show(true,'Rescued by '+pilot(r.savedBy),a.manualRespawn?'Respawn when ready':'Returning to flight');
-      const turn=r.y>1;
+      const turn=!a.sunk&&r.y>1;
       const sending=r.signal>0;
       const canSignal=a.canSignal&&!a.local&&a.ranks.some(p=>!p.mine&&!p.skill&&(!a.teams||p.team===a.team));
       if(!turn&&!sending&&!canSignal)return this.hide();
-      const shortcut=a.bailKey&&a.bailKey!=='Unbound'?' · '+a.bailKey:'';
-      write(this.signal,(sending?'Stop SOS':'Signal SOS')+shortcut);
+      const shortcut=a.bailKey&&a.bailKey!=='Unbound'?a.bailKey:'';
+      if(this.signal.dataset.key!==shortcut)this.signal.dataset.key=shortcut;
+      write(this.signal,sending?'Stop SOS':'Signal SOS');
       if(this.signal.getAttribute('aria-pressed')!==String(sending))
         this.signal.setAttribute('aria-pressed',String(sending));
-      const title=r.by?'Boarding · '+pilot(r.by):turn?'Parachute · '+Math.ceil(r.y)+' m':'In the water';
-      const detail=r.progress>0?'Stay aboard · '+Math.floor(r.progress*100)+'%':
-        (turn?'Roll to steer':sending?'Await pickup':'Call for help')+(sending?' · SOS '+Math.ceil(r.signal)+'s':canSignal?' · SOS off':'');
+      const title=r.by?'Boarding · '+pilot(r.by):turn?'Parachute · '+Math.ceil(r.y)+' m':
+        a.sunk?'Life raft · Hull sunk':'In the water';
+      const timer='SOS '+Math.ceil(r.signal)+'s';
+      const detail=r.progress>0?'Pickup · '+Math.floor(r.progress*100)+'%':
+        turn?'Roll to steer'+(sending?' · '+timer:canSignal?' · SOS off':''):
+        sending?timer+(a.manualRespawn?' · Await Catalina':' · Respawn held'):
+        a.manualRespawn?'Call a Catalina or respawn':'SOS delays respawn';
       return this.show(true,title,detail,r.progress,turn,canSignal||sending);
     }
     if(a.rescues>this.count)this.thanksUntil=performance.now()+3800;
@@ -147,7 +157,8 @@ export class RescueDisplay {
       target.progress>0?'Hold · '+Math.floor(target.progress*100)+'%':
       target.y>1?'Chute · '+Math.ceil(target.y)+' m':
       !snap.isOnWater?'Land within 60 m':
-      distance>60?'Taxi within 60 m':snap.speedKnots>23?'Slow to 23 kt':'Hold 3 s · ≤23 kt';
+      distance>60?'Taxi within 60 m':
+      (snap.groundSpeedMs??snap.speedKnots/1.94384)>12?'Slow to 23 kt over water':'Hold 3 s · ≤23 kt';
     this.show(false,'SOS · '+target.name,course+' · '+hint,target.progress);
   }
 

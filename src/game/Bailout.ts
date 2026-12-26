@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type {PacificWorld} from '../world/PacificWorld';
 import {rescueFlare} from '../graphics/RescueFlare.ts';
+import {survivalRaft,releaseRaft} from '../graphics/SurvivalRaft.ts';
 
 type RescueState = {x:number,y:number,z:number,signal:number,progress:number,by?:string,savedBy?:string,onLand?:boolean};
 
@@ -40,7 +41,7 @@ function silk(){
 }
 
 // Batch the helmet, goggles, flight suit, life vest and boots in one draw.
-function pilot(seated=false){
+function pilot(){
   const v:number[]=[],c:number[]=[],idx:number[]=[];
   const unit=new T.SphereGeometry(1,8,6);
   const p=unit.attributes.position,color=new T.Color();
@@ -55,32 +56,6 @@ function pilot(seated=false){
     for(const n of unit.index!.array)idx.push(base+n);
   }
   const leather=0x39281d,suit=0x566443;
-  if(seated){
-    // The floor, inflatable tubes, reinforcement bands and grab line all
-    // share the seated airman's vertex buffer. Origin at the pilot's chest.
-    part(0x514829,0,-.39,-.29,.77,.09,1.05);
-    part(0xf34013,-.42,-.22,-.5,.15,.13,.24);
-    part(0xffefd2,-.42,-.215,-.5,.155,.135,.05);
-    const tube=(size:number,offset:number,y:number,rope:boolean)=>{
-      for(let j=0;j<48;j++){
-        const base=v.length/3;
-        color.setHex(rope?0xffebbd:j%6===0?0x39342e:j%6===1?0xffefbb:0xffbc0b);
-        for(let k=j;k<=j+1;k++){
-          const angle=k*Math.PI/24;
-          for(let i=0;i<8;i++){
-            const a=i*Math.PI/4,r=offset+size*Math.cos(a);
-            v.push((.7+r)*Math.sin(angle),y+size*Math.sin(a)-(rope ? .095*Math.abs(Math.sin(4*angle)) : 0),
-              (1+r)*Math.cos(angle)-.29);
-            c.push(color.r,color.g,color.b);
-            const n=base+i,m=base+(i+1)%8;
-            if(k===j)idx.push(n,n+8,m,m,n+8,m+8);
-          }
-        }
-      }
-    };
-    tube(.2,0,-.29,false);
-    tube(.014,.2,-.21,true);
-  }
   part(suit,0,0,0,.26,.43,.17);
   part(leather,0,.09,.17,.24,.28,.11);
   part(0xffbb26,0,.27,0,.28,.16,.21);
@@ -88,15 +63,6 @@ function pilot(seated=false){
   part(0xfee1a6,0,.54,0,.16,.13,.17);
   part(0x1a3040,0,.48,-.1,.16,.07,.1);
   for(const s of [-1,1]){
-    if(seated){
-      part(suit,s*.29,.21,0,.09,.17,.09,0,s*.35);
-      part(suit,s*.37,.51,0,.08,.19,.08,-.3,s*.15);
-      part(leather,s*.4,.71,-.05,.08,.1,.08);
-      part(suit,s*.14,-.18,-.2,.13,.13,.26);
-      part(suit,s*.15,-.18,-.53,.1,.1,.22);
-      part(leather,s*.15,-.135,-.76,.105,.15,.115);
-      continue;
-    }
     part(suit,s*.31,.39,0,.09,.24,.08,.15,.4*s);
     part(leather,s*.39,.59,0,.08,.095,.08);
     part(0x242927,s*.14,.03,-.14,.035,.28,.045);
@@ -119,13 +85,14 @@ export class Bailout {
   private age=0;
   private grounded=false;
   private tracking=false;
-  private raft?:ReturnType<typeof pilot>;
+  private raft?:ReturnType<typeof survivalRaft>;
   private flare?:ReturnType<typeof rescueFlare>;
 
   constructor(scene:T.Scene,pose:number[]){
     this.root.position.fromArray(pose);
     this.velocity.fromArray(pose,7).clampLength(0,95);
     this.velocity.y=T.MathUtils.clamp(this.velocity.y,-25,12);
+    this.root.rotation.order='YXZ';
     this.root.rotation.y=Math.atan2(-this.velocity.x,-this.velocity.z);
     this.lines.geometry.setAttribute('position',this.cords.setUsage(T.DynamicDrawUsage));
     this.lines.frustumCulled=false;
@@ -161,8 +128,7 @@ export class Bailout {
       this.grounded=afloat || !!rescue.onLand || (ground>0 && rescue.y<=ground+1.1);
       if(afloat){
         if(!this.raft){
-          this.raft=pilot(true);
-          this.raft.name='Survivor raft';
+          this.raft=survivalRaft();
           this.root.add(this.raft);
         }
         p.y=world.getWaveHeight(p.x,p.z,time,sea)+.46;
@@ -182,8 +148,15 @@ export class Bailout {
       this.jumper.visible=!afloat;
       this.canopy.visible=this.lines.visible=!this.grounded;
       if(this.grounded){
-        this.root.rotation.x=afloat ? .06*Math.sin(time*1.7) : 0;
-        this.root.rotation.z=afloat ? .085*Math.cos(time*1.2) : 0;
+        if(afloat){
+          // Fit the hull to the same swell as the nearby water mesh. A fixed
+          // rocking cycle can bury the front tube when sailing across waves.
+          const yaw=this.root.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+          const pitch=world.getWaveHeight(p.x-s,p.z-c,time,sea)-world.getWaveHeight(p.x+s,p.z+c,time,sea);
+          const roll=world.getWaveHeight(p.x+c,p.z-s,time,sea)-world.getWaveHeight(p.x-c,p.z+s,time,sea);
+          this.root.rotation.x=Math.atan2(pitch,2);
+          this.root.rotation.z=Math.atan2(roll,Math.hypot(2,pitch));
+        }else this.root.rotation.x=this.root.rotation.z=0;
         if(camera)this.follow(camera,world,6,.5,2.45,Math.PI+.45*Math.sin(time*.35));
         return;
       }
@@ -240,7 +213,8 @@ export class Bailout {
 
   dispose(){
     this.root.removeFromParent();
-    for(const part of [this.jumper,this.lines,this.canopy,this.raft,this.flare]){
+    if(this.raft)releaseRaft(this.raft);
+    for(const part of [this.jumper,this.lines,this.canopy,this.flare]){
       if(!part)continue;
       part.geometry.dispose();
       part.material.dispose();
