@@ -2,24 +2,25 @@ import {Color} from 'three';
 import type {alpineColor} from '../graphics/AlpineSurface.ts';
 import {queenstownGrid} from './QueenstownGrid.ts';
 import {hasHaweaVertex,wanakaGrid} from './WanakaGrid.ts';
+import {milfordGrid} from './MilfordGrid.ts';
 
 // Share the original raster request across Ops, preflight and the pilot.
 // Preparing the coastline and building 3D scenery remain pilot-only work.
-const grids=new Map<boolean,Promise<Float32Array>>();
+const grids=new Map<string,Promise<Float32Array>>();
 const charts=new WeakMap<Float32Array,HTMLCanvasElement>();
-export function loadAlpineGrid(wanaka:boolean){
-  const cached=grids.get(wanaka);
+export function loadAlpineGrid(wanaka:boolean,milford=false){
+  const file=milford?'milford.bin':wanaka?'wanaka.bin':'queenstown.bin';
+  const cached=grids.get(file);
   if(cached)return cached;
-  const file=wanaka?'wanaka.bin':'queenstown.bin';
   const request=fetch(new URL(file,document.baseURI)).then(async response=>{
-    if(!response.ok)throw Error((wanaka?'Wānaka':'Queenstown')+' terrain unavailable');
+    if(!response.ok)throw Error((milford?'Milford Sound':wanaka?'Wānaka':'Queenstown')+' terrain unavailable');
     const raw=new Int16Array(await response.arrayBuffer());
-    return wanaka?wanakaGrid(raw):queenstownGrid(raw);
+    return milford?milfordGrid(raw):wanaka?wanakaGrid(raw):queenstownGrid(raw);
   }).catch(error=>{
-    grids.delete(wanaka);
+    grids.delete(file);
     throw error;
   });
-  grids.set(wanaka,request);
+  grids.set(file,request);
   return request;
 }
 

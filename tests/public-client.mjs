@@ -38,7 +38,8 @@ test('The public directory and existing private list remain distinct on the wire
 
 for(const [map,spawn,pos] of [
   ['queenstown','peaks',{x:1700,y:1580,z:10300}],
-  ['wanaka','hawea',{x:1800,y:510,z:-15800}]
+  ['wanaka','hawea',{x:1800,y:510,z:-15800}],
+  ['milford','falls',{x:-5140,y:320,z:-7050}]
 ])test(map+' public free flight accepts a late Cessna wingman without exposing the private flight plan',
   {timeout:5000},async t=>{
     const relay=createRelayServer({serveGame:(_,res)=>res.end()});
@@ -79,6 +80,7 @@ for(const [map,spawn,pos] of [
     assert.equal((await roster).alpineFlightBlocked,undefined);
     assert.equal(room.wanakaBlocked,undefined);
     assert.equal(room.wanakaBattleBlocked,undefined);
+    assert.equal(room.milfordBlocked,undefined);
     const received=wait(guest,'snapshot');
     assert.ok(host.broadcastWorldSnapshot(snapshot,150));
     const world=await received;
@@ -87,7 +89,7 @@ for(const [map,spawn,pos] of [
     const reply=wait(host,'wingman');
     assert.ok(guest.sendWingmanState({flightId:81,name:'free',airframe:'rescue',pose:ship,turret}));
     assert.deepEqual((await reply).pose,ship);
-    if(map==='wanaka')return;
+    if(map!=='queenstown')return;
     // Reuse both connections to verify that a rescue has a distinct public
     // identity while its private search route travels only to the wing.
     const rescue={...extra,flightId:82,alpineModel:'catalina',alpineSpawn:'bay',
@@ -169,7 +171,7 @@ test('A listing request cannot carry an existing ticket, private code or profile
   net.leaveRoom();
   assert.equal(await net.joinListing('12345','Crew'),null);
   assert.equal(await net.joinListing(listing,'Crew'),null);
-  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,alpineFlight:true,alpineRescue:true});
+  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,milford:true,alpineFlight:true,alpineRescue:true});
   await net.joinRoom('12345','Crew');
   assert.equal(messages[2].scoreTicket,'private');
 });

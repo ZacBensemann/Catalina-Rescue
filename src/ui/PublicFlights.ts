@@ -82,10 +82,10 @@ export class PublicFlights {
         const title=document.createElement('strong');
         const info=document.createElement('span');
         const button=document.createElement('button');
-        const map=room.map==='wanaka'?'Wānaka · NZWF':room.map==='queenstown'?'Queenstown · NZQN':room.map==='tasman'?'Tasman · Motueka':
+        const map=room.map==='milford'?'Milford Sound · NZMF':room.map==='wanaka'?'Wānaka · NZWF':room.map==='queenstown'?'Queenstown · NZQN':room.map==='tasman'?'Tasman · Motueka':
           room.map&&Object.hasOwn(pacificMaps,room.map)?pacificMaps[room.map as PacificMap].name:'';
         const mode=modes.get(room.mode??'');
-        const alpineFlight=(room.map==='queenstown'||room.map==='wanaka') && room.mode==='free';
+        const alpineFlight=(room.map==='queenstown'||room.map==='wanaka'||room.map==='milford') && room.mode==='free';
         title.textContent=room.active?(alpineFlight?'Free flight · Live':mode??'In flight'):mode?'In lobby · '+mode:'In lobby';
         info.textContent=(map?map+' · ':'')+room.players+' / '+room.capacity+' pilots';
         button.type='button';

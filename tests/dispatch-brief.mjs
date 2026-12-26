@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {arenaTimePlan, dispatchBrief} from '../src/ui/DispatchBrief.ts';
+import {arenaTimePlan, dispatchBrief, milfordBrief} from '../src/ui/DispatchBrief.ts';
 import {MAX_ROOM_PLAYERS} from '../src/net/MultiplayerProtocol.ts';
 import {arenaEvent, tickArena} from '../server/arena.mjs';
 import {createControl} from '../server/control.mjs';
@@ -8,6 +8,19 @@ import {roundClock} from '../server/round-clock.mjs';
 
 const fight=(rule,limit='0',minutes='0',contact='off')=>
   dispatchBrief('dogfight',rule,'0',contact,limit,minutes)[1];
+
+test('Milford wind and queue advice stays on departure starts',()=>{
+  for(const touch of [false,true])for(const start of ['cold','runway']){
+    const [,orders]=milfordBrief(start,touch,true);
+    assert.match(orders,/Wingmen.*gap.*Runway 29.*0 kt.*320°.*50% flaps.*full power/);
+    if(start==='cold')assert.match(orders,touch?/Tap Start engine.*Release brake/:/engine.*parking brake/);
+    else assert.match(orders,touch?/Tap NAV/:/cycles destinations/);
+    assert.doesNotMatch(milfordBrief(start,touch)[1],/Wait for a gap/);
+  }
+  for(const start of ['air','bay','peaks','falls']){
+    assert.doesNotMatch(milfordBrief(start,false,true)[1],/320°|Runway 29|full power/);
+  }
+});
 
 test('Changing sorties restores the right objectives and launch labels',()=>{
   const [heading,rescue]=dispatchBrief('run');

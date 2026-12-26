@@ -1,5 +1,6 @@
-"""Discover a live flight without an invite. Run via hosted.py --only queenstown_public or wanaka_public."""
+"""Discover a live flight via hosted.py --only queenstown_public, wanaka_public or milford_public."""
 import json
+from math import cos, dist, radians, sin
 from pathlib import Path
 import re
 import sys
@@ -11,7 +12,8 @@ from public_flights import browse, url
 
 wanaka = '--wanaka' in sys.argv
 region, town, airport, surface = (
-    ('wanaka', 'Wānaka', 'NZWF', 71) if wanaka
+    ('milford', 'Milford Sound', 'NZMF', 3) if '--milford' in sys.argv
+    else ('wanaka', 'Wānaka', 'NZWF', 71) if wanaka
     else ('queenstown', 'Queenstown', 'NZQN', 47))
 
 
@@ -90,8 +92,13 @@ def check(browser):
         host.wait_for_timeout(100)
     assert len(poses) >= 3, 'Host received no sustained wingman updates'
     # A fallback terrain could advertise the right label while spawning
-    # at the other airport. Check the live wing's lake-relative altitude.
+    # at the other airport. Check the live wing's local altitude.
     assert all(surface-1 < p[1] < surface+5 for p in poses[-3:]), poses[-3:]
+    if region == 'milford':
+        # A small room reserves five slots behind the lead at -263 m.
+        # First wing occupies -285 m along the NZMF 29 centreline.
+        expected = (285*sin(radians(40)), 285*cos(radians(40)))
+        assert all(dist((x, z), expected) < 1 for x, _, z in poses[-3:]), poses[-3:]
     wing.screenshot(path=shots/f'{region}-public-wing.jpg', quality=92)
 
     wing.click('#btn-hud-lobby')

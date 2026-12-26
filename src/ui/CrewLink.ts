@@ -18,12 +18,16 @@ import './room-dock.css';
 import { landmarks } from '../world/landmarks';
 import {queenstownLandmarks} from '../world/QueenstownGrid';
 import {wanakaLandmarks} from '../world/WanakaGrid';
+import {milfordLandmarks} from '../world/MilfordGrid';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import { computeAircraftStats, type HudSnapshot } from '../types';
 import type {CrewFloodStatus} from '../game/CrewFlood';
 
 type Station = 'gunner' | 'ops' | 'wingman';
+const alpineNames={queenstown:'Queenstown',wanaka:'Wānaka',milford:'Milford Sound'} as const;
+type AlpineRegion=keyof typeof alpineNames;
+const crewLandmarks={tasman:landmarks,queenstown:queenstownLandmarks,wanaka:wanakaLandmarks,milford:milfordLandmarks};
 type LaunchKit={model:ArenaModelId,weapon:ArenaWeaponId};
 type RaftStatus=NonNullable<HudSnapshot['tasmanRescue']>;
 const raftAdvice:Record<RaftStatus['phase'],string>={
@@ -84,8 +88,7 @@ export class CrewLink {
   private canyonRace=false;
   private raceWaiting=false;
   private raftDrill=false;
-  private alpineFlight=false;
-  private wanakaFlight=false;
+  private alpineFlight?:AlpineRegion;
   private mountainRescue=false;
   private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
@@ -118,7 +121,7 @@ export class CrewLink {
   private resultVisible=false;
   // A wingman's final camera packets can arrive after the host ends a match.
   private returnedToRoom=false;
-  private chartRegion?:'queenstown'|'wanaka';
+  private chartRegion?:AlpineRegion;
   private chartSource?:Promise<{paint:typeof import('./AlpineOpsChart').drawAlpineOpsChart,relief:HTMLCanvasElement}>;
   private chartSequence=0;
   private chartRetry=0;
@@ -646,24 +649,25 @@ export class CrewLink {
       this.received = performance.now();
       this.field('#link-sortie').textContent = (this.pilot()===net.room?.hostId?'Lead flight · ':'Wing flight · ') + String(msg.data.sortie ?? 'Waiting');
       const navigation=msg.data.navigation===true && !this.raftPhase && net.mySeat!=='wingman';
+      const region=msg.data.milford===true?'milford':msg.data.wanaka===true?'wanaka':msg.data.queenstown===true?'queenstown':'tasman';
       if(navigation){
-        const target=msg.data.queenstown===true && typeof msg.data.rescueTarget==='string'
+        const target=region==='queenstown' && typeof msg.data.rescueTarget==='string'
           ? msg.data.rescueTarget.slice(0,180) : '';
         this.field('#link-navigation-prompt').hidden=!!target;
         this.field('#link-destinations').hidden=!!target;
         const detail=this.field('#link-rescue-target');
         detail.hidden=!target;
         if(target)detail.textContent=target;
-        else this.destinations(msg.data.queenstown===true,msg.data.destination,msg.data.wanaka===true);
+        else this.destinations(region,msg.data.destination);
       }
       this.field('#link-navigation').hidden=!navigation;
       const fix=msg.data.chartFix;
       if(navigation && net.mySeat==='ops' && !msg.data.rescueTarget &&
-          (msg.data.wanaka===true || msg.data.queenstown===true) &&
+          region!=='tasman' &&
           Array.isArray(fix) && fix.length===3 && fix.every(Number.isFinite) &&
           Math.abs(fix[0])<=24000 && fix[1]>=-40000 && fix[1]<=24000 &&
           typeof msg.data.destination==='number' && Number.isInteger(msg.data.destination)){
-        this.showChart(msg.data.wanaka===true,fix[0],fix[1],fix[2],msg.data.destination);
+        this.showChart(region,fix[0],fix[1],fix[2],msg.data.destination);
       }else this.clearChart();
       if(navigation)this.field('#link-mouse').hidden=true;
       // Share the read-only navigation layout without displaying the waypoint
@@ -734,13 +738,12 @@ export class CrewLink {
 
   // The active pilot's telemetry is authoritative, including on a late
   // station transfer that never saw the pre-flight map selection.
-  private destinations(alpine:boolean,destination:unknown,wanaka=false){
+  private destinations(map:AlpineRegion|'tasman',destination:unknown){
     const grid=this.field('#link-destinations');
-    const map=wanaka?'wanaka':alpine?'queenstown':'tasman';
     if(grid.dataset.map!==map){
       grid.dataset.map=map;
       grid.replaceChildren();
-      for(const [index,[name]] of (wanaka?wanakaLandmarks:alpine?queenstownLandmarks:landmarks).entries()){
+      for(const [index,[name]] of crewLandmarks[map].entries()){
         const button=document.createElement('button');
         button.type='button';
         button.textContent=name;
@@ -749,7 +752,7 @@ export class CrewLink {
           if(grid.dataset.map!==map || !pilot || !this.received || performance.now()-this.received>2500 ||
              this.returnedToRoom || this.field('#link-navigation').hidden ||
              (net.mySeat!=='ops' && net.mySeat!=='gunner'))return;
-          net.sendGameEvent('waypoint',wanaka?{index,wanaka:true}:alpine?{index,queenstown:true}:{index},pilot);
+          net.sendGameEvent('waypoint',map==='tasman'?{index}:{index,[map]:true},pilot);
         };
         grid.append(button);
       }
@@ -978,10 +981,10 @@ export class CrewLink {
     if(this.savedSeat?.view==='chart')this.savedSeat.view='below';
   }
 
-  private showChart(wanaka:boolean,x:number,z:number,heading:number,destination:number){
-    const name=(wanaka?wanakaLandmarks:queenstownLandmarks)[destination]?.[0];
-    if(!name)return;
-    const region=wanaka?'wanaka':'queenstown';
+  private showChart(region:AlpineRegion,x:number,z:number,heading:number,destination:number){
+    const name=crewLandmarks[region][destination]?.[0];
+    if(!name)return this.clearChart();
+    const wanaka=region==='wanaka',milford=region==='milford';
     const view=this.field<HTMLSelectElement>('#link-view');
     if(this.chartRegion!==region){
       this.clearChart();
@@ -1000,10 +1003,10 @@ export class CrewLink {
     // Navigation updates ride on the flight instruments. The crew device
     // renders its own relief so the pilot can stop streaming camera frames.
     this.chartSource??=Promise.all([import('./AlpineOpsChart'),import('../world/AlpineRelief')])
-      .then(async ([renderer,terrain])=>({paint:renderer.drawAlpineOpsChart,relief:await terrain.loadAlpineRelief(wanaka)}));
+      .then(async ([renderer,terrain])=>({paint:renderer.drawAlpineOpsChart,relief:await terrain.loadAlpineRelief(wanaka,milford)}));
     void this.chartSource.then(({paint,relief})=>{
       if(sequence!==this.chartSequence || view.value!=='chart')return;
-      paint(canvas,relief,wanaka,x,z,heading,destination);
+      paint(canvas,relief,wanaka,x,z,heading,destination,milford);
       canvas.dataset.map=region;
       if(canvas.dataset.destination!==name){
         canvas.dataset.destination=name;
@@ -1117,7 +1120,7 @@ export class CrewLink {
       this.field('#link-wingman p').textContent=this.raftDrill
         ? 'Catalina rescuer · Fly to the SOS. After the flare, hold on water within 60 m at 23 kt or less for 3 s.'
         : this.mountainRescue?'Mountain Rescue · Search together in Catalinas. Any pilot can land on the lake and pick up the survivors.'
-        : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over '+(this.wanakaFlight?'Wānaka':'Queenstown')+'. The host chooses the aircraft type.'
+        : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over '+alpineNames[this.alpineFlight]+'. The host chooses the aircraft type.'
         : 'Wingman '+number+' · You fly your own aircraft when the host launches.';
     }
     const selectable=this.wingMode==='choice';
@@ -1173,7 +1176,7 @@ export class CrewLink {
     this.render();
   }
 
-  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,queenstown?:unknown,wanaka?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,queenstown?:unknown,wanaka?:unknown,milford?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
     const wasRace=this.canyonRace,wasWaiting=this.raceWaiting;
     // An empty brief marks launch. Keep racing seats locked until a fresh
     // setup arrives or the guest leaves the room.
@@ -1186,8 +1189,9 @@ export class CrewLink {
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
     this.mountainRescue=data.choice==='coop-alpine' && data.map==='queenstown' && this.wingMode==='locked';
-    this.wanakaFlight=data.choice==='coop-wanaka' && data.map==='wanaka' && this.wingMode==='locked';
-    this.alpineFlight=this.wanakaFlight || this.mountainRescue || (data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked');
+    this.alpineFlight=this.mountainRescue?'queenstown':
+      this.wingMode==='locked' && (data.map==='wanaka'||data.map==='queenstown'||data.map==='milford') &&
+      data.choice==='coop-'+data.map?data.map:undefined;
     this.raftDrill=data.map==='tasman' && this.wingMode==='locked';
     // A host can change flight type without a room or seat update.
     if(net.room && (wasRace!==this.canyonRace || wasWaiting!==this.raceWaiting))this.render();
@@ -1200,7 +1204,7 @@ export class CrewLink {
     const map=data.tasmanArena===true
       ? data.wanaka===true?'wanaka':data.queenstown===true?'queenstown':'tasman'
       : String(data.map);
-    const nz=map==='tasman'||map==='queenstown'||map==='wanaka';
+    const nz=map==='tasman'||Object.hasOwn(alpineNames,map);
     this.field('#link-briefing').dataset.map=nz||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
     this.mapSelectable=!nz && data.selectable===true;
     this.field('#link-ballot').hidden=nz;
@@ -1966,14 +1970,13 @@ export class CrewLink {
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
-    const wanaka=snap.airfield?.wanaka===true;
-    const alpine=wanaka || snap.airfield?.queenstown===true;
+    const alpine=snap.airfield?.milford?'milford':snap.airfield?.wanaka?'wanaka':snap.airfield?.queenstown?'queenstown':undefined;
     const altitude=alpine && snap.airfield?.asl!==undefined?Math.round(snap.airfield.asl)+' m ASL':Math.round(snap.altitudeMeters)+' m';
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
       : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + altitude + '   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
         (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
     const mode = mountain?'Mountain Rescue · '+mountain.name:
-      bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:wanaka?'Wānaka · NZWF':alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+      bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:alpine==='milford'?'Milford Sound · NZMF':alpine==='wanaka'?'Wānaka · NZWF':alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const act=snap.director;
@@ -1988,7 +1991,7 @@ export class CrewLink {
         (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
     const result=(mountain || alpine || snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
       ? {title:mountain&&!snap.standings?.rejoin?(mountain.phase==='saved'?'Mountain Rescue · '+mountain.rescued+' rescued':'Mountain Rescue · Rescue missed'):
-          alpine?(wanaka?'Wānaka':'Queenstown')+(snap.standings?.rejoin?' · Rejoining':' · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
+          alpine?alpineNames[alpine]+(snap.standings?.rejoin?' · Rejoining':' · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:mountain?.score??snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     const frame=snap.missionState==='playing'?this.signals:undefined;
@@ -2022,7 +2025,7 @@ export class CrewLink {
             (mountain.progress>0?' · '+Math.round(mountain.progress*100)+'%':''):undefined,
           chartFix:alpine && !mountain && p.id===seats.ops && !stationResult && !bail
             ? [Math.round(snap.shipX),Math.round(snap.shipZ),Math.round(snap.headingDeg)] : undefined,
-          wanaka:wanaka||undefined,queenstown:(!wanaka && alpine)||undefined,destination:snap.airfield?.destination,
+          milford:alpine==='milford'||undefined,wanaka:alpine==='wanaka'||undefined,queenstown:alpine==='queenstown'||undefined,destination:snap.airfield?.destination,
           result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
         },p.id);
       }

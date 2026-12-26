@@ -82,7 +82,7 @@ test('wing instruments identify the alpine chart, ASL altitude and accepted wayp
 
 test('Ops navigates the selected wing, preserves focus, and clears alpine destinations on region change',t=>{
   const {link,field,events}=station(t,'navigator');
-  link.destinations(true,0);
+  link.destinations('queenstown',0);
   const grid=field('#link-destinations');
   assert.equal(grid.children.length,9);
   assert.equal(grid.children[0].textContent,'NZQN');
@@ -91,7 +91,7 @@ test('Ops navigates the selected wing, preserves focus, and clears alpine destin
   last.onclick();
   assert.deepEqual(events,[['waypoint',{index:8,queenstown:true},'wing']]);
   assert.equal(last.getAttribute('aria-pressed'),'false');
-  link.destinations(true,8);
+  link.destinations('queenstown',8);
   assert.equal(grid.children[8],last);
   assert.equal(last.getAttribute('aria-pressed'),'true');
   link.returnedToRoom=true;
@@ -99,7 +99,7 @@ test('Ops navigates the selected wing, preserves focus, and clears alpine destin
   assert.equal(events.length,1);
   link.returnedToRoom=false;
   net.players.find(p=>p.id==='navigator').aircraftId='lead';
-  link.destinations(false,0);
+  link.destinations('tasman',0);
   assert.equal(grid.children.length,8);
   assert.equal(grid.children[0].textContent,'NZMK');
   grid.children[1].onclick();
@@ -130,14 +130,14 @@ test('Wānaka wing follows the host aircraft and shares NZWF instruments without
 
 test('Ops sends Wānaka landmark selections only while the NZWF chart is active',t=>{
   const {link,field,events}=station(t,'navigator');
-  link.destinations(false,6,true);
+  link.destinations('wanaka',6);
   const grid=field('#link-destinations');
   assert.equal(grid.children[0].textContent,'NZWF');
   const lake=grid.children[6];
   assert.equal(lake.textContent,'Lake Hāwea');
   assert.equal(lake.getAttribute('aria-pressed'),'true');
   lake.onclick();
-  link.destinations(true,8);
+  link.destinations('queenstown',8);
   lake.onclick();
   assert.equal(grid.children[0].textContent,'NZQN');
   assert.deepEqual(events,[['waypoint',{index:6,wanaka:true},'wing']]);
@@ -194,4 +194,64 @@ test('Wānaka combat names and public listings distinguish all three modes',asyn
       assert.equal(modeLabel(cfg),'Wānaka · '+label);
     }
   }
+});
+
+test('Milford Sound indicators follow the host kit and report NZMF fixes to wing Ops',t=>{
+  const {link,field,events}=station(t,'wing');
+  link.preview({choice:'coop-milford',map:'milford',milford:true,wingMode:'locked',leadKit:'B-25 Mitchell',brief:'Stirling Falls'});
+  assert.equal(field('#link-briefing').dataset.map,'milford');
+  assert.match(field('#link-wingman p').textContent,/B-25 Mitchell over Milford Sound/);
+  for(const selector of ['#link-kit','#link-arena-loadout','#link-ballot'])assert.equal(field(selector).hidden,true);
+  link.update({missionState:'playing',objectives:[],speedKnots:162,altitudeMeters:320,hullRatio:1,
+    shipX:-5140.12,shipZ:-7049.76,headingDeg:129.84,
+    airfield:{milford:true,model:'B-25 Mitchell',clock:'14:00',hint:'Stirling Falls',destination:5,asl:320}});
+  const [[kind,msg,to]]=events;
+  assert.equal(kind,'instruments');
+  assert.equal(to,'navigator');
+  assert.equal(msg.milford,true);
+  assert.equal(msg.wanaka,undefined);
+  assert.equal(msg.queenstown,undefined);
+  assert.equal(msg.destination,5);
+  assert.equal(msg.navigation,true);
+  assert.deepEqual(msg.chartFix,[-5140,-7050,130]);
+  assert.match(msg.flight,/320 m ASL/);
+  assert.match(msg.sortie,/Milford Sound · NZMF/);
+  assert.match(msg.goal,/Stirling Falls/);
+});
+
+test('Ops switches from NZWF to NZMF, rejects stale Hāwea controls and follows the pilot selection',t=>{
+  const {link,field,events}=station(t,'navigator');
+  const grid=field('#link-destinations');
+  link.destinations('wanaka',6);
+  const lake=grid.children[6];
+  link.destinations('milford',0);
+  assert.equal(grid.children[0].textContent,'NZMF');
+  assert.equal(grid.children.length,9);
+  const falls=grid.children[5];
+  assert.equal(falls.textContent,'Stirling Falls');
+  lake.onclick();
+  falls.onclick();
+  assert.equal(falls.getAttribute('aria-pressed'),'false');
+  link.destinations('milford',5);
+  assert.equal(grid.children[5],falls);
+  assert.equal(falls.getAttribute('aria-pressed'),'true');
+  link.destinations('tasman',0);
+  falls.onclick();
+  assert.deepEqual(events,[['waypoint',{index:5,milford:true},'wing']]);
+});
+
+test('public Milford Sound flight advertises the correct airfield and joins by listing ID',async t=>{
+  const {field}=station(t,'wing');
+  const joined=[];
+  const directory=Object.assign(Object.create(PublicFlights.prototype),{
+    results:field('results'),refresh:field('refresh'),status:field('status'),list:field('list'),revision:0,
+    browse:async()=>[{map:'milford',mode:'free',active:true,players:7,capacity:16,listing:'abc'}],
+    join:id=>joined.push(id)
+  });
+  await directory.load();
+  const [title,info,button]=directory.list.children[0].children[0].children;
+  assert.equal(title.textContent,'Free flight · Live');
+  assert.equal(info.textContent,'Milford Sound · NZMF · 7 / 16 pilots');
+  button.onclick();
+  assert.deepEqual(joined,['abc']);
 });

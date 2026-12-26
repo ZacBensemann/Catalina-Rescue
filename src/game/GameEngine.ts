@@ -34,7 +34,7 @@ import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
 import {queenstownTagStart,wanakaTagStart} from './TagRound';
-import {alpineLeadStart} from './AlpineJoin';
+import {alpineLeadStart,milfordQueue} from './AlpineJoin';
 import {AlpineRescue,type AlpinePilot} from './AlpineRescue';
 import {alpineRoutes} from './AlpineRoutes';
 import {AlpineRescueScene} from '../graphics/AlpineRescueScene';
@@ -1256,7 +1256,8 @@ export class GameEngine {
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
         this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
       if (!multiplayer.playerId || !this.tasman || this.alpine || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
-          !!this.config.wanaka!==(msg.data?.wanaka===true) || !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
+          !!this.config.milford!==(msg.data?.milford===true) || !!this.config.wanaka!==(msg.data?.wanaka===true) ||
+          !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
       const seats=multiplayer.crewSeats(multiplayer.playerId);
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
       const value=msg.data?.index;
@@ -1405,7 +1406,11 @@ export class GameEngine {
     // The Tasman airfield simulator has its own control loop. Competitive
     // flights share the terrain but keep their normal referee and aircraft.
     const nz = config.region === 'tasman';
-    const alpineFlight=nz && !!(config.queenstown || config.wanaka) && config.sortie==='free' && multiplayer.inRoom;
+    const alpineFlight=nz && !!(config.queenstown || config.wanaka || config.milford) && config.sortie==='free' && multiplayer.inRoom;
+    // Reserve a short line on NZMF for small crews. Freeze the stations at
+    // launch so late arrivals cannot shift parked aircraft down the runway.
+    const queue=config.milford && alpineFlight && config.start!=='air'
+      ? milfordQueue(multiplayer.players.filter(p=>p.seat==='wingman').length) : undefined;
     const useTasman=nz || !!config.tasmanArena;
     this.camera.fov=64;
     this.camera.far = 50000;
@@ -1509,7 +1514,7 @@ export class GameEngine {
         this.flight.throttle=.88;
         this.input.setFlaps(0);
       }else if(config.milford){
-        const entry=milfordStart(start,config.airSpawn);
+        const entry=alpineFlight && start!=='air'?alpineLeadStart(false,true,queue):milfordStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.wanaka){
         const entry=alpineFlight && start!=='air'?alpineLeadStart(true):wanakaStart(start,config.airSpawn);
@@ -1620,10 +1625,13 @@ export class GameEngine {
         this.formation.alpineFlight=true;
         this.formation.queenstown=!!config.queenstown;
         this.formation.wanaka=!!config.wanaka;
+        this.formation.milford=!!config.milford;
+        if(queue!==undefined)this.formation.milfordQueue=queue;
         this.formation.alpineRescue=this.alpine;
         this.formation.alpineModel=config.model??'cessna';
         this.formation.alpineStart=config.start??'runway';
-        this.formation.alpineSpawn=config.airSpawn==='bay'||config.airSpawn==='peaks'||config.airSpawn==='hawea'?config.airSpawn:undefined;
+        const spawn=config.airSpawn;
+        this.formation.alpineSpawn=spawn==='bay'||spawn==='peaks'||spawn==='hawea'||spawn==='falls'?spawn:undefined;
       }
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.carrierStart=!!this.carrier;
@@ -1948,7 +1956,7 @@ export class GameEngine {
       const id=world?.extra?.flightId;
       if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena &&
           !!world.extra?.queenstown===!!this.config.queenstown && !!world.extra?.wanaka===!!this.config.wanaka &&
-          !!world.extra?.alpineFlight===this.formation.alpineFlight){
+          !!world.extra?.milford===!!this.config.milford && !!world.extra?.alpineFlight===this.formation.alpineFlight){
         if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
           // Recreate objectives, damage state and enemies on a same-mode host retry.
           this.startMission(this.config);

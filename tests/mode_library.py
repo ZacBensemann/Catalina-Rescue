@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 33, 'multi': 21}[group])
+        expect(choices).to_have_count({'solo': 33, 'multi': 22}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -146,7 +146,8 @@ def check(browser, mobile):
             preview('tasman', map='wanaka', model='cessna', start=start)
         page.screenshot(path=shots / f'mode-wanaka-{name}.png')
         choose('solo', 'milford', 'milford', nz_plane='cessna', nz_start='bay')
-        expect(page.locator('#list-multi [data-sortie=milford], #pacific-map [value=milford]')).to_have_count(0)
+        expect(page.locator('#list-multi [data-mode-choice=coop-milford]')).to_have_count(1)
+        expect(page.locator('#pacific-map [value=milford]')).to_have_count(0)
         expect(page.locator('.dispatch h2')).to_have_text('Milford Sound · NZMF')
         expect(page.locator('#nz-start option:checked')).to_contain_text('Piopiotahi')
         preview('tasman', map='milford', model='cessna', start='bay')
@@ -157,6 +158,18 @@ def check(browser, mobile):
             starts.select_option(start)
             preview('tasman', map='milford', model='cessna', start=start)
         starts.select_option('falls')
+        choose('multi','coop-milford','milford',nz_start='falls',nz_plane='cessna')
+        expect(page.locator('[data-mode-choice=coop-milford]')).to_have_attribute('aria-pressed','true')
+        expect(page.locator('#match-fields > p').first).to_contain_text('Wingman')
+        for control in ('pacific-map','nz-raft-entry','arena-weapon','alpine-options','battle-options'):
+            expect(page.locator('#'+control)).to_be_hidden()
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == milford
+        for start in milford:
+            starts.select_option(start)
+            preview('tasman',map='milford',model='cessna',start=start)
+        page.screenshot(path=shots / f'mode-milford-shared-{name}.png')
+        choose('solo','milford','milford',nz_start='runway',nz_plane='cessna')
+        expect(page.locator('#match-fields > p').first).not_to_contain_text('Wingman')
         choose('multi','coop-wanaka','wanaka',nz_start='hawea',nz_plane='cessna')
         expect(page.locator('[data-mode-choice=coop-wanaka]')).to_have_attribute('aria-pressed','true')
         expect(page.locator('#match-fields > p').first).to_contain_text('Wingman')

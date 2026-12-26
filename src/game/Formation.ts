@@ -25,6 +25,7 @@ const idle = {yaw:0,pitch:0,firing:false};
 type Mode = 'dogfight'|'free';
 type AlpineTerrain=(x:number,z:number)=>number|null;
 type AlpineWater=(x:number,z:number)=>number;
+const validQueue=(n:unknown):n is number=>typeof n==='number' && Number.isInteger(n) && n>=5 && n<=15;
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
@@ -45,12 +46,14 @@ export class Formation {
   tasmanArena=false;
   queenstown=false;
   wanaka=false;
+  milford=false;
+  milfordQueue=15;
   alpineFlight=false;
   alpineRescue?:AlpineRescue;
   private lastWet=-Infinity;
   alpineModel:NonNullable<MissionConfig['model']>='cessna';
   alpineStart:NonNullable<MissionConfig['start']>='air';
-  alpineSpawn?:'peaks'|'bay'|'hawea';
+  alpineSpawn?:'peaks'|'bay'|'hawea'|'falls';
   get radialCombat():boolean{
     return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
       (!!this.duel || this.mode==='dogfight' || this.boats>0 || !!this.breakwater);
@@ -97,6 +100,7 @@ export class Formation {
   readonly recovery=new WingRecovery();
 
   recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain,water?:AlpineWater){
+    if(this.milford && !alpineTerrain)return;
     if((!this.alpineFlight && !this.scores && !this.breakwater && !this.fireCoop && !this.evacCoop && this.nature!=='tag') || this.joinedId===undefined || net.mySeat!=='wingman')return;
     const world=net.getLatestSnapshot();
     if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
@@ -156,7 +160,9 @@ export class Formation {
 
   join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain,water?:AlpineWater){
     const id=world.extra?.flightId;
-    if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
+    if(this.joinedId!==undefined || typeof id!=='number' || !Number.isFinite(id) || world.extra?.sortie!==this.mode)return;
+    // Never fall back to Pacific island heights against the fjord walls.
+    if(!!world.extra.milford!==this.milford || this.milford && (!this.alpineFlight || !alpineTerrain))return;
     if(!!world.extra.alpineFlight!==this.alpineFlight || (!!world.extra.wanaka && !this.alpineFlight && this.nature!=='tag'))return;
     if((this.nature==='tag' || world.extra.nature==='tag') && !this.matchesTag(world))return;
     if(this.nature==='canyon'){this.joinedId=id;return;}
@@ -174,6 +180,9 @@ export class Formation {
       .filter(w=>w.flightId===id && w.pose.hull>0).map(w=>w.pose.pos);
     if(this.alpineFlight){
       if(!this.matchesAlpine(world))return;
+      // Remember the lead's original runway layout even if room membership
+      // changes before we take over the flight.
+      if(this.milford)this.milfordQueue=validQueue(world.extra.milfordQueue)?world.extra.milfordQueue:15;
       const start=alpineJoin(f,world,slot,alpineTerrain??terrain,traffic,this.wanaka?water:undefined);
       this.joinedId=id;
       return start;
@@ -297,7 +306,7 @@ export class Formation {
   }
 
   private validTagRegion(){
-    return this.nature==='tag' && this.mode==='free' && !this.alpineFlight && !this.alpineRescue &&
+    return this.nature==='tag' && this.mode==='free' && !this.milford && !this.alpineFlight && !this.alpineRescue &&
       !(this.queenstown && this.wanaka) && (!(this.queenstown || this.wanaka) || this.tasmanArena && this.map==='lagoon');
   }
 
@@ -305,22 +314,30 @@ export class Formation {
     const x=world.extra;
     return this.validTagRegion() && x?.nature==='tag' && x.sortie==='free' && x.map===this.map &&
       !!x.tasmanArena===this.tasmanArena && !!x.queenstown===this.queenstown && !!x.wanaka===this.wanaka &&
-      !x.alpineFlight && !x.alpineRescue && !x.volcano && !x.duelist && !x.carrierStart;
+      !x.milford && !x.alpineFlight && !x.alpineRescue && !x.volcano && !x.duelist && !x.carrierStart;
+  }
+
+  private validAlpineSpawn(spawn:unknown){
+    return spawn===undefined || spawn==='bay' || spawn==='peaks' ||
+      (this.wanaka && spawn==='hawea') || (this.milford && spawn==='falls');
   }
 
   private validAlpineRegion(){
-    return this.queenstown!==this.wanaka && !this.tasmanArena && this.mode==='free' &&
+    return Number(this.queenstown)+Number(this.wanaka)+Number(this.milford)===1 && !this.tasmanArena && this.mode==='free' &&
       !this.nature && !this.evacCoop && !this.duel && !this.carrierStart &&
-      (this.wanaka?!this.alpineRescue:this.alpineSpawn!=='hawea');
+      (this.queenstown || !this.alpineRescue) && this.validAlpineSpawn(this.alpineSpawn) &&
+      (this.alpineSpawn===undefined || this.alpineStart==='air');
   }
 
   private matchesAlpine(world:WorldSnapshot){
     const x=world.extra;
     return this.validAlpineRegion() && x?.alpineFlight===true && x.map==='lagoon' && x.sortie==='free' &&
       !x.tasmanArena && !x.nature && !x.volcano && !x.duelist && !x.carrierStart &&
-      (x.alpineSpawn===undefined || x.alpineSpawn==='bay' || x.alpineSpawn==='peaks' || x.alpineSpawn==='hawea') &&
-      (this.wanaka ? x.wanaka===true && !x.queenstown && x.alpineRescue===undefined :
-        x.queenstown===true && !x.wanaka && x.alpineSpawn!=='hawea') &&
+      this.validAlpineSpawn(x.alpineSpawn) &&
+      (this.queenstown?x.queenstown===true:!x.queenstown && x.alpineRescue===undefined) &&
+      (this.wanaka?x.wanaka===true:!x.wanaka) &&
+      (this.milford?x.milford===true && x.alpineStart===this.alpineStart && x.alpineSpawn===this.alpineSpawn &&
+        (x.milfordQueue===undefined || validQueue(x.milfordQueue)):!x.milford) &&
       x.alpineModel===this.alpineModel && !!x.alpineRescue===!!this.alpineRescue;
   }
 
@@ -328,7 +345,7 @@ export class Formation {
    * pulling alongside also requires a wet hull at lake level. */
   rescuePilots(terrain?:AlpineTerrain):AlpinePilot[]{
     const crew:AlpinePilot[]=[];
-    if(this.wanaka || !this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
+    if(this.wanaka || this.milford || !this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
     for(const w of net.getInterpolatedWingmen(undefined,500)){
       if(w.flightId!==this.flightId || w.name!==this.mode || !(w.pose.hull>0) ||
         !net.players.some(p=>p.id===w.id && !p.host && p.seat==='wingman' && p.ready))continue;
@@ -510,6 +527,7 @@ export class Formation {
   }
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
+    if(this.milford && !this.alpineFlight)return;
     if(!net.isHost || this.duelInterruption() || this.duel?.interruption || (!this.alpineFlight && !net.players.some(p=>p.seat==='wingman')))return;
     if((this.nature==='tag' || this.wanaka && !this.alpineFlight) && !this.validTagRegion())return;
     if(this.alpineFlight){
@@ -517,7 +535,8 @@ export class Formation {
       net.broadcastWorldSnapshot({
         ship:this.pose(f,hull),turret:idle,mission,objectives:[],enemies:[],
         extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:this.queenstown||undefined,
-          wanaka:this.wanaka||undefined,alpineFlight:true,
+          wanaka:this.wanaka||undefined,milford:this.milford||undefined,alpineFlight:true,
+          milfordQueue:this.milford?(validQueue(this.milfordQueue)?this.milfordQueue:15):undefined,
           alpineModel:this.alpineModel,alpineStart:this.alpineStart,alpineSpawn:this.alpineSpawn,
           alpineRescue:this.alpineRescue?.snapshot(),
           alpineRunning:f.engineRunning,livery:this.pilotPaint,difficulty:this.difficulty,

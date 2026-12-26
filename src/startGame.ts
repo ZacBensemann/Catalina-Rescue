@@ -11,7 +11,8 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
-import {loadMilford} from './world/Milford';
+import {loadMilford,milfordReady} from './world/Milford';
+import {loadAlpineGrid} from './world/AlpineChart';
 import {loadWanaka,wanakaReady} from './world/Wanaka';
 import {loadQueenstown,queenstownReady} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
@@ -71,14 +72,15 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
 
 function formationAllowed(cfg:MissionConfig){
   if(cfg.tasmanDrill)return true;
-  if(cfg.region==='tasman' && (cfg.queenstown || cfg.wanaka) && cfg.sortie==='free')return true;
+  if(cfg.region==='tasman' && (cfg.queenstown || cfg.wanaka || cfg.milford) && cfg.sortie==='free')return true;
   if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag' || (cfg.nature==='canyon' && net.inRoom);
   return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
 }
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
-    if(cfg.milford && (net.inRoom || net.joiningRoom || cfg.wanaka || cfg.queenstown || cfg.skydive ||
+    if(cfg.milford && (net.joiningRoom || net.room?.milfordBlocked || net.room?.alpineFlightBlocked ||
+        cfg.wanaka || cfg.queenstown || cfg.skydive || cfg.nature || cfg.alpineRescue ||
         cfg.tasmanArena || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.skydive && (net.inRoom || net.joiningRoom || cfg.queenstown || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.wanaka){
@@ -444,10 +446,26 @@ export function startGame(crew: CrewLink) {
   // The relay sends continuous snapshots. During the first download only the
   // next current packet may start a flight, so leaving never replays a stale launch.
   const terrainSources={
+    milford:{ready:milfordReady,load:loadMilford,label:'Milford Sound',retryAt:0},
     wanaka:{ready:wanakaReady,load:loadWanaka,label:'Wānaka',retryAt:0},
     queenstown:{ready:queenstownReady,load:loadQueenstown,label:'Queenstown',retryAt:0},
     tasman:{ready:terrainReady,load:loadTerrain,label:'Motueka',retryAt:0}
   };
+  // Warm only the shared raster while the pilots are choosing their start.
+  // A launch still checks readiness and never depends on a speculative fetch.
+  let terrainTimer:number|undefined;
+  function warmCrewTerrain(){
+    window.clearTimeout(terrainTimer);
+    if(!net.inRoom || !lobby.isVisible() ||
+       (navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData)return;
+    const map=lobbyRoot.dataset.map;
+    if(map!=='milford' && map!=='wanaka' && map!=='queenstown')return;
+    terrainTimer=window.setTimeout(()=>{
+      if(net.inRoom && lobby.isVisible() && map===lobbyRoot.dataset.map && !terrainSources[map].ready())
+        void loadAlpineGrid(map==='wanaka',map==='milford').catch(()=>{});
+    },450);
+  }
+  lobbyRoot.addEventListener('flight-selection',warmCrewTerrain);
   let loadingTerrain='';
   const waiting=document.createElement('output');
   waiting.className='terrain-loading';
@@ -499,6 +517,7 @@ export function startGame(crew: CrewLink) {
     exitArena();
   });
   net.on('room',()=>{
+    warmCrewTerrain();
     if(net.mySeat!=='wingman'){
       exitWingFlight();
       joined=undefined;
@@ -595,17 +614,20 @@ export function startGame(crew: CrewLink) {
     if(alpine){
       if(world.mission.state!=='playing'){waiting.remove();return;}
       const {alpineModel:model,alpineStart:start,alpineSpawn:spawn}=world.extra!;
-      const wanaka=world.extra?.wanaka===true;
-      if(mode!=='free' || nature!==undefined || !world.extra || wanaka===(world.extra.queenstown===true) ||
-          (wanaka && world.extra.alpineRescue!==undefined) || world.extra.tasmanArena ||
+      const wanaka=world.extra?.wanaka===true, milford=world.extra?.milford===true;
+      const queenstown=world.extra?.queenstown===true;
+      if(mode!=='free' || nature!==undefined || !world.extra || [wanaka,milford,queenstown].filter(Boolean).length!==1 ||
+          (!queenstown && world.extra.alpineRescue!==undefined) || world.extra.tasmanArena ||
           world.extra.map!=='lagoon' || cfg.carrierStart || world.extra.volcano || world.extra.duelist ||
           (model!=='cessna' && model!=='catalina' && !isFighter(model)) ||
           (start!=='air' && start!=='cold' && start!=='runway') ||
-          (spawn!==undefined && (start!=='air' || (spawn!=='bay' && spawn!=='peaks' && !(wanaka && spawn==='hawea')))) ||
-          !readyForRegion(wanaka?'wanaka':'queenstown'))return;
+          (spawn!==undefined && (start!=='air' || (spawn!=='bay' && spawn!=='peaks' &&
+            !(wanaka && spawn==='hawea') && !(milford && spawn==='falls')))) ||
+          !readyForRegion(milford?'milford':wanaka?'wanaka':'queenstown'))return;
       cfg.region='tasman';
+      cfg.milford=milford || undefined;
       cfg.wanaka=wanaka || undefined;
-      cfg.queenstown=!wanaka || undefined;
+      cfg.queenstown=queenstown || undefined;
       cfg.model=model;
       cfg.start=start;
       cfg.airSpawn=spawn;
@@ -618,7 +640,8 @@ export function startGame(crew: CrewLink) {
            rescue.routeIndex<0 || rescue.routeIndex>=3 || typeof rescue.practice!=='boolean')return;
         cfg.alpineRescue={route:rescue.routeIndex,practice:rescue.practice};
       }
-    }else if(world.extra?.wanaka){
+    }else if(world.extra?.milford)return;
+    else if(world.extra?.wanaka){
       if(nature!=='tag' || world.extra.queenstown || world.extra.map!=='lagoon' || world.extra.tasmanArena!==true)return;
     }else if(world.extra?.queenstown && nature!=='tag')return;
     if(nature!==undefined){

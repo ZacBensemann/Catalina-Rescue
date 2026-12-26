@@ -1,12 +1,13 @@
-"""Check paired NZQN or NZWF free flight via hosted.py --only queenstown_crew or wanaka_crew.
+"""Check paired flight via hosted.py --only queenstown_crew, wanaka_crew or milford_crew.
 
 Run directly with --live for the public build. Add --late for a third pilot
 joining the cold-start flight after the original two have loaded.
 Use --ops instead for a touch navigator on the airborne C172 flight.
 Add --wanaka to fly over Lake Hāwea, then return to NZWF.
+Add --milford to fly past Stirling Falls, then return to NZMF.
 """
 import json
-from math import dist
+from math import cos, dist, radians, sin
 import sys
 from time import monotonic
 
@@ -14,9 +15,14 @@ from playwright.sync_api import expect, sync_playwright
 from queenstown_battle import live, lobby, pair, shots, url
 
 wanaka = '--wanaka' in sys.argv
+milford = '--milford' in sys.argv
+if wanaka and milford:
+    raise ValueError('Choose one flight region')
 region, airport, spawn, destination = (
-    ('wanaka', 'NZWF', 'hawea', 'Lake Hāwea') if wanaka
+    ('milford', 'NZMF', 'falls', 'Stirling Falls') if milford
+    else ('wanaka', 'NZWF', 'hawea', 'Lake Hāwea') if wanaka
     else ('queenstown', 'NZQN', 'bay', 'Lake Wakatipu'))
+spacing, elevation = {'milford':(22, 3), 'wanaka':(28, 71), 'queenstown':(46, 47)}[region]
 
 
 class WatchLead:
@@ -58,6 +64,15 @@ def verify_hud(page, model):
     expect(page.locator('#crew-link')).to_be_hidden()
 
 
+def verify_milford_queue(lead, wings):
+    # Both paired and late-join runs launch with one wing. The five-slot
+    # minimum keeps the lead fixed when a second wing arrives afterwards.
+    for slot, (x, _, z) in enumerate([lead]+[w[-1] for w in wings]):
+        station = 263+slot*22
+        expected = (station*sin(radians(40)), station*cos(radians(40)))
+        assert dist((x, z), expected) < 1, (slot, x, z, expected)
+
+
 def wait_for_poses(page, watch, flights, index, count=1):
     end = monotonic()+20
     while monotonic() < end:
@@ -96,15 +111,15 @@ def navigate(ops, host, wing):
     runway = buttons.first
     expect(runway).to_have_text(airport)
     expect(runway).to_have_attribute('aria-pressed', 'true')
-    lake = grid.get_by_role('button', name=destination, exact=True)
-    expect(lake).to_have_text(destination)
-    expect(lake).to_have_attribute('aria-pressed', 'false')
-    lake.scroll_into_view_if_needed()
-    expect(lake).to_be_in_viewport(ratio=.95)
-    lake.tap()
+    waypoint = grid.get_by_role('button', name=destination, exact=True)
+    expect(waypoint).to_have_text(destination)
+    expect(waypoint).to_have_attribute('aria-pressed', 'false')
+    waypoint.scroll_into_view_if_needed()
+    expect(waypoint).to_be_in_viewport(ratio=.95)
+    waypoint.tap()
     expect(host.locator('#run-guide')).to_contain_text(destination)
     expect(chart).to_have_attribute('data-destination', destination)
-    expect(lake).to_have_attribute('aria-pressed', 'true')
+    expect(waypoint).to_have_attribute('aria-pressed', 'true')
     expect(runway).to_have_attribute('aria-pressed', 'false')
     expect(grid.locator('button[aria-pressed=true]')).to_have_count(1)
     expect(wing.locator('#run-guide')).to_contain_text(airport)
@@ -150,7 +165,7 @@ def check(browser):
             extra = msg.get('x') or {}
             if extra.get('flightId') is not None:
                 launch.setdefault(extra['flightId'], set()).add((
-                    bool(extra.get('queenstown')), bool(extra.get('wanaka')),
+                    bool(extra.get('queenstown')), bool(extra.get('wanaka')), bool(extra.get('milford')),
                     extra.get('alpineFlight'), bool(extra.get('tasmanArena')),
                     extra.get('alpineModel'), extra.get('alpineStart'), extra.get('alpineSpawn')))
                 flights.setdefault(extra['flightId'], []).append(msg['s'][:3])
@@ -184,7 +199,8 @@ def check(browser):
             verify_hud(page, model)
             expect(page.locator('#run-guide')).to_contain_text('ENGINE OFF' if index else airport)
         lead, wings = wait_for_poses(host, watch, flights, index)
-        expected = (not wanaka, wanaka, True, False, plane, 'cold' if index else 'air', None if index else spawn)
+        expected = (region == 'queenstown', wanaka, milford, True, False, plane,
+                    'cold' if index else 'air', None if index else spawn)
         assert list(launch.values())[-1] == {expected}, list(launch.values())[-1]
         guide = wing.locator('.formation-guide')
         expect(guide).to_contain_text('Lead ·')
@@ -197,10 +213,16 @@ def check(browser):
         remote = wings[0][-1]
         separation = dist(lead, remote)
         if index:
-            assert abs(separation-(28 if wanaka else 46)) < (1 if wanaka else 3), (lead, remote)
+            assert abs(separation-spacing) < (3 if region == 'queenstown' else 1), (lead, remote)
             assert abs(lead[1]-remote[1]) < 2, (lead, remote)
-            if wanaka:
-                assert all(70 < p[1] < 76 for p in (lead, remote)), (lead, remote)
+            assert all(elevation-1 < p[1] < elevation+5 for p in (lead, remote)), (lead, remote)
+            if milford:
+                verify_milford_queue(lead, wings)
+        elif milford:
+            # Check real airborne positions close to the Stirling Falls
+            # spawn, including the first wing pose before either can turn.
+            first = [list(flights.values())[-1][0], wings[0][0]]
+            assert all(dist((x, z), (-5140, -7050)) < 1000 and y > 180 for x, y, z in first), first
         elif wanaka:
             # NZWF Hāwea start is at (1800, 510, -15800) over the upper lake.
             assert all(500 < p[0] < 3300 and p[2] < -14900 and p[1] > 350
@@ -234,9 +256,12 @@ def check(browser):
             expect(late.locator('#run-guide')).to_contain_text('ENGINE OFF')
             lead, wings = wait_for_poses(host, watch, flights, index, count=2)
             gap = dist(wings[0][-1], wings[1][-1])
-            if wanaka:
-                assert abs(gap-28) < 1, (wings[0][-1], wings[1][-1])
-                assert all(70 < w[-1][1] < 76 for w in wings), wings[-1][-1]
+            if wanaka or milford:
+                assert abs(gap-spacing) < 1, (wings[0][-1], wings[1][-1])
+                assert all(elevation-1 < w[-1][1] < elevation+5 for w in wings), wings[-1][-1]
+                assert abs(dist(lead, wings[1][-1])-2*spacing) < 1, (lead, wings[1][-1])
+                if milford:
+                    verify_milford_queue(lead, wings)
             else:
                 assert gap > 32, wings[1][-1]
             capture(late, 'cold-late')

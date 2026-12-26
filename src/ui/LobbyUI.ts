@@ -315,7 +315,7 @@ export class LobbyUI {
     if(!net.isHost || !this.isVisible())return;
     const choice=this.container.querySelector<HTMLButtonElement>('[data-sortie][aria-pressed=true]')!;
     const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
-    if(mode==='milford')return;
+    const milford=mode==='milford';
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const evacuation=mode==='coop-volcano';
@@ -329,11 +329,11 @@ export class LobbyUI {
     const arena=teams || quick || (duel && select('fight-rules').value==='arena');
     const location=select('pacific-map').value;
     const alpineRescue=mode==='alpine';
-    const alpineFlight=mode==='queenstown' || alpineRescue || mode==='wanaka';
+    const alpineFlight=mode==='queenstown' || alpineRescue || mode==='wanaka' || milford;
     const tasmanArena=(arena || nature==='tag') && nzFlight(location);
     const wanaka=mode==='wanaka' || (tasmanArena && location==='wanaka');
     const queenstown=mode==='queenstown' || alpineRescue || (tasmanArena && location==='queenstown');
-    const needsRefresh=wanaka ? (tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked) :
+    const needsRefresh=milford?net.room?.milfordBlocked:wanaka ? (tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked) :
       (queenstown && net.room?.queenstownBlocked) || (alpineFlight && net.room?.alpineFlightBlocked)
       || (alpineRescue && net.room?.alpineRescueBlocked);
     const remaining=net.betaSeconds;
@@ -346,7 +346,7 @@ export class LobbyUI {
     if(race && (raceIssue || waiting.length))run.disabled=true;
     if(nature==='tag' && !wings)run.disabled=true;
     if(mode==='tasman' && (raft?waiting.length>0:wings>0))run.disabled=true;
-    const reason=needsRefresh?(wanaka?'Wānaka':'Queenstown')+' needs the latest game. Ask pilots to refresh and rejoin, or choose another map.'
+    const reason=needsRefresh?(milford?'Milford Sound':wanaka?'Wānaka':'Queenstown')+' needs the latest game. Ask pilots to refresh and rejoin, or choose another map.'
       : raceIssue?raceIssue:nature==='tag' && !wings?'Air Tag needs a wingman':beta===0?'Beta ended. Leave the room to fly solo.'
       : arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
       : wings && mode==='tasman' && !raft?'Choose the Liferaft drill for wingmen, or switch to Ops or Gunner.'
@@ -364,7 +364,7 @@ export class LobbyUI {
     const parts=mode==='custom'?['Custom mission',this.config.rescueCount+' to rescue',this.config.mineCount+' mines',
       this.config.enemyFighters+' fighters',this.config.enemyGunboats+' gunboats',this.config.difficulty,this.config.weather.replace(/_/g,' ')]
       : alpineRescue?['Mountain Rescue','Queenstown',label('alpine-route'),label('alpine-entry'),'PBY Catalina','Rescue three hikers']
-      : alpineFlight?[wanaka?'Wānaka · NZWF':'Queenstown · NZQN',label('nz-plane'),label('nz-start'),'Wingmen fly the host aircraft type']
+      : alpineFlight?[milford?'Milford Sound · NZMF':wanaka?'Wānaka · NZWF':'Queenstown · NZQN',label('nz-plane'),label('nz-start'),'Wingmen fly the host aircraft type']
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [sortieName,label('pacific-map')];
     if(mode==='dogfight'){
@@ -450,7 +450,7 @@ export class LobbyUI {
     if(mode==='custom')fields['pacific-map']=map;
     if(alpineRescue){fields['nz-plane']='catalina';fields['nz-start']='air';}
     const plan={choice:mode==='custom'?'coop-custom':choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,tasmanArena:tasmanArena||undefined,
-      queenstown:queenstown||undefined,wanaka:wanaka||undefined,
+      queenstown:queenstown||undefined,wanaka:wanaka||undefined,milford:milford||undefined,
       selectable:!alpineFlight && !tasmanArena && mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
@@ -1439,7 +1439,7 @@ export class LobbyUI {
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
       if(mode==='alpine')return alpineBrief(rescuePlan().practice,net.inRoom || multiplayer);
-      if(mode==='milford')return milfordBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'));
+      if(mode==='milford')return milfordBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer);
       if(mode==='wanaka')return wanakaBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer);
       if(mode==='queenstown'){
         const key=briefingKeys();
@@ -1594,7 +1594,7 @@ export class LobbyUI {
         hosting=net.isHost;
         lockSetup();
         // A pilot can open Host / Join with a solo challenge still selected.
-        if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive],[data-sortie=milford])[aria-pressed=true]'))){
+        if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive])[aria-pressed=true]'))){
           const id=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
           if(id && !id.startsWith('coop-')){
             const choice=id==='tag'||id==='fire'||id==='canyon'?'coop-'+id:'formation';
@@ -1717,7 +1717,7 @@ export class LobbyUI {
         if(id==='teams' && goal()==='rotating')id='hop';
       }
       if(id==='free' && (multiplayer || net.inRoom))id='formation';
-      if(id!=='milford' && (nzFlight(id) || id==='alpine') && (multiplayer || net.inRoom))id='coop-'+id;
+      if((nzFlight(id) || id==='alpine') && (multiplayer || net.inRoom))id='coop-'+id;
       if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','flags','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
       if(guest())run.textContent='Open Crew';
@@ -1812,13 +1812,14 @@ export class LobbyUI {
       const cfg = structuredClone(this.config);
       const wanaka=nzRegion==='wanaka',queenstown=nzRegion==='queenstown';
       const milford=nzRegion==='milford';
-      if(milford && (net.inRoom || net.joiningRoom || multiplayer))return;
       cfg.milford=milford || undefined;
-      cfg.wanaka=wanaka || picker.value==='wanaka' || undefined;
-      cfg.tasmanArena=nzMapSelected() || undefined;
+      // Only a visible battle map picker can set region flags on launch.
+      cfg.tasmanArena=(!maps.hidden && nzMapSelected()) || undefined;
+      cfg.wanaka=wanaka || (cfg.tasmanArena && picker.value==='wanaka') || undefined;
       const alpineRescue=!alpineOptions.hidden;
-      cfg.queenstown=alpineRescue || queenstown || picker.value==='queenstown' || undefined;
-      if((cfg.wanaka && (cfg.tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked))
+      cfg.queenstown=alpineRescue || queenstown || (cfg.tasmanArena && picker.value==='queenstown') || undefined;
+      if((milford && net.room?.milfordBlocked)
+        || (cfg.wanaka && (cfg.tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked))
         || (cfg.queenstown && net.room?.queenstownBlocked) || ((queenstown || alpineRescue) && net.room?.alpineFlightBlocked)
         || (alpineRescue && net.room?.alpineRescueBlocked)){
         this.updatePlan();
@@ -1889,7 +1890,7 @@ export class LobbyUI {
         return;
       }
       if (!this.container.querySelector<HTMLElement>('#nz-options')!.hidden) {
-        if((queenstown || wanaka) && net.joiningRoom)return;
+        if((queenstown || wanaka || milford) && net.joiningRoom)return;
         const spawn=nzStart.value;
         const tasmanDrill=spawn==='rescue';
         const tasmanBailout=tasmanDrill && raftEntry.value==='bailout';

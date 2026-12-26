@@ -19,6 +19,7 @@
 
 import {arenaEvent,beforeSeatChange,isArenaMap,settleArenaDeadline,tickArena,updateArenaLoadout} from './arena.mjs';
 import {isArenaLivery} from './arena-codec.mjs';
+import {isArenaModelId} from './weapons.mjs';
 import {leaveVoice,voiceEvent} from './voice.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -353,7 +354,7 @@ function publicDirectory(client) {
       summary.map='wanaka';
       summary.mode='tag';
     } else if (room.alpineFlight) {
-      summary.map=room.wanaka?'wanaka':'queenstown';
+      summary.map=room.milford?'milford':room.wanaka?'wanaka':'queenstown';
       summary.mode=room.alpineRescue?'alpine':'free';
     } else if (active && isArenaMap(arena.map)) {
       const rules = arena.settings;
@@ -403,6 +404,7 @@ function isArenaPilot(room, player) {
 // Alpine flights retain the lagoon wire map. Every client must know the
 // selected scenery, even when both regions support the same aircraft.
 function alpineCapabilities(client,msg) {
+  client.milford = msg.milford === true && msg.alpineFlight === true;
   client.wanaka = msg.wanaka === true && msg.alpineFlight === true;
   client.wanakaBattle = client.wanaka && msg.wanakaBattle === true;
   client.queenstown = msg.queenstown === true;
@@ -420,8 +422,22 @@ function validAlpineRescue(x) {
     Number.isInteger(r?.routeIndex) && r.routeIndex>=0 && r.routeIndex<=2 &&
     typeof r.practice==='boolean' && rescuePhases.has(r.phase);
 }
+function validMilfordFlight(x) {
+  if (x.alpineFlight!==true || x.alpineRescue!==undefined || x.duelist || x.volcano ||
+      x.carrierStart || x.skydive || x.breakwater || x.airTag) return false;
+  if (x.alpineModel!=='cessna' && x.alpineModel!=='mitchell' && !isArenaModelId(x.alpineModel))return false;
+  if (x.alpineStart!=='air' && x.alpineStart!=='cold' && x.alpineStart!=='runway')return false;
+  return x.alpineSpawn===undefined || (x.alpineStart==='air' &&
+    (x.alpineSpawn==='bay' || x.alpineSpawn==='peaks' || x.alpineSpawn==='falls'));
+}
+function clearScenery(room){
+  room.milford=room.wanaka=room.queenstownTag=room.wanakaTag=false;
+  room.alpineRescue=room.alpineDebrief=room.alpineFlight=false;
+  room.sceneryWarning=false;
+}
 const refreshQueenstown='Refresh the game on every device before flying Queenstown.';
 const refreshWanaka='Refresh the game on every device before flying Wānaka.';
+const refreshMilford='Refresh the game on every device before flying Milford Sound.';
 
 function serializeRoomState(room) {
   const players = [];
@@ -449,6 +465,7 @@ function serializeRoomState(room) {
     queenstownBlocked: room.players.get(room.hostId)?.queenstown && missingSceneryCapability(room) || undefined,
     wanakaBlocked: room.players.get(room.hostId)?.wanaka && missingSceneryCapability(room,'wanaka') || undefined,
     wanakaBattleBlocked: room.players.get(room.hostId)?.wanakaBattle && missingSceneryCapability(room,'wanakaBattle') || undefined,
+    milfordBlocked: room.players.get(room.hostId)?.milford && missingSceneryCapability(room,'milford') || undefined,
     alpineFlightBlocked: room.players.get(room.hostId)?.alpineFlight && missingSceneryCapability(room,'alpineFlight') || undefined,
     alpineRescueBlocked: room.players.get(room.hostId)?.alpineRescue && missingSceneryCapability(room,'alpineRescue') || undefined,
     betaSeconds: betaSeconds(room.betaEndsAt),
@@ -731,6 +748,10 @@ function handleMessage(client, rawText) {
         client.sendJson(serializeRoomState(room));
         return;
       }
+      if(room.milford && (msg.milford!==true || msg.alpineFlight!==true)){
+        sendError(client,'NOT_READY',refreshMilford);
+        return;
+      }
       const wanakaBattle=room.arena?.wanaka || room.wanakaTag;
       if ((room.wanaka || wanakaBattle) && (msg.wanaka !== true || msg.alpineFlight !== true ||
           (wanakaBattle && msg.wanakaBattle !== true))) {
@@ -738,7 +759,7 @@ function handleMessage(client, rawText) {
         return;
       }
       if (((room.arena?.queenstown || room.queenstownTag) && msg.queenstown !== true) ||
-          (room.alpineFlight && !room.wanaka && (msg.queenstown !== true || msg.alpineFlight !== true)) ||
+          (room.alpineFlight && !room.wanaka && !room.milford && (msg.queenstown !== true || msg.alpineFlight !== true)) ||
           (room.alpineRescue && msg.alpineRescue !== true)) {
         sendError(client,'NOT_READY',refreshQueenstown);
         return;
@@ -900,28 +921,35 @@ function handleMessage(client, rawText) {
       const free=msg.x?.alpineFlight === true;
       const rescue=msg.x?.alpineRescue!==undefined;
       const wanaka=msg.x?.wanaka === true;
+      const milford=msg.x?.milford === true;
+      const queenstown=msg.x?.queenstown === true;
+      const queue=msg.x?.milfordQueue;
+      if(queue!==undefined && (!milford || !Number.isInteger(queue) || queue<5 || queue>15))return;
       if(rescue && !validAlpineRescue(msg.x))return;
-      if (msg.x?.queenstown === true || free || wanaka) {
+      if (queenstown || free || wanaka || milford) {
         const x=msg.x;
-        if (x.map!=='lagoon' || (wanaka ? x.queenstown===true : x.queenstown!==true))return;
+        if (x.map!=='lagoon' || Number(milford)+Number(wanaka)+Number(queenstown)!==1)return;
+        if (milford && !validMilfordFlight(x))return;
+        if (!milford && x.alpineSpawn==='falls')return;
         if (wanaka && (room.arena || rescue || x.sortie!=='free' || (x.alpineSpawn!==undefined &&
             x.alpineSpawn!=='bay' && x.alpineSpawn!=='peaks' && x.alpineSpawn!=='hawea')))return;
         if (!wanaka && x.alpineSpawn==='hawea')return;
         if (free ? (x.sortie!=='free' || x.nature!=null || x.tasmanArena || room.arena)
                  : (x.tasmanArena!==true || x.nature!=='tag')) return;
-        const capability=wanaka ? (free?'wanaka':'wanakaBattle') :
+        const capability=milford?'milford':wanaka ? (free?'wanaka':'wanakaBattle') :
           rescue?'alpineRescue':free?'alpineFlight':'queenstown';
         if (missingSceneryCapability(room,capability)) {
-          const warning=wanaka?refreshWanaka:refreshQueenstown;
+          const warning=milford?refreshMilford:wanaka?refreshWanaka:refreshQueenstown;
           if (room.sceneryWarning!==warning) sendError(client,'NOT_READY',warning);
           room.sceneryWarning=warning;
           return;
         }
       }
-      room.queenstownTag=!free && msg.x?.queenstown===true;
+      room.queenstownTag=!free && queenstown;
       room.wanakaTag=!free && wanaka;
       room.alpineFlight=free;
       room.wanaka=free && wanaka;
+      room.milford=milford;
       room.alpineRescue=rescue;
       // Keep existing wings and the terrain guard through the result screen,
       // but don't advertise an ended flight or admit a stale public listing.
@@ -979,7 +1007,13 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
-      if(msg.kind==='flightPlan' && msg.data?.wanaka===true && msg.data.tasmanArena===true){
+      if(msg.kind==='flightPlan' && (msg.data?.choice==='coop-milford' || msg.data?.milford===true || msg.data?.map==='milford')){
+        const plan=msg.data;
+        if(room.hostId!==client.id || plan.choice!=='coop-milford' || plan.map!=='milford' ||
+           plan.milford!==true || plan.queenstown || plan.wanaka || plan.alpineRescue || plan.tasmanArena ||
+           plan.selectable!==false || plan.wingMode!=='locked')return;
+        room.preview={mode:'free',map:'milford'};
+      } else if(msg.kind==='flightPlan' && msg.data?.wanaka===true && msg.data.tasmanArena===true){
         const plan=msg.data,mode=publicModes.get(plan.choice);
         if(room.hostId!==client.id || plan.map!=='lagoon' || plan.queenstown || plan.alpineRescue ||
            plan.alpineFlight || (mode!=='ffa' && mode!=='teams' && mode!=='tag'))return;
@@ -1061,6 +1095,7 @@ function handleMessage(client, rawText) {
       }
       const previous=room.arena;
       const previousKit=client.arenaLoadout;
+      if(msg.kind==='arenaOpen' && msg.data?.milford===true)return;
       if(msg.kind==='arenaOpen' && msg.data?.wanaka===true){
         if(room.hostId!==client.id || msg.data.map!=='lagoon' || msg.data.tasmanArena!==true ||
             msg.data.queenstown || msg.data.alpineFlight || msg.data.alpineRescue)return;
@@ -1076,7 +1111,7 @@ function handleMessage(client, rawText) {
       }
       if(arenaEvent(room,client,msg.kind,msg.data)){
         if(previous!==room.arena){
-          room.wanakaTag=room.wanaka=room.alpineRescue=room.alpineDebrief=room.alpineFlight=room.queenstownTag=false;
+          clearScenery(room);
           if(previousKit!==client.arenaLoadout)broadcastRoomState(room);
           if(room.arena && rooms.get(room.code)===room)room.arenaClock.add(room);
           else room.arenaClock.remove(room);
@@ -1131,7 +1166,7 @@ function log(msg) {
 const startedAt = Date.now();
 
 function returnToLobby(room){
-  room.wanakaTag=room.wanaka=room.alpineRescue=room.alpineDebrief=room.alpineFlight=room.queenstownTag=room.sceneryWarning=false;
+  clearScenery(room);
   // Co-op, duel and free flight have no relay arena. Acknowledge to
   // everyone first, including the host, without changing seats or kits.
   let notice,from;

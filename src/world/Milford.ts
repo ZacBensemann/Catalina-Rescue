@@ -5,22 +5,21 @@ import {createMilfordMist} from '../graphics/MilfordMist.ts';
 import {createMilfordCruises} from '../graphics/MilfordCruises.ts';
 import {createMilfordLandscape} from '../graphics/MilfordLandscape.ts';
 import {milfordColor,milfordSurface} from '../graphics/MilfordSurface.ts';
-import {paintAlpineChart} from './AlpineChart.ts';
+import {loadAlpineGrid,paintAlpineChart} from './AlpineChart.ts';
 import {createAlpineTiles} from './AlpineTiles.ts';
 import {SceneryContacts} from './SceneryContacts.ts';
-import {milfordGrid,milfordHeight} from './MilfordGrid.ts';
+import {milfordHeight} from './MilfordGrid.ts';
 
 let grid:Float32Array;
 let loading:Promise<void>|undefined;
 export let milfordShore:Uint8Array|undefined;
 export let milfordRelief:Uint8Array|undefined;
+export const milfordReady=()=>!!grid;
 
 // Keep only CPU data between flights. A failed request can be retried.
 export function loadMilford(){
   if(grid)return Promise.resolve();
-  return loading??=fetch(new URL('milford.bin',document.baseURI)).then(async response=>{
-    if(!response.ok)throw Error('Milford Sound terrain unavailable');
-    const next=milfordGrid(new Int16Array(await response.arrayBuffer()));
+  return loading??=loadAlpineGrid(false,true).then(next=>{
     milfordShore=prepareTasmanCoast(Int16Array.from(next,h=>h>0?Math.max(1,h):0),false);
     milfordRelief=Uint8Array.from(next,h=>Math.min(255,Math.max(0,Math.round(h/10))));
     grid=next;

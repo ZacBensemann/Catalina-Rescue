@@ -3,17 +3,23 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
-export function milfordBrief(start:string,touch:boolean):Brief{
+export function milfordBrief(start:string,touch:boolean,shared=false):Brief{
   const key=briefingKeys();
+  const crew=shared?'Choose Wingman to fly the same aircraft type as the host. ':'';
   const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
+  if(start==='cold'||start==='runway'){
+    const setup=shared?'Wingmen fly the host’s aircraft type. Wait for a gap. ':'';
+    const wind='Short Runway 29. To avoid a tailwind, set wind to 0 kt or from 320°.';
+    const cold=touch?'Tap Start engine, then Release brake.'
+      :`${key('engine')} starts the engine. ${key('parking')} releases the parking brake.`;
+    const roll='Use 50% flaps and full power toward the water.';
+    return ['Milford Sound · NZMF',setup+wind+' '+(start==='cold'?cold+' '+roll:roll+' '+nav),'Fly NZMF'];
+  }
   const route=start==='air'?'Follow the glide cues down the fiord to Runway 11.'
-    :start==='runway'?'Depart Runway 29 over the water.'
     :start==='peaks'?'Circle Mitre Peak for a view down the fiord.'
     :start==='falls'?'Follow the cliff face past Stirling Falls.'
     :'Explore Piopiotahi between Mitre Peak and Stirling Falls.';
-  const cold=touch?'Tap Start engine, then Release brake. Add power to roll.'
-    :`Start the engine with ${key('engine')}, then release the parking brake with ${key('parking')}.`;
-  return ['Milford Sound · NZMF',start==='cold'?cold:route+' '+nav,'Fly NZMF'];
+  return ['Milford Sound · NZMF',crew+route+' '+nav,'Fly NZMF'];
 }
 
 export function wanakaBrief(start:string,touch:boolean,shared:boolean):Brief{
