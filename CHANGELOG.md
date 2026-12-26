@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v94 (`1a2b17c`) in Singapore and updated HANDOFF.md. HTTP health passed. Private three-client production rescue confirmed a gunner sector mark, Ops rescue pod mark and pilot C mark with distance and text radio feedback at each station. Phone input was emulated.
+
 - Codex `1a2b17c` — Rescue radio captions and crew spotting (GAME_DESIGN.md). Changed GameEngine, Spotter, startGame, types, HudUI, CrewSignals, CrewLink, CSS, relay, input bindings, TouchPilot, TouchEditor and TouchLayout. Updated package.json and hosted tests with spotter, mark_binding, mark_relay, crew_marks, director and touch_layout coverage. Public npm run build passed with the existing chunk warning. 1,416 npm tests passed. Checked a private three-seat crew, keyboard, touch emulation, marker expiry and retry in Edge.
 
 - Codex verified Fly v93 (`eb3d234`) in Singapore. HTTP health passed. A private three-client Edge flight checked the read-only custom briefing, Act I and shared Grade C after a deliberate impact, with separate gunner and Ops callouts. HANDOFF.md updated.
