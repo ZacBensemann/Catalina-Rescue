@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 
 default=['pilotfire','stations','standings','duel','mixedcrew']
 parser=ArgumentParser()
-parser.add_argument('--only',nargs='+',choices=default+['flood_smoke','flood_final','wingtip_smoke','timed_battle','contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','profiles','profile_transfer','view_switch','view_touch','panel_glance','gun_feedback','island_hop','menu_navigation','menu_joystick','menu_text','solo_dogfight','solo_arena','career_debrief','tasman_gallery','graphics_gallery','water_gallery','inspect_aircraft','held_fire','arena_pair','arena_silence','arena_motion','arena_jitter','menu_planes','shared_setup','return_lobby','exit_touch','exit_duel','duel_radial','exit_mission','volcano','nature_pair','forces','touch_layout','controller_chords','operations','public_flights','public_arena','removal_lobby','removal_arena','tasman_rescue','tasman_crew','tasman_approach','tasman_battle','tasman_tag','tasman_solo','skydive','skydive_touch','skydive_free','tasman_three','tasman_bail','tasman_pair','tasman_cover','sunk_pair','rescue_pair','nearby_voice','deck_check','deck_landing','flood_outcomes','flood_drill','flood_pair','naval_sight','naval_pair','kit_retry','kit_pad','prehost_kit','arena_frames','solo_kit','pilot_kit','online_kit','hosted_loadout','hosted_loadout_mobile','round_report','flag_run','arena_scores_mobile','respawn_kit','arena_aim','beta_cutoff','stall_cues','accounts','view_settings','profile_callsign','finish_flight','livery','menu_landing','mode_library','menu_gamepad','livery_touch','cockpits','crash_replay','breakwater','coastal','director','director_crew','crew_marks','cockpit_vr','pacific_charts','coop_paint','director_armed','director_return','coastal_home','coastal_disconnect','coastal_settings','arena_disconnect','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','crew_scroll','bot_roster','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
+parser.add_argument('--only',nargs='+',choices=default+['photo_sky','flood_smoke','flood_final','wingtip_smoke','timed_battle','contact_smoke','arena_wrecks','engine_smoke','control_smoke','sights','pilot_log','profiles','profile_transfer','view_switch','view_touch','panel_glance','gun_feedback','island_hop','menu_navigation','menu_joystick','menu_text','solo_dogfight','solo_arena','career_debrief','tasman_gallery','graphics_gallery','water_gallery','inspect_aircraft','held_fire','arena_pair','arena_silence','arena_motion','arena_jitter','menu_planes','shared_setup','return_lobby','exit_touch','exit_duel','duel_radial','exit_mission','volcano','nature_pair','forces','touch_layout','controller_chords','operations','public_flights','public_arena','removal_lobby','removal_arena','tasman_rescue','tasman_crew','tasman_approach','tasman_battle','tasman_tag','tasman_solo','skydive','skydive_touch','skydive_free','tasman_three','tasman_bail','tasman_pair','tasman_cover','sunk_pair','rescue_pair','nearby_voice','deck_check','deck_landing','flood_outcomes','flood_drill','flood_pair','naval_sight','naval_pair','kit_retry','kit_pad','prehost_kit','arena_frames','solo_kit','pilot_kit','online_kit','hosted_loadout','hosted_loadout_mobile','round_report','flag_run','arena_scores_mobile','respawn_kit','arena_aim','beta_cutoff','stall_cues','accounts','view_settings','profile_callsign','finish_flight','livery','menu_landing','mode_library','menu_gamepad','livery_touch','cockpits','crash_replay','breakwater','coastal','director','director_crew','crew_marks','cockpit_vr','pacific_charts','coop_paint','director_armed','director_return','coastal_home','coastal_disconnect','coastal_settings','arena_disconnect','radar','recon','corsair','zero','mustang','mitchell','bomberwing','arena','maps','crew_scroll','bot_roster','voice','team_voice','dogfight_bots','team_results','team_mobile','voting','debrief'],default=default)
 scenarios=parser.parse_args().only
 
 with closing(socket.socket()) as sock:
@@ -29,7 +29,23 @@ try:
         assert json.load(response)['ok']
     with urllib.request.urlopen(url+'/?host=1') as response:
         assert b'crew-same-origin' in response.read()
-    for path in ['/rooms','/server/relay.mjs','/__crew-addresses.json']:
+    sky='lighting/noordhoek_sunset_4k.hdr'
+    built_sky=Path('dist')/sky
+    if 'photo_sky' in scenarios or built_sky.is_file():
+        assert built_sky.is_file(), 'Build the photo sky before running this scenario'
+        request=urllib.request.Request(url+'/'+sky,method='HEAD',headers={'Accept-Encoding':'gzip'})
+        with urllib.request.urlopen(request) as response:
+            assert response.headers.get_content_type()=='image/vnd.radiance'
+            assert int(response.headers['Content-Length'])==built_sky.stat().st_size>0
+            assert not response.headers.get('Content-Encoding') and not response.read()
+            assert 'max-age=86400' in response.headers['Cache-Control']
+            request.add_header('If-None-Match',response.headers['ETag'])
+        try:
+            urllib.request.urlopen(request)
+            raise AssertionError('Sky cache revalidation missed')
+        except urllib.error.HTTPError as error:
+            assert error.code==304
+    for path in ['/rooms','/server/relay.mjs','/__crew-addresses.json','/lighting/unlisted.hdr']:
         try:
             urllib.request.urlopen(url+path)
             raise AssertionError(path)

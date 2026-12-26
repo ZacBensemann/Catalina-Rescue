@@ -72,6 +72,7 @@ export class FlightSettings {
   private keyboardHint='';
   public view:StartView='chase';
   public graphics = defaultGraphics();
+  private photoMessage='';
   private weatherChanged = false;
   private pitchChanged = false;
   private coolingChanged = false;
@@ -241,6 +242,14 @@ export class FlightSettings {
             </label>
           </div>
           <p id="fs-preview"></p>
+          <label>Photographic lighting
+            <select name="photoSky" aria-describedby="fs-photo-help fs-photo-status">
+              <option value="off">Off</option>
+              <option value="on">On · Detailed lighting</option>
+            </select>
+          </label>
+          <p id="fs-photo-help">Downloads an extra 24 MB on the first flight. The sky and weather still change in real time.</p>
+          <p id="fs-photo-status" role="status" aria-atomic="true" hidden></p>
         </fieldset>
         <p hidden id="fs-lead-weather"></p>
         <fieldset id="fs-weather">
@@ -296,6 +305,12 @@ export class FlightSettings {
         </footer>
       </form>`;
     document.body.append(button, panel);
+    const photo=panel.querySelector<HTMLSelectElement>('[name=photoSky]')!;
+    window.addEventListener('mayday-photo-sky',event=>{
+      const message=(event as CustomEvent<unknown>).detail;
+      this.photoMessage=this.graphics.photoSky==='on' && typeof message==='string'?message.trim():'';
+      this.photoStatus(photo.value==='on');
+    });
 
     window.setInterval(()=>{if(panel.open)this.deviceHint();},500);
     panel.querySelector<HTMLButtonElement>('#fs-audio')!.onclick=()=>{
@@ -331,6 +346,8 @@ export class FlightSettings {
       this.radioChatter = true;
       assistance.gunner=assistance.ops='mission';
       this.graphics = defaultGraphics();
+      this.photoMessage='';
+      this.photoStatus(false);
       this.scale = 100;
       try { localStorage.removeItem(key); } catch { /* Use session only. */ }
       this.display();
@@ -348,7 +365,7 @@ export class FlightSettings {
       if(field.closest('#fs-weather')) this.weatherChanged=true;
       if(field.name==='propFine') this.pitchChanged=true;
       if(field.name==='cooling') this.coolingChanged=true;
-      if(field.closest('#fs-graphics')){
+      if(field.name!=='photoSky' && field.closest('#fs-graphics')){
         if(field.name==='preset'){
           if(field.value!=='custom') for(const [key,value] of Object.entries(graphicsPresets[field.value as keyof typeof graphicsPresets])){
             (form.elements.namedItem(key) as HTMLSelectElement).value=value;
@@ -369,6 +386,7 @@ export class FlightSettings {
         weather: values.get('weather') as Conditions['weather'],
       };
       this.graphics = readGraphics(Object.fromEntries(values) as Partial<Graphics>);
+      if(this.graphics.photoSky!=='on')this.photoMessage='';
       this.scale = Number(values.get('scale'));
       this.side = values.get('side') as MapSide;
       this.controls=values.get('controls') as PilotMode;
@@ -467,9 +485,17 @@ export class FlightSettings {
     if(label.textContent!==status)label.textContent=status;
   }
 
+  private photoStatus(enabled:boolean){
+    const status=this.panel.querySelector<HTMLElement>('#fs-photo-status')!;
+    const text=enabled?this.photoMessage:'';
+    if(status.textContent!==text)status.textContent=text;
+    status.hidden=!text;
+  }
+
   private readouts(): void {
     this.deviceHint();
     const values = new FormData(this.panel.querySelector('form')!);
+    this.photoStatus(values.get('photoSky')==='on');
     this.panel.querySelector<HTMLElement>('#fs-engine-keys')!.hidden=touchDevice() || values.get('engineMode')!=='manual';
     this.panel.querySelector<HTMLElement>('#fs-engine-manual')!.hidden=values.get('engineMode')!=='manual';
     this.panel.querySelector('#fs-prop-value')!.textContent=values.get('propFine')+'%';

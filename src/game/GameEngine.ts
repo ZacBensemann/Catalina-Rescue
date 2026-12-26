@@ -10,6 +10,7 @@ import {GearContact} from '../graphics/GearContact.ts';
 import {BlisterTouch} from '../input/BlisterTouch';
 import {BlisterAim} from './BlisterAim';
 import { BattleScars } from '../graphics/BattleScars';
+import { PhotoEnvironment } from '../graphics/PhotoEnvironment';
 import { buildMarineEnvironment } from '../graphics/MarineEnvironment';
 import { PositionLights } from '../graphics/PositionLights';
 import {advanceGunCooldown,nextGunCooldown} from './GunTiming';
@@ -190,6 +191,9 @@ export class GameEngine {
       !this.config.qualification && !this.config.breakwater && !this.hullDrill && !this.config.tasmanDrill;
   }
   private environmentTarget: THREE.WebGLRenderTarget;
+  private photoEnvironment?:PhotoEnvironment;
+  private skyMap?:THREE.DataTexture;
+  private skyUnavailable=false;
   private sound: SoundEngine;
   get audio(){return this.sound;}
   private radioChatter=true;
@@ -929,8 +933,48 @@ export class GameEngine {
   }
   private touchGroundHeld=false;
 
+  private photoStatus(detail:string){
+    window.dispatchEvent(new CustomEvent('mayday-photo-sky',{detail}));
+  }
+
+  private releaseSky(){
+    if(!this.photoEnvironment && !this.skyUnavailable)return;
+    this.skyUnavailable=false;
+    this.scene.environment=this.environmentTarget.texture;
+    this.world?.setPhotoSky(null);
+    this.skyMap=undefined;
+    const old=this.photoEnvironment;
+    this.photoEnvironment=undefined;
+    old?.dispose();
+    this.photoStatus('');
+  }
+
+  private applySky(){
+    if(this.graphics.photoSky!=='on'){
+      this.releaseSky();
+      return;
+    }
+    if(this.photoEnvironment || this.skyUnavailable || this.renderer.getContext().isContextLost())return;
+    const source=this.photoEnvironment=new PhotoEnvironment(this.renderer);
+    this.photoStatus('Loading coastal light…');
+    source.enable((texture,target)=>{
+      if(this.photoEnvironment!==source)return;
+      this.skyMap=texture;
+      this.scene.environment=target.texture;
+      this.world?.setPhotoSky(texture);
+      this.photoStatus('Ready · Coastal sunset');
+      this.redrawPause();
+    },()=>{
+      if(this.photoEnvironment!==source)return;
+      this.releaseSky();
+      this.skyUnavailable=true;
+      this.photoStatus('Photo unavailable · Using standard lighting');
+    });
+  }
+
   setGraphics(g:Graphics) {
     this.graphics=g;
+    this.applySky();
     const ceiling=Math.min(window.devicePixelRatio,Number(g.detail));
     if (this.budget.ceiling!==ceiling) this.budget=new FrameBudget(ceiling,viewport.width*viewport.height);
     this.budget.configure(g.resolution==='auto');
@@ -993,13 +1037,15 @@ export class GameEngine {
     this.scene.environment=this.environmentTarget.texture;
     // The renderer survives mission changes. A WebGL context restoration
     // needs a fresh capture because render targets no longer hold pixels.
+    this.renderer.domElement.addEventListener('webglcontextlost',()=>this.releaseSky());
     this.renderer.domElement.addEventListener('webglcontextrestored',()=>{
       this.environmentTarget.dispose();
       this.environmentTarget=buildMarineEnvironment(this.renderer);
       this.scene.environment=this.environmentTarget.texture;
+      this.applySky();
     });
     window.addEventListener('pagehide',event=>{
-      if(!event.persisted)this.environmentTarget.dispose();
+      if(!event.persisted){this.releaseSky();this.environmentTarget.dispose();}
     });
     this.scene.environmentIntensity = 0.88;
 
@@ -1233,7 +1279,7 @@ export class GameEngine {
         if (resources.has(material)) continue;
         resources.add(material);
         for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture && value !== this.environmentTarget.texture) resources.add(value);
+          if (value instanceof THREE.Texture && value !== this.environmentTarget.texture && value !== this.scene.environment && value !== this.skyMap) resources.add(value);
         }
       }
     });
@@ -1266,6 +1312,7 @@ export class GameEngine {
       }
     }
     this.world = new PacificWorld(this.scene,useTasman,config.pacificMap);
+    if(this.skyMap)this.world.setPhotoSky(this.skyMap);
     if(!useTasman)prepareFlightChart(config.pacificMap??'lagoon');
     this.tasman = useTasman ? new Tasman(this.scene,!this.showTouch && Number(this.graphics.detail)>1) : undefined;
     if(config.tasmanArena)this.world.regionalTerrain=this.tasman;

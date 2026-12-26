@@ -64,6 +64,9 @@ const stormFog=new THREE.Color(0x7c8f9b);
 const warmFog=new THREE.Color(0xfab487);
 const nightFog=new THREE.Color(0x283c55);
 const probeBearing=Math.atan2(.54,-.78);
+// Noordhoek sun centroid at U=.60049. Convert the equirectangular angle
+// from +X toward +Z to the scene's bearing from +Z toward +X.
+const photoBearing=Math.PI/2-(.60049-.5)*Math.PI*2;
 const whiteMist=new THREE.Color(0xf4f9fc);
 
 export class PacificWorld {
@@ -95,6 +98,9 @@ export class PacificWorld {
   private readonly orbit=new Twilight();
   private readonly aircraftShadow=new AircraftShadow();
   private skyUniforms!: {
+    uPhotoSky: {value: THREE.Texture|null};
+    uPhotoTurns: {value: number};
+    uPhotoStrength: {value: number};
     uTime: { value: number };
     uSunDir: { value: THREE.Vector3 };
     uCloudCover: { value: number };
@@ -148,6 +154,9 @@ export class PacificWorld {
     scene.fog = new THREE.FogExp2(0xb8dce8, 0.00027);
 
     this.skyUniforms = {
+      uPhotoSky:{value:null},
+      uPhotoTurns:{value:0},
+      uPhotoStrength:{value:0},
       uTime: { value: 0 },
       uSunDir: { value: this.sunDirection.clone() },
       uCloudCover: { value: 0.48 },
@@ -178,6 +187,9 @@ export class PacificWorld {
         uniform vec2 uDrift;
         uniform vec3 uHorizonFog;
         uniform float uMist;
+        uniform sampler2D uPhotoSky;
+        uniform float uPhotoTurns;
+        uniform float uPhotoStrength;
         varying vec3 vDir;
 
         float hash(vec2 p) {
@@ -222,6 +234,21 @@ export class PacificWorld {
 
           vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.135, y));
           col = mix(col, zenith, smoothstep(0.22, 0.86, y));
+
+          // Keep the recorded coastline and low sun (4.09 degrees) below
+          // the blend. The moving solar disc, weather and ash render over
+          // this background in their normal order, even at high altitude.
+          if (uPhotoStrength>0.0 && y>0.10) {
+            float u=atan(d.z,d.x+0.000001)*0.1591549431+0.5+uPhotoTurns;
+            // Use only sky above 25 degrees. Luminance masking the hills
+            // leaves a hard, stationary edge in the moving cloud layer.
+            float v=0.64+asin(min(1.0,y))*0.2291831181;
+            vec3 photo=texture2D(uPhotoSky,vec2(fract(u),v)).rgb;
+            // Roll off the HDR shoulders while preserving cloud colours.
+            float peak=max(photo.r,max(photo.g,photo.b));
+            photo/=1.0+max(0.0,peak-0.76)*0.85;
+            col=mix(col,photo,uPhotoStrength*smoothstep(0.10,0.28,y));
+          }
 
           float sunDot = max(dot(d, sunDir), 0.0);
           float sunVis = 1.0 - uStorminess * 0.86;
@@ -1295,6 +1322,30 @@ export class PacificWorld {
     return maxH;
   }
 
+  /** The loader owns both the panorama and its prefiltered lighting probe. */
+  public setPhotoSky(texture:THREE.Texture|null):void{
+    this.skyUniforms.uPhotoSky.value=texture;
+    this.alignEnvironment();
+  }
+
+  private alignEnvironment(){
+    const u=this.skyUniforms;
+    const bearing=Math.atan2(this.sunDirection.x,this.sunDirection.z);
+    if(!u.uPhotoSky.value){
+      this.scene.environmentRotation.y=this.hour===undefined?0:bearing-probeBearing;
+      u.uPhotoStrength.value=0;
+      return;
+    }
+    // Three samples the PMREM with the inverse Y rotation. The equivalent
+    // equirectangular lookup adds that rotation in turns to longitude.
+    const angle=bearing-photoBearing;
+    this.scene.environmentRotation.y=angle;
+    u.uPhotoTurns.value=angle/(2*Math.PI);
+    u.uPhotoStrength.value=.9*THREE.MathUtils.smoothstep(this.lightLevel.value,.35,.98)
+      *(1-this.twilight.value*.88)*(1-THREE.MathUtils.smoothstep(u.uStorminess.value,.08,.76))
+      *(1-THREE.MathUtils.smoothstep(this.ash,0,.8));
+  }
+
   public setHour(hour: number | undefined): void {
     if(hour===undefined){
       if(this.hour===undefined)return;
@@ -1389,15 +1440,12 @@ export class PacificWorld {
         this.skyUniforms.uSunDir.value.copy(this.sunDirection);
         this.oceanUniforms.uSunDir.value.copy(this.sunDirection);
       }
-      // Match the static probe's bright side to the key light. Keeping
-      // the horizon level prevents a tilted ocean reflection at noon.
-      this.scene.environmentRotation.y = this.hour === undefined ? 0
-        : Math.atan2(this.sunDirection.x,this.sunDirection.z)-probeBearing;
       this.oceanUniforms.uSunColor.value.copy(this.sunLight.color)
         .multiplyScalar(direct*(1 - storminess*0.87)*(0.12+0.88*day));
       this.sunLight.intensity = direct*(0.36 + day*2.19) * (1 - storminess * 0.55);
     }
 
+    this.alignEnvironment();
     const height = focusTarget?.y ?? Infinity;
     this.oceanUniforms.uShadowAlpha.value = orientation && height < 145 && height > -1
       ? direct*this.aircraftShadow.update(model,orientation,this.sunDirection)

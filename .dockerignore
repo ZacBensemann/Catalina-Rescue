@@ -8,6 +8,8 @@
 !src/**
 !public/
 !public/tasman.bin
+!public/lighting/
+!public/lighting/noordhoek_sunset_4k.hdr
 !concepts/
 !concepts/1_mayday_pacific_concept.jpg
 !server/
