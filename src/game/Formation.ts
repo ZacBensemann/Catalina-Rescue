@@ -37,6 +37,7 @@ export class Formation {
   fireCoop?:import('./FireCoop').FireCoop;
   evacCoop?:import('./EvacCoop').EvacCoop;
   airTag?:unknown;
+  race?:import('./CanyonRound').RaceFrame & {hostPing:number};
   tasmanArena=false;
   get radialCombat():boolean{
     return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
@@ -140,6 +141,7 @@ export class Formation {
   join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number){
     const id=world.extra?.flightId;
     if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
+    if(this.nature==='canyon'){this.joinedId=id;return;}
     if(this.duel){
       const p=new Vector3(30,Math.max(320,terrain(30,-430)+80),-430);
       f.reset(p,Math.PI);
@@ -358,6 +360,11 @@ export class Formation {
         entities.spawnSoftSmoke(source,0x28262b,1.8,9,1.6,0.66,new Vector3(1,3,0));
       }
     });
+    // Coincident grid starts and passes are non-contact.
+    if(this.nature==='canyon')for(let i=0;i<this.used;i++){
+      const root=this.models[i].root;
+      if(root.position.distanceToSquared(f.position)<28**2)root.visible=false;
+    }
     for(let i=this.used;i<this.models.length;i++){
       const {root}=this.models[i];
       if(root.visible)disposeRemotePaint(root);
@@ -387,7 +394,7 @@ export class Formation {
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp,
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
       extra:{carrierStart:this.carrierStart || undefined,livery:this.pilotPaint,
-        nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,
+        nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,race:this.race,
         tasmanArena:this.tasmanArena || undefined,
         volcano:this.evacCoop?.config,evac:this.evacCoop?.snapshot(),
         sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,

@@ -20,6 +20,7 @@ import { FlightSettings } from './ui/FlightSettings';
 import {readPacificMap} from './world/PacificMaps';
 
 import {wingKit} from './game/WingKits';
+import type {RaceFrame} from './game/CanyonRound';
 
 // Reuse the formation flight path, but give all pilots the same unarmed
 // aircraft and weather preset. Menu kits and remembered weather must not
@@ -43,7 +44,14 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
   }
   cfg.weather=cfg.nature==='hurricane'?'tropical_squall':cfg.nature==='cargo' && cfg.weather!=='dynamic'?'golden_clear':'dynamic';
   if(cfg.conditions)cfg.conditions={...cfg.conditions,weather:cfg.weather};
-  if(cfg.nature==='fire' || cfg.nature==='tag'){
+  const racing=cfg.nature==='canyon' && net.inRoom;
+  if(racing){
+    cfg.ghost=false;
+    cfg.conditions=undefined;
+    cfg.natureSeed=(cfg.natureSeed??0)>>>0;
+    cfg.cloudBase??=350;
+  }
+  if(cfg.nature==='fire' || cfg.nature==='tag' || racing){
     cfg.model=cfg.nature==='tag'?'corsair':'catalina';
     cfg.loadout=wingKit();
     cfg.carrierStart=cfg.coastalStrike=cfg.breakwater=cfg.duel=cfg.series=false;
@@ -53,11 +61,14 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
 
 function formationAllowed(cfg:MissionConfig){
   if(cfg.tasmanDrill)return true;
-  if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag';
+  if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag' || (cfg.nature==='canyon' && net.inRoom);
   return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
 }
 
 export function startGame(crew: CrewLink) {
+  function canLaunch(cfg:MissionConfig){
+    return crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag',cfg.nature==='canyon' && net.inRoom);
+  }
   void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
   const defaultConfig: MissionConfig = {
     seats: {
@@ -149,7 +160,7 @@ export function startGame(crew: CrewLink) {
       engine.startMission(lastConfig);
     },
     onRestart: () => {
-      if(!crew.canLaunch(formationAllowed(lastConfig),lastConfig.duel,lastConfig.nature==='tag'))return;
+      if(!canLaunch(lastConfig))return;
       const retry={...lastConfig};
       prepareFlight(retry,settings);
       hostedFlight=net.isHost?lastConfig:undefined;
@@ -162,7 +173,7 @@ export function startGame(crew: CrewLink) {
   const settings = FlightSettings.shared(c=>engine.setConditions(c));
   if(settings.battleMusic)void prepareScore(new URL('./assets/audio/soundings.mp3',import.meta.url).href);
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
-    if(!crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag'))return;
+    if(!canLaunch(cfg))return;
     if(launching)return;
     if(cfg.region==='tasman' || cfg.tasmanArena){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
@@ -174,7 +185,7 @@ export function startGame(crew: CrewLink) {
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
       finally{launching=false;}
       button.disabled=false;button.textContent=label;
-      if(room!==net.roomCode || !lobby.isVisible() || !crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag'))return;
+      if(room!==net.roomCode || !lobby.isVisible() || !canLaunch(cfg))return;
     }
     if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaStop');
     prepareFlight(cfg,settings);
@@ -307,7 +318,7 @@ export function startGame(crew: CrewLink) {
   engine.setControls(settings.controls,settings.view);
 
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
-  let joined:number|undefined;
+  let joined:number|undefined,retired:number|undefined;
   let returnTimer:number|undefined;
   let pendingRescue:RescueOrder|undefined;
   let rescueHost:string|undefined;
@@ -350,6 +361,7 @@ export function startGame(crew: CrewLink) {
   }
   function returnToRoom(){
     cancelReturn();
+    if(joined!==undefined)retired=joined;
     joined=undefined;
     const alreadyBrowsing=!!lastConfig.arena && lobby.isVisible() && !lobbyRoot.classList.contains('paused');
     if(lastConfig.arena)engine.leaveArena();
@@ -536,20 +548,29 @@ export function startGame(crew: CrewLink) {
   });
   net.on('snapshot',world=>{
     const mode=world.extra?.sortie,id=world.extra?.flightId;
-    if(lastConfig.arena||net.mySeat!=='wingman'||typeof id!=='number'||joined===id||
+    if(lastConfig.arena||net.mySeat!=='wingman'||typeof id!=='number'||joined===id||retired===id||
       !net.players.find(p=>p.id===net.playerId)?.ready || (mode!=='dogfight'&&mode!=='free'))return;
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
     cfg.carrierStart=mode==='free' && world.extra?.carrierStart===true;
     const nature=world.extra?.nature;
     if(nature!==undefined){
-      if(mode!=='free' || (nature!=='fire' && nature!=='tag'))return;
+      if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;
       cfg.nature=nature;
       if(nature==='tag' && world.extra?.tasmanArena===true){
         if(!readyForTasman())return;
         cfg.tasmanArena=true;
       }
       const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;
+      if(nature==='canyon'){
+        // The grid closes at launch. Only a pilot still racing may reconnect.
+        const race=world.extra?.race as RaceFrame|undefined;
+        if(!net.playerId || world.mission.state!=='playing' || race?.done!==false ||
+          !Number.isFinite(race.elapsed) || !Array.isArray(race.rows) ||
+          race.rows.length<2 || race.rows.length>12 || !Number.isSafeInteger(seed) || !Number.isFinite(base))return;
+        const pilot=net.scoreId(net.playerId);
+        if(!race.rows.some(row=>row?.id===pilot && row.state==='racing'))return;
+      }
       if(typeof seed==='number' && Number.isSafeInteger(seed))cfg.natureSeed=seed>>>0;
       if(typeof base==='number' && Number.isFinite(base))cfg.cloudBase=Math.max(0,Math.min(5000,base));
     }

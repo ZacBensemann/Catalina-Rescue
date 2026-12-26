@@ -35,6 +35,26 @@
 #nature-hud #circuit-live.ahead strong{color:#88eed5}
 #nature-hud #circuit-live.behind strong{color:#ffbe90}
 #nature-hud #circuit-live div{color:#acd1e0}
+#nature-hud.waiting>:is(div,p,footer,i){display:none}
+#canyon-race:not([hidden]){
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  margin-top:.35em;padding-top:.35em;border-top:1px solid #8ec9db40
+}
+#canyon-rank,#canyon-wait{color:#88eed5}
+#canyon-clock{font-weight:800}
+#canyon-penalty{text-align:right;color:#ffbe90}
+#canyon-rival,#canyon-wait{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.93em}
+#canyon-rival{color:#c3e0ef}
+#canyon-countdown:not([hidden]){
+  position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);
+  font:900 clamp(52px,11vh,102px)/1 system-ui;color:#ffca76;
+  text-shadow:0 3px 3px #00131f,0 0 28px #031827;pointer-events:none
+}
+#hud-end-modal #end-score-scroll:has(#canyon-results:not([hidden])){display:block}
+#canyon-results{width:100%;font-variant-numeric:tabular-nums}
+#canyon-results .local{background:#214551;color:#91efdb;font-weight:800}
+#canyon-results :is(th,td):nth-child(2){text-align:left;overflow-wrap:anywhere;white-space:normal}
+#canyon-results :is(th,td):last-child{text-align:right}
 /* Room voice controls occupy the top left even in the chase camera. */
 body:has(> #voice-chat:not([hidden])) #hud-root :is(#nature-hud,#evac-hud){top:max(60px,env(safe-area-inset-top))}
 @media(max-height:560px) and (orientation:landscape){
@@ -47,7 +67,7 @@ body:has(> #voice-chat:not([hidden])) #hud-root :is(#nature-hud,#evac-hud){top:m
 @media(max-height:560px),(max-width:900px){
  #nature-hud:not([hidden]){top:max(5px,env(safe-area-inset-top));left:max(7px,env(safe-area-inset-left));font-size:12px;width:min(32vw,276px);padding:.35em .65em .5em}
  #nature-hud strong{letter-spacing:.03em}
- #nature-hud:has(#circuit-live:not([hidden])){width:clamp(222px,32vw,276px)}
+ #nature-hud:has(:is(#circuit-live,#canyon-race):not([hidden])){width:clamp(222px,32vw,276px)}
  #nature-hud #circuit-live:not([hidden]){font-size:11px;line-height:1.25;margin-top:.25em;padding-top:.25em}
 }
 @media(orientation:portrait) and (max-width:620px){

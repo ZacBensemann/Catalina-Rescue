@@ -27,7 +27,7 @@ const natureOrders={
   tag:'Stay free for points. If tagged, stay within 150 m of another pilot for 2 seconds. Stay inside the 2 km arena. Highest score after 3 minutes wins.'
 };
 import './pause.css';
-import { closeModes, installModeLibrary, markMode, modeLibrary, natureMode } from './ModeLibrary';
+import { canyonPilotLimit, canyonRaceIssue, closeModes, installModeLibrary, markMode, modeLibrary, natureMode } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
@@ -250,11 +250,13 @@ export class LobbyUI {
       name:p.name, self:p.id===net.playerId, ready:p.ready,
       role:(p.host?'Host · ':'')+(p.seat==='none'?'Choosing seat':p.seat)
     })):[{name:activeProfile().name,self:true,ready:true,role:'Solo pilot'}];
-    const key=JSON.stringify(pilots);
+    const racing=!this.container.classList.contains('custom') && this.container.querySelector('[data-sortie=coop-canyon][aria-pressed=true]');
+    const capacity=racing?canyonPilotLimit:MAX_ROOM_PLAYERS;
+    const key=capacity+JSON.stringify(pilots);
     if(panel.dataset.roster===key)return;
     panel.dataset.roster=key;
     panel.classList.toggle('online',net.inRoom);
-    panel.querySelector('summary span')!.textContent=net.inRoom?`${pilots.length} / ${MAX_ROOM_PLAYERS}`:'Solo';
+    panel.querySelector('summary span')!.textContent=net.inRoom?`${pilots.length} / ${capacity}`:'Solo';
     panel.querySelector('ul')!.replaceChildren(...pilots.map(p=>{
       const row=document.createElement('li');
       const badge=document.createElement('b');
@@ -318,9 +320,12 @@ export class LobbyUI {
     run.disabled=beta===0;
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
+    const race=mode==='coop-canyon';
+    const raceIssue=race?canyonRaceIssue(net.players):'';
+    if(race && (raceIssue || waiting.length))run.disabled=true;
     if(nature==='tag' && !wings)run.disabled=true;
     if(mode==='tasman' && (raft?waiting.length>0:wings>0))run.disabled=true;
-    const reason=nature==='tag' && !wings?'Air Tag needs a wingman':beta===0?'Beta ended. Leave the room to fly solo.'
+    const reason=raceIssue?raceIssue:nature==='tag' && !wings?'Air Tag needs a wingman':beta===0?'Beta ended. Leave the room to fly solo.'
       : arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
       : wings && mode==='tasman' && !raft?'Choose the Liferaft drill for wingmen, or switch to Ops or Gunner.'
       : wings && !raft && !evacuation && !nature && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
@@ -328,7 +333,7 @@ export class LobbyUI {
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
     status.classList.toggle('waiting',!!reason);
     // The detailed rule follows the map. Keep card descriptions out of the room plan.
-    const sortieName=mode==='operation'?'Relief operations':evacuation?'Volcanic Evacuation':nature?natureNames[nature]:mode==='dogfight'?'Dogfight'
+    const sortieName=mode==='operation'?'Relief operations':evacuation?'Volcanic Evacuation':race?'Canyon Racing':nature?natureNames[nature]:mode==='dogfight'?'Dogfight'
       : drill?'Hull leak drill':mode==='free' && select('naval-count').value==='coastal'?'Coastal Strike'
       : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
       : mode==='free'?'Free flight'
@@ -378,6 +383,7 @@ export class LobbyUI {
       if(wings)parts.push(label('nz-rescue-start'),raftPickup(select('nz-rescue-start').value));
       else parts.push(raftBrief,raftCrew);
     }
+    if(race)parts.push(label('canyon-direction'),'2–12 pilots · Wingmen only');
     if(nature)parts.push(label('nature-difficulty'),label('nature-cloud'));
     const carrier=select('pacific-start').value==='carrier' && !select('pacific-start').parentElement!.hidden;
     if(arena)parts.push(carrier?'Team carriers · Fighters launch from deck when available':'Individual loadouts');
@@ -406,7 +412,7 @@ export class LobbyUI {
     if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
     // Controller edits can be cancelled. Advertise only confirmed choices.
     const loadout=arena?this.hostLoadout(carrier):undefined;
-    const leadKit=raft?'PBY Catalina · Liferaft drill':drill?'PBY Catalina · Hull leak drill':evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
+    const leadKit=race?'PBY Catalina · Race setup':raft?'PBY Catalina · Liferaft drill':drill?'PBY Catalina · Hull leak drill':evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
@@ -439,7 +445,8 @@ export class LobbyUI {
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const map=sortie==='custom'?'lagoon':value('pacific-map')==='tasman'?'tasman':this.map;
-    return {map,canyonReverse:sortie==='canyon' && value('canyon-direction')==='reverse',sortie:sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
+    const canyon=natureMode(sortie)==='canyon';
+    return {map,canyonReverse:canyon && value('canyon-direction')==='reverse',sortie:canyon?'canyon':sortie==='skydive'?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
   public isVisible(): boolean {
@@ -1311,6 +1318,7 @@ export class LobbyUI {
       if(mode==='qualification')return ['Carrier qualification','Line up the Corsair at 100 kt with gear down. Catch a wire, then take full power after service and climb to 55 m.','Fly approach'];
       if(mode==='operation')return ['Relief operations','Three flights. Each result changes your next assignment.',operation.started?'Continue operation':operation.completed?'Start new operation':'Start operation'];
       if(mode==='coop-volcano')return ['Volcanic Evacuation','Share three pickups. Taxi within 80 m at 35 kt or less. Every loaded plane must pass over the tender below 100 m.','Launch rescue'];
+      if(mode==='coop-canyon')return ['Canyon Racing','2–12 pilots. Guests choose Wingman. Fly through the gold arches in order in matching Catalinas.','Launch race'];
       const nature=natureMode(mode);
       return nature?[natureNames[nature],natureOrders[nature],nature==='fire'?'Launch water bomber':nature==='tag'?'Play Air Tag':'Launch flight']:dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low');
@@ -1432,7 +1440,7 @@ export class LobbyUI {
         if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive])[aria-pressed=true]'))){
           const id=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
           if(id && !id.startsWith('coop-')){
-            const choice=id==='tag'?'coop-tag':id==='fire'?'coop-fire':'formation';
+            const choice=id==='tag'||id==='fire'||id==='canyon'?'coop-'+id:'formation';
             choose(this.container.querySelector<HTMLButtonElement>(`[data-mode-choice="${choice}"]`)!);
           }
         }
@@ -1484,9 +1492,9 @@ export class LobbyUI {
       natureOptions.querySelector('#nature-payload')!.parentElement!.hidden=nature!=='cargo';
       natureOptions.querySelector('#cargo-weather')!.parentElement!.hidden=nature!=='cargo';
       fields.querySelector<HTMLElement>('#deck-options')!.hidden=mode!=='qualification';
-      direction.parentElement!.hidden=mode!=='canyon';
+      direction.parentElement!.hidden=nature!=='canyon';
       fields.querySelector<HTMLElement>('#trial-options')!.hidden=mode!=='circuit' && mode!=='canyon';
-      if(nature)natureOptions.querySelector('#nature-plane')!.textContent=nature==='tag'?'F4U Corsair · Unarmed':'PBY Catalina · '+(nature==='fire'?'Water bomber':nature==='cargo'?'Freight':nature==='precision'?'Formation':nature==='canyon'?'Canyon Run':'Rescue');
+      if(nature)natureOptions.querySelector('#nature-plane')!.textContent=nature==='tag'?'F4U Corsair · Unarmed':'PBY Catalina · '+(nature==='fire'?'Water bomber':nature==='cargo'?'Freight':nature==='precision'?'Formation':mode==='coop-canyon'?'Race setup · 2–12 pilots':nature==='canyon'?'Canyon Run':'Rescue');
       volcanoOptions.hidden=mode!=='volcano' && mode!=='coop-volcano';
       if(!volcanoOptions.hidden)describeIncident();
       if(mode==='dogfight' && sortie!==mode && !restoring)loadKit();
@@ -1564,6 +1572,7 @@ export class LobbyUI {
       fighters.value=count;
       syncRoster();
       reflectMode();
+      this.showSquad();
     };
     this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
     installModeLibrary(this.container,choice=>{
@@ -1652,11 +1661,16 @@ export class LobbyUI {
       const dispatch=!operationHost.hidden && !net.inRoom ? operation.launch() : undefined;
       const nature=dispatch?.next??natureMode(this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie);
       if(nature && !natureOptions.hidden){
-        if(net.inRoom && nature!=='fire' && nature!=='tag')return;
+        const race=net.inRoom && nature==='canyon' && !dispatch;
+        if(net.inRoom && nature!=='fire' && nature!=='tag' && !race)return;
+        if(race && (canyonRaceIssue(net.players) || net.players.some(p=>!p.ready))){
+          this.updatePlan();
+          return;
+        }
         const difficulty=natureOptions.querySelector<HTMLSelectElement>('#nature-difficulty')!.value as Difficulty;
         const cargo=natureOptions.querySelector<HTMLSelectElement>('#nature-payload')!.value;
         const canyon=nature==='canyon' && !dispatch;
-        if(canyon)cfg.ghost=ghost.value==='on';
+        if(canyon)cfg.ghost=!race && ghost.value==='on';
         const natureSeed=canyon?(direction.value==='random'?Math.floor(Math.random()*2):Number(direction.value==='reverse')):
           nature==='cargo' && cargo!=='random' ?
           Math.floor(Math.random()*1431655765)*3+Number(cargo) : Math.floor(Math.random()*0x100000000);
@@ -1664,7 +1678,7 @@ export class LobbyUI {
           cloudBase:Number(natureOptions.querySelector<HTMLSelectElement>('#nature-cloud')!.value),
           model:nature==='tag'?'corsair':'catalina',rescueRun:false,escorts:0,rescueCount:0,mineCount:0,
           enemyFighters:0,enemyGunboats:0,difficulty,weather:nature==='hurricane'?'tropical_squall':nature==='cargo' && (dispatch || natureOptions.querySelector<HTMLSelectElement>('#cargo-weather')!.value==='golden_clear')?'golden_clear':'dynamic',
-          loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
+          loadout:race?wingKit():{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
         return;
       }
       if(!volcanoOptions.hidden){

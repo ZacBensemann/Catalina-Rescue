@@ -7,7 +7,7 @@ const modes=new Map([
   ['duel','Duel'],['series','First to 3'],['coop','Co-op'],['free','Free flight'],['deck','Carrier takeoff'],
   ['naval','Naval patrol'],['breakwater','Operation Breakwater'],['coastal','Coastal Strike'],['rescue','Rescue crew'],
   ['volcano','Volcanic Evacuation'],
-  ['fire','Aerial Firefighting'],['tag','Air Tag'],
+  ['fire','Aerial Firefighting'],['tag','Air Tag'],['canyon','Canyon Racing'],
   ['flags','Flag Run'],['rotating','Island Hop'],['control','Hold the Sky'],
 ]);
 

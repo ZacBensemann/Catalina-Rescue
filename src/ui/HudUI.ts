@@ -609,6 +609,10 @@ export class HudUI {
               <thead><tr><th>Aircraft</th><th>Kills</th><th>Assists</th></tr></thead>
               <tbody></tbody>
             </table>
+            <table id="canyon-results" class="flight-scores" aria-label="Canyon Run standings" hidden>
+              <thead><tr><th>Rank</th><th>Pilot</th><th>Penalty</th><th>Total</th></tr></thead>
+              <tbody></tbody>
+            </table>
           </div>
           <div class="end-buttons">
             <button id="btn-end-restart" class="btn-launch">FLY AGAIN</button>
@@ -1544,9 +1548,9 @@ export class HudUI {
     if (snap.missionState !== 'playing') {
       endModal.classList.remove('hidden');
       const table=q('#flight-scores');
-      table.hidden=!snap.standings?.rows.length;
+      table.hidden=!!snap.canyonRace || !snap.standings?.rows.length;
       const scoreKey=snap.standings?.rejoin ? String(snap.standings.rejoin)+'/'+snap.score : 'final';
-      if(snap.standings && endModal.dataset.scored!==scoreKey){
+      if(!snap.canyonRace && snap.standings && endModal.dataset.scored!==scoreKey){
         endModal.dataset.scored=scoreKey;
         renderStandings(table,snap.standings.rows,snap.standings.pilot);
       }

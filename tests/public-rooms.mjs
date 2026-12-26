@@ -106,6 +106,9 @@ test('The lobby preview only shows a host-selected known game and map',async t=>
   plan(wing,'teams','rift');
   await wing.request({t:'list'},'rooms');
   assert.deepEqual(await visitor.browse(),[{listing,players:2,capacity:16,active:false,mode:'ffa',map:'lagoon'}]);
+  plan(host,'coop-canyon','rift');
+  await host.publish(true);
+  assert.deepEqual(await visitor.browse(),[{listing,players:2,capacity:12,active:false,mode:'canyon',map:'rift'}]);
   for(const [choice,map] of [['__proto__','rift'],['duel','Secret']]){
     plan(host,choice,map);
     await host.publish(true);

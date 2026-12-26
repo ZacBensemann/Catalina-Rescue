@@ -31,6 +31,7 @@ import {FormationSmoke} from './FormationSmoke';
 import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
+import { CanyonRace } from './CanyonRace';
 import { AirTag } from './AirTag';
 import { EvacCoop } from './EvacCoop';
 import { FireCoop } from './FireCoop';
@@ -530,6 +531,7 @@ export class GameEngine {
   private fireScene?:FireScene;
   private fireDisplay?:FireDisplay;
   private tag?:AirTag;
+  private race?:CanyonRace;
 
   private startNature(config:MissionConfig){
     const mode=config.nature, seed=config.natureSeed??0, map=config.pacificMap??'lagoon';
@@ -571,8 +573,20 @@ export class GameEngine {
     this.flight.reset(pos,emergency?0:spawn.heading);
     if(mode==='canyon' && this.natureFlight instanceof NatureMission){
       const course=this.natureFlight;
-      course.trial=new CircuitTrial(map,config,course.gates.length,pos,course.group,this.flight.quaternion);
-      course.trial.hud.landmarks=course.gates.map(gate=>gate.name);
+      if(multiplayer.inRoom){
+        this.race=new CanyonRace(this.formation,course,()=>{
+          this.aircraft.hull=this.aircraft.maxHull;
+          this.impactReason='';
+          this.input.resetControls();
+          this.touch?.reset();
+          this.flight.protectAirStart(this.weatherSystem.getWindAt(this.flight.position,this.simTime,this.world.islands));
+          this.cameraRig.reset();
+        });
+        this.logged=true;
+      }else{
+        course.trial=new CircuitTrial(map,config,course.gates.length,pos,course.group,this.flight.quaternion);
+        course.trial.hud.landmarks=course.gates.map(gate=>gate.name);
+      }
     }
     if(emergency){
       const wind=this.weatherSystem.getWindAt(pos,0,this.world.islands);
@@ -589,7 +603,14 @@ export class GameEngine {
     this.flight.passengerKg=this.wildfire?.hud.litres??this.natureFlight?.hud.payloadKg??0;
   }
 
+  private recoverRacer(){
+    this.race!.crash(this.flight);
+    this.sound.playExplosion(true);
+    this.postFX.triggerDamageFlash(.6);
+  }
+
   private stepNature(dt:number,wind:THREE.Vector3,drop:boolean){
+    if(this.race?.held)return;
     const f=this.flight;
     if(this.tag){
       this.tag.update(dt,f,this.camera);
@@ -610,6 +631,7 @@ export class GameEngine {
     if(this.natureFlight)f.passengerKg=this.natureFlight.hud.payloadKg??0;
     const h=this.wildfire?.hud??this.natureFlight?.hud;
     if(!h)return;
+    if(this.race && this.natureFlight?.hud.crashed){this.recoverRacer();return;}
     this.score=h.score;
     if(h.phase==='success')this.missionState='victory';
     if(h.phase==='failed'){
@@ -1123,6 +1145,10 @@ export class GameEngine {
     });
     window.addEventListener('crew-mark',()=>this.markContact('pilot'));
     multiplayer.on('gameEvent',msg=>{
+      if(msg.kind==='canyonRace' && msg.from && msg.data){
+        this.race?.receive(msg.from,msg.data);
+        return;
+      }
       if(msg.kind==='crewMark' && msg.from && multiplayer.playerId && this.canMark()){
         const seats=multiplayer.crewSeats(multiplayer.playerId);
         if(msg.from===seats.gunner)this.markContact('gunner',msg.from);
@@ -1271,6 +1297,7 @@ export class GameEngine {
     this.natureWeather=undefined;
     this.tag?.dispose();
     this.tag=undefined;
+    this.race=undefined;
     this.fireScene?.dispose();
     this.fireScene=undefined;
     this.wildfire=undefined;
@@ -1643,6 +1670,7 @@ export class GameEngine {
     if(!p && this.paused)this.input.suppressMenuButtons();
     if(p)this.kitPanel.update(false,'catalina','fifty_cal',0);
     this.paused = p;
+    this.race?.pause(p);
     this.jump?.pause(p);
     if(p)this.stopRadio();
     if(p)this.endInspection();
@@ -2054,7 +2082,11 @@ export class GameEngine {
       this.updateRecovery(dt);
       return;
     }
-    if(this.missionState==='defeat')this.recoverWing();
+    if(this.race && this.missionState==='playing'){
+      this.race.tick(this.flight,dt);
+      if(this.race.frame.done)this.missionState=this.race.finished?'victory':'defeat';
+    }
+    if(!this.race && this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
       const wState = this.weatherSystem.update(dt, this.simTime);
       this.world.update(this.simTime, dt, false, this.flight.position, undefined, false, wState);
@@ -2135,7 +2167,7 @@ export class GameEngine {
     const damage=this.arena?.damage ?? this.formation?.duel?.surfaces[multiplayer.isHost?'lead':'rival'];
     const previousAttempt=this.deckFlight?.hud.attempt;
     const previousPhase=this.deckFlight?.hud.phase;
-    const physHit = (this.deckFlight ?? this.carrierLaunch ?? this.flight).step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
+    const physHit = this.race?.held ? {terrainDamage:0,splashDamage:0} : (this.deckFlight ?? this.carrierLaunch ?? this.flight).step(dt, damage?.controls(controls)??controls, this.stats, weather, windAtCraft, waveH, waveN, -10);
     if(this.deckFlight && this.recoveryDeck && this.carrier){
       const h=this.deckFlight.hud;
       this.carrier.x=h.shipX;
@@ -2170,6 +2202,7 @@ export class GameEngine {
     if(this.carrierLaunch)this.impactReason ||= this.carrierLaunch.impactReason ?? '';
     if((!this.tasman || this.config.tasmanArena) && this.landPlane && physHit.terrainDamage>=100)this.impactReason='Water impact';
     if (this.impactReason || physHit.splashDamage >= 25) {
+      if(this.race){this.recoverRacer();return;}
       if((this.wildfire || this.formation?.evacCoop) && multiplayer.isHost && multiplayer.inRoom &&
           multiplayer.players.some(p=>p.seat==='wingman')){
         // The host keeps running the shared simulation while the replacement
@@ -3192,7 +3225,8 @@ export class GameEngine {
         mitchell:this.crewCamera.bomber,
         nature:this.config.nature,
         rangeChart:this.world.rangeChart,
-        canyonRoute:this.natureFlight instanceof NatureMission && this.natureFlight.trial?this.natureFlight.gates:undefined,
+        canyonRace:this.race?.frame,
+        canyonRoute:this.natureFlight instanceof NatureMission && (this.natureFlight.trial || this.race)?this.natureFlight.gates:undefined,
         natureFlight:this.natureFlight?.hud,
         wildfire:this.wildfire?.hud,
         icing:this.flight.icing,

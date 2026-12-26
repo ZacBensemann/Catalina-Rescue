@@ -338,7 +338,7 @@ const publicModes=new Map(Object.entries({
   arena:'ffa',teams:'teams',quick:'quick',control:'control',hop:'rotating',flags:'flags',
   duel:'duel',series:'series',coop:'coop',formation:'free',free:'free',deck:'deck',
   naval:'naval',breakwater:'breakwater',coastal:'coastal','coop-coastal':'coastal','coop-custom':'rescue',
-  'coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag'
+  'coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag','coop-canyon':'canyon'
 }));
 function publicDirectory(client) {
   const results = [];
@@ -357,6 +357,10 @@ function publicDirectory(client) {
         rules.rotating ? 'rotating' : rules.control ? 'control' : rules.teams ? 'teams' : 'ffa';
     }
     if(!active && room.preview)Object.assign(summary,room.preview);
+    if(summary.mode==='canyon'){
+      summary.capacity=Math.min(summary.capacity,12);
+      if(summary.players>=summary.capacity)continue;
+    }
     results.push(summary);
   }
   return results;

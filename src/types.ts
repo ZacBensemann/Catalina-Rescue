@@ -245,6 +245,7 @@ export interface HudSnapshot {
   deckFlight?:import('./game/DeckQualification').DeckHud;
   dispatchResult?:import('./game/DispatchChain').DispatchState;
   rangeChart?:HTMLCanvasElement;
+  canyonRace?:import('./game/CanyonRound').RaceFrame & {local:string};
   canyonRoute?:ReadonlyArray<import('./game/NatureRoutes').Passage>;
   natureFlight?:import('./game/NatureMission').NatureHud | import('./game/FormationChallenge').FormationChallenge['hud'];
   wildfire?:import('./game/FireMission').FireHud;

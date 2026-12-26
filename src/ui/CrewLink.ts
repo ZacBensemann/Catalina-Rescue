@@ -8,6 +8,8 @@ import {profileKey} from '../game/Profiles';
 import {pacificMaps} from '../world/PacificMaps';
 import {FlightScores} from '../game/FlightScores';
 import {natureNames} from '../game/FlightLabels';
+import {canyonPilotLimit,canyonRaceIssue} from './ModeLibrary';
+import type {RaceFrame} from '../game/CanyonRound';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import {GunHit} from './GunHit';
 import {standardPad} from '../input/Devices';
@@ -77,6 +79,8 @@ export class CrewLink {
   private voteLeader='';
   private leadKit='';
   private wingMode='none';
+  private canyonRace=false;
+  private raceWaiting=false;
   private raftDrill=false;
   private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
@@ -496,6 +500,13 @@ export class CrewLink {
     });
     let rejectedFlight:unknown;
     net.on('snapshot',world=>{
+      if(world.extra?.nature==='canyon' && net.mySeat==='wingman' && net.playerId && !this.raceWaiting){
+        const race=world.extra.race as RaceFrame|undefined;
+        const pilot=net.scoreId(net.playerId);
+        if(Array.isArray(race?.rows) && !race.rows.some(r=>r?.id===pilot && r.state==='racing')){
+          this.waitForRace();
+        }
+      }
       const duel=world.extra?.duelist;
       if(net.mySeat!=='wingman' || !duel || duel===net.playerId || world.extra?.flightId===rejectedFlight)return;
       rejectedFlight=world.extra?.flightId;
@@ -566,6 +577,11 @@ export class CrewLink {
         return;
       }
       if(msg.kind!=='instruments' || msg.from!==(net.mySeat==='wingman'?net.room?.hostId:this.pilot()))return;
+      // A code join can temporarily assign a station after the grid closes.
+      if(msg.data.canyonRace===true && net.mySeat!=='wingman'){
+        this.waitForRace();
+        return;
+      }
       if(net.mySeat==='gunner' || net.mySeat==='ops'){
         // A remote station has no local flight launch. Its pilot's first
         // telemetry switches the lobby to exclusive flight controls.
@@ -976,7 +992,7 @@ export class CrewLink {
 
   private showKits(){
     const me=net.players.find(p=>p.id===net.playerId);
-    this.field('[data-station=wingman]').textContent=this.raftDrill?'Wingman · Catalina rescuer':'Wingman · Fly your own aircraft';
+    this.field('[data-station=wingman]').textContent=this.canyonRace?'Wingman · Race a Catalina':this.raftDrill?'Wingman · Catalina rescuer':'Wingman · Fly your own aircraft';
     if(me?.seat==='wingman'){
       const number=net.players.filter(p=>p.seat==='wingman').indexOf(me)+1;
       this.field('#link-wingman p').textContent=this.raftDrill
@@ -1029,13 +1045,29 @@ export class CrewLink {
     });
   }
 
-  private preview(data:{brief?:unknown,map?:unknown,tasmanArena?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+  private waitForRace(){
+    if(this.raceWaiting || this.restoring || this.returnedToRoom ||
+       !document.querySelector('#lobby-root:not(.hidden,.paused,.pause-only)'))return;
+    this.canyonRace=this.raceWaiting=true;
+    this.render();
+  }
+
+  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+    const wasRace=this.canyonRace,wasWaiting=this.raceWaiting;
+    // An empty brief marks launch. Keep racing seats locked until a fresh
+    // setup arrives or the guest leaves the room.
+    if(data.brief!=='' || !net.inRoom){
+      this.canyonRace=data.choice==='coop-canyon';
+      this.raceWaiting=false;
+    }
     this.hostKit=net.isHost && isArenaModelId(data.loadout?.model) && isArenaWeaponId(data.loadout?.weapon)
       ? data.loadout : undefined;
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
     this.raftDrill=data.map==='tasman' && this.wingMode==='locked';
-    this.showKits();
+    // A host can change flight type without a room or seat update.
+    if(net.room && (wasRace!==this.canyonRace || wasWaiting!==this.raceWaiting))this.render();
+    else this.showKits();
     const plan=this.field('#link-plan');
     plan.hidden=typeof data.brief!=='string'||!data.brief;
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,320);
@@ -1098,7 +1130,13 @@ export class CrewLink {
     }
   }
 
-  canLaunch(formation:boolean,duel=false,tag=false){
+  canLaunch(formation:boolean,duel=false,tag=false,canyon=false){
+    const issue=canyon && net.inRoom?canyonRaceIssue(net.players):'';
+    if(issue){
+      this.open();
+      this.status(issue);
+      return false;
+    }
     if(tag && net.inRoom && !net.players.some(p=>p.seat==='wingman')){
       this.open();
       this.status('Air Tag needs a second pilot. Ask a friend to choose Wingman.');
@@ -1208,6 +1246,7 @@ export class CrewLink {
   }
 
   enterFlight(){
+    this.raceWaiting=false;
     this.clearInterruption();
     this.returnedToRoom=false;
     this.clearGuestDraft();
@@ -1451,14 +1490,16 @@ export class CrewLink {
     this.field('#link-back').textContent=net.isHost?'Choose flight':'View game settings';
     this.field('#link-remote').hidden = net.isHost;
     const readyCount=room.players.filter(p=>p.ready && p.seat!=='none').length;
-    const available=room.maxPlayers-room.players.length;
+    const capacity=this.canyonRace?Math.min(canyonPilotLimit,room.maxPlayers):room.maxPlayers;
+    const available=capacity-room.players.length;
     this.field('#link-capacity').textContent=available>0
-      ? available+' of '+room.maxPlayers+' spots open'
-      : 'Room full · '+room.maxPlayers+' people';
+      ? available+' of '+capacity+' spots open'
+      : this.canyonRace?'Race limit · '+capacity+' pilots':'Room full · '+capacity+' people';
     const tally=this.field('#link-count');
     const countText=readyCount+' / '+room.players.length+' READY';
     if(tally.textContent!==countText)tally.textContent=countText;
-    this.field('#link-role-guide').textContent=!me || me.seat==='none'?'Choose a role to ready up':
+    this.field('#link-role-guide').textContent=this.canyonRace && !net.isHost && me?.seat!=='wingman'?'Choose Wingman to race your own Catalina':
+      !me || me.seat==='none'?'Choose a role to ready up':
       me.ready?'Ready · The host starts the flight':'Choosing a role also marks you ready';
     this.field('#link-names').replaceChildren(...room.players.map(player=>{
       const row=document.createElement('div');
@@ -1520,17 +1561,17 @@ export class CrewLink {
     }
     if(!Array.from(picker.options).some(o=>o.value===this.aircraft))this.aircraft=room.hostId;
     if(picker.value!==this.aircraft)picker.value=this.aircraft;
-    if(picker.hidden!==(optionIndex===1))picker.hidden=optionIndex===1;
+    picker.hidden=this.canyonRace || optionIndex===1;
     const selected=net.crewSeats(this.aircraft);
     const swap=this.field<HTMLButtonElement>('#link-swap');
     const target=net.mySeat==='gunner'?'ops':'gunner';
-    swap.disabled=!!net.crewSeats(this.pilot()??room.hostId)[target];
+    swap.disabled=this.canyonRace || !!net.crewSeats(this.pilot()??room.hostId)[target];
     const roleName=target==='ops'?'Operations':'Gunner';
     swap.textContent=swap.disabled?roleName+' occupied':roleName+(target==='ops'?' (O)':' (G)');
     const own=wings.findIndex(w=>w.id===net.playerId);
     const ready=room.players.find(p=>p.id===net.playerId)?.ready;
     const readyButton=this.field<HTMLButtonElement>('#link-ready');
-    readyButton.disabled=net.mySeat==='none';
+    readyButton.disabled=net.mySeat==='none' || (this.canyonRace && !net.isHost && net.mySeat!=='wingman');
     readyButton.textContent=ready?'Ready · Cancel':'Ready up';
     readyButton.setAttribute('aria-pressed',String(!!ready));
     if(own>=0 && ready)window.dispatchEvent(new Event('crew-pilot'));
@@ -1541,12 +1582,16 @@ export class CrewLink {
     for (const role of ['gunner', 'ops', 'wingman'] as const) {
       const current = net.mySeat === role;
       const button = this.field<HTMLButtonElement>('[data-station="' + role + '"]');
-      button.disabled = role !== 'wingman' && !!selected[role] && selected[role]!==net.playerId;
+      button.disabled = role !== 'wingman' && (this.canyonRace || (!!selected[role] && selected[role]!==net.playerId));
       button.setAttribute('aria-pressed', String(current && (role==='wingman'||this.pilot()===this.aircraft)));
       this.field('#link-' + role).hidden = !current;
       if (current)this.savedSeat={role,pilot:this.pilot(),view:this.field<HTMLSelectElement>('#link-view').value};
     }
-    if (!net.isHost && net.mySeat==='none')this.status('Choose an available crew position or fly as a wingman.');
+    if(this.raceWaiting)this.status(net.mySeat==='wingman'
+      ? 'Race underway · Wait for the next start.'
+      : 'Race underway · Choose Wingman for the next start.');
+    else if (!net.isHost && this.canyonRace && net.mySeat!=='wingman')this.status('Canyon Racing · Choose Wingman to join the race.');
+    else if (!net.isHost && net.mySeat==='none')this.status('Choose an available crew position or fly as a wingman.');
     else if(!net.isHost && net.mySeat!=='wingman' && this.aircraft!==this.pilot())
       this.status('Select an open role to transfer. Your current controls stay active until then.');
   }
@@ -1779,6 +1824,7 @@ export class CrewLink {
       : snap.wildfire ? Math.round(snap.wildfire.litres)+' L · '+snap.wildfire.burning+' burning · Village '+Math.round(100*snap.wildfire.integrity)+'%'
       : snap.volcano ? snap.volcano.name+' · '+snap.volcano.aboard+'/'+snap.volcano.total+' rescued'
       : snap.nature==='tag' ? 'Stay within 150 m for 2 seconds to tag a pilot.'
+      : snap.nature==='canyon' ? 'Fly through the gold arches in order.'
       : patrol ? patrol.order + (patrol.target?' · '+Math.round(patrol.target.bearing)%360+'° / '+Math.round(patrol.target.distance)+' m':'') + site
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
@@ -1787,7 +1833,7 @@ export class CrewLink {
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
       : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
         (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
-    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const act=snap.director;
@@ -1820,6 +1866,7 @@ export class CrewLink {
           callout:((role==='ops'?'Ops':'Gunner')+' · '+card.title+' · '+card.text).slice(0,220)
         } : result;
         net.sendGameEvent('instruments',{
+          canyonRace:snap.nature==='canyon'?true:undefined,
           signals:p.seat==='wingman'?undefined:signals,
           flight:p.id===seats.ops && guidance?flight+' · Torpedo · '+guidance:flight,
           bailing:bail?true:undefined,armed:bail?false:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,

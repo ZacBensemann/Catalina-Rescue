@@ -1,6 +1,15 @@
 import './mode-library.css';
 import {natureNames} from '../game/FlightLabels';
 import type {NatureMode} from '../types';
+import type {RoomPlayer} from '../net/MultiplayerProtocol';
+
+export const canyonPilotLimit=12;
+export function canyonRaceIssue(players:readonly RoomPlayer[]){
+  if(players.length>canyonPilotLimit)return 'Canyon Racing allows up to 12 pilots. Reduce the room size to race.';
+  if(players.length<2)return 'Canyon Racing needs a second pilot. Ask a friend to choose Wingman.';
+  if(players.some(p=>!p.host && p.seat!=='wingman'))return 'Every guest must choose Wingman to race.';
+  return '';
+}
 export function natureMode(id?:string):NatureMode|undefined {
   const key=id?.replace(/^coop-/,'');
   return key && Object.hasOwn(natureNames,key) ? key as NatureMode : undefined;
@@ -60,6 +69,7 @@ solo.modes.push(...natureCards,
 multi.modes.push(['coop-custom','Rescue crew','Share one Catalina · Pilot, Gunner and Ops',solo.modes.find(m=>m[0]==='custom')![3]]);
 multi.modes.push(['coop-coastal','Coastal Strike','Split the gunboat and shore targets',solo.modes.find(m=>m[0]==='coastal')![3]]);
 for(const [id,name,detail,path] of natureCards){
+  if(id==='canyon')multi.modes.push(['coop-canyon','Canyon Racing','Race through the arches · 2–12 pilots',path]);
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
 }
 multi.modes.push(['coop-volcano','Volcanic Evacuation','Share pickups and fly survivors home',solo.modes.find(m=>m[0]==='volcano')![3]]);

@@ -37,6 +37,8 @@ const knots=(v:Fix)=>Math.hypot(v.x,v.z)*1.94384;
  * position or the pilot's controls. Each route can be retried from its seed. */
 export class NatureMission{
   trial?:CircuitTrial;
+  onCross?:(index:number,before:Fix,after:Fix,fraction:number)=>void;
+  private racing=false;
   private crossing?:number;
   private readonly trialPosition=new Vector3();
   readonly spawn:Fix & {heading:number};
@@ -91,6 +93,43 @@ export class NatureMission{
   }
 
   dispose(){this.art.dispose();}
+
+  get checkpoint(){return this.index;}
+
+  /** The referee owns race time, placings and the finish. Race laps never
+   * write a solo time or ghost, even when the pilot completes every gate. */
+  setRace(){
+    if(this.hud.mode!=='canyon')return;
+    this.racing=true;
+    this.trial=undefined;
+  }
+
+  raceReset(index:number):Fix & {heading:number}{
+    if(!this.racing)throw new Error('Only a Canyon race has checkpoints');
+    const count=this.gates.length;
+    this.index=Number.isFinite(index)?Math.max(0,Math.min(count-1,Math.trunc(index))):0;
+    const gate=this.gates[this.index];
+    // Recover at the last cleared throat. Keep the same remaining leg
+    // even on a long straight, where crashing must never buy a shortcut.
+    const prior=this.gates[this.index-1];
+    const start={...this.spawn};
+    if(prior){
+      start.x=prior.x+45*prior.nx;
+      start.z=prior.z+45*prior.nz;
+      start.y=prior.y;
+      start.heading=heading(start,gate);
+    }
+    const {x,y,z}=start;
+    Object.assign(this.previous,{x,y,z});
+    this.priorRotation.setFromAxisAngle(new Vector3(0,1,0),start.heading);
+    this.crossing=undefined;
+    const h=this.hud;
+    h.phase='playing';
+    h.crashed=false;
+    h.progress=this.index/count;
+    this.pass({position:this.previous,velocity:{x:0,y:0,z:0},onWater:false,bankDeg:0});
+    return start;
+  }
 
   private end(success:boolean,summary:string){
     const h=this.hud;
@@ -184,7 +223,8 @@ export class NatureMission{
       for(const obstacle of this.art.obstacles){
         if(obstacle.intersects(a,p,this.priorRotation,rotation)){
           h.crashed=true;
-          this.end(false,'Clipped a stone arch');
+          if(this.racing)h.objective='Clipped a stone arch';
+          else this.end(false,'Clipped a stone arch');
           return;
         }
       }
@@ -209,9 +249,19 @@ export class NatureMission{
       precision=ratio(1-dy/this.rule.band);
     }
     if(cleared){
-      h.score+=Math.round(150+150*precision);
+      if(!this.racing)h.score+=Math.round(150+150*precision);
       h.progress=++this.index/this.gates.length;
+      if(canyon && this.onCross){
+        const {x,y,z}=p;
+        this.onCross(this.index-1,{...a},{x,y,z},this.crossing!);
+      }
       if(this.index===this.gates.length){
+        if(this.racing){
+          h.objective='All arches cleared';
+          h.detail='Awaiting results';
+          this.art.pass(this.index,this.elapsed);
+          return;
+        }
         this.end(true,canyon?'All arches cleared':'Both storm transects complete');
         return;
       }
@@ -223,7 +273,7 @@ export class NatureMission{
       const past=(p.x-next.x)*next.nx+(p.z-next.z)*next.nz>0;
       h.objective=(past?'Missed · Turn back':next.name)+suffix;
       const correction=p.y>next.y+9?'Descend to':p.y<next.y-9?'Climb to':'Hold';
-      h.detail=correction+' '+next.y+' m · '+Math.round(knots(s.velocity))+' kt';
+      h.detail=correction+' '+next.y+' m · '+Math.round(knots(s.velocity))+' kt ground';
     }else{
       h.objective=next.name+suffix;
       const action=p.y<next.y-this.rule.band?'Climb':p.y>next.y+this.rule.band?'Descend':'Hold';
@@ -235,10 +285,11 @@ export class NatureMission{
   update(dt:number,s:Sample,assisted=false,conditions?:Conditions):NatureHud{
     const h=this.hud;
     if(h.phase!=='playing'||!Number.isFinite(dt)||dt<0)return h;
-    dt=Math.min(dt,h.seconds);
+    if(this.racing && (h.crashed || this.index===this.gates.length))return h;
+    if(!this.racing)dt=Math.min(dt,h.seconds);
     this.crossing=undefined;
     this.elapsed+=dt;
-    h.seconds-=dt;
+    if(!this.racing)h.seconds-=dt;
     if(this.cargo){
       const summary=this.cargo.step(dt,s);
       if(summary)this.end(true,summary);
@@ -246,15 +297,17 @@ export class NatureMission{
     }else if(h.mode==='search')this.search(dt,s);
     else if(h.mode==='emergency')this.emergency(dt,s);
     else this.pass(s);
-    if(h.seconds<=1e-7 && h.phase==='playing')this.end(false,'Time expired');
-    if(this.trial && !h.crashed){
+    if(!this.racing && h.seconds<=1e-7 && h.phase==='playing')this.end(false,'Time expired');
+    if(!this.racing && this.trial && !h.crashed){
       // Record only validated crossings. The exact intersection fraction
       // keeps splits independent of render rate, even on a skipped frame.
       const {x,y,z}=s.position;
       this.trial.step(this.elapsed,this.trialPosition.set(x,y,z),s.quaternion??this.priorRotation,
         assisted,conditions,this.crossing);
     }
-    Object.assign(this.previous,s.position);
+    this.previous.x=s.position.x;
+    this.previous.y=s.position.y;
+    this.previous.z=s.position.z;
     return h;
   }
 }
