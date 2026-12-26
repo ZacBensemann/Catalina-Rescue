@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `3a52c67` — Catalina combat engine damage and recovery in Formation, FormationEngines, FormationSmoke, GameEngine, types, CrewLink, HudUI and stall-cue.css. See GAME_DESIGN.md. Updated package.json, tests/hosted.py and formation and duel tests. All 1,501 npm tests passed. Public npm run build passed with its existing chunk warning. Edge fixtures verified asymmetric damage, windmilling, partial and full co-op repair, duel lockout and the guest cue through a local relay with simulated hull damage.
+
 - Codex verified Fly v99 (`6ca066b`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge launched both Tasman air starts on production and displayed all five live instruments in each cockpit. The offline gallery passed desktop and mobile comparison checks with 41 milestones and 120 captures.
 
 - Codex `6ca066b` — Cessna and Spitfire detail in LandPlane, CockpitDetails, CabinKit, ExteriorKit, TrainerCabin, SpitfireCabin, CessnaExterior and SpitfireExterior. See GAME_DESIGN.md. Tests in tasman-detail.mjs, tasman_detail.py, cockpits.py and package.json. All 1,483 npm tests and public npm run build passed with the existing chunk warning. Edge verified camera cycling, simulated controller sweeps and mobile layouts. Final matched exterior views stayed at 33 and 41 aircraft draws with 1,872 and 1,728 additional triangles respectively. Cabin fittings added 1,392 and 1,316. Remote counts unchanged.

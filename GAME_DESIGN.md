@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Fly a wounded Catalina on one radial in co-op and duel combat.~~ *(Implemented 2026-12-26 by Codex — `3a52c67`: Lead loses left power, wing loses right below 65% hull. Cutout at 30%. Opposite rudder advice, visible smoke and windmilling props. Only co-op can repair in these matches.)*
 - [x] ~~Give the Skyhawk and Spitfire distinctive cabins and exterior fittings without extra material passes.~~ *(Implemented 2026-12-26 by Codex — `6ca066b`: Wheel fairings, cuffed struts and visor clips on the trainer. Wing-root fillets, engine fairings and sight controls on the fighter. Keep remote geometry unchanged.)*
 - [x] ~~Review the best racing line alongside the just-finished lap on every Pacific circuit.~~ *(Implemented 2026-12-26 by Codex — `d9a082b`: Numbered gates, time scrub, gate steps and 1× to 8× playback. Preserve exact gate samples during trace thinning.)*
 - [x] ~~Keep pilot paint visible to co-op partners and identify arena teammates across fighter detail levels.~~ *(Implemented 2026-12-26 by Codex — `30fade3`: Red and blue bands use the existing wing panels and distant geometry. Blue has a split stripe up close. Duels retain stock paint.)*
