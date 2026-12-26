@@ -1,0 +1,70 @@
+#btn-hud-vr {
+  color:#a3eedb;
+  border-color:#76d4bc80;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+#btn-hud-vr[data-vr=active] {color:#ffcf84;border-color:#ffcf84}
+#btn-hud-vr:disabled {cursor:wait}
+#cockpit-vr-status:not(:empty) {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:calc(112px + env(safe-area-inset-bottom));
+  width:max-content;
+  max-width:min(90%,380px);
+  padding:8px 12px;
+  border-left:3px solid #ffbd63;
+  background:#071b2af5;
+  color:#ffdfaf;
+  font:650 13px/1.4 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+  text-align:center;
+  pointer-events:none;
+}
+#cockpit-vr-brief {
+  margin:auto;
+  width:min(430px,94vw);
+  max-height:92dvh;
+  overflow:auto;
+  padding:20px;
+  border:1px solid #537788;
+  border-top:2px solid #ffbf63;
+  border-radius:9px;
+  background:#081e2cfb;
+  color:#eaf7ff;
+  font:550 14px/1.4 system-ui,sans-serif;
+}
+#cockpit-vr-brief::backdrop {background:#04142382}
+#cockpit-vr-title {font-size:21px;margin:0;color:#fff4db}
+#cockpit-vr-setup {margin:8px 0 14px;color:#c2dbea}
+#cockpit-vr-brief dl {
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:8px 14px;
+  margin:0 0 16px;
+}
+#cockpit-vr-brief dt {color:#9debd9;font-weight:750}
+#cockpit-vr-brief dd {margin:0;overflow-wrap:anywhere}
+#cockpit-vr-brief footer {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#cockpit-vr-brief button {
+  border:1px solid #537788;
+  border-radius:5px;
+  background:#153649;
+  color:#f2faff;
+  min-height:44px;
+  cursor:pointer;
+  font:inherit;
+  font-weight:750;
+  touch-action:manipulation;
+}
+#cockpit-vr-brief #cockpit-vr-enter {background:#ffbd63;color:#081e2c;border-color:#ffcf84}
+#cockpit-vr-brief button:focus-visible,#btn-hud-vr:focus-visible {outline:2px solid white;outline-offset:2px}
+@media(max-width:520px),(max-height:420px) {
+  #cockpit-vr-brief {padding:12px;font-size:13px}
+  #cockpit-vr-title {font-size:18px}
+  #cockpit-vr-setup {margin:5px 0 10px}
+  #cockpit-vr-brief dl {gap:5px 10px;margin-bottom:10px}
+  #hud-root .hud-actions:has(#btn-hud-vr:not([hidden])) {gap:2px}
+  #hud-root .hud-actions:has(#btn-hud-vr:not([hidden])) .hud-btn {padding-inline:4px}
+}

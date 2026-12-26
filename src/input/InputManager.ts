@@ -95,6 +95,7 @@ export class InputManager {
   private onToggleGear?: (down?: boolean) => void;
   private onTargetLock?: () => void;
   private onCrewMark?: () => void;
+  private onRecenterVR?: () => void;
   private canCrewMark?: () => boolean;
   private onToggleCamera?: () => void;
   private onHotSwapRole?: (role: CrewRole) => void;
@@ -183,6 +184,7 @@ export class InputManager {
     onToggleGear?: (down?: boolean) => void;
     onTargetLock?: () => void;
     onCrewMark?: () => void;
+    onRecenterVR?: () => void;
     canCrewMark?: () => boolean;
     onToggleCamera?: () => void;
     onHotSwapRole?: (role: CrewRole) => void;
@@ -193,6 +195,7 @@ export class InputManager {
     this.onToggleGear = callbacks?.onToggleGear;
     this.onTargetLock = callbacks?.onTargetLock;
     this.onCrewMark = callbacks?.onCrewMark;
+    this.onRecenterVR = callbacks?.onRecenterVR;
     this.canCrewMark = callbacks?.canCrewMark;
     this.onToggleCamera = callbacks?.onToggleCamera;
     this.onHotSwapRole = callbacks?.onHotSwapRole;
@@ -434,6 +437,7 @@ export class InputManager {
     if (e.code === this.keyCode('gear') && isFirstPress && !e.repeat) this.onToggleGear?.();
     if (e.code === this.keyCode('targetLock') && isFirstPress && !e.repeat) this.onTargetLock?.();
     if (e.code === this.keyCode('crewMark') && isFirstPress && !e.repeat) this.onCrewMark?.();
+    if (e.code === this.keyCode('recenterVR') && isFirstPress && !e.repeat) this.onRecenterVR?.();
     if (e.code === this.keyCode('camera') && isFirstPress && !e.repeat) this.onToggleCamera?.();
     if(isFirstPress && !e.repeat){
       for(const action of ['engine','parking','destination'] as const){
@@ -910,6 +914,7 @@ export class InputManager {
         case 'assist': if (rising) this.approachAssist = !this.approachAssist; break;
         case 'targetLock': if (rising) this.onTargetLock?.(); break;
         case 'crewMark': if (rising) this.onCrewMark?.(); break;
+        case 'recenterVR': if (rising) this.onRecenterVR?.(); break;
         case 'camera': if (rising) this.onToggleCamera?.(); break;
         case 'flapsDown': if (rising) this.stepFlaps(1); break;
         case 'flapsUp': if (rising) this.stepFlaps(-1); break;

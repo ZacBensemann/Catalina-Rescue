@@ -40,6 +40,7 @@ import { NatureWeather } from '../graphics/NatureWeather';
 import { EvacMission } from './EvacMission';
 import { dispatchEvac, ashfallAt } from './EvacRoutes';
 import { Volcano } from '../graphics/Volcano';
+import { FlightVR } from './FlightVR';
 import { LagoonCircuit, start as circuitStart } from './LagoonCircuit';
 import * as THREE from 'three';
 import {
@@ -173,6 +174,17 @@ export class GameEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private cameraRig = new CameraRig();
+  private readonly vr:FlightVR;
+  private flatMode:ExtendedCameraMode='chase';
+
+  private canEnterVR(){
+    return this.canResume() && !this.paused && !multiplayer.inRoom && !multiplayer.joiningRoom &&
+      !this.arena && !this.breakup && !this.crashReplay && !this.jump?.state && !this.chute && !this.recovery &&
+      !this.sinkingTime && !this.sunkElapsed && this.aircraft.hull>0 &&
+      (this.config.sortie==='free' || this.config.sortie==='circuit' || !this.config.sortie) &&
+      !this.config.skydive && (!this.config.nature || this.config.nature==='fire') && !this.config.volcano &&
+      !this.config.qualification && !this.config.breakwater && !this.hullDrill && !this.config.tasmanDrill;
+  }
   private environmentTarget: THREE.WebGLRenderTarget;
   private sound: SoundEngine;
   get audio(){return this.sound;}
@@ -889,7 +901,7 @@ export class GameEngine {
   setControls(mode:PilotMode,view?:StartView){
     this.input.mode=mode;
     this.refreshTouch();
-    if(view!==undefined && (this.view!==view || this.cameraRig.getMode()!==view)){
+    if(!this.vr?.busy && view!==undefined && (this.view!==view || this.cameraRig.getMode()!==view)){
       this.view=view;
       this.cameraRig.setMode(view);
       this.syncAircraftCameraVisibility();
@@ -999,6 +1011,7 @@ export class GameEngine {
       },
       onToggleGear: down => this.toggleGear(down),
       canCrewMark:()=>this.canMark(),
+      onRecenterVR:()=>this.vr.recenter(),
       onCrewMark:()=>this.markContact(this.activeKeyboardRole),
       onTargetLock: () => {
         if(!this.paused && this.missionState==='playing' && !this.peeking && this.aircraft.hull>0)callbacks.onTargetLock();
@@ -1007,10 +1020,20 @@ export class GameEngine {
       onHotSwapRole: (role) => {
         this.activeKeyboardRole = role;
       },
-      onPauseToggle: () => callbacks.onPauseRequest(),
+      onPauseToggle: () => this.vr.busy?this.vr.end():callbacks.onPauseRequest(),
       onMuteToggle: () => this.toggleMute(),
     });
 
+    this.vr=new FlightVR(this.renderer,this.scene,active=>{
+      this.endInspection();
+      this.peeking=this.pointerRear=false;
+      if(active)this.flatMode=this.cameraRig.getMode();
+      this.cameraRig.setMode(active?'fpv':this.flatMode);
+      this.cameraRig.reset();
+      this.syncAircraftCameraVisibility();
+      this.lastFrameTs=performance.now();
+      if(!active)queueMicrotask(()=>this.handleResize());
+    });
     this.fate.id='duel-fate';
     this.fate.setAttribute('role','status');
     document.getElementById('hud-root')!.append(this.fate);
@@ -1091,7 +1114,7 @@ export class GameEngine {
     matchMedia('(pointer:coarse)').addEventListener('change',()=>this.refreshTouch());
 
     this.lastFrameTs = performance.now();
-    this.loop(this.lastFrameTs);
+    this.renderer.setAnimationLoop(this.loop);
   }
 
   // Resizing clears the drawing buffer while simulation and frame updates are stopped.
@@ -1100,6 +1123,7 @@ export class GameEngine {
   }
 
   private handleResize = (): void => {
+    if(this.vr?.busy)return;
     this.camera.aspect = viewport.width / viewport.height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(viewport.width, viewport.height);
@@ -1535,6 +1559,7 @@ export class GameEngine {
   }
 
   public setPaused(p: boolean): void {
+    if(p)this.vr.available(false,'');
     if(p)this.pointerRear=this.peeking=false;
     if(p)this.sound.stopSinking();
     if(p && this.arena){
@@ -1573,6 +1598,7 @@ export class GameEngine {
   }
 
   public toggleCameraMode(): void {
+    if(this.vr.busy)return;
     this.endInspection();
     if (this.landPlane) {
       const mode=this.cameraRig.getMode();
@@ -1656,8 +1682,12 @@ export class GameEngine {
     if(this.sound.isMuted())this.stopRadio();
   }
 
-  private loop = (ts: number): void => {
-    requestAnimationFrame(this.loop);
+  private loop = (ts: number,frame?:XRFrame): void => {
+    if(this.vr.busy && !this.canEnterVR())this.vr.end();
+    if(this.vr.waiting || (!!frame!==this.vr.active)){
+      this.lastFrameTs=ts;
+      return;
+    }
     const frameTime = Math.max(0.001, (ts - this.lastFrameTs) / 1000);
     const rawDt = Math.min(0.05, frameTime);
     this.lastFrameTs = ts;
@@ -1707,7 +1737,7 @@ export class GameEngine {
         }
       }
     }
-    if (!document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
+    if (!frame && !document.hidden && this.missionState === 'playing' && this.budget.sample(frameTime)) {
       this.applyBudget();
     }
     // After abandonment there are no flight substeps. Keep the beacon and
@@ -1734,6 +1764,11 @@ export class GameEngine {
       this.postFX.updateEffects(rawDt,1,weather.rainIntensity,this.simTime);
       const who=this.arena?(this.finalCollision?'MIDAIR COLLISION':'FINAL KILL'):this.formation?.duel?.draw?'BOTH AIRCRAFT':this.missionState==='victory'?'OPPONENT':'YOUR AIRCRAFT';
       this.fate.textContent=who+'  /  '+this.breakup.label;
+    }
+    if(frame){
+      if(this.canEnterVR())this.vr.render(this.renderer,this.scene,frame,this.flight.position,this.flight.quaternion,this.landPlane?.eye);
+      else this.vr.end();
+      return;
     }
     this.crewCamera.bombTarget=!this.torpedoSelected && this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     const hullPhase=this.bilge?.status?.phase;
@@ -2209,7 +2244,7 @@ export class GameEngine {
     }
 
     // 3. AAA 4-Station Camera Rig update BEFORE projecting gunner aim
-    const inspecting=this.glance.update(this.cameraRig.getMode()==='fpv' && this.canResume() &&
+    const inspecting=this.glance.update(!this.vr.active && this.cameraRig.getMode()==='fpv' && this.canResume() &&
       !this.crashReplay && !this.breakup && !this.arena?.state.winner );
     // A local Catalina gun uses the camera ray. Restore that ray immediately on release.
     if(this.inspecting && !inspecting)this.cameraRig.recentrePilot();
@@ -2228,7 +2263,7 @@ export class GameEngine {
       (this.waistActive || this.activeKeyboardRole==='gunner') && localGunner.control==='ai'
         ? {...localGunner,control:'keyboard'} : localGunner);
     const modeForPeek=this.cameraRig.getMode();
-    this.peeking=!inspecting && (modeForPeek==='chase' || modeForPeek==='locked' || modeForPeek==='fpv') &&
+    this.peeking=!this.vr.active && !inspecting && (modeForPeek==='chase' || modeForPeek==='locked' || modeForPeek==='fpv') &&
       (this.pointerRear || this.input.rearPeekHeld());
     this.cameraRig.update(this.camera, dt, {
       peekBehind:this.peeking,
@@ -2957,8 +2992,7 @@ export class GameEngine {
       this.cockpitProjection.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse)
         .multiply(root.matrixWorld);
     }
-    this.onHudUpdate(
-      {
+    const snapshot:HudSnapshot={
         peekBehind:this.peeking && this.aircraft.hull>0 && !this.arena?.state.winner,
         standings:this.formation && (this.formation.scores || this.formation.recovery.seconds || (patrol && multiplayer.inRoom)) ? {
           rejoin:this.formation.recovery.seconds, rows:this.formation.scores?.rows??[], pilot:multiplayer.playerId && multiplayer.scoreId(multiplayer.playerId), lead:multiplayer.isHost
@@ -3078,8 +3112,9 @@ export class GameEngine {
         gunFiring:this.fireCooldown>0 && this.aircraft.hull>0,
         reticleY: this.reticleNormY,
         muted: this.sound.isMuted(),
-      },
-      this.world.islands
-    );
+      };
+    this.vr.available(this.canEnterVR(),this.input.keyLabel('recenterVR'));
+    if(this.vr.active)this.vr.instruments(snapshot);
+    else this.onHudUpdate(snapshot,this.world.islands);
   }
 }
