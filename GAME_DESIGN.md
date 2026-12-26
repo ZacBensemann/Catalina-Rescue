@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Guide the Tasman pilot from final approach through water pickup.~~ *(Implemented 2026-12-26 by Codex — `fed9e2d`: Glide cues, distress flare and closing speed support manual approaches. Optional Water assist flies the approach with stick override. Separate taxi and cover starts give the crew distinct jobs. The debrief names the pilot who made contact.)*
+
 - [x] ~~Guide a wingman to a crew after parachuting into Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `739e77e`: Steer beneath the canopy, signal from the actual touchdown location and fire a flare at 100 m. The rescue pilot uses bearing, distance and water speed to hold alongside for three seconds.)*
 
 - [x] ~~Keep the crew involved after the Catalina sinks in Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `b1d1992`: A drifting camera follows the raft, visible smoke marks the call, and the second flare guides the launch alongside. A cut to the aft deck shows the survivors aboard.)*

@@ -49,7 +49,8 @@
 - [x] ~~Test score retention across repeated host transfers, duplicate requests and delayed life events.~~
 - [x] ~~Extend raft recovery to Tasman crew flights.~~ *(Codex, 2026-12-26, `b1d1992` — pilot or Ops can guide the rescue launch after sinking.)*
 - [x] ~~Add the full Tasman Bay bailout and pickup by a second human Catalina with independent cover aircraft.~~ *(Codex, 2026-12-26, `739e77e` — wingmen can collect or circle. Verified one player-flown rescuer.)*
-- [ ] Fly a complete 2 km approach through touchdown, verify simultaneous cover pilots under latency, and test the unplanned hard-landing path in coastal inlets.
+- [x] ~~Fly a complete 2 km approach through touchdown and verify simultaneous cover under latency.~~ *(Codex, 2026-12-26, `fed9e2d` — two-player glide and mixed starts with three browsers at 250 ms added inbound delay.)*
+- [ ] Test unplanned hard landings in coastal inlets and off-course approaches in squalls.
 
 ## Flight operations · 2026-12-26
 

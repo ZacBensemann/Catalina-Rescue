@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `fed9e2d` — Tasman Water assist, mixed taxi and airborne cover, pilot identification and individual rescue credit. See GAME_DESIGN.md under Game Feel. Updated game FlightLabels, GameEngine and Tasman modules, TasmanRescueScene, types, CrewLink, HudUI, LobbyUI, TasmanRescuePanel and CSS, package.json and crew/Tasman/hosted tests. All 1,336 npm tests passed and the public npm run build succeeded with the chunk-size warning. Two local Edge pilots completed a 2 km approach, splashdown and boarding. Three browsers agreed on the pickup and credit with and without 250 ms added inbound delay.
+
 ### Player-flown Tasman rescue · Codex · `739e77e` · Fly v84
 
 - Production health passed. Two Edge sessions in one private Fly room completed bailout, SOS, flare, taxi from 145 m and pickup. The wingman reported boarding at 57 m and 15 kt. Both pilots saw Crew rescued.
