@@ -323,6 +323,15 @@ export class GameEngine {
     this.saveFlight(rescued,true);
   }
 
+  // The caller tracks room ownership after the relay clears its state.
+  // Even a partial log would award flight-time XP and evict older records.
+  interruptFlight():boolean {
+    if(!this.canResume() || this.arena || this.config.duel)return false;
+    this.logged=true;
+    this.leaveWingFlight();
+    return true;
+  }
+
   private saveFlight(rescued:number,leaving=false){
     if(this.logged || !this.running || this.logSeconds<=0)return;
     const arena=this.arena, formation=this.formation, series=formation?.series, duel=formation?.duel;

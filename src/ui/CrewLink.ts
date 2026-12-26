@@ -123,6 +123,10 @@ export class CrewLink {
     this.panel.setAttribute('aria-labelledby', 'link-title');
     this.panel.innerHTML = `
       <header><strong id="link-title">Multiplayer</strong><button id="link-close" aria-label="Close crew link">×</button></header>
+      <section id="link-interrupted" role="alert" aria-atomic="true" hidden>
+        <strong>Flight interrupted</strong>
+        <span></span>
+      </section>
       <p id="link-status" role="status"></p>
       <section id="link-start">
         <p>${hostedRelay() ? "" : "Use the same Wi-Fi as the pilot. "}Scan the QR code, paste an invite link or enter a five-digit code.</p>
@@ -452,11 +456,7 @@ export class CrewLink {
       inRoom=status==='in_room';
       if(!left)return;
       this.returnedToRoom=false;
-      const url=new URL(location.href);
-      if(url.searchParams.has('crew') || url.searchParams.has('host')){
-        for(const key of ['crew','host','code'])url.searchParams.delete(key);
-        history.replaceState(history.state,'',url);
-      }
+      this.clearInvite();
     });
     this.field('#link-leave').onclick = () => {
       this.release();
@@ -505,7 +505,17 @@ export class CrewLink {
         this.status('The host removed you from the room.');
         return;
       }
+      // These stations stream from another pilot and never start a local
+      // mission, so they don't pass through the flight engine's exit path.
+      const station=this.savedSeat?.role;
+      if(this.received && !this.resultVisible && (station==='ops'||station==='gunner') &&
+         (reason==='connection_lost'||reason==='host_disconnected')){
+        this.showInterrupted(false,reason==='host_disconnected');
+        return;
+      }
       this.render();
+      // The offline event can already have returned a pilot to the recovery panel.
+      if(!this.field('#link-interrupted').hidden)return;
       this.status(reason === 'connection_lost' ? 'Connection lost. Reconnect to the room or host a new one.' : 'The host closed this room.');
     });
     net.on('gameEvent', msg => {
@@ -1065,6 +1075,63 @@ export class CrewLink {
     if(!this.panel.open)this.open();
   }
 
+  private clearInvite(){
+    const url=new URL(location.href);
+    if(url.searchParams.has('crew') || url.searchParams.has('host')){
+      for(const key of ['crew','host','code'])url.searchParams.delete(key);
+      history.replaceState(history.state,'',url);
+    }
+  }
+
+  showInterrupted(wasHost:boolean,closedByHost=false){
+    if(net.inRoom)return;
+    this.release();
+    this.clearInterruption();
+    const code=this.field<HTMLInputElement>('#link-code');
+    if(wasHost||closedByHost){
+      // A non-migrating host cannot reclaim a closed room on refresh.
+      this.code=code.value='';
+      this.savedSeat=undefined;
+      this.clearInvite();
+    }else if(this.code)code.value=this.code;
+    if(this.panel.open&&!this.docked)this.panel.close('lobby');
+    this.open();
+    this.render();
+    const notice=this.field('#link-interrupted');
+    const retry=this.field('#link-retry');
+    const host=this.field('#link-host');
+    notice.dataset.role=wasHost?'host':'guest';
+    notice.dataset.closed=String(closedByHost);
+    this.field('#link-interrupted span').textContent=closedByHost
+      ?'The host disconnected and the room closed. Start a new room or join with a new code.'
+      :wasHost
+      ?'Connection lost. Start a new room and share the new code with your crew.'
+      :this.code?'Connection lost. Reconnect to room '+this.code+' if it’s still open, or start a new room.'
+      :'Connection lost. Enter a room code or start a new room.';
+    notice.hidden=false;
+    host.textContent='Start a new room';
+    this.field('#link-start').prepend(retry);
+    const primary=this.code?retry:host;
+    primary.setAttribute('aria-describedby',notice.id);
+    primary.focus({preventScroll:true});
+    this.panel.scrollTop=0;
+  }
+
+  private clearInterruption(){
+    const notice=this.field('#link-interrupted');
+    if(notice.hidden)return;
+    notice.hidden=true;
+    delete notice.dataset.role;
+    delete notice.dataset.closed;
+    this.field('#link-interrupted span').textContent='';
+    const retry=this.field('#link-retry');
+    this.field('#link-start form').after(retry);
+    retry.removeAttribute('aria-describedby');
+    const host=this.field('#link-host');
+    host.removeAttribute('aria-describedby');
+    host.textContent='Host a room';
+  }
+
   returnToLobby(){
     if(!net.inRoom)return;
     this.returnedToRoom=true;
@@ -1093,6 +1160,7 @@ export class CrewLink {
   }
 
   enterFlight(){
+    this.clearInterruption();
     this.returnedToRoom=false;
     this.clearGuestDraft();
     if(this.docked)this.dismissMenu();
@@ -1149,6 +1217,7 @@ export class CrewLink {
   }
 
   private closeBrowser(){
+    this.clearInterruption();
     const lobby=document.getElementById('lobby-root');
     if(this.docked && lobby && (net.inRoom || lobby.querySelector('#group-multi[aria-current=true]'))){
       lobby.dispatchEvent(new Event('room-setup'));
@@ -1191,6 +1260,7 @@ export class CrewLink {
     if(key===this.callsignKey)return;
     const field=this.field<HTMLInputElement>('#link-name');
     if(this.callsignKey){
+      this.clearInterruption();
       this.callsignDrafts.set(this.callsignKey,field.value);
       this.savedSeat=undefined;
       this.code='';
@@ -1210,11 +1280,7 @@ export class CrewLink {
     this.busy = true;
     this.status('Connecting…');
     try {
-      if (host) {
-        this.code = '';
-        this.savedSeat = undefined;
-      }
-      const seat = listing ? undefined : this.savedSeat;
+      const seat = host || listing ? undefined : this.savedSeat;
       this.restoring=!!seat;
       const name=this.field<HTMLInputElement>('#link-name').value.trim().slice(0,20);
       try{sessionStorage.setItem(this.callsignKey,name);}catch{}
@@ -1231,7 +1297,11 @@ export class CrewLink {
         net.leaveRoom();
         return;
       }
-      if(listing){
+      if(host){
+        this.code='';
+        this.savedSeat=undefined;
+        this.field<HTMLInputElement>('#link-code').value='';
+      }else if(listing){
         this.code=room.code;
         this.savedSeat=undefined;
         this.field<HTMLInputElement>('#link-code').value=room.code;
@@ -1268,6 +1338,7 @@ export class CrewLink {
 
   private render() {
     const room = net.room;
+    if(room)this.clearInterruption();
     this.field('#link-beta').hidden=net.betaSeconds===undefined;
     this.updateBetaClock();
     this.field('#link-title').textContent=this.docked?(room?'Your room':'Host or join'):'Multiplayer';

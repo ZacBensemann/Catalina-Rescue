@@ -16,6 +16,111 @@ const hooks=registerHooks({
 const {MultiplayerClient}=await import('../src/net/MultiplayerClient.ts');
 hooks.deregister();
 
+async function connected(t,host=true){
+  const original=globalThis.WebSocket;
+  let time=100;
+  const net=new MultiplayerClient(),beats=[],events=[];
+  t.mock.method(performance,'now',()=>time);
+  t.mock.method(globalThis,'setInterval',fn=>{beats.push(fn);return beats.length;});
+  t.mock.method(globalThis,'clearInterval',()=>{});
+  globalThis.WebSocket=class {
+    readyState=0;
+    sent=[];
+    closes=0;
+    send(wire){this.sent.push(JSON.parse(wire));}
+    close(){this.closes++;this.readyState=3;}
+    message(data){this.onmessage({data:JSON.stringify(data)});}
+    open(){this.readyState=1;this.onopen();}
+  };
+  t.after(()=>{net.disconnect();globalThis.WebSocket=original;});
+  const joining=net.connect('ws://example.invalid');
+  const socket=net.ws;
+  socket.open();
+  assert.ok(await joining);
+  const seat=(sock,asHost)=>{
+    sock.message({t:'welcome',id:'me',code:'12345'});
+    sock.message({t:'room',code:'12345',hostId:asHost?'me':'other',players:[{id:'me',seat:asHost?'pilot':'wingman'}]});
+  };
+  seat(socket,host);
+  net.on('roomClosed',reason=>events.push([reason,net.lastLostHost]));
+  const beat=(ms,index=0)=>{time+=ms;beats[index]();};
+  return {net,socket,events,beat,seat};
+}
+
+test('Heartbeat timeout closes the old transport once and leaves an immediate reconnect intact',async t=>{
+  const {net,socket,events,beat,seat}=await connected(t);
+  const lateClose=socket.onclose,lateMessage=socket.onmessage;
+  const offline=[];
+  let reconnect;
+  net.on('status',state=>{if(state==='offline')offline.push(net.lastLostHost);});
+  net.on('roomClosed',()=>{reconnect=net.connect('ws://example.invalid');});
+  for(let i=0;i<5;i++)beat(2000);
+  assert.deepEqual(offline,[true]);
+  assert.deepEqual(events,[['connection_lost',true]]);
+  assert.equal(socket.closes,1);
+  assert.equal(net.room,null);
+  assert.equal(net.playerId,null);
+  const next=net.ws;
+  next.open();
+  assert.ok(await reconnect);
+  seat(next,false);
+  assert.equal(net.lastLostHost,false);
+  lateClose();
+  lateMessage({data:JSON.stringify({t:'closed',reason:'removed'})});
+  beat(12000); // queued timer for the old socket
+  assert.equal(net.inRoom,true);
+  assert.equal(next.closes,0);
+  assert.equal(next.sent.length,0);
+  assert.equal(events.length,1);
+});
+
+test('Suspension permits one wake probe, accepts a live reply, then drops an unresponsive guest once',async t=>{
+  const {net,socket,events,beat}=await connected(t,false);
+  beat(60000);
+  assert.equal(socket.sent.at(-1).t,'ping');
+  socket.message({t:'pong',ts:socket.sent.at(-1).ts});
+  beat(2000);
+  assert.ok(net.inRoom);
+  beat(60000);
+  assert.equal(events.length,0);
+  beat(2000);
+  assert.equal(net.status,'offline');
+  assert.deepEqual(events,[['connection_lost',false]]);
+});
+
+test('A native close is reported once, whereas leaving, disconnecting and replacement are voluntary',async t=>{
+  const {net,socket,events,seat}=await connected(t,false);
+  const staleClose=socket.onclose;
+  const pending=net.connect('ws://other.invalid');
+  const next=net.ws;
+  next.open();
+  assert.ok(await pending);
+  assert.equal(net.room,null);
+  staleClose();
+  seat(next,true);
+  net.leaveRoom();
+  next.onclose();
+  assert.deepEqual(events,[]);
+  const reopen=net.connect('ws://other.invalid');
+  const current=net.ws;
+  current.open();
+  assert.ok(await reopen);
+  seat(current,false);
+  const delayed=current.onclose;
+  net.disconnect();
+  delayed();
+  assert.deepEqual(events,[]);
+  const again=net.connect('ws://other.invalid');
+  const last=net.ws;
+  last.open();
+  assert.ok(await again);
+  seat(last,false);
+  last.readyState=3;
+  const drop=last.onclose;
+  drop();drop();
+  assert.deepEqual(events,[['connection_lost',false]]);
+});
+
 function uplink(t){
   const net=new MultiplayerClient(),sent=[];
   net._status='in_room';

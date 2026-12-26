@@ -49,6 +49,29 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #crew-link form { align-items: end; margin: 20px 0; }
 #crew-link form label { min-width: 0; flex:1; }
 #crew-link #link-status { color: #ffd694; }
+#link-interrupted {
+  padding:10px 12px;
+  margin:8px 0 12px;
+  border-left:3px solid #ffb952;
+  border-radius:3px;
+  background:#31292a;
+  color:#fff3db;
+  font:550 14px/1.4 system-ui,sans-serif;
+}
+#link-interrupted strong {
+  display:block;
+  color:#ffca7c;
+  font-size:16px;
+  margin-bottom:2px;
+}
+#link-interrupted:not([hidden]) ~ #link-start > p {display:none}
+#link-interrupted:not([hidden]) ~ #link-start #link-retry {
+  grid-column:1/-1;
+  margin-bottom:10px;
+  background:#64e7bf;
+  color:#071f29;
+}
+#crew-link [aria-describedby=link-interrupted]:focus-visible {outline:2px solid #fff;outline-offset:2px}
 #link-remote { user-select: none; -webkit-user-select: none; }
 #link-host-help { text-align: center; }
 #link-qr { display: block; margin: auto; max-width: 100%; border-radius: 8px; image-rendering: pixelated; }

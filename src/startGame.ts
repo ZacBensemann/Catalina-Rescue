@@ -80,6 +80,7 @@ export function startGame(crew: CrewLink) {
   const hudRoot = document.getElementById('hud-root') as HTMLElement;
 
   let lastConfig = structuredClone(defaultConfig);
+  let hostedFlight:typeof lastConfig|undefined;
 
   const hud = new HudUI(hudRoot, {
     onRearPeek: held => engine.setRearPeek(held),
@@ -151,6 +152,7 @@ export function startGame(crew: CrewLink) {
       if(!crew.canLaunch(formationAllowed(lastConfig),lastConfig.duel,lastConfig.nature==='tag'))return;
       const retry={...lastConfig};
       prepareFlight(retry,settings);
+      hostedFlight=net.isHost?lastConfig:undefined;
       engine.startMission(retry);
     },
   });
@@ -196,6 +198,7 @@ export function startGame(crew: CrewLink) {
       if(net.inRoom || net.joiningRoom || !lobby.isVisible())return;
       engine.audio.holdIdle();
     }else engine.audio.leaveLobby(true);
+    hostedFlight=net.isHost?cfg:undefined;
     lastConfig = cfg;
     lobby.hide();
     hud.show();
@@ -425,13 +428,28 @@ export function startGame(crew: CrewLink) {
       void loadTerrain().catch(()=>{}); // Launch retries a failed prefetch.
   });
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
+  // A relay close resets the room and emits status before roomClosed.
+  // Keep just this transition's context, never a previous room's role.
+  let leftArena=false, leftWing=false;
+  function showInterruption(host:boolean,closed:boolean){
+    const flight=lastConfig;
+    const reveal=()=>{
+      if(net.inRoom || lastConfig!==flight || engine.canResume())return;
+      const overlay=document.querySelector('dialog[open]:not(#crew-link)');
+      if(overlay)overlay.addEventListener('close',reveal,{once:true});
+      else crew.showInterrupted(host,closed);
+    };
+    reveal();
+  }
   net.on('status',status=>{
+    leftArena=leftWing=false;
+    if(!net.inRoom && status==='connected')hostedFlight=undefined;
     if(!net.inRoom){cancelReturn();waiting.remove();}
     // Leaving voluntarily keeps the socket connected without a roomClosed event.
-    if(!net.inRoom && status==='connected')exitWingFlight();
+    if(!net.inRoom && status==='connected')leftWing=exitWingFlight();
     if(!lastConfig.arena || net.inRoom || engine.betaBattleFinished)return;
+    leftArena=true;
     exitArena();
-    if(status==='offline')crew.showReconnect();
   });
   net.on('room',()=>{
     if(net.mySeat!=='wingman'){
@@ -494,9 +512,26 @@ export function startGame(crew: CrewLink) {
   });
   net.on('roomClosed',reason=>{
     if(engine.betaBattleFinished)return;
+    const lost=reason==='connection_lost';
+    const closed=reason==='host_disconnected';
+    const host=lost && net.lastLostHost && hostedFlight===lastConfig;
+    hostedFlight=undefined;
+    const arena=leftArena || !!lastConfig.arena;
     exitArena();
-    if(exitWingFlight() && reason==='connection_lost')crew.showReconnect();
+    const wing=leftWing || exitWingFlight();
     joined=undefined;
+    if(host && !arena && engine.interruptFlight()){
+      lastConfig=structuredClone(defaultConfig);
+      settings.liveView=undefined;
+      resumeAfterSettings=false;
+      squadron.update(undefined);
+      hud.hide();
+      lobby.show(false);
+      showInterruption(true,false);
+    }else if((lost || closed) && (arena || wing)){
+      // A surviving arena can migrate to another pilot. Keep its invite.
+      showInterruption(false,closed);
+    }
   });
   net.on('snapshot',world=>{
     const mode=world.extra?.sortie,id=world.extra?.flightId;

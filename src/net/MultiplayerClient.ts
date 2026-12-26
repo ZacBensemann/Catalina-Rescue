@@ -299,6 +299,7 @@ export class MultiplayerClient {
   private joining = false;
   private _playerId: string | null = null;
   private _room: RoomStateMsg | null = null;
+  private lostHost = false;
   private betaDeadline?: number;
   private _rttMs = 0;
   private lastAimReply = -Infinity;
@@ -308,6 +309,7 @@ export class MultiplayerClient {
     this.aimValidSince = now();
   };
   private lastMsgAt = 0;
+  private wakeProbePending = false;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private waiters: Waiter[] = [];
   private listeners: { [K in keyof MultiplayerEventMap]?: Set<Listener<K>> } = {};
@@ -353,6 +355,8 @@ export class MultiplayerClient {
   get roomCode(): string | null { return this._room?.code ?? null; }
   get mode(): RoomMode | null { return this._room?.mode ?? null; }
   get isHost(): boolean { return !!this._room && this._room.hostId === this._playerId; }
+  /** Role at the last unexpected room loss, available during offline events. */
+  get lastLostHost(): boolean { return this.lostHost; }
   scoreId(id:string){
     return this.players.find(p=>p.id===id)?.scoreId ?? id;
   }
@@ -401,8 +405,9 @@ export class MultiplayerClient {
 
   /** Connect to a relay (e.g. `ws://192.168.1.20:5174`). Resolves false (never throws) if unreachable. */
   connect(serverUrl: string = defaultRelayUrl()): Promise<boolean> {
-    if (this.ws && this.serverUrl === serverUrl && this.isConnected) return Promise.resolve(true);
+    if (this.ws?.readyState === 1 && this.serverUrl === serverUrl && this.isConnected) return Promise.resolve(true);
     this.closeSocket();
+    this.resetRoomState();
     this.serverUrl = serverUrl;
     if (typeof WebSocket === 'undefined') { this.setStatus('offline'); return Promise.resolve(false); }
 
@@ -429,25 +434,20 @@ export class MultiplayerClient {
       sock.onopen = () => {
         if (this.ws !== sock) return;
         this.lastMsgAt = now();
-        this.setStatus('connected');
         this.startHeartbeat();
+        this.setStatus('connected');
         done(true);
       };
       sock.onmessage = (ev: MessageEvent) => {
         if (this.ws !== sock) return;
         this.lastMsgAt = now();
+        this.wakeProbePending=false;
         const msg = decodeMsg(ev.data) as RelayToClientMsg | null;
         if (msg) this.handle(msg);
       };
       sock.onerror = () => { /* onclose follows; swallow so nothing is thrown */ };
       sock.onclose = () => {
-        if (this.ws !== sock) return;
-        const wasInRoom = this._room !== null;
-        this.ws = null;
-        this.closeSocket();
-        this.resetRoomState();
-        this.setStatus('offline');
-        if (wasInRoom) this.emit('roomClosed', 'connection_lost');
+        this.connectionLost(sock);
         done(false);
       };
     });
@@ -461,13 +461,26 @@ export class MultiplayerClient {
     this.setStatus('offline');
   }
 
+  private connectionLost(sock:WebSocket):void {
+    if(this.ws!==sock)return;
+    const wasInRoom=this.inRoom;
+    if(wasInRoom)this.lostHost=this.isHost;
+    // Detach and shut down the original socket before notifying listeners.
+    // A reconnect started by either listener must survive this callback.
+    this.closeSocket();
+    this.resetRoomState();
+    this.setStatus('offline');
+    if(wasInRoom)this.emit('roomClosed','connection_lost');
+  }
+
   private closeSocket(): void {
     this.stopHeartbeat();
     const sock = this.ws;
     this.ws = null;
+    this._playerId = null;
     if (sock) {
       sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null;
-      try { sock.close(1000, 'bye'); } catch { /* ignore */ }
+      if(sock.readyState<2)try { sock.close(1000, 'bye'); } catch { /* ignore */ }
     }
     for (const w of this.waiters.splice(0)) { clearTimeout(w.timer); w.resolve(null); }
   }
@@ -491,17 +504,25 @@ export class MultiplayerClient {
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
+    const sock=this.ws;
+    let lastTick=now();
+    this.wakeProbePending=false;
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.resetAimTiming);
     this.heartbeat = setInterval(() => {
-      if (!this.ws) return;
-      if (now() - this.lastMsgAt > 9000) { // half-open Wi-Fi link: give up
-        this.log('heartbeat timeout');
-        const sock = this.ws;
-        sock.onclose?.call(sock, new CloseEvent('close'));
-        this.closeSocket();
-        return;
+      if (!sock || this.ws!==sock) return;
+      const time=now();
+      if(time-this.lastMsgAt>9000){
+        // A suspended tab may run this timer before queued socket messages.
+        // Probe once on wake. A second overdue tick must not extend the grace.
+        if(time-lastTick<=9000 || this.wakeProbePending){
+          this.log('heartbeat timeout');
+          this.connectionLost(sock);
+          return;
+        }
+        this.wakeProbePending=true;
       }
-      this.send({ t: 'ping', ts: now() });
+      lastTick=time;
+      if(!this.send({t:'ping',ts:time}))this.connectionLost(sock);
     }, 2000);
   }
 
@@ -866,6 +887,7 @@ export class MultiplayerClient {
         this.emit('welcome', msg);
         break;
       case 'room': {
+        this.lostHost=false;
         const prevCode = this._room?.code;
         if (prevCode && prevCode !== msg.code) this.resetRoomState();
         this._room = msg;
