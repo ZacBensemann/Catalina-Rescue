@@ -16,6 +16,15 @@
 
 ## 2026-12-26
 
+### Guardian Angel · Codex · `4822a5f` · Fly v77
+
+- Verified live health after idle start, Nearby and rescue UI registration and the updated pilot paint menu.
+
+- Added arena pilot recovery, steering and SOS, a raft and flare, map guidance, career credit and a rescue medal. Added proximity voice, shared paint and backward-compatible compact updates. See GAME_DESIGN.md under Game Feel. Changed server arena, codec, islands, terrain, rescue and relay modules, src game, net, entities, world, graphics, input and UI modules, Dockerfile, .dockerignore, package.json and tests.
+- All 1,215 tests and the public build passed. Edge verified two-client recovery with scripted positions, remote paint after respawn and three-client WebRTC audio gating with synthetic microphones. Independent physics runs landed and boarded in clear, dynamic and squall weather.
+- An isolated 60-second 16-client loopback test retained score and paint after host transfer, reconnect and rematch. Minimum 19.99 Hz, 65.12 ms maximum gap. Concurrent workloads previously produced 671 ms gaps. Physical networks and hardware remain unverified.
+- The offline history added three unedited frames. The original archive and the new bailout comparison passed offline checks at desktop and mobile widths.
+
 ### Relief operations and flight challenges · Codex · `2fb063e` · Fly v76
 
 - Solo relief routes, freight, formation, replay ghosts, controller conflict review and forward respawns. Updated game, graphics, physics, input, UI and world modules under src, server/{arena,control,bots}.mjs, package.json and tests. See GAME_DESIGN.md under Game Feel.

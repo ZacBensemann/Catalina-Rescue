@@ -370,6 +370,9 @@
 
 ## Game Feel
 
+- [x] ~~Steer a parachute, light a distress flare and wait for a human rescue~~ *(Implemented 2026-12-26 by Codex — `4822a5f`: Authoritative ocean and terrain checks, a yellow raft, directional guidance and a three-second pickup. Kill attribution and the rescue medal are independent.)*
+- [x] ~~Let distance and aircraft paint identify pilots in an arena~~ *(Implemented 2026-12-26 by Codex — `4822a5f`: Nearby transmission cuts out past one kilometre. Shared paint retains team markings across detail levels.)*
+
 - [x] ~~Let relief outcomes direct the next assignment~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Three routes with distinct consequences. Abandoning a flight preserves the assignment. Cargo mass and sea state shape each approach.)*
 - [x] ~~Teach precision through a visible lead aircraft and personal bests~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Twelve gates follow smoke trails. Circuit pilots compare splits with an optional ghost.)*
 - [x] ~~Give airfields tactical value and clear capture cues~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Six uncontested seconds unlock forward spawns. Hostile incursions suspend them.)*

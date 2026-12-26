@@ -24,7 +24,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
-| 9 · Mayday | Parachutes in combat and separate rescue missions | Keep the downed human on a raft with a beacon until another player picks them up |
+| 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Extend rescue to sinking hulls and Tasman Bay crews |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Civilian routes, skydiving and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
@@ -372,6 +372,10 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Guardian Angel · 4822a5f.** Hold the bailout key (default C) when damaged above 100 m. Steer with roll and tap the key again to signal. A human Catalina on your team, or another pilot in free-for-all, can taxi within 60 m at 23 kt or less and hold for three seconds. SOS ends two minutes after bailout. Manual respawn stays optional. Voice → Nearby transmits to pilots including opponents, entering at 950 m and leaving beyond 1 km. The three-client test decoded synthetic microphone audio. Earned paint carries into arena battles.
+
+
 
 **26 December 2026 · Fly v76 · 2fb063e.** Solo Play → Relief operations connects three missions based on each outcome. Play Island Freight and Precision Formation independently. Circuit now offers personal ghosts and local splits. Hold the Sky and Island Hop award forward spawns. View the [offline visual history](VISUAL_HISTORY.html) in the original workspace. The first 12 milestones cover 13–26 December.
 

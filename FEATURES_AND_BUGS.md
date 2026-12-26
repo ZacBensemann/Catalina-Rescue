@@ -16,6 +16,15 @@
 
 ---
 
+## Guardian Angel · 2026-12-26
+
+- [x] ~~Steer an arena parachute, signal from a raft and recover a human pilot with a Catalina.~~
+- [x] ~~Show a Guardian Angel medal, credit rescues in the log and retain optional respawn.~~
+- [x] ~~Add opt-in Nearby radio for arena pilots, with distance and stale-feed checks.~~
+- [x] ~~Replicate earned arena paint on human aircraft through respawn and reconnect.~~
+- [ ] Check SOS and radio between physical devices on separate networks, including real microphone routing, headset switching and browser backgrounding.
+- [ ] Extend raft recovery to sinking hulls and Tasman crew flights.
+
 ## Flight operations · 2026-12-26
 
 - [x] ~~Link three relief flights by outcome and pilot, including a next briefing and a final report.~~
