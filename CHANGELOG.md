@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v87 (`3cd08fb`) in two fresh desktop Edge flights. The Cessna jump run and Abel Tasman B-25 both loaded the matching startGame-CxIbKj7t.js bundle without page or shader errors. HTTP health passed. Verified four new offline comparisons, 27 milestones and 79 captures total.
+
 - Codex `3cd08fb` — Motueka streets, homes, orchard planting, terrain shading, tidal flats and NZMK runway detail. See GAME_DESIGN.md under Game Feel and ROADMAP.md for matched frame times. Files include graphics AirfieldBuildings, AirfieldVerge, RunwayPaint, TasmanFields, TasmanHomes, TasmanTrees, MotuekaTown, TasmanCoast and TasmanSurface, world PacificWorld, Tasman and TasmanActivity, package.json and three Tasman test files. All 1,347 npm tests and the public npm run build passed with the existing bundle-size warning. Local desktop and touch jumps passed during integration. The emulated phone landed 13.6 m from centre.
 
 - Codex verified Fly v86 (`65b78fc`) on the live site with a 915×412 touch browser. The reserve deployed and the pilot held Flare, landed 13.9 m from centre and scored 811/1,000. Steering controls cleared at touchdown, no page errors and Fly HTTP check passed. Offline gameplay history verified at 1440 and 390 px, 25 milestones and 71 captures.

@@ -40,7 +40,7 @@ Earlier v74 added Solo Play → Volcanic Evacuation. Verified Heavy lift on Cora
 
 Previous v73 passed two-pilot roster, two arena returns, Free Flight, co-op and independent guest exit. Run tests/hosted.py --only return_lobby online_kit voice. Host End match for all preserves the lobby. Quick Play keeps voting. Physical R3 testing pending.
 
-**Current build** · [Fly v86](https://mayday-pacific.fly.dev/) at game commit `65b78fc` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v87](https://mayday-pacific.fly.dev/) at game commit `3cd08fb` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
 - Fly v72 passed live locked guest setup, independent kits, launch and exit. Run tests/hosted.py --only shared_setup mode_library stations. Compare public bundles with VITE_PUBLIC_BUILD=true.
 - Fly v71 passed health, bundle comparison and a live two-pilot room check with independent aircraft, guns and exits.
