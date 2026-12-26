@@ -423,7 +423,7 @@
 - [ ] Check Spitfire gear on physical Xbox and Bravo hardware and tune approach drag with pilot feedback.
 - [x] ~~Choose between three Pacific regions for Rescue, Free Flight, co-op Dogfight and duels with synchronized terrain and charts.~~ *(Completed 2026-12-18 by Codex — `149035c`)*
 - [x] ~~Design new circuit gate routes for Twin Spires and Coral Crown with preview charts and separate records.~~ *(Completed 2026-12-18 by Codex — `d4b643f`)*
-- [ ] Add Tasman combat starts and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.
+- [x] ~~Add Tasman combat starts and bring Spitfire and Cessna cabin and exterior detail closer to the Catalina.~~ *(Codex, 2026-12-26, `6ca066b` — Detailed airframes and pilot fittings. Tasman combat shipped in `34135d8`.)*
 - [x] ~~Add per-gate split times and a replay of the personal best to each course.~~ *(Codex, 2026-12-26, `d9a082b` — Six Pacific circuits, best-lap route and timed comparison.)*
 - [ ] Verify full manual laps on physical controllers, including replay seeking.
 - [x] ~~Replace circular island chart symbols with surveyed procedural coastlines and check AI clearance on extended high-cliff pursuits.~~ *(Codex, 2026-12-26, `7c9eab0` — Terrain-derived dispatch and flight maps across 48 islands. All 24 sustained cliff pursuit cases cleared 60 m.)*

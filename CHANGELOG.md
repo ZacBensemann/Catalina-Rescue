@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `6ca066b` — Cessna and Spitfire detail in LandPlane, CockpitDetails, CabinKit, ExteriorKit, TrainerCabin, SpitfireCabin, CessnaExterior and SpitfireExterior. See GAME_DESIGN.md. Tests in tasman-detail.mjs, tasman_detail.py, cockpits.py and package.json. All 1,483 npm tests and public npm run build passed with the existing chunk warning. Edge verified camera cycling, simulated controller sweeps and mobile layouts. Final matched exterior views stayed at 33 and 41 aircraft draws with 1,872 and 1,728 additional triangles respectively. Cabin fittings added 1,392 and 1,316. Remote counts unchanged.
+
 - Codex verified Fly v98 (`d9a082b`) in Singapore and updated HANDOFF.md. HTTP health passed. Live Edge launched Lagoon Circuit with the manual first-run HUD and loaded the replay bundle. Local assisted run completed in 1:01.17. Offline history passed desktop and phone checks with 39 milestones and 110 captures.
 
 - Codex `d9a082b` — Circuit personal-best review in CircuitTrial, LapPlayback, CircuitDisplay, LapChart, LapReplay, lap-replay.css and MenuEdit. See GAME_DESIGN.md. Added course and playback tests in package.json and tests, plus browser checks in circuit_trial.py and lap_comparison.py. All 1,479 npm tests passed and the public npm run build passed with the existing chunk warning. Edge verified the assisted Lagoon lap, retry ghost, touch layout and simulated controller seeking. Physical laps remain outstanding.

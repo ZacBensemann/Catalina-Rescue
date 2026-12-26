@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `6ca066b` · Cessna and Spitfire fittings in flight and in the hangar. All eight matched views retained their draw counts.
 - 2026-12-26 · `d9a082b` · Time trial debriefs compare a recorded personal best and the current lap on all six courses. Times without a trace keep split comparisons only.
 - 2026-12-26 · `30fade3` · Co-op pilot paint, shared Mitchell skins and fighter team bands for pilots and bots.
 - 2026-12-26 · `7c9eab0` · Terrain charts for all Pacific regions. Expand with N or the corner control to see relief, scale and summit details. Dispatch previews retain gate routes and carrier locations.
