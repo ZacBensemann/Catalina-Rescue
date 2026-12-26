@@ -8,13 +8,21 @@
 
 ## Resume prompt for a new chat
 
-Local game `d152b9b` contains Forces of Nature. Fly remains v74 until publication. Use `VITE_PUBLIC_BUILD=true` for the build and serve it with `npm start`. Test Solo Play → Forces of Nature, Multiplayer → Forces of Nature, and Settings → Pilot → Touch layout. Run `python tests/hosted.py --only forces nature_pair touch_layout mode_library` and `python tests/nature_rescue.py` for two-client completion checks. Physical device and full room trials are pending.
+Fly v76 runs `2fb063e`. Try Solo Play → Relief operations → Fireline. A failed fire sends the crew to deliver cargo. Exiting before the outcome preserves the current flight. Run `python tests/hosted.py --only operations forces mode_library controller_chords` on the public build.
 
-Live v74 adds Solo Play → Volcanic Evacuation. Verified Heavy lift on Coral Crown, pause and return to Solo Play on Fly. Run `python tests/hosted.py --only volcano mode_library menu_landing` against a fresh public build. Run `python tests/volcano_flow.py` for outcomes and `python tests/volcano_pilot.py` for a real-time flight. The latter two launch their own local server. Set EVAC_MAP=coral, EVAC_SEED=23 and EVAC_INCIDENT="Heavy lift" for a full 18-passenger flight. No Fly settings or room protocol changes.
+### Gameplay evolution
+
+Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 12 milestones and 36 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Island Fury reef is the closest matched pair.
+
+For future visible changes use the vis-dev-hist skill. With a local build running, set `$env:GAME_URL='http://127.0.0.1:4187'` to the actual local origin and run `python tests/history_capture.py`. The baseline is Rescue, seed 4711, 1440×900, chase camera and two seconds after ignition. Inspect the new folder in screenshots. Append only verified milestones with stable scene IDs (rescue, menu, cockpit, circuit, touch, fighter, reef, carrier, bailout, disaster, weather, gates, contracts) using the skill writer and run its --check. Preserve the original HTML and check the slider offline.
+
+Fly v75 introduced Forces of Nature (`d152b9b`). Use `VITE_PUBLIC_BUILD=true` for the build and serve it with `npm start`. Test Solo Play → Forces of Nature, Multiplayer → Forces of Nature, and Settings → Pilot → Touch layout. Run `python tests/hosted.py --only forces nature_pair touch_layout mode_library` and `python tests/nature_rescue.py` for two-client completion checks. Physical device and full room trials are pending.
+
+Earlier v74 added Solo Play → Volcanic Evacuation. Verified Heavy lift on Coral Crown, pause and return to Solo Play on Fly. Run `python tests/hosted.py --only volcano mode_library menu_landing` against a fresh public build. Run `python tests/volcano_flow.py` for outcomes and `python tests/volcano_pilot.py` for a real-time flight. The latter two launch their own local server. Set EVAC_MAP=coral, EVAC_SEED=23 and EVAC_INCIDENT="Heavy lift" for a full 18-passenger flight. No Fly settings or room protocol changes.
 
 Previous v73 passed two-pilot roster, two arena returns, Free Flight, co-op and independent guest exit. Run tests/hosted.py --only return_lobby online_kit voice. Host End match for all preserves the lobby. Quick Play keeps voting. Physical R3 testing pending.
 
-**Current build** · [Fly v74](https://mayday-pacific.fly.dev/) at `a1e9916` (game code `a7ab310`) · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v76](https://mayday-pacific.fly.dev/) at game commit `2fb063e` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
 - Fly v72 passed live locked guest setup, independent kits, launch and exit. Run tests/hosted.py --only shared_setup mode_library stations. Compare public bundles with VITE_PUBLIC_BUILD=true.
 - Fly v71 passed health, bundle comparison and a live two-pilot room check with independent aircraft, guns and exits.

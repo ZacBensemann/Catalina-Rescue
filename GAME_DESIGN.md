@@ -370,6 +370,11 @@
 
 ## Game Feel
 
+- [x] ~~Let relief outcomes direct the next assignment~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Three routes with distinct consequences. Abandoning a flight preserves the assignment. Cargo mass and sea state shape each approach.)*
+- [x] ~~Teach precision through a visible lead aircraft and personal bests~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Twelve gates follow smoke trails. Circuit pilots compare splits with an optional ghost.)*
+- [x] ~~Give airfields tactical value and clear capture cues~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Six uncontested seconds unlock forward spawns. Hostile incursions suspend them.)*
+- [x] ~~Bring the shoreline and apron to life~~ *(Implemented 2026-12-26 by Codex — `2fb063e`: Batched flocks scatter near aircraft. Tasman vehicles and crew respond to approaches without new collision volumes.)*
+
 - [x] ~~Make flying, searching and rescue the objective in Forces of Nature~~ *(Implemented 2026-12-26 by Codex — `d152b9b`: Solo pilots protect 18 villages across six maps, traverse a hurricane, follow signals to a drifting raft, land on one engine, or race through 14 physical arches. A full 2,000 L tank adds 2,000 kg. Shared firefighting tracks individual water loads. Shared volcanic evacuation credits each group to one plane and requires its own tender pass.)*
 - [x] ~~Add Air Tag and editable touch controls~~ *(Implemented 2026-12-26 by Codex — `d152b9b`: Three-minute unarmed chase, two-second tags within 150 m, terrain cover, solo bots and online score continuity. The touch editor shares live button geometry, size and opacity, with separate portrait and landscape saves.)*
 

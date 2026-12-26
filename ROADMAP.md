@@ -17,7 +17,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | Milestone | What you can play | What would complete the next step |
 |---|---|---|
 | 1 · Battle Ready | Host by code, vote on a map, ready up, talk by radio or start Solo vs bots without a room. Hosted team rounds can now run for 15 minutes or without a timer | Verify full rooms on home and mobile networks through sustained 20–40 minute sessions |
-| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps under latency, then link captured airfields to forward spawns |
+| 2 · Air Superiority | Offline and hosted battles for up to 16 aircraft, AI on both teams, respawns, assists, rematches, a lead cue, rear-threat warnings, section hit sparks, mixed bot squadrons, two mountain maps, a live death camera and rotating Island Hop sectors. Direct AI wingmen and choose team carrier starts by map | Validate aircraft swaps and forward respawns under cross-network latency |
 | 3 · Broken Wings | Damaged controls, structural failure, bailouts, repair and destructive crash replays | Arena engine failures, spreading fire, recent crash sites and Catalina hull flooding are playable. Extend damage control to crew flights |
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Torpedo attacks and changing shore objectives |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
@@ -35,7 +35,7 @@ The first end-to-end **Mayday** test should use two players over Tasman Bay. One
 
 **What to fly.** Open **Dogfight** outside a room. **Solo vs bots** gives you one life against up to six fighters, with up to three friendly wingmen. **Free-for-all** and **Team battle** give you five-second respawns and up to 15 bots. Once the game loads, these battles run on the device. Pausing freezes the round. **End battle & log** records one departure across all lives.
 
-**Where to fight.** In **Hold the Sky**, defend one zone. In **Island Hop**, chase the active zone across three sectors. It moves every 30 seconds and shows the next bearing eight seconds before the switch. Both modes bank 60 seconds of uncontested control for victory. The next step is to make each captured site change where a team can spawn or resupply.
+**Where to fight.** In **Hold the Sky**, defend one zone. In **Island Hop**, chase the active zone across three sectors. It moves every 30 seconds and shows the next bearing eight seconds before the switch. Both modes bank 60 seconds of uncontested control for victory. Hold it uncontested for six seconds to unlock closer respawns. Enemy presence suspends the advantage. Changing sectors resets it.
 
 **Launch from a carrier.** Select a Pacific map and choose **Start → Team carriers** in Team battle. Hosted pilots default to Corsairs and can change their loadout in the room. The first eligible human fighter on each side takes the deck. Apply at least 90% power to release the aircraft. Guns stay safe during launch protection, which ends on clearance or after ten seconds of active flight simulation. Other pilots spawn airborne if the deck is busy. AI and Catalinas always start in the air.
 
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Fly v76 · 2fb063e.** Solo Play → Relief operations connects three missions based on each outcome. Play Island Freight and Precision Formation independently. Circuit now offers personal ghosts and local splits. Hold the Sky and Island Hop award forward spawns. View the [offline visual history](VISUAL_HISTORY.html) in the original workspace. The first 12 milestones cover 13–26 December.
 
 - 20 December 2026 · `1fbe15a` · Fly v40 · Edge covered 15 bots offline, control battles, rematch and career logging. A 40-second local beta test retained the draw and standings after socket closure.
 

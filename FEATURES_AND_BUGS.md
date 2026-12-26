@@ -16,6 +16,17 @@
 
 ---
 
+## Flight operations · 2026-12-26
+
+- [x] ~~Link three relief flights by outcome and pilot, including a next briefing and a final report.~~
+- [x] ~~Deliver cargo with variable weight, an optional diversion and a choice of sea states.~~
+- [x] ~~Add timed formation gates, personal circuit ghosts, splits and local standings.~~
+- [x] ~~Reward uncontested airfield captures with a closer respawn.~~
+- [x] ~~Show controller combination conflicts and retry incomplete combinations.~~
+- [x] ~~Animate Pacific seabirds, Tasman traffic and ground crews.~~
+- [x] ~~Keep a single offline gameplay history with repeatable rescue captures.~~
+- [ ] Test identical physical joystick models and physical phone reach. Combine full-room forward respawns with real cross-network latency.
+
 ## Forces of Nature · 2026-12-26
 
 - [x] ~~Protect coastal villages with a refillable water bomber~~ *(Codex, `d152b9b`, solo and co-op.)*

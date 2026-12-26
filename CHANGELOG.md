@@ -16,7 +16,14 @@
 
 ## 2026-12-26
 
-### Forces of Nature · Codex · `d152b9b` · local build
+### Relief operations and flight challenges · Codex · `2fb063e` · Fly v76
+
+- Solo relief routes, freight, formation, replay ghosts, controller conflict review and forward respawns. Updated game, graphics, physics, input, UI and world modules under src, server/{arena,control,bots}.mjs, package.json and tests. See GAME_DESIGN.md under Game Feel.
+- npm test passed 1,182 tests. The public build passed with a bundle size warning. Edge verified all 38 menu choices at desktop and phone sizes, two simulated controllers, an abandoned flight across reload and a failed Fireline flight leading to Island Freight. All 142 heavy cargo routes passed in calm weather. Full-room and physical-device trials remain open.
+- Fly v76 passed health checks. Verified live freight, formation and water release with keyboard and emulated touch for firefighting.
+- Preserved 36 unedited frames in the local visual history and added tests/history_capture.py. Checked the archive offline in Edge at 1440 and 390 pixels, including the slider, image decoding and expanded views. See HANDOFF.md for capture instructions.
+
+### Forces of Nature · Codex · `d152b9b` · Fly v75
 
 - [Game Feel](GAME_DESIGN.md#game-feel) and [Atmosphere & Sky](GAME_DESIGN.md#atmosphere--sky) describe six new solo modes, shared firefighting and volcanic rescue, online Air Tag, mobile editing, weather and ice. Updated the dispatch previews, flight map, controls, HUD and results.
 - Files include `src/game`, `src/graphics`, `src/audio`, `src/physics`, `src/input`, `src/net`, `src/ui`, `src/world/PacificWorld.ts`, `src/startGame.ts`, `src/types.ts`, `server/relay.mjs`, `package.json` and `tests`.
