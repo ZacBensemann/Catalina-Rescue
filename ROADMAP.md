@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `30fade3` · Co-op pilot paint, shared Mitchell skins and fighter team bands for pilots and bots.
 - 2026-12-26 · `7c9eab0` · Terrain charts for all Pacific regions. Expand with N or the corner control to see relief, scale and summit details. Dispatch previews retain gate routes and carrier locations.
 - 2026-12-26 · `524538e` · Seated WebXR in solo free flight, circuits, rescue and aerial firefighting. Enter VR on a supported browser, face forward and use F8 to recenter. Escape returns to the previous view. Physical headset checks remain open.
 - 2026-12-26 · `1a2b17c` · Rescue radio. Use C with default bindings or MARK. Gunner and pilot mark the current sighting for ten seconds. Ops identifies the nearest remaining task or the tender.

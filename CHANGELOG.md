@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `30fade3` — Shared co-op paint and fighter recognition bands. Updated GameEngine, Formation, TasmanFlight, Arena, FighterLOD, RemotePaint, LandPlane, Mitchell, relay, MultiplayerProtocol, HangarPaint, LobbyUI and PilotLogUI. Added formation, Mitchell, fighter band and browser checks in tests, hosted.py and package.json. See GAME_DESIGN.md. All 1,464 npm tests passed and the public npm run build passed with the existing chunk warning. Eight fighters in Edge kept the same 64 near and 8 distant draws. Two local pilots verified paint delivery and rear camera visibility. tests/livery.py now waits through the launch fade. Solo paint passed on three airframes and touch previews passed at 320×568 and 915×360.
+
 - Codex verified Fly v96 (`7c9eab0`) in Singapore and updated HANDOFF.md. HTTP health passed. The production Edge run tested six distinct map previews, chart expansion and collapse, zoom and shoreline pixels at 24 combinations of region, display and scale. Phone input was emulated. Local regression also passed all six circuit starts and the Spitfire naval bomb check.
 
 - Codex `7c9eab0` — Pacific navigation charts (GAME_DESIGN.md). Updated rescue-ground and declarations, PacificWorld, GameEngine, types, ChartTerrain, ChartArt, ChartTile, DispatchMap, FlightMap and CSS. Menu paths are built by Vite. The game prepares chart tiles from the selected region's geometry before flight. Updated package, hosted.py, chart, map, terrain and pursuit tests. All 1,450 npm tests passed, public npm run build passed with existing chunk warning. Checked 442,368 elevation samples, 24 AI cliff passes (minimum 73.3 m), desktop and emulated phone views at two zoom levels in six regions.

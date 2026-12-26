@@ -48,6 +48,8 @@ def capture(page, aircraft, paint):
     page.click('#btn-run')
     expect(page.locator('#btn-hud-cam')).to_contain_text('CHASE')
     page.mouse.move(640, 360)
+    expect(page.locator('#hud-mission-pill')).to_be_visible(timeout=45000)
+    expect(page.locator('#btn-run')).to_be_hidden()
     page.wait_for_timeout(900)
     expect(page.locator('#hud-end-modal')).to_be_hidden()
     image = page.screenshot(path=shots / f'livery-{aircraft}-{paint}.jpg', quality=92)
