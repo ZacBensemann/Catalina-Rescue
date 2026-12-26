@@ -5,10 +5,13 @@ import type {PacificMap} from '../world/PacificMaps';
 import {activeProfile,listProfiles,profileKey,profilesSessionOnly} from './Profiles.ts';
 import {recordBest} from './PersonalBests.ts';
 
-type Pose=[number,number,number,number,number,number,number,number];
-type Lap={division:string,times:number[],poses:Pose[]};
+// Milliseconds, position in decimetres, quaternion components in thousandths.
+export type Pose=[number,number,number,number,number,number,number,number];
+export type LapTrace={times:number[],poses:Pose[]};
+type Lap=LapTrace & {division:string};
 type PilotTime={name:string,time:number,own:boolean};
 export type TrialHud={
+  replay?:{best:LapTrace,run:LapTrace},
   times:number[],previous?:number[],leaders:PilotTime[],elapsed:number,
   assisted:boolean,practice:boolean,ghost:boolean,summary:string,conditions:string,sessionOnly:boolean
 };
@@ -158,6 +161,22 @@ export class CircuitTrial {
     if(this.hud.ghost)this.projection??=new Projection(this.group);
   }
 
+  private sample(ms:number,position:Vector3,rotation:Quaternion){
+    const last=this.samples.length-1;
+    // A crossing can round to the same millisecond as a periodic sample.
+    // The exact gate pose takes precedence, with no zero-duration interval.
+    if(this.samples[last][0]===ms){
+      this.samples[last]=encode(ms,position,rotation);
+      return;
+    }
+    if(this.samples.length>=maxSamples){
+      const gates=new Set(this.hud.times);
+      this.samples=this.samples.filter(([time],i)=>i%2===0 || gates.has(time));
+      this.period*=2;
+    }
+    this.samples.push(encode(ms,position,rotation));
+  }
+
   step(seconds:number,position:Vector3,rotation:Quaternion,assisted:boolean,
       conditions:Conditions|undefined,crossing?:number){
     const h=this.hud;
@@ -178,14 +197,11 @@ export class CircuitTrial {
     h.elapsed=finished?h.times[h.times.length-1]:Math.round(now);
     if(!h.practice){
       if(this.projection && this.reference && h.ghost)this.projection.draw(this.reference.poses,now,position,dt*.001);
-      if(finished || now>=this.next){
-        if(this.samples.length>=maxSamples){
-          this.samples=this.samples.filter((_,i)=>i%2===0);
-          this.period*=2;
-        }
-        const p=finished?this.priorPosition.lerp(position,crossing!):position;
-        const q=finished?this.priorRotation.slerp(rotation,crossing!):rotation;
-        if(h.elapsed>this.samples[this.samples.length-1][0])this.samples.push(encode(h.elapsed,p,q));
+      if(gateTime!==undefined){
+        this.sample(gateTime,this.priorPosition.lerp(position,crossing!),this.priorRotation.slerp(rotation,crossing!));
+      }
+      if(!finished && now>=this.next){
+        if(h.elapsed!==gateTime)this.sample(h.elapsed,position,rotation);
         this.next=now+this.period;
       }
     }
@@ -212,6 +228,13 @@ export class CircuitTrial {
       return;
     }
     if(faster)save(id,[lap,...records.filter(l=>l.division!==this.division)]);
+    const run={times:lap.times,poses:lap.poses};
+    // Old divisions may retain only split times. Never draw an invented line
+    // for a faster lap whose recording is no longer available.
+    if(faster)h.replay={best:run,run};
+    else if(best.poses.length>=2 && best.poses[0][0]===0 && best.poses.at(-1)?.[0]===best.times.at(-1)){
+      h.replay={best:{times:best.times,poses:best.poses},run};
+    }
     recordBest('circuit',this.region,h.elapsed/1000,this.owner);
     h.sessionOnly=memoryOnly.has(id);
     h.summary=raceTime(h.elapsed)+(faster?' · Personal best':' · Best '+raceTime(best!.times[this.count-1]));

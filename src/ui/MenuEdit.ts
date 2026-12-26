@@ -75,6 +75,8 @@ export class MenuEdit {
       const min = field.min === '' ? -Infinity : Number(field.min);
       const max = field.max === '' ? Infinity : Number(field.max);
       field.valueAsNumber = Math.max(min,Math.min(max,Number(previous)+direction));
+    } else if (field.dataset?.padStep) {
+      field.valueAsNumber=Number(previous)+direction*Number(field.dataset.padStep);
     } else if (direction > 0) field.stepUp();
     else field.stepDown();
     if (field.value !== previous) this.active = notify(field,'input');

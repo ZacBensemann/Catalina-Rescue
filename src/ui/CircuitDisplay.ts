@@ -1,6 +1,7 @@
 import type {HudSnapshot} from '../types';
 import {raceTime,type TrialHud} from '../game/CircuitTrial';
 import './circuit-trial.css';
+import {lapReplay} from './LapReplay';
 
 function text(node:HTMLElement,value:string){
   if(node.textContent!==value)node.textContent=value;
@@ -38,6 +39,10 @@ export class CircuitDisplay {
   }
 
   update(trial:TrialHud|undefined,state:HudSnapshot['missionState']){
+    if(this.shown && (trial!==this.shown || state!=='victory')){
+      this.report.querySelectorAll('details').forEach(item=>item.open=false);
+      this.report.replaceChildren();
+    }
     if(!trial){
       if(!this.panel.hidden)this.panel.hidden=true;
       if(!this.report.hidden)this.report.hidden=true;
@@ -71,6 +76,7 @@ export class CircuitDisplay {
     conditions.className='trial-class';
     conditions.textContent=(h.assisted?'Assisted':'Manual')+' · '+h.conditions+(h.sessionOnly?' · Saved in tab':'');
     this.report.append(conditions);
+    if(h.replay)this.report.append(lapReplay(h.replay));
     if(h.leaders.length){
       const table=document.createElement('table');
       const caption=table.createCaption();

@@ -1,5 +1,6 @@
 """Flight-control-driven circuit replay against an isolated local Vite build."""
 from pathlib import Path
+import re
 from playwright.sync_api import expect,sync_playwright
 from flight_menu import choose_sortie
 from volcano_flow import local_game
@@ -28,6 +29,66 @@ def pilot(page):
       };
     }""")
 
+def replay(page,report):
+    panel=report.locator('details.lap-replay')
+    summary=panel.locator('summary')
+    summary.click()
+    chart=panel.locator('canvas')
+    expect(chart).to_be_visible()
+    slider=panel.locator('input[type=range]')
+    times=page.evaluate('trialEngine.circuit.trial.times.slice()')
+    assert len(times)==10, times
+    expect(slider).to_have_attribute('max',str(times[-1]))
+    buttons=panel.locator('.lap-buttons button')
+    expect(buttons).to_have_count(4)
+    previous,play,next_gate,speed=[buttons.nth(i) for i in range(4)]
+    readout=panel.locator('.lap-readout span').first
+
+    def at_gate(n):
+        expect(slider).to_have_value(str(times[n-1]))
+        expect(readout).to_have_text(f'Gate {min(n+1,10)}/10')
+
+    slider.press('End')
+    at_gate(10)
+    expect(next_gate).to_be_disabled()
+    slider.press('Home')
+    expect(slider).to_have_value('0')
+    expect(readout).to_have_text('Gate 1/10')
+    expect(previous).to_be_disabled()
+    next_gate.click()
+    at_gate(1)
+    next_gate.click()
+    at_gate(2)
+    previous.click()
+    at_gate(1)
+    expect(speed).to_have_text('4×')
+    speed.click()
+    expect(speed).to_have_text('8×')
+    play.click()
+    expect(play).to_contain_text(re.compile('pause',re.I))
+    page.wait_for_function("ms=>Number(document.querySelector('.lap-replay input').value)>ms",arg=times[0])
+    play.click()
+    expect(play).to_contain_text(re.compile('play',re.I))
+    paused=slider.input_value()
+    page.wait_for_timeout(220)
+    assert paused==slider.input_value(), 'Replay continued after pause'
+    slider.press('End')
+    for n in range(9,5,-1):
+        previous.click()
+        at_gate(n)
+    panel.scroll_into_view_if_needed()
+    page.screenshot(path=shots/'trial-replay.jpg',quality=94)
+    page.set_viewport_size({'width':915,'height':412})
+    chart.scroll_into_view_if_needed()
+    expect(chart).to_be_in_viewport(ratio=.95)
+    at_gate(6)
+    page.screenshot(path=shots/'trial-replay-mobile.jpg',quality=94)
+    summary.click()
+    expect(chart).to_be_hidden()
+    page.set_viewport_size({'width':1440,'height':900})
+    print('Replay seek, gate steps, speed, pause and compact layout passed',flush=True)
+
+
 def verify(page,url):
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -48,12 +109,16 @@ def verify(page,url):
     expect(report).to_be_visible(timeout=155000)
     expect(page.locator('#end-summary')).to_contain_text('Personal best')
     expect(report).to_contain_text('(you)')
-    report.locator('summary').click()
-    expect(report.locator('details tr')).to_have_count(11)
+    splits=report.locator('details:not(.lap-replay) summary')
+    splits.click()
+    expect(report.locator('details:not(.lap-replay) tr')).to_have_count(11)
     print('Trial finish',report.inner_text(),flush=True)
     page.screenshot(path=shots/'trial-debrief.jpg')
+    splits.click()
+    replay(page,report)
     page.click('#btn-end-restart')
     expect(report).to_be_hidden()
+    expect(page.locator('.lap-replay canvas')).to_be_hidden()
     expect(live).to_contain_text('Racing your ghost')
     # Diverge from the recorded flight so the ghost is visible.
     page.evaluate('''()=>{

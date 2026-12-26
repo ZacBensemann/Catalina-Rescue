@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Quaternion} from 'three';
+import {Group,Quaternion,Vector3} from 'three';
 
 const writes=new Map();
 let quota=false;
@@ -13,7 +13,7 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
 const {LagoonCircuit,start}=await import('../src/game/LagoonCircuit.ts');
 const {createProfile,selectProfile}=await import('../src/game/Profiles.ts');
 const {readBest}=await import('../src/game/PersonalBests.ts');
-const {raceTime}=await import('../src/game/CircuitTrial.ts');
+const {CircuitTrial,raceTime}=await import('../src/game/CircuitTrial.ts');
 const q=new Quaternion();
 const sky={weather:'golden_clear',windSpeed:12,windFrom:245,hour:8,timeRate:1};
 const config=(overrides={})=>({
@@ -49,6 +49,11 @@ test('Splits interpolate the crossing instant and finish once, even with uneven 
   assert.equal(JSON.stringify(h),saved);
   assert.equal(raceTime(59999),'1:00.00');
   assert.equal(h.leaders.length,1);
+  assert.equal(h.replay.best,h.replay.run);
+  for(const [i,gate] of lap.gates.entries()){
+    const pose=h.replay.run.poses.find(p=>p[0]===h.times[i]);
+    assert.deepEqual(pose.slice(1,4),gate.center.toArray().map(n=>Math.round(n*10)));
+  }
 });
 
 test('Replays interpolate a translucent non-interactive personal ghost and respect Fly alone',()=>{
@@ -70,6 +75,8 @@ test('Replays interpolate a translucent non-interactive personal ghost and respe
   assert.equal(solo.trial.previous.at(-1),50000);
   const slow=fly(solo,6);
   assert.equal(slow.summary,'1:00.00 · Best 0:50.00');
+  assert.equal(slow.replay.best.poses.at(-1)[0],50000);
+  assert.equal(slow.replay.run.poses.at(-1)[0],60000);
   assert.equal(launch().trial.previous.at(-1),50000);
 });
 
@@ -97,6 +104,7 @@ test('Changing and restoring conditions mid-flight permanently retires the lap f
   lap.advance(start,.5,q,false,{...sky,windSpeed:25});
   const h=fly(lap,3);
   assert.equal(h.practice,true);
+  assert.equal(h.replay,undefined);
   assert.equal(h.previous,undefined);
   assert.equal(h.ghost,false);
   assert.equal(h.leaders.length,0);
@@ -130,4 +138,45 @@ test('Bad traces are ignored and storage quota failures retain an in-tab persona
     assert.ok(lap.sessionOnly);
     assert.equal(launch('rift').trial.previous.at(-1),98000);
   }finally{quota=false;}
+});
+
+test('Debrief replaces the reference on a faster lap and keeps assisted classes separate',()=>{
+  const original=fly(launch('coral'),8);
+  const improved=fly(launch('coral'),7);
+  assert.deepEqual(improved.previous,original.times);
+  assert.equal(improved.replay.best,improved.replay.run);
+  const assist=fly(launch('coral'),5,1);
+  assert.equal(assist.replay.best,assist.replay.run);
+  const slow=fly(launch('coral'),9);
+  assert.deepEqual(slow.replay.best,improved.replay.run);
+  assert.deepEqual(slow.replay.run.times,slow.times);
+});
+
+test('Subframe gate transforms survive repeated trace compaction and end exactly at the finish',()=>{
+  const trial=new CircuitTrial('reach',config(),2,new Vector3(),new Group());
+  const turn=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.PI/2);
+  trial.step(.125,new Vector3(1,2,3),q,false,sky);
+  trial.step(.149,new Vector3(3,4,5),turn,false,sky,.5);
+  assert.equal(trial.hud.replay,undefined);
+  const p=new Vector3(10,20,30);
+  for(let i=2;i<=10000;i++)trial.step(i*.125,p,q,false,sky);
+  trial.step(1250.2,new Vector3(18,28,38),turn,false,sky,.25);
+  const trace=trial.hud.replay.run;
+  assert(trace.poses.length<=1800);
+  assert(trace.poses.every(([ms],i)=>!i || ms>trace.poses[i-1][0]));
+  assert.equal(trace.poses[0][0],0);
+  assert.deepEqual(trace.times,[137,1250050]);
+  assert.deepEqual(trace.poses.find(p=>p[0]===137),[137,20,30,40,0,383,0,924]);
+  assert.deepEqual(trace.poses.at(-1),[1250050,120,220,320,0,195,0,981]);
+});
+
+test('Times-only records still rank the run but never supply a fictitious replay',()=>{
+  const id='mayday.trial.v1.spires';
+  fly(launch('spires'),4);
+  const records=JSON.parse(writes.get(id));
+  records[0].poses=[];
+  writes.set(id,JSON.stringify(records));
+  const h=fly(launch('spires'),6);
+  assert.equal(h.replay,undefined);
+  assert.equal(h.previous.at(-1),48000);
 });

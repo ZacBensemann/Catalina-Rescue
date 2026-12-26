@@ -1,0 +1,91 @@
+/* The end card owns the scroll while a replay is open. The usual
+   standings scroller can shrink to less than a single row of controls. */
+#circuit-times:has(.lap-replay[open]) {
+  flex: none;
+  max-height: none;
+  overflow: visible;
+}
+#circuit-times .lap-replay {
+  --lap-mint: #83f5d2;
+  --lap-amber: #ffc064;
+  padding-inline: 8px;
+  background: #071b29;
+  scroll-margin-block: 8px;
+}
+#circuit-times .lap-replay summary {
+  margin-inline: -8px;
+  min-height: 44px;
+  padding: 12px 10px;
+  line-height: 20px;
+}
+.lap-replay[open] summary { background: #123345 }
+.lap-replay summary::marker { color: var(--lap-amber) }
+.lap-replay .lap-key,
+.lap-replay .lap-readout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 6px 2px;
+}
+.lap-replay .lap-key { justify-content: center; column-gap: 20px }
+.lap-replay .best { color: var(--lap-mint) }
+.lap-replay .run { color: var(--lap-amber) }
+.lap-replay .lap-key span::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  vertical-align: middle;
+  margin-right: 6px;
+  border-top: 3px solid;
+}
+.lap-replay .lap-key .run::before { border-top-style: dashed }
+.lap-replay canvas {
+  display: block;
+  width: 100%;
+  height: clamp(165px, 30vh, 245px);
+  border-radius: 5px;
+  touch-action: pan-y;
+}
+.lap-replay input[type=range] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--lap-mint);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.lap-replay .lap-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr 1fr;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.lap-replay button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid #42657a;
+  border-radius: 5px;
+  background: #143447;
+  color: #edf8ff;
+  font: 700 15px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lap-replay button:nth-child(2) {
+  background: var(--lap-mint);
+  border-color: var(--lap-mint);
+  color: #092232;
+}
+.lap-replay button:disabled { opacity: .55; cursor: default }
+.lap-replay button:enabled:is(:hover,:active) { border-color: #fff }
+.lap-replay :is(input,button):focus-visible {
+  outline: 2px solid var(--lap-amber);
+  outline-offset: 1px;
+}
+@media (max-height: 380px) {
+  .lap-replay canvas { height: clamp(120px, 42vh, 165px) }
+  .lap-replay .lap-readout, .lap-replay .lap-key { padding-block: 3px }
+}
