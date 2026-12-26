@@ -48,6 +48,8 @@
   }
 }
 
+#crew-custom-plan:not([hidden]){padding:16px;background:#102a3a;color:#e2f3fa;line-height:1.7;overflow-wrap:anywhere}
+#solo-setup:has(#crew-custom-plan:not([hidden])) #match-fields{display:none!important}
 #match-fields{display:contents;border:0;margin:0;padding:0;min-width:0}
 #lobby-root.guest-setup{
   #match-fields select:disabled,#mode-library button:disabled{

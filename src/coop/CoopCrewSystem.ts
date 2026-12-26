@@ -157,7 +157,7 @@ export class CoopCrewSystem {
   private hullHistory: { t: number; r: number }[] = [];
 
   private wasStalling = false;
-  private wasOnWater = false;
+  private wasOnWater?:boolean;
   private wasHighG = false;
   private lastVerticalSpeed = 0;
   private time = 0;
@@ -224,7 +224,7 @@ export class CoopCrewSystem {
     this.lastHullRatio = 1;
     this.hullHistory = [];
     this.wasStalling = false;
-    this.wasOnWater = false;
+    this.wasOnWater = undefined;
     this.wasHighG = false;
     this.lastVerticalSpeed = 0;
     this.time = 0;
@@ -451,7 +451,7 @@ export class CoopCrewSystem {
     this.wasHighG = highG;
 
     // Touchdown detection.
-    if (ctx.isOnWater && !this.wasOnWater) {
+    if (ctx.isOnWater && this.wasOnWater===false) {
       s.waterLandings++;
       const sink = Math.abs(Math.min(0, this.lastVerticalSpeed));
       if (sink > 4.5) {

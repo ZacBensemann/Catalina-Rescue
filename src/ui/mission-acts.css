@@ -1,0 +1,71 @@
+/* Custom sorties use the otherwise empty space between the instruments
+   and the crew card. Leave the winch progress and aiming area clear. */
+#mission-act:not([hidden]) {
+  position:absolute;
+  left:calc(50% - 32px);
+  transform:translateX(-50%);
+  bottom:max(20px,env(safe-area-inset-bottom));
+  width:clamp(260px,100% - 820px,430px);
+  box-sizing:border-box;
+  padding:9px 13px;
+  border-left:3px solid #ffbd62;
+  border-radius:4px;
+  background:linear-gradient(105deg,#061a29f2,#0c2638de);
+  color:#eef5fa;
+  font:550 13px/1.35 system-ui,sans-serif;
+  text-wrap:pretty;
+  pointer-events:none;
+}
+#mission-act-title {
+  display:block;
+  margin-bottom:3px;
+  color:#ffce83;
+  font-size:.95em;
+  font-weight:800;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+#mission-act-notice:not(:empty) {
+  margin-top:4px;
+  color:#ffb199;
+  font-weight:750;
+}
+#mission-act.under-cover:not([hidden]) { border-color:#86f1d4 }
+#mission-act.under-cover :is(#mission-act-title,#mission-act-notice) { color:#86f1d4 }
+#hud-root:has(.flight-map.expanded,#crew-flood:not([hidden])) #mission-act { display:none }
+#hud-root.fpv-mode #mission-act { bottom:62px }
+@media(max-width:1150px) {
+  #mission-act:not([hidden]) {
+    width:clamp(218px,100% - 698px,410px);
+  }
+}
+@media(max-width:920px) {
+  #hud-root:has(#mission-act:not([hidden])) .crew-card {display:none}
+  #mission-act:not([hidden]) { left:55%; width:min(39%,330px); font-size:12px }
+}
+@media(max-width:700px) {
+  #mission-act:not([hidden]) { left:50%; bottom:165px; width:min(92%,370px) }
+}
+html.touch-flight #hud-root #mission-act:not([hidden]) {
+  left:50%;
+  bottom:calc(68px + env(safe-area-inset-bottom));
+  width:min(410px,100% - 284px);
+  font-size:12px;
+  padding:6px 9px;
+}
+@media(max-height:520px) {
+  html.touch-flight #hud-root #mission-act:not([hidden]) {
+    font-size:11px;
+    line-height:1.25;
+    padding:4px 7px;
+  }
+  #mission-act-title { margin-bottom:1px }
+  #mission-act-notice:not(:empty) { margin-top:1px }
+  #mission-act:has(#mission-act-notice:not(:empty)) #mission-act-hint { display:none }
+}
+@media(max-width:560px) {
+  html.touch-flight #hud-root #mission-act:not([hidden]) {
+    bottom:calc(244px + env(safe-area-inset-bottom));
+    width:min(94%,370px);
+  }
+}

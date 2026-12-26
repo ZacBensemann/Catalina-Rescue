@@ -235,6 +235,8 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  director?:{act:number,title:string,hint:string,notice:string,cover:boolean};
+  debrief?:import('./coop/MissionDirector').Debrief;
   jumpResult?:{safe:boolean,distance:number,score:number};
   nature?:NatureMode;
   trial?:import('./game/CircuitTrial').TrialHud;

@@ -57,6 +57,7 @@ solo.modes.push(...natureCards,
   ['skydive','Motueka Skydive','Fly the Cessna and land on target','M2 11a10 9 0 0 1 20 0Q19 8 16 11Q12 8 8 11Q5 8 2 11ZM8 11Q8 2 12 2Q16 2 16 11M2 11l8 7h4l8-7M8 11l3 7m5-7-3 7m-3 0v3h4v-3'],
   ['precision',natureNames.precision,'Follow the leader through gold gates','M5 11l7 -7 7 7M5 18l7 -7 7 7']
 );
+multi.modes.push(['coop-custom','Rescue crew','Share one Catalina · Pilot, Gunner and Ops',solo.modes.find(m=>m[0]==='custom')![3]]);
 multi.modes.push(['coop-coastal','Coastal Strike','Split the gunboat and shore targets',solo.modes.find(m=>m[0]==='coastal')![3]]);
 for(const [id,name,detail,path] of natureCards){
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
@@ -77,7 +78,7 @@ function icon(path:string){
 function sortie(id:string){
   if(id==='coop-tasman')return 'tasman';
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
-  if(id==='custom')return '';
+  if(id==='custom'||id==='coop-custom')return '';
   if(['formation','naval','breakwater','coastal','coop-coastal','deck'].includes(id))return 'free';
   return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
 }

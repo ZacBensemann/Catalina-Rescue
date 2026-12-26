@@ -658,6 +658,9 @@ export class GameEngine {
   private mineDefusal!: SeaMineDefusal;
   private coopCrew!: CoopCrewSystem;
   private director!: MissionDirector;
+  private report?:ReturnType<MissionDirector['computeDebrief']>;
+  private waveNotice='';
+  private waveUntil=0;
   private config!: MissionConfig;
   private stats!: AircraftStats;
 
@@ -1405,6 +1408,9 @@ export class GameEngine {
 
     this.coopCrew = new CoopCrewSystem(this.config.difficulty);
     this.director = new MissionDirector(this.coopCrew);
+    this.report=undefined;
+    this.waveNotice='';
+    this.waveUntil=0;
 
     this.winchSystem = new RescueWinchSystem(this.scene, {
       onRescueComplete: (objId, mode, bonus) => {
@@ -2441,7 +2447,7 @@ export class GameEngine {
       totalEnemies: this.totalEnemies,
       hullRatio: this.aircraft.hull / this.aircraft.maxHull,
       difficulty: this.config.difficulty,
-      weather: this.config.weather,
+      weather: this.config.conditions?.weather ?? this.config.weather,
       enemies: this.entities.enemies.map((e) => ({
         id: e.id,
         x: e.position.x,
@@ -2451,7 +2457,17 @@ export class GameEngine {
     });
 
     for (const ev of this.director.consumeEvents()) {
-      if (ev.type === 'flak_burst') {
+      if(ev.type==='spawn_reinforcements'){
+        const count=this.entities.reinforce(ev.wave,ev.fighters,ev.gunboats,this.flight.position);
+        this.totalEnemies+=count;
+        if(count){
+          this.waveNotice=count===1?'1 reinforcement inbound':count+' reinforcements inbound';
+          this.waveUntil=this.simTime+7;
+        }
+      }else if(ev.type==='weather_shift' && !this.config.rescueRun &&
+               (this.config.conditions?.weather??this.config.weather)==='dynamic'){
+        this.weatherSystem.setPreset(ev.to);
+      }else if (ev.type === 'flak_burst') {
         this.entities.spawnFlakBurst(new THREE.Vector3(ev.x, ev.y, ev.z));
         if (ev.hit && ev.targetId) {
           const tEnemy = this.entities.enemies.find((e) => e.id === ev.targetId);
@@ -2874,6 +2890,16 @@ export class GameEngine {
       this.sound.updateRadio(call==='tracking' && reply ? reply : call??reply);
     }else this.stopRadio();
     this.saveFlight(rescued);
+    const rescue=!this.config.sortie && !this.evacuation;
+    if(rescue && this.missionState!=='playing' && !this.report){
+      this.report=this.director.computeDebrief({
+        victory:this.missionState==='victory',missionTime:this.simTime,difficulty:this.config.difficulty,
+        score:this.score,rescued,defused,totalRescues:this.config.rescueCount,totalMines:this.config.mineCount,
+        enemiesDestroyed:this.enemiesDestroyed,totalEnemies:this.totalEnemies,
+        hullRatio:this.aircraft.hull/this.aircraft.maxHull,crew:this.coopCrew.getCrewStats()
+      });
+    }
+    const act=rescue && !this.config.rescueRun && this.missionState==='playing'?this.director.getActInfo():undefined;
     this.fate.textContent='';
     if(camMode==='fpv'){
       // The HUD updates before WebGLRenderer refreshes the scene graph.
@@ -2908,6 +2934,9 @@ export class GameEngine {
         rearThreat,
         dispatchResult:this.dispatchResult,
         careerChange:this.careerChange,
+        debrief:this.report,
+        director:act?{act:act.act,title:act.title,hint:act.objectiveHint,cover:this.director.isAAActive(),
+          notice:this.simTime<this.waveUntil?this.waveNotice:''}:undefined,
         allies:this.arena?.contacts??this.formation?.allies,
         torpedo:this.torpedoes?torpedoCue(this.flight.position,this.flight.velocity,this.entities.enemies,
           this.bombLead && this.torpedoSelected,p=>this.projectToScreen(p),(x,z)=>this.world.getIslandCollisionHeight(x,z)):undefined,

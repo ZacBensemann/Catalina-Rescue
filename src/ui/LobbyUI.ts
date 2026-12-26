@@ -164,7 +164,10 @@ export class LobbyUI {
     });
     net.on('gameEvent',msg=>{
       if(msg.kind!=='flightPlan' || !net.inRoom || net.isHost || msg.from!==net.room?.hostId)return;
-      const {choice,fields}=msg.data??{};
+      const {choice,fields,brief}=msg.data??{};
+      const custom=this.container.querySelector<HTMLElement>('#crew-custom-plan')!;
+      custom.textContent=choice==='coop-custom' && typeof brief==='string'?brief.slice(0,320):'';
+      custom.hidden=!custom.textContent;
       if(typeof choice==='string' && fields && typeof fields==='object' && !Array.isArray(fields)){
         this.mirrorSetup(choice,fields as Record<string,unknown>);
       }
@@ -329,7 +332,8 @@ export class LobbyUI {
       : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
       : mode==='free'?'Free flight'
       : mode==='circuit'?'Circuit':'Rescue';
-    const parts=mode==='custom'?['Custom mission']
+    const parts=mode==='custom'?['Custom mission',this.config.rescueCount+' to rescue',this.config.mineCount+' mines',
+      this.config.enemyFighters+' fighters',this.config.enemyGunboats+' gunboats',this.config.difficulty,this.config.weather.replace(/_/g,' ')]
       : mode==='tasman'?['Tasman',label('nz-plane'),label('nz-start')]
       : [sortieName,label('pacific-map')];
     if(mode==='dogfight'){
@@ -409,7 +413,7 @@ export class LobbyUI {
     // Share only flight controls. Personal settings and room credentials stay local.
     const fields=Object.fromEntries(Array.from(this.container.querySelectorAll<HTMLSelectElement>('#match-fields select'),
       field=>[field.id,field.value]));
-    const plan={choice:choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,tasmanArena:tasmanArena||undefined,
+    const plan={choice:mode==='custom'?'coop-custom':choice.dataset.modeChoice,fields,brief:parts.join(' · '),map,tasmanArena:tasmanArena||undefined,
       selectable:!tasmanArena && mode!=='tasman' && mode!=='custom',leadKit,wingMode,loadout};
     net.sendGameEvent('flightPlan',plan);
     this.container.dispatchEvent(new CustomEvent('flight-selection',{bubbles:true,detail:plan}));
@@ -610,6 +614,7 @@ export class LobbyUI {
             <span>Flight setup</span>
             <button type="button" id="close-setup" aria-label="Close flight setup">×</button>
           </header>
+          <div id="crew-custom-plan" hidden></div>
           <fieldset id="match-fields" aria-label="Match settings">
           <h2>${dispatchBrief('run')[0]}</h2>
           <p>${dispatchBrief('run')[1]}</p>
@@ -876,6 +881,7 @@ export class LobbyUI {
                 <input id="rng-mines" type="range" min="0" max="4" value="${this.config.mineCount}" />
               </label>
             </div>
+            <p class="panel-hint" id="reinforcement-brief" role="status"></p>
 
             <div class="controls-card">
               <div class="controls-title">FLIGHT &amp; CREW CONTROLS (IL-2 STYLE)</div>
@@ -941,14 +947,30 @@ export class LobbyUI {
       this.config.loadout.opsGear = (e.target as HTMLSelectElement).value as OpsGearVariant;
       this.render(gamepads);
     });
+    const waveBrief=this.container.querySelector<HTMLElement>('#reinforcement-brief')!;
+    const updateWaves=()=>{
+      const {difficulty,enemyFighters,enemyGunboats,rescueCount,mineCount}=this.config;
+      const ace=difficulty==='ace', objectives=rescueCount+mineCount;
+      const midway=objectives<=1?'':!ace?'One fighter joins midway through the mission. '
+        : objectives<4?'Two fighters and a gunboat join mid-mission. ':'Up to two fighter waves and a gunboat join mid-mission. ';
+      const text=!enemyFighters && !enemyGunboats?'No enemy patrols or reinforcements.'
+        : difficulty==='cadet'?'Starting patrols only. No reinforcements.'
+        : midway+'Finish outside tender cover and '+(ace?'two fighters pursue':'one fighter pursues')+' you home.';
+      if(waveBrief.textContent!==text)waveBrief.textContent=text;
+    };
+    updateWaves();
     this.container.querySelector<HTMLSelectElement>('#sel-diff')?.addEventListener('change', (e) => {
       this.config.difficulty = (e.target as HTMLSelectElement).value as Difficulty;
+      updateWaves();
     });
 
     const bindSlider = (id: string, key: 'enemyFighters' | 'enemyGunboats' | 'rescueCount' | 'mineCount') => {
       this.container.querySelector<HTMLInputElement>(id)?.addEventListener('input', (e) => {
-        this.config[key] = Number((e.target as HTMLInputElement).value);
-        this.render(gamepads);
+        const slider=e.currentTarget as HTMLInputElement;
+        this.config[key]=slider.valueAsNumber;
+        // Keep focus and pointer capture while the player drags the slider.
+        slider.closest('label')!.querySelector('strong')!.textContent=slider.value;
+        updateWaves();
       });
     };
     bindSlider('#rng-fighters', 'enemyFighters');
@@ -1375,6 +1397,7 @@ export class LobbyUI {
     const lockSetup=()=>{
       const locked=guest();
       fields.disabled=locked;
+      if(!locked)this.container.querySelector<HTMLElement>('#crew-custom-plan')!.hidden=true;
       this.container.classList.toggle('guest-setup',locked);
       this.container.querySelector<HTMLElement>('.setup-heading span')!.textContent=locked?'Host settings · Read only':'Flight setup';
       for(const control of this.container.querySelectorAll<HTMLButtonElement>('#group-solo,[data-mode-choice],#btn-custom,#btn-launch')){
@@ -1507,6 +1530,7 @@ export class LobbyUI {
     this.mirrorSetup=(id,values)=>{
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
+      if(id==='coop-custom')return;
       if(!selected || id==='qualification' || id==='skydive' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
       multiplayer=true;
       for(const field of fields.querySelectorAll('select')){
@@ -1528,6 +1552,15 @@ export class LobbyUI {
     this.container.querySelector<HTMLElement>('.dispatch')!.addEventListener('change',reflectMode);
     installModeLibrary(this.container,choice=>{
       const id=choice.replace(/^solo-/,'');
+      if(id==='coop-custom'){
+        if(!net.inRoom){
+          document.getElementById('crew-link-open')?.click();
+          return;
+        }
+        if(!net.isHost)return;
+        this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
+        return;
+      }
       if(id==='custom')return this.container.querySelector<HTMLButtonElement>('#btn-custom')!.click();
       const wasMultiplayer=multiplayer;
       multiplayer=this.container.querySelector(`#list-multi [data-mode-choice="${choice}"]`)!==null;

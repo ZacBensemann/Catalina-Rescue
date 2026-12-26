@@ -243,6 +243,8 @@ export class MissionEntities {
   // One bit per launched patrol aircraft. Removal never reopens a slot.
   private scrambleMask = 0;
   private fighterHp = 52;
+  private gunboatHp = 95;
+  private reinforcementMask = 0;
   public coastalAuthority = true;
   private shoreGun?:CoastalGun;
   public projectiles: Projectile[] = [];
@@ -387,6 +389,8 @@ export class MissionEntities {
     this.scrambleMask = 0;
     this.shoreGun = undefined;
     this.fighterHp = Math.round(52 * hpMult);
+    this.gunboatHp = Math.round(95 * hpMult);
+    this.reinforcementMask = 0;
     for (let i = 0; i < enemyFighters; i++) {
       const pos = pickClearWaterSpot(380, 920);
       pos.y = 75 + Math.random() * 65;
@@ -395,8 +399,57 @@ export class MissionEntities {
 
     for (let i = 0; i < enemyGunboats; i++) {
       const pos = pickClearWaterSpot(300, 820);
-      this.createEnemyGunboat(`gunboat-${i + 1}`, pos, Math.round(95 * hpMult));
+      this.createEnemyGunboat(`gunboat-${i + 1}`, pos, this.gunboatHp);
     }
+  }
+
+  /** Director waves are single-use, even after all their aircraft are lost. */
+  public reinforce(wave:number,fighters:number,gunboats:number,lead:THREE.Vector3):number {
+    if(!Number.isInteger(wave) || wave<1 || wave>3 || (this.reinforcementMask & (1<<wave)) ||
+       !Number.isFinite(lead.x+lead.y+lead.z))return 0;
+    const planes=Number.isFinite(fighters)?THREE.MathUtils.clamp(Math.floor(fighters),0,3):0;
+    const boats=gunboats>=1 && Number.isFinite(gunboats)?1:0;
+    if(!planes && !boats)return 0;
+    this.reinforcementMask|=1<<wave;
+    let spawned=0;
+    for(let i=0;i<planes+boats;i++){
+      const boat=i===planes;
+      const index=boat?3:i;
+      const kind=boat?'gunboat':'fighter';
+      const id=`reinforcement-${wave}-${kind}-${boat?1:i+1}`;
+      const minGap=boat?200:65;
+      const heading=wave*2.4+[0,.095,1.6,-1.8][index];
+      for(let attempt=0;attempt<32;attempt++){
+        // Separate the first pair by ~85 m, then approach on another flank.
+        const angle=heading+attempt*2.4;
+        const radius=900+(attempt%3-1)*60+index*21;
+        const x=lead.x+Math.sin(angle)*radius;
+        const z=lead.z+Math.cos(angle)*radius;
+        const near=(p:THREE.Vector3)=>Math.hypot(p.x-x,p.z-z)<minGap;
+        if(near(this.world.tenderPosition) || this.objectives.some(o=>near(o.position)) ||
+           this.enemies.some(e=>near(e.position)))continue;
+        const floor=this.world.getIslandCollisionHeight(x,z);
+        if(!Number.isFinite(floor))continue;
+        const yaw=Math.atan2(x-lead.x,z-lead.z);
+        if(boat){
+          // At 11 m/s and .14 rad/s a patrol sweeps 157 m from its
+          // starting point. Leave room for the whole circle and the hull.
+          if(floor>0 || this.world.islands.some(isl=>Math.hypot(x-isl.x,z-isl.z)<isl.radius+190))continue;
+          this.createEnemyGunboat(id,new THREE.Vector3(x,0,z),this.gunboatHp);
+        }else{
+          const y=Math.max(140,lead.y+65,floor+100)+i*15;
+          this.createEnemyFighter(id,new THREE.Vector3(x,y,z),this.fighterHp);
+        }
+        const unit=this.enemies[this.enemies.length-1];
+        unit.mesh.rotation.y=unit.yaw=yaw;
+        unit.velocity.set(lead.x-x,0,lead.z-z).setLength(boat?11:58);
+        // A stable, even starting index keeps the pair together across losses.
+        this.tactics.registerEnemy(id,kind,32+wave*4+index);
+        spawned++;
+        break;
+      }
+    }
+    return spawned;
   }
 
   /** The director supplies a cumulative count, even after losses. */

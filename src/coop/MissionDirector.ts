@@ -106,6 +106,9 @@ function clamp(v: number, a: number, b: number): number {
 }
 
 const HOME_AA_RADIUS = 450;
+const COVER_RADIUS = HOME_AA_RADIUS + 300;
+const ACE_GATES = [0.34, 0.7];
+const VETERAN_GATES = [0.5];
 
 export class MissionDirector {
   private act: MissionAct = 1;
@@ -116,8 +119,8 @@ export class MissionDirector {
   private wavesSpawned = 0;
   private weatherShifted = false;
   private weatherCleared = false;
-  private extractionAnnounced = false;
-  private extractionReadyFired = false;
+  private hostile = false;
+  private tasks = '';
   private aaActive = false;
   private aaBursts = 0;
   private aaTimer = 0;
@@ -141,8 +144,9 @@ export class MissionDirector {
     this.wavesSpawned = 0;
     this.weatherShifted = false;
     this.weatherCleared = false;
-    this.extractionAnnounced = false;
-    this.extractionReadyFired = false;
+    this.hostile = false;
+    this.tasks = '';
+    this.rng = 0x2f6e2b1;
     this.aaActive = false;
     this.aaBursts = 0;
     this.aaTimer = 0;
@@ -168,29 +172,29 @@ export class MissionDirector {
   private setAct(act: MissionAct, time: number): void {
     this.act = act;
     this.actStartTime = time;
-    const info = MissionDirector.actText(act);
+    const info = this.actText(act);
     this.events.push({ type: 'act_change', act, title: info.title, subtitle: info.subtitle });
   }
 
-  private static actText(act: MissionAct): { title: string; subtitle: string; hint: string } {
+  private actText(act: MissionAct): { title: string; subtitle: string; hint: string } {
     switch (act) {
       case 1:
         return {
           title: 'ACT I — SEARCH & PATROL',
-          subtitle: 'Golden hour over the archipelago. Find the smoke, watch for scouts.',
-          hint: 'Recon the island chain — look for orange smoke plumes and floating mines.',
+          subtitle: this.hostile ? 'Hostiles reported in the patrol area.' : 'Search the island chain.',
+          hint: this.tasks,
         };
       case 2:
         return {
-          title: 'ACT II — RESCUE UNDER FIRE',
-          subtitle: 'The Japanese know you are here. Keep her level and bring them home.',
-          hint: 'Land beside rafts, winch survivors, defuse mines — protect the hull.',
+          title: this.hostile ? 'ACT II — RESCUE UNDER FIRE' : 'ACT II — RECOVERY',
+          subtitle: 'Keep the wings level and protect the hull.',
+          hint: this.tasks,
         };
       default:
         return {
-          title: 'ACT III — HOT EXTRACTION',
-          subtitle: 'All hands aboard. Vector home to the Tender.',
-          hint: 'Return to the Seaplane Tender — AA batteries cover you inside 450 m.',
+          title: this.hostile ? 'ACT III — HOT EXTRACTION' : 'ACT III — RETURN TO BASE',
+          subtitle: 'Vector home to the Seaplane Tender.',
+          hint: this.hostile ? 'Tender AA batteries cover you inside 450 m.' : 'Return to the Tender below 65 m.',
         };
     }
   }
@@ -200,7 +204,7 @@ export class MissionDirector {
   }
 
   getActInfo(ctx?: Pick<DirectorContext, 'rescued' | 'totalRescues' | 'defused' | 'totalMines' | 'time' | 'pos' | 'home'>): ActInfo {
-    const t = MissionDirector.actText(this.act);
+    const t = this.actText(this.act);
     let progress = 0;
     if (ctx) {
       const total = ctx.totalRescues + ctx.totalMines;
@@ -230,7 +234,7 @@ export class MissionDirector {
       x: home?.x ?? 0,
       y: home?.y ?? 0,
       z: home?.z ?? 0,
-      coverRadius: HOME_AA_RADIUS + 300,
+      coverRadius: COVER_RADIUS,
       engageRadius: HOME_AA_RADIUS,
       bursts: this.aaBursts,
     };
@@ -253,30 +257,35 @@ export class MissionDirector {
 
     const totalObj = ctx.totalRescues + ctx.totalMines;
     const doneObj = ctx.rescued + ctx.defused;
-    const allClear = doneObj >= totalObj && (totalObj > 0 || ctx.time > 20);
+    const allClear = ctx.rescued >= ctx.totalRescues && ctx.defused >= ctx.totalMines;
     const progress = totalObj > 0 ? doneObj / totalObj : 1;
-    this.lastProgress = progress;
+    const dHome = Math.hypot(ctx.pos.x - ctx.home.x, ctx.pos.z - ctx.home.z);
+    this.lastProgress = allClear ? clamp(1 - dHome / 3000, 0, 1) : clamp(progress, 0, 1);
 
     // ── Act I launch call ──
     if (!this.launchAnnounced) {
+      this.hostile = ctx.totalEnemies > 0;
+      this.tasks = [ctx.totalRescues > 0 && 'Recover survivors',ctx.totalMines > 0 && 'Defuse mines']
+        .filter(Boolean).join(' · ') || 'Return to the Tender.';
       this.launchAnnounced = true;
-      this.events.push({ type: 'act_change', act: 1, ...pick(MissionDirector.actText(1)) });
-      this.tender('Catalina, clear to launch. Golden hour — good hunting, and bring them home.', 'info', 'launch', 999, true);
+      this.events.push({ type: 'act_change', act: 1, ...pick(this.actText(1)) });
+      this.tender('Catalina, clear to launch. ' + this.tasks, 'info', 'launch', 999, true);
     }
+    const wavesEnabled = this.hostile && ctx.difficulty !== 'cadet' && ctx.hullRatio > 0;
 
     // ── Act I → II ──
     if (this.act === 1 && !allClear) {
       const underway = doneObj >= 1 || ctx.enemiesDestroyed >= 1 || ctx.time > 150;
       if (underway) {
         this.setAct(2, ctx.time);
-        this.tender('Contact reports are pouring in — expect company. Stay sharp out there.', 'warn', 'act2', 999, true);
+        this.tender(`Recovery underway. Objectives complete: ${doneObj} of ${totalObj}.`, 'info', 'act2', 999, true);
       }
     }
 
     // ── Act II escalation ──
     if (this.act === 2) {
-      if (ctx.difficulty !== 'cadet') {
-        const waveGate = ctx.difficulty === 'ace' ? [0.34, 0.7] : [0.5];
+      if (wavesEnabled) {
+        const waveGate = ctx.difficulty === 'ace' ? ACE_GATES : VETERAN_GATES;
         while (this.wavesSpawned < waveGate.length && progress >= waveGate[this.wavesSpawned] && progress < 1) {
           this.wavesSpawned++;
           const ace = ctx.difficulty === 'ace';
@@ -284,7 +293,7 @@ export class MissionDirector {
           const gunboats = ace && this.wavesSpawned === 1 ? 1 : 0;
           this.events.push({ type: 'spawn_reinforcements', fighters, gunboats, wave: this.wavesSpawned });
           this.tender(
-            `Radar shows a fresh patrol — ${fighters} fighter${fighters > 1 ? 's' : ''} inbound from the north! Weapons free.`,
+            'Watch for reinforcements. Keep cover over the recovery area.',
             'alert',
             `wave${this.wavesSpawned}`,
             999,
@@ -294,18 +303,23 @@ export class MissionDirector {
       }
       if (ctx.weather === 'dynamic' && !this.weatherShifted && progress >= 0.4) {
         this.weatherShifted = true;
-        this.events.push({ type: 'weather_shift', to: 'tropical_squall', reason: 'Squall line rolling in from the east' });
-        this.tender('Weather watch: squall line building to the east. Visibility will drop — watch your altitude.', 'warn', 'squall', 999, true);
+        this.events.push({ type: 'weather_shift', to: 'tropical_squall', reason: 'Squall line rolling in' });
+        this.tender('Squall approaching. Watch your altitude in low visibility.', 'warn', 'squall', 999, true);
       }
     }
 
     // ── Act II → III ──
     if (this.act !== 3 && allClear) {
       this.setAct(3, ctx.time);
-      this.extractionAnnounced = true;
-      this.tender('All hands aboard! Vectoring home — Tender AA batteries hot!', 'success', 'act3', 999, true);
+      this.tender('Return to the Seaplane Tender below 65 metres.', 'success', 'act3', 999, true);
       this.events.push({ type: 'extraction_ready' });
-      this.extractionReadyFired = true;
+      // Make this decision once at pickup. Leaving home cover later should
+      // never spawn a pursuit over the Tender.
+      if (wavesEnabled && totalObj > 0 && dHome > COVER_RADIUS) {
+        const fighters = ctx.difficulty === 'ace' ? 2 : 1;
+        this.events.push({ type: 'spawn_reinforcements', fighters, gunboats: 0, wave: ++this.wavesSpawned });
+        this.tender('Watch for pursuing fighters. Head for Tender cover!', 'alert', 'pursuit', 999, true);
+      }
       if (this.weatherShifted && !this.weatherCleared && ctx.weather === 'dynamic') {
         this.weatherCleared = true;
         this.events.push({ type: 'weather_shift', to: 'golden_clear', reason: 'Squall breaking up over the Tender' });
@@ -314,12 +328,12 @@ export class MissionDirector {
 
     // ── Act III: Tender AA flak cover ──
     if (this.act === 3) {
-      const dHome = Math.hypot(ctx.pos.x - ctx.home.x, ctx.pos.y - ctx.home.y, ctx.pos.z - ctx.home.z);
-      if (!this.aaActive && dHome <= HOME_AA_RADIUS) {
+      const range = Math.hypot(dHome,ctx.pos.y - ctx.home.y);
+      if (this.hostile && !this.aaActive && range <= HOME_AA_RADIUS) {
         this.aaActive = true;
         this.events.push({ type: 'aa_cover', active: true });
         this.tender('Tender AA is open — flak cover is live. Come on home, Catalina!', 'success', 'aa_on', 999, true);
-      } else if (this.aaActive && dHome > HOME_AA_RADIUS * 1.5) {
+      } else if (this.aaActive && range > HOME_AA_RADIUS * 1.5) {
         this.aaActive = false;
         this.events.push({ type: 'aa_cover', active: false });
       }
@@ -333,7 +347,7 @@ export class MissionDirector {
           let bd = Infinity;
           for (const e of ctx.enemies) {
             const dTender = Math.hypot(e.x - ctx.home.x, e.z - ctx.home.z);
-            if (dTender > HOME_AA_RADIUS + 300) continue;
+            if (dTender > COVER_RADIUS) continue;
             const dPlayer = Math.hypot(e.x - ctx.pos.x, e.y - ctx.pos.y, e.z - ctx.pos.z);
             if (dPlayer < bd) {
               bd = dPlayer;
@@ -357,7 +371,7 @@ export class MissionDirector {
         }
       }
 
-      if (dHome < 120 && ctx.hullRatio > 0) {
+      if (dHome < 120 && ctx.pos.y < 65 && ctx.hullRatio > 0) {
         this.tender('Welcome home, Catalina. Deck crews standing by!', 'success', 'home', 999);
       }
     }
@@ -368,14 +382,16 @@ export class MissionDirector {
   computeDebrief(input: DebriefInput): Debrief {
     const c = input.crew;
     const objTotal = input.totalRescues + input.totalMines;
-    const objDone = input.rescued + input.defused;
+    const objDone = clamp(input.rescued,0,input.totalRescues) + clamp(input.defused,0,input.totalMines);
     const objFrac = objTotal > 0 ? objDone / objTotal : 1;
-    const killFrac = input.totalEnemies > 0 ? Math.min(1, input.enemiesDestroyed / input.totalEnemies) : 1;
-    const levelRatio = c.flightSeconds > 0 ? c.levelFlightSeconds / c.flightSeconds : 0;
-    const diffBonus = input.difficulty === 'ace' ? 1.0 : input.difficulty === 'veteran' ? 0.5 : 0;
+    const combat = input.totalEnemies > 0 && (!this.launchAnnounced || this.hostile);
+    const killFrac = combat ? clamp(input.enemiesDestroyed / input.totalEnemies,0,1) : 0;
+    const levelRatio = c.flightSeconds > 0 ? clamp(c.levelFlightSeconds / c.flightSeconds,0,1) : 0;
+    const difficulty = input.difficulty === 'ace' ? 3 : input.difficulty === 'veteran' ? 2 : 0;
 
     const breakdown = {
-      objectives: Math.round(objFrac * 45),
+      // In a peaceful sortie the same 14 points must be earned on recovery.
+      objectives: Math.round(objFrac * (combat ? 45 : 59)),
       combat: Math.round(killFrac * 14),
       hull: Math.round(clamp(input.hullRatio, 0, 1) * 10),
       synergy: Math.round(clamp(c.avgSynergy * 2.0 + c.peakSynergy * 0.4, 0, 1) * 14),
@@ -384,8 +400,7 @@ export class MissionDirector {
       ),
       time: input.victory ? Math.round(clamp(1 - (input.missionTime - 300) / 600, 0, 1) * 5) : 0,
     };
-    let gradePoints = Object.values(breakdown).reduce((a, b) => a + b, 0) + Math.round(diffBonus * 3);
-    gradePoints = clamp(gradePoints, 0, 100);
+    const gradePoints = Object.values(breakdown).reduce((a, b) => a + b, difficulty);
 
     let grade: MissionGrade = gradePoints >= 88 ? 'S' : gradePoints >= 72 ? 'A' : gradePoints >= 52 ? 'B' : 'C';
     if (!input.victory) grade = 'C';
@@ -397,34 +412,34 @@ export class MissionDirector {
       medals.push({
         id: 'dfc',
         name: 'Distinguished Flying Cross',
-        citation: 'For extraordinary achievement while flying a hazardous rescue sortie under enemy fire.',
+        citation: `All objectives complete. ${input.enemiesDestroyed} of ${input.totalEnemies} hostiles destroyed.`,
       });
     }
-    if (input.totalRescues > 0 && input.rescued >= input.totalRescues) {
+    if (input.victory && input.totalRescues > 0 && input.rescued >= input.totalRescues) {
       medals.push({
         id: 'lifesaver',
         name: 'Pacific Lifesaver',
-        citation: `${input.rescued} airmen plucked from the sea — every man brought home.`,
+        citation: `Brought home ${input.totalRescues} survivor${input.totalRescues === 1 ? '' : 's'}.`,
       });
     }
-    if (input.victory && c.hardLandings === 0 && c.stallEvents <= 1 && c.maxG < 4.5 && levelRatio >= 0.5) {
+    if (input.victory && c.softLandings > 0 && c.hardLandings === 0 && c.stallEvents <= 1 && c.maxG < 4.5 && levelRatio >= 0.5) {
       medals.push({
         id: 'butter',
         name: 'Butter Pilot',
-        citation: 'Smooth as butter — wings level, soft touchdowns, not a rivet strained.',
+        citation: 'Soft water landing and at least half the flight flown level.',
       });
     }
-    if (input.victory && (c.hitsTaken >= 6 || c.minHullRatio < 0.35 || c.firesExtinguished >= 1)) {
+    if (input.victory && combat && (c.hitsTaken >= 6 || c.minHullRatio < 0.35 || c.firesExtinguished >= 1)) {
       medals.push({
         id: 'iron',
         name: 'Iron Catalina',
-        citation: 'Took everything the enemy threw at her and still brought the crew home.',
+        citation: 'Brought a damaged Catalina back to the Tender.',
       });
     }
 
     // Crew callouts.
     const rolePoints: Record<CrewRole, number> = {
-      pilot: Math.round(levelRatio * 40 + (c.softLandings * 8) - c.stallEvents * 4 - c.hardLandings * 6 + c.synergySeconds * 0.15),
+      pilot: Math.max(0,Math.round(levelRatio * 40 + (c.softLandings * 8) - c.stallEvents * 4 - c.hardLandings * 6 + c.synergySeconds * 0.15)),
       gunner: Math.round(c.banditsSplashed * 12 + c.gunnerFireSeconds * 0.2 + c.pingsSent.gunner * 2),
       ops: Math.round(c.rescues * 14 + c.minesDefused * 10 + c.firesExtinguished * 10 + c.bilgeCleared * 6 + c.repairsDone * 5 + c.pingsSent.ops * 2),
     };
@@ -433,24 +448,25 @@ export class MissionDirector {
     for (const r of roles) if (rolePoints[r] > rolePoints[mvp]) mvp = r;
 
     const pilotText = levelRatio >= 0.6
-      ? `Held wings level ${Math.round(levelRatio * 100)}% of the flight${c.hardLandings === 0 && c.waterLandings > 0 ? ' with ' + c.softLandings + ' smooth touchdown' + (c.softLandings === 1 ? '' : 's') : ''}.`
+      ? `Held wings level ${Math.round(levelRatio * 100)}% of the flight${c.hardLandings === 0 && c.softLandings > 0 ? ' with ' + c.softLandings + ' smooth touchdown' + (c.softLandings === 1 ? '' : 's') : ''}.`
       : c.stallEvents > 2
-        ? `Stalled ${c.stallEvents} times — the Catalina forgives, but only so much.`
-        : 'Flew a busy, aggressive sortie. Peak load ' + c.maxG.toFixed(1) + 'G.';
+        ? `Recorded ${c.stallEvents} stalls.`
+        : 'Peak load ' + c.maxG.toFixed(1) + 'G.';
     const gunnerText = c.banditsSplashed > 0
-      ? `Splashed ${c.banditsSplashed} bandit${c.banditsSplashed === 1 ? '' : 's'} and kept the skies clear of Zeros.`
-      : 'Kept the guns warm; the bandits kept their distance.';
+      ? `Crew destroyed ${c.banditsSplashed} hostile target${c.banditsSplashed === 1 ? '' : 's'}.`
+      : c.gunnerFireSeconds > 0 ? `Guns fired for ${c.gunnerFireSeconds.toFixed(1)} s.` : 'No gunfire recorded.';
     const opsParts: string[] = [];
-    if (c.rescues > 0) opsParts.push(`hoisted ${c.rescues} survivor${c.rescues === 1 ? '' : 's'}`);
+    if (c.rescues > 0) opsParts.push(`recovered ${c.rescues} survivor${c.rescues === 1 ? '' : 's'}`);
     if (c.minesDefused > 0) opsParts.push(`defused ${c.minesDefused} mine${c.minesDefused === 1 ? '' : 's'}`);
     if (c.firesExtinguished > 0) opsParts.push(`put out ${c.firesExtinguished} engine fire${c.firesExtinguished === 1 ? '' : 's'}`);
     if (c.bilgeCleared > 0) opsParts.push('pumped the bilge dry');
-    const opsText = opsParts.length ? `Ops ${opsParts.join(', ')}.` : 'Ops stood by with the patch kit and the winch ready.';
+    if (c.repairsDone > 0) opsParts.push(`completed ${c.repairsDone} repair${c.repairsDone === 1 ? '' : 's'}`);
+    const opsText = opsParts.length ? `Ops ${opsParts.join(', ')}.` : 'No recovery or repair actions completed.';
 
     const titles: Record<CrewRole, [string, string]> = {
       pilot: ['Steady Hands', 'Skipper'],
-      gunner: ['Eagle Eye', 'Top Gun'],
-      ops: ['Guardian Angel', 'Lifeline'],
+      gunner: ['Eagle Eye', c.gunnerFireSeconds>0?'Covering fire':'Lookout'],
+      ops: ['Guardian Angel', opsParts.length?'Lifeline':'Standby'],
     };
     const mk = (role: CrewRole, text: string): CrewCallout => ({
       role,
@@ -461,14 +477,14 @@ export class MissionDirector {
     });
 
     const headline = !input.victory
-      ? 'Catalina lost — the Pacific keeps her secrets.'
+      ? 'Mission incomplete.'
       : grade === 'S'
-        ? 'Flawless sortie — the Tender is still talking about it.'
+        ? 'Outstanding sortie.'
         : grade === 'A'
-          ? 'Textbook rescue. The Navy is proud.'
+          ? 'Excellent work. Mission complete.'
           : grade === 'B'
-            ? 'Mission accomplished — rough around the edges.'
-            : 'Home, but only just. Debrief will be long.';
+            ? 'Mission complete. Review your crew scores.'
+            : 'Mission complete. Review your approach.';
 
     return {
       grade,

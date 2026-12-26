@@ -70,6 +70,7 @@ export class CrewLink {
   private toggle = document.createElement('button');
   private field = <T extends HTMLElement = HTMLElement>(selector: string) => this.panel.querySelector<T>(selector)!;
   private nextUpdate = 0;
+  private lastDebrief?: HudSnapshot['debrief'];
   private received = 0;
   private voteLeader='';
   private leadKit='';
@@ -809,7 +810,7 @@ export class CrewLink {
   }
 
   private setResult(raw?:unknown){
-    const result=raw as {title?:unknown,points?:unknown,rows?:unknown,rejoin?:unknown}|undefined;
+    const result=raw as {title?:unknown,points?:unknown,rows?:unknown,rejoin?:unknown,callout?:unknown}|undefined;
     const show=typeof result?.title==='string' && Number.isFinite(result.points);
     const key=show ? JSON.stringify(result) : '';
     if(this.resultKey===key)return;
@@ -825,7 +826,8 @@ export class CrewLink {
       scores.sync(result.rows);
       this.field('#link-result h2').textContent=String(result.title).slice(0,80);
       this.field('#link-result p').textContent=String(result.points)+' points';
-      this.field('#link-result > div').textContent=result.rejoin
+      this.field('#link-result > div').textContent=typeof result.callout==='string'
+        ? result.callout.slice(0,220) : result.rejoin
         ? 'Returning with pilot in '+String(result.rejoin).slice(0,2)+' s' : 'Waiting for the host to start the next flight';
       const pilot=this.pilot();
       renderStandings(this.field('#link-result table'),scores.rows,pilot && net.scoreId(pilot));
@@ -1707,8 +1709,13 @@ export class CrewLink {
       if(!document.getElementById('lobby-root')?.classList.contains('hidden'))return;
       this.returnedToRoom=false;
     }
-    if ((!net.isHost && net.mySeat!=='wingman') || !net.playerId || performance.now() < this.nextUpdate) return;
-    this.nextUpdate = performance.now() + 200;
+    if ((!net.isHost && net.mySeat!=='wingman') || !net.playerId) return;
+    const report=snap.missionState!=='playing'?snap.debrief:undefined;
+    const now=performance.now();
+    // A rescue can stop updating immediately after the terminal HUD snapshot.
+    if (now < this.nextUpdate && (!report || report===this.lastDebrief)) return;
+    this.lastDebrief=report;
+    this.nextUpdate = now + 200;
     const target = snap.objectives.filter(o => !o.completed && (o.type !== 'extract' || snap.extractionReady))
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
@@ -1734,7 +1741,9 @@ export class CrewLink {
     const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
-    const sortie=!snap.airfield && snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
+    const act=snap.director;
+    const sortie=act ? act.title+(act.notice?' · '+act.notice:act.cover?' · Tender AA active':'')
+      : !snap.airfield && snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;
     if(net.isHost)this.field('#link-sortie').textContent = 'Lead flight · ' + sortie;
     const seats=net.crewSeats(net.playerId);
     const rack=snap.mitchell && snap.missionState==='playing' ? snap.bombs : undefined;
@@ -1747,7 +1756,14 @@ export class CrewLink {
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     for(const p of net.players){
-      if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman'))
+      if(p.id===seats.gunner || p.id===seats.ops || (net.isHost && p.seat==='wingman')){
+        const role=p.id===seats.ops?'ops':'gunner';
+        const card=report?.callouts[role];
+        const stationResult=report && card && p.seat!=='wingman' ? {
+          title:(snap.missionState==='victory'?'Mission complete':'Mission incomplete')+' · Grade '+report.grade,
+          points:snap.score,
+          callout:((role==='ops'?'Ops':'Gunner')+' · '+card.title+' · '+card.text).slice(0,220)
+        } : result;
         net.sendGameEvent('instruments',{
           flight:p.id===seats.ops && guidance?flight+' · Torpedo · '+guidance:flight,
           bailing:bail?true:undefined,armed:bail?false:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,
@@ -1756,9 +1772,10 @@ export class CrewLink {
           ordnance:p.id===seats.ops && p.ready?rack?.ordnance:undefined,
           flightId:p.id===seats.ops && p.ready?rack?.flightId:undefined,
           gunHits:p.id===seats.gunner?snap.gunHits:undefined,
-          reload:snap.mitchell?snap.bombs?.reload:undefined,goal:result?.title??goal,
-          sortie,navigation:!!snap.airfield && !result && !bail,result:p.seat==='wingman' && !snap.tasmanRescue?undefined:result
+          reload:snap.mitchell?snap.bombs?.reload:undefined,goal:stationResult?.title??(act?goal+' · '+act.hint:goal),
+          sortie,navigation:!!snap.airfield && !stationResult && !bail,result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
         },p.id);
+      }
     }
   }
 }

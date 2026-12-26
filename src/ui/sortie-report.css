@@ -1,0 +1,62 @@
+#hud-end-modal .end-card:has(#sortie-report:not([hidden])) {
+  width:min(94%,540px); max-width:540px; box-sizing:border-box;
+  padding:clamp(10px,3vh,24px) clamp(10px,3vw,22px);
+  gap:clamp(6px,1.5vh,12px); scrollbar-width:thin
+}
+#sortie-report:not([hidden]) {
+  flex:0 1 auto; min-height:72px; overflow:auto; scrollbar-width:thin;
+  background:#071c29; border:1px solid #8fc4d94d; border-radius:5px;
+  font:600 13px/1.35 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  text-align:left; color:#c6e2ee; touch-action:pan-y
+}
+#sortie-report summary {
+  display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;
+  padding:10px; background:linear-gradient(105deg,#23475b,#102b3d);
+  cursor:pointer; list-style:none
+}
+#sortie-report summary::-webkit-details-marker {display:none}
+#sortie-report summary:hover {background:#21445a}
+#sortie-report summary:focus-visible {outline:2px solid #ffce7b; outline-offset:-3px}
+#sortie-grade {
+  display:grid; place-items:center; width:48px; height:48px;
+  color:#ffd889; border:3px double currentColor; border-radius:50%;
+  font:900 32px/1 system-ui,sans-serif; background:#091f2b
+}
+#sortie-report .sortie-line, #sortie-ribbons {display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px}
+#sortie-report .sortie-line {color:#fff3cd}
+#sortie-ribbons {gap:3px}
+#sortie-ribbons [data-medal] {
+  width:26px; height:11px; border-radius:1px;
+  background:repeating-linear-gradient(90deg,#fff2 0 1px,#0001 1px 2px),var(--stripe);
+  box-shadow:0 1px 2px #0008,inset 0 1px #fff7,inset 0 -2px #0003
+}
+#sortie-ribbons [data-medal=dfc] {--stripe:linear-gradient(90deg,#40559e 24%,ivory 24% 40%,#c33c36 40% 60%,ivory 60% 76%,#40559e 76%)}
+#sortie-ribbons [data-medal=lifesaver] {--stripe:linear-gradient(90deg,#f5d070 15%,#199484 15% 42%,ivory 42% 58%,#199484 58% 85%,#f5d070 85%)}
+#sortie-ribbons [data-medal=butter] {--stripe:linear-gradient(90deg,#70bbdb 22%,#f3cd6d 22% 78%,#70bbdb 78%)}
+#sortie-ribbons [data-medal=iron] {--stripe:linear-gradient(90deg,#cec9b7 18%,#952f29 18% 34%,#212c38 34% 66%,#952f29 66% 82%,#cec9b7 82%)}
+#sortie-mvp {display:block; color:#94ebd4; margin-top:2px}
+#sortie-report .sortie-toggle {color:#ffce83; font-size:12px; text-align:center}
+#sortie-report .sortie-toggle::after {
+  content:''; display:block; width:7px; height:7px; margin:3px auto;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg)
+}
+#sortie-report[open] .sortie-toggle::after {transform:rotate(225deg); margin-top:7px}
+#sortie-report .sortie-detail {padding:10px 12px; overflow-wrap:anywhere}
+#sortie-report .sortie-detail strong {color:#fff1cf}
+#sortie-report dl {display:grid; grid-template-columns:1fr auto 1fr auto; gap:4px 10px; margin:10px 0}
+#sortie-report dd {color:#94ebd4; margin:0; text-align:right}
+#sortie-report .sortie-detail div {border-top:1px solid #9ac8d735; padding:7px 0}
+#sortie-report .sortie-detail b {float:right; color:#94ebd4}
+#sortie-report .sortie-detail span {display:block}
+@media(max-height:480px),(max-width:480px) {
+  #sortie-report:not([hidden]) {font-size:12px; min-height:58px}
+  #sortie-report summary {gap:8px; padding:7px}
+  #sortie-grade {width:37px; height:37px; font-size:25px}
+  #sortie-ribbons [data-medal] {width:19px; height:9px}
+  #sortie-report .sortie-note {display:none}
+  #sortie-report .sortie-toggle {font-size:11px}
+}
+@media(max-width:380px) {
+  #sortie-report dl {grid-template-columns:1fr auto}
+  #sortie-report .sortie-detail b {float:none; margin-left:6px}
+}

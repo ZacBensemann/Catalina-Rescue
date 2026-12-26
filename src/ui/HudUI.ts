@@ -22,6 +22,8 @@ import {recordBest} from '../game/PersonalBests';
 import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
+import {SortieReport} from './SortieReport';
+import './mission-acts.css';
 import './arena-scores.css';
 import './crew-flood.css';
 import './flag-run.css';
@@ -175,6 +177,7 @@ export class HudUI {
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly trial:CircuitDisplay;
+  private readonly sortieReport:SortieReport;
   private readonly nature: NatureDisplay;
   private readonly navalSight:NavalSight;
   private readonly deck: DeckDisplay;
@@ -260,6 +263,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.sortieReport=new SortieReport(this.readouts.get('#end-summary')!.parentElement!);
     this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
     this.navalSight=new NavalSight(this.container,callbacks.onOrdnance);
@@ -381,6 +385,11 @@ export class HudUI {
       <!-- Projected enemy brackets & lead pips -->
       <div id="bomb-sight" hidden style="position:absolute;transform:translate(-50%,-13px);pointer-events:none;color:#ffcf6d;text-shadow:0 1px 3px black;font:bold 11px system-ui;text-align:center"><div style="font-size:26px;line-height:1">⊕</div>DROP</div>
       <div id="run-guide"></div>
+      <section id="mission-act" aria-label="Rescue orders" hidden>
+        <strong id="mission-act-title"></strong>
+        <div id="mission-act-hint"></div>
+        <div id="mission-act-notice" role="status" aria-atomic="true"></div>
+      </section>
       <div id="stall-cue" role="status" aria-atomic="true" hidden></div>
       <div id="climb-cue" role="status" hidden>ADD POWER · EASE CLIMB</div>
       <section id="arena-panel" hidden>
@@ -956,6 +965,17 @@ export class HudUI {
     // Top-Left Brand Meta
     setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+this.assistHint);
     const missionPill = q('#hud-mission-pill');
+    const director=snap.missionState==='playing'?snap.director:undefined;
+    const act=q('#mission-act');
+    if(act.hidden===!!director)act.hidden=!director;
+    if(director){
+      const number=String(director.act);
+      if(act.dataset.act!==number)act.dataset.act=number;
+      act.classList.toggle('under-cover',director.cover&&!director.notice);
+      setReadout(q('#mission-act-title'),director.title);
+      setReadout(q('#mission-act-hint'),director.hint);
+      setReadout(q('#mission-act-notice'),director.notice || (director.cover?'Tender AA cover active':''));
+    }
     const operation=snap.breakwater;
     const intercept=operation?.route==='strike' && !operation.coastalStrike && (operation.stage==='strike'||operation.stage==='return');
     if(!intercept && this.interceptNotice.parentElement)this.interceptNotice.remove();
@@ -1473,6 +1493,7 @@ export class HudUI {
 
     // Mission End Modal
     const endModal = q('#hud-end-modal');
+    this.sortieReport.update(snap.debrief);
     const manifest=q('#evac-manifest');
     if(!manifest.hidden && (!snap.volcano || snap.missionState==='playing')){
       manifest.hidden=q('#btn-end-new-route').hidden=true;
