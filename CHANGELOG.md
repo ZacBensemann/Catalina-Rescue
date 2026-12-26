@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Public flights · Codex · `f7bc381`
+### Public flights · Codex · `f7bc381` · Fly v81
+
+- Fly passed its health check. Live desktop host and emulated phone guest verified private default, directory refresh, code entry and wing readiness. Public listing, revocation and joining in progress were verified on the isolated hosted relay. The archive passed both widths with 20 milestones and 56 captures.
 
 - Added opt-in discovery in Host / Join. The directory shows current room occupancy, known mode and map labels and active arena status. It omits callsigns, invite codes and profile fields. Locking or changing hosts revokes listings. Local LAN legacy discovery is unchanged.
 - See GAME_DESIGN.md → Game Feel. Touched server/relay.mjs, MultiplayerClient, MultiplayerProtocol, CrewLink, PublicFlights, related styles, package.json, tests/hosted.py and five public directory tests.
