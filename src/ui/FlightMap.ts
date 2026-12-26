@@ -3,6 +3,7 @@ import {arenaRadius as tagRadius} from '../game/TagRound';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {reliefTile} from './ChartTile';
+import {formationGuide} from './FormationGuide';
 import type { HudSnapshot, IslandInfo } from '../types';
 import {lakeDatum,queenstownLandmarks,queenstownRunway} from '../world/QueenstownGrid';
 import { landmarks, runwayPosition } from '../world/Tasman';
@@ -32,6 +33,12 @@ export class FlightMap {
   private readonly expand = document.createElement('button');
   private readonly plus = document.createElement('button');
   private readonly minus = document.createElement('button');
+  private readonly guide=document.createElement('button');
+  private readonly callsign=document.createElement('strong');
+  private readonly vector=document.createElement('span');
+  private pilots:NonNullable<HudSnapshot['allies']>=[];
+  private following?:string;
+  private tracking=true;
   private readonly events = new AbortController();
   private readonly resize?: ResizeObserver;
   private width = 0;
@@ -193,7 +200,17 @@ export class FlightMap {
       swatch.textContent=label;
       this.key.append(swatch);
     }
-    this.panel.append(this.canvas,this.key,bar);
+    this.guide.className='formation-guide';
+    this.guide.hidden=true;
+    this.guide.type='button';
+    this.guide.append(this.callsign,this.vector);
+    this.guide.onclick=()=>{
+      const index=this.tracking?this.pilots.findIndex(p=>p.pilotId===this.following):-1;
+      this.following=this.pilots[index+1]?.pilotId;
+      this.tracking=!!this.following;
+      this.drawnAt=-Infinity;
+    };
+    this.panel.append(this.canvas,this.key,this.guide,bar);
     root.append(this.panel);
     // The HUD writes styles just before update(). Observe the CSS box after
     // layout so drawing never forces another layout on the same frame.
@@ -256,6 +273,8 @@ export class FlightMap {
       region==='fjord' || region==='rift' ? 5 : region==='reach' ? 4 : 3;
     if(snap.missionTime < this.time || this.chart !== chart || this.defaultZoom!==defaultZoom) {
       this.track = [];
+      this.following=undefined;
+      this.tracking=true;
       this.drawnAt = -Infinity;
       if(this.defaultZoom!==defaultZoom || this.chart!==chart){
         this.defaultZoom=defaultZoom;
@@ -809,6 +828,33 @@ export class FlightMap {
         else marker(contact.x,contact.z,contact.integrity<=50?'#ffb03a':'#41deff','ally');
       }
       for(const enemy of snap.enemies) if(enemy.hpRatio>0) marker(enemy.x,enemy.z,'#ff6863','enemy');
+    }
+    // Aircraft in close formation often project to the same pixel at valley
+    // scale. Keep the bearing legible outside the ownship silhouette.
+    const guiding=!!snap.airfield?.queenstown && !!snap.allies?.length;
+    if(this.guide.hidden===guiding)this.guide.hidden=!guiding;
+    if(guiding){
+      this.pilots=snap.allies!;
+      const pilot=this.tracking?(this.pilots.find(p=>p.pilotId===this.following)??this.pilots[0]):undefined;
+      const i=pilot?this.pilots.indexOf(pilot):-1;
+      this.following=pilot?.pilotId;
+      const caption=pilot?(pilot.lead?'Lead · ':'Wing · ')+pilot.pilotName:'Find a pilot';
+      const hint=i===this.pilots.length-1?'Hide pilot bearing':'Show next pilot';
+      if(this.guide.title!==hint)this.guide.title=hint;
+      if(this.callsign.textContent!==caption)this.callsign.textContent=caption;
+      const cue=pilot && formationGuide(pilot,snap.shipX,(snap.airfield!.asl??lakeDatum)-lakeDatum,snap.shipZ);
+      const readout=cue?.readout??'Bearing off';
+      if(this.vector.textContent!==readout)this.vector.textContent=readout;
+      if(cue && cue.range>=1){
+        const dx=Math.sin(cue.angle),dy=-Math.cos(cue.angle);
+        const radius=Math.min(Math.max(cue.range*px,19),(w/2-8)/Math.abs(dx),(h/2-8)/Math.abs(dy));
+        c.save();
+        c.translate(w/2+dx*radius,h/2+dy*radius);
+        c.rotate(cue.angle);
+        c.beginPath();c.moveTo(-5,3);c.lineTo(0,-5);c.lineTo(5,3);c.lineTo(0,1);c.closePath();
+        c.lineWidth=3;c.strokeStyle='#032430';c.stroke();
+        c.fillStyle='#75ffec';c.fill();c.restore();
+      }
     }
     const radar=snap.breakwater?.radar;
     if(radar)marker(radar.x,radar.z,snap.breakwater?.radarHp?'#ffac67':'#99acb0',snap.breakwater?.coastalStrike?'battery':'radar');

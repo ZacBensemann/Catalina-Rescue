@@ -6,6 +6,7 @@ import {FriendlyContacts} from './FriendlyContacts';
 import {formationEngines} from './FormationEngines.ts';
 import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
 import {joinPosition} from './JoinPosition';
+import {alpineJoin} from './AlpineJoin';
 import {outside,tagReentry} from './TagRound';
 import {Quaternion, Scene, Vector3} from 'three';
 import {Mitchell} from '../entities/Mitchell';
@@ -15,12 +16,13 @@ import type {MissionEntities} from '../entities/MissionEntities';
 import type {WeatherSystem} from '../physics/WeatherSystem';
 import type {FlightDynamics} from '../physics/FlightDynamics';
 import {multiplayer as net} from '../net/MultiplayerClient';
-import type {MissionSnapshot, WorldSnapshot} from '../net/MultiplayerProtocol';
+import type {MissionSnapshot, RoomPlayer, ShipPose, WorldSnapshot} from '../net/MultiplayerProtocol';
 import {Escorts} from './Escorts';
-import type {Difficulty} from '../types';
+import type {Difficulty,HudSnapshot,MissionConfig} from '../types';
 
 const idle = {yaw:0,pitch:0,firing:false};
 type Mode = 'dogfight'|'free';
+type AlpineTerrain=(x:number,z:number)=>number|null;
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
@@ -40,6 +42,10 @@ export class Formation {
   race?:import('./CanyonRound').RaceFrame & {hostPing:number};
   tasmanArena=false;
   queenstown=false;
+  alpineFlight=false;
+  alpineModel:NonNullable<MissionConfig['model']>='cessna';
+  alpineStart:NonNullable<MissionConfig['start']>='air';
+  alpineSpawn?:'peaks'|'bay';
   get radialCombat():boolean{
     return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
       (!!this.duel || this.mode==='dogfight' || this.boats>0 || !!this.breakwater);
@@ -85,10 +91,11 @@ export class Formation {
   readonly scores?:FlightScores;
   readonly recovery=new WingRecovery();
 
-  recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number){
-    if((!this.scores && !this.breakwater && !this.fireCoop && !this.evacCoop && this.nature!=='tag') || this.joinedId===undefined || net.mySeat!=='wingman')return;
+  recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain){
+    if((!this.alpineFlight && !this.scores && !this.breakwater && !this.fireCoop && !this.evacCoop && this.nature!=='tag') || this.joinedId===undefined || net.mySeat!=='wingman')return;
     const world=net.getLatestSnapshot();
     if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
+    if(this.alpineFlight && !this.matchesAlpine(world))return;
     const result=this.recovery.update(world.mission.missionTime,world.mission.state);
     this.scores?.sync(world.extra.scores);
     this.breakwater?.sync(world.extra.breakwater);
@@ -99,14 +106,15 @@ export class Formation {
       // Consume the final manifest even though aircraft physics is suspended.
       this.evacCoop.update(0,{x,y,z,speed:0,onWater:false});
     }
+    let alpineStart;
     if(result==='rejoin'){
       this.joinedId=undefined;
-      this.join(f,world,terrain);
+      alpineStart=this.join(f,world,terrain,alpineTerrain);
     }else if(result==='waiting'){
       // Retire the old pose immediately so it cannot attract fire or collide.
       net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,0),turret:idle});
     }
-    return {result,mission:world.mission} as const;
+    return {result,mission:world.mission,alpineStart} as const;
   }
 
   bindCombat(entities:MissionEntities,lead:Vector3,velocity:Vector3,orientation:Quaternion){
@@ -139,9 +147,10 @@ export class Formation {
   public carrierStart=false;
   joinedId?:number;
 
-  join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number){
+  join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain){
     const id=world.extra?.flightId;
     if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
+    if(!!world.extra.alpineFlight!==this.alpineFlight)return;
     if(this.nature==='tag' && !!world.extra?.queenstown!==this.queenstown)return;
     if(this.nature==='canyon'){this.joinedId=id;return;}
     if(this.duel){
@@ -156,6 +165,12 @@ export class Formation {
     if(slot<0)return;
     const traffic=net.getInterpolatedWingmen(undefined,500)
       .filter(w=>w.flightId===id && w.pose.hull>0).map(w=>w.pose.pos);
+    if(this.alpineFlight){
+      if(!this.matchesAlpine(world))return;
+      const start=alpineJoin(f,world,slot,alpineTerrain??terrain,traffic);
+      this.joinedId=id;
+      return start;
+    }
     const escorts=world.extra?.escorts;
     if(Array.isArray(escorts))for(const row of escorts.slice(0,3)){
       if(Array.isArray(row)&&row.length===7&&row.every(Number.isFinite))traffic.push(new Vector3().fromArray(row));
@@ -178,7 +193,7 @@ export class Formation {
     this.joinedId=id;
   }
 
-  readonly allies: {x:number,z:number,integrity:number}[] = [];
+  readonly allies:NonNullable<HudSnapshot['allies']> = [];
   constructor(scene:Scene,mode:Mode,count:number,position:Vector3,height:(x:number,z:number)=>number,duel=false,private readonly map:import('../world/PacificMaps').PacificMap='lagoon',allySkill?:Difficulty,private readonly difficulty:Difficulty='veteran') {
     this.scene=scene;
     this.mode=mode;
@@ -197,9 +212,10 @@ export class Formation {
     };
   }
 
-  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle,livery?:unknown,role?:'lead'|'wing'){
+  private draw(dt:number,position:{x:number,y:number,z:number},q:{x:number,y:number,z:number,w:number},power:number,integrity=100,gear=0,turret=idle,livery?:unknown,role?:'lead'|'wing',speed=96,running=true){
     if(this.models.length===this.used){
-      const model=this.fighter==='mitchell'?new Mitchell(this.scene,false):this.fighter?new LandPlane(this.scene,this.fighter,false):new FormationPlane();
+      const type=this.alpineFlight?this.alpineModel:this.fighter;
+      const model=type==='mitchell'?new Mitchell(this.scene,false):type && type!=='catalina'?new LandPlane(this.scene,type,false):new FormationPlane();
       this.scene.add(model.root);
       this.models.push(model);
     }
@@ -210,19 +226,19 @@ export class Formation {
     model.root.position.copy(position);
     model.root.quaternion.copy(q).normalize();
     if(model instanceof Mitchell)model.aim(turret.yaw,turret.pitch);
-    if(model instanceof LandPlane || model instanceof Mitchell)model.sync(model.root.position,model.root.quaternion,dt,power,true,false,false,96,position.y,gear);
+    if(model instanceof LandPlane || model instanceof Mitchell)model.sync(model.root.position,model.root.quaternion,dt,power,running,false,false,speed,position.y,gear);
     else {
       // Pooled slots also fly AI escorts. Reset both sides before each prop step.
       const loss=role && this.radialCombat ? formationEngines(integrity/100,role==='wing') : undefined;
       model.leftEngineDamage=loss?.left??0;
       model.rightEngineDamage=loss?.right??0;
-      model.update(dt,power);
+      model.update(running?dt:0,power);
     }
     this.allies.push({x:position.x,z:position.z,integrity});
   }
 
   fire(origin:Vector3,direction:Vector3,speed:number,kind:number,dorsal=false){
-    if(!net.inRoom || this.nature || this.evacCoop)return;
+    if(!net.inRoom || this.nature || this.evacCoop || this.alpineFlight)return;
     const shot=[origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,speed,kind];
     if(net.isHost)this.distribute(shot);
     else if(net.mySeat==='wingman' && this.joinedId!==undefined && kind===1)
@@ -235,7 +251,7 @@ export class Formation {
   }
 
   receiveShot(from:string,kind:string,data:Record<string,unknown>,entities:MissionEntities){
-    if(this.nature || this.evacCoop)return;
+    if(this.nature || this.evacCoop || this.alpineFlight)return;
     if(net.isHost && kind==='wingShot'){
       if(this.duel && from!==this.duelist)return;
       const shot=readShot(data.shot,this.flightId,data.flightId);
@@ -259,10 +275,64 @@ export class Formation {
     else entities.spawnPlayerProjectile(shot.origin,shot.direction,shot.speed,0,shot.kind===2?20:0,true);
   }
 
+  // Free flights share the scenery, clock and aircraft type, not the lead's
+  // controls. A cold parked peer keeps its prop still until engine start.
+  private drawAlpine(dt:number,pose:ShipPose,pilot:RoomPlayer,livery:unknown,running?:boolean){
+    if(pose.hull<=0)return;
+    const speed=Math.hypot(pose.vel.x,pose.vel.y,pose.vel.z);
+    this.draw(dt,pose.pos,pose.quat,pose.throttle,pose.hull*100,pose.gear,idle,livery,undefined,
+      speed,running??(pose.throttle>0 || speed>1));
+    const contact=this.allies[this.allies.length-1];
+    contact.pilotId=pilot.id;
+    contact.pilotName=pilot.name;
+    contact.y=pose.pos.y;
+    contact.lead=pilot.host;
+  }
+
+  private matchesAlpine(world:WorldSnapshot){
+    const x=world.extra;
+    return x?.alpineFlight===true && x.queenstown===true && !x.tasmanArena && x.sortie==='free' &&
+      x.alpineModel===this.alpineModel;
+  }
+
+  private updateAlpine(dt:number,f:FlightDynamics,hull:number){
+    const guest=net.mySeat==='wingman';
+    const id=guest?this.joinedId:this.flightId;
+    const latest=guest?net.getLatestSnapshot():null;
+    const shared=latest && id!==undefined && latest.extra?.flightId===id && this.matchesAlpine(latest)?latest:null;
+    if(shared){
+      const smooth=net.getInterpolatedSnapshot();
+      const lead=smooth?.extra?.flightId===id && smooth && this.matchesAlpine(smooth)?smooth:shared;
+      const pilot=net.players.find(p=>p.host);
+      if(pilot)this.drawAlpine(dt,lead.ship,pilot,lead.extra?.livery,lead.extra?.alpineRunning!==false);
+      if(shared.mission.state==='playing'){
+        net.sendWingmanState({flightId:id,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,hull),turret:idle});
+      }
+    }
+    if(net.isHost || shared){
+      for(const w of net.getInterpolatedWingmen(undefined,500)){
+        if(w.flightId!==id || w.name!==this.mode)continue;
+        const pilot=net.players.find(p=>p.id===w.id && p.seat==='wingman' && p.ready);
+        if(pilot)this.drawAlpine(dt,w.pose,pilot,w.livery);
+      }
+    }
+    // Do not collide with other pilots, including when two clients overlap
+    // briefly on a reconnect or respawn. Suppress an intersecting silhouette.
+    for(let i=0;i<this.models.length;i++){
+      const root=this.models[i].root;
+      if(i>=this.used){
+        disposeRemotePaint(root);
+        root.visible=false;
+      }else if(root.position.distanceToSquared(f.position)<12**2)root.visible=false;
+    }
+    return shared;
+  }
+
   update(dt:number,f:FlightDynamics,hull:number,entities:MissionEntities):WorldSnapshot|null{
     this.leadContact=false;
     this.rivalPosition=undefined;
     this.used=this.allies.length=0;
+    if(this.alpineFlight)return this.updateAlpine(dt,f,hull);
     this.smokeDelay-=dt;
     const smoke=this.smokeDelay<=0;
     if(smoke)this.smokeDelay=.095;
@@ -383,11 +453,22 @@ export class Formation {
   }
 
   private pose(f:FlightDynamics,hull:number){
-    return {pos:f.position,quat:f.quaternion,vel:f.velocity,throttle:f.throttle,flaps:f.flaps,hull,gear:this.fighter?f.gearExtension:undefined};
+    return {pos:f.position,quat:f.quaternion,vel:f.velocity,throttle:this.alpineFlight&&!f.engineRunning?0:f.throttle,
+      flaps:f.flaps,hull,gear:this.fighter||this.alpineFlight?f.gearExtension:undefined};
   }
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
-    if(!net.isHost || this.duelInterruption() || this.duel?.interruption || !net.players.some(p=>p.seat==='wingman'))return;
+    if(!net.isHost || this.duelInterruption() || this.duel?.interruption || (!this.alpineFlight && !net.players.some(p=>p.seat==='wingman')))return;
+    if(this.alpineFlight){
+      net.broadcastWorldSnapshot({
+        ship:this.pose(f,hull),turret:idle,mission,objectives:[],enemies:[],
+        extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:true,alpineFlight:true,
+          alpineModel:this.alpineModel,alpineStart:this.alpineStart,alpineSpawn:this.alpineSpawn,
+          alpineRunning:f.engineRunning,livery:this.pilotPaint,difficulty:this.difficulty,
+          sky:weather.formationSample(mission.missionTime)}
+      });
+      return;
+    }
     const survivors=this.escorts.ships.filter(s=>s.integrity>0);
     const finished=mission.state!=='playing';
     const fire=this.fireCoop?.snapshot(finished);

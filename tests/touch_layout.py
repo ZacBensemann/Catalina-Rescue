@@ -41,7 +41,7 @@ def controls(page, url):
     def check_editor():
         expect(editor).to_be_visible()
         expect(editor.locator('[data-control]')).to_have_count(9)
-        expect(editor.locator('[data-control=mark]')).to_have_accessible_name('Crew mark position')
+        expect(editor.locator('[data-control=mark]')).to_have_accessible_name('Crew mark / NAV position')
         for button in editor.locator('button').all():
             expect(button).to_be_in_viewport(ratio=.99)
         assert editor.evaluate('e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight')

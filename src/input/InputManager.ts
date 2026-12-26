@@ -179,6 +179,7 @@ export class InputManager {
   private activeStickLabel: string | null = null;
 
   private onLandAction?: (action:'engine'|'parking'|'destination')=>void;
+  public nextDestination(){this.onLandAction?.('destination');}
   constructor(callbacks?: {
     onLandAction?: (action:'engine'|'parking'|'destination')=>void;
     onToggleGear?: (down?: boolean) => void;

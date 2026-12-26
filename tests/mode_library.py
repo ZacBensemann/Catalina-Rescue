@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 30, 'multi': 18}[group])
+        expect(choices).to_have_count({'solo': 30, 'multi': 19}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -134,6 +134,17 @@ def check(browser, mobile):
             starts.select_option(start)
             preview('tasman', start=start)
         page.screenshot(path=shots / f'mode-queenstown-{name}.png')
+        choose('multi', 'coop-queenstown', 'queenstown', nz_plane='cessna', nz_start='peaks')
+        expect(page.locator('[data-mode-choice=coop-queenstown]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#pacific-map')).to_be_hidden()
+        expect(page.locator('#arena-weapon')).to_be_hidden()
+        expect(page.locator('#nz-raft-entry')).to_be_hidden()
+        expect(page.locator('#nz-plane')).to_be_enabled()
+        for start in ('cold', 'air', 'bay', 'peaks', 'runway'):
+            starts.select_option(start)
+            preview('tasman', map='queenstown', start=start)
+        choose('multi', 'coop-tasman', 'tasman')
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == motueka
         choose('solo', 'tasman', 'tasman')
         expect(scene).to_have_attribute('data-map', 'tasman')
         assert starts.evaluate('s => Array.from(s.options, o => o.value)') == motueka

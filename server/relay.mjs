@@ -328,7 +328,7 @@ function unpublish(room) {
 // Browsing and joining evaluate the same live conditions. A directory
 // result can be stale by the time the pilot clicks Join.
 function available(room, client) {
-  return room?.listing && room.arenaClock === client.arenaClock && !room.locked &&
+  return room?.listing && room.arenaClock === client.arenaClock && !room.locked && !room.alpineDebrief &&
     room.players.size < MAX_ROOM_PLAYERS && betaSeconds(room.betaEndsAt) !== 0;
 }
 
@@ -346,10 +346,13 @@ function publicDirectory(client) {
   for (const room of listings.values()) {
     if (!available(room, client)) continue;
     const arena = room.arena;
-    const active = !!arena && !arena.winner;
+    const active = !!arena && !arena.winner || !!room.alpineFlight;
     const summary = { listing: room.listing, players: room.players.size, capacity: MAX_ROOM_PLAYERS, active };
     // Never forward arbitrary flight plans, player names, codes or identifiers.
-    if (active && isArenaMap(arena.map)) {
+    if (room.alpineFlight) {
+      summary.map='queenstown';
+      summary.mode='free';
+    } else if (active && isArenaMap(arena.map)) {
       const rules = arena.settings;
       // Listings show the actual scenery. The arena keeps its Pacific
       // fallback ID for older launch protocols.
@@ -396,8 +399,9 @@ function isArenaPilot(room, player) {
 
 // Queenstown retains Tasman's wire map. Clients which don't know the second
 // flag would otherwise simulate a different coastline in the same flight.
-function queenstownBlocked(room) {
-  for (const p of room.players.values()) if (!p.queenstown) return true;
+function queenstownBlocked(room, free=false) {
+  // The first Queenstown clients only understood arena and Air Tag.
+  for (const p of room.players.values()) if (!p.queenstown || (free && !p.alpineFlight)) return true;
   return false;
 }
 const refreshQueenstown='Refresh the game on every device before flying Queenstown.';
@@ -426,6 +430,7 @@ function serializeRoomState(room) {
     locked: room.locked,
     listed: !!room.listing,
     queenstownBlocked: room.players.get(room.hostId)?.queenstown && queenstownBlocked(room) || undefined,
+    alpineFlightBlocked: room.players.get(room.hostId)?.alpineFlight && queenstownBlocked(room,true) || undefined,
     betaSeconds: betaSeconds(room.betaEndsAt),
     maxPlayers: MAX_ROOM_PLAYERS,
     players,
@@ -610,6 +615,7 @@ function handleMessage(client, rawText) {
       client.roomCode = code;
       client.arenaCodec = msg.arenaCodec===2 || msg.arenaCodec===1 ? msg.arenaCodec : 0;
       client.queenstown = msg.queenstown === true;
+      client.alpineFlight = client.queenstown && msg.alpineFlight === true;
       client.seat = 'pilot';
       // A lead can rejoin as a wingman after an arena host transfer.
       client.scoreId=client.id;
@@ -706,7 +712,8 @@ function handleMessage(client, rawText) {
         client.sendJson(serializeRoomState(room));
         return;
       }
-      if ((room.arena?.queenstown || room.queenstownTag) && msg.queenstown !== true) {
+      if (((room.arena?.queenstown || room.queenstownTag) && msg.queenstown !== true) ||
+          (room.alpineFlight && (msg.queenstown !== true || msg.alpineFlight !== true))) {
         sendError(client,'NOT_READY',refreshQueenstown);
         return;
       }
@@ -715,6 +722,7 @@ function handleMessage(client, rawText) {
       client.roomCode = code;
       client.arenaCodec = msg.arenaCodec===2 || msg.arenaCodec===1 ? msg.arenaCodec : 0;
       client.queenstown = msg.queenstown === true;
+      client.alpineFlight = client.queenstown && msg.alpineFlight === true;
       client.ready = false;
 
       const previous=room.scoreReturns.get(msg.scoreTicket);
@@ -864,15 +872,23 @@ function handleMessage(client, rawText) {
     case 'snap': {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room || client.id !== room.hostId) return;
-      if (msg.x?.queenstown === true) {
-        if (msg.x.tasmanArena !== true || msg.x.map !== 'lagoon' || msg.x.nature !== 'tag') return;
-        if (queenstownBlocked(room)) {
+      const free=msg.x?.alpineFlight === true;
+      if (msg.x?.queenstown === true || free) {
+        const x=msg.x;
+        if (x.queenstown !== true || x.map !== 'lagoon') return;
+        if (free ? (x.sortie!=='free' || x.nature!=null || x.tasmanArena || room.arena)
+                 : (x.tasmanArena!==true || x.nature!=='tag')) return;
+        if (queenstownBlocked(room,free)) {
           if (!room.queenstownWarning) sendError(client,'NOT_READY',refreshQueenstown);
           room.queenstownWarning=true;
           return;
         }
-        room.queenstownTag=true;
+        room.queenstownTag=!free;
       } else room.queenstownTag=false;
+      room.alpineFlight=free;
+      // Keep existing wings and the terrain guard through the result screen,
+      // but don't advertise an ended flight or admit a stale public listing.
+      room.alpineDebrief=free && (msg.m?.[0]===1 || msg.m?.[0]===2);
       room.queenstownWarning=false;
       if (room.players.size < 2) return;
       if (msg.x?.livery !== undefined && !isArenaLivery(msg.x.livery)) {
@@ -925,7 +941,12 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
-      if(msg.kind==='flightPlan' && room.hostId===client.id){
+      if(msg.kind==='flightPlan' && msg.data?.choice==='coop-queenstown'){
+        const plan=msg.data;
+        if(room.hostId!==client.id || plan.map!=='queenstown' || plan.queenstown!==true ||
+           plan.selectable!==false || plan.wingMode!=='locked' || plan.tasmanArena)return;
+        room.preview={mode:'free',map:'queenstown'};
+      } else if(msg.kind==='flightPlan' && room.hostId===client.id){
         const mode=publicModes.get(msg.data?.choice);
         const tasman=msg.data?.tasmanArena===true && msg.data.map==='lagoon' &&
           (mode==='ffa' || mode==='teams' || mode==='tag');
@@ -998,7 +1019,7 @@ function handleMessage(client, rawText) {
       }
       if(arenaEvent(room,client,msg.kind,msg.data)){
         if(previous!==room.arena){
-          room.queenstownTag=false;
+          room.alpineDebrief=room.alpineFlight=room.queenstownTag=false;
           if(previousKit!==client.arenaLoadout)broadcastRoomState(room);
           if(room.arena && rooms.get(room.code)===room)room.arenaClock.add(room);
           else room.arenaClock.remove(room);
@@ -1053,7 +1074,7 @@ function log(msg) {
 const startedAt = Date.now();
 
 function returnToLobby(room){
-  room.queenstownTag=room.queenstownWarning=false;
+  room.alpineDebrief=room.alpineFlight=room.queenstownTag=room.queenstownWarning=false;
   // Co-op, duel and free flight have no relay arena. Acknowledge to
   // everyone first, including the host, without changing seats or kits.
   let notice,from;

@@ -69,6 +69,7 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
 
 function formationAllowed(cfg:MissionConfig){
   if(cfg.tasmanDrill)return true;
+  if(cfg.region==='tasman' && cfg.queenstown && cfg.sortie==='free')return true;
   if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag' || (cfg.nature==='canyon' && net.inRoom);
   return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
 }
@@ -76,6 +77,7 @@ function formationAllowed(cfg:MissionConfig){
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
     if(cfg.queenstown && net.room?.queenstownBlocked)return false;
+    if(cfg.queenstown && cfg.region==='tasman' && net.room?.alpineFlightBlocked)return false;
     return crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag',cfg.nature==='canyon' && net.inRoom);
   }
   void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
@@ -569,6 +571,21 @@ export function startGame(crew: CrewLink) {
     cfg.sortie=mode;
     cfg.carrierStart=mode==='free' && world.extra?.carrierStart===true;
     const nature=world.extra?.nature;
+    const alpine=world.extra?.alpineFlight===true;
+    if(alpine){
+      if(world.mission.state!=='playing'){waiting.remove();return;}
+      const {alpineModel:model,alpineStart:start,alpineSpawn:spawn}=world.extra!;
+      if(mode!=='free' || nature!==undefined || !world.extra?.queenstown || world.extra.tasmanArena ||
+          world.extra.map!=='lagoon' || cfg.carrierStart || world.extra.volcano || world.extra.duelist ||
+          (model!=='cessna' && model!=='catalina' && !isFighter(model)) ||
+          (start!=='air' && start!=='cold' && start!=='runway') ||
+          (spawn!==undefined && spawn!=='bay' && spawn!=='peaks') || !readyForRegion(true))return;
+      cfg.region='tasman';
+      cfg.queenstown=true;
+      cfg.model=model;
+      cfg.start=start;
+      cfg.airSpawn=spawn;
+    }else if(world.extra?.queenstown && nature!=='tag')return;
     if(nature!==undefined){
       if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;
       cfg.nature=nature;
@@ -606,12 +623,12 @@ export function startGame(crew: CrewLink) {
     const skill=world.extra?.difficulty;
     if(skill==='cadet' || skill==='veteran' || skill==='ace')cfg.difficulty=skill;
     cfg.enemyFighters=mode==='dogfight'?Math.min(6,world.enemies.length+world.mission.enemiesDestroyed):0;
-    cfg.model=cfg.duel?'catalina':isFighter(world.extra?.fighter)?world.extra.fighter
+    if(!alpine)cfg.model=cfg.duel?'catalina':isFighter(world.extra?.fighter)?world.extra.fighter
       :world.extra?.spitfire===true?'spitfire':'catalina';
-    if(!cfg.duel && cfg.model==='catalina'){
+    if(!alpine && !cfg.duel && cfg.model==='catalina'){
       cfg.loadout=wingKit(net.players.find(p=>p.id===net.playerId)?.wingKit);
     }
-    cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
+    cfg.enemyGunboats=!alpine && mode==='free' && world.extra?.boats===3 ? 3 : 0;
     const patrol=world.extra?.breakwater as {coastalStrike?:boolean,blackout?:boolean}|undefined;
     cfg.breakwater=cfg.enemyGunboats===3 && !!patrol;
     cfg.coastalStrike=cfg.breakwater && patrol?.coastalStrike===true;

@@ -36,6 +36,54 @@ test('The public directory and existing private list remain distinct on the wire
   }
 });
 
+test('Queenstown public free flight accepts a late Cessna wingman without exposing the private flight plan',
+  {timeout:5000},async t=>{
+    const relay=createRelayServer({serveGame:(_,res)=>res.end()});
+    relay.listen(0,'127.0.0.1');
+    await once(relay,'listening');
+    const host=new MultiplayerClient(),guest=new MultiplayerClient();
+    t.after(()=>{guest.disconnect();host.disconnect();relay.close();});
+    const url='ws://127.0.0.1:'+relay.address().port;
+    for(const net of [host,guest])assert.ok(await net.connect(url));
+    const initial=await host.hostRoom('Lead','wingman');
+    const wait=(net,event,valid=()=>true)=>new Promise(resolve=>{
+      const remove=net.on(event,row=>{if(valid(row)){remove();resolve(row);}});
+    });
+    const listed=wait(host,'room',room=>room.listed);
+    assert.ok(host.sendGameEvent('flightPlan',{choice:'coop-queenstown',map:'queenstown',queenstown:true,
+      wingMode:'locked',selectable:false,fields:{'nz-plane':'cessna','nz-start':'peaks'}}));
+    assert.ok(host.setRoomListed(true));
+    await listed;
+    const [listing]=await guest.browseRooms();
+    assert.deepEqual(listing,{listing:listing.listing,players:1,capacity:16,active:false,mode:'free',map:'queenstown'});
+    const turret={yaw:0,pitch:0,firing:false};
+    const ship={pos:{x:1700,y:1580,z:10300},quat:{x:0,y:0,z:0,w:1},vel:{x:12,y:0,z:-50},
+      throttle:.65,hull:1,flaps:0,gear:1};
+    const extra={sortie:'free',map:'lagoon',flightId:81,queenstown:true,alpineFlight:true,
+      alpineModel:'cessna',alpineStart:'air',alpineSpawn:'peaks'};
+    const snapshot={ship,turret,extra,enemies:[],objectives:[],
+      mission:{state:'playing',missionTime:6,score:0,rescued:0,defused:0,enemiesDestroyed:0}};
+    assert.equal(host.broadcastWorldSnapshot({...snapshot,extra:{sortie:'free'}},100),false);
+    assert.ok(host.broadcastWorldSnapshot(snapshot,100));
+    // Use the publish reply as a barrier before the directory request on another socket.
+    const refreshed=wait(host,'room',room=>room.listed);
+    assert.ok(host.setRoomListed(true));
+    await refreshed;
+    assert.deepEqual(await guest.browseRooms(),[{...listing,active:true}]);
+    const roster=wait(host,'room',r=>r.players.length===2);
+    const room=await guest.joinListing(listing.listing,'Wing');
+    assert.equal(room.code,initial.code);
+    assert.equal((await roster).alpineFlightBlocked,undefined);
+    const received=wait(guest,'snapshot');
+    assert.ok(host.broadcastWorldSnapshot(snapshot,150));
+    const world=await received;
+    assert.deepEqual(world.extra,extra);
+    assert.deepEqual(world.ship,ship);
+    const reply=wait(host,'wingman');
+    assert.ok(guest.sendWingmanState({flightId:81,name:'free',airframe:'rescue',pose:ship,turret}));
+    assert.deepEqual((await reply).pose,ship);
+  });
+
 test('A host can publish and unpublish, and a public join receives its first code only after acceptance',
   {timeout:5000},async t=>{
     const relay=createRelayServer({serveGame:(_,res)=>res.end()});
@@ -107,7 +155,7 @@ test('A listing request cannot carry an existing ticket, private code or profile
   net.leaveRoom();
   assert.equal(await net.joinListing('12345','Crew'),null);
   assert.equal(await net.joinListing(listing,'Crew'),null);
-  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true});
+  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,alpineFlight:true});
   await net.joinRoom('12345','Crew');
   assert.equal(messages[2].scoreTicket,'private');
 });

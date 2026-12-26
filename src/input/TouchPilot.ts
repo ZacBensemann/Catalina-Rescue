@@ -12,8 +12,9 @@ export class TouchPilot {
   private knob: HTMLElement;
   private action: HTMLButtonElement;
   private mark: HTMLButtonElement;
+  private navigating=false;
   private pad=document.createElement('div');
-  constructor(flaps:()=>number){
+  constructor(flaps:()=>number,nextDestination?:()=>void){
     this.pad.id='touch-pilot';
     this.pad.innerHTML=`
       <div id="touch-power">
@@ -38,11 +39,14 @@ export class TouchPilot {
     this.knob=stick.querySelector('i')!;
     this.fire=this.pad.querySelector('#touch-fire')!;
     this.mark=this.pad.querySelector('#touch-mark')!;
-    // One deliberate tap per mark, independent of held flight controls.
+    // These actions are mutually exclusive. Keep the saved "mark" placement
+    // across flight types, including layouts made before NAV was available.
     this.mark.onpointerdown=e=>e.stopPropagation();
     this.mark.onmousedown=e=>e.stopPropagation();
     this.mark.onclick=()=>{
-      if(!this.mark.hidden)window.dispatchEvent(new Event('crew-mark'));
+      if(this.mark.hidden)return;
+      if(this.navigating)nextDestination?.();
+      else window.dispatchEvent(new Event('crew-mark'));
     };
     this.action=this.pad.querySelector<HTMLButtonElement>('[data-input=ground]')!;
     const move=(e:PointerEvent)=>{
@@ -92,7 +96,14 @@ export class TouchPilot {
     this.center();
     this.pad.querySelector('#touch-flaps')!.textContent='Flaps';
   }
-  markAvailable(active:boolean){
+  markAvailable(active:boolean,navigation=false){
+    if(this.navigating!==navigation){
+      this.navigating=navigation;
+      this.mark.id=navigation?'touch-destination':'touch-mark';
+      this.mark.textContent=navigation?'NAV':'MARK';
+      this.mark.setAttribute('aria-label',navigation?'Next destination':'Mark a target for the crew');
+    }
+    active=active || navigation;
     if(this.mark.hidden===active)this.mark.hidden=!active;
   }
   ground(running:boolean,parked:boolean,grounded:boolean){

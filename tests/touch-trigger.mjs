@@ -13,6 +13,35 @@ const hooks=registerHooks({
 const {TouchPilot}=await import('../src/input/TouchPilot.ts');
 hooks.deregister();
 
+test('NZ navigation reuses the movable mark without dispatching a crew mark',t=>{
+  const mark={hidden:true,dataset:{control:'mark'},setAttribute(name,value){this[name]=value;}};
+  const pad={querySelectorAll:()=>[],querySelector:sel=>sel==='#touch-mark'?mark:
+    sel==='#touch-stick'?{querySelector:()=>({style:{}})}:{}};
+  const sent=[];
+  globalThis.window={addEventListener(){},dispatchEvent:event=>sent.push(event.type)};
+  globalThis.document={...window,createElement:()=>pad,querySelector:()=>({append(){}})};
+  t.after(()=>{delete globalThis.window;delete globalThis.document;});
+  const pilot=new TouchPilot(()=>0,()=>sent.push('destination'));
+  pilot.markAvailable(false,true);
+  assert.equal(mark.id,'touch-destination');
+  assert.equal(mark.dataset.control,'mark');
+  assert.equal(mark['aria-label'],'Next destination');
+  assert.equal(mark.hidden,false);
+  mark.onclick();
+  pilot.markAvailable(false,true);
+  mark.onclick();
+  pilot.reset();
+  mark.onclick();
+  assert.deepEqual(sent,['destination','destination']);
+  pilot.markAvailable(true);
+  assert.equal(mark.id,'touch-mark');
+  assert.equal(mark.textContent,'MARK');
+  mark.onclick();
+  pilot.markAvailable(false);
+  mark.onclick();
+  assert.deepEqual(sent,['destination','destination','crew-mark']);
+});
+
 test('touch fire requires a fresh press after losing the gun or pointer',t=>{
   const listeners={}, captured=new Set();
   const fire={

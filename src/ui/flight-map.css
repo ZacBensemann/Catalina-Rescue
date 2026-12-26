@@ -30,6 +30,35 @@ html[data-map-side=off] .flight-map, .flight-map[hidden] { display: none; }
   opacity: .92;
 }
 .flight-map.expanded canvas { opacity: 1 }
+.flight-map .formation-guide:not([hidden]) {
+  display:grid;
+  width:100%;
+  gap:2px;
+  padding:5px 8px;
+  border:0;
+  border-top:1px solid #71ded949;
+  border-radius:0;
+  color:#e8f9fa;
+  background:#072530;
+  cursor:pointer;
+  text-align:left;
+  text-transform:none;
+  font:600 12px/1.15 'Segoe UI',sans-serif;
+  font-variant-numeric:tabular-nums;
+  touch-action:manipulation;
+}
+.formation-guide strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#75ffec }
+.formation-guide strong::after { content:'  ›' }
+.formation-guide span { white-space:nowrap }
+.formation-guide:is(:focus-visible,:hover) { outline:2px solid #75ffec; outline-offset:-2px }
+@container chart (max-width:175px) {
+  .flight-map:not(.expanded) .formation-guide:not([hidden]) { display:none }
+  .flight-map.expanded .formation-guide:not([hidden]) { font-size:10px; padding:3px }
+}
+html.touch-flight #hud-root .flight-map.expanded button.formation-guide:not([hidden]) { flex:0 0 auto; height:auto }
+@container chart (max-height:130px) {
+  .flight-map.expanded .formation-guide:not([hidden]) { padding:2px 4px; font-size:10px }
+}
 .flight-map-bar {
   display: flex;
   align-items: center;

@@ -7,7 +7,7 @@ export const controls={
   left:['Left rudder','◀'],right:['Right rudder','▶'],
   flaps:['Flaps','Flaps'], fire:['Fire / drop','Fire / drop'],
   ground:['Start / brake','Start / brake'],
-  mark:['Crew mark','MARK']
+  mark:['Crew mark / NAV','Mark / NAV']
 } as const;
 export type Control=keyof typeof controls;
 export const keys=Object.keys(controls) as Control[];

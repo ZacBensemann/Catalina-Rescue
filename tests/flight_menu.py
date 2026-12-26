@@ -11,6 +11,8 @@ def choose_sortie(page, mode, touch=False):
     if mode in ('free', 'dogfight') and page.locator('#flight-squad.online').count():
         group = 'multi'
         choice = 'formation' if mode == 'free' else 'coop'
+    if mode == 'queenstown' and page.locator('#flight-squad.online').count():
+        group, choice = 'multi', 'coop-queenstown'
     trigger = f'[data-mode-group="{group}"]'
     if page.locator(trigger).get_attribute('aria-expanded') != 'true':
         press(trigger)

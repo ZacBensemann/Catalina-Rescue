@@ -1,0 +1,208 @@
+"""Check paired NZQN free flight via hosted.py --only queenstown_crew.
+
+Run directly with --live for the public build. Add --late for a third pilot
+joining the cold-start flight after the original two have loaded.
+Use --ops instead for a touch navigator on the airborne C172 flight.
+"""
+import json
+from math import dist
+import sys
+from time import monotonic
+
+from playwright.sync_api import expect, sync_playwright
+from queenstown_battle import live, lobby, pair, shots, url
+
+
+class WatchLead:
+    """Attach the lead's passive socket observer before pair() opens the room."""
+    def __init__(self, browser):
+        self.browser = browser
+        self.poses = {}
+        self.attached = False
+
+    def new_page(self, **options):
+        page = self.browser.new_page(**options)
+        if not self.attached:
+            page.on('websocket', lambda ws: ws.on('framereceived', self.receive))
+            self.attached = True
+        return page
+
+    def receive(self, raw):
+        if isinstance(raw, str):
+            msg = json.loads(raw)
+            if msg.get('t') == 'wing' and msg.get('flightId') is not None:
+                pilots = self.poses.setdefault(msg['flightId'], {})
+                pilots.setdefault(msg['from'], []).append(msg['s'][:3])
+
+
+def capture(page, label):
+    suffix = '-live' if live else ''
+    page.screenshot(path=shots/f'queenstown-crew-{label}{suffix}.jpg', quality=94, scale='css',
+                    mask=[page.locator('#link-room-code:visible, #link-invite:visible, '
+                                       '#crew-link-open:visible, #link-code:visible')])
+
+
+def verify_hud(page, model):
+    pill = page.locator('#hud-mission-pill')
+    expect(pill).to_contain_text('NZQN', timeout=60000)
+    expect(pill).to_contain_text(model)
+    expect(pill).to_contain_text('ASL')
+    expect(page.locator('.flight-map-bar span').first).to_have_text('NZQN')
+    expect(page.locator('#hud-end-modal')).to_be_hidden()
+    expect(page.locator('#crew-link')).to_be_hidden()
+
+
+def wait_for_poses(page, watch, flights, index, count=1):
+    end = monotonic()+20
+    while monotonic() < end:
+        if len(flights) == index+1:
+            current = list(flights)[-1]
+            pilots = watch.poses.get(current, {})
+            if len(pilots) == count and min(map(len, pilots.values())) >= 5:
+                lead = flights[current][-1]
+                wings = list(pilots.values())
+                if index or dist(wings[0][0], wings[0][-1]) > 3:
+                    return lead, wings
+        page.wait_for_timeout(100)
+    raise AssertionError(('No matching wing motion', len(flights), [len(p) for p in watch.poses.values()]))
+
+
+def navigate(ops, host, wing):
+    ops.bring_to_front()
+    grid = ops.locator('#link-destinations[data-map=queenstown]')
+    expect(grid).to_be_visible(timeout=60000)
+    expect(grid.locator('button')).to_have_count(9)
+    airport = grid.locator('button').first
+    expect(airport).to_have_text('NZQN')
+    expect(airport).to_have_attribute('aria-pressed', 'true')
+    lake = grid.locator('button:nth-child(9)')
+    expect(lake).to_have_text('Lake Wakatipu')
+    expect(lake).to_have_attribute('aria-pressed', 'false')
+    lake.scroll_into_view_if_needed()
+    expect(lake).to_be_in_viewport(ratio=.95)
+    lake.tap()
+    expect(host.locator('#run-guide')).to_contain_text('Lake Wakatipu')
+    expect(lake).to_have_attribute('aria-pressed', 'true')
+    expect(airport).to_have_attribute('aria-pressed', 'false')
+    expect(grid.locator('button[aria-pressed=true]')).to_have_count(1)
+    expect(wing.locator('#run-guide')).to_contain_text('NZQN')
+    expect(wing.locator('#run-guide')).not_to_contain_text('Lake Wakatipu')
+    grid.evaluate("element=>element.scrollIntoView({block:'center'})")
+    capture(ops, 'bay-ops')
+    capture(host, 'bay-waypoint')
+    print('Touch Ops selected Lake Wakatipu on the lead C172. Wing remained on NZQN.', flush=True)
+
+
+def return_three(host, wing, third, room):
+    host.bring_to_front()
+    host.click('#btn-hud-lobby')
+    host.click('#pause-end-match')
+    for page in (host, wing, third):
+        expect(page.locator('#crew-link.room-docked[open]')).to_be_visible()
+        expect(page.locator('#link-room-code')).to_have_text(room)
+        expect(page.locator('#link-names > div')).to_have_count(3)
+        expect(page.locator('#hud-root')).to_be_hidden()
+
+
+def check(browser):
+    flights = {}
+    launch = {}
+
+    def snapshots(msg):
+        if msg.get('t') == 'snap':
+            extra = msg.get('x') or {}
+            if extra.get('flightId') is not None:
+                launch.setdefault(extra['flightId'], set()).add((
+                    extra.get('queenstown'), extra.get('alpineFlight'), bool(extra.get('tasmanArena')),
+                    extra.get('alpineModel'), extra.get('alpineStart'), extra.get('alpineSpawn')))
+                flights.setdefault(extra['flightId'], []).append(msg['s'][:3])
+
+    watch = WatchLead(browser)
+    host, wing, room, errors = pair(watch, 'coop-queenstown', snapshots)
+    ops = None
+    if '--ops' in sys.argv:
+        ops = browser.new_page(viewport=dict(width=915, height=412), is_mobile=True, has_touch=True)
+        ops.on('pageerror', lambda e: errors.append(('ops', str(e))))
+        ops.goto(url+'/?crew=1&code='+room)
+        ops.tap('[data-station=ops]')
+        expect(host.locator('#link-count')).to_have_text('3 / 3 READY')
+        host.bring_to_front()
+    for index, (start, plane, model) in enumerate([('bay', 'cessna', 'C172'), ('cold', 'catalina', 'PBY')]):
+        if index:
+            host.click('#link-back')
+        host.select_option('#nz-plane', plane)
+        host.select_option('#nz-start', start)
+        expect(wing.locator('#link-briefing')).to_have_attribute('data-map', 'queenstown')
+        wing.click('#link-back')
+        for selector, value in [('#nz-plane', plane), ('#nz-start', start)]:
+            field = wing.locator(selector)
+            expect(field).to_be_visible()
+            expect(field).to_have_value(value)
+            expect(field).to_be_disabled()
+        expect(wing.locator('#pacific-map')).to_be_hidden()
+        expect(host.locator('#link-count')).to_have_text('3 / 3 READY' if ops else '2 / 2 READY')
+        host.click('#btn-run')
+        for page in (host, wing):
+            verify_hud(page, model)
+            expect(page.locator('#run-guide')).to_contain_text('ENGINE OFF' if index else 'NZQN')
+        lead, wings = wait_for_poses(host, watch, flights, index)
+        expected = (True, True, False, plane, 'cold' if index else 'air', None if index else 'bay')
+        assert list(launch.values())[-1] == {expected}, list(launch.values())[-1]
+        guide = wing.locator('.formation-guide')
+        expect(guide).to_contain_text('Lead ·')
+        expect(guide).to_contain_text('°')
+        expect(host.locator('.formation-guide')).to_contain_text('Wing ·')
+        guide.click()
+        expect(guide).to_contain_text('Bearing off')
+        guide.click()
+        expect(guide).to_contain_text('Lead ·')
+        remote = wings[0][-1]
+        separation = dist(lead, remote)
+        if index:
+            assert 43 < separation < 49 and abs(lead[1]-remote[1]) < 2, (lead, remote)
+        else:
+            assert lead[0] < -6000 and remote[0] < -6000 and min(lead[1], remote[1]) > 250, (lead, remote)
+        print(start, model, 'lead and wing metres apart', round(separation, 1), flush=True)
+        for page, seat in ((host, 'lead'), (wing, 'wing')):
+            page.mouse.move(720, 450)
+            capture(page, start+'-'+seat)
+        if ops:
+            navigate(ops, host, wing)
+            return_three(host, wing, ops, room)
+            expect(ops.locator('#link-navigation')).to_be_hidden()
+            assert not errors, errors
+            return
+        wing.bring_to_front()
+        wing.keyboard.press('Escape')
+        expect(wing.locator('#pause-leave-match')).to_be_visible()
+        expect(wing.locator('#pause-end-match')).to_be_hidden()
+        expect(host.locator('#pause-screen')).to_be_hidden()
+        wing.click('#pause-screen .resume-note')
+        expect(wing.locator('#pause-screen')).to_be_hidden()
+        verify_hud(wing, model)
+        if index and '--late' in sys.argv:
+            late = browser.new_page(viewport=dict(width=1280, height=720))
+            late.on('pageerror', lambda e: errors.append(('late', str(e))))
+            late.goto(url+'/?crew=1&code='+room)
+            late.click('[data-station=wingman]')
+            verify_hud(late, model)
+            expect(late.locator('#run-guide')).to_contain_text('ENGINE OFF')
+            lead, wings = wait_for_poses(host, watch, flights, index, count=2)
+            assert dist(wings[0][-1], wings[1][-1]) > 32, wings[1][-1]
+            capture(late, 'cold-late')
+            return_three(host, wing, late, room)
+        else:
+            lobby(host, wing, room)
+        assert not errors, errors
+
+
+if __name__ == '__main__':
+    expect.set_options(timeout=30000)
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(channel='msedge', args=[
+            '--enable-unsafe-swiftshader', '--mute-audio', '--disable-renderer-backgrounding',
+            '--disable-background-timer-throttling'])
+        try:
+            check(browser)
+        finally:
+            browser.close()

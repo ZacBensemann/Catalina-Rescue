@@ -278,7 +278,8 @@ export interface HudSnapshot {
   arena?:import('./game/Arena').Arena['hud'];
   /** Clock relative to the pilot's nose. Positive altitude means above the pilot, in metres. */
   rearThreat?:{id:string,slot:number,clock:number,altitude:number,distance:number};
-  allies?: {x:number,z:number,integrity:number,slot?:number,friendly?:boolean}[];
+  allies?: {x:number,z:number,integrity:number,slot?:number,friendly?:boolean,
+    pilotId?:string,pilotName?:string,y?:number,lead?:boolean}[];
   torpedo?:import('./game/TorpedoLead').TorpedoCue;
   torpedoSelected?:boolean;
   ordnanceKey?:string;

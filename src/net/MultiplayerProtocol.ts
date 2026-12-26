@@ -118,8 +118,8 @@ export interface RoomPlayer {
 // Wire messages (client -> relay)
 // ---------------------------------------------------------------------------
 
-export interface HostRoomMsg { queenstown?:true; arenaCodec?:1|2; t: 'host'; v: number; name: string; mode: RoomMode; }
-export type JoinRoomMsg = {queenstown?:true;arenaCodec?:1|2; t:'join'; v:number; name:string} & (
+export interface HostRoomMsg { queenstown?:true; alpineFlight?:true; arenaCodec?:1|2; t: 'host'; v: number; name: string; mode: RoomMode; }
+export type JoinRoomMsg = {queenstown?:true;alpineFlight?:true;arenaCodec?:1|2; t:'join'; v:number; name:string} & (
   | {code:string; scoreTicket?:string; listing?:never}
   | {listing:string; code?:never; scoreTicket?:never}
 );
@@ -211,6 +211,7 @@ export interface GameEventMsg {
 export interface WelcomeMsg { scoreTicket?:string; t: 'welcome'; id: string; code: string; host: boolean; v: number; }
 export interface RoomStateMsg {
   queenstownBlocked?:true;
+  alpineFlightBlocked?:true;
   betaSeconds?:number;
   listed?:boolean;
   t: 'room';

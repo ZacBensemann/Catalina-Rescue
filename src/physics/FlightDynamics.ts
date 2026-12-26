@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import type { AircraftStats, FlightTelemetry, PilotInput, WeatherState } from '../types';
 
 type LandModel = 'cessna' | 'spitfire' | 'corsair' | 'zero' | 'mustang' | 'mitchell' | 'catalina';
+export const rotationSpeedMs:Readonly<Record<LandModel,number>>={
+  cessna:27, catalina:32, mitchell:46, spitfire:38, zero:34, corsair:42, mustang:44
+};
+
 // SI game profiles. Engine and handling coefficients are tuned for keyboard flight.
 const landProfiles = {
   cessna: { massKg: 1080, wingArea: 16.2, maxThrust: 3050, maxSpeed: 67, cruiseSpeed: 48, turnRate: 0.98, pitchRate: 0.93 },
@@ -827,7 +831,7 @@ export class FlightDynamics {
       const nose = this.getForwardVector(this.bodyFwd);
       const pitch = Math.asin(clamp(nose.y, -1, 1));
       const bank = Math.atan2(-this.getRightVector(this.bodyRight).y, this.getUpVector(this.bodyUp).y);
-      const rotationSpeed = this.landModel === 'mitchell' ? 46 : this.landModel === 'mustang' ? 44 : this.landModel === 'corsair' ? 42 : this.landModel === 'zero' ? 34 : this.landModel === 'spitfire' ? 38 : this.landModel === 'cessna' ? 27 : 32;
+      const rotationSpeed = rotationSpeedMs[this.landModel];
       const authority = smoothstep(rotationSpeed * 0.6, rotationSpeed, airspeed);
       const targetPitch = Math.max(0, input.pitch) * authority * 0.175;
       const steer = this.landModel === 'mitchell' ? .42 : this.landModel === 'mustang' ? 0.51 : this.landModel === 'cessna' ? 0.68 : this.landModel === 'corsair' ? 0.48 : this.landModel === 'zero' ? 0.59 : this.landModel === 'spitfire' ? 0.54 : 0.38;

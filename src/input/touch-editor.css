@@ -23,7 +23,7 @@ html.touch-flight #hud-root #touch-pilot.touch-custom [data-control] {
   z-index:3;
   font-size:calc(20px * var(--touch-scale));
 }
-html.touch-flight #hud-root #touch-pilot.touch-custom :is(#touch-flaps,#touch-fire,#touch-mark,[data-control=ground]){
+html.touch-flight #hud-root #touch-pilot.touch-custom :is(#touch-flaps,#touch-fire,#touch-mark,#touch-destination,[data-control=ground]){
   font-size:calc(12px * var(--touch-scale));
   line-height:1.1;
   padding:2px;

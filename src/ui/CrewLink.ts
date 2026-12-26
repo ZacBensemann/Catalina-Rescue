@@ -16,6 +16,7 @@ import {standardPad} from '../input/Devices';
 import './crew-link.css';
 import './room-dock.css';
 import { landmarks } from '../world/landmarks';
+import {queenstownLandmarks} from '../world/QueenstownGrid';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import { computeAircraftStats, type HudSnapshot } from '../types';
@@ -82,6 +83,7 @@ export class CrewLink {
   private canyonRace=false;
   private raceWaiting=false;
   private raftDrill=false;
+  private alpineFlight=false;
   private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
   private mapSelectable=false;
@@ -634,20 +636,16 @@ export class CrewLink {
       }
       this.received = performance.now();
       this.field('#link-sortie').textContent = (this.pilot()===net.room?.hostId?'Lead flight · ':'Wing flight · ') + String(msg.data.sortie ?? 'Waiting');
-      const navigation=msg.data.navigation===true && !this.raftPhase;
+      const navigation=msg.data.navigation===true && !this.raftPhase && net.mySeat!=='wingman';
+      if(navigation)this.destinations(msg.data.queenstown===true,msg.data.destination);
       this.field('#link-navigation').hidden=!navigation;
-      // Share the read-only Tasman layout without displaying the waypoint
+      if(navigation)this.field('#link-mouse').hidden=true;
+      // Share the read-only navigation layout without displaying the waypoint
       // picker during bailout. Camera requests continue independently.
       this.field('#link-remote').classList.toggle('navigating',navigation || this.bailing);
       this.field('#link-instruments').textContent = String(msg.data.flight);
       this.field('#link-objective').textContent = String(msg.data.goal);
     });
-    for(const [index,[name]] of landmarks.entries()){
-      const button=document.createElement('button');
-      button.textContent=name;
-      button.onclick=()=>net.sendGameEvent('waypoint',{index},net.room?.hostId);
-      this.field('#link-destinations').append(button);
-    }
     this.bindTouches();
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
@@ -705,6 +703,36 @@ export class CrewLink {
 
   private pilot(){
     return net.players.find(p=>p.id===net.playerId)?.aircraftId ?? net.room?.hostId;
+  }
+
+  // The active pilot's telemetry is authoritative, including on a late
+  // station transfer that never saw the pre-flight map selection.
+  private destinations(alpine:boolean,destination:unknown){
+    const grid=this.field('#link-destinations');
+    const map=alpine?'queenstown':'tasman';
+    if(grid.dataset.map!==map){
+      grid.dataset.map=map;
+      grid.replaceChildren();
+      for(const [index,[name]] of (alpine?queenstownLandmarks:landmarks).entries()){
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=name;
+        button.onclick=()=>{
+          const pilot=this.pilot();
+          if(!pilot || !this.received || performance.now()-this.received>2500 ||
+             this.returnedToRoom || this.field('#link-navigation').hidden ||
+             (net.mySeat!=='ops' && net.mySeat!=='gunner'))return;
+          net.sendGameEvent('waypoint',alpine?{index,queenstown:true}:{index},pilot);
+        };
+        grid.append(button);
+      }
+    }
+    // Preserve focus while steering. Only change the highlight after the
+    // pilot has accepted the destination or cycled to another landmark.
+    for(let i=0;i<grid.children.length;i++){
+      const button=grid.children[i],selected=String(i===destination);
+      if(button.getAttribute('aria-pressed')!==selected)button.setAttribute('aria-pressed',selected);
+    }
   }
 
   private sendMark(){
@@ -913,7 +941,7 @@ export class CrewLink {
     view.hidden=!active || this.resultVisible;
     this.field('#link-tools').hidden=!active;
     this.field('#link-swap').hidden=!active;
-    this.field('#link-mouse').hidden=!active || !!this.raftPhase || this.bailing;
+    this.field('#link-mouse').hidden=!active || !!this.raftPhase || this.bailing || !this.field('#link-navigation').hidden;
     const observer=role==='gunner' && !this.armed;
     this.field('[data-action=fire]').hidden=observer;
     view.querySelector('option[value="below"]')!.textContent=this.bombStation && this.rack?.ordnance!=='torpedo'?'Live · Bombsight':this.floodPhase && this.floodPhase!=='air'?'Live · Hull':'Live · Downward';
@@ -992,11 +1020,13 @@ export class CrewLink {
 
   private showKits(){
     const me=net.players.find(p=>p.id===net.playerId);
-    this.field('[data-station=wingman]').textContent=this.canyonRace?'Wingman · Race a Catalina':this.raftDrill?'Wingman · Catalina rescuer':'Wingman · Fly your own aircraft';
+    this.field('[data-station=wingman]').textContent=this.canyonRace?'Wingman · Race a Catalina':this.raftDrill?'Wingman · Catalina rescuer':
+      this.alpineFlight && this.leadKit?'Wingman · '+this.leadKit:'Wingman · Fly your own aircraft';
     if(me?.seat==='wingman'){
       const number=net.players.filter(p=>p.seat==='wingman').indexOf(me)+1;
       this.field('#link-wingman p').textContent=this.raftDrill
         ? 'Catalina rescuer · Fly to the SOS. After the flare, hold on water within 60 m at 23 kt or less for 3 s.'
+        : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over Queenstown. The host chooses the aircraft type.'
         : 'Wingman '+number+' · You fly your own aircraft when the host launches.';
     }
     const selectable=this.wingMode==='choice';
@@ -1064,6 +1094,7 @@ export class CrewLink {
       ? data.loadout : undefined;
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
+    this.alpineFlight=data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked';
     this.raftDrill=data.map==='tasman' && this.wingMode==='locked';
     // A host can change flight type without a room or seat update.
     if(net.room && (wasRace!==this.canyonRace || wasWaiting!==this.raceWaiting))this.render();
@@ -1544,6 +1575,8 @@ export class CrewLink {
     const station=this.pilot()+'-'+net.mySeat;
     if(this.station!==station){
       this.station=station;
+      this.field('#link-navigation').hidden=true;
+      this.field('#link-remote').classList.remove('navigating');
       this.bailing=false;
       this.clearRack();
       this.showFlood();
@@ -1834,10 +1867,12 @@ export class CrewLink {
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
+    const alpine=snap.airfield?.queenstown===true;
+    const altitude=alpine && snap.airfield?.asl!==undefined?Math.round(snap.airfield.asl)+' m ASL':Math.round(snap.altitudeMeters)+' m';
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
-      : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
+      : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + altitude + '   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
         (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
-    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const act=snap.director;
@@ -1850,8 +1885,8 @@ export class CrewLink {
     const guidance=rack?.ordnance==='torpedo' ?
       snap.ordnanceNote || (rack.reload?'Reload '+rack.reload+'s':cue?.warning ||
         (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
-    const result=(snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
-      ? {title:snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
+    const result=(alpine || snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
+      ? {title:alpine?(snap.standings?.rejoin?'Queenstown · Rejoining':'Queenstown · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     const frame=snap.missionState==='playing'?this.signals:undefined;
@@ -1880,7 +1915,9 @@ export class CrewLink {
           flightId:p.id===seats.ops && p.ready?rack?.flightId:undefined,
           gunHits:p.id===seats.gunner?snap.gunHits:undefined,
           reload:snap.mitchell?snap.bombs?.reload:undefined,goal:stationResult?.title??(act?goal+' · '+act.hint:goal),
-          sortie,navigation:!!snap.airfield && !stationResult && !bail,result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
+          sortie,navigation:!!snap.airfield && !stationResult && !bail,
+          queenstown:alpine||undefined,destination:snap.airfield?.destination,
+          result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
         },p.id);
       }
     }

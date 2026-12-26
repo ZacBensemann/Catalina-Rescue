@@ -81,6 +81,7 @@ solo.modes.push(...flight.modes);
 for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
 multi.modes.push(['formation','Free flight','Explore the Pacific with your crew',flight.symbol]);
 multi.modes.push(['coop-tasman','Free flight · Tasman','Share a cockpit or fly a liferaft rescue',flight.modes.find(m=>m[0]==='tasman')![3]]);
+multi.modes.push(['coop-queenstown','Free flight · Queenstown','Fly in formation over Lake Wakatipu',flight.modes.find(m=>m[0]==='queenstown')![3]]);
 const groups=[solo,multi];
 
 function icon(path:string){
@@ -90,6 +91,7 @@ function icon(path:string){
 
 function sortie(id:string){
   if(id==='coop-tasman')return 'tasman';
+  if(id==='coop-queenstown')return 'queenstown';
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom'||id==='coop-custom')return '';
   if(['formation','naval','breakwater','coastal','coop-coastal','blackout','coop-blackout','deck'].includes(id))return 'free';

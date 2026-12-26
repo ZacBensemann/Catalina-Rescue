@@ -97,6 +97,13 @@ def capture(browser, url, start, args):
         else:
             expect(guide).to_contain_text('NZQN')
             expect(guide).to_contain_text('KM /')
+        if args.touch and start == 'bay':
+            nav = page.locator('#touch-destination')
+            expect(nav).to_be_in_viewport(ratio=.95)
+            nav.tap()
+            expect(guide).to_contain_text('Queenstown Bay')
+            nav.tap()
+            expect(guide).to_contain_text('Ben Lomond')
         if not args.touch:
             page.mouse.move(800, 450)
         page.evaluate("""async()=>{

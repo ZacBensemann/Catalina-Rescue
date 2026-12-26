@@ -318,6 +318,7 @@ export class MultiplayerClient {
   private lastInputSentAt = -Infinity;
   private lastInputBits = -1;
   private lastSnapSentAt = -Infinity;
+  private loneAlpineSnapshot?: {flightId:unknown; at:number};
   private lastWingSentAt = -Infinity;
   private lastArenaPoseAt = -Infinity;
   private lastArenaId?: unknown;
@@ -493,6 +494,7 @@ export class MultiplayerClient {
 
   private resetFlightState(): void {
     this.lastInputSentAt = this.lastSnapSentAt = this.lastWingSentAt = -Infinity;
+    this.loneAlpineSnapshot = undefined;
     this.lastArenaPoseAt = -Infinity;
     this.lastArenaId = this.lastArenaLife = undefined;
     this.latestWorld = null;
@@ -624,7 +626,7 @@ export class MultiplayerClient {
         }
       }
       const reply=await this.awaitReply<RoomStateMsg|false>(
-        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true});
+        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true,alpineFlight:true});
       return reply || null;
     } finally {
       this.joining=false;
@@ -756,14 +758,23 @@ export class MultiplayerClient {
     return true;
   }
 
-  /** Host: broadcast authoritative world state. Call every frame; throttled to 20Hz. */
+  /** Host: 20 Hz for guests, 1 Hz for the lone alpine host's relay registration. */
   broadcastWorldSnapshot(snapshot: Omit<WorldSnapshot, 'tick'> & { tick?: number }, nowMs: number = now()): boolean {
     if (!this.inRoom || !this.isHost) return false;
-    if (nowMs - this.lastSnapSentAt < 1000 / SNAPSHOT_SEND_HZ - 2) return false;
-    if (this.players.length < 2 || this.congested()) return false;
+    const alone = this.players.length < 2;
+    if (alone) {
+      // Register new flights immediately, even before a compatible guest joins.
+      if (snapshot.extra?.alpineFlight !== true) return false;
+      const last = this.loneAlpineSnapshot;
+      if (last && last.flightId === snapshot.extra.flightId && nowMs - last.at < 1000) return false;
+    } else if (nowMs - this.lastSnapSentAt < 1000 / SNAPSHOT_SEND_HZ - 2) return false;
+    if (this.congested()) return false;
     const tick = snapshot.tick ?? ++this.snapTick;
     if (!this.send(packWorldSnapshot({ ...snapshot, tick }, nowMs))) return false;
-    this.lastSnapSentAt = nowMs;
+    if (alone) {
+      this.loneAlpineSnapshot = {flightId:snapshot.extra?.flightId,at:nowMs};
+      this.lastSnapSentAt = -Infinity; // No wait for the first guest frame.
+    } else this.lastSnapSentAt = nowMs;
     return true;
   }
 

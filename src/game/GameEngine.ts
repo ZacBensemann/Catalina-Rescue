@@ -34,6 +34,7 @@ import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
 import {queenstownTagStart} from './TagRound';
+import {alpineLeadStart} from './AlpineJoin';
 import { AirTag } from './AirTag';
 import { EvacCoop } from './EvacCoop';
 import { FireCoop } from './FireCoop';
@@ -88,7 +89,7 @@ import { Tasman, landmarks, course, strip, runwayPosition } from '../world/Tasma
 import { Mitchell } from '../entities/Mitchell';
 import { LandPlane } from '../entities/LandPlane';
 import type { Conditions } from '../types';
-import { FlightDynamics, landStats } from '../physics/FlightDynamics';
+import { FlightDynamics, landStats, rotationSpeedMs } from '../physics/FlightDynamics';
 import { EnemyTacticsAI } from '../ai/EnemyTacticsAI';
 import {engineSettings} from './EngineControls';
 import { localSeat } from '../ui/FlightSettings';
@@ -180,6 +181,7 @@ export class GameEngine {
   private parkingBrake=false;
   private braking=false;
   private hasFlown=false;
+  private climbCueUntil=0;
   private landing='';
   get chart(){return this.tasman?.chart;}
   setConditions(conditions:Conditions){if(this.config)this.config.conditions=conditions;this.weatherSystem?.setConditions(conditions);}
@@ -982,7 +984,7 @@ export class GameEngine {
       const value=this.input.getFlaps();
       this.input.setFlaps(value===1?0:value+.5);
       return this.input.getFlaps();
-    });
+    },()=>this.input.nextDestination());
     document.documentElement.classList.toggle('touch-flight',active);
   }
   private touchGroundHeld=false;
@@ -1213,11 +1215,12 @@ export class GameEngine {
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
         this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
-      if (!multiplayer.isHost || !this.tasman || msg.kind!=='waypoint' || !msg.from) return;
-      const seats=multiplayer.room?.seats;
+      if (!multiplayer.playerId || !this.tasman || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
+          !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
+      const seats=multiplayer.crewSeats(multiplayer.playerId);
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
       const value=msg.data?.index;
-      if(typeof value==='number' && Number.isInteger(value) && landmarks[value]) this.destination=value;
+      if(typeof value==='number' && Number.isInteger(value) && (this.config.queenstown?queenstownLandmarks:landmarks)[value]) this.destination=value;
     });
     watchViewport(this.handleResize);
     window.addEventListener('gamepadconnected',()=>this.refreshTouch());
@@ -1357,6 +1360,7 @@ export class GameEngine {
     // The Tasman airfield simulator has its own control loop. Competitive
     // flights share the terrain but keep their normal referee and aircraft.
     const nz = config.region === 'tasman';
+    const alpineFlight=nz && !!config.queenstown && config.sortie==='free' && multiplayer.inRoom;
     const useTasman=nz || !!config.tasmanArena;
     this.camera.fov=64;
     this.camera.far = 50000;
@@ -1450,7 +1454,7 @@ export class GameEngine {
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
       if(config.queenstown){
-        const entry=queenstownStart(start,config.airSpawn);
+        const entry=alpineFlight && start!=='air'?alpineLeadStart():queenstownStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.skydive){
         const run=jumpStart();
@@ -1466,6 +1470,7 @@ export class GameEngine {
       this.braking=false;
       this.landing='';
       this.hasFlown=start==='air';
+      this.climbCueUntil=0;
       if(start!=='air') this.input.setFlaps(0.5);
       if(model!=='catalina'){
         this.aircraft.root.visible=false;
@@ -1542,11 +1547,17 @@ export class GameEngine {
     }
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
     this.radialSmoke.reset();
-    this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
-      ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
-          (x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,config.pacificMap,config.allySkill,config.difficulty)
+    this.formation = !this.arena && (!nz || alpineFlight) && (config.sortie==='free' || config.sortie==='dogfight')
+      ? new Formation(this.scene,config.sortie,alpineFlight?0:config.escorts ?? 0,this.flight.position,
+          (x,z)=>this.world.getIslandCollisionHeight(x,z),config.duel,alpineFlight?'lagoon':config.pacificMap,config.allySkill,config.difficulty)
       : undefined;
     if(this.formation){
+      if(alpineFlight){
+        this.formation.alpineFlight=this.formation.queenstown=true;
+        this.formation.alpineModel=config.model??'cessna';
+        this.formation.alpineStart=config.start??'runway';
+        this.formation.alpineSpawn=config.airSpawn==='bay'||config.airSpawn==='peaks'?config.airSpawn:undefined;
+      }
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.carrierStart=!!this.carrier;
       this.formation.livery=livery?.id??'stock';
@@ -1869,13 +1880,14 @@ export class GameEngine {
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
       if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena &&
-          !!world.extra?.queenstown===!!this.config.queenstown){
+          !!world.extra?.queenstown===!!this.config.queenstown && !!world.extra?.alpineFlight===this.formation.alpineFlight){
         if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
           // Recreate objectives, damage state and enemies on a same-mode host retry.
           this.startMission(this.config);
         }
         if(this.formation?.joinedId===undefined){
-          this.formation?.join(this.flight,world,(x,z)=>this.world.getIslandCollisionHeight(x,z));
+          const start=this.formation?.join(this.flight,world,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height);
+          if(start)this.enterAlpineFormation(start);
           this.cameraRig.reset();
         }
       }
@@ -1970,10 +1982,20 @@ export class GameEngine {
     this.coopCrew.say('PILOT','Aircraft contact! Break formation!', 'warn','friendly_contact',4);
   }
 
+  // A late arrival can join in the air even if the room launched cold.
+  private enterAlpineFormation(start:NonNullable<MissionConfig['start']>){
+    this.parkingBrake=start==='cold';
+    this.braking=false;
+    this.landing='';
+    this.hasFlown=start==='air';
+    this.climbCueUntil=0;
+    this.input.setFlaps(start==='air'?0:.5);
+  }
+
   private recoverWing(){
     if(this.aircraft.hull>0 || this.missionState!=='defeat')return;
     this.service.interrupt();
-    const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z));
+    const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height);
     if(!recovery)return;
     const {result,mission}=recovery;
     this.score=mission.score;
@@ -1995,6 +2017,7 @@ export class GameEngine {
     this.director=new MissionDirector(this.coopCrew);
     this.input.resetControls();
     this.touch?.reset();
+    if(recovery.alpineStart)this.enterAlpineFormation(recovery.alpineStart);
     this.cameraRig.reset();
     if(this.wildfire)this.flight.passengerKg=this.wildfire.hud.litres;
     if(this.formation?.evacCoop)this.flight.passengerKg=this.formation.evacCoop.passengers*75;
@@ -2232,6 +2255,7 @@ export class GameEngine {
         : physHit.terrainDamage>=100 ? (this.flight.grounded && this.flight.gearExtension < 1 ? 'Landing gear not locked down' : 'Hard ground impact')
         : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
+      if(wasGrounded && !this.flight.grounded && this.flight.onRunway)this.climbCueUntil=this.simTime+5;
       if(!this.flight.grounded && this.flight.telemetry.altitudeMeters>10){this.hasFlown=true;this.landing='';}
       if(wasGrounded===false && this.hasFlown && this.flight.grounded && !this.impactReason && this.flight.onRunway){
         this.hasFlown=false;this.score+=500;this.landing='LANDED +500';
@@ -2485,6 +2509,13 @@ export class GameEngine {
 
     if(this.tasman && !this.config.tasmanArena){
       const f=this.flight;
+      if(this.formation?.alpineFlight){
+        const lead=this.formation.update(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.entities);
+        if(lead && lead.mission.state!=='playing' && this.aircraft.hull>0){
+          this.missionState=lead.mission.state;
+          this.impactReason='Lead flight ended';
+        }
+      }
       const rescue=this.tasmanFlight;
       if(rescue?.order){
         rescue.fly(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.world.getWaveHeight(rescue.x,rescue.z,this.simTime,weather.seaState),this.input.approachAssist,this.input.keyLabel('assist'));
@@ -2497,8 +2528,8 @@ export class GameEngine {
         }
       }
       this.gearContact?.update(this.config.model??'cessna',f.position,f.quaternion,f.gearExtension);
-      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,this.simTime,this.flight.position);
-      this.world.update(this.simTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
+      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position);
+      this.world.update(environmentTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
       if(f.engineRunning && this.missionState==='playing') this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall,f.engineControls?.pitch);
       else this.sound.stopContinuous();
@@ -2969,12 +3000,16 @@ export class GameEngine {
   }
 
   private fieldStatus(){
-    const f=this.flight, mins=Math.floor(this.weatherSystem.hour*60);
+    const f=this.flight, mins=Math.floor((this.sharedSky??this.weatherSystem).hour*60);
     const model=this.config.model==='cessna'?'C172':isFighter(this.config.model)?fighters[this.config.model].label.toUpperCase():'PBY';
     const clock=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
     const [destination,x,z]=(this.config.queenstown?queenstownLandmarks:landmarks)[this.destination];
+    const rotation=rotationSpeedMs[this.config.model??'cessna'];
+    const takeoff=f.telemetry.airspeedMs>=rotation?(this.showTouch?'ROTATE':this.input.keyLabel('pitchUp')+' ROTATE')+' / 10° NOSE UP':
+      (this.showTouch?'POWER':this.input.keyLabel('throttleUp')+' POWER')+' / ROTATE AT '+Math.ceil(rotation*1.94384)+' KT';
     const hint=!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
-      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.queenstown?'RWY 05':'RWY 02')+' / '+this.input.keyLabel('throttleUp')+' POWER / '+this.input.keyLabel('pitchUp')+' ROTATE':
+      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.queenstown?'RWY 05':'RWY 02')+' / '+takeoff:
+      this.simTime<this.climbCueUntil?'EASE TO 10° NOSE UP / BUILD SPEED':
       f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
       (this.config.queenstown && !this.destination && queenstownFinal(f.position,f.velocity)) ||
       destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
@@ -3064,7 +3099,7 @@ export class GameEngine {
     const latestRadio = this.coopCrew.getLatestMessage();
     const radio=latestRadio && this.simTime-latestRadio.time<5.5?latestRadio:undefined;
     const marking=this.canMark();
-    this.touch?.markAvailable(marking);
+    this.touch?.markAvailable(marking,!!this.tasman && !this.config.tasmanArena && !this.config.skydive && !this.config.tasmanDrill && !this.config.tasmanPilot);
     const crewSignals=marking?{
       radio:radio && {id:radio.id,speaker:radio.speaker,text:radio.text,priority:radio.priority},
       marks:this.coopCrew.getActivePings().map(p=>{

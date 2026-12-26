@@ -47,6 +47,35 @@ async function connected(t,host=true){
   return {net,socket,events,beat,seat};
 }
 
+test('A lone alpine flight registers at 1 Hz, resumes immediately for guests and resets on return or rehosting',async t=>{
+  const {net,socket,seat}=await connected(t);
+  const send=(at,flightId=1,alpineFlight=true)=>net.broadcastWorldSnapshot({
+    ship:{pos:{x:0,y:48.5,z:0},vel:{x:0,y:0,z:0},quat:{x:0,y:0,z:0,w:1},gear:1,hull:1,flaps:0,throttle:0},
+    turret:{yaw:0,pitch:0,firing:false},objectives:[],enemies:[],
+    mission:{state:'playing',missionTime:0,score:0,rescued:0,defused:0,enemiesDestroyed:0},
+    extra:{sortie:'free',map:'lagoon',queenstown:true,alpineFlight,alpineModel:'cessna',alpineStart:'cold',flightId}
+  },at);
+  assert.equal(send(0,1,false),false);
+  for(let ms=0;ms<2000;ms+=10)assert.equal(send(ms),ms%1000===0);
+  assert.ok(send(2000));
+  assert.ok(send(2001,2));
+  socket.message({...net.room,players:[...net.players,{id:'guest',seat:'wingman'}]});
+  assert.ok(send(2002,2));
+  assert.equal(send(2020,2),false);
+  assert.ok(send(2052,2));
+  socket.message({...net.room,players:net.players.slice(0,1)});
+  assert.equal(send(2053,2),false);
+  socket.message({t:'evt',kind:'returnToLobby',from:'me',data:{}});
+  assert.ok(send(2054,2));
+  net.leaveRoom();
+  seat(socket,true);
+  socket.bufferedAmount=100000;
+  assert.equal(send(2055,2),false);
+  socket.bufferedAmount=0;
+  assert.ok(send(2056,2));
+  assert.deepEqual(socket.sent.filter(m=>m.t==='snap').map(m=>m.ts),[0,1000,2000,2001,2002,2052,2054,2056]);
+});
+
 test('Heartbeat timeout closes the old transport once and leaves an immediate reconnect intact',async t=>{
   const {net,socket,events,beat,seat}=await connected(t);
   const lateClose=socket.onclose,lateMessage=socket.onmessage;

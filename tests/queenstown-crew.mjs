@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks,stripTypeScriptTypes} from 'node:module';
+import {readFileSync} from 'node:fs';
+
+const hooks=registerHooks({
+  resolve(name,ctx,next){
+    return next(name.startsWith('.') && !/\.\w+$/.test(name)?name+'.ts':name,ctx);
+  },
+  load(url,ctx,next){
+    if(url.endsWith('.css'))return {shortCircuit:true,format:'module',source:''};
+    if(!url.endsWith('.ts'))return next(url,ctx);
+    return {shortCircuit:true,format:'module',source:stripTypeScriptTypes(
+      readFileSync(new URL(url),'utf8'),{mode:'transform'})};
+  }
+});
+const {CrewLink}=await import('../src/ui/CrewLink.ts');
+const {multiplayer:net}=await import('../src/net/MultiplayerClient.ts');
+hooks.deregister();
+
+function station(t,id){
+  function element(){
+    const attrs=new Map();
+    return {dataset:{},children:[],append(child){this.children.push(child)},
+      replaceChildren(){this.children=[]},querySelectorAll(){return this.children},
+      getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
+  }
+  const players=[{id:'lead',host:true,seat:'pilot'},{id:'wing',seat:'wingman'},
+    {id:'navigator',seat:'ops',aircraftId:'wing'}];
+  const before={_playerId:net._playerId,_room:net._room,_status:net._status};
+  Object.assign(net,{_playerId:id,_room:{hostId:'lead',players},_status:'in_room'});
+  t.after(()=>Object.assign(net,before));
+  const events=[];
+  t.mock.method(net,'sendGameEvent',(...msg)=>events.push(msg));
+  globalThis.document={createElement:element};
+  t.after(()=>{delete globalThis.document});
+  const fields=new Map();
+  const field=selector=>{
+    if(!fields.has(selector))fields.set(selector,element());
+    return fields.get(selector);
+  };
+  const link=Object.assign(Object.create(CrewLink.prototype),{
+    field,canyonRace:false,raceWaiting:false,received:performance.now(),nextUpdate:0
+  });
+  return {link,field,events};
+}
+
+test('Queenstown locked crew cards follow the host choice without exposing kit or Pacific votes',t=>{
+  const {link,field}=station(t,'wing');
+  for(const kit of ['lead','wing'])field('#link-names').append({dataset:{kit}});
+  const plan={choice:'coop-queenstown',brief:'Queenstown',map:'queenstown',queenstown:true,wingMode:'locked'};
+  for(const leadKit of ['Cessna 172','PBY Catalina']){
+    link.preview({...plan,leadKit});
+    assert.equal(field('#link-briefing').dataset.map,'queenstown');
+    for(const selector of ['#link-kit','#link-arena-loadout','#link-ballot'])assert.equal(field(selector).hidden,true);
+    assert.ok(field('#link-wingman p').textContent.includes(leadKit));
+    for(const card of field('#link-names').children)assert.equal(card.textContent,leadKit);
+  }
+  link.preview({map:'tasman',choice:'coop-tasman',wingMode:'locked',brief:'Liferaft drill'});
+  assert.match(field('#link-wingman p').textContent,/Catalina rescuer/);
+});
+
+test('wing instruments identify the alpine chart, ASL altitude and accepted waypoint',t=>{
+  const {link,events}=station(t,'wing');
+  link.update({missionState:'playing',objectives:[],speedKnots:102,altitudeMeters:200,hullRatio:1,
+    airfield:{queenstown:true,model:'Cessna 172',clock:'11:00',hint:'Lake Wakatipu',destination:8,asl:510}});
+  assert.equal(events.length,1);
+  const [[kind,msg,to]]=events;
+  assert.equal(kind,'instruments');
+  assert.equal(to,'navigator');
+  assert.equal(msg.queenstown,true);
+  assert.equal(msg.navigation,true);
+  assert.equal(msg.destination,8);
+  assert.match(msg.flight,/510 m ASL/);
+  assert.match(msg.sortie,/Queenstown/);
+  assert.match(msg.goal,/Lake Wakatipu/);
+});
+
+test('Ops navigates the selected wing, preserves focus, and clears alpine destinations on region change',t=>{
+  const {link,field,events}=station(t,'navigator');
+  link.destinations(true,0);
+  const grid=field('#link-destinations');
+  assert.equal(grid.children.length,9);
+  assert.equal(grid.children[0].textContent,'NZQN');
+  const last=grid.children[8];
+  assert.equal(last.textContent,'Lake Wakatipu');
+  last.onclick();
+  assert.deepEqual(events,[['waypoint',{index:8,queenstown:true},'wing']]);
+  assert.equal(last.getAttribute('aria-pressed'),'false');
+  link.destinations(true,8);
+  assert.equal(grid.children[8],last);
+  assert.equal(last.getAttribute('aria-pressed'),'true');
+  link.returnedToRoom=true;
+  last.onclick();
+  assert.equal(events.length,1);
+  link.returnedToRoom=false;
+  net.players.find(p=>p.id==='navigator').aircraftId='lead';
+  link.destinations(false,0);
+  assert.equal(grid.children.length,8);
+  assert.equal(grid.children[0].textContent,'NZMK');
+  grid.children[1].onclick();
+  assert.deepEqual(events[1],['waypoint',{index:1},'lead']);
+});

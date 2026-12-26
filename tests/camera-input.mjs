@@ -38,6 +38,31 @@ test('A repeating camera key cannot retrigger on focus return',t=>{
   assert.equal(count(),2);
 });
 
+test('Remapped destination key, controller button and mobile NAV advance one landmark each',t=>{
+  const actions=[];
+  const input=new InputManager({onLandAction:action=>actions.push(action)});
+  t.after(()=>{input.dispose();pads=[];});
+  const pad={id:'Xbox Wireless Controller',mapping:'standard',connected:true,index:0,axes:[0,0,0,0],
+    buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  pads=[pad];
+  input.setBindings({version:1,keys:{destination:'KeyJ'},axes:{},buttons:{
+    destination:{deviceKey:deviceKeyForGamepad(pad),deviceName:pad.id,buttonIndex:3}
+  }});
+  const key=(code,repeat=false)=>listeners.get('keydown')({code,repeat,target:null});
+  key('KeyT');
+  assert.deepEqual(actions,[]);
+  key('KeyJ');
+  key('KeyJ',true);
+  assert.deepEqual(actions,['destination']);
+  const poll=()=>input.getPilotInput({role:'pilot',control:'keyboard',gamepadIndex:-1},true);
+  poll();
+  pad.buttons[3]={pressed:true,value:1};
+  poll();poll();
+  assert.deepEqual(actions,['destination','destination']);
+  input.nextDestination();
+  assert.deepEqual(actions,['destination','destination','destination']);
+});
+
 for(const [id,mapping,button] of [
   ['Xbox Wireless Controller','standard',3],
   ['Alpha Flight Controls (STANDARD GAMEPAD Vendor: 294b Product: 1900)','standard',2],

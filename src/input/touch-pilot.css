@@ -83,7 +83,7 @@ html.touch-flight #touch-fire {
 html.touch-flight #touch-fire:active {background:#e46521}
 /* Keep the marker beside the steering thumb. The bailout and weapon
    controls stay on the opposite side of the screen. */
-html.touch-flight #touch-mark {
+html.touch-flight :is(#touch-mark,#touch-destination) {
   position:absolute;
   pointer-events:auto;
   touch-action:manipulation;
@@ -98,9 +98,9 @@ html.touch-flight #touch-mark {
   padding:0;
   font:750 12px/1 system-ui;
 }
-html.touch-flight #touch-mark:active { color:#092331; background:#81ecd1 }
+html.touch-flight :is(#touch-mark,#touch-destination):active { color:#092331; background:#81ecd1 }
 @media(min-width:561px) and (max-width:620px) {
-  html.touch-flight #touch-pilot:not(.touch-custom) #touch-mark {
+  html.touch-flight #touch-pilot:not(.touch-custom) :is(#touch-mark,#touch-destination) {
     left:calc(max(14px,env(safe-area-inset-left)) + 116px);
     right:auto;
     width:clamp(42px,50% - 239px,54px);
@@ -108,7 +108,7 @@ html.touch-flight #touch-mark:active { color:#092331; background:#81ecd1 }
   }
 }
 @media(max-width:560px) {
-  html.touch-flight #touch-pilot:not(.touch-custom) #touch-mark {
+  html.touch-flight #touch-pilot:not(.touch-custom) :is(#touch-mark,#touch-destination) {
     left:calc(50% - 27px);
     right:auto;
     bottom:calc(max(12px,env(safe-area-inset-bottom)) + 57px);
