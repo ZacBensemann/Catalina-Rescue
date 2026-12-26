@@ -91,6 +91,7 @@ export interface WorldSnapshot {
 
 /** Pose of a remote wingman aircraft (each wingman simulates its own ship). */
 export interface WingmanState {
+  onWater?: boolean; // evacuation flights only
   flightId?: number;
   id: string;            // relay player id (filled in on receive)
   name: string;
@@ -165,6 +166,7 @@ export interface WorldSnapshotMsg {
 
 /** Wingman pose, wingman -> relay -> everyone else. */
 export interface WingmanStateMsg {
+  wet?: boolean;
   flightId?: number;
   t: 'wing';
   ts: number;
@@ -433,6 +435,7 @@ export function packWingmanState(w: Omit<WingmanState, 'id'>, ts: number): Wingm
   return {
     t: 'wing',
     flightId:w.flightId,
+    wet:w.onWater || undefined,
     ts: Math.round(ts),
     n: w.name.slice(0, 20),
     a: w.airframe,
@@ -448,6 +451,7 @@ export function unpackWingmanState(m: WingmanStateMsg): WingmanState {
   return {
     id: String(m.from ?? ''),
     flightId:m.flightId,
+    onWater:m.wet===true || undefined,
     name: typeof m.n === 'string' ? m.n : 'Wingman',
     airframe,
     pose: unpackShipPose(m.s),

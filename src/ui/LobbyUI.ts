@@ -12,8 +12,19 @@ import './dispatch-tools.css';
 import './dispatch.css';
 import './solo-setup.css';
 import './volcano-options.css';
+import './nature.css';
+import {natureNames} from '../game/FlightLabels';
+
+const natureOrders={
+  fire:'Protect the village. Line up the drop sight and press Fire or tap Drop. Skim the sea below 9 m at 20–110 kt to refill.',
+  hurricane:'Fly through the eyewall, sample the eye and escape through the far side. Match each altitude band.',
+  search:'Sweep the search area below 180 m. Follow the flare and taxi up to the raft at 25 kt or less.',
+  emergency:'Left engine out. Land between the orange buoys and slow below 25 kt.',
+  canyon:'Thread the gold arches low. Fast, centred passes score best. Try the Fjord or Rift Valley.',
+  tag:'Stay free for points. If tagged, stay within 150 m of another pilot for 2 seconds. Stay inside the 2 km arena. Highest score after 3 minutes wins.'
+};
 import './pause.css';
-import { closeModes, installModeLibrary, markMode, modeLibrary } from './ModeLibrary';
+import { closeModes, installModeLibrary, markMode, modeLibrary, natureMode } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
@@ -268,6 +279,8 @@ export class LobbyUI {
     const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
+    const evacuation=mode==='coop-volcano';
+    const nature=natureMode(mode);
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const teams=duel && select('fight-rules').value==='teams';
     const flags=teams && select('team-limit').value==='flags' && select('round-end').value!=='time';
@@ -278,14 +291,15 @@ export class LobbyUI {
     run.disabled=beta===0;
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
-    const reason=beta===0?'Beta ended. Leave the room to fly solo.'
+    if(nature==='tag' && !wings)run.disabled=true;
+    const reason=nature==='tag' && !wings?'Air Tag needs a wingman':beta===0?'Beta ended. Leave the room to fly solo.'
       : arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
-      : wings && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
+      : wings && !evacuation && !nature && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
     status.classList.toggle('waiting',!!reason);
     // The detailed rule follows the map. Keep card descriptions out of the room plan.
-    const sortieName=mode==='dogfight'?'Dogfight'
+    const sortieName=evacuation?'Volcanic Evacuation':nature?natureNames[nature]:mode==='dogfight'?'Dogfight'
       : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
       : mode==='free'?'Free flight'
       : mode==='circuit'?'Circuit':'Rescue';
@@ -325,6 +339,8 @@ export class LobbyUI {
         if(teams || !duel)parts.push(allies+(teams?' Red AI':' friendly AI')+(allies?' ('+label('ally-skill')+')':''));
       }
     }
+    if(evacuation)parts.push(label('volcano-difficulty'),label('volcano-incident'));
+    if(nature)parts.push(label('nature-difficulty'),label('nature-cloud'));
     const carrier=select('pacific-start').value==='carrier' && !select('pacific-start').parentElement!.hidden;
     if(arena)parts.push(carrier?'Team carriers · Fighters launch from deck when available':'Individual loadouts');
     else if(carrier)parts.push('CV-47 · '+label('pacific-plane'));
@@ -334,7 +350,7 @@ export class LobbyUI {
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
-    const wingMode=arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
+    const wingMode=evacuation || nature?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
     if(beta){
       this.betaClock=document.createElement('span');
       this.betaClock.id='dispatch-beta-clock';
@@ -348,7 +364,7 @@ export class LobbyUI {
     if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
     // Controller edits can be cancelled. Advertise only confirmed choices.
     const loadout=arena?this.hostLoadout(carrier):undefined;
-    const leadKit=loadout?arenaKitLabel(loadout.model,loadout.weapon)
+    const leadKit=evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
@@ -372,7 +388,7 @@ export class LobbyUI {
     const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier' &&
       value('pacific-plane')!=='catalina';
     const start=sortie==='tasman'?value('nz-start'):carrier?'carrier':'air';
-    const plane=sortie==='tasman'?value('nz-plane'):
+    const plane=natureMode(sortie)==='tag'?'corsair':sortie==='tasman'?value('nz-plane'):
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
     const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
     const pilot=activeProfile().id;
@@ -447,7 +463,7 @@ export class LobbyUI {
   }
 
   private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
-    if(document.documentElement.classList.contains('touch-flight')) return 'Drag the right stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
+    if(document.documentElement.classList.contains('touch-flight')) return 'Drag the stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
     if (gamepads.length === 0) {
       return keyboardHints();
     }
@@ -600,6 +616,13 @@ export class LobbyUI {
             <div>
               <label>Map <select id="pacific-map"></select></label>
               <div id="map-brief" aria-live="polite"></div>
+              <div id="nature-options" hidden>
+                <label>Difficulty<select id="nature-difficulty">${skillOptions}</select></label>
+                <label>Cloud base<select id="nature-cloud">
+                  <option value="120">Low · 120 m</option><option value="350" selected>Normal · 350 m</option><option value="700">High · 700 m</option>
+                </select></label>
+                <span id="nature-plane"></span>
+              </div>
               <div id="volcano-options" hidden>
                 <label>Difficulty <select id="volcano-difficulty">${skillOptions}</select></label>
                 <label>Incident <select id="volcano-incident" aria-describedby="volcano-incident-note">
@@ -1108,8 +1131,12 @@ export class LobbyUI {
     const fightOptions=this.container.querySelector<HTMLElement>('#escort-options')!;
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
-    const brief=(mode?:string)=>dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
+    const brief=(mode?:string)=>{
+      if(mode==='coop-volcano')return ['Volcanic Evacuation','Share three pickups. Taxi within 80 m at 35 kt or less. Every loaded plane must pass over the tender below 100 m.','Launch rescue'];
+      const nature=natureMode(mode);
+      return nature?[natureNames[nature],natureOrders[nature],nature==='fire'?'Launch water bomber':nature==='tag'?'Play Air Tag':'Launch flight']:dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined);
+    };
     const showFightBrief=()=>{
       const timed=roundEnd.value==='time';
       const objective=['rotating','control','flags'].includes(goal());
@@ -1191,6 +1218,7 @@ export class LobbyUI {
       if(sortie==='dogfight' && isArena() && !editing)syncAircraft(sortie);
     };
     const fields=this.container.querySelector<HTMLFieldSetElement>('#match-fields')!;
+    const natureOptions=fields.querySelector<HTMLElement>('#nature-options')!;
     const volcanoOptions=fields.querySelector<HTMLElement>('#volcano-options')!;
     const incidentPicker=volcanoOptions.querySelector<HTMLSelectElement>('#volcano-incident')!;
     const incident=()=>incidentPicker.value as keyof typeof incidentBriefs;
@@ -1206,7 +1234,9 @@ export class LobbyUI {
       for(const control of this.container.querySelectorAll<HTMLButtonElement>('#group-solo,[data-mode-choice],#btn-custom,#btn-launch')){
         control.disabled=locked;
       }
-      this.container.querySelector<HTMLButtonElement>('[data-mode-choice=volcano]')!.disabled=net.inRoom;
+      for(const button of this.container.querySelectorAll<HTMLButtonElement>('#list-solo [data-sortie]')){
+        if(button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
+      }
     };
     lockSetup();
     this.syncDogfight=status=>{
@@ -1215,7 +1245,14 @@ export class LobbyUI {
         hosting=net.isHost;
         lockSetup();
         // A pilot can open Host / Join with a solo challenge still selected.
-        if(inRoom && !volcanoOptions.hidden)choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=run]')!);
+        if(inRoom && !natureOptions.hidden){
+          const id=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+          if(id && !id.startsWith('coop-')){
+            const choice=id==='tag'?'coop-tag':id==='fire'?'coop-fire':'formation';
+            choose(this.container.querySelector<HTMLButtonElement>(`[data-mode-choice="${choice}"]`)!);
+          }
+        }
+        if(inRoom && !volcanoOptions.hidden)choose(this.container.querySelector<HTMLButtonElement>('[data-mode-choice=coop-volcano]')!);
         if(!inRoom){multiplayer=false;this.hostDraft=undefined;if(sortie==='dogfight')loadKit(true);}
         this.showProfile();
         ruleLabels();
@@ -1242,8 +1279,11 @@ export class LobbyUI {
       choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       const mode = button.dataset.sortie;
       maps.hidden=mode==='tasman';
-      volcanoOptions.hidden=mode!=='volcano';
-      if(mode==='volcano')describeIncident();
+      const nature=natureMode(mode);
+      natureOptions.hidden=!nature;
+      if(nature)natureOptions.querySelector('#nature-plane')!.textContent=nature==='tag'?'F4U Corsair · Unarmed':'PBY Catalina · '+(nature==='fire'?'Water bomber':'Rescue');
+      volcanoOptions.hidden=mode!=='volcano' && mode!=='coop-volcano';
+      if(!volcanoOptions.hidden)describeIncident();
       if(mode==='dogfight' && sortie!==mode && !restoring)loadKit();
       syncAircraft(mode);
       this.container.querySelector<HTMLElement>('#aircraft-options')!.hidden=mode!=='dogfight' && mode!=='free';
@@ -1296,7 +1336,7 @@ export class LobbyUI {
     this.mirrorSetup=(id,values)=>{
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
-      if(!selected || id==='volcano')return;
+      if(!selected || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
       multiplayer=true;
       for(const field of fields.querySelectorAll('select')){
         const value=values[field.id];
@@ -1323,7 +1363,8 @@ export class LobbyUI {
         if(sortie==='dogfight')loadKit();
       }
       const pick=(mode:string)=>choose(this.container.querySelector<HTMLButtonElement>(`[data-sortie="${mode}"]`)!);
-      if(['run','volcano','circuit','tasman'].includes(id))pick(id);
+      if(natureMode(id) || id==='coop-volcano')pick(id);
+      else if(['run','volcano','circuit','tasman'].includes(id))pick(id);
       else if(['formation','free','deck','naval','breakwater'].includes(id)){
         naval.value=id==='naval'?'3':id==='breakwater'?'breakwater':'0';
         if(id==='deck')starts.add(this.map);
@@ -1369,10 +1410,22 @@ export class LobbyUI {
           ? { role: 'pilot', control: 'gamepad', label: stick.shortName.slice(0, 12).toUpperCase(), gamepadIndex: stick.index }
           : { role: 'pilot', control: 'keyboard', label: 'KB', gamepadIndex: -1 };
       }
+      const nature=natureMode(this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie);
+      if(nature && !natureOptions.hidden){
+        if(net.inRoom && nature!=='fire' && nature!=='tag')return;
+        const difficulty=natureOptions.querySelector<HTMLSelectElement>('#nature-difficulty')!.value as Difficulty;
+        this.onLaunch({...cfg,sortie:'free',nature,natureSeed:Math.floor(Math.random()*0x100000000),
+          cloudBase:Number(natureOptions.querySelector<HTMLSelectElement>('#nature-cloud')!.value),
+          model:nature==='tag'?'corsair':'catalina',rescueRun:false,escorts:0,rescueCount:0,mineCount:0,
+          enemyFighters:0,enemyGunboats:0,difficulty,weather:nature==='hurricane'?'tropical_squall':'dynamic',
+          loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
+        return;
+      }
       if(!volcanoOptions.hidden){
-        if(net.inRoom)return;
+        const coop=!!this.container.querySelector('[data-sortie="coop-volcano"][aria-pressed=true]');
+        if(net.inRoom && !coop)return;
         const difficulty=volcanoOptions.querySelector<HTMLSelectElement>('#volcano-difficulty')!.value as Difficulty;
-        this.onLaunch({...cfg,model:'catalina',rescueRun:false,volcano:{seed:Math.floor(Math.random()*0x100000000),incident:incident()},
+        this.onLaunch({...cfg,sortie:coop?'free':undefined,model:'catalina',rescueRun:false,volcano:{seed:Math.floor(Math.random()*0x100000000),incident:incident()},
           rescueCount:3,mineCount:0,enemyFighters:0,enemyGunboats:0,escorts:0,difficulty,weather:'golden_clear',
           loadout:{...cfg.loadout,airframe:'rescue',engines:'standard',opsGear:'fast_winch'}});
         return;

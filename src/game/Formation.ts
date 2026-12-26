@@ -26,6 +26,12 @@ export class Formation {
   turret={...idle};
   boats=0;
   breakwater?:import('./Breakwater').Breakwater;
+  nature?:import('../types').MissionConfig['nature'];
+  natureSeed?:number;
+  cloudBase?:number;
+  fireCoop?:import('./FireCoop').FireCoop;
+  evacCoop?:import('./EvacCoop').EvacCoop;
+  airTag?:unknown;
   private readonly patrolPilots:{x:number,y:number,z:number}[]=[];
   advancePatrol(time:number,entities:MissionEntities){
     return this.breakwater?.update(time,entities.enemies,this.patrolPilots)??0;
@@ -64,12 +70,19 @@ export class Formation {
   readonly recovery=new WingRecovery();
 
   recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number){
-    if((!this.scores && !this.breakwater) || this.joinedId===undefined || net.mySeat!=='wingman')return;
+    if((!this.scores && !this.breakwater && !this.fireCoop && !this.evacCoop && this.nature!=='tag') || this.joinedId===undefined || net.mySeat!=='wingman')return;
     const world=net.getLatestSnapshot();
     if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
     const result=this.recovery.update(world.mission.missionTime,world.mission.state);
     this.scores?.sync(world.extra.scores);
     this.breakwater?.sync(world.extra.breakwater);
+    this.fireCoop?.read();
+    if(world.mission.state!=='playing' && this.evacCoop){
+      const {x,y,z}=f.position;
+      // The tender pass can complete during a wingman's six-second recovery.
+      // Consume the final manifest even though aircraft physics is suspended.
+      this.evacCoop.update(0,{x,y,z,speed:0,onWater:false});
+    }
     if(result==='rejoin'){
       this.joinedId=undefined;
       this.join(f,world,terrain);
@@ -175,7 +188,7 @@ export class Formation {
   }
 
   fire(origin:Vector3,direction:Vector3,speed:number,kind:number,dorsal=false){
-    if(!net.inRoom)return;
+    if(!net.inRoom || this.nature || this.evacCoop)return;
     const shot=[origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,speed,kind];
     if(net.isHost)this.distribute(shot);
     else if(net.mySeat==='wingman' && this.joinedId!==undefined && kind===1)
@@ -188,6 +201,7 @@ export class Formation {
   }
 
   receiveShot(from:string,kind:string,data:Record<string,unknown>,entities:MissionEntities){
+    if(this.nature || this.evacCoop)return;
     if(net.isHost && kind==='wingShot'){
       if(this.duel && from!==this.duelist)return;
       const shot=readShot(data.shot,this.flightId,data.flightId);
@@ -222,7 +236,7 @@ export class Formation {
     const world=guest?net.getInterpolatedSnapshot():null;
     // A rematch can begin before the interpolator retires the last wreck.
     // Never apply an earlier round's hull, hits or result to a fresh duel.
-    const shared=world?.extra?.sortie===this.mode && (!(this.duel || this.breakwater) || world.extra.flightId===this.joinedId)?world:null;
+    const shared=world?.extra?.sortie===this.mode && (!(this.duel || this.breakwater || this.nature || this.evacCoop) || world.extra.flightId===this.joinedId)?world:null;
     if(this.scores && net.isHost){
       for(const player of net.players){
         if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.scoreId??player.id,player.name);
@@ -256,10 +270,11 @@ export class Formation {
         const hp=Array.isArray(health)&&Number.isFinite(health[index])?health[index]:100;
         this.draw(dt,new Vector3().fromArray(row),new Quaternion().fromArray(row,3),.75,hp);
       }
-      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:this.turret});
+      net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,pose:this.pose(f,hull),turret:this.turret,
+        onWater:this.evacCoop && f.telemetry.isOnWater});
     } else if(!guest){
       this.escorts.update(dt,f.position,f.quaternion,entities);
-      this.contacts.record('lead',f);
+      if(!this.nature && !this.evacCoop)this.contacts.record('lead',f);
       this.escorts.ships.forEach((ship,i)=>{
         if(ship.integrity>0)this.contacts.record('ai'+i,ship);
       });
@@ -275,10 +290,10 @@ export class Formation {
           this.rivalPosition=this.models[this.used-1].root.position;
           this.escorts.trackWing(w.id,this.models[this.used-1].root.position,w.pose.vel,w.pose.hull);
         }
-        if(!guest)this.contacts.record('wing'+w.id,this.models[this.used-1].root);
+        if(!guest && !this.nature && !this.evacCoop)this.contacts.record('wing'+w.id,this.models[this.used-1].root);
       }
     }
-    if(!guest){
+    if(!guest && !this.nature && !this.evacCoop){
       this.contacts.resolve((id,part,other)=>{
         if(this.duel){
           // FriendlyContacts calls once per participant.
@@ -313,6 +328,13 @@ export class Formation {
       }
     });
     for(let i=this.used;i<this.models.length;i++)this.models[i].root.visible=false;
+    // Interpolate the lead aircraft visually, but consume the exact mission
+    // score from the same packet as the passenger manifest. The final tender
+    // bonus otherwise arrives one frame after the wingman's debrief freezes.
+    if(guest && this.evacCoop && this.joinedId!==undefined){
+      const latest=net.getLatestSnapshot();
+      if(latest?.extra?.flightId===this.joinedId && latest.extra.evac)return latest;
+    }
     return shared;
   }
 
@@ -323,13 +345,18 @@ export class Formation {
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
     if(!net.isHost || this.duelInterruption() || this.duel?.interruption || !net.players.some(p=>p.seat==='wingman'))return;
     const survivors=this.escorts.ships.filter(s=>s.integrity>0);
-    net.broadcastWorldSnapshot({
+    const finished=mission.state!=='playing';
+    const fire=this.fireCoop?.snapshot(finished);
+    const sent=net.broadcastWorldSnapshot({
       ship:this.pose(f,hull),turret:this.turret,mission,objectives:[],
       enemies:entities.enemies.map(e=>({id:e.id,kind:e.kind,pos:e.position,yaw:e.yaw,hpRatio:e.hp/e.maxHp,
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
       extra:{carrierStart:this.carrierStart || undefined,
+        nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,
+        volcano:this.evacCoop?.config,evac:this.evacCoop?.snapshot(),
         sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
         sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}
     });
+    if(sent && fire)this.fireCoop?.sent(finished);
   }
 }

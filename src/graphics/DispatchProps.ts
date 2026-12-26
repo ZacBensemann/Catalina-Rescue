@@ -2,6 +2,10 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
 import {Volcano} from './Volcano';
+import {FireScene} from './FireScene';
+import {arch} from './NatureScene';
+import {NatureWeather} from './NatureWeather';
+import {WeatherSystem} from '../physics/WeatherSystem';
 import type {DispatchOptions} from './DispatchScene';
 
 // Bake static fittings together. Each independently moving object gets one
@@ -197,11 +201,83 @@ function eruption(root:T.Group){
   return new Volcano(root,{x:0,y:height(0,0),z:0},height,new T.Vector3(-.699,.52,-.49));
 }
 
+// A ridge behind the hero aircraft, in the same coordinate frame as the
+// dispatch ocean. Use the flight renderer for all fire and smoke effects.
+function fireRidge(root:T.Group){
+  const segments=86;
+  const terrain=new T.PlaneGeometry(450,450,segments,segments).rotateX(-Math.PI/2);
+  const height=(x:number,z:number)=>{
+    const dx=x+254,dz=z+112;
+    const shoulder=Math.max(0,1-Math.hypot(dx,dz)/185);
+    const hill= -13+Math.pow(shoulder,.85)*(145+8*Math.sin(x*.073)+5*Math.cos(z*.141)
+      +6*Math.sin((x+z)*.18)+3*Math.sin(x*.71+z*.26));
+    return T.MathUtils.lerp(68,hill,T.MathUtils.smoothstep(Math.hypot(x+180,z+69),20,44));
+  };
+  const pos=terrain.attributes.position;
+  const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  const color=new T.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)-254,z=pos.getZ(i)-112,y=height(x,z);
+    pos.setXYZ(i,x,y,z);
+    color.setHex(y<9?0xe7c48c:y>83?0x525533:0x386038).multiplyScalar(.85+.35*Math.cos(x+z));
+    colors.setXYZ(i,color.r,color.g,color.b);
+  }
+  terrain.setAttribute('color',colors);
+  terrain.computeVertexNormals();
+  root.add(new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true,flatShading:true})));
+  const forest=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
+    new T.MeshLambertMaterial({flatShading:true}),680);
+  const tree=new T.Object3D();
+  let planted=0;
+  for(let i=0;i<forest.count;i++){
+    const a=i*2.39996,r=5.9*Math.sqrt(i)+5*Math.sin(235*i);
+    const x=-254+Math.cos(a)*r,z=-112+Math.sin(a)*r,y=height(x,z);
+    if(y<8||y>103 || Math.hypot(x+180,z+69)<24)continue;
+    const size=5.1+2.7*Math.sin(i*13);
+    tree.position.set(x,y+size*.37,z);
+    tree.scale.set(size,size*1.35,size);
+    tree.rotation.y=a;
+    tree.updateMatrix();
+    forest.setMatrixAt(planted,tree.matrix);
+    forest.setColorAt(planted++,color.setHex(i%3?0x4c7539:0x79812e).multiplyScalar(.89+.35*Math.sin(i)));
+  }
+  forest.count=planted;
+  root.add(forest);
+  const spot=(x:number,z:number)=>({x,z,y:height(x,z)});
+  const cells=[[-245,-75],[-251,-109],[-253,-143],[-219,-106]].map(([x,z])=>({
+    ...spot(x,z),heat:.88,wet:0
+  }));
+  const front={cells,village:spot(-180,-69),windX:-6,windZ:4,radius:38,drops:[],scooping:false};
+  const scene=new FireScene(root,height,new T.Vector3(-.699,.52,-.49));
+  return {update:(t:number)=>scene.update(t+5,front,root.position,root.position),dispose:()=>scene.dispose()};
+}
+
+function canyon(root:T.Group){
+  for(let i=0;i<2;i++){
+    const yaw=i?1.03:1.17;
+    const distance=i?510:220;
+    const gate={x:0,y:i?66:84,z:0,nx:0,nz:1,radius:92,name:'Arch'};
+    const stone=new T.Mesh(arch(gate,i),new T.MeshLambertMaterial({
+      side:T.DoubleSide,vertexColors:true,flatShading:true
+    }));
+    stone.position.set(-distance*Math.sin(yaw),0,-distance*Math.cos(yaw));
+    stone.rotation.y=yaw;
+    root.add(stone);
+    const guide=new T.Mesh(new T.TorusGeometry(42,1.55,6,52),
+      new T.MeshBasicMaterial({color:i?0x8fdfd8:0xffb236,toneMapped:false}));
+    guide.position.copy(stone.position).y=gate.y;
+    guide.rotation.y=yaw;
+    root.add(guide);
+  }
+}
+
 export class DispatchProps {
   private readonly root=new T.Group();
   private readonly escorts:T.Mesh[]=[];
   private flare?:T.Sprite;
   private volcano?:Volcano;
+  private fire?:ReturnType<typeof fireRidge>;
+  private storm?:{weather:NatureWeather,ambient:WeatherSystem,wind:T.Vector3};
 
   constructor(scene:T.Scene,opts:DispatchOptions){
     this.root.name='Dispatch scenery';
@@ -211,9 +287,15 @@ export class DispatchProps {
       ship.position.set(4,0,-105);
       this.root.add(ship);
     }
-    if(opts.sortie==='volcano')this.volcano=eruption(this.root);
+    if(opts.sortie==='volcano'||opts.sortie==='coop-volcano')this.volcano=eruption(this.root);
+    else if(opts.sortie==='fire'||opts.sortie==='coop-fire')this.fire=fireRidge(this.root);
+    else if(opts.sortie==='canyon')canyon(this.root);
+    else if(opts.sortie==='hurricane'){
+      this.storm={weather:new NatureWeather(scene,{hurricane:true,cloudBase:210}),
+        ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
+    }
     else if(opts.sortie==='tasman')this.root.add(airfield());
-    else if(opts.sortie==='dogfight'){
+    else if(opts.sortie==='dogfight' || opts.sortie==='tag' || opts.sortie==='coop-tag'){
       const escort=fighter(opts.carrier);
       this.escorts.push(escort,escort.clone());
       this.root.add(...this.escorts);
@@ -227,15 +309,25 @@ export class DispatchProps {
         this.escorts.length=0;
       }
     }else if(opts.sortie==='circuit')this.root.add(circuit());
-    else if(!opts.carrier && (opts.sortie==='run' || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater')){
+    else if(!opts.carrier && (opts.sortie==='run' || opts.sortie==='search' || opts.sortie==='emergency'
+      || opts.sortie==='custom' || opts.naval==='3' || opts.naval==='breakwater')){
       const p=new Paint();
-      transport(p,-395,-241);
-      if(opts.sortie==='run' || opts.sortie==='custom'){
-        p.oval(0xf38612,-350,1,-286,6,1.5,8);
-        p.oval(0x824521,-350,2,-286,4,1,6);
-        p.oval(0xffb728,-350,3,-286,3.2,2,4);
+      if(opts.sortie!=='search')transport(p,-395,-241);
+      if(opts.sortie==='run' || opts.sortie==='custom'||opts.sortie==='search'){
+        const [x,z]=opts.sortie==='search'?[-185,-63]:[-350,-286];
+        p.oval(0xf38612,x,1,z,6,1.5,8);
+        p.oval(0x824521,x,2,z,4,1,6);
+        p.oval(0xffb728,x,3,z,3.2,2,4);
         this.flare=smoke();
+        this.flare.position.set(x,2,z);
+        if(opts.sortie==='search')this.flare.scale.set(35,65,1);
         this.root.add(this.flare);
+      }else if(opts.sortie==='emergency'){
+        for(let i=0;i<7;i++)for(const side of [-1,1]){
+          const x=-122-i*29+side*11,z=-55-i*13-side*25;
+          p.oval(i===0?0xff6517:0xffaa20,x,1,z,3,3.8,3);
+          p.oval(0xfff4d5,x,2,z,3.1,.58,3.1);
+        }
       }else{
         transport(p,-330,-330);
         transport(p,-438,-355);
@@ -260,8 +352,14 @@ export class DispatchProps {
     this.root.scale.set(radius/1200,Math.max(65,summit)/1068,radius/1200);
   }
 
-  update(seconds:number){
+  update(seconds:number,camera?:T.PerspectiveCamera){
     this.volcano?.update(seconds,.86+.14*Math.sin(seconds*.64));
+    this.fire?.update(seconds);
+    if(this.storm && camera){
+      const {weather,ambient,wind}=this.storm;
+      wind.set(0,0,0);
+      weather.update(seconds,camera.position,ambient.getState(),wind,camera);
+    }
     for(let i=0;i<this.escorts.length;i++){
       const f=this.escorts[i],phase=seconds*.32+i*1.4;
       f.position.set(i?-46:-58,(i?119:124)+Math.sin(phase)*1.6,(i?-42:-18)+Math.sin(phase*.7)*4);
@@ -274,11 +372,16 @@ export class DispatchProps {
     this.root.removeFromParent();
     this.volcano?.dispose();
     this.volcano=undefined;
+    this.fire?.dispose();
+    this.fire=undefined;
+    this.storm?.weather.dispose();
+    this.storm=undefined;
     const geometry=new Set<T.BufferGeometry>();
     const materials=new Set<T.Material>();
     const textures=new Set<T.Texture>();
     this.root.traverse(obj=>{
       // Sprite geometry is shared globally by Three.
+      if(obj instanceof T.InstancedMesh)obj.dispose();
       if(obj instanceof T.Mesh)geometry.add(obj.geometry);
       if(obj instanceof T.Mesh || obj instanceof T.Sprite){
         const m=obj.material;

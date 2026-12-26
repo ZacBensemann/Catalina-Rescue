@@ -3,13 +3,15 @@ import type {Difficulty} from '../types';
 type Point = {x:number,z:number};
 type Pickup = Point & {name:string,people:number};
 /** World position in metres, horizontal speed in knots. */
-type Aircraft = Point & {y:number,onWater:boolean,speed:number};
+export type EvacAircraft = Point & {y:number,onWater:boolean,speed:number};
+type Aircraft=EvacAircraft;
 export type EvacCondition = 'Standard'|'Aftershocks'|'Heavy lift'|'Ashfall';
 
 export type EvacHud = Point & {
   routeName:string;
   condition:string;
   ashfall?:number;
+  team?:{own:number,delivered:number,boarding?:string};
   log:readonly {name:string,people:number,saved:boolean,seconds:number}[];
   phase:'pickup'|'extract'|'success'|'failed';
   hint:'approach'|'land'|'slow'|'loading'|'descend'|'return';
@@ -84,6 +86,35 @@ export class EvacMission {
 
   markLanding(){
     if(this.canGradeLanding)this.gradedSite=this.hud.site;
+  }
+
+  // One group must finish boarding the same plane. Changing pilots halfway
+  // through cannot transfer another aircraft's seconds on the water.
+  resetBoarding(){this.hud.loading=this.loaded=this.dryTime=0;}
+
+  get time(){return this.elapsed;}
+
+  // Wingmen follow the lead's manifest, but keep their own bearing, speed,
+  // shore distance and ash exposure. Never accept geography from the wire.
+  follow(plane:Aircraft,elapsed:number,phase:EvacHud['phase'],seconds:number,
+         window:number,loading:number,stops:readonly {saved:boolean,seconds:number}[]){
+    const h=this.hud;
+    if(stops.length!==h.log.length){
+      h.log=stops.map((s,i)=>({name:this.sites[i].name,people:this.sites[i].people,...s}));
+      h.aboard=h.missed=h.groupsSaved=0;
+      for(const stop of h.log){
+        if(stop.saved){h.groupsSaved++;h.aboard+=stop.people;}
+        else h.missed+=stop.people;
+      }
+      if(stops.length>0)this.target(stops.length,this.sites[stops.length-1]);
+    }
+    this.elapsed=elapsed;
+    h.phase=phase;
+    h.seconds=seconds;
+    h.window=window;
+    h.loading=loading;
+    this.guidance(plane);
+    this.eruption(plane);
   }
 
   constructor(sites:readonly Pickup[],tender:Point,volcano:Point & {y?:number},difficulty:Difficulty,
@@ -186,7 +217,7 @@ export class EvacMission {
     h.hazard=h.surge*smoothFalloff(radial*radial)*airborne*aloft;
   }
 
-  update(dt:number,plane:Aircraft):EvacHud {
+  update(dt:number,plane:Aircraft,allowDelivery=true):EvacHud {
     const h=this.hud;
     if(h.phase==='success'||h.phase==='failed'||!Number.isFinite(dt)||dt<0)return h;
     if(dt===0){
@@ -199,7 +230,7 @@ export class EvacMission {
     // window counts towards loading, even when a frame crosses two sites.
     do{
       this.guidance(plane);
-      if(h.phase==='extract' && h.distance<=h.radius && plane.y<100){
+      if(allowDelivery && h.phase==='extract' && h.distance<=h.radius && plane.y<100){
         h.phase='success';
         h.score+=h.aboard*100+(h.missed===0?500:0);
         break;

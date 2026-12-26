@@ -7,6 +7,8 @@ function write(el:HTMLElement,value:string){
 }
 
 function order(e:EvacHud,snap:HudSnapshot){
+  if(e.team?.boarding)return e.team.boarding+' boarding · '+Math.floor(e.loading*100)+'%';
+  if(e.phase==='extract' && e.team && !e.team.own)return 'Cover returning pilots · '+e.team.delivered+'/'+e.aboard+' safe';
   if(e.hint==='loading')return 'Hold steady · Boarding '+e.group+' · '+Math.floor(e.loading*100)+'%';
   if(e.hint==='slow')return 'Reduce power · Taxi '+Math.ceil(e.waterSpeed)+' kt / '+e.speedLimit+' kt max';
   if(e.hint==='land')return 'Touch down on water · Hold ≤ '+e.speedLimit+' kt.';
@@ -143,7 +145,8 @@ export class EvacDisplay {
     this.lastMissed=e.missed;
     if(e.distance<=e.radius || e.loading>0)this.noticeUntil=0;
     write(this.orders,now<this.noticeUntil?this.notice:order(e,snap));
-    write(this.aboard,e.aboard+'/'+e.total+' aboard'+(e.missed?' · '+e.missed+' missed':''));
+    write(this.aboard,e.team?(home?e.team.delivered+'/'+e.aboard+' safe':e.aboard+'/'+e.total+' team')+' · '+e.team.own+' aboard'
+      :e.aboard+'/'+e.total+' aboard'+(e.missed?' · '+e.missed+' missed':''));
     const ashfall=(e.ashfall??0)>.35 && e.surgeIn>8;
     write(this.surge,e.hazard>.1?'In ash':e.surgeIn<=0?'Surge active':ashfall?'Ashfall':'Surge in '+Math.ceil(e.surgeIn)+'s');
     this.panel.classList.toggle('danger',e.hazard>.1 || e.surgeIn<=5);

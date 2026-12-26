@@ -83,6 +83,8 @@ export class PacificWorld {
   private bounce!: THREE.DirectionalLight;
   private readonly lightLevel = {value: 1};
   private readonly horizonFog = {value: new THREE.Color(0xb8dce8)};
+  private readonly outputFog = {value: new THREE.Color(0xb8dce8)};
+  private readonly mist = {value:0};
   private readonly twilight = {value: 0};
   private readonly cloudDrift = {value: new THREE.Vector2()};
   private readonly dayEnvironment: number;
@@ -150,7 +152,7 @@ export class PacificWorld {
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: { ...this.skyUniforms, uMoonDir:{value:this.orbit.moon}, uLattice:{value:oceanLattice}, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.horizonFog },
+      uniforms: { ...this.skyUniforms, uMoonDir:{value:this.orbit.moon}, uLattice:{value:oceanLattice}, uDay: this.lightLevel, uTwilight: this.twilight, uDrift: this.cloudDrift, uHorizonFog: this.outputFog, uMist:this.mist },
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -169,6 +171,7 @@ export class PacificWorld {
         uniform float uTwilight;
         uniform vec2 uDrift;
         uniform vec3 uHorizonFog;
+        uniform float uMist;
         varying vec3 vDir;
 
         float hash(vec2 p) {
@@ -317,12 +320,15 @@ export class PacificWorld {
             night += vec3(0.68,0.79,1.0)*sunVis*(1.0-0.9*overcast)*(silver+0.093*halo);
             col = mix(night,col,uDay);
           }
-          col = mix(uHorizonFog, col, smoothstep(0.0,0.063+0.04*uStorminess,d.y));
+          col = mix(uHorizonFog, col, smoothstep(0.0,0.063+0.04*uStorminess,d.y)*(1.0-uMist));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
     const sky = new THREE.Mesh(skyGeo, skyMat);
+    // Match Three's terrain fog in dense rain. Without the compositor the
+    // ocean and sky render directly to sRGB and need the same conversion.
+    sky.onBeforeRender=renderer=>this.setFogOutput(renderer);
     sky.frustumCulled = false;
     sky.renderOrder = 99;
     this.group.add(sky);
@@ -412,7 +418,7 @@ export class PacificWorld {
       uSunColor: { value: new THREE.Color(0xfff0d2) },
       uSkyHorizon: { value: new THREE.Color(0xc8e6f0) },
       uSkyZenith: { value: new THREE.Color(0x1f6aa8) },
-      uFogColor: { value: new THREE.Color(0xb8dce8) },
+      uFogColor: this.outputFog,
       uFogDensity: { value: 0.00027 },
       uAircraftPos: { value: new THREE.Vector3(0, 36, 130) },
       uShadowFrame: { value: this.aircraftShadow.transform },
@@ -753,10 +759,19 @@ export class PacificWorld {
     });
 
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    this.oceanMesh.onBeforeRender=renderer=>this.setFogOutput(renderer);
     // Let opaque terrain and cockpit depth reject hidden water before shading.
     // Sky follows at 99, then Three draws transparent wakes, mist and glazing.
     this.oceanMesh.renderOrder = 98;
     this.group.add(this.oceanMesh);
+  }
+
+  private setFogOutput(renderer:THREE.WebGLRenderer){
+    const output=this.outputFog.value.copy(this.horizonFog.value);
+    const density=this.oceanUniforms.uFogDensity.value;
+    if(density>.00042 && !renderer.getRenderTarget() && renderer.outputColorSpace===THREE.SRGBColorSpace){
+      output.convertLinearToSRGB().lerp(this.horizonFog.value,1-THREE.MathUtils.smoothstep(density,.00042,.00085));
+    }
   }
 
   public getWaveHeight(x: number, z: number, time: number, seaState = 1.0): number {
@@ -1333,12 +1348,12 @@ export class PacificWorld {
           / (1 + Math.max(0,(focusTarget?.y??0)-350) / (1450+2200*storminess));
       const localDensity=density+this.ash*.0032;
       this.oceanUniforms.uFogDensity.value = localDensity;
-      const fogCol = this.oceanUniforms.uFogColor.value;
+      this.mist.value=THREE.MathUtils.smoothstep(localDensity,.0015,.0047);
+      const fogCol = this.horizonFog.value;
       fogCol.setHex(0x8cbada).lerp(stormFog, storminess * 0.7)
         .lerp(warmFog, this.twilight.value*0.55)
         .lerp(nightFog, 1-day);
       if(this.ash)fogCol.lerp(this.ashColour,this.ash*.85);
-      this.horizonFog.value.copy(fogCol);
       this.oceanUniforms.uSkyHorizon.value.copy(fogCol);
       if (this.scene.fog instanceof THREE.FogExp2) {
         this.scene.fog.color.copy(fogCol);

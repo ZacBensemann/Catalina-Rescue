@@ -5,6 +5,7 @@ import {kitLabel,wingKit} from '../game/WingKits';
 import {profileKey} from '../game/Profiles';
 import {pacificMaps} from '../world/PacificMaps';
 import {FlightScores} from '../game/FlightScores';
+import {natureNames} from '../game/FlightLabels';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import {GunHit} from './GunHit';
 import {standardPad} from '../input/Devices';
@@ -721,7 +722,7 @@ export class CrewLink {
       const text=!this.leadKit || !pilot?'':arena?arenaKitLabel(pilot.arenaLoadout?.model??defaultModel,pilot.arenaLoadout?.weapon)
         :pilot.host?this.leadKit
         :selectable?kitLabel(wingKit(pilot.wingKit))
-        :this.wingMode==='none'?'Choose Free Flight or Dogfight':this.leadKit;
+        :this.wingMode==='none'?'Choose a multiplayer flight':this.leadKit;
       line.hidden=!text;
       if(line.textContent!==text)line.textContent=text;
     });
@@ -792,7 +793,12 @@ export class CrewLink {
     }
   }
 
-  canLaunch(formation:boolean,duel=false){
+  canLaunch(formation:boolean,duel=false,tag=false){
+    if(tag && net.inRoom && !net.players.some(p=>p.seat==='wingman')){
+      this.open();
+      this.status('Air Tag needs a second pilot. Ask a friend to choose Wingman.');
+      return false;
+    }
     if(duel && (!net.inRoom || net.players.filter(p=>p.seat==='wingman').length!==1)){
       this.open();
       this.status('Duel needs a host and exactly one Wingman. Gunner and Operations are optional.');
@@ -803,7 +809,7 @@ export class CrewLink {
     const blocked=!formation && net.players.some(p=>p.seat==='wingman');
     if(net.isHost && !waiting.length && !blocked)return true;
     this.open();
-    this.status(!net.isHost?'The host starts the match.':waiting.length?'Waiting for '+waiting.map(p=>p.name).join(', ')+'. Select a role or tap Ready up.':'Wingmen need Free Flight or Dogfight. Choose one or move them into crew seats.');
+    this.status(!net.isHost?'The host starts the match.':waiting.length?'Waiting for '+waiting.map(p=>p.name).join(', ')+'. Select a role or tap Ready up.':'Wingmen need a multiplayer flight. Choose one or move them into crew seats.');
     return false;
   }
 
@@ -1349,13 +1355,16 @@ export class CrewLink {
       .sort((a, b) => a.distance - b.distance)[0];
     const series=snap.duel?.series;
     const goal = series ? 'First to 3 · '+series.own+'–'+series.other+' · Round '+series.round+' · '+series.kills+' kills' : snap.missionState !== 'playing' ? snap.missionState.toUpperCase()
+      : snap.wildfire ? Math.round(snap.wildfire.litres)+' L · '+snap.wildfire.burning+' burning · Village '+Math.round(100*snap.wildfire.integrity)+'%'
+      : snap.volcano ? snap.volcano.name+' · '+snap.volcano.aboard+'/'+snap.volcano.total+' rescued'
+      : snap.nature==='tag' ? 'Stay within 150 m for 2 seconds to tag a pilot.'
       : snap.breakwater ? snap.breakwater.order + (snap.breakwater.radarHp?'':' · Radar offline') + (snap.breakwater.target?' · '+Math.round(snap.breakwater.target.bearing)+'° / '+Math.round(snap.breakwater.target.distance)+' m':'')
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
     const flight = Math.round(snap.speedKnots) + ' kt   /   ' + Math.round(snap.altitudeMeters) + ' m   /   Hull ' + Math.round(100*snap.hullRatio) + '%';
-    const mode = snap.breakwater?'Breakwater':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+    const mode = snap.volcano?'Volcanic Evacuation':snap.nature?natureNames[snap.nature]:snap.breakwater?'Breakwater':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const sortie=snap.pacificMap ? mode+' · '+pacificMaps[snap.pacificMap].name : mode;

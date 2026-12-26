@@ -1,4 +1,10 @@
 import './mode-library.css';
+import {natureNames} from '../game/FlightLabels';
+import type {NatureMode} from '../types';
+export function natureMode(id?:string):NatureMode|undefined {
+  const key=id?.replace(/^coop-/,'');
+  return key && Object.hasOwn(natureNames,key) ? key as NatureMode : undefined;
+}
 
 type Category={
   id:string;
@@ -35,6 +41,19 @@ const [solo,flight,multi]:Category[]=[
   ]},
 ];
 
+const natureCards:Category['modes']=[
+  ['fire',natureNames.fire,'Scoop seawater and protect a village','M12 2C14 8 7 9 9 13L5 10C1 17 7 22 12 22S23 18 19 9L16 12Q17 6 12 2Z'],
+  ['hurricane',natureNames.hurricane,'Sample the eyewall and escape','M21 3C10 3 3 7 6 15S20 18 18 10S4 4 6 14M3 21Q15 21 18 13M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+  ['search',natureNames.search,'Find the flare and recover survivors','M15 15L22 22M2 10a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M5 11l3 -2 3 2 3 -2'],
+  ['emergency',natureNames.emergency,'Land on one engine','M2 20h20M3 6l14 7h4M13 11l-3 -7M3 6V2'],
+  ['canyon',natureNames.canyon,'Race through narrow passes','M1 18L7 4l5 12 5 -12 6 14M8 21l4 -3 4 3'],
+  ['tag',natureNames.tag,'Stay free or pass the tag','M4 3h9l9 9 -10 10 -9 -9V3ZM7 8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']
+];
+solo.modes.push(...natureCards);
+for(const [id,name,detail,path] of natureCards){
+  if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
+}
+multi.modes.push(['coop-volcano','Volcanic Evacuation','Share pickups and fly survivors home',solo.modes.find(m=>m[0]==='volcano')![3]]);
 const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','flags','hop'].includes(id));
 solo.modes.push(...flight.modes);
 for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
@@ -47,6 +66,7 @@ function icon(path:string){
 
 
 function sortie(id:string){
+  if(natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom')return '';
   if(['formation','naval','breakwater','deck'].includes(id))return 'free';
   return ['run','volcano','circuit','tasman','free'].includes(id)?id:'dogfight';
@@ -54,7 +74,7 @@ function sortie(id:string){
 
 function sectionTitle(id:string){
   const names:Record<string,string>={run:'Missions & challenges',free:'Free flight','solo-quick':'Battles with bots',
-    quick:'Battles',duel:'Duels & co-op',formation:'Free flight'};
+    fire:'Forces of Nature','coop-fire':'Forces of Nature',quick:'Battles',duel:'Duels & co-op',formation:'Free flight'};
   return names[id]?`<div class="mode-section">${names[id]}</div>`:'';
 }
 

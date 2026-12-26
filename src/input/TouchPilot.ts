@@ -1,4 +1,5 @@
 import './touch-pilot.css';
+import {bindTouchLayout} from './TouchEditor';
 import type {PilotInput} from '../types';
 
 /** Local axes only. No key emulation or dependency on the crew relay. */
@@ -7,6 +8,7 @@ export class TouchPilot {
   private pitch=0;
   private roll=0;
   private held=new Map<number,string>();
+  private dropPointer=-1;
   private knob: HTMLElement;
   private action: HTMLButtonElement;
   private pad=document.createElement('div');
@@ -20,9 +22,12 @@ export class TouchPilot {
         <button data-input="right" aria-label="Right rudder">▶</button>
         <button data-input="ground" hidden></button>
       </div>
-      <button id="touch-flaps">Flaps</button>
+      <button id="touch-flaps" data-control="flaps">Flaps</button>
       <button id="touch-fire" data-input="fire" aria-label="Hold to fire forward" hidden>Fire</button>
-      <div id="touch-stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
+      <div id="touch-stick" data-control="stick" aria-label="Drag sideways to bank, pull down to climb"><i></i></div>`;
+    for(const input of this.pad.querySelectorAll<HTMLElement>('[data-input]')){
+      input.dataset.control=input.dataset.input;
+    }
     document.querySelector('#hud-root')!.append(this.pad);
     const flap=this.pad.querySelector<HTMLButtonElement>('#touch-flaps')!;
     flap.onclick=()=>{flap.textContent='Flaps '+Math.round(flaps()*100)+'%';};
@@ -49,15 +54,21 @@ export class TouchPilot {
       if(target===stick) {
         this.stick=e.pointerId;
         move(e);
-      } else if(target.dataset.input) this.held.set(e.pointerId,target.dataset.input);
+      } else if(target.dataset.input){
+        this.held.set(e.pointerId,target.dataset.input);
+        // A short tap can finish entirely between two simulation updates.
+        if(target===this.fire && this.fire.textContent==='Drop')this.dropPointer=e.pointerId;
+      }
     };
     this.pad.onpointermove=move;
     this.pad.onlostpointercapture=this.pad.onpointercancel=this.pad.onpointerup=e=>{
       if(this.stick===e.pointerId)this.center();
+      if(e.type==='pointercancel' && this.dropPointer===e.pointerId)this.dropPointer=-1;
       this.held.delete(e.pointerId);
     };
     window.addEventListener('blur',()=>this.reset());
     document.addEventListener('visibilitychange',()=>this.reset());
+    bindTouchLayout(this.pad,()=>{this.held.clear();this.dropPointer=-1;this.center();});
   }
   private center(){
     this.stick=-1;
@@ -66,6 +77,7 @@ export class TouchPilot {
   }
   reset(){
     this.held.clear();
+    this.dropPointer=-1;
     this.fire.hidden=true;
     this.center();
     this.pad.querySelector('#touch-flaps')!.textContent='Flaps';
@@ -77,7 +89,13 @@ export class TouchPilot {
     return this.has('ground');
   }
   private fire:HTMLButtonElement;
-  trigger(available:boolean){
+  trigger(available:boolean,label:'Fire'|'Drop'='Fire'){
+    const tapped=label==='Drop' && this.dropPointer!==-1;
+    this.dropPointer=-1;
+    if(this.fire.textContent!==label){
+      this.fire.textContent=label;
+      this.fire.setAttribute('aria-label',label==='Drop'?'Drop water':'Hold to fire forward');
+    }
     if(this.fire.hidden===available){
       this.fire.hidden=!available;
       // A seat change can hide Fire without ending the touch. Re-arming
@@ -88,7 +106,7 @@ export class TouchPilot {
         if(this.fire.hasPointerCapture(id))this.fire.releasePointerCapture(id);
       }
     }
-    return available && this.has('fire');
+    return available && (tapped || this.has('fire'));
   }
   private has(key:string){for(const value of this.held.values())if(value===key)return true;return false;}
   blend(input:PilotInput,inverted:boolean){

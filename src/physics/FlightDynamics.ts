@@ -100,6 +100,7 @@ export class FlightDynamics {
   public rightEngineDamage = 0;
   /** Catalina bilge load in percent. The arena supplies retained water and pump progress. */
   public hullFlood = 0;
+  public icing = 0;
   public passengerKg = 0;
   public flaps = 0; // 0 (clean), 0.5 (takeoff), 1.0 (landing)
   public trimPitch = 0; // -0.25..0.25
@@ -196,6 +197,7 @@ export class FlightDynamics {
     this.throttle = pos.y > 6 ? 0.50 : 0.25;
     this.leftEngineDamage = this.rightEngineDamage = 0;
     this.hullFlood = 0;
+    this.icing = 0;
     this.passengerKg = 0;
     this.flaps = 0;
     this.trimPitch = 0;
@@ -536,7 +538,7 @@ export class FlightDynamics {
       const low = stats.maxThrust * Math.exp(-1000/8500) * propEfficiency * sustained;
       fullThrust = lerp(low, rated, fade) * Math.exp(-Math.max(0, altMeters - ceiling) / 2300);
     }
-    const thrustMag = fullThrust * this.throttle;
+    const thrustMag = fullThrust * this.throttle * (1 - .3 * this.icing);
     const leftLoss = twin ? clamp(this.leftEngineDamage, 0, 100) * 0.01 : 0;
     const rightLoss = twin ? clamp(this.rightEngineDamage, 0, 100) * 0.01 : 0;
     const available = 1 - (leftLoss + rightLoss) * 0.5;

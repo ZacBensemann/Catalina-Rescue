@@ -550,6 +550,30 @@ export class FlightMap {
       c.setLineDash([]);
       marker(x,z,'#ffcc69','gate');
     }
+    const goal=snap.wildfire??snap.natureFlight;
+    if(goal){
+      c.save();
+      if(snap.nature==='search' && snap.natureFlight && snap.natureFlight.progress<.5){
+        c.beginPath();c.arc(X(goal.x),Y(goal.z),goal.radius*px,0,tau);
+        c.fillStyle='#ffce591f';c.fill();c.strokeStyle='#ffce59';c.stroke();
+      }
+      if(snap.nature==='hurricane'){
+        for(const r of [360,800]){
+          c.strokeStyle='#d5eeffac';c.lineWidth=2;
+          c.beginPath();c.arc(X(0),Y(0),r*px,0,tau);c.stroke();
+        }
+      }
+      if(snap.wildfire){
+        const {village,cells}=snap.wildfire;
+        for(const cell of cells)if(cell.heat>0)dot(X(cell.x),Y(cell.z),Math.max(3,14*px),'#ff652d');
+        marker(village.x,village.z,'#7de1be','gate');
+      }
+      c.strokeStyle='#ffcb62';c.lineWidth=1.5;c.setLineDash([5,4]);
+      line(w/2,h/2,X(goal.x),Y(goal.z));
+      c.setLineDash([]);
+      marker(goal.x,goal.z,'#ffcb62','gate');
+      c.restore();
+    }
     if(snap.volcano){
       // Show the active window only. At taxi zoom the ring is the actual boarding radius.
       const e=snap.volcano,home=e.phase==='extract';

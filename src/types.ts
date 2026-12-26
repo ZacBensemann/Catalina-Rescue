@@ -37,7 +37,12 @@ export function isFighter(model:unknown):model is Fighter {
   return typeof model==='string' && Object.prototype.hasOwnProperty.call(fighters,model);
 }
 
+export type NatureMode='fire'|'hurricane'|'search'|'emergency'|'canyon'|'tag';
+
 export interface MissionConfig {
+  nature?:NatureMode;
+  natureSeed?:number;
+  cloudBase?:number;
   volcano?:{seed:number, incident?:'Random'|import('./game/EvacMission').EvacCondition};
   carrierStart?:boolean;
   breakwater?:boolean;
@@ -68,7 +73,7 @@ export interface MissionConfig {
 
 // Unopposed rescues, racing and civilian field flights use observation cameras.
 export function gunsEnabled(mission:MissionConfig){
-  if(mission.region==='tasman' || mission.sortie==='circuit')return false;
+  if(mission.nature || mission.volcano || mission.region==='tasman' || mission.sortie==='circuit')return false;
   return mission.sortie==='free' || mission.sortie==='dogfight' ||
     mission.enemyFighters>0 || mission.enemyGunboats>0;
 }
@@ -216,6 +221,10 @@ export interface CockpitRadarBlip {
 export type CameraMode = 'locked' | 'chase' | 'fpv' | 'blister_gunner' | 'winch_cam';
 
 export interface HudSnapshot {
+  nature?:NatureMode;
+  natureFlight?:import('./game/NatureMission').NatureHud;
+  wildfire?:import('./game/FireMission').FireHud;
+  icing?:number;
   volcano?:import('./game/EvacMission').EvacHud;
   peekBehind?:boolean;
   carrier?:{x:number,z:number};

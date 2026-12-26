@@ -2,6 +2,7 @@ import {SampledScore} from './SampledScore.ts';
 import {BattlePlaylist} from './BattlePlaylist.ts';
 import {startEngine} from './EngineStart.ts';
 import {eruption} from './Eruption.ts';
+import {thunder} from './Thunder.ts';
 import {RadioChatter, type RadioEvent} from './RadioChatter.ts';
 
 export class SoundEngine {
@@ -63,6 +64,7 @@ export class SoundEngine {
   private radio?:RadioChatter;
   private cancelStarter?:()=>void;
   private cancelEruption?:()=>void;
+  private cancelThunder?:()=>void;
 
   unlock(){
     if(!this.initialized)this.init();
@@ -98,6 +100,7 @@ export class SoundEngine {
   stopRadio(){this.radio?.stop();}
 
   public init(dogfight=false): void {
+    this.stopThunder();
     this.stopEruption();
     this.stopRadio();
     this.action?.stop(true);
@@ -392,6 +395,7 @@ export class SoundEngine {
     if (!Number.isFinite(percent)) return;
     this.volume = Math.max(0, Math.min(100, percent)) / 100;
     if (!this.volume) {
+      this.stopThunder();
       this.stopRadio();
       this.stopEruption();
     }
@@ -401,6 +405,7 @@ export class SoundEngine {
   public setMuted(m: boolean): void {
     if (this.muted === m) return;
     this.muted = m;
+    if(m)this.stopThunder();
     if (m) {
       this.stopEruption();
       this.stopRadio();
@@ -556,6 +561,7 @@ export class SoundEngine {
   }
 
   public stopContinuous(): void {
+    this.stopThunder();
     this.stopEruption();
     this.stopRadio();
     this.cancelStarter?.();
@@ -706,6 +712,18 @@ export class SoundEngine {
     noise.onended = () => { noise.disconnect(); edge.disconnect(); scrape.disconnect(); };
     noise.start(now);
     noise.stop(now + .35);
+  }
+
+  private stopThunder(){
+    this.cancelThunder?.();
+    this.cancelThunder=undefined;
+  }
+
+  public playThunder(distanceMeters:number,pan=0){
+    if(!this.ctx || this.ctx.state!=='running' || !this.masterGain || !this.noiseBuffer ||
+      this.muted || !this.volume || !Number.isFinite(distanceMeters) || !Number.isFinite(pan))return;
+    this.stopThunder();
+    this.cancelThunder=thunder(this.ctx,this.noiseBuffer,this.masterGain,distanceMeters,pan);
   }
 
   private stopEruption(){

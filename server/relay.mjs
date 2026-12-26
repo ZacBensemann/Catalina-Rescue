@@ -778,6 +778,12 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
+      if(msg.kind==='waterDrop'){
+        if(client.seat!=='wingman' || !client.ready || msg.to!==room.hostId ||
+            !Number.isSafeInteger(msg.data?.flightId) || rawText.length>1024)return;
+        room.players.get(room.hostId)?.sendJson({t:'evt',kind:'waterDrop',from:client.id,data:msg.data});
+        return;
+      }
       if(msg.kind==='returnToLobby'){
         if(room.hostId!==client.id){
           sendError(client,'HOST_ONLY','Only the host can return everyone to the lobby.');

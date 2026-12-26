@@ -6,6 +6,7 @@ import type { CameraMode, Conditions, SeatConfig } from '../types';
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
 import {briefingKeys} from './ControlHints';
 import {openControlRemapper} from './ControlRemapper';
+import {editTouchLayout} from '../input/TouchEditor';
 
 const key = 'mayday.flightSettings.v1';
 const defaults: Conditions = { hour: 16.5, timeRate: 1, windSpeed: 10, windFrom: 68, weather: 'golden_clear' };
@@ -131,6 +132,10 @@ export class FlightSettings {
           <button type="button" id="fs-bindings" aria-haspopup="dialog" aria-controls="control-remapper">
             Controls &amp; key bindings
           </button>
+          <button type="button" id="fs-touch-layout" aria-haspopup="dialog">
+            Touch layout
+          </button>
+          <p id="fs-touch-status" role="status" hidden></p>
           <div class="fs-pair">
             <label>Controls
               <select name="controls">
@@ -275,6 +280,12 @@ export class FlightSettings {
     // Stack the bindings dialog over this form. Only closing Flight settings
     // restores flight input, and pending edits survive a remapping session.
     panel.querySelector<HTMLButtonElement>('#fs-bindings')!.onclick = openControlRemapper;
+    const layout=panel.querySelector<HTMLButtonElement>('#fs-touch-layout')!;
+    layout.onclick=()=>editTouchLayout(layout,message=>{
+      const status=panel.querySelector<HTMLElement>('#fs-touch-status')!;
+      status.textContent=message;
+      status.hidden=false;
+    });
     panel.onkeydown = e => e.stopPropagation();
     panel.onclose = () => window.dispatchEvent(new Event('settings-close'));
     panel.querySelector<HTMLButtonElement>('#fs-close')!.onclick = () => panel.close();
@@ -366,6 +377,7 @@ export class FlightSettings {
 
   public open(): void {
     if (this.panel.open) return;
+    this.panel.querySelector<HTMLElement>('#fs-touch-status')!.hidden=true;
     this.applied=false;
     this.weatherChanged=false;
     const c = this.conditions ?? defaults;
@@ -399,7 +411,7 @@ export class FlightSettings {
     const drivers=connectedDrivers();
     const flight=drivers.find(d=>d.profile.role==='yoke'||d.profile.role==='stick') ?? drivers.find(d=>d.profile.isFlightHardware);
     const pad=standardPad();
-    const touch='Drag the right stick to bank. Pull down to climb. Use + / − for power.';
+    const touch='Drag the stick to bank. Pull down to climb. Use + / − for power.';
     const keys=this.keyboardHint;
     const status=choice==='touch'?touch:choice==='keyboard'?keys:flight?
       'Connected · '+flight.profile.shortName+' · '+flight.profile.controlsHint:pad?

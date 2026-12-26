@@ -1,0 +1,77 @@
+#hud-root:has(#air-tag) .hud-brand,
+#hud-root:has(#air-tag) #hud-reticle,
+#hud-root:has(#air-tag) #hud-arc-limit,
+#hud-root:has(#air-tag) #btn-hud-bomb,
+#hud-root:has(#air-tag) #btn-hud-gear { display:none!important }
+#air-tag {
+  position:absolute;
+  z-index:2;
+  top:max(13px,env(safe-area-inset-top));
+  left:max(14px,env(safe-area-inset-left));
+  width:min(300px,34vw);
+  box-sizing:border-box;
+  background:linear-gradient(90deg,rgba(4,23,37,.94),rgba(7,28,41,.83));
+  border:1px solid #8eacba69;
+  border-left:3px solid var(--tag-accent);
+  border-radius:6px;
+  color:#f5fafb;
+  padding:10px 13px;
+  font:600 14px/1.3 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  --tag-accent:#75edd2;
+}
+#air-tag.hunter { --tag-accent:#ffc568 }
+#air-tag.warning { --tag-accent:#ff9a78 }
+#air-tag header {display:flex;align-items:center;justify-content:space-between;gap:4px}
+#air-tag strong {color:var(--tag-accent);text-transform:uppercase;letter-spacing:.07em;font-size:.93em}
+#air-tag b {font-size:1.21em}
+#air-tag div {color:#c3dce8;font-size:.9em}
+#air-tag p {margin:.48em 0 .33em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#air-tag i {display:block;height:3px;background:#b6cfe639;overflow:hidden}
+#air-tag span {display:block;height:100%;background:var(--tag-accent);transform:scaleX(0);transform-origin:left}
+#air-tag small {display:block;color:var(--tag-accent);margin-top:.31em;font-size:.95em}
+.tag-marker {
+  position:absolute;
+  transform:translate(-50%,calc(-100% - 20px));
+  white-space:nowrap;
+  color:#d6f8ff;
+  font:700 12px system-ui,sans-serif;
+  padding:2px 6px;
+  border-radius:3px;
+  background:#081d31b3;
+  text-shadow:0 1px 2px #08191f;
+}
+.tag-marker.it,.tag-marker.target {color:#ffdb85;background:#2b1a0beb;z-index:1}
+.tag-marker::after {
+  content:'';
+  position:absolute;
+  left:50%;
+  bottom:-7px;
+  width:7px;
+  height:7px;
+  transform:translateX(-50%) rotate(45deg);
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+}
+.tag-marker.below {transform:translate(-50%,20px)}
+.tag-marker.below::after {top:-7px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
+#air-tag-results {margin:10px auto;max-height:26vh;overflow:auto;color:#d4e5ed;font:600 14px/1.55 system-ui,sans-serif}
+#air-tag-results strong {color:#ffc165}
+#air-tag-results .own {color:#7ff2d5}
+body:has(> #voice-chat:not([hidden])) #hud-root #air-tag {
+  top:max(60px,env(safe-area-inset-top));
+}
+@media(max-width:1024px),(max-height:540px){
+  #air-tag {font-size:12px;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:min(268px,40vw);padding:5px 9px}
+  #air-tag p {margin:.16em 0}
+  .tag-marker {font-size:10px}
+}
+@media(max-width:650px){
+  #air-tag {font-size:11px;width:min(235px,55vw);padding:5px 6px;top:max(52px,env(safe-area-inset-top))}
+}
+@media(max-width:560px){
+  body:has(> #voice-chat:not([hidden])) #hud-root #air-tag {top:max(104px,env(safe-area-inset-top))}
+}
+@media(max-height:480px) and (min-width:561px){
+  body:has(> #voice-chat:not([hidden])) #hud-root #air-tag {top:max(48px,env(safe-area-inset-top))}
+}

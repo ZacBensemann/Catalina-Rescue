@@ -1,5 +1,7 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
+import {NatureDisplay,natureResult} from './NatureDisplay';
+import {natureNames} from '../game/FlightLabels';
 import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
 import './target-lock.css';
 import {NavalLead} from './NavalLead';
@@ -165,6 +167,7 @@ export class HudUI {
   private navalLead!:NavalLead;
   private container: HTMLElement;
   private readonly readouts=new Map<string,HTMLElement>();
+  private readonly nature: NatureDisplay;
   private readonly evac:EvacDisplay;
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
   private readonly route:Route={};
@@ -241,6 +244,7 @@ export class HudUI {
     this.onToggleMute = callbacks.onToggleMute;
     this.onRestart = callbacks.onRestart;
     this.buildDom();
+    this.nature=new NatureDisplay(this.container);
     this.evac=new EvacDisplay(this.container);
     this.quickVote=new QuickVote(this.arenaResults,callbacks.onArenaVote);
     this.gunHit=new GunHit(this.container);
@@ -1053,6 +1057,7 @@ export class HudUI {
       }
     }
     if(operation)pill='BREAKWATER  /  '+operation.stage.toUpperCase()+'  /  '+snap.score+' PTS'+(operation.radarHp?'':'  /  RADAR OFF');
+    if(snap.nature)pill=natureNames[snap.nature];
     if(snap.volcano)pill='EVACUATION · '+snap.volcano.aboard+'/'+snap.volcano.total+' ABOARD';
     if(missionPill.textContent!==pill)missionPill.textContent=pill;
     if (!snap.volcano && (snap.rescueRun || snap.sortie === 'circuit')) {
@@ -1074,7 +1079,9 @@ export class HudUI {
     // Top-Center Scrolling Compass Tape & Hanging Objective Badges
     this.drawCompassTape(snap.headingDeg);
     const evacTurn=this.evac.update(snap,snap.volcano?clockText(snap.volcano.seconds):'');
-    if(evacTurn!=null && !snap.peekBehind)this.drawCourse(evacTurn);
+    const natureTurn=this.nature.update(snap);
+    if(natureTurn!=null && !snap.peekBehind)this.drawCourse(natureTurn);
+    else if(evacTurn!=null && !snap.peekBehind)this.drawCourse(evacTurn);
     else if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
       this.drawCourse(normalizeAngleDelta(this.route.bearing-snap.headingDeg));
     }
@@ -1377,16 +1384,31 @@ export class HudUI {
       setReadout(q('#btn-end-lobby'),net.inRoom?'CREW LOBBY':'MAIN MENU');
       q('#btn-end-leave').hidden=!net.inRoom;
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
+      if((snap.nature || snap.volcano) && net.inRoom && !net.isHost){
+        q('#btn-end-restart').hidden=true;
+        if(snap.standings?.rejoin){
+          setReadout(q('#end-title'),'Replacement aircraft');
+          setReadout(q('#end-summary'),'Rejoining your crew in '+Math.ceil(snap.standings.rejoin)+' s · '+snap.score+' team points');
+          return;
+        }
+      }
+      if(snap.nature){
+        const result=natureResult(snap);
+        setReadout(q('#end-title'),result.title);
+        setReadout(q('#end-summary'),result.summary);
+        return;
+      }
       if(snap.volcano){
         const result=evacResult(snap.volcano,snap);
         setReadout(q('#end-title'),result.title);
         setReadout(q('#end-summary'),result.summary);
         if(manifest.hidden){
           renderManifest(manifest,snap.volcano);
-          manifest.hidden=q('#btn-end-new-route').hidden=false;
+          manifest.hidden=false;
+          q('#btn-end-new-route').hidden=net.inRoom;
           const retry=q('#btn-end-restart');
           setReadout(retry,'Retry route');
-          retry.focus({preventScroll:true});
+          (retry.hidden?q('#btn-end-lobby'):retry).focus({preventScroll:true});
         }
         return;
       }

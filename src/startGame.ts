@@ -20,6 +20,37 @@ import {readPacificMap} from './world/PacificMaps';
 
 import {wingKit} from './game/WingKits';
 
+// Reuse the formation flight path, but give all pilots the same unarmed
+// aircraft and weather preset. Menu kits and remembered weather must not
+// change the handling or the storm between a launch and a retry.
+function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
+  cfg.conditions=settings.conditions;
+  if(cfg.volcano && cfg.sortie==='free'){
+    cfg.loadout=wingKit();
+    cfg.model='catalina';
+    cfg.carrierStart=cfg.breakwater=false;
+    cfg.rescueCount=3;
+    cfg.enemyGunboats=cfg.enemyFighters=cfg.mineCount=cfg.escorts=0;
+  }
+  if(!cfg.nature){
+    if(cfg.conditions)cfg.weather=cfg.conditions.weather;
+    return;
+  }
+  cfg.weather=cfg.nature==='hurricane'?'tropical_squall':'dynamic';
+  if(cfg.conditions)cfg.conditions={...cfg.conditions,weather:cfg.weather};
+  if(cfg.nature==='fire' || cfg.nature==='tag'){
+    cfg.model=cfg.nature==='tag'?'corsair':'catalina';
+    cfg.loadout=wingKit();
+    cfg.carrierStart=cfg.breakwater=cfg.duel=cfg.series=false;
+    cfg.mineCount=cfg.rescueCount=cfg.escorts=cfg.enemyGunboats=cfg.enemyFighters=0;
+  }
+}
+
+function formationAllowed(cfg:MissionConfig){
+  if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag';
+  return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
+}
+
 export function startGame(crew: CrewLink) {
   void prepareRadio(new URL('./assets/audio/pilots.mp3',import.meta.url).href,pilots);
   const defaultConfig: MissionConfig = {
@@ -107,8 +138,10 @@ export function startGame(crew: CrewLink) {
       engine.startMission(lastConfig);
     },
     onRestart: () => {
-      if(!crew.canLaunch(lastConfig.region!=='tasman' && (lastConfig.sortie==='dogfight'||lastConfig.sortie==='free'),lastConfig.duel))return;
-      engine.startMission({...lastConfig,conditions:settings.conditions});
+      if(!crew.canLaunch(formationAllowed(lastConfig),lastConfig.duel,lastConfig.nature==='tag'))return;
+      const retry={...lastConfig};
+      prepareFlight(retry,settings);
+      engine.startMission(retry);
     },
   });
 
@@ -117,7 +150,7 @@ export function startGame(crew: CrewLink) {
   const settings = FlightSettings.shared(c=>engine.setConditions(c));
   if(settings.battleMusic)void prepareScore(new URL('./assets/audio/soundings.mp3',import.meta.url).href);
   const lobby = new LobbyUI(lobbyRoot, defaultConfig, async (cfg) => {
-    if(!crew.canLaunch(cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free'),cfg.duel))return;
+    if(!crew.canLaunch(formationAllowed(cfg),cfg.duel,cfg.nature==='tag'))return;
     if(launching)return;
     if(cfg.region==='tasman'){
       const button=lobbyRoot.querySelector<HTMLButtonElement>('#btn-run')!;
@@ -127,8 +160,7 @@ export function startGame(crew: CrewLink) {
       button.disabled=false;button.textContent='Fly NZMK';
     }
     if(net.isHost && lastConfig.arena)net.sendGameEvent('arenaStop');
-    cfg.conditions=settings.conditions;
-    if(cfg.conditions)cfg.weather=cfg.conditions.weather;
+    prepareFlight(cfg,settings);
     // Only offline flights can wait for ignition. Network snapshots must be
     // applied immediately so nobody loses control while the room is running.
     if(!net.inRoom && !net.joiningRoom && !engine.audio.isMuted()){
@@ -392,6 +424,20 @@ export function startGame(crew: CrewLink) {
     const cfg=structuredClone(defaultConfig);
     cfg.sortie=mode;
     cfg.carrierStart=mode==='free' && world.extra?.carrierStart===true;
+    const nature=world.extra?.nature;
+    if(nature!==undefined){
+      if(mode!=='free' || (nature!=='fire' && nature!=='tag'))return;
+      cfg.nature=nature;
+      const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;
+      if(typeof seed==='number' && Number.isSafeInteger(seed))cfg.natureSeed=seed>>>0;
+      if(typeof base==='number' && Number.isFinite(base))cfg.cloudBase=Math.max(0,Math.min(5000,base));
+    }
+    const volcano=world.extra?.volcano as MissionConfig['volcano'];
+    if(volcano!==undefined){
+      if(nature || mode!=='free' || !Number.isSafeInteger(volcano?.seed) ||
+        !['Random','Standard','Ashfall','Aftershocks','Heavy lift'].includes(volcano.incident??'Random'))return;
+      cfg.volcano={seed:volcano.seed>>>0,incident:volcano.incident};
+    }
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
@@ -408,7 +454,7 @@ export function startGame(crew: CrewLink) {
     cfg.enemyGunboats=mode==='free' && world.extra?.boats===3 ? 3 : 0;
     cfg.breakwater=cfg.enemyGunboats===3 && !!world.extra?.breakwater;
     cfg.mineCount=cfg.rescueCount=cfg.escorts=0;
-    cfg.conditions=settings.conditions;
+    prepareFlight(cfg,settings);
     lastConfig=cfg;
     engine.audio.leaveLobby(true);
     crew.enterFlight();

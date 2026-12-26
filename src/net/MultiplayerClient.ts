@@ -868,6 +868,10 @@ export class MultiplayerClient {
         if(this.latestWorld?.extra?.flightId!==snap.extra?.flightId){
           this.worldBuffer.reset();
           this.wingmen.clear();
+        }else if(snap.extra?.nature==='fire' && snap.extra.fire===undefined && this.latestWorld?.extra?.nature==='fire'){
+          // Fire state updates less frequently than positions. Keep the last
+          // report available when multiple pose packets arrive in one frame.
+          snap.extra.fire=this.latestWorld.extra.fire;
         }
         this.latestWorld = snap;
         this.worldBuffer.push(msg.ts, rt, snap);

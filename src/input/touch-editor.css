@@ -1,0 +1,147 @@
+/* Keep the command strip outside the movable region in both preview and flight. */
+#touch-editor, #hud-root #touch-pilot.touch-custom {
+  --touch-tools: 66px;
+  --touch-left: max(8px, env(safe-area-inset-left));
+  --touch-right: max(8px, env(safe-area-inset-right));
+  --touch-top: calc(var(--touch-tools) + env(safe-area-inset-top));
+  --touch-bottom: max(9px, env(safe-area-inset-bottom));
+}
+@media (max-width:720px) {
+  #touch-editor, #hud-root #touch-pilot.touch-custom { --touch-tools: 100px }
+}
+#touch-editor #te-area, html.touch-flight #hud-root #touch-pilot.touch-custom {
+  position:absolute;
+  inset:var(--touch-top) var(--touch-right) var(--touch-bottom) var(--touch-left);
+  pointer-events:none;
+}
+html.touch-flight #hud-root #touch-pilot.touch-custom #touch-power { display:contents }
+html.touch-flight #hud-root #touch-pilot.touch-custom [data-control] {
+  position:absolute;
+  bottom:auto;
+  right:auto;
+  pointer-events:auto;
+  z-index:3;
+  font-size:calc(20px * var(--touch-scale));
+}
+html.touch-flight #hud-root #touch-pilot.touch-custom :is(#touch-flaps,#touch-fire,[data-control=ground]){
+  font-size:calc(12px * var(--touch-scale));
+  line-height:1.1;
+  padding:2px;
+}
+#touch-editor {
+  margin:0;
+  border:0;
+  padding:0;
+  position:fixed;
+  max-width:none;
+  max-height:none;
+  overflow:hidden;
+  background:
+    linear-gradient(#a0cee710 1px, transparent 1px) 50% 50%/36px 36px,
+    linear-gradient(90deg,#a0cee710 1px, transparent 1px) 50% 50%/36px 36px,
+    radial-gradient(ellipse at center, #285e70d9, #031725fa 80%);
+  color:#fff8ea;
+  font:600 13px/1.2 system-ui,sans-serif;
+  touch-action:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  color-scheme:dark;
+}
+#touch-editor::backdrop { background:#061623c9 }
+body:has(#touch-editor[open]) #flight-settings { opacity:0 }
+body:has(#touch-editor[open]) #flight-settings::backdrop { background:transparent;backdrop-filter:none }
+#touch-editor header {
+  height:var(--touch-top);
+  padding:env(safe-area-inset-top) var(--touch-right) 0 var(--touch-left);
+  background:#071a28f5;
+  border-bottom:1px solid #5a96ae88;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+#touch-editor header div {display:flex;align-items:center;gap:8px}
+#touch-editor .te-props {flex:1;justify-content:flex-end}
+#te-side {text-transform:capitalize;color:#a5c5d7;font-size:12px}
+#te-title {font-size:16px}
+#te-name {color:#ffc36a;text-align:center}
+#touch-editor label {
+  display:block;font-size:12px;
+  width:clamp(92px,15vw,180px);
+}
+#touch-editor input {display:block;width:100%;height:26px;touch-action:none;accent-color:#ffbe58}
+#touch-editor output {float:right;color:#ffd18d}
+#touch-editor button {
+  cursor:pointer;
+  background:#102f43;
+  color:#f0f8fb;
+  border:1px solid #86acbe;
+  font:700 13px system-ui,sans-serif;
+  min-height:40px;
+  border-radius:7px;
+  padding:0 10px;
+}
+#touch-editor #te-save {background:#ffbb54;color:#082133;border-color:#ffca80}
+#touch-editor #te-reset {background:none;border-color:transparent;color:#cae2ed}
+#touch-editor #te-area {
+  border-radius:10px;
+  outline:1px dashed #84b7cc38;
+}
+#te-gauges {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  background:#0f2f4277;
+  font-size:10px;letter-spacing:.13em;
+  border:1px dashed #a8cfdb55;color:#b8d6db;border-radius:8px;
+  overflow:hidden;
+}
+#te-help {
+  position:absolute;
+  width: min(34%,260px);
+  left:50%;top:39%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  color:#d1e7f1;line-height:1.5;
+  text-wrap:balance;
+}
+#te-area [data-control]{
+  position:absolute;
+  cursor:grab;
+  pointer-events:auto;
+  touch-action:none;
+  padding:0 3px;
+  border-radius:10px;
+  background:#061e30;
+  font-size:calc(21px * var(--touch-scale));
+  box-shadow:0 2px 10px #02152766;
+}
+#te-area :is([data-control=flaps],[data-control=fire],[data-control=ground]){
+  font-size:calc(12px * var(--touch-scale));
+  line-height:1.1;
+}
+#te-area [data-control=fire]{background:#843322}
+#te-area [data-control=ground]{background:#3b3329}
+#te-area [data-control=stick] {
+  border-radius:50%;
+  background:linear-gradient(transparent 49%,#fff5 50%,transparent 51%),linear-gradient(90deg,transparent 49%,#fff5 50%,transparent 51%),#0c2b3d;
+}
+#te-area i{position:absolute;pointer-events:none;inset:32.5%;border-radius:50%;background:#ffbc56;border:2px solid ivory}
+#te-area [aria-pressed=true]{outline:2px solid #ffc36a;outline-offset:1px;z-index:1}
+#te-area [data-control]:active {cursor:grabbing;border-color:#fff}
+#touch-editor :is(input,button):focus-visible{outline:3px solid #fff;outline-offset:1px}
+@media(max-width:880px) { #te-side{display:none} }
+@media(max-width:720px) {
+  #touch-editor header{flex-direction:column;gap:0;justify-content:space-evenly}
+  #touch-editor header div{width:100%;justify-content:space-between;flex:none;gap:4px}
+  #touch-editor label{width:32%}
+  #te-title{font-size:14px;margin-right:auto}
+  #touch-editor button{padding:0 8px;font-size:12px}
+  #te-help{font-size:12px}
+}
+@media(max-width:510px) {
+  #te-help{top:24%;width:72%}
+  #te-name{font-size:12px;max-width:30%}
+}
+@media(max-width:670px) and (max-height:320px) {
+  #te-help{font-size:0}
+  #te-gauges{font-size:0}
+  #te-gauges::after {content:'Drag to move';font-size:11px;letter-spacing:0;text-align:center}
+}
