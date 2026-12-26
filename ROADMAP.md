@@ -22,10 +22,10 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights and Air Tag playable. Add Wānaka jumps, Milford Sound and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights and Air Tag playable. Wānaka solo skydiving playable. Add Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
-| 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
+| 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka and Wānaka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
 
@@ -375,6 +375,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `0c1847a` · Wānaka Skydive and solo Free Flight jumps. Wānaka and Motueka both offer a full climb and a short practice final.
 - 2026-12-27 · `00fce79` · Wānaka in solo and multiplayer Team battle, Free-for-all and Air Tag. Pilots and bots launch over Glendhu Bay. The arena and client sample the same terrain triangles and raised water surface.
 - 2026-12-27 · `dd3207b` · Multiplayer → Free flight · Wānaka. Start together at NZWF or over the lakes. Late pilots can join by invitation or public listing. Ops has a live chart for both Wānaka and Queenstown.
 - 2026-12-27 · `b6bbc25` · Solo Play → Free flight · Wānaka. Take off from runway 11 or choose a final approach, Glendhu Bay, Roys Peak or Hāwea. Land the Catalina on either lake. Shared flying and competitive modes remain open for this region.

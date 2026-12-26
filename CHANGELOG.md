@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `0c1847a` — Wānaka Skydive. See GAME_DESIGN.md for the field, canopy preview and precision approach. Changed GameEngine, FlightLabels, JumpFlight, JumpRun, Skydive, SkydiveScene, DispatchScene, DispatchProps, DispatchJumper, startGame, types, LobbyUI, ModeLibrary, HudUI, SkydivePanel, DispatchPreview, solo-setup and skydive styles. Updated package.json and the hosted, menu, skydive, jump-run and Wānaka jump tests. All 1,787 tests and the public build passed. Edge verified Wānaka short final, manual and reserve openings, retry, desktop and touch controls, and Motueka regression coverage.
+
 - Codex `00fce79` on Fly v115. Singapore health, terrain assets, live 16-aircraft Free-for-all and paired Air Tag verified. The local visual history now has 64 milestones, 110 views and 201 captures. Earlier checksums, navigation and comparison checked at desktop and narrow widths. See HANDOFF.md.
 
 - Codex `00fce79` — Glendhu Bay dogfights and Wānaka Air Tag. See GAME_DESIGN.md. Changed server/{arena,bots,relay,rescue,rescue-ground,wanaka-grid,flood}, Docker packaging, network protocol and client, startGame, Arena, LocalArena, GameEngine, Formation, AirTag, TagRound, FlightLabels, WanakaGrid, Wanaka, AirframeContacts, DispatchScene, LobbyUI, CrewLink and FlightMap. Added tests/wanaka-{arena,battle-relay,ground,rescue,tag}.mjs and extended public client, network, crew, browser and menu coverage. All 1,777 tests and the public build passed. Edge exercised solo touch, paired battles, 14 bots, paired Air Tag, returning to Tasman, and desktop and mobile mode selection. The two-second local 16-aircraft sample recorded 59.9 FPS at 1440×900 on the guest.
