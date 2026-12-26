@@ -150,7 +150,7 @@ export class CrewCamera {
       blocked:stale || (fixed && view!=='nose') || (this.bomber && view==='below')};
   }
 
-  capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D,replay?:PerspectiveCamera){
+  capture(renderer:WebGLRenderer,scene:Scene,p:Vector3,q:Quaternion,airframe:Object3D,replay?:PerspectiveCamera,hull?:Object3D){
     if(!this.feeds.size || this.busy || !net.playerId || net.congested())return;
     const now=performance.now();
     if(now-this.last<32)return;
@@ -166,9 +166,13 @@ export class CrewCamera {
       if(feed.next<=now && (!due || feed.next<due.next))due=feed;
     }
     if(!due)return;
+    // At the waterline the belly lens is submerged. Give Ops a view of
+    // the bilge outlets without changing the gunner's shot origin.
+    const hullView=!!hull && !replay && due.view==='below' && this.feeds.get(seats.ops??'')===due;
     const compact=!!due.window?.compact;
     const viewers=new Map<string,Feed>();
     for(const [id,feed] of this.feeds){
+      if(hull && !replay && due.view==='below' && (id===seats.ops)!==hullView)continue;
       if(feed.view!==due.view || !!feed.window?.compact!==compact || feed.next>now ||
           (feed.window && !feed.window.available(now)))continue;
       viewers.set(id,feed);
@@ -185,10 +189,17 @@ export class CrewCamera {
     renderer.getViewport(this.viewport);
     const shadows=renderer.shadowMap.autoUpdate;
     const target=renderer.getRenderTarget();
-    const visible=airframe.visible;
+    const visible=airframe.visible,originalHull=hull?.visible;
     try{
       // Keep the pilot's turret and cockpit out of the remote sight.
-      airframe.visible=false;
+      airframe.visible=hullView;
+      if(hullView && hull){
+        hull.visible=true;
+        this.camera.position.set(13,9,18).applyQuaternion(q).add(p);
+        this.camera.up.set(0,1,0);
+        this.camera.lookAt(p);
+        this.camera.updateMatrixWorld();
+      }
       renderer.shadowMap.autoUpdate=false;
       renderer.setRenderTarget(null);
       renderer.setViewport(0,0,w/ratio,h/ratio);
@@ -197,7 +208,7 @@ export class CrewCamera {
         this.camera.quaternion.copy(replay.quaternion);
         this.camera.updateMatrixWorld();
       }
-      renderer.render(scene,replay?this.camera:this.pose(due.view,p,q));
+      renderer.render(scene,replay || hullView?this.camera:this.pose(due.view,p,q));
       ctx.drawImage(canvas,0,canvas.height-h,w,h,0,0,width,height);
       if(this.bomber && !replay){
         ctx.save();
@@ -225,6 +236,7 @@ export class CrewCamera {
       }
     }finally{
       airframe.visible=visible;
+      if(hull && originalHull!==undefined)hull.visible=originalHull;
       renderer.setViewport(this.viewport);
       renderer.setRenderTarget(target);
       renderer.shadowMap.autoUpdate=shadows;

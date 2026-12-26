@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks,stripTypeScriptTypes} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {CrewFlood} from '../src/game/CrewFlood.ts';
+
+// Test the crew panel against the production pump and a stub transport.
+const room='data:text/javascript,export const multiplayer={pumpTest:true}';
+const hooks=registerHooks({
+  resolve(name,ctx,next){
+    if(name.endsWith('/MultiplayerClient'))return {url:room,shortCircuit:true};
+    if(name.endsWith('.css'))return {url:'data:text/javascript,export{}',shortCircuit:true};
+    return next(name.startsWith('.') && !/\.\w+$/.test(name)?name+'.ts':name,ctx);
+  },
+  load(url,ctx,next){
+    if(!url.endsWith('.ts'))return next(url,ctx);
+    const source=stripTypeScriptTypes(readFileSync(new URL(url),'utf8'),{mode:'transform'});
+    return {format:'module',shortCircuit:true,source};
+  }
+});
+const {CrewLink}=await import('../src/ui/CrewLink.ts');
+const {multiplayer:net}=await import(room);
+hooks.deregister();
+
+function setup(t){
+  const fields=new Map();
+  const field=id=>{
+    if(!fields.has(id))fields.set(id,{dataset:{},hidden:true});
+    return fields.get(id);
+  };
+  let now=1000;
+  t.mock.method(performance,'now',()=>now);
+  const previous=globalThis.document;
+  globalThis.document={querySelector:()=>null,hasFocus:()=>false};
+  t.after(()=>{globalThis.document=previous;});
+  const link=Object.assign(Object.create(CrewLink.prototype),{
+    field,panel:{open:true,classList:{contains:()=>false}},received:now,
+    aim:{},held:new Map(),pumpUntil:0,nextUpdate:0,
+  });
+  const events=[];
+  let input;
+  Object.assign(net,{inRoom:true,mySeat:'ops',isHost:false,playerId:'operator',
+    players:['lead','operator','gun','wing'].map(id=>({id,ready:true,seat:id==='wing'?'wingman':'ops'})),
+    crewSeats:()=>({ops:'operator',gunner:'gun'}),
+    sendGameEvent:(kind,data,to)=>events.push({kind,data:JSON.parse(JSON.stringify(data)),to}),
+    sendRemoteInput:msg=>{input=msg.ops;}});
+  return {link,events,field,advance:ms=>{now+=ms;},repair:()=>{link.stream();return input.repair;},
+    panel:field('#link-flood'),button:field('[data-action=repair]')};
+}
+
+test('Only the assigned Operations receiver gets flood telemetry from the pilot',t=>{
+  const {link,events}=setup(t);
+  net.isHost=true;
+  net.mySeat='pilot';
+  net.playerId='lead';
+  const crewFlood={phase:'idle',water:13.2,seconds:18};
+  link.update({sortie:'free',missionState:'playing',crewFlood,objectives:[],speedKnots:2,altitudeMeters:2,hullRatio:.7});
+  assert.deepEqual(events.find(e=>e.to==='operator')?.data.crewFlood,crewFlood);
+  assert.equal(events.length,3);
+  for(const event of events){
+    assert.equal(event.kind,'instruments');
+    if(event.to!=='operator')assert.equal('crewFlood' in event.data,false);
+  }
+});
+
+test('Ops receives the approach instructions, can tap once, and must restart after moving',t=>{
+  const {link,advance,repair,panel,button,field}=setup(t);
+  const flood=new CrewFlood();
+  flood.breach();
+  for(const [wet,knots,level,idle,phase] of [
+    [false,70,true,false,'air'],[true,15,true,false,'slow'],[true,2,false,true,'slow'],
+    [true,2,true,false,'idle'],[true,2,true,true,'ready'],
+  ]){
+    flood.step(.2,wet,knots,level,idle,false);
+    link.showFlood(flood.status);
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.dataset.phase,phase);
+    assert.equal(button.disabled,phase!=='ready');
+    assert.ok(field('#link-flood-hint').textContent.length>5);
+    link.startPump();
+    assert.equal(repair(),phase==='ready');
+  }
+  assert.equal(button.textContent,'Start pump');
+  advance(50);
+  flood.step(.05,true,0,true,true,repair());
+  link.showFlood(flood.status);
+  assert.equal(button.textContent,'Pumping · 8s');
+  assert.equal(repair(),false);
+  flood.step(.1,true,17,true,true,false);
+  link.showFlood(flood.status);
+  assert.equal(panel.dataset.phase,'slow');
+  assert.equal(button.disabled,true);
+  flood.step(.1,true,1,true,true,false);
+  link.showFlood(flood.status);
+  assert.equal(repair(),false);
+  link.startPump();
+  flood.step(.1,true,0,true,true,repair());
+  advance(200);
+  assert.equal(repair(),false);
+  flood.step(7.9,true,0,true,true,repair());
+  link.showFlood(flood.status);
+  assert.equal(panel.dataset.phase,'sealed');
+  assert.equal(field('#link-flood-water').textContent,'Water 0%');
+  flood.step(3,true,0,true,true,false);
+  link.showFlood(flood.status);
+  assert.equal(panel.hidden,true);
+  assert.equal(button.textContent,'Repair');
+  assert.equal(button.disabled,false);
+});
+
+test('Stale or malformed feedback clears pump input without carrying it to another seat',t=>{
+  const {link,advance,repair,button,panel}=setup(t);
+  const ready={phase:'ready',seconds:3,water:85};
+  link.showFlood(ready);
+  link.startPump();
+  assert.ok(repair());
+  link.showFlood(undefined,true);
+  assert.equal(repair(),false);
+  assert.equal(button.disabled,true);
+  assert.equal(panel.hidden,true);
+  for(const bad of [{phase:'__proto__'},{water:NaN},{water:101},{seconds:-1},{seconds:'5'}]){
+    link.showFlood({...ready,...bad});
+    assert.equal(panel.hidden,true);
+    assert.equal(button.disabled,true);
+  }
+  link.showFlood(ready);
+  net.mySeat='gunner';
+  link.startPump();
+  net.mySeat='ops';
+  assert.equal(repair(),false);
+  advance(2501);
+  link.startPump();
+  assert.equal(repair(),false);
+  link.showFlood({phase:'sunk',water:100,seconds:0});
+  assert.equal(button.disabled,true);
+  assert.equal(panel.dataset.phase,'sunk');
+});

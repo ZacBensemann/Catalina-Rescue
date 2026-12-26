@@ -345,7 +345,7 @@ export class InputManager {
   }
 
   public isPilotRepairPressed(): boolean {
-    return this.pilotStickRepair;
+    return this.pilotStickRepair || this.keys.has(this.keyCode('repair')) || this.isCustomButtonPressed('repair');
   }
 
   public isPilotFlarePressed(): boolean {

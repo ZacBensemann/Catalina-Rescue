@@ -23,6 +23,7 @@ import {pacificMaps} from '../world/PacificMaps';
 import {dogfightTitle,renderStandings} from './FlightResults';
 import { HudSnapshot, IslandInfo, ObjectiveMarker } from '../types';
 import './arena-scores.css';
+import './crew-flood.css';
 import './flag-run.css';
 import {renderRoundReport} from './RoundReport';
 import './round-report.css';
@@ -233,6 +234,7 @@ export class HudUI {
   constructor(
     container: HTMLElement,
     callbacks: {
+      onPump?:()=>void;
       onOrdnance:()=>void;
       onDropBomb: () => void;
       onBailHeld: (held:boolean) => void;
@@ -268,6 +270,10 @@ export class HudUI {
     this.cameraButton=new CameraButton(this.container.querySelector<HTMLButtonElement>('#btn-hud-cam')!,callbacks.onToggleCam);
     this.cameraButton.update('chase');
     const mark=this.readouts.get('#btn-hud-lock')!;
+    const pump=this.readouts.get('#crew-pump')!;
+    pump.onclick=()=>{if(!pump.hidden)callbacks.onPump?.();};
+    pump.onpointerdown=e=>e.stopPropagation();
+    pump.onmousedown=e=>e.stopPropagation();
     const rear=this.readouts.get('#btn-hud-rear')!;
     mark.onclick=()=>this.toggleTargetLock();
     mark.onpointerdown=e=>e.stopPropagation();
@@ -299,6 +305,7 @@ export class HudUI {
       setReadout(rear,'REAR'+suffix(key('rearPeek')));
       this.muteHint=suffix(key('mute'));
       this.gearHint=suffix(key('gear'));
+      setReadout(pump,'Pump'+suffix(key('repair')));
       const mute=this.readouts.get('#btn-hud-mute')!;
       setReadout(mute,(mute.textContent?.startsWith('MUTED')?'MUTED':'AUDIO')+this.muteHint);
       setReadout(this.readouts.get('#btn-hud-lobby')!,'MENU'+suffix(pause==='Esc'?'ESC':pause));
@@ -488,6 +495,13 @@ export class HudUI {
         <button id="btn-hud-lobby" class="hud-btn" title="Flight menu · Resume, settings and exit">MENU</button>
       </div>
 
+      <section id="crew-flood" aria-label="Hull flooding" hidden>
+        <div>
+          <strong id="crew-flood-label"></strong>
+          <span id="crew-flood-order" role="status"></span>
+        </div>
+        <button type="button" id="crew-pump" aria-describedby="crew-flood-order" hidden>Pump</button>
+      </section>
       <!-- Center Ops Action Banner (when winching/defusing) -->
       <div id="hud-ops-banner" class="hud-ops-banner hidden">
         <div id="hud-ops-label">WINCHING PILOT...</div>
@@ -903,6 +917,36 @@ export class HudUI {
     return root;
   }
 
+  private updateCrewFlood(snap:HudSnapshot){
+    const panel=this.readouts.get('#crew-flood')!;
+    const f=snap.crewFlood;
+    const phase=f?.phase??(snap.hullDrill?'sealed':undefined);
+    if(!phase||snap.arena||snap.missionState!=='playing'){
+      if(!panel.hidden)panel.hidden=true;
+      return;
+    }
+    if(panel.hidden)panel.hidden=false;
+    if(panel.dataset.phase!==phase){
+      panel.dataset.phase=phase;
+      this.readouts.get('#crew-pump')!.hidden=phase!=='ready';
+    }
+    const water=Math.min(100,Math.max(0,Math.ceil(f?.water??0)));
+    const seconds=(f?.seconds??0)+' s';
+    const label=phase==='sealed'?'Hull sealed':phase==='sunk'?'Hull lost':
+      phase==='pumping'?'Pumping · '+seconds+' · '+water+'% water':
+      'Flood '+water+'%'+(phase==='air'?'':' · '+seconds+' to sink');
+    const order=phase==='air'?'Land level on water · Idle below 15 kt':
+      phase==='slow'?'Level wings · Idle below 15 kt':
+      phase==='idle'?'Close throttle · Stay below 15 kt':
+      phase==='ready'?'Tap once · 8 s repair':
+      phase==='pumping'?'Stay level · Idle below 15 kt':
+      phase==='sealed'?(snap.hullDrill?(snap.isOnWater?'Takeoff flaps · Full power · Pull up at 60 kt':'Climb to 55 m'):'Safe to take off'):'Flooding reached 100%';
+    setReadout(this.readouts.get('#crew-flood-label')!,label);
+    setReadout(this.readouts.get('#crew-flood-order')!,order);
+    const fill=water+'%';
+    if(panel.style.getPropertyValue('--water')!==fill)panel.style.setProperty('--water',fill);
+  }
+
   public update(snap: HudSnapshot, islands: IslandInfo[]): void {
     const q = (id: string) => this.readouts.get(id)!;
     const isFpv = snap.cameraMode === 'fpv';
@@ -916,7 +960,7 @@ export class HudUI {
       ? 'EXTRACT TO TENDER'
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
     if (snap.sortie === 'dogfight') pill = 'ISLAND FURY  /  ' + snap.enemies.length + ' REMAINING';
-    if (snap.sortie === 'free') pill = 'FREE FLIGHT  /  ' + Math.round(snap.verticalSpeedMs) + ' M/S';
+    if (snap.sortie === 'free') pill = (snap.hullDrill?'HULL LEAK DRILL  /  ':'FREE FLIGHT  /  ') + Math.round(snap.verticalSpeedMs) + ' M/S';
     const series=snap.duel?.series;
     const leaking=!!snap.arena?.leak && !snap.arena.waitingForRespawn && !snap.arena.winner;
     if(snap.arena){
@@ -1169,6 +1213,7 @@ export class HudUI {
 
     // The guide can be occupied by traffic or engine warnings. Keep
     // the water level visible in the existing status slot until repaired.
+    this.updateCrewFlood(snap);
     const waterBadge=q('#hud-water-badge');
     const flood=snap.arena?.flood??0;
     const waterLabel=leaking ? (flood>0?'FLOOD '+Math.ceil(flood)+'%':'HULL LEAK')
@@ -1425,6 +1470,13 @@ export class HudUI {
           setReadout(q('#end-summary'),'Rejoining your crew in '+Math.ceil(snap.standings.rejoin)+' s · '+snap.score+' team points');
           return;
         }
+      }
+      if(snap.hullDrill){
+        const recovered=snap.missionState==='victory';
+        setReadout(q('#end-title'),recovered?'Catalina recovered':snap.impactReason==='Hull flooded'?'Catalina sank':'Drill unsuccessful');
+        setReadout(q('#end-summary'),recovered?'Hull sealed · Climbed to 55 m · 1,000 points':
+          snap.impactReason==='Hull flooded'?'Tap Pump at idle and hold below 15 kt for eight seconds.':snap.impactReason || 'Try the water start again.');
+        return;
       }
       if(snap.deckFlight){
         const d=snap.deckFlight,won=snap.missionState==='victory';

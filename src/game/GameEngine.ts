@@ -92,6 +92,9 @@ import {arenaIntercept,interceptCue,interceptSeconds,sightDirection} from './Gun
 import {DuelSeries} from './Duel';
 import {bombFallTime,predictBoat} from './BombLead';
 import type {NavalCue} from '../ui/NavalLead';
+import {carrierRoute} from './CarrierRoutes';
+import {CrewFlood} from './CrewFlood';
+import {BilgeDischarge} from '../graphics/BilgeDischarge';
 import {TorpedoRack,torpedoWarning} from './TorpedoRack';
 import {torpedoCue} from './TorpedoLead';
 import {BombRack,seaImpact} from './BombRack';
@@ -288,7 +291,7 @@ export class GameEngine {
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
-      this.config.sortie==='free' && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
+      this.config.sortie==='free' && !this.hullDrill && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
       !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
   }
 
@@ -627,6 +630,20 @@ export class GameEngine {
   private simTime = 0;
   private fireCooldown = 0;
   private repairCooldown = 0;
+  private bilge?:CrewFlood;
+  private discharge?:BilgeDischarge;
+  private pumpRequested=false;
+  private hullDrill=false;
+  private wetGrace=0;
+  private sunkElapsed=0;
+
+  public requestPump(){
+    if(this.canResume() && !this.paused && this.bilge?.status?.phase==='ready')this.pumpRequested=true;
+  }
+
+  private checkBreach(){
+    if(this.bilge && this.aircraft.hull>0 && this.aircraft.hull<=this.aircraft.maxHull*.65)this.bilge.breach();
+  }
   private enemiesDestroyed = 0;
   private totalEnemies = 0;
   private score = 0;
@@ -924,6 +941,11 @@ export class GameEngine {
     this.recoveryDeck?.dispose();
     this.recoveryDeck=undefined;
     this.deckFlight=undefined;
+    this.discharge?.dispose();
+    this.discharge=undefined;
+    this.bilge=undefined;
+    this.pumpRequested=this.hullDrill=false;
+    this.wetGrace=this.sunkElapsed=0;
     this.torpedoes?.dispose();
     this.natureWeather?.dispose();
     this.natureWeather=undefined;
@@ -1100,6 +1122,20 @@ export class GameEngine {
       });
     }
     this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena,livery):undefined;
+    if(!nz && !this.landPlane && !this.arena && !config.duel && !config.volcano && !config.nature &&
+       !config.qualification && !config.breakwater && !this.circuit){
+      this.bilge=new CrewFlood();
+      this.hullDrill=!!config.hullDrill && config.sortie==='free' && !config.enemyGunboats && multiplayer.mySeat!=='wingman';
+      if(this.hullDrill){
+        this.bombs=undefined;
+        // Reuse the verified northbound water runway without spawning a ship.
+        const lane=carrierRoute(config.pacificMap);
+        this.flight.reset(new THREE.Vector3(lane.x,1.8,lane.z+600));
+        this.flight.velocity.set(0,0,0);
+        this.flight.throttle=0;
+        this.bilge.breach();
+      }
+    }
     if(config.navalLow && this.torpedoes && !this.carrierLaunch){
       // Retain each aircraft's level cruise trim and keep the approach in the central channel.
       // Split the 63 m formation gap around the tender's 46.8 m mast.
@@ -1187,6 +1223,7 @@ export class GameEngine {
         const obj = this.entities.objectives.find((o) => o.id === mineId);
         if (obj) obj.completed = true;
         this.aircraft.hull = Math.max(0, this.aircraft.hull - dmg);
+        this.checkBreach();
         this.cameraRig.addTrauma(0.95);
         this.postFX.triggerDamageFlash(0.95);
         this.sound.playExplosion(true);
@@ -1427,8 +1464,10 @@ export class GameEngine {
       this.fate.textContent=who+'  /  '+this.breakup.label;
     }
     this.crewCamera.bombTarget=!this.torpedoSelected && this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
+    const hullPhase=this.bilge?.status?.phase;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
-      this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined);
+      this.landPlane?.root??this.aircraft.root,(this.breakup || this.crashReplay || this.sinkingTime || (this.arena && !this.aircraft.hull))?this.camera:undefined,
+      hullPhase && hullPhase!=='air'?this.aircraft.exteriorGroup:undefined);
     this.postFX.setCockpit(this.cameraRig.getMode()==='fpv' && !this.breakup && !this.crashReplay &&
       !this.sinkingTime && !(this.arena && !this.aircraft.hull),this.inspecting);
     this.postFX.render();
@@ -1436,6 +1475,7 @@ export class GameEngine {
 
   private enemyDamage(dmg:number){
     this.aircraft.hull = Math.max(0, this.aircraft.hull - dmg);
+    this.checkBreach();
     this.cameraRig.addTrauma(0.32);
     this.postFX.triggerDamageFlash(0.65);
     this.sound.playHitWarning();
@@ -1476,6 +1516,8 @@ export class GameEngine {
     }
     this.logDeaths++;
     this.aircraft.hull=this.aircraft.maxHull;
+    if(this.bilge)this.bilge=new CrewFlood();
+    this.sunkElapsed=this.wetGrace=0;
     this.clearCrash();
     (this.landPlane?.root??this.aircraft.root).visible=true;
     this.coopCrew=new CoopCrewSystem(this.config.difficulty);
@@ -1590,6 +1632,20 @@ export class GameEngine {
         this.emitHud(weather);
         return;
       }
+    }
+    if(this.sunkElapsed>0 && this.sunkElapsed<4){
+      const elapsed=Math.min(dt,4-this.sunkElapsed);
+      this.sunkElapsed+=elapsed;
+      this.simTime+=elapsed;
+      const weather=this.weatherSystem.update(elapsed,this.simTime);
+      this.world.update(this.simTime,elapsed,false,this.camera.position,undefined,false,weather);
+      const root=this.aircraft.root;
+      root.position.y-=elapsed*(.6+this.sunkElapsed*.85);
+      root.rotateZ(.22*elapsed);
+      root.rotateX(-.09*elapsed);
+      if(this.sunkElapsed<4)return;
+      this.fate.textContent='';
+      this.missionState='defeat';
     }
     if(this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
@@ -1738,6 +1794,7 @@ export class GameEngine {
     const totalImpact = physHit.terrainDamage + physHit.splashDamage;
     if (totalImpact > 0.2) {
       this.aircraft.hull = Math.max(1, this.aircraft.hull - totalImpact);
+      this.checkBreach();
       if (physHit.splashDamage > 2) this.cameraRig.addTrauma(0.38);
     }
 
@@ -1775,9 +1832,43 @@ export class GameEngine {
       : this.input.getOpsInput(localSeat(this.config.seats.ops));
     const opsInput = humanOps ?? this.crewAI.computeOpsInput(this.aircraft, this.entities.objectives, this.repairCooldown);
     if (this.input.isPilotInteractPressed()) opsInput.interact = true;
-    if (this.input.isPilotRepairPressed()) opsInput.repair = true;
+    const pilotRepair=this.input.isPilotRepairPressed();
+    if(this.bilge){
+      const f=this.flight,t=f.telemetry;
+      // A wave trough can briefly unload the hull during an otherwise stable repair.
+      this.wetGrace=t.isOnWater ? .35 : Math.max(0,this.wetGrace-dt);
+      const wet=this.wetGrace>0 && f.position.y-waveH<3;
+      this.bilge.step(dt,wet,Math.hypot(f.velocity.x,f.velocity.z)*1.94384,
+        !t.isInverted && Math.abs(t.bankDeg)<28 && Math.abs(f.velocity.y)<=4,f.throttle<=.1,
+        this.pumpRequested || pilotRepair || !!humanOps?.repair);
+      this.pumpRequested=false;
+      const flood=this.bilge.status;
+      f.hullFlood=flood?.water??0;
+      const pumping=flood?.phase==='pumping';
+      if(pumping)this.discharge??=new BilgeDischarge(this.scene);
+      this.discharge?.update(f.position,f.quaternion,environmentTime,pumping && wet,waveH,waveN);
+      if(flood?.phase==='sunk'){
+        this.aircraft.hull=0;
+        this.impactReason='Hull flooded';
+        this.sunkElapsed=.001;
+        this.sound.stopContinuous();
+        this.stopRadio();
+        this.touch?.reset();
+        this.fate.textContent='HULL FLOODED  /  AIRCRAFT SINKING';
+        this.camera.position.copy(f.position).add(new THREE.Vector3(15,6,21));
+        this.camera.lookAt(f.position);
+        this.aircraft.exteriorGroup.visible=true;
+        this.aircraft.cockpitGroup.visible=false;
+        this.crewCamera.bombTarget=undefined;
+        return;
+      }
+      if(this.hullDrill && (!flood || flood.phase==='sealed') && !wet && f.position.y>=55){
+        this.missionState='victory';
+        this.score=1000;
+      }
+    }
 
-    if (!this.arena && !this.config.duel && opsInput.repair && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
+    if (!this.arena && !this.config.duel && (pilotRepair || opsInput.repair) && this.repairCooldown <= 0 && this.aircraft.hull < this.aircraft.maxHull) {
       this.aircraft.hull = Math.min(this.aircraft.maxHull, this.aircraft.hull + this.aircraft.maxHull * 0.28);
       this.repairCooldown = 12;
       this.coopCrew.onRepair();
@@ -2457,7 +2548,7 @@ export class GameEngine {
         }
       }
     }
-    if(!this.arena && this.missionState==='defeat' && this.aircraft.hull<=0)this.showCrash();
+    if(!this.arena && !this.sunkElapsed && this.missionState==='defeat' && this.aircraft.hull<=0)this.showCrash();
     const falling=(this.breakup && !this.breakup.done) || (this.crashReplay && !this.crashReplay.done);
     if(series && !this.formation?.duel?.interruption){
       if(lead && this.missionState!=='playing' && !falling){
@@ -2567,6 +2658,7 @@ export class GameEngine {
         opsActionProgress: this.opsActionProgress,
         opsActionLabel: this.opsActionLabel,
         repairCooldown: this.repairCooldown,
+        crewFlood:this.bilge?.status,hullDrill:this.hullDrill,
         rescued,
         totalRescues: this.evacuation?.hud.total ?? this.config.rescueCount,
         defused,

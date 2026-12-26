@@ -49,6 +49,7 @@ export interface MissionConfig {
   cloudBase?:number;
   volcano?:{seed:number, incident?:'Random'|import('./game/EvacMission').EvacCondition};
   navalLow?:boolean;
+  hullDrill?:boolean;
   carrierStart?:boolean;
   breakwater?:boolean;
   pacificMap?:import('./world/PacificMaps').PacificMap;
@@ -300,6 +301,8 @@ export interface HudSnapshot {
   opsActionProgress: number;
   opsActionLabel: string;
   repairCooldown: number;
+  crewFlood?:import('./game/CrewFlood').CrewFloodStatus;
+  hullDrill?:boolean;
   rescued: number;
   totalRescues: number;
   defused: number;

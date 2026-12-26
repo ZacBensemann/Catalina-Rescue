@@ -1,0 +1,72 @@
+/* Bilge orders temporarily occupy the normal mission strip, leaving the
+   flight controls and instrument cluster in their familiar positions. */
+#hud-root:has(#crew-flood:not([hidden])) #run-guide { display:none!important }
+#crew-flood:not([hidden]) {
+  --signal:#ffcf82;
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:max(62px,calc(env(safe-area-inset-bottom) + 54px));
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:6px 10px 9px;
+  overflow:hidden;
+  border-radius:7px;
+  border:1px solid #92ccdc69;
+  color:#fff7e6;
+  background:linear-gradient(110deg,#041a28fa,#0c2b3bec);
+  box-shadow:0 3px 14px #00111a52;
+  font:650 13px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+  pointer-events:none;
+}
+#crew-flood:is([data-phase=slow],[data-phase=idle],[data-phase=sunk]) { --signal:#ffab91 }
+#crew-flood:is([data-phase=pumping],[data-phase=sealed]) { --signal:#8ff0d7 }
+#crew-flood::after {
+  content:"";
+  position:absolute;
+  bottom:0;
+  left:0;
+  width:100%;
+  height:4px;
+  background:linear-gradient(90deg,var(--signal) var(--water),#afd7eb25 var(--water));
+}
+#crew-flood-label { display:block; color:var(--signal); text-transform:uppercase; letter-spacing:.04em }
+#crew-pump {
+  min-height:44px;
+  min-width:76px;
+  color:#092334;
+  background:#ffc36b;
+  border:1px solid #ffdda9;
+  padding:0 10px;
+  border-radius:6px;
+  font:800 13px/1 system-ui;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+#crew-pump:focus-visible { outline:2px solid white; outline-offset:2px }
+#crew-pump:is(:hover,:active) { background:#ffde98 }
+@media(max-width:910px),(max-height:530px) {
+  #crew-flood:not([hidden]) { padding:3px 6px 6px; gap:6px; font-size:11px }
+  #crew-pump { min-width:62px; padding:0 7px; font-size:12px }
+}
+html.touch-flight #hud-root:not(.fpv-mode) #crew-flood { bottom:calc(82px + env(safe-area-inset-bottom)) }
+html.touch-flight #hud-root:not(.fpv-mode):has(#target-bearing:not([hidden])) #crew-flood {
+  bottom:calc(96px + env(safe-area-inset-bottom));
+}
+@media(min-width:561px) and (max-width:689px) {
+  html.touch-flight #hud-root:not(.fpv-mode):has(#target-actions:not([hidden])) #crew-flood {
+    bottom:calc(121px + env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:560px) {
+  html.touch-flight #hud-root:not(.fpv-mode) #crew-flood:not([hidden]) {
+    bottom:calc(267px + env(safe-area-inset-bottom));
+    width:max-content;
+    max-width:94%;
+    justify-content:center;
+  }
+}

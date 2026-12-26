@@ -15,9 +15,19 @@ import { landmarks } from '../world/landmarks';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import { computeAircraftStats, type HudSnapshot } from '../types';
+import type {CrewFloodStatus} from '../game/CrewFlood';
 
 type Station = 'gunner' | 'ops' | 'wingman';
 type LaunchKit={model:ArenaModelId,weapon:ArenaWeaponId};
+const pumpAdvice:Record<CrewFloodStatus['phase'],string>={
+  air:'Hull breach · Land on water to pump.',
+  slow:'Keep level and slow below 15 kt.',
+  idle:'Throttle to idle to unlock the pump.',
+  ready:'Tap once. Stay level at idle below 15 kt for 8 s.',
+  pumping:'Keep level at idle below 15 kt or pumping stops.',
+  sealed:'Hull sealed · Water cleared.',
+  sunk:'Hull flooded · Aircraft lost.',
+};
 
 // Repeat the exact strokes behind the sight for contrast against sky and sea.
 const sightMarks=`
@@ -54,6 +64,10 @@ export class CrewLink {
   private bombStation=false;
   private rack?:{pilot:string,flightId:number,ordnance:'bomb'|'torpedo'};
   private rackHeld=true;
+  private floodPhase?:CrewFloodStatus['phase'];
+  private floodStale=false;
+  private pumpUntil=0;
+  private pumpHeld=true;
   private resultVisible=false;
   // A wingman's final camera packets can arrive after the host ends a match.
   private returnedToRoom=false;
@@ -195,6 +209,11 @@ export class CrewLink {
             <button data-action="fire">Hold to fire</button>
           </div>
           <div id="link-ops" class="link-grid" hidden>
+            <div id="link-flood" hidden>
+              <div><strong id="link-flood-water"></strong><span id="link-flood-time"></span></div>
+              <progress max="100" aria-label="Water in hull"></progress>
+              <span id="link-flood-hint" role="status"></span>
+            </div>
             <button id="link-ordnance" type="button" aria-pressed="false" aria-keyshortcuts="T" hidden>Switch to torpedo</button>
             <button data-action="interact">Hold to assist</button>
             <button data-action="repair">Repair</button>
@@ -293,6 +312,12 @@ export class CrewLink {
       this.requestView(true); this.stream(); };
     this.field('#link-focus').onclick=()=>this.focusView(!this.panel.classList.contains('viewing'));
     this.field('#link-ordnance').onclick=()=>this.switchRack();
+    this.field('[data-action=repair]').onclick=()=>{
+      if(this.floodPhase==='ready'){
+        this.startPump();
+        this.stream();
+      }
+    };
     this.field('#link-screen').onclick=()=>this.toggleScreen();
     document.addEventListener('fullscreenchange',()=>{
       if(!document.fullscreenElement)this.screenState(false);
@@ -456,6 +481,7 @@ export class CrewLink {
         // telemetry switches the lobby to exclusive flight controls.
         if(this.docked || !this.panel.open)this.openStation();
         const bomber=msg.data.mitchell===true;
+        this.showFlood(net.mySeat==='ops' && !msg.data.result ? msg.data.crewFlood : undefined);
         const fixedGuns=msg.data.fixedGuns===true;
         const bombStation=bomber && typeof msg.data.reload==='number';
         const {flightId,ordnance}=msg.data;
@@ -506,7 +532,9 @@ export class CrewLink {
     window.setInterval(() => {
       if(this.panel.open && net.inRoom && !document.hidden) {
         this.requestView();
-        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?(this.rack?'LB/RB view · Y switch · A release · X repair':this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair'):net.mySeat==='gunner'?(!this.armed?'LB/RB view · Guns safe':this.fixedGuns?'LB/RB view · RT fire forward':'LB/RB view · LS aim/click to centre · RT fire'):'';
+        const opsControls=this.floodPhase?'LB/RB view · A assist · X pump':this.rack?'LB/RB view · Y switch · A release · X repair':
+          this.bombStation?'LB/RB view · A bomb · X repair':'LB/RB view · A assist · X repair';
+        this.field('#link-controller').textContent = !this.field('#link-navigation').hidden?'':!standardPad()?'':net.mySeat==='ops'?opsControls:net.mySeat==='gunner'?(!this.armed?'LB/RB view · Guns safe':this.fixedGuns?'LB/RB view · RT fire forward':'LB/RB view · LS aim/click to centre · RT fire'):'';
         const video=this.field<HTMLImageElement>('#link-video');
         const now=performance.now();
         this.updateBetaClock();
@@ -524,13 +552,14 @@ export class CrewLink {
     }, 1000);
     window.setInterval(() => {
       if (!this.panel.open || !net.inRoom || net.isHost || document.hidden) return;
-      this.stream();
       if (this.received && performance.now() - this.received > 2500) {
+        if(this.floodPhase)this.showFlood(undefined,true);
         if(this.rack)this.clearRack();
         this.gunHit.update(undefined);
         this.field('#link-instruments').textContent = 'Waiting for flight data';
         this.field('#link-objective').textContent = '';
       }
+      this.stream();
     }, 34);
   }
 
@@ -555,6 +584,49 @@ export class CrewLink {
 
   private pilot(){
     return net.players.find(p=>p.id===net.playerId)?.aircraftId ?? net.room?.hostId;
+  }
+
+  private showFlood(raw?:unknown,stale=false){
+    const data=raw as CrewFloodStatus|undefined;
+    const valid=data && typeof data.phase==='string' && Object.hasOwn(pumpAdvice,data.phase) &&
+      Number.isFinite(data.water) && data.water>=0 && data.water<=100 &&
+      Number.isSafeInteger(data.seconds) && data.seconds>=0 && data.seconds<=50;
+    if(raw!==undefined && !valid)stale=true;
+    const phase=valid?data.phase:undefined;
+    if(!phase && !this.floodPhase && this.floodStale===stale)return;
+    const panel=this.field('#link-flood');
+    const action=this.field<HTMLButtonElement>('[data-action=repair]');
+    if(phase!==this.floodPhase || this.floodStale!==stale){
+      this.pumpUntil=0;
+      for(const [key,value] of this.held)if(value==='repair')this.held.delete(key);
+      this.floodPhase=phase;
+      this.floodStale=stale;
+      panel.hidden=!phase;
+      action.disabled=stale || (!!phase && phase!=='ready');
+      if(!phase){
+        delete panel.dataset.phase;
+        action.textContent=stale?'No signal':'Repair';
+        return;
+      }
+      panel.dataset.phase=phase;
+      this.field('#link-flood-hint').textContent=pumpAdvice[phase];
+      action.textContent=phase==='ready'?'Start pump':phase==='sealed'?'Sealed':phase==='sunk'?'Sunk':'Pump locked';
+    }
+    if(!phase || !data)return;
+    const water=Math.round(data.water);
+    this.field('#link-flood-water').textContent='Water '+water+'%';
+    this.field<HTMLProgressElement>('#link-flood progress').value=water;
+    this.field('#link-flood-time').textContent=phase==='ready'||phase==='slow'||phase==='idle'
+      ? data.seconds+'s to sink':'';
+    if(phase==='pumping')action.textContent='Pumping · '+data.seconds+'s';
+  }
+
+  private startPump(){
+    if(this.floodPhase!=='ready' || this.floodStale || performance.now()-this.received>2500 ||
+       net.mySeat!=='ops' || this.docked || !this.panel.open || this.returnedToRoom || this.resultVisible)return;
+    // Let a short tap span several 30 Hz input packets. The pilot owns the
+    // eight-second countdown and cancels it if the aircraft moves.
+    this.pumpUntil=performance.now()+180;
   }
 
   private clearRack(){
@@ -646,7 +718,7 @@ export class CrewLink {
     this.field('#link-mouse').hidden=!active;
     const observer=role==='gunner' && !this.armed;
     this.field('[data-action=fire]').hidden=observer;
-    view.querySelector('option[value="below"]')!.textContent=this.bombStation && this.rack?.ordnance!=='torpedo'?'Live · Bombsight':'Live · Downward';
+    view.querySelector('option[value="below"]')!.textContent=this.bombStation && this.rack?.ordnance!=='torpedo'?'Live · Bombsight':this.floodPhase && this.floodPhase!=='air'?'Live · Hull':'Live · Downward';
     const fixed=role==='gunner' && this.fixedGuns && !observer;
     this.field('#link-pad').classList.toggle('fixed-guns',fixed);
     const sight=this.field('#link-pad');
@@ -860,6 +932,7 @@ export class CrewLink {
     if(!net.inRoom)return;
     this.returnedToRoom=true;
     this.clearRack();
+    this.showFlood();
     this.release();
     this.focusView(false);
     this.setResult();
@@ -1070,6 +1143,7 @@ export class CrewLink {
       this.invitation = '';
       this.station='';
       this.clearRack();
+      this.showFlood();
       this.setResult();
       this.focusView(false);
       this.field('#link-sortie').textContent = '';
@@ -1148,6 +1222,7 @@ export class CrewLink {
     if(this.station!==station){
       this.station=station;
       this.clearRack();
+      this.showFlood();
       this.fixedGuns=this.bomber=this.bombStation=false;
       this.armed=true;
       this.setResult();
@@ -1244,6 +1319,7 @@ export class CrewLink {
     for (const button of this.panel.querySelectorAll<HTMLButtonElement>('[data-action]')) {
       button.onpointerdown = event => {
         if(event.button!==0 || button.disabled)return;
+        if(button.dataset.action==='repair' && this.floodPhase)return;
         button.setPointerCapture(event.pointerId);
         this.held.set(event.pointerId, button.dataset.action!);
         this.stream();
@@ -1294,6 +1370,8 @@ export class CrewLink {
   }
 
   private clearControls(){
+    this.pumpUntil=0;
+    this.pumpHeld=true;
     this.gunHit.update(undefined);
     this.held.clear();
     this.aimPointer=undefined;
@@ -1379,12 +1457,16 @@ export class CrewLink {
         if(switching && !this.rackHeld)this.switchRack();
         this.rackHeld=switching;
         if(pad.buttons[0]?.pressed)keys.push('interact');
-        if(pad.buttons[2]?.pressed)keys.push('repair');
+        const repair=!!pad.buttons[2]?.pressed;
+        if(repair && !this.pumpHeld && this.floodPhase)this.startPump();
+        if(repair && !this.floodPhase)keys.push('repair');
+        this.pumpHeld=repair;
       }
     }
     net.sendRemoteInput({
       gunner: { ...this.aim, fire: net.mySeat==='gunner' && this.gunState(keys.includes('fire')), altFire: false },
-      ops: { interact: keys.includes('interact'), repair: keys.includes('repair'), flare: false },
+      ops: { interact: keys.includes('interact'), repair: !this.floodStale &&
+        (this.floodPhase ? performance.now()<this.pumpUntil : keys.includes('repair')), flare: false },
     });
   }
 
@@ -1427,6 +1509,7 @@ export class CrewLink {
         net.sendGameEvent('instruments',{
           flight:p.id===seats.ops && guidance?flight+' · Torpedo · '+guidance:flight,
           armed:snap.armed,fixedGuns:snap.fixedGuns,mitchell:snap.mitchell,
+          crewFlood:p.id===seats.ops && !result?snap.crewFlood:undefined,
           ordnance:p.id===seats.ops && p.ready?rack?.ordnance:undefined,
           flightId:p.id===seats.ops && p.ready?rack?.flightId:undefined,
           gunHits:p.id===seats.gunner?snap.gunHits:undefined,

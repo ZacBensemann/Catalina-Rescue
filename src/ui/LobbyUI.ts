@@ -58,6 +58,7 @@ import {
   computeAircraftStats,
 } from '../types';
 const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value="${id}">${f.label}</option>`).join('');
+const hullDrillBrief='Start on the water. You have 20 seconds before sinking. Idle below 15 kt and tap Pump to seal the leak. Take off and climb to 55 m.';
 
 export class LobbyUI {
   canPhotograph=()=>false;
@@ -289,6 +290,7 @@ export class LobbyUI {
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const evacuation=mode==='coop-volcano';
+    const drill=mode==='free' && select('hull-drill').value==='on' && !select('hull-drill').parentElement!.hidden;
     const nature=natureMode(mode);
     const duel=mode==='dogfight' && select('fight-rules').value!=='coop';
     const teams=duel && select('fight-rules').value==='teams';
@@ -309,7 +311,7 @@ export class LobbyUI {
     status.classList.toggle('waiting',!!reason);
     // The detailed rule follows the map. Keep card descriptions out of the room plan.
     const sortieName=mode==='operation'?'Relief operations':evacuation?'Volcanic Evacuation':nature?natureNames[nature]:mode==='dogfight'?'Dogfight'
-      : mode==='free' && select('naval-count').value==='3'?'Naval patrol'
+      : drill?'Hull leak drill':mode==='free' && select('naval-count').value==='3'?'Naval patrol'
       : mode==='free'?'Free flight'
       : mode==='circuit'?'Circuit':'Rescue';
     const parts=mode==='custom'?['Custom mission']
@@ -357,10 +359,11 @@ export class LobbyUI {
     if(mode==='free' && select('naval-count').value==='breakwater')parts.push('Operation Breakwater · 3 gunboats');
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     if(mode==='free' && !carrier && select('naval-count').value!=='0')parts.push(label('naval-entry'));
+    if(drill)parts.push(hullDrillBrief);
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
-    const wingMode=evacuation || nature?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
+    const wingMode=evacuation || nature || drill?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
     if(beta){
       this.betaClock=document.createElement('span');
       this.betaClock.id='dispatch-beta-clock';
@@ -374,7 +377,7 @@ export class LobbyUI {
     if(arena && beta!==0 && !flags)parts.push('Change aircraft and guns before respawning');
     // Controller edits can be cancelled. Advertise only confirmed choices.
     const loadout=arena?this.hostLoadout(carrier):undefined;
-    const leadKit=evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
+    const leadKit=drill?'PBY Catalina · Hull leak drill':evacuation?'PBY Catalina · Rescue':nature?(nature==='tag'?'F4U Corsair':'PBY Catalina · Water bomber'):loadout?arenaKitLabel(loadout.model,loadout.weapon)
       :duel?'PBY Catalina · Twin .50 · Match rules'
       : fighter?label('pacific-plane')+' · Guns'+(mode==='free'?' · Bombs':'')
       : mode==='tasman' && select('nz-plane').value!=='catalina'?label('nz-plane')
@@ -659,6 +662,7 @@ export class LobbyUI {
             <div id="aircraft-brief" aria-live="polite"></div>
             <label id="naval-options" hidden>Naval targets<select id="naval-count"><option value="0">None</option><option value="3">3 gunboats</option><option value="breakwater">Operation Breakwater</option></select></label>
             <label id="naval-run" hidden>Approach<select id="naval-entry"><option value="high">High · Bomb run</option><option value="low">Low · Torpedo run</option></select></label>
+            <label hidden>Hull leak drill<select id="hull-drill"><option value="off">Off</option><option value="on">On · Water start</option></select></label>
           </div>
           <div id="escort-options" hidden>
             <label>Enemy fighters
@@ -1024,6 +1028,9 @@ export class LobbyUI {
     const starts=this.carrierMaps;
     const canLaunch=()=>isFighter(plane.value) && plane.value!=='mitchell';
     const entry=this.container.querySelector<HTMLSelectElement>('#naval-entry')!;
+    const drill=this.container.querySelector<HTMLSelectElement>('#hull-drill')!;
+    const canDrill=(mode?:string)=>mode==='free' && plane.value==='catalina' && launch.value==='air' && naval.value==='0';
+    const drilling=(mode?:string)=>canDrill(mode) && drill.value==='on';
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
       const free=mode==='free' && naval.value!=='breakwater';
@@ -1032,6 +1039,9 @@ export class LobbyUI {
       launch.options[1].text=teams?'Team carriers':'Carrier · CV-47';
       const deck=available && starts.has(this.map);
       launch.value=deck?'carrier':'air';
+      drill.parentElement!.hidden=!canDrill(mode);
+      if(drill.parentElement!.hidden)drill.value='off';
+      launch.options[0].text=drilling(mode)?'Water · Drill':'Airborne';
       entry.parentElement!.hidden=deck || mode!=='free' || naval.value==='0';
       if(deck && !canLaunch() && !(teams && (net.inRoom || multiplayer))){
         plane.value='corsair';
@@ -1044,7 +1054,9 @@ export class LobbyUI {
           'CV-47 · Keep power up through launch. Climb away and retract the gear.';
       }
       if(free){
-        briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':brief('free')[1];
+        const [heading,description]=brief('free');
+        title.textContent=heading;
+        briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':description;
       }
       drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
         deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map,goal()==='flags'):undefined);
@@ -1150,6 +1162,7 @@ export class LobbyUI {
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
+      if(drilling(mode))return ['Hull leak drill',hullDrillBrief,'Start drill'];
       if(mode==='qualification')return ['Carrier qualification','Line up the Corsair at 100 kt with gear down. Catch a wire, then take full power after service and climb to 55 m.','Fly approach'];
       if(mode==='operation')return ['Relief operations','Three flights. Each result changes your next assignment.',operation.started?'Continue operation':operation.completed?'Start new operation':'Start operation'];
       if(mode==='coop-volcano')return ['Volcanic Evacuation','Share three pickups. Taxi within 80 m at 35 kt or less. Every loaded plane must pass over the tender below 100 m.','Launch rescue'];
@@ -1335,6 +1348,7 @@ export class LobbyUI {
     };
     naval.onchange=()=>choose(this.container.querySelector<HTMLButtonElement>('[data-sortie=free]')!);
     entry.onchange=()=>{briefing.textContent=brief('free')[1];};
+    drill.onchange=()=>syncStart(sortie);
     choices.forEach(button=>button.addEventListener('refreshBrief',()=>choose(button)));
     if(previousMode){
       for(const {id,value} of previousOptions){
@@ -1531,6 +1545,7 @@ export class LobbyUI {
         if(sortie==='dogfight' && soloBots())savePilotKit(model);
         this.onLaunch({...cfg, sortie, model, duel, series:duel && rules.value==='series', escorts:duel?0:Number(this.container.querySelector<HTMLSelectElement>("#escort-count")!.value), rescueCount:0, mineCount:0, enemyFighters:sortie === 'dogfight' ? Number(this.container.querySelector<HTMLSelectElement>('#fighter-count')!.value) : 0,
           carrierStart:sortie==='free' && naval.value!=='breakwater' && canLaunch() && launch.value==='carrier',
+          hullDrill:drilling(sortie),
           navalLow:sortie==='free' && naval.value!=='0' && launch.value!=='carrier' && entry.value==='low',
           breakwater:sortie==='free' && naval.value==='breakwater',
           enemyGunboats:sortie==='free' && naval.value!=='0'?3:0, difficulty:sortie==='dogfight'?enemySkill.value as Difficulty:'veteran',
