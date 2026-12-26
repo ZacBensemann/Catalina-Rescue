@@ -28,6 +28,19 @@ test('Changing sorties restores the right objectives and launch labels',()=>{
   assert.equal(dispatchBrief('free')[0],'Open Pacific');
 });
 
+test('Breakwater explains the strike pursuit and recon choice at both entry heights',()=>{
+  for(const touch of [true,false])for(const low of [true,false]){
+    const briefing=(naval)=>dispatchBrief('free','coop',naval,'off','0','0',touch,false,false,low)[1];
+    const orders=briefing('breakwater');
+    assert.match(orders,/45 seconds.*strike or scout two patrols/);
+    assert.match(orders,/On strike, up to 6 fighters launch in pairs/);
+    assert.match(orders,/Bomb the radar to stop reinforcements.*350 points/);
+    assert.match(orders,/Overfly the tender at 60–450 m to escape/);
+    if(low)assert.match(orders,touch?/Tap Torpedo.*TORP/:/Select torpedoes.*release/);
+    assert.doesNotMatch(briefing('3'),/reinforcements|tender|strike/);
+  }
+});
+
 test('Quick Play explains the round and vote in one sentence',()=>{
   for(const offline of [false,true]){
     const [,orders,action]=dispatchBrief('dogfight','quick','0','off','0','0',false,offline,true);

@@ -257,6 +257,7 @@ export interface HudSnapshot {
   fixedGuns?:boolean;
   breakwater?:import('./game/Breakwater').Breakwater['state'] & {
     order:string;
+    pursuers:number;
     radar:{x:number,z:number,distance:number,screenX:number,screenY:number,visible:boolean};
     target?:{x:number,z:number,bearing:number,distance:number};
   };

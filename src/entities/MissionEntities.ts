@@ -239,6 +239,9 @@ export class MissionEntities {
   public personalKills = 0;
   public personalAssists = 0;
   private damagedFighters = new WeakSet<EnemyUnit>();
+  // One bit per launched patrol aircraft. Removal never reopens a slot.
+  private scrambleMask = 0;
+  private fighterHp = 52;
   public projectiles: Projectile[] = [];
   public readonly effects: SoftEffect[];
   private readonly plumes: CombatPlumes;
@@ -378,16 +381,49 @@ export class MissionEntities {
     }
 
     const hpMult = difficulty === 'ace' ? 1.35 : difficulty === 'veteran' ? 1.0 : 0.72;
+    this.scrambleMask = 0;
+    this.fighterHp = Math.round(52 * hpMult);
     for (let i = 0; i < enemyFighters; i++) {
       const pos = pickClearWaterSpot(380, 920);
       pos.y = 75 + Math.random() * 65;
-      this.createEnemyFighter(`fighter-${i + 1}`, pos, Math.round(52 * hpMult));
+      this.createEnemyFighter(`fighter-${i + 1}`, pos, this.fighterHp);
     }
 
     for (let i = 0; i < enemyGunboats; i++) {
       const pos = pickClearWaterSpot(300, 820);
       this.createEnemyGunboat(`gunboat-${i + 1}`, pos, Math.round(95 * hpMult));
     }
+  }
+
+  /** The director supplies a cumulative count, even after losses. */
+  public scramblePatrol(total:number):void {
+    const count=Math.min(6,Math.floor(total));
+    for(let i=0;i<count;i++){
+      if(this.scrambleMask & (1<<i))continue;
+      const pair=i>>1, wing=i%2;
+      const x=-650+(pair-1)*134+wing*(pair===1?44:-44);
+      const z=-1650-pair*82-wing*36;
+      const y=Math.max(320+pair*38+wing*12,this.world.getIslandCollisionHeight(x,z)+90);
+      const id=`scramble-${i+1}`;
+      this.createEnemyFighter(id,new THREE.Vector3(x,y,z),this.fighterHp);
+      this.scrambleMask|=1<<i;
+      const plane=this.enemies[this.enemies.length-1];
+      plane.yaw=Math.atan2(x,z);
+      plane.velocity.set(-x,0,-z).setLength(58);
+      plane.mesh.rotation.y=plane.yaw;
+      // Reserve distinct leadership pairs independent of earlier casualties.
+      this.tactics.registerEnemy(id,'fighter',64+i);
+    }
+  }
+
+  private ridgeBlocksShot(from:THREE.Vector3,to:THREE.Vector3):boolean {
+    const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
+    const steps=Math.ceil(Math.hypot(dx,dz)/12);
+    for(let i=1;i<steps;i++){
+      const t=i/steps;
+      if(this.world.getIslandCollisionHeight(from.x+t*dx,from.z+t*dz)>=from.y+t*dy)return true;
+    }
+    return false;
   }
 
   private plumeReady = false;
@@ -1200,10 +1236,19 @@ export class MissionEntities {
     const fireRateMult = difficulty === 'ace' ? 0.7 : difficulty === 'veteran' ? 1.0 : 1.45;
     const enemyDmg = difficulty === 'ace' ? 8 : difficulty === 'veteran' ? 6 : 4;
 
+    // Only instantiate aircraft actually seen alive. A late joiner may see
+    // scramble-4 before ever seeing scramble-1. Ignore stale repeats after a kill.
+    if(shared && this.scrambleMask!==63)for(const snap of shared.enemies){
+      if(snap.kind!=='fighter' || !/^scramble-[1-6]$/.test(snap.id))continue;
+      const bit=1<<(Number(snap.id[9])-1);
+      if(this.scrambleMask & bit)continue;
+      this.scrambleMask|=bit;
+      if(snap.hpRatio>0)this.createEnemyFighter(snap.id,new THREE.Vector3().copy(snap.pos),this.fighterHp);
+    }
     // Damage from the mission director can also remove an aircraft.
     if(shared) for(const enemy of this.enemies){
       const snap=shared.enemies.find(e=>e.id===enemy.id);
-      if(!snap){enemy.hp=0;continue;}
+      if(!snap || (snap.hpRatio<=0 && enemy.id.startsWith('scramble-'))){enemy.hp=0;continue;}
       // Held frames and catch-up after delayed packets must not change gun lead.
       if(snap.vel)enemy.velocity.copy(snap.vel).clampLength(0,160);
       else enemy.velocity.copy(snap.pos).sub(enemy.position).multiplyScalar(1/Math.max(.001,dt)).clampLength(0,160);
@@ -1263,8 +1308,9 @@ export class MissionEntities {
         if (enemy.prop) enemy.prop.rotation.z += dt * 46;
 
         if(shared) continue;
+        const patrol=enemy.id.startsWith('scramble-');
         const next = this.tactics.stepFighter(enemy, dt, time, targetPos, targetVel, difficulty, this.world.islands,
-          this.soloDogfight && !escort);
+          (this.soloDogfight || patrol) && !escort);
         enemy.yaw = next.yaw;
         enemy.pitch = next.pitch;
         enemy.bank = next.roll;
@@ -1305,6 +1351,10 @@ export class MissionEntities {
           const dirToPlayer = toPlayer.clone().normalize();
           if (forward.dot(dirToPlayer) > 0.72) {
             const nosePos = enemy.position.clone().addScaledVector(forward, 5.2);
+            if(patrol && this.ridgeBlocksShot(nosePos,targetPos)){
+              enemy.fireCooldown=.18;
+              continue;
+            }
             const aimDir = fighterAim(nosePos,targetPos,targetVel,185,difficulty);
             this.spawnEnemyProjectile(nosePos, aimDir, 185, enemyDmg);
             enemy.fireCooldown = 0.85 * fireRateMult;

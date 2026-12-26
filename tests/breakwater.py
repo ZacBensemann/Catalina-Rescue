@@ -19,6 +19,10 @@ with sync_playwright() as p:
     errors=[]
     frames=[]
     received=[]
+    patrol=[]
+    def fighters(packet):
+        # Wire rows carry id, kind (0 = aircraft), x/y/z, yaw and hull fraction.
+        return {row[0]:row[2:5] for row in packet['e'] if row[1]==0 and row[3]>0 and row[6]>0}
     def capture(raw):
         if not isinstance(raw,str):return
         msg=json.loads(raw)
@@ -28,8 +32,12 @@ with sync_playwright() as p:
     def observe(raw):
         if isinstance(raw,str):
             packet=json.loads(raw)
-            if packet.get('t')=='snap' and packet.get('x',{}).get('sunkBoats'):
-                received.append(packet['x']['sunkBoats'])
+            if packet.get('t')=='snap':
+                extra=packet.get('x',{})
+                if extra.get('sunkBoats'):
+                    received.append(extra['sunkBoats'])
+                if extra.get('breakwater',{}).get('route')=='strike':
+                    patrol.append(fighters(packet))
     wing.on('websocket',lambda ws:ws.on('framereceived',observe))
     lead.on('websocket',lambda ws:ws.on('framesent',capture))
     lead.goto(url+'/?host=1')
@@ -50,6 +58,7 @@ with sync_playwright() as p:
     if not args.recon:
         lead.wait_for_function("document.querySelector('#run-guide').textContent.includes('DROP NOW')",timeout=25000)
         assert frames and frames[-1]['x']['breakwater']['stage']=='opening'
+        assert not fighters(frames[-1])
         lead.click('#btn-hud-bomb')
         print('Release',frames[-1]['m'],frames[-1]['s'][:3],frames[-1]['s'][7:10])
     for page in (lead,wing):
@@ -84,6 +93,38 @@ with sync_playwright() as p:
             expect(page.locator('#hud-mission-pill')).to_contain_text('RADAR OFF',timeout=5000)
         assert frames[-1]['x']['breakwater']['bonus']==600
         lead.screenshot(path='screenshots/radar-impact.jpg')
+    if args.recon:
+        assert frames[-1]['x']['breakwater']['scrambled']==0 and not fighters(frames[-1])
+    else:
+        # Check the actual aircraft after release, not just the mission counter.
+        # Do this after the optional radar drop so its narrow window stays clear.
+        first=next((fighters(f) for f in frames if f.get('x',{}).get('breakwater',{}).get('scrambled')==2
+                    and len(fighters(f))==2),None)
+        assert first,('Missing lead scramble',frames[-1]['x']['breakwater'],frames[-1]['e'])
+        for _ in range(100):
+            if any(all(k in poses and poses[k]!=xyz for k,xyz in first.items()) for poses in patrol):
+                break
+            wing.wait_for_timeout(100)
+        else:
+            raise AssertionError(('Wingman never received both moving fighters',first,patrol[-2:]))
+        print('Confirmed airborne fighters on lead and wingman',list(first))
+        if not args.radar:
+            for page in (lead,wing):
+                expect(page.locator('#breakwater-pursuit')).to_contain_text('fighters',timeout=5000)
+            lead.screenshot(path='screenshots/breakwater-scramble.jpg')
+        # Fly beyond the last scheduled wave. The direct radar run should
+        # intercept pair three after the second pair has already launched.
+        expected = 4 if args.radar else 6
+        for _ in range(500):
+            if frames[-1]['m'][1]>=30 and patrol and len(patrol[-1])==expected:break
+            lead.wait_for_timeout(100)
+        assert frames[-1]['m'][1]>=30 and len(fighters(frames[-1]))==expected and len(patrol[-1])==expected
+        for page in (lead,wing):
+            expect(page.locator('#breakwater-pursuit')).to_contain_text(f'{expected} fighters')
+        print('Confirmed final strength on both screens',expected)
+        if not args.radar:
+            wing.screenshot(path='screenshots/breakwater-mobile.jpg')
+            lead.screenshot(path='screenshots/breakwater-six.jpg')
     assert not errors,errors
     print('Shared Breakwater orders passed',route)
     browser.close()

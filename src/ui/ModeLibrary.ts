@@ -18,7 +18,7 @@ const [solo,flight,multi]:Category[]=[
     ['run','Rescue','Lift survivors from the sea','M2 19q3-3 5 0t5 0t5 0t5 0M12 2v13m-6-5 6 5 6-5M5 4h14'],
     ['circuit','Circuit','Race the clock through gates','M12 5a8 8 0 1 0 .1 0M9 2h6m-3 0v3m0 8 4-4'],
     ['custom','Custom mission','Set your crew, threats and weather','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z'],
-    ['breakwater','Operation Breakwater','Destroy radar and patrol boats','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
+    ['breakwater','Operation Breakwater','Scout patrols or risk a fighter chase','M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .1 0M12 11v2'],
     ['bots','Solo dogfight','Face a flight of AI fighters','M12 2l2 7 7 5-7-1v5l2 3-4-1-4 1 2-3v-5l-7 1 7-5z'],
     ['volcano','Volcanic Evacuation','Race to save three groups in the Catalina','M2 20 9 8h6l7 12ZM7 12l4 2 2-3 4 2M12 5V2M8 5 5 3m11 2 3-2'],
   ]},

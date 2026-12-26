@@ -86,16 +86,17 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return [title, orders, 'Fly dogfight'];
     }
     case 'free': {
+      const breakwater='Sink a boat in 45 seconds for a strike or scout two patrols. '
+        +'On strike, up to 6 fighters launch in pairs. Bomb the radar to stop reinforcements and earn 350 points. '
+        +'Overfly the tender at 60–450 m to escape.';
       if(low && naval!=='0'){
         const attack=touch?'Tap Torpedo, then TORP to release.':'Select torpedoes with '+briefingKeys()('ordnance')+' and release with '+briefingKeys()('dropBomb')+'.';
         const strike=naval==='breakwater';
         return [strike?'Operation Breakwater':'Naval patrol',
-          'Start at 43 m. '+attack+' Stay level at 8–85 m. '+(strike?'Sink a boat in 45 seconds or scout two. Switch to bombs for radar.':'Lead the gunboats and allow 60 m to arm.'),
+          'Start at 43 m. '+attack+' Stay level at 8–85 m. '+(strike?breakwater:'Lead the gunboats and allow 60 m to arm.'),
           strike?'Launch Breakwater':'Launch patrol'];
       }
-      if (naval === 'breakwater') return ['Operation Breakwater',
-        'Sink a gunboat in 45 seconds to start the strike, or scout two patrols. Destroy radar for 350 points and shorter enemy gun range. Follow the gold ring home.',
-        'Launch Breakwater'];
+      if (naval === 'breakwater') return ['Operation Breakwater',breakwater,'Launch Breakwater'];
       const key=briefingKeys();
       const practice = naval === '3'
         ? (touch ? ' Three gunboats on patrol. Tap Bomb to attack.'

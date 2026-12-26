@@ -213,6 +213,7 @@ export class HudUI {
   private radarSweepRad = 0;
   private climbSample?: {time:number, knots:number};
   private arenaPanel!: HTMLElement;
+  private readonly interceptNotice=document.createElement('span');
   private arenaRows!: HTMLTableSectionElement;
   private arenaResults!: HTMLElement;
   private setCrowdedSolo!:(crowded:boolean)=>void;
@@ -956,6 +957,8 @@ export class HudUI {
     setReadout(q('#hud-fps'),Math.round(snap.fps)+' FPS  /  '+(snap.approachAssist?'ASSIST':'MANUAL')+this.assistHint);
     const missionPill = q('#hud-mission-pill');
     const operation=snap.breakwater;
+    const intercept=operation?.route==='strike' && (operation.stage==='strike'||operation.stage==='return');
+    if(!intercept && this.interceptNotice.parentElement)this.interceptNotice.remove();
     let pill = snap.extractionReady
       ? 'EXTRACT TO TENDER'
       : `RESCUE ${snap.rescued}/${snap.totalRescues} · MINES ${snap.defused}/${snap.totalMines}`;
@@ -995,7 +998,25 @@ export class HudUI {
         const distance=target.distance<1000 ? Math.round(target.distance/5)*5+' m' : (target.distance/1000).toFixed(1)+' km';
         cue+='  /  '+course+'° · '+distance;
       }
-      if(guide.textContent!==cue)guide.textContent=cue;
+      setReadout(guide,cue);
+      if(intercept){
+        // A radar hit prevents future pairs only. Keep live threats visible
+        // alongside the original order, including time-critical drop cues.
+        const notice=this.interceptNotice;
+        if(!notice.parentElement){
+          notice.id='breakwater-pursuit';
+          notice.setAttribute('role','status');
+          guide.append(notice);
+        }
+        const fighters=operation.pursuers;
+        const count=fighters?fighters+(fighters===1?' fighter':' fighters'):'Skies clear';
+        const pending=6-operation.scrambled;
+        const warning=!operation.radarHp?'Radar off · '+count:
+          pending>0?count+' · Destroy radar to stop '+pending+' more':
+          fighters?count+' in pursuit · Evade or engage':'Skies clear · All waves down';
+        notice.classList.toggle('clear',!fighters&&(!operation.radarHp||!pending));
+        setReadout(notice,warning);
+      }
     }else if (snap.sortie && !snap.arena) {
       const cue = snap.duel ? 'DUEL  /  YOUR HULL '+Math.round(snap.hullRatio*100)+'%  /  HITS '+snap.duel.hits+(snap.duel.damage?'  /  '+snap.duel.damage:'  /  AI '+snap.enemies.length)
         : snap.sortie === 'dogfight' ? (area??'ISLAND FURY')+'  /  ' + snap.enemiesDestroyed + ' OF ' + snap.totalEnemies + (personal ? '  /  YOU '+personal.kills+' K · '+personal.assists+' A' : '')
@@ -1531,7 +1552,10 @@ export class HudUI {
       if(operation && snap.missionState==='victory'){
         const route=operation.route==='strike'?'Strike':'Recon';
         const title=q('#end-title'), summary=q('#end-summary');
-        const result=route+' · '+snap.enemiesDestroyed+' sunk · '+operation.scanned.length+' surveyed · '+(operation.radarHp?'':'Radar disabled · ')+snap.score+' points (includes '+operation.bonus+' mission bonus)';
+        const sunk=3-snap.enemies.filter(e=>e.kind==='gunboat'&&e.hpRatio>0).length;
+        const down=Math.max(0,operation.scrambled-operation.pursuers);
+        const tally=operation.route==='strike'?down+' of '+operation.scrambled+' fighters down':operation.scanned.length+' surveyed';
+        const result=route+' · '+sunk+' gunboats sunk · '+tally+' · '+(operation.radarHp?'':'Radar disabled · ')+snap.score+' points (includes '+operation.bonus+' mission bonus)';
         if(title.textContent!=='Breakwater complete')title.textContent='Breakwater complete';
         if(summary.textContent!==result)summary.textContent=result;
         return;

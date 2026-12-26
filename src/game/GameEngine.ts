@@ -2527,9 +2527,18 @@ export class GameEngine {
     if(this.formation?.breakwater && multiplayer.mySeat!=='wingman' && this.aircraft.hull>0){
       const op=this.formation.breakwater;
       const previous=op.state.stage;
+      const dispatched=op.state.scrambled;
       this.score+=this.formation.advancePatrol(this.simTime,this.entities);
+      if(op.state.scrambled>dispatched){
+        this.entities.scramblePatrol(op.state.scrambled);
+        this.coopCrew.say('OPS',dispatched?'Two more fighters inbound!':
+          op.state.radarHp?'Fighters inbound! Knock out the radar to stop reinforcements.':'Two fighters inbound! Radar down, no reinforcements.',
+          'warn','patrol_scramble',5);
+      }
       if(previous!==op.state.stage && op.state.stage==='complete')this.missionState='victory';
     }
+    const patrol=this.formation?.breakwater;
+    if(patrol)this.totalEnemies=this.config.enemyGunboats+patrol.state.scrambled;
     const duel=this.formation?.duel;
     if(duel){
       const lead=multiplayer.isHost;
@@ -2891,7 +2900,7 @@ export class GameEngine {
         bombs:impact?{...this.projectToScreen(impact),leads,
           ordnance:this.torpedoes?(this.torpedoSelected?'torpedo':'bomb'):undefined,
           flightId:this.torpedoes?(multiplayer.mySeat==='wingman'?this.formation?.joinedId:this.formation?.flightId):undefined,
-          reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.length}:undefined,
+          reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.reduce((count,e)=>count+Number(e.kind==='gunboat'),0)}:undefined,
         flightGear:this.flight.gearState,
         airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
         fps: this.smoothedFps,

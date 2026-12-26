@@ -1,3 +1,25 @@
+#hud-root #run-guide:has(#breakwater-pursuit) {
+  text-align:center;
+  line-height:1.3;
+  letter-spacing:.02em;
+  text-wrap:balance;
+  padding:6px 10px;
+}
+#breakwater-pursuit {
+  display:block;
+  color:#ffb3a5;
+  font-weight:750;
+  margin-top:2px;
+}
+#breakwater-pursuit.clear { color:#91efd5 }
+@media(max-height:540px),(max-width:910px) {
+  #hud-root #run-guide:has(#breakwater-pursuit) {
+    font-size:11px;
+    padding:4px 7px;
+    width:max-content;
+    letter-spacing:0;
+  }
+}
 #naval-sight:not([hidden]) {
   position:absolute;
   inset:0;
