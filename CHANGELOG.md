@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v95 (`524538e`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge with emulated WebXR on the live site confirmed stereo draws in Pacific and Tasman free flight, Circuit, firefighting and Rescue, plus unsupported fallback, denial recovery, F8 recenter and exit. No physical headset used.
+
 - Codex `524538e` — Seated cockpit VR (GAME_DESIGN.md). Updated GameEngine, FlightVR, CockpitSession, SeatedRig, CockpitKneeboard, CockpitVR and CSS, ControlBindings, InputManager, package.json, hosted.py and five targeted test files. Public npm run build passed with the existing chunk warning and all 1,433 npm tests passed. Emulated WebXR in Edge rendered both eyes and verified permission denial, re-entry, head turn, recenter, Escape, system exit and desktop restoration. Physical Quest 3 verification pending.
 
 - Codex verified Fly v94 (`1a2b17c`) in Singapore and updated HANDOFF.md. HTTP health passed. Private three-client production rescue confirmed a gunner sector mark, Ops rescue pod mark and pilot C mark with distance and text radio feedback at each station. Phone input was emulated.
