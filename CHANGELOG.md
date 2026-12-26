@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `3441428` — Fly v107 in Singapore passed HTTP health. Two live Edge clients verified the Rift Valley radar strike, two pursuers, synchronized orders and return to the same private lobby. The fuel branch reached reconnaissance with no fighters on a live emulated phone. Coastal Strike still showed a fighter-free return on both local clients. HANDOFF.md records the offline gallery update. All 153 earlier checksums matched. Gallery controls passed desktop and narrow layout checks with 55 stages, 71 views and 157 captures.
+
 - Codex `3441428` — Operation Blackout. See GAME_DESIGN.md. Breakwater, CoastalGun, BombRack, MissionEntities, GameEngine, FuelDepot and DispatchProps implement the branches, shore installations and Rift Valley lane. FlightLabels, types, startGame, MultiplayerClient, server/relay.mjs, CrewLink, DispatchBrief, FlightMap, HudUI, LobbyUI, ModeLibrary, PublicFlights and naval-sight.css integrate setup, orders and results. Tests in package.json, tests/hosted.py, public-rooms.mjs, blackout.mjs, blackout_pair.py, blackout_solo.py and blackout_depot.py. Public npm run build passed with the existing chunk warning. All 1,568 npm tests passed. Edge exercised both site drops with live physics, desktop and emulated touch controls, two clients on Rift Valley and scripted scans or casualties and return for both debriefs.
 
 ## 2026-12-26

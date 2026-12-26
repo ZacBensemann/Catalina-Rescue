@@ -2,11 +2,13 @@
 
 [Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
 
-**Last Updated:** 2026-12-26 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
+**Last Updated:** 2026-12-27 · **Last Agent:** Codex · **Repo:** `https://github.com/ZacBensemann/Catalina-Rescue` (`main`)
 
 > **Controller support in v60:** Added **Thrustmaster TCA Sidestick Airbus (`044f:0405`, `T.A320 Pilot`)** driver, declarative `ControllerDriverSpec` registry + unlisted-joystick auto-detection + `tools/inspect-usb-controllers.ps1`, sister TCA/Turtle Beach/WinWing/Virpil profiles, and seamless dual-stick active switching (`src/input/ControllerDrivers.ts`, `src/input/InputManager.ts`, `tests/controllers.mjs`). Verified 51/51 targeted controller/input tests (including `menu-gate.mjs`) and `npm run build` (0 errors). Pairs with Astra's `JoystickMonitor.ts` visual I/O feedback work.
 
 ## Resume prompt for a new chat
+
+Operation Blackout is in Solo Play and Multiplayer. For the two-pilot run, use `python tests/blackout_pair.py` with a local Vite client and private relay started by the script. For desktop and emulated touch run `python tests/hosted.py --only blackout_solo blackout_touch` after building. `python tests/blackout_depot.py` uses a fixed in-game inspection camera, HUD drops and scripted follow-up scans, casualties and returns. The remaining check is low approach and reconnect play on separate physical devices.
 
 Run `python tests/hosted.py --only tasman_battle tasman_tag tasman_solo`. Motueka uses the existing arena rules with `tasmanArena:true` and a lagoon compatibility field. Keep the terrain file available to both the relay and browser. The Tasman free-flight simulator uses its own control loop.
 
@@ -32,7 +34,7 @@ Fly v76 introduced `2fb063e`. Try Solo Play → Relief operations → Fireline. 
 
 ### Gameplay evolution
 
-Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 53 milestones across 68 views with 153 captures. Canyon Racing and Race results show a paired reverse race. Reproduce with `$env:CANYON_FINISH='1'`, `$env:CANYON_DELAY_MS='180'`, then `python tests/canyon_pair.py`. Without those variables the same check exercises an early return to the lobby. Race setup, Ghost flight, Arch review and Touch replay show the solo Canyon Run trials. Select Rift Valley arches for the canyon update or Palm grove for identical camera positions before and after model loading. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
+Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 55 milestones across 71 views with 157 captures. Select Fuel depot for the Blackout before and after view. Blackout approach and Touch bomb run show the two-player Rift Valley run and the touch HUD. Canyon Racing and Race results show a paired reverse race. Reproduce with `$env:CANYON_FINISH='1'`, `$env:CANYON_DELAY_MS='180'`, then `python tests/canyon_pair.py`. Without those variables the same check exercises an early return to the lobby. Race setup, Ghost flight, Arch review and Touch replay show the solo Canyon Run trials. Select Rift Valley arches for the canyon update or Palm grove for identical camera positions before and after model loading. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
 
 For future visible changes use the vis-dev-hist skill. With a local build running, set `$env:GAME_URL='http://127.0.0.1:4187'` to the actual local origin and run `python tests/history_capture.py`. The baseline is Rescue, seed 4711, 1440×900, chase camera and two seconds after ignition. Inspect the new folder in screenshots. Append only verified milestones with stable scene IDs (rescue, menu, cockpit, circuit, touch, fighter, reef, carrier, bailout, disaster, weather, gates, contracts, raft, formation) using the skill writer and run its --check. Preserve the original HTML and check the slider offline.
 
@@ -42,7 +44,7 @@ Earlier v74 added Solo Play → Volcanic Evacuation. Verified Heavy lift on Cora
 
 Previous v73 passed two-pilot roster, two arena returns, Free Flight, co-op and independent guest exit. Run tests/hosted.py --only return_lobby online_kit voice. Host End match for all preserves the lobby. Quick Play keeps voting. Physical R3 testing pending.
 
-**Current build** · [Fly v106](https://mayday-pacific.fly.dev/) at game commit `5b29349` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
+**Current build** · [Fly v107](https://mayday-pacific.fly.dev/) at game commit `3441428` · Singapore, one 512 MB machine, idle stop enabled. No server-wide beta clock. Accounts still local only.
 
 - Fly v72 passed live locked guest setup, independent kits, launch and exit. Run tests/hosted.py --only shared_setup mode_library stations. Compare public bundles with VITE_PUBLIC_BUILD=true.
 - Fly v71 passed health, bundle comparison and a live two-pilot room check with independent aircraft, guns and exits.
