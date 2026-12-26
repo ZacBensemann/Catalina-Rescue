@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v104 (`f31eec9`) in Singapore and updated HANDOFF.md. HTTP health passed after wake. Live browser launched Rift Valley Jungle Tunnel and Storm Reach Hurricane Hunter, fetched the GLB with model/gltf-binary and returned to the menu. All six Pacific regions passed four seeds for each of Canyon Run, Hurricane Hunter and Emergency Landing with NATURE_ALL=1. Desktop 1440×810 and emulated touch 915×412 launches passed, with short desktop samples around 60 FPS. Offline visual history verified at 1440 and 390 px widths. Physical phone performance and extended play remain open.
+
 - Codex `f31eec9` — See GAME_DESIGN.md for Canyon Run, Hurricane Hunter, biome and shoreline detail. GameEngine, NatureContacts, NatureMission, NatureRoutes, FireMission, NatureScene, NatureArch, CloudField, NatureWeather, PacificWorld, MissionRange, Seabirds, Cascades and server/highlands.mjs integrate routes, cliffs, birds and waterfalls. FlightMap and types carry chart relief. CoastModels, CoastDetail, CanopyDetail, coast.glb, server/hosted.mjs and tools/*coast*.mjs add near models. Package tests and tests/{epic-*,coast*,nature-mission,landscape,hosted} cover flight, assets and rendering. Public npm run build passed with the existing chunk warning. All 1,531 npm tests passed.
 
 - Codex verified Fly v103 (`9252d1e`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge verified default off in settings, both optional chunks and notices served, live Catalina launch and reverting to standard. Additional six-second local cockpit samples at 1440×810 averaged 59.91 FPS standard, 59.24 SMAA, 59.41 with contact shadows. Offline visual history verified at desktop and mobile widths, 48 milestones across 55 views with 135 captures.
