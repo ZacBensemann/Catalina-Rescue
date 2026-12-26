@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v102 (`8390fa6`) in Singapore and updated HANDOFF.md. HTTP health passed. A fresh Edge session made no default HDR request. One opt-in request returned 200 and reached Ready after 4.34 seconds on this connection. Disabling the sky during flight succeeded. Local history comparison passed at desktop and mobile widths with 45 milestones and 129 captures.
+
 - Codex `8390fa6` — Photographic lighting across Graphics, FlightSettings and CSS, GameEngine, PacificWorld and PhotoEnvironment, PhotoDecode.worker and PhotoPixels. HDR and attribution in public/lighting, streamed by server/hosted.mjs with Docker allowlist. See GAME_DESIGN.md. Tests in tests/hosted.py, photo_sky.py, photo_pixels.mjs and photo_lifecycle.mjs registered through the harness and package.json. All 1,517 npm tests passed and public npm run build passed with the existing chunk warning. Edge verified no default request, a matching 16:00 flight, fallback after download failure, camera switching and disabling.
 
 - Codex verified Fly v101 (`bfc5f8a`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge confirmed the automatic default, selected manual operation, advanced pitch from the keyboard and displayed 13% pitch, 100% cooling and 3% heat in the live Catalina cockpit. The offline gallery passed desktop and mobile checks with 43 milestones and 126 captures.
