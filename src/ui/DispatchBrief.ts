@@ -130,6 +130,11 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return ['Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
+    case 'wanaka': {
+      const key=briefingKeys();
+      const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
+      return ['Wānaka · NZWF','Follow the shore of Glendhu Bay or climb past Roys Peak. '+nav,'Fly NZWF'];
+    }
     case 'tasman': {
       const key=briefingKeys();
       return ['Tasman Bay',

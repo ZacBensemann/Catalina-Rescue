@@ -13,6 +13,7 @@ import {readPacificMap} from '../world/PacificMaps';
 import {NatureWeather} from './NatureWeather';
 import {WeatherSystem} from '../physics/WeatherSystem';
 import type {DispatchOptions} from './DispatchScene';
+import {wanakaViews} from './DispatchLandscape';
 
 // Bake static fittings together. Each independently moving object gets one
 // draw and has no texture, material or geometry dependencies on a flight.
@@ -140,6 +141,91 @@ function airfield(queenstown=false){
       Math.cos(t)*252,10,Math.sin(t)*595);
   }
   return p.finish(queenstown?'Queenstown · NZQN runway 05/23':'Motueka strip');
+}
+
+function poplar(p:Paint,x:number,z:number,base:number,i:number){
+  const h=12+Math.sin(i*14.7)*2.5+(i%5);
+  const radius=h*.16;
+  p.box(0x594330,x,base+h*.21,z,.46,h*.42,.46);
+  const tint=[0xc4891f,0xe7ad2d,0xcc7019,0xe7be40,0xa89934][i%5];
+  p.shape(new T.SphereGeometry(1,6,5).scale(radius,h*.405,radius*.9),
+    tint,x,base+h*.61,z,Math.sin(i*4)*.055);
+  p.shape(new T.SphereGeometry(1,5,4).scale(radius*.71,h*.28,radius*.68),
+    0xffc747,x-radius*.35,base+h*.77,z-radius*.15);
+}
+
+// The strip runs down local -Z, as do the preview aircraft. Keep the
+// approach view over the threshold and move the hangars to the far side.
+function wanakaField(start:string){
+  const p=new Paint(),white=0xeee9d6;
+  p.shape(new T.CylinderGeometry(1,1.06,14,36).scale(720,1,1140),0x977c46,0,-3.2,0);
+  p.box(0x818244,-56,3.86,0,48,.12,1020);
+  p.box(0x383e42,0,3.89,0,30,.18,1200);
+  p.box(0x807e6e,93,3.86,-52,96,.18,344);
+  for(const side of [-1,1]){
+    p.box(white,side*14.42,4,0,.24,.015,1197);
+    for(let z=-580;z<=580;z+=55){
+      p.box(white,side*16,4.16,z,.38,.7,.38);
+      p.box(0xe9bb3c,-56+side*24,4.09,z*.84,1,.4,2.2);
+    }
+    for(const end of [-555,555])for(let j=0;j<5;j++)p.box(white,side*(1.7+j*2.47),4,end,1.48,.015,19);
+    p.box(white,side*3,4,533,1.15,.015,9);
+    p.box(white,side*3-.56,4,528.65,2.25,.015,1.2);
+  }
+  for(let z=-508;z<555;z+=39)p.box(white,0,4,z,.52,.015,18);
+  for(let j=0;j<5;j++){
+    const z=-174+j*64;
+    p.box(j%2?0x859097:0xc2bda9,108,10,z,43,12.6,54);
+    p.box(0x263944,86,9.65,z,1.3,10.8,46);
+    for(let k=-3;k<=3;k++)p.box(0x81929b,85.2,10,z+k*6.4,.46,10.9,.24);
+    p.box(0x8aaabd,85.3,13,z,.6,1.1,45);
+    for(const s of [-1,1]){
+      const roof=new T.BoxGeometry(46,.72,28.6).rotateX(s*.16);
+      p.shape(roof,j===2?0x913d28:0x4b5f66,108,18.35,z+s*13.8);
+    }
+    p.box(0xbcb690,45,3.86,z,61,.18,17);
+    p.box(0xf1c04b,45,3.98,z,60,.02,.3);
+  }
+  // Striped windsock, windbreaks and a low row of tussock-coloured hangars.
+  p.box(white,33,8.6,-46,.17,9.6,.17);
+  for(let j=0;j<6;j++){
+    const tube=new T.CylinderGeometry(.53-j*.052,.58-j*.052,.75,8).rotateZ(-Math.PI/2-.13);
+    p.shape(tube,j%2?white:0xe54c22,33.37+j*.74,13.29-j*.097,-46);
+  }
+  for(let i=0;i<38;i++){
+    poplar(p,55+Math.sin(i)*2,-225-i*7.5,3.8,i);
+    poplar(p,-108+Math.cos(i)*3,-160+i*10,3.8,i+3);
+  }
+  for(let i=0;i<10;i++)poplar(p,48+i*3.6,-18-i*.12,3.8,i+7);
+  const field=p.finish('Wānaka · NZWF 11/29 and grass strip');
+  if(start==='air')field.position.z=-1130;
+  return field;
+}
+
+function wanakaShore(start:string){
+  const p=new Paint(),bay=start==='bay';
+  const x=bay?-128:202,z=bay?-770:-1180;
+  // Three overlapping benches give the gravel spit a pale waterline.
+  for(let i=0;i<3;i++){
+    const radius=1-i*.07;
+    p.shape(new T.CylinderGeometry(1,1.14,7,26).scale(247*radius,1,91*radius),
+      [0x8b9287,0xc6b587,0x77743a][i],x+i*4,-2.6+i*1.53,z-i*3,0,bay?.34:-.45);
+  }
+  for(let i=0;i<39;i++){
+    const d=6*i-114;
+    poplar(p,x+d,z-d*Math.tan(bay?.34:-.45)+Math.sin(i)*21,3.9,i);
+  }
+  if(bay){
+    for(let i=0;i<6;i++){
+      const sx=42+i*18,sz=-560+i*36;
+      p.oval(0xf8f5dc,sx,1,sz,3.1,1.8,8.4);
+      p.box(0xb9b39f,sx,8,sz,.28,16,.28);
+      p.shape(new T.ConeGeometry(3.1,13,4).scale(1,1,.1),i===2?0xef5333:0xf7f5db,sx+2,9,sz,.27);
+    }
+  }
+  const coast=p.finish(bay?'Glendhu Bay · autumn moorings':'Hāwea · poplar spit');
+  coast.rotation.y=wanakaViews[start].yaw;
+  return coast;
 }
 
 function circuit(){
@@ -457,7 +543,10 @@ export class DispatchProps {
         ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
     }
     else if(opts.sortie==='tasman'){
-      if(!opts.queenstown || opts.start==='runway' || opts.start==='cold')this.root.add(airfield(opts.queenstown));
+      if(opts.wanaka){
+        if(opts.start==='bay'||opts.start==='hawea')this.root.add(wanakaShore(opts.start));
+        else if(opts.start!=='peaks')this.root.add(wanakaField(opts.start));
+      }else if(!opts.queenstown || opts.start==='runway' || opts.start==='cold')this.root.add(airfield(opts.queenstown));
     }
     else if(opts.sortie==='dogfight' || opts.sortie==='tag' || opts.sortie==='coop-tag'){
       if(opts.map==='tasman')this.root.add(airfield());

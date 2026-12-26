@@ -36,11 +36,11 @@ def tile(coord):
     return rgb[:, :, 0] * 256 + rgb[:, :, 1] + rgb[:, :, 2] / 256 - 32768
 
 
-def elevations():
+def elevations(origin_lat=LAT, origin_lon=LON):
     # Same local tangent plane as Tasman. Sample between pixel centres
     # across tile seams to avoid duplicated rows on the mountain faces.
-    lon = LON + X / (111320 * math.cos(math.radians(LAT)))
-    lat = LAT - Z / 111120
+    lon = origin_lon + X / (111320 * math.cos(math.radians(origin_lat)))
+    lat = origin_lat - Z / 111120
     u = (lon + 180) / 360 * 524288 - .5
     v = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * 524288 - .5
     cols = range(int(u[0]) // 256, int(u[-1] + 1) // 256 + 1)

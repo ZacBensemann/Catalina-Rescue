@@ -1,7 +1,7 @@
 MAYDAY PACIFIC
 New Zealand terrain credits
 
-Tasman Bay and Queenstown use Mapzen Terrain Tiles from the AWS Open Data
+Tasman Bay, Queenstown and Wānaka use Mapzen Terrain Tiles from the AWS Open Data
 Registry, resampled into 80 metre grids for simulated flight.
 https://registry.opendata.aws/terrain-tiles/
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md
@@ -19,3 +19,6 @@ Information, U.S. Department of Commerce.
 Queenstown elevations are relative to the game's Lake Wakatipu surface,
 310 metres above sea level. Shorelines, airfields and scenery have been
 adapted for gameplay. These maps are unsuitable for real-world navigation.
+
+Wānaka uses a 277 metre lake datum, with Lake Hāwea at 342 metres.
+Lake surfaces, shorelines and low valley floors are adapted for gameplay.

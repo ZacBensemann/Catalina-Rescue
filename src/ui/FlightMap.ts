@@ -6,6 +6,7 @@ import {reliefTile} from './ChartTile';
 import {formationGuide} from './FormationGuide';
 import type { HudSnapshot, IslandInfo } from '../types';
 import {lakeDatum,queenstownLandmarks,queenstownRunway} from '../world/QueenstownGrid';
+import {wanakaDatum,wanakaLandmarks,wanakaRunway} from '../world/WanakaGrid';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
 
@@ -17,6 +18,8 @@ const flagTeams=['red','blue'] as const;
 const flagColors={red:'#ff675d',blue:'#57caff'};
 const mapLabel = 'North-up moving map';
 const alpineEnds=[queenstownRunway(0,-945.5),queenstownRunway(0,945.5)];
+const wanakaEnds=[wanakaRunway(0,-600),wanakaRunway(0,600)];
+const grassEnds=[wanakaRunway(-47,-460),wanakaRunway(-47,460)];
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
 
@@ -303,8 +306,12 @@ export class FlightMap {
       this.canvas.height = Math.round(h*dpi);
     }
     const span = scales[this.zoom], px = w/span;
-    const alpine=!!snap.queenstown;
-    const title=chart ? (alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
+    const wanaka=!!(snap.wanaka || snap.airfield?.wanaka);
+    const alpine=wanaka || !!(snap.queenstown || snap.airfield?.queenstown);
+    const datum=wanaka?wanakaDatum:lakeDatum;
+    const places=wanaka?wanakaLandmarks:alpine?queenstownLandmarks:landmarks;
+    const ends=wanaka?wanakaEnds:alpine?alpineEnds:airportEnds;
+    const title=chart ? (wanaka?'NZWF':alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
     const scale=distance(span);
     if(this.title.textContent!==title)this.title.textContent=title;
     if(this.scale.textContent!==scale)this.scale.textContent=scale;
@@ -328,8 +335,19 @@ export class FlightMap {
       // Texel (300,500) is the runway datum. Offsetting by half a texel
       // keeps the centre of the DEM sample aligned at taxi zoom levels.
       c.drawImage(chart,X(-24040),Y(-40040),chart.width*80*px,chart.height*80*px);
-      const [a,b] = alpine?alpineEnds:airportEnds;
-      c.lineWidth=Math.max(3,(alpine?45:18)*px);
+      const [a,b] = ends;
+      if(wanaka && 47*px>=5){
+        const [g0,g1]=grassEnds;
+        c.lineWidth=Math.max(2,30*px);
+        c.strokeStyle='#a4b85c';
+        line(X(g0.x),Y(g0.z),X(g1.x),Y(g1.z));
+        c.lineWidth=1;
+        c.setLineDash([3,5]);
+        c.strokeStyle='#fff2c8';
+        line(X(g0.x),Y(g0.z),X(g1.x),Y(g1.z));
+        c.setLineDash([]);
+      }
+      c.lineWidth=Math.max(3,(wanaka?30:alpine?45:18)*px);
       c.strokeStyle='#24333c';
       line(X(a.x),Y(a.z),X(b.x),Y(b.z));
       c.lineWidth=Math.max(1,4*px);
@@ -620,7 +638,7 @@ export class FlightMap {
       c.textAlign='left';
       c.lineJoin='round';
       if(alpine && this.expanded && w>=185 && h>=122){
-        // Queenstown's DEM is relative to the lake. Match the chart's
+        // Alpine terrain is relative to the local lake. Match the chart's
         // unshaded 200 m colour bands, but label them in cockpit metres ASL.
         c.fillStyle='#041d29ed';
         c.fillRect(4,h-21,174,17);
@@ -631,28 +649,28 @@ export class FlightMap {
           c.fillStyle=`rgb(${74+band*119} ${115+band*68} ${80+band*100})`;
           c.fillRect(u,h-17,9,9);
           c.fillStyle='#eef5ee';
-          c.fillText(String(lakeDatum+i*800),u+12,h-9);
+          c.fillText(String(datum+i*800),u+12,h-9);
         }
         labels.push({x:4,y:h-9,right:178});
       }
-      const thresholds=alpine && 1891*px>=54 && h>=74;
+      const thresholds=alpine && (wanaka?1200:1891)*px>=54 && h>=74;
       if(thresholds){
-        for(const [i,end] of alpineEnds.entries()){
+        for(const [i,end] of ends.entries()){
           const u=X(end.x),v=Y(end.z);
           if(u<11 || u>w-11 || v<0 || v>h)continue;
-          const top=v+(i===0?22:-14);
+          const top=v+(end.z>0?22:-14);
           if(top<14 || top>h-5 || (top<38 && u<35) ||
             (Math.abs(top-h/2)<17 && Math.abs(u-w/2)<22) ||
             labels.some(p=>Math.abs(p.y-top)<17 && u<p.right+10))continue;
           c.fillStyle='#041d29ed';
           c.fillRect(u-10,top-11,20,14);
           c.fillStyle='#fff2c8';
-          c.fillText(i===0?'05':'23',u-6,top);
+          c.fillText(wanaka?(i===0?'11':'29'):(i===0?'05':'23'),u-6,top);
           labels.push({x:u-10,y:top,right:u+10});
         }
       }
-      for(const [name,x,z] of alpine?queenstownLandmarks:landmarks) {
-        const u=X(x),v=Y(z), airport=name==='NZMK'||name==='NZQN';
+      for(const [name,x,z] of places) {
+        const u=X(x),v=Y(z), airport=name==='NZMK'||name==='NZQN'||name==='NZWF';
         if(airport) marker(x,z,'#ffdb78','extract');
         if(u<0 || v<10 || u>w || v>h-4)continue;
         const length=c.measureText(name).width;
@@ -681,7 +699,7 @@ export class FlightMap {
       c.restore();
       marker(x,z,'#ffcf6b','rescue');
     }else if(chart && snap.airfield) {
-      const [,x,z]=(snap.airfield.queenstown?queenstownLandmarks:landmarks)[snap.airfield.destination];
+      const [,x,z]=places[snap.airfield.destination]??places[0];
       c.setLineDash([6,4]);
       c.strokeStyle='#ffcc69';c.lineWidth=1.6;
       line(w/2,h/2,X(x),Y(z));
@@ -842,7 +860,7 @@ export class FlightMap {
     }
     // Aircraft in close formation often project to the same pixel at valley
     // scale. Keep the bearing legible outside the ownship silhouette.
-    const guiding=!!snap.airfield?.queenstown && !!snap.allies?.length;
+    const guiding=alpine && !!snap.airfield && !!snap.allies?.length;
     if(this.guide.hidden===guiding)this.guide.hidden=!guiding;
     if(guiding){
       this.pilots=snap.allies!;
@@ -853,7 +871,7 @@ export class FlightMap {
       const hint=i===this.pilots.length-1?'Hide pilot bearing':'Show next pilot';
       if(this.guide.title!==hint)this.guide.title=hint;
       if(this.callsign.textContent!==caption)this.callsign.textContent=caption;
-      const cue=pilot && formationGuide(pilot,snap.shipX,(snap.airfield!.asl??lakeDatum)-lakeDatum,snap.shipZ);
+      const cue=pilot && formationGuide(pilot,snap.shipX,(snap.airfield!.asl??datum)-datum,snap.shipZ);
       const readout=cue?.readout??'Bearing off';
       if(this.vector.textContent!==readout)this.vector.textContent=readout;
       if(cue && cue.range>=1){

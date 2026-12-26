@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {Livery} from '../game/Livery';
 import type {MissionConfig,WeatherPreset} from '../types';
 import {HangarModel} from './HangarModel';
-import {DispatchLandscape} from './DispatchLandscape';
+import {DispatchLandscape,wanakaViews} from './DispatchLandscape';
 import {DispatchProps} from './DispatchProps';
 
 export type DispatchOptions={
@@ -18,10 +18,11 @@ export type DispatchOptions={
   roomDock?:boolean;
   canyonReverse?:boolean;
   queenstown?:boolean;
+  wanaka?:boolean;
 };
 
 export function previewRegion(options:DispatchOptions){
-  return options.sortie==='tasman'?(options.queenstown?'queenstown':'tasman'):options.map;
+  return options.sortie==='tasman'?(options.wanaka?'wanaka':options.queenstown?'queenstown':'tasman'):options.map;
 }
 
 function stance(options:DispatchOptions){
@@ -90,9 +91,10 @@ export class DispatchScene {
     const old=this.current;
     const map=previewRegion(options);
     const pose=stance(options);
-    if(!old || map!==previewRegion(old) || (options.queenstown && (stance(old)==='air')!==(pose==='air'))){
+    if(!old || map!==previewRegion(old) || (map==='wanaka' && old.start!==options.start) ||
+       (options.queenstown && (stance(old)==='air')!==(pose==='air'))){
       this.world?.dispose();
-      this.world=new DispatchLandscape(this.scene,map,pose==='air');
+      this.world=new DispatchLandscape(this.scene,map,pose==='air',options.start);
     }
     if(!old || old.model!==options.model || old.livery?.id!==options.livery?.id || stance(old)!==pose){
       const former=this.plane;
@@ -104,7 +106,8 @@ export class DispatchScene {
       ortho.top=ortho.right=r;
       ortho.updateProjectionMatrix();
     }
-    if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
+    if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.wanaka!==options.wanaka ||
+       old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
        old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
       this.props?.dispose();
       this.props=new DispatchProps(this.scene,options);
@@ -156,6 +159,7 @@ export class DispatchScene {
     const t=this.seconds, w=this.width,h=this.height;
     const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
+    const wanaka=opts.wanaka && opts.sortie==='tasman'?wanakaViews[opts.start]:undefined;
     const root=plane.root;
     root.position.x=root.position.z=0;
     if(recovery){
@@ -166,7 +170,7 @@ export class DispatchScene {
     }else if(air){
       // Battle escorts fly at 120 m. The higher scenic starts are solo only.
       const scenic=opts.queenstown && opts.sortie==='tasman';
-      root.position.y=(scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120)+Math.sin(t*.32)*.95;
+      root.position.y=(wanaka?.height??(scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120))+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;
@@ -219,7 +223,8 @@ export class DispatchScene {
     let yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
     let pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
       (air ? .204 : .132)+.026*Math.sin(.18*t);
-    if(opts.queenstown && !tall){
+    if(wanaka)yaw=wanaka.yaw+.047*Math.sin(t*.15);
+    if((opts.queenstown || wanaka) && !tall){
       // Frame the peaks above the wing and keep the lake in the centre gap.
       y=air ? .65 : .63;
       const span=horizontalSpan/(distance*aspect);

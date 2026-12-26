@@ -15,7 +15,7 @@ export function queenstownRunway(cross:number,along:number,y=47){
   return new Vector3(cross*c-along*s,y,-cross*s-along*c);
 }
 
-export function queenstownStart(start:'cold'|'runway'|'air',airSpawn?:'abel'|'mapua'|'bay'|'peaks'){
+export function queenstownStart(start:'cold'|'runway'|'air',airSpawn?:'abel'|'mapua'|'bay'|'peaks'|'hawea'){
   if(start==='air'){
     if(airSpawn==='bay')return {position:new Vector3(-10000,445,4100),heading:-.99};
     if(airSpawn==='peaks')return {position:new Vector3(1700,1580,10300),heading:-.25};

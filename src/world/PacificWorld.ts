@@ -855,7 +855,10 @@ export class PacificWorld {
     }
   }
 
+  public elevatedWater?:(x:number,z:number)=>number;
   public getWaveHeight(x: number, z: number, time: number, seaState = 1.0): number {
+    const upper=this.elevatedWater?.(x,z);
+    if(upper)return upper;
     const p1 = x * 0.017 + z * 0.008 + time * 1.45;
     const p2 = -x * 0.009 + z * 0.021 + time * 1.18;
     const p3 = (x + z) * 0.013 - time * 0.92;
@@ -882,6 +885,7 @@ export class PacificWorld {
     seaState = 1.0,
     out = new THREE.Vector3()
   ): THREE.Vector3 {
+    if(this.elevatedWater?.(x,z))return out.set(0,1,0);
     const eps = 1.2;
     const hL = this.getWaveHeight(x - eps, z, time, seaState);
     const hR = this.getWaveHeight(x + eps, z, time, seaState);

@@ -36,6 +36,7 @@ function register(path,immutable){
 register('index.html',false);
 register('tasman.bin',false);
 register('queenstown.bin',false);
+register('wanaka.bin',false);
 register('terrain-credits.txt',false);
 register('detail-fx-notices.txt',false);
 for(const name of readdirSync(new URL('assets/',root)))register('assets/'+name,true);

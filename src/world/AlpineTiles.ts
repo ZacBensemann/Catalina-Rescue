@@ -5,7 +5,7 @@ const side=100, pitch=side+1, width=601, spacing=80, half=side*spacing/2;
 // PlaneGeometry's diagonal is the same one used by the flight height query.
 // Shore blocks keep the original triangles at every distance. Each adjacent
 // coarse block stitches to them and to the tile perimeter at unit intervals.
-function topology(p:Float32Array,stride:number,faces:Uint16Array){
+function topology(p:Float32Array,stride:number,faces:Uint16Array,upper?:Uint8Array){
   const count=side/stride, blocks=new Uint8Array(count*count);
   let used=0;
   const full=1,coarse=2;
@@ -14,13 +14,15 @@ function topology(p:Float32Array,stride:number,faces:Uint16Array){
       let land=false,lake=false;
       const start=(j*pitch+i)*stride;
       for(let z=0;z<=stride;z++)for(let x=0;x<=stride;x++){
-        if(p[3*(start+z*pitch+x)+1]>0)land=true;
+        const k=start+z*pitch+x;
+        if(p[3*k+1]>0 && !upper?.[k])land=true;
         else lake=true;
       }
       blocks[j*count+i]=land ? (lake?full:coarse) : 0;
     }
   }
   function face(a:number,b:number,c:number){
+    if(upper?.[a] && upper[b] && upper[c])return;
     faces[used++]=a;faces[used++]=b;faces[used++]=c;
   }
   function fan(center:number,start:number,direction:number,split:boolean){
@@ -63,10 +65,11 @@ function topology(p:Float32Array,stride:number,faces:Uint16Array){
 }
 
 export function createAlpineTiles(scene:T.Scene,grid:Float32Array,colors:Float32Array,
-    mat:T.MeshStandardMaterial,detailed:boolean):(x:number,z:number)=>void{
+    mat:T.MeshStandardMaterial,detailed:boolean,upperLake?:(grid:Float32Array,k:number)=>boolean):(x:number,z:number)=>void{
   const tiles:{x:number,z:number,levels:T.Mesh[],level:number}[]=[];
   const slope=new T.Vector3();
   const faces=new Uint16Array(side*side*6);
+  const upper=upperLake?new Uint8Array(pitch*pitch):undefined;
   const strides=detailed?[1,2,4]:[1,4,10];
   for(let row=0;row<800;row+=side)for(let col=0;col<600;col+=side){
     const vertices=pitch*pitch;
@@ -74,6 +77,7 @@ export function createAlpineTiles(scene:T.Scene,grid:Float32Array,colors:Float32
     const normals=new Float32Array(vertices*3),uv=new Float32Array(vertices*2);
     for(let j=0;j<=side;j++)for(let i=0;i<=side;i++){
       const x=col+i,z=row+j,k=x+z*width,a=j*pitch+i;
+      if(upper && upperLake)upper[a]=Number(upperLake(grid,k));
       pos[a*3]=i*spacing-half;pos[a*3+1]=grid[k];pos[a*3+2]=j*spacing-half;
       uv[a*2]=i/side;uv[a*2+1]=1-j/side;
       for(let c=0;c<3;c++)rgb[a*3+c]=colors[k*3+c];
@@ -85,7 +89,7 @@ export function createAlpineTiles(scene:T.Scene,grid:Float32Array,colors:Float32
     const x=col*spacing-24000+half,z=row*spacing-40000+half;
     const levels:T.Mesh[]=[];
     for(const stride of strides){
-      const index=topology(pos,stride,faces);
+      const index=topology(pos,stride,faces,upper);
       if(!index.count)break;
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',position).setAttribute('normal',normal)

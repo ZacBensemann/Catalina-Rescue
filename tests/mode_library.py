@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 31, 'multi': 20}[group])
+        expect(choices).to_have_count({'solo': 32, 'multi': 20}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -79,7 +79,7 @@ def check(browser, mobile):
     def choose(group, mode, sortie, **fields):
         select(group, mode)
         expect(room).to_be_hidden()
-        preview('tasman' if sortie in ('queenstown', 'alpine') else sortie)
+        preview('tasman' if sortie in ('queenstown', 'alpine', 'wanaka') else sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
         if 'pacific_start' in fields:
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(31)
+        expect(choices).to_have_count(32)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -134,6 +134,20 @@ def check(browser, mobile):
             starts.select_option(start)
             preview('tasman', start=start)
         page.screenshot(path=shots / f'mode-queenstown-{name}.png')
+        choose('solo', 'wanaka', 'wanaka', nz_plane='cessna', nz_start='runway')
+        expect(page.locator('#list-multi [data-sortie=wanaka]')).to_have_count(0)
+        expect(page.locator('#nz-raft-entry')).to_be_hidden()
+        expect(page.locator('.dispatch h2')).to_have_text('Wānaka · NZWF')
+        expect(launch).to_have_text('Fly NZWF')
+        wanaka=['runway','cold','air','bay','peaks','hawea']
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == wanaka
+        for start in wanaka:
+            starts.select_option(start)
+            preview('tasman', map='wanaka', model='cessna', start=start)
+        page.screenshot(path=shots / f'mode-wanaka-{name}.png')
+        choose('solo','queenstown','queenstown',nz_start='peaks')
+        expect(starts.locator('[value=hawea]')).to_have_count(0)
+        preview('tasman',map='queenstown',start='peaks')
         for group, mode in [('solo','alpine'), ('multi','coop-alpine')]:
             choose(group, mode, 'alpine', alpine_route='0', alpine_entry='search')
             preview('tasman', map='queenstown', model='catalina', start='air')

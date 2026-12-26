@@ -27,8 +27,6 @@ const remarks=[
 function wakatipu(yaw:number){
   const g=new T.PlaneGeometry(23040,8800,192,84);
   const pos=g.attributes.position;
-  const colors=new Float32Array(pos.count*3);
-  const c=new T.Color();
   const profile=(row:number[],x:number)=>{
     const u=T.MathUtils.clamp(x/480+24,0,47.999);
     const j=Math.floor(u);
@@ -46,6 +44,55 @@ function wakatipu(yaw:number){
     const h=Math.max(-25,Math.max(near,far,headland)+fold*325+crag*205+spur*180-106);
     pos.setXYZ(i,x,h,-d);
   }
+  return finishRange(g,yaw);
+}
+
+// Frame from the apron, the centreline, or one of three lake overlooks.
+// The diorama uses runway-local coordinates, looking down runway 11.
+export const wanakaViews:Record<string,{yaw:number,height:number}>={
+  cold:{yaw:-1.02,height:0},runway:{yaw:-.39,height:0},air:{yaw:.24,height:185},
+  bay:{yaw:1.2,height:335},peaks:{yaw:.87,height:1340},hawea:{yaw:1.55,height:605}
+};
+
+// Stylised folded ranges. Project the lake inlets, low moraine and far
+// snowfields onto one grid so the entire skyline is a single draw call.
+function wanaka(start:string){
+  const g=new T.PlaneGeometry(22000,10100,184,88);
+  const pos=g.attributes.position;
+  const peak=start==='peaks',east=start==='hawea',bay=start==='bay';
+  const seed=peak?23:east?51:bay?9:72;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),d=5600+pos.getY(i);
+    const fold=ridge(x*.00072+seed,d*.00043)-.47;
+    const notch=ridge(x*.0019,d*.00085+seed)-.47;
+    const crag=ridge(x*.0062+seed,d*.0041)-.47;
+    const line=x+fold*640;
+    // A sharp snow cornice broken into secondary summits. Low saddles
+    // keep the blue silhouette of the further range visible through gaps.
+    const summit=peak?540:east?-1840:bay?1230:-550;
+    const snow=2570-Math.min(1150,Math.abs(line-summit)*.45)
+      -Math.abs(d-7970+fold*1430)*.98+notch*730;
+    const saddle=Math.abs(line+(east?1200:-370));
+    const spine=(peak?1860:1320)-Math.max(0,1080-saddle*.48)
+      -Math.abs(d-4940+Math.sin(line*.00068)*680+fold*970)*.66;
+    const inlet=east?460+Math.sin(d*.0016)*360:bay?-590:280;
+    const shoulder=Math.abs(line-inlet)-(east?720:bay?1150:1610);
+    const spur=(peak?1140:635)-Math.abs(d-2350+fold*1500)*.48+
+      Math.min(0,shoulder*.72);
+    const mass=Math.max(snow,spine,spur)+fold*604+notch*241+crag*194;
+    // Push the shore away from the strip. Keep a clear channel through
+    // the centre of Hāwea, flanked by two steep opposing spurs.
+    const cut=east?Math.max(0,1-Math.abs(x-inlet)/850)*770:0;
+    const h=mass-cut-Math.max(0,(peak||east||bay?900:2170)-d)*1.7;
+    pos.setXYZ(i,x,Math.max(-30,h),-d);
+  }
+  return finishRange(g,(wanakaViews[start]??wanakaViews.air).yaw);
+}
+
+function finishRange(g:T.PlaneGeometry,yaw:number){
+  const pos=g.attributes.position;
+  const colors=new Float32Array(pos.count*3);
+  const c=new T.Color();
   g.computeVertexNormals();
   const n=g.attributes.normal;
   for(let i=0;i<pos.count;i++){
@@ -233,9 +280,9 @@ export class DispatchLandscape {
   private readonly texture:T.DataTexture;
   private readonly materials:T.ShaderMaterial[]=[];
 
-  constructor(scene:T.Scene,map:string,airborne=false){
+  constructor(scene:T.Scene,map:string,airborne=false,start='runway'){
     const region=readPacificMap(map);
-    const lake=map==='queenstown';
+    const southern=map==='wanaka',lake=map==='queenstown'||southern;
     // Widen the western channel in the two tight reefs so the menu's
     // rescue flotilla has an uninterrupted passage behind the hero.
     const islands=map==='tasman'?ranges:pacificMaps[region].islands.map(d=>
@@ -256,8 +303,8 @@ export class DispatchLandscape {
     const uniforms={
       time:this.clock, grain:{value:texture},
       mist:{value:lake ? .000057 : alpine ? .000094 : map==='reach' ? .00016 : .00026},
-      deep:{value:new T.Color(lake?0x093f62:alpine?0x10405c:map==='coral'?0x076072:0x084467)},
-      coast:{value:new T.Color(lake?0x12869a:alpine?0x288187:0x32caba)},
+      deep:{value:new T.Color(southern?(start==='hawea'?0x056474:0x084962):lake?0x093f62:alpine?0x10405c:map==='coral'?0x076072:0x084467)},
+      coast:{value:new T.Color(southern?0x39b6aa:lake?0x12869a:alpine?0x288187:0x32caba)},
       banks:{value:islands.map(d=>new T.Vector3(d.x,d.z,1/(d.r*d.r)))}
     };
     const material=(fragmentShader:string)=>{
@@ -268,8 +315,8 @@ export class DispatchLandscape {
     const ground=material(lake?alpineLand:land);
     if(lake){
       ground.vertexColors=true;
-      const backdrop=new T.Mesh(wakatipu(airborne?1.15:-.5),ground);
-      backdrop.name='Lake Wakatipu · The Remarkables';
+      const backdrop=new T.Mesh(southern?wanaka(start):wakatipu(airborne?1.15:-.5),ground);
+      backdrop.name=southern?(start==='hawea'?'Lake Hāwea':'Wānaka · Southern Alps'):'Lake Wakatipu · The Remarkables';
       this.group.add(backdrop);
     }else for(const d of islands){
       const segments=Math.hypot(d.x,d.z)<d.r*4?52:34;

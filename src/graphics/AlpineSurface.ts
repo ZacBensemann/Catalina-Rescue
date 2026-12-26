@@ -86,10 +86,11 @@ function grainMap(){
 export function alpineSurface(detailed:boolean,district:T.CanvasTexture):T.MeshStandardMaterial {
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
   const grain=grainMap();
-  mat.name='Queenstown · alpine land';
+  const wanaka=district.name==='Wanaka';
+  mat.name=wanaka?'Wānaka · alpine land':'Queenstown · alpine land';
   district.colorSpace=T.SRGBColorSpace;
   mat.addEventListener('dispose',()=>{grain.dispose();district.dispose();});
-  mat.customProgramCacheKey=()=>detailed?'alpine-close':'alpine';
+  mat.customProgramCacheKey=()=>(detailed?'alpine-close':'alpine')+(wanaka?'-wanaka':'');
   mat.onBeforeCompile=shader=>{
     shader.uniforms.alpineGrain={value:grain};
     shader.uniforms.alpineDistrict={value:district};
@@ -141,7 +142,7 @@ export function alpineSurface(detailed:boolean,district:T.CanvasTexture):T.MeshS
       float shore=1.-smoothstep(1.,5.+fold*4.,abs(h+1.));
       cover=mix(cover,vec3(.53,.46,.33),shore*.76);
       cover=mix(cover,vec3(.068,.51,.48),.79*smoothstep(.4,4.,-h));
-      vec2 lot=vec2((ridge.x+8000.)/10240.,(2560.-ridge.z)/5120.);
+      vec2 lot=${wanaka?'vec2((ridge.x+12288.)/16384.,(2048.-ridge.z)/8192.)':'vec2((ridge.x+8000.)/10240.,(2560.-ridge.z)/5120.)'};
       if(h>.5 && all(greaterThan(lot,vec2(0.))) && all(lessThan(lot,vec2(1.)))){
         vec4 district=texture2D(alpineDistrict,lot);
         cover=mix(cover,district.rgb,district.a*(1.-stone)*smoothstep(.5,2.,h));

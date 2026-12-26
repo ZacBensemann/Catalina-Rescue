@@ -11,6 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
+import {loadWanaka} from './world/Wanaka';
 import {loadQueenstown,queenstownReady} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
@@ -76,6 +77,7 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
+    if(cfg.wanaka && (net.inRoom || net.joiningRoom))return false;
     if(cfg.queenstown && net.room?.queenstownBlocked)return false;
     if(cfg.queenstown && cfg.region==='tasman' && net.room?.alpineFlightBlocked)return false;
     if(cfg.alpineRescue && net.room?.alpineRescueBlocked)return false;
@@ -193,8 +195,8 @@ export function startGame(crew: CrewLink) {
       const label=button.textContent;
       const room=net.roomCode;
       launching=true;
-      button.disabled=true;button.textContent=cfg.queenstown?'Loading Queenstown…':'Loading Tasman...';
-      try {await (cfg.queenstown?loadQueenstown():loadTerrain());}
+      button.disabled=true;button.textContent=cfg.wanaka?'Loading Wānaka…':cfg.queenstown?'Loading Queenstown…':'Loading Tasman...';
+      try {await (cfg.wanaka?loadWanaka():cfg.queenstown?loadQueenstown():loadTerrain());}
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
       finally{launching=false;}
       button.disabled=false;button.textContent=label;

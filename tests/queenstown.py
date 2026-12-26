@@ -1,7 +1,8 @@
-"""Capture solo Queenstown C172 departures on a loopback build or --live.
+"""Capture solo Queenstown or Wānaka C172 departures on loopback or --live.
 
 Set GAME_URL to a local HTTP listener. Use --only cold to exercise engine
 start and brake release. Touch and cockpit default to one representative view.
+Use --wanaka --only hawea for the Lake Hāwea departure.
 """
 import argparse
 from base64 import b64encode
@@ -45,13 +46,33 @@ def verify_image(page, frame):
     return stats
 
 
+def sample_fps(page):
+    # Measure two seconds after scene and shader warm-up. rAF cadence is a
+    # diagnostic, not a hardware-independent frame-rate requirement.
+    return page.evaluate("""async()=>{
+        const next=()=>new Promise(requestAnimationFrame);
+        const begin=await next(), intervals=[];
+        let last=begin;
+        while(last-begin<2000){
+            const now=await next();
+            intervals.push(now-last);
+            last=now;
+        }
+        intervals.sort((a,b)=>a-b);
+        return {frames:intervals.length, fps:+(intervals.length*1000/(last-begin)).toFixed(1),
+                p95ms:+intervals[Math.ceil(.95*intervals.length)-1].toFixed(1)};
+    }""")
+
+
 def capture(browser, url, start, args):
     viewport = dict(width=844, height=390) if args.touch else dict(width=1600, height=900)
     page = browser.new_page(viewport=viewport, device_scale_factor=1,
                             is_mobile=args.touch, has_touch=args.touch)
     press = page.tap if args.touch else page.click
     view = 'fpv' if args.cockpit else 'chase'
-    label = '-'.join(['queenstown', start]+[flag for flag in ('touch', 'cockpit', 'live') if getattr(args, flag)])
+    region = 'wanaka' if args.wanaka else 'queenstown'
+    airport, runway = ('NZWF', 'RWY 11') if args.wanaka else ('NZQN', 'RWY 05')
+    label = '-'.join([region, start]+[flag for flag in ('touch', 'cockpit', 'live') if getattr(args, flag)])
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.on('console', lambda msg: errors.append(msg.text[:500]) if graphics_error.search(msg.text) else None)
@@ -68,7 +89,7 @@ def capture(browser, url, start, args):
         expect(panel.locator('#fs-clock')).to_have_text('14:00')
         press('#flight-settings button[type=submit]')
         expect(panel).to_be_hidden()
-        choose_sortie(page, 'queenstown', touch=args.touch)
+        choose_sortie(page, region, touch=args.touch)
         page.select_option('#nz-plane', 'cessna')
         page.select_option('#nz-start', start)
         expect(page.locator('#nz-plane')).to_have_value('cessna')
@@ -77,8 +98,9 @@ def capture(browser, url, start, args):
         pill = page.locator('#hud-mission-pill')
         expect(pill).to_contain_text('C172')
         expect(pill).to_contain_text('14:00')
-        expect(pill).to_contain_text('NZQN')
+        expect(pill).to_contain_text(airport)
         expect(pill).to_contain_text('ASL')
+        expect(page.locator('.flight-map-bar span').first).to_have_text(airport)
         expect(page.locator('#btn-hud-cam')).to_contain_text(view.upper())
         if args.touch:
             expect(page.locator('#touch-stick')).to_be_in_viewport(ratio=.95)
@@ -93,17 +115,19 @@ def capture(browser, url, start, args):
                 expect(page.locator('[data-input=ground]')).to_have_text('Release brake')
             page.keyboard.press('p')
         if start in ('runway', 'cold'):
-            expect(guide).to_contain_text('RWY 05')
+            expect(guide).to_contain_text(runway)
         else:
-            expect(guide).to_contain_text('NZQN')
+            expect(guide).to_contain_text(airport)
             expect(guide).to_contain_text('KM /')
+            if start == 'air' and args.wanaka:
+                expect(guide).to_contain_text(runway)
         if args.touch and start == 'bay':
             nav = page.locator('#touch-destination')
             expect(nav).to_be_in_viewport(ratio=.95)
             nav.tap()
-            expect(guide).to_contain_text('Queenstown Bay')
+            expect(guide).to_contain_text('Wānaka' if args.wanaka else 'Queenstown Bay')
             nav.tap()
-            expect(guide).to_contain_text('Ben Lomond')
+            expect(guide).to_contain_text('Mount Iron' if args.wanaka else 'Ben Lomond')
         if not args.touch:
             page.mouse.move(800, 450)
         page.evaluate("""async()=>{
@@ -118,12 +142,16 @@ def capture(browser, url, start, args):
         assert asl_label, pill.inner_text()
         asl = int(asl_label.group(1).replace(',', ''))
         if start in ('runway', 'cold'):
-            assert 345 <= asl <= 370 and agl <= 6, (start, asl, agl)
+            low, high = (343, 355) if args.wanaka else (345, 370)
+            assert low <= asl <= high and agl <= 6, (start, asl, agl)
         else:
             assert asl > 370 and agl > 20, (start, asl, agl)
+            if args.wanaka:
+                expected = {'air':529, 'bay':777, 'peaks':1967, 'hawea':787}
+                assert abs(asl-expected[start]) < 100, (start, asl)
         gl = page.locator('#game-canvas').evaluate("""canvas=>{
             const gl=canvas.getContext('webgl2');
-            if(!gl || gl.isContextLost())throw Error('Missing Queenstown WebGL context');
+            if(!gl || gl.isContextLost())throw Error('Missing flight WebGL context');
             const ext=gl.getExtension('WEBGL_debug_renderer_info');
             return {renderer:gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
                     buffer:[canvas.width,canvas.height],error:gl.getError()};
@@ -132,10 +160,13 @@ def capture(browser, url, start, args):
         path = shots / f'{label}.jpg'
         frame = page.screenshot(path=path, quality=96)
         stats = verify_image(page, frame)
+        if args.fps:
+            print(label, 'rAF', sample_fps(page), flush=True)
+            expect(page.locator('#hud-end-modal')).to_be_hidden()
         assert not errors, errors
         print(path, guide.inner_text(), asl, 'm ASL', agl, 'm AGL', gl, 'image', stats, flush=True)
     except Exception:
-        print('Queenstown', start, 'errors', errors, flush=True)
+        print(region, start, 'errors', errors, flush=True)
         page.screenshot(path=shots/f'{label}-failure.jpg')
         raise
     finally:
@@ -144,11 +175,15 @@ def capture(browser, url, start, args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--only', choices=starts+('cold',))
+    parser.add_argument('--wanaka', action='store_true', help='Use the Wānaka scenery and NZWF runway')
+    parser.add_argument('--only', choices=starts+('cold','hawea'))
+    parser.add_argument('--fps', action='store_true', help='Sample two seconds of frame cadence after each screenshot')
     parser.add_argument('--touch', action='store_true', help='844×390 touch landscape, bay by default')
     parser.add_argument('--cockpit', action='store_true', help='First-person cockpit, final approach by default')
     parser.add_argument('--live', action='store_true')
     args = parser.parse_args()
+    if args.only == 'hawea' and not args.wanaka:
+        parser.error('--only hawea requires --wanaka')
     url = 'https://mayday-pacific.fly.dev/' if args.live else os.getenv('GAME_URL', '').rstrip('/')
     if not args.live and not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', url):
         parser.error('Set GAME_URL to a private http://127.0.0.1:PORT listener or specify --live')
@@ -158,7 +193,8 @@ if __name__ == '__main__':
         browser = driver.chromium.launch(channel='msedge', args=['--mute-audio', '--enable-gpu', '--use-angle=d3d11'])
         try:
             selected = args.only or ('air' if args.cockpit else 'bay' if args.touch else None)
-            for start in (selected,) if selected else starts:
+            departures = starts+('hawea',) if args.wanaka else starts
+            for start in (selected,) if selected else departures:
                 capture(browser, url, start, args)
         finally:
             browser.close()
