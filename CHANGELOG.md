@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v88 (`34135d8`) in two live Edge sessions. Both pilots saw seven aircraft in Team battle, returned to the same private room, played Tasman Air Tag with complementary roles and live ranks, and returned again without page errors. Guest map selection was locked. HTTP health passed. Verified the offline visual history at desktop and mobile widths with 28 milestones and 82 captures.
+
 - Codex `34135d8` — Tasman solo and multiplayer Free-for-all, Team battle and Air Tag, terrain cover and mobile scoreboard spacing. See GAME_DESIGN.md under Game Feel. Changed server arena, bots, relay and rescue-ground, client arena, tag, formation, labels, engine, DispatchProps, multiplayer, contacts, launch and types, lobby and crew screens, map, standings CSS and world terrain, package and hosted/Tasman tests. Public npm run build passed with the existing chunk-size warning, all 1,364 npm tests passed. Hosted Edge verified a failed guest terrain fetch and recovery, two moving bots, synchronized host fire, read-only settings, Air Tag roles and lobby return. Emulated phone exercised eight-plane teams and four-plane Air Tag.
 
 - Codex verified Fly v87 (`3cd08fb`) in two fresh desktop Edge flights. The Cessna jump run and Abel Tasman B-25 both loaded the matching startGame-CxIbKj7t.js bundle without page or shader errors. HTTP health passed. Verified four new offline comparisons, 27 milestones and 79 captures total.
