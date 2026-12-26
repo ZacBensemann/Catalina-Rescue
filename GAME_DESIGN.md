@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Follow the wreck through touchdown with surface-specific secondary impacts.~~ *(Implemented 2026-12-26 by Codex — `56d81f0`: After the initial flash the camera tracks the fuselage. Ground fragments skid with sparks and dust, water fragments throw spray and sink. A two-line fate banner distinguishes crew uncertainty from a confirmed loss.)*
 - [x] ~~Show clear recovery choices when a multiplayer flight is interrupted.~~ *(Implemented 2026-12-26 by Codex — `7d58810`: Connection loss stops a live hosted mission without a defeat. Keep Reconnect for a surviving arena, clear expired codes for a closed crew room and focus the available action after settings close.)*
 - [x] ~~Give the bombing crew an identifiable shore target with fire they can suppress.~~ *(Implemented 2026-12-26 by Codex — `896d785`: Coastal Strike pairs twin tracking barrels with a rotating radar, ranging fire, terrain cover, a burnt gun pit, chart symbol and shared two-target debrief.)*
 - [x] ~~Make the return from a successful strike a choice between engagement and evasion.~~ *(Implemented 2026-12-26 by Codex — `c0bf18e`: An early sinking triggers fighter pairs at 0, 7 and 14 seconds. Radar loss stops later launches. Ridges block firing lanes. The HUD separates the threat count from the next order and the crew can finish without shooting down the patrol.)*

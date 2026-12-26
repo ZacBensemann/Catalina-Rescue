@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `56d81f0` — Destruction playback (GAME_DESIGN.md, Game Feel). Arena, CrashFragments, CrashReplay, CrashContactFX, GameEngine, CrashFate, crash-fate.css, HudUI, package and crash camera, contact and replay tests. Public npm run build passed with existing chunk warning. 1,394 npm tests passed. Radeon desktop captures compared before and after at four stages. Hosted keyboard and landscape touch dives held water and ground banners for 3.05–3.06 s before results. Both restarted correctly. Private arena guest kept flying through the host crash and respawn.
+
 - Codex verified Fly v91 (`7d58810`). HTTP health passed. Dropping the live test host's socket in a private Coastal Strike room showed both interruption notices and cleared the obsolete invitation. The lead created a fresh room without reloading. No Edge page errors. Offline archive verified at phone and desktop widths with 31 milestones and 87 captures.
 
 - Codex `7d58810` — Interrupted flight recovery (GAME_DESIGN.md, Game Feel). GameEngine, MultiplayerClient, startGame, CrewLink, crew-link.css, client-traffic.mjs, hosted.py, arena_disconnect.py and coastal_disconnect.py. Public npm run build passed with existing chunk warning and 1,383 npm tests passed. Reproduced v90 continuing after host socket loss. Hosted Edge verified fresh rooms without losses during flight and settings, arena rejoin with the same round ID, voluntary exits and four returns to lobby.

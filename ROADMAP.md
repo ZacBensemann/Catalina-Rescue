@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `56d81f0` · Crash playback. Ground debris skids, water debris sinks and the camera follows the airframe. A collision need not destroy both planes. Existing rescue, bailout and nonfatal mission recovery paths remain distinct.
 - 2026-12-26 · `7d58810` · After a network interruption, pilots can reconnect to a surviving arena or start a new private room after a closed co-op flight. A suspended heartbeat probes once before declaring a timeout.
 - 2026-12-26 · `896d785` · Solo Play or Multiplayer → Coastal Strike. Fly the B-25 High approach, release at the gunboat and coastal radar cues in sequence and turn home. Either objective can be completed first. Cross the tender at 60–450 m to finish. No fighter waves.
 - 2026-12-26 · `c0bf18e` · Operation Breakwater. In a B-25 on High, drop on the first gunboat at the cue and continue straight to bomb the radar. A direct hit cuts the last pair from the pursuit. Finish the boats and cross the tender at 60–450 m. Let the opening 45 seconds expire without sinking a boat for recon.
