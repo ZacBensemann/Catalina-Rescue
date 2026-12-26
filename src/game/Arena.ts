@@ -23,6 +23,7 @@ import {Breakup} from './Breakup';
 import {CrashReplay} from './CrashReplay';
 import type {PacificWorld} from '../world/PacificWorld';
 import {SurfaceDamage} from './Duel';
+import {wanakaArenaCenter} from '../../server/bots.mjs';
 import {arenaPosition} from './JoinPosition';
 import type {LocalArena} from './LocalArena';
 import type {QuickPlayState} from '../../server/playlist.mjs';
@@ -48,6 +49,7 @@ type Zone={airfield?:Team,claim?:number,lanes?:Record<number,[number,number,numb
 export type ArenaState={
   tasmanArena?:true,
   queenstown?:true,
+  wanaka?:true,
   quickPlay?:QuickPlayState,
   manualRespawn?:true,
   carrierStart?:boolean,
@@ -180,7 +182,7 @@ export class Arena {
 
   private get canBail(){
     const r=this.own;
-    return !!r && !this.state.winner && !this.crashed && r.hp>0 && r.hp<100 && !!r.pose && r.pose[1]>=100;
+    return !!r && !this.state.winner && !this.crashed && r.hp>0 && r.hp<100 && !!r.pose && r.pose[1]>=100+(this.lakeLevel?.(r.pose[0],r.pose[2])??0);
   }
   holdBail(dt:number,pressed:boolean,keyLabel:string){
     this.keyLabel=keyLabel;
@@ -292,7 +294,8 @@ export class Arena {
       }
     }
   }
-  constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena,private readonly paint?:Livery){
+  constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena,private readonly paint?:Livery,
+      private readonly lakeLevel?:(x:number,z:number)=>number){
     this.snapshot=state;
     if(paint && !local && !state.winner){
       this.stopPaintWatch=net.on('status',status=>{if(status!=='in_room')this.sentPaint=false;});
@@ -323,9 +326,10 @@ export class Arena {
 
   private sinkCamera(camera:PerspectiveCamera,world:PacificWorld,pose:number[]){
     const [x,,z]=pose;
-    camera.position.set(x+21,Math.max(9,world.getIslandCollisionHeight(x+21,z+23)+4),z+23);
+    const level=this.lakeLevel?.(x,z)??0;
+    camera.position.set(x+21,Math.max(level+9,world.getIslandCollisionHeight(x+21,z+23)+4),z+23);
     camera.up.set(0,1,0);
-    camera.lookAt(x,0,z);
+    camera.lookAt(x,level,z);
     camera.updateMatrixWorld();
   }
   // A casualty in the same packet as a capture or clock expiry did not
@@ -342,7 +346,7 @@ export class Arena {
     this.disposeReplay();
     for(const model of this.models.values())model.root.visible=false;
     this.sinkCamera(camera,world,casualty.pose);
-    fx.spawnWaterSplash(this.source.set(casualty.pose[0],0,casualty.pose[2]),1.2);
+    fx.spawnWaterSplash(this.source.set(casualty.pose[0],this.lakeLevel?.(casualty.pose[0],casualty.pose[2])??0,casualty.pose[2]),1.2);
     return true;
   }
   // Only the wreck runs on compressed time. The room and other aircraft stay live.
@@ -708,6 +712,10 @@ export class Arena {
       this.damage=new SurfaceDamage();
       this.life=own.life;
       const {pos,heading}=arenaPosition(own.slot);
+      if(this.state.wanaka){
+        pos.x+=wanakaArenaCenter.x;
+        pos.z+=wanakaArenaCenter.z;
+      }
       // Break the head-on deadlock if both pilots respawn at the same instant.
       const flag=this.state.flags && own.team && flagLaunch(this.state.flags.bases,own.team,own.slot);
       if(flag)pos.set(flag.x,flag.y,flag.z);

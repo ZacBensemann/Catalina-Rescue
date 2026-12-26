@@ -7,13 +7,17 @@ import {createHaweaLake} from '../graphics/HaweaLake.ts';
 import {alpineSurface} from '../graphics/AlpineSurface.ts';
 import {createAlpineTiles} from './AlpineTiles.ts';
 import {SceneryContacts} from './SceneryContacts.ts';
-import {wanakaHeight,haweaLevel,hasHaweaVertex} from './WanakaGrid.ts';
+import {wanakaFloor,wanakaHeight,haweaLevel,hasHaweaVertex} from './WanakaGrid.ts';
 
 let grid:Float32Array;
 let loading:Promise<void>|undefined;
 export let wanakaShore:Uint8Array|undefined;
 
 export const wanakaReady=()=>!!grid;
+export const wanakaGround={
+  height:(x:number,z:number)=>wanakaFloor(grid,x,z),
+  waterLevel:(x:number,z:number)=>haweaLevel(grid,x,z)
+};
 export function loadWanaka(){
   if(grid)return Promise.resolve();
   return loading??=loadAlpineGrid(true).then(next=>{

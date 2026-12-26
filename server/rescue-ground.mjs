@@ -1,10 +1,11 @@
 import {lowlands} from './pacific-islands.mjs';
 import {highlands,highlandHeight} from './highlands.mjs';
 import {queenstownGrid,queenstownHeight} from './queenstown-grid.mjs';
+import {wanakaGrid,wanakaFloor,haweaLevel} from './wanaka-grid.mjs';
 
 // A local referee reuses the flight's existing grid. The standalone relay
 // loads only the elevation raster, once, without importing Three or the DOM.
-let tasman,queenstown;
+let tasman,queenstown,wanaka;
 export function setTasmanGround(world){
   // Keep the height query's grid, never the entire rendered scene.
   tasman=world && {grid:world.grid,height:world.height};
@@ -13,6 +14,10 @@ export function setTasmanGround(world){
 export function setQueenstownGround(world){
   // Queenstown.height reads its module's shared grid, not the scene.
   queenstown=world && {height:world.height};
+}
+
+export function setWanakaGround(world){
+  wanaka=world && {height:world.height,waterLevel:world.waterLevel};
 }
 
 function readTerrain(region){
@@ -30,6 +35,15 @@ function readTerrain(region){
 function queenstownTerrain(){
   const grid=queenstownGrid(readTerrain('Queenstown'));
   return {height:(x,z)=>queenstownHeight(grid,x,z)};
+}
+
+function wanakaTerrain(){
+  const grid=wanakaGrid(readTerrain('Wanaka'));
+  return {height:(x,z)=>wanakaFloor(grid,x,z),waterLevel:(x,z)=>haweaLevel(grid,x,z)};
+}
+
+export function rescueWaterLevel(map,x,z){
+  return map==='wanaka'?(wanaka??=wanakaTerrain()).waterLevel(x,z):0;
 }
 
 function tasmanTerrain(){
@@ -168,6 +182,7 @@ export function islandSampler(map,seed){
 export function rescueGround(map,x,z){
   if(map==='tasman')return (tasman??=tasmanTerrain()).height(x,z)??-10;
   if(map==='queenstown')return (queenstown??=queenstownTerrain()).height(x,z)??-10;
+  if(map==='wanaka')return (wanaka??=wanakaTerrain()).height(x,z)??-10;
   let ground=-10;
   for(const grid of maps.get(map)??[])ground=Math.max(ground,grid.sample(x,z));
   return ground;

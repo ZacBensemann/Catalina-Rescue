@@ -15,6 +15,7 @@ const hooks=registerHooks({
   }
 });
 const {CrewLink}=await import('../src/ui/CrewLink.ts');
+const {modeLabel}=await import('../src/game/FlightLabels.ts');
 const {PublicFlights}=await import('../src/ui/PublicFlights.ts');
 const {multiplayer:net}=await import('../src/net/MultiplayerClient.ts');
 hooks.deregister();
@@ -22,7 +23,7 @@ hooks.deregister();
 function station(t,id){
   function element(){
     const attrs=new Map();
-    return {dataset:{},children:[],append(...children){this.children.push(...children)},
+    return {dataset:{},classList:{toggle(){}},children:[],append(...children){this.children.push(...children)},
       get childElementCount(){return this.children.length},
       replaceChildren(...children){this.children=children},querySelectorAll(){return this.children},
       removeAttribute:k=>attrs.delete(k),
@@ -156,4 +157,41 @@ test('public directory labels live Wānaka flights and routes the join to the se
   assert.equal(info.textContent,'Wānaka · NZWF · 2 / 16 pilots');
   button.onclick();
   assert.deepEqual(joined,['opaque']);
+});
+
+test('Wānaka battles replace shared flight cards without showing Lagoon voting or rescuer instructions',t=>{
+  const {link,field}=station(t,'wing');
+  link.preview({choice:'coop-wanaka',map:'wanaka',wanaka:true,wingMode:'locked',leadKit:'Cessna 172'});
+  for(const choice of ['arena','teams','coop-tag']){
+    const tag=choice==='coop-tag';
+    link.preview({map:'lagoon',choice,wanaka:true,tasmanArena:true,wingMode:tag?'locked':'arena',
+      selectable:true,leadKit:'F4U Corsair'});
+    assert.equal(field('#link-briefing').dataset.map,'wanaka');
+    assert.equal(field('#link-ballot').hidden,true);
+    assert.equal(field('#link-arena-loadout').hidden,tag);
+    assert.doesNotMatch(field('#link-wingman p').textContent,/host chooses|rescuer|Cessna/);
+  }
+  link.preview({map:'lagoon',choice:'coop-tag',queenstown:true,tasmanArena:true,wingMode:'locked'});
+  assert.equal(field('#link-briefing').dataset.map,'queenstown');
+});
+
+test('Wānaka combat names and public listings distinguish all three modes',async t=>{
+  const {field}=station(t,'wing');
+  const modes=[['teams','Team battle','Team Deathmatch'],['ffa','Free-for-all','Free-for-all'],['tag','Air Tag','Air Tag']];
+  const directory=Object.assign(Object.create(PublicFlights.prototype),{
+    results:field('results'),refresh:field('refresh'),status:field('status'),list:field('list'),revision:0,
+    browse:async()=>modes.map(([mode])=>({map:'wanaka',mode,active:true,players:2,capacity:16,listing:mode}))
+  });
+  await directory.load();
+  for(const [i,[mode,title,label]] of modes.entries()){
+    const [name,info]=directory.list.children[0].children[i].children;
+    assert.equal(name.textContent,title);
+    assert.match(info.textContent,/Wānaka · NZWF/);
+    for(const key of ['arena','localArena']){
+      const cfg={wanaka:true,tasmanArena:true,pacificMap:'lagoon'};
+      if(mode==='tag')cfg.nature='tag';
+      else cfg[key]={teams:mode==='teams'};
+      assert.equal(modeLabel(cfg),'Wānaka · '+label);
+    }
+  }
 });

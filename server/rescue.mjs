@@ -1,4 +1,8 @@
-import {rescueGround} from './rescue-ground.mjs';
+import {rescueGround,rescueWaterLevel} from './rescue-ground.mjs';
+
+function dryLand(map,x,z){
+  return rescueGround(map,x,z)>rescueWaterLevel(map,x,z);
+}
 
 // Preserve the wreck pose for replays. A flooded hull leaves its pilot
 // directly on the water, with no inherited momentum or canopy descent.
@@ -8,10 +12,10 @@ export function startRescue(r,now,map){
   if(r.sunk){
     // advanceFlood already validated fresh water contact, including for
     // legacy clients. Reject a reported waterline inside mapped terrain.
-    if(r.model!=='catalina' || r.onWater===false || rescueGround(map,x,z)>0)return;
+    if(r.model!=='catalina' || r.onWater===false || dryLand(map,x,z))return;
     x=Math.round(x*10)/10;
     z=Math.round(z*10)/10;
-    if(rescueGround(map,x,z)>0)return;
+    if(dryLand(map,x,z))return;
     // Float clear of the sinking wing. Prefer the bow so that the wreck
     // remains visible behind the survivor. Never move a raft across a beach.
     const course=Math.atan2(vx,-vz);
@@ -19,11 +23,11 @@ export function startRescue(r,now,map){
       const dx=Math.sin(course+offset),dz=-Math.cos(course+offset);
       let clear=true;
       for(let i=1;i<=24;i++){
-        if(rescueGround(map,x+i*dx,z+i*dz)>0){clear=false;break;}
+        if(dryLand(map,x+i*dx,z+i*dz)){clear=false;break;}
       }
       if(!clear)continue;
       const px=Math.round((x+24*dx)*10)/10,pz=Math.round((z+24*dz)*10)/10;
-      if(rescueGround(map,px,pz)>0)continue;
+      if(dryLand(map,px,pz))continue;
       x=px;z=pz;
       break;
     }
@@ -42,7 +46,14 @@ function move(s,now){
   while(!s.onLand && s.y>0 && now>s.at){
     integrate(s,Math.min(now,s.at+250));
     const ground=rescueGround(s.map,s.x,s.z);
-    if(ground>0 && s.y<=ground){
+    const water=rescueWaterLevel(s.map,s.x,s.z);
+    if(water>0 && s.y<=water){
+      // Zero is the raft state on the wire. The renderer samples the lake
+      // surface at this location, while airborne poses stay in world metres.
+      s.y=0;
+      s.x=Math.round(s.x*10)/10;
+      s.z=Math.round(s.z*10)/10;
+    }else if(ground>0 && s.y<=ground){
       s.onLand=true;
       s.y=ground;
       s.signal=0;
@@ -97,10 +108,11 @@ export function rescueInput(r,kind,data,now){
 
 function near(s,row,now){
   const p=row.pose;
+  const level=p?rescueWaterLevel(s.map,p[0],p[2]):0;
   return row.hp>0 && !row.bot && row.model==='catalina' && row.onWater===true &&
     p && now>=row.shield && now>=row.at && now-row.at<=500 &&
-    p[1]>=-3 && p[1]<=7 && Math.abs(p[8])<=4 && p[7]**2+p[9]**2<=12**2 &&
-    (p[0]-s.x)**2+(p[2]-s.z)**2<=60**2+1e-8 && rescueGround(s.map,p[0],p[2])<=0;
+    p[1]>=level-3 && p[1]<=level+7 && Math.abs(p[8])<=4 && p[7]**2+p[9]**2<=12**2 &&
+    (p[0]-s.x)**2+(p[2]-s.z)**2<=60**2+1e-8 && level===rescueWaterLevel(s.map,s.x,s.z) && !dryLand(s.map,p[0],p[2]);
 }
 
 // A fresh packet may conceal an intervening break in contact between ticks.

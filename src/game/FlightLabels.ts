@@ -19,7 +19,11 @@ export const natureNames={
 };
 
 export function modeLabel(config: MissionConfig): string {
-  if(config.tasmanArena)return (config.queenstown?'Queenstown · ':'Tasman · ')+(config.nature==='tag'?'Air Tag':config.arena?.teams || config.localArena?.teams?'Team Deathmatch':'Free-for-all');
+  if(config.tasmanArena){
+    const region=config.wanaka?'Wānaka':config.queenstown?'Queenstown':'Tasman';
+    const game=config.nature==='tag'?'Air Tag':config.arena?.teams || config.localArena?.teams?'Team Deathmatch':'Free-for-all';
+    return region+' · '+game;
+  }
   if (config.arena?.flags || config.localArena?.flags) return 'Flag Run';
   if (config.arena?.zone) return config.arena.zone.rotating ? 'Island Hop' : 'Hold the Sky';
   if (config.arena) return config.arena.teams ? 'Team Deathmatch' : 'Free-for-all';

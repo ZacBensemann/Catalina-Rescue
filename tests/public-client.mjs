@@ -78,6 +78,7 @@ for(const [map,spawn,pos] of [
     assert.equal(room.code,initial.code);
     assert.equal((await roster).alpineFlightBlocked,undefined);
     assert.equal(room.wanakaBlocked,undefined);
+    assert.equal(room.wanakaBattleBlocked,undefined);
     const received=wait(guest,'snapshot');
     assert.ok(host.broadcastWorldSnapshot(snapshot,150));
     const world=await received;
@@ -168,7 +169,7 @@ test('A listing request cannot carry an existing ticket, private code or profile
   net.leaveRoom();
   assert.equal(await net.joinListing('12345','Crew'),null);
   assert.equal(await net.joinListing(listing,'Crew'),null);
-  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,alpineFlight:true,alpineRescue:true});
+  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,alpineFlight:true,alpineRescue:true});
   await net.joinRoom('12345','Crew');
   assert.equal(messages[2].scoreTicket,'private');
 });

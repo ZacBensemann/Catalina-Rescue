@@ -34,6 +34,11 @@ function stance(options:DispatchOptions){
   return 'air';
 }
 
+// Both Air Tag and dogfights start airborne over Lake Wānaka.
+function sceneryStart(options:DispatchOptions){
+  return options.wanaka && options.sortie!=='tasman'?'bay':options.start;
+}
+
 /** Independent, demand-driven menu camera. No game simulation, post effects
  * or live flight models are needed to show the current launch selection. */
 export class DispatchScene {
@@ -91,10 +96,10 @@ export class DispatchScene {
     const old=this.current;
     const map=previewRegion(options);
     const pose=stance(options);
-    if(!old || map!==previewRegion(old) || (map==='wanaka' && old.start!==options.start) ||
+    if(!old || map!==previewRegion(old) || (map==='wanaka' && sceneryStart(old)!==sceneryStart(options)) ||
        (options.queenstown && (stance(old)==='air')!==(pose==='air'))){
       this.world?.dispose();
-      this.world=new DispatchLandscape(this.scene,map,pose==='air',options.start);
+      this.world=new DispatchLandscape(this.scene,map,pose==='air',sceneryStart(options));
     }
     if(!old || old.model!==options.model || old.livery?.id!==options.livery?.id || stance(old)!==pose){
       const former=this.plane;
@@ -159,7 +164,7 @@ export class DispatchScene {
     const t=this.seconds, w=this.width,h=this.height;
     const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
-    const wanaka=opts.wanaka && opts.sortie==='tasman'?wanakaViews[opts.start]:undefined;
+    const wanaka=opts.wanaka?wanakaViews[sceneryStart(opts)]:undefined;
     const root=plane.root;
     root.position.x=root.position.z=0;
     if(recovery){
@@ -168,9 +173,10 @@ export class DispatchScene {
       root.position.y=27.25-.5*Math.sin(t*.24)+.14*Math.sin(t*.79);
       root.rotation.set(.084+.009*Math.cos(t*.54),0,.031*Math.sin(t*.57),'YXZ');
     }else if(air){
-      // Battle escorts fly at 120 m. The higher scenic starts are solo only.
-      const scenic=opts.queenstown && opts.sortie==='tasman';
-      root.position.y=(wanaka?.height??(scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120))+Math.sin(t*.32)*.95;
+      // Battle escorts fly at 120 m. Keep the higher scenic starts in free flight.
+      const scenic=opts.sortie==='tasman' && opts.queenstown;
+      const height=opts.sortie==='tasman' && wanaka?wanaka.height:scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120;
+      root.position.y=height+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;

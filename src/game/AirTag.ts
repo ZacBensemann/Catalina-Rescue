@@ -6,7 +6,7 @@ import type {FlightDynamics} from '../physics/FlightDynamics';
 import type {Difficulty} from '../types';
 import type {PacificMap} from '../world/PacificMaps';
 import type {Formation} from './Formation';
-import {TagBot, TagRound, arenaRadius, arenaCeiling, order, outside, readTagFrame, tagBoundary, tagReentry, tagTime, type TagPose, type TagFrame} from './TagRound';
+import {TagBot, TagRound, arenaRadius, arenaCeiling, order, outside, readTagFrame, tagBoundary, tagDistance, tagReentry, tagTime, type TagPose, type TagFrame} from './TagRound';
 import './air-tag.css';
 
 const names=['Kestrel','Swift','Osprey'];
@@ -17,15 +17,15 @@ function write(node:HTMLElement,value:string){
 function distance(m:number){return m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';}
 function tags(n:number){return n+(n===1?' tag':' tags');}
 
-function boundary(height?:(x:number,z:number)=>number){
-  const line=new LineSegments(new BufferGeometry().setFromPoints(tagBoundary(height)),
+function boundary(height?:(x:number,z:number)=>number,wanaka=false){
+  const line=new LineSegments(new BufferGeometry().setFromPoints(tagBoundary(height,wanaka)),
     new LineBasicMaterial({color:0xffbd4b,transparent:true,opacity:.56,depthWrite:false}));
   line.name='Air Tag boundary';
   return line;
 }
 
 export class AirTag {
-  private readonly round=new TagRound();
+  private readonly round:TagRound;
   // A rejoined wing receives a fresh socket ID. Standings and the role are
   // keyed to the stable score ID granted by the relay's return ticket.
   private readonly local=net.playerId ? net.scoreId(net.playerId) : 'local';
@@ -57,12 +57,14 @@ export class AirTag {
   result?:'victory'|'defeat';
 
   constructor(scene:Scene,private formation:Formation,difficulty:Difficulty,
-      private height:(x:number,z:number)=>number,map:PacificMap='lagoon',tasmanArena=false,queenstown=false){
+      private height:(x:number,z:number)=>number,map:PacificMap='lagoon',tasmanArena=false,queenstown=false,wanaka=false){
     this.formation.tasmanArena=tasmanArena;
     this.formation.queenstown=tasmanArena && queenstown;
-    this.around=boundary(tasmanArena?height:undefined);
+    this.formation.wanaka=tasmanArena && wanaka;
+    this.round=new TagRound(this.formation.wanaka);
+    this.around=boundary(tasmanArena?height:undefined,this.formation.wanaka);
     this.panel.id='air-tag';
-    this.panel.dataset.map=this.formation.queenstown?'queenstown':tasmanArena?'tasman':map;
+    this.panel.dataset.map=this.formation.wanaka?'wanaka':this.formation.queenstown?'queenstown':tasmanArena?'tasman':map;
     this.panel.setAttribute('aria-label','Air Tag');
     this.panel.innerHTML='<header><strong></strong><b></b></header><div></div><p></p><i><span></span></i><small></small>';
     this.mode=this.panel.querySelector('strong')!;
@@ -79,7 +81,7 @@ export class AirTag {
     if(!this.online){
       for(let i=0;i<names.length;i++){
         const plane=new LandPlane(scene,'corsair',false);
-        this.bots.push({pilot:new TagBot(i,difficulty,height,this.formation.queenstown),plane});
+        this.bots.push({pilot:new TagBot(i,difficulty,height,this.formation.queenstown,this.formation.wanaka),plane});
       }
     }
   }
@@ -105,7 +107,7 @@ export class AirTag {
   // Bring a pilot back into play without terminating a shared round.
   crash(flight:FlightDynamics){
     const slot=net.players.findIndex(p=>p.id===net.playerId)+1;
-    const {pos,heading}=tagReentry(slot,this.height,this.poses.filter(p=>p.id!==this.local).map(p=>p.position));
+    const {pos,heading}=tagReentry(slot,this.height,this.poses.filter(p=>p.id!==this.local).map(p=>p.position),this.formation.wanaka);
     flight.configureLand(this.formation.fighter??'corsair','air',pos,heading);
     this.excursion=0;
     this.round.crash(this.local);
@@ -119,7 +121,7 @@ export class AirTag {
     // A conventional landing on the Tasman runway is possible. Returning
     // to the air avoids collecting survival points while parked.
     if(this.formation.tasmanArena && flight.grounded)this.crash(flight);
-    else if(outside(flight.position)){
+    else if(outside(flight.position,this.formation.wanaka)){
       this.excursion+=dt;
       if(this.excursion>=6)this.crash(flight);
     }else this.excursion=0;
@@ -132,9 +134,9 @@ export class AirTag {
       if(!this.host){
         const snapshot=net.getLatestSnapshot();
         const remote=net.getInterpolatedSnapshot();
-        if(snapshot && id!==undefined && snapshot.extra?.flightId===id && net.room){
+        if(snapshot && id!==undefined && snapshot.extra?.flightId===id && net.room && this.formation.matchesTag(snapshot)){
           frame=readTagFrame(snapshot.extra.airTag);
-          const pose=remote?.extra?.flightId===id?remote.ship:snapshot.ship;
+          const pose=remote?.extra?.flightId===id && this.formation.matchesTag(remote)?remote.ship:snapshot.ship;
           this.remotePose(net.scoreId(net.room.hostId),pose);
         }
       }
@@ -219,7 +221,7 @@ export class AirTag {
       cue=(Math.abs(turn)<6?'↑':(turn>0?'→ ':'← ')+Math.abs(turn)+'°')+' '+this.name(focus.id)+lift+' · '+distance(closest);
     }
     const locked=frame.target===this.local || (it && !!frame.target);
-    const radius=Math.hypot(flight.position.x,flight.position.z);
+    const radius=tagDistance(flight.position,this.formation.wanaka);
     const lowReturn=flight.position.y>arenaCeiling;
     const warning=this.excursion>0?(lowReturn?'Descend below 1,200 m':'Return inside 2 km')+' · '+Math.ceil(6-this.excursion)+' s'
       : radius>1650?'Turn back · '+Math.ceil(arenaRadius-radius)+' m to edge'

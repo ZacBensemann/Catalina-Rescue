@@ -1,8 +1,8 @@
 // The arena clock advances in milliseconds. Store thousandths during each
 // calculation so many small ticks reach exactly the same sinking threshold.
-export function advanceFlood(r,dt,now){
+export function advanceFlood(r,dt,now,waterLevel=0){
   if(!r.leak || !(r.hp>0) || !r.pose || !(dt>0) || !Number.isFinite(dt))return false;
-  const age=now-r.at,y=r.pose[1];
+  const age=now-r.at,y=r.pose[1]-waterLevel;
   const vx=r.pose[7],vz=r.pose[9];
   if(!(age>=0 && age<=500) || !Number.isFinite(y) || y < -3 ||
     !Number.isFinite(vx) || !Number.isFinite(vz))return false;

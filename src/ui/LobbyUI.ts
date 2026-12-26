@@ -156,7 +156,7 @@ export class LobbyUI {
         || this.container.querySelector<HTMLElement>('#pacific-options')!.hidden
         || !Object.prototype.hasOwnProperty.call(pacificMaps,id))return;
       const picker=this.container.querySelector<HTMLSelectElement>('#pacific-map')!;
-      if(picker.value==='tasman' || picker.value==='queenstown')return;
+      if(nzFlight(picker.value))return;
       picker.value=id;
       picker.dispatchEvent(new Event('change',{bubbles:true}));
     });
@@ -323,11 +323,11 @@ export class LobbyUI {
     const arena=teams || quick || (duel && select('fight-rules').value==='arena');
     const location=select('pacific-map').value;
     const alpineRescue=mode==='alpine';
-    const wanaka=mode==='wanaka';
-    const alpineFlight=mode==='queenstown' || alpineRescue || wanaka;
-    const tasmanArena=(arena || nature==='tag') && (location==='queenstown' || location==='tasman');
+    const alpineFlight=mode==='queenstown' || alpineRescue || mode==='wanaka';
+    const tasmanArena=(arena || nature==='tag') && nzFlight(location);
+    const wanaka=mode==='wanaka' || (tasmanArena && location==='wanaka');
     const queenstown=mode==='queenstown' || alpineRescue || (tasmanArena && location==='queenstown');
-    const needsRefresh=wanaka ? net.room?.wanakaBlocked :
+    const needsRefresh=wanaka ? (tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked) :
       (queenstown && net.room?.queenstownBlocked) || (alpineFlight && net.room?.alpineFlightBlocked)
       || (alpineRescue && net.room?.alpineRescueBlocked);
     const remaining=net.betaSeconds;
@@ -415,7 +415,7 @@ export class LobbyUI {
     if(mode==='free' && select('naval-count').value==='3')parts.push('3 gunboats');
     if(mode==='free' && !carrier && select('naval-count').value!=='0')parts.push(label('naval-entry'));
     if(drill)parts.push(hullDrillBrief);
-    const map=wanaka?'wanaka':alpineFlight?'queenstown':mode==='tasman'?'tasman':mode==='custom' || tasmanArena?'lagoon':this.map;
+    const map=mode==='custom' || tasmanArena?'lagoon':alpineRescue?'queenstown':nzFlight(mode)?mode:this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
     const wingMode=alpineFlight || evacuation || nature || drill || raft?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
@@ -462,7 +462,6 @@ export class LobbyUI {
     const carrier=(sortie==='free' || rules==='teams') && value('pacific-start')==='carrier' &&
       value('pacific-plane')!=='catalina';
     const nz=nzFlight(sortie);
-    const wanaka=sortie==='wanaka';
     const start=nz?value('nz-start'):carrier?'carrier':'air';
     const plane=sortie==='skydive'?'cessna':sortie==='qualification'||natureMode(sortie)==='tag'?'corsair':nz?value('nz-plane'):
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
@@ -472,7 +471,8 @@ export class LobbyUI {
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const location=value('pacific-map');
-    const map=sortie==='custom'||wanaka?'lagoon':location==='tasman'||location==='queenstown'?location:this.map;
+    const map=sortie==='custom'||sortie==='wanaka'?'lagoon':nzFlight(location)?location:this.map;
+    const wanaka=sortie==='wanaka' || map==='wanaka';
     const queenstown=sortie==='queenstown' || sortie==='alpine' || map==='queenstown';
     const canyon=natureMode(sortie)==='canyon';
     return {map,queenstown,wanaka,canyonReverse:canyon && value('canyon-direction')==='reverse',sortie:canyon?'canyon':sortie==='skydive'||sortie==='alpine'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
@@ -1174,23 +1174,34 @@ export class LobbyUI {
     const ghost=maps.querySelector<HTMLSelectElement>('#trial-ghost')!;
     const picker=maps.querySelector('select')!;
     for(const [id,region] of Object.entries(pacificMaps))picker.add(new Option(region.name,id));
-    const nzMaps=[new Option('Tasman · Motueka','tasman'),new Option('Queenstown · NZQN','queenstown')];
+    const nzMaps=[new Option('Tasman · Motueka','tasman'),new Option('Queenstown · NZQN','queenstown'),new Option('Wānaka · NZWF','wanaka')];
     for(const option of nzMaps){
       option.disabled=option.hidden=true;
       picker.add(option);
     }
-    const nzMapSelected=()=>picker.value==='tasman' || picker.value==='queenstown';
+    const nzMapSelected=()=>nzFlight(picker.value);
     picker.value=this.map;
     let sortie: MissionConfig['sortie'];
     const preview=()=>{
       if(nzMapSelected()){
         const alpine=picker.value==='queenstown';
+        const wanaka=picker.value==='wanaka';
         this.container.dataset.map=picker.value;
-        maps.querySelector('#map-brief')!.textContent=alpine?'New Zealand · Lake Wakatipu and the Remarkables · Airborne start':
+        maps.querySelector('#map-brief')!.textContent=wanaka?'New Zealand · Glendhu Bay, Lake Wānaka · Airborne start':
+          alpine?'New Zealand · Lake Wakatipu and the Remarkables · Airborne start':
           'New Zealand · Motueka airfield and coastal hills · Airborne start';
         const chart=maps.querySelector('svg')!;
         chart.setAttribute('viewBox','-50 -50 100 100');
-        chart.innerHTML=alpine?`<g stroke="none" fill="none">
+        chart.innerHTML=wanaka?`<g stroke="none" fill="none">
+          <circle r="49" fill="#547661"/>
+          <path d="M-34 -30L-20 -14 -17 -21 -19 -39 -10 -45 -9 -27 -2 -22 -6 -9 -17 5 -30 9 -24 0 -26 -10 -39 -21Z
+            M3 -42L12 -43 20 -27 14 -7 8 -2 7 -13 10 -25Z" fill="#0c394c" stroke="#a1ecd5" stroke-width="2"/>
+          <path d="M-41 20L-29 4 -18 20ZM12 2L26 -16 39 2Z" fill="#b8b796"/>
+          <path d="M-35 12L-29 4 -24 12 -30 10ZM20 -8L26 -16 32 -8 26 -10Z" fill="#f6ffee"/>
+          <g transform="translate(5 18) rotate(140)"><rect x="-3" y="-13" width="6" height="26" fill="#203640" stroke="#ffcd68" stroke-width="2"/>
+          <path d="M0 -10V10" stroke="#fff6d9" stroke-width="2" stroke-dasharray="4 2"/></g>
+          <path d="M0 -49L3 -42L0 -43L-3 -42Z" fill="#ffdb8c"/>
+        </g>`:alpine?`<g stroke="none" fill="none">
           <circle r="49" fill="#467668"/>
           <path d="M-45 -16L-27 -4 -20 9 -10 2 0 4 -11 11 -19 17 -12 32 -6 44 -19 40 -29 15 -35 0Z" fill="#0c394c" stroke="#a1ecd5" stroke-width="2"/>
           <path d="M-33 -21L-19 -36 -8 -21M7 26L19 8 25 17 31 13 37 29Z" fill="#a9aa95"/>
@@ -1758,11 +1769,12 @@ export class LobbyUI {
       }
       const cfg = structuredClone(this.config);
       const wanaka=nzRegion==='wanaka',queenstown=nzRegion==='queenstown';
-      cfg.wanaka=wanaka || undefined;
+      cfg.wanaka=wanaka || picker.value==='wanaka' || undefined;
       cfg.tasmanArena=nzMapSelected() || undefined;
       const alpineRescue=!alpineOptions.hidden;
       cfg.queenstown=alpineRescue || queenstown || picker.value==='queenstown' || undefined;
-      if((wanaka && net.room?.wanakaBlocked) || (cfg.queenstown && net.room?.queenstownBlocked) || ((queenstown || alpineRescue) && net.room?.alpineFlightBlocked)
+      if((cfg.wanaka && (cfg.tasmanArena?net.room?.wanakaBattleBlocked:net.room?.wanakaBlocked))
+        || (cfg.queenstown && net.room?.queenstownBlocked) || ((queenstown || alpineRescue) && net.room?.alpineFlightBlocked)
         || (alpineRescue && net.room?.alpineRescueBlocked)){
         this.updatePlan();
         return;
@@ -1856,7 +1868,7 @@ export class LobbyUI {
           const rotating=teams && goal()==='rotating';
           const control=rotating || (teams && goal()==='control');
           const flags=teams && goal()==='flags';
-          const battle={map:cfg.pacificMap??this.map,tasmanArena:cfg.tasmanArena,queenstown:cfg.queenstown,teams,control,rotating,flags,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
+          const battle={map:cfg.pacificMap??this.map,tasmanArena:cfg.tasmanArena,queenstown:cfg.queenstown,wanaka:cfg.wanaka,teams,control,rotating,flags,manualRespawn:true,ffaLimits:!teams,quickPlay:quick(),
             carrierStart:!cfg.tasmanArena && teams && launch.value==='carrier',killLimit:control || flags?0:Number(goal()),
             minutes:Number(minutes()),collisions:!quick() && collisions.value==='on',enemies,allies:quick()?undefined:allies,...models,
             enemySkill:enemySkill.value as Difficulty,allySkill:(quick()?enemySkill.value:allySkill.value) as Difficulty};

@@ -101,6 +101,7 @@ export class Formation {
     const world=net.getLatestSnapshot();
     if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
     if(this.alpineFlight && !this.matchesAlpine(world))return;
+    if(this.nature==='tag' && !this.matchesTag(world))return;
     const result=this.recovery.update(world.mission.missionTime,world.mission.state);
     this.scores?.sync(world.extra.scores);
     this.breakwater?.sync(world.extra.breakwater);
@@ -156,8 +157,8 @@ export class Formation {
   join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain,water?:AlpineWater){
     const id=world.extra?.flightId;
     if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
-    if(!!world.extra.alpineFlight!==this.alpineFlight || (!!world.extra.wanaka && !this.alpineFlight))return;
-    if(this.nature==='tag' && !!world.extra?.queenstown!==this.queenstown)return;
+    if(!!world.extra.alpineFlight!==this.alpineFlight || (!!world.extra.wanaka && !this.alpineFlight && this.nature!=='tag'))return;
+    if((this.nature==='tag' || world.extra.nature==='tag') && !this.matchesTag(world))return;
     if(this.nature==='canyon'){this.joinedId=id;return;}
     if(this.duel){
       const p=new Vector3(30,Math.max(320,terrain(30,-430)+80),-430);
@@ -184,10 +185,10 @@ export class Formation {
     // A chocked lead still supplies a heading. Wingmen stay airborne in
     // echelon (at least 63 m abeam and 75 m ASL), clear of the catapult.
     const spawn=joinPosition(world.ship,slot,terrain,traffic);
-    if(this.nature==='tag' && (outside(spawn.pos) || this.queenstown && outside(world.ship.pos))){
+    if(this.nature==='tag' && (outside(spawn.pos,this.wanaka) || (this.queenstown || this.wanaka) && outside(world.ship.pos,this.wanaka))){
       // A late wingman can otherwise appear beyond the scoring boundary
       // behind a lead returning from an excursion.
-      const entry=tagReentry(slot+1,terrain,[world.ship.pos,...traffic]);
+      const entry=tagReentry(slot+1,terrain,[world.ship.pos,...traffic],this.wanaka);
       spawn.pos.copy(entry.pos);
       spawn.heading=entry.heading;
       spawn.velocity.set(-Math.sin(entry.heading)*72,0,-Math.cos(entry.heading)*72);
@@ -295,6 +296,18 @@ export class Formation {
     contact.lead=pilot.host;
   }
 
+  private validTagRegion(){
+    return this.nature==='tag' && this.mode==='free' && !this.alpineFlight && !this.alpineRescue &&
+      !(this.queenstown && this.wanaka) && (!(this.queenstown || this.wanaka) || this.tasmanArena && this.map==='lagoon');
+  }
+
+  matchesTag(world:WorldSnapshot){
+    const x=world.extra;
+    return this.validTagRegion() && x?.nature==='tag' && x.sortie==='free' && x.map===this.map &&
+      !!x.tasmanArena===this.tasmanArena && !!x.queenstown===this.queenstown && !!x.wanaka===this.wanaka &&
+      !x.alpineFlight && !x.alpineRescue && !x.volcano && !x.duelist && !x.carrierStart;
+  }
+
   private validAlpineRegion(){
     return this.queenstown!==this.wanaka && !this.tasmanArena && this.mode==='free' &&
       !this.nature && !this.evacCoop && !this.duel && !this.carrierStart &&
@@ -378,7 +391,8 @@ export class Formation {
     const world=guest?net.getInterpolatedSnapshot():null;
     // A rematch can begin before the interpolator retires the last wreck.
     // Never apply an earlier round's hull, hits or result to a fresh duel.
-    const shared=world?.extra?.sortie===this.mode && (!(this.duel || this.breakwater || this.nature || this.evacCoop) || world.extra.flightId===this.joinedId)?world:null;
+    const shared=world?.extra?.sortie===this.mode && (!(this.duel || this.breakwater || this.nature || this.evacCoop) || world.extra.flightId===this.joinedId)
+      && (this.nature!=='tag' || this.matchesTag(world))?world:null;
     if(this.scores && net.isHost){
       for(const player of net.players){
         if(player.host || (player.seat==='wingman' && player.ready))this.scores.register(player.scoreId??player.id,player.name);
@@ -497,6 +511,7 @@ export class Formation {
 
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
     if(!net.isHost || this.duelInterruption() || this.duel?.interruption || (!this.alpineFlight && !net.players.some(p=>p.seat==='wingman')))return;
+    if((this.nature==='tag' || this.wanaka && !this.alpineFlight) && !this.validTagRegion())return;
     if(this.alpineFlight){
       if(!this.validAlpineRegion())return;
       net.broadcastWorldSnapshot({
@@ -519,7 +534,7 @@ export class Formation {
         vel:e.velocity,pitch:e.pitch,bank:e.bank})),
       extra:{carrierStart:this.carrierStart || undefined,livery:this.pilotPaint,
         nature:this.nature,natureSeed:this.natureSeed,cloudBase:this.cloudBase,fire,airTag:this.airTag,race:this.race,
-        tasmanArena:this.tasmanArena || undefined,queenstown:this.queenstown || undefined,
+        tasmanArena:this.tasmanArena || undefined,queenstown:this.queenstown || undefined,wanaka:this.wanaka || undefined,
         volcano:this.evacCoop?.config,evac:this.evacCoop?.snapshot(),
         sunkBoats:entities.sunkBoats.length?entities.sunkBoats:undefined,
         sortie:this.mode,map:this.map,difficulty:this.difficulty,spitfire:this.fighter==='spitfire',fighter:this.fighter,boats:this.boats,breakwater:this.breakwater?.state,scores:this.scores?.rows,flightId:this.flightId,duelist:this.duelist,wrecks:this.wrecks,series:this.series?.wire(),rivalHull:this.duel?.rival,leadSurfaces:this.duel?.surfaces.lead.wire(),rivalSurfaces:this.duel?.surfaces.rival.wire(),rivalHits:this.duel?.hits.rival,rivalKills:this.duel?.kills.rival,sky:weather.formationSample(mission.missionTime),escortHealth:survivors.map(s=>s.integrity),escorts:survivors.map(s=>[...s.position.toArray(),...s.quaternion.toArray()])}

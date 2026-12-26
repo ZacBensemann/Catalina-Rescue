@@ -33,7 +33,7 @@ import { Formation } from './Formation';
 import { FrameBudget } from '../graphics/FrameBudget';
 import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
-import {queenstownTagStart} from './TagRound';
+import {queenstownTagStart,wanakaTagStart} from './TagRound';
 import {alpineLeadStart} from './AlpineJoin';
 import {AlpineRescue,type AlpinePilot} from './AlpineRescue';
 import {alpineRoutes} from './AlpineRoutes';
@@ -77,7 +77,7 @@ import { MissionEntities } from '../entities/MissionEntities';
 import { CrewAI } from '../ai/CrewAI';
 import { WeatherSystem } from '../physics/WeatherSystem';
 import {TasmanAssist} from './TasmanAssist';
-import {setTasmanGround,setQueenstownGround} from '../../server/rescue-ground.mjs';
+import {setTasmanGround,setQueenstownGround,setWanakaGround} from '../../server/rescue-ground.mjs';
 import {JumpFlight} from './JumpFlight';
 import {jumpStart} from './JumpRun';
 import {DZ_RADIUS} from './Skydive';
@@ -86,7 +86,7 @@ import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
 import { TasmanRescueScene } from '../graphics/TasmanRescueScene';
 import { TasmanRescuePanel } from '../ui/TasmanRescuePanel';
-import {Wanaka,wanakaShore} from '../world/Wanaka';
+import {Wanaka,wanakaShore,wanakaGround} from '../world/Wanaka';
 import {wanakaDatum,wanakaFinal,wanakaLandmarks,wanakaStart,wanakaStrip} from '../world/WanakaGrid';
 import {Queenstown,lakeShore,alpineGround} from '../world/Queenstown';
 import {lakeDatum,queenstownFinal,queenstownLandmarks,queenstownStart,queenstownStrip} from '../world/QueenstownGrid';
@@ -317,7 +317,7 @@ export class GameEngine {
     const model=row.model??'catalina',weapon=arenaWeapon(row.weapon,this.localArena?.boost);
     // Give the solo pilot room for a diving pass. Online pilots and control
     // zone starts keep the common 550 m entry for a level contest.
-    if(this.arena?.state.queenstown)pos.y=Math.max(pos.y,this.world.getIslandCollisionHeight(pos.x,pos.z)+380);
+    if(this.arena?.state.queenstown || this.arena?.state.wanaka)pos.y=Math.max(pos.y,this.world.getIslandCollisionHeight(pos.x,pos.z)+380);
     if(this.localArena && !this.arena?.state.tasmanArena && !this.arena?.state.zone && !this.arena?.state.flags)pos.y=800;
     if(this.landPlane)this.landPlane.root.visible=false;
     this.aircraft.root.visible=model==='catalina';
@@ -585,7 +585,7 @@ export class GameEngine {
 
   private startNature(config:MissionConfig){
     const mode=config.nature, seed=config.natureSeed??0, map=config.pacificMap??'lagoon';
-    const ground=(x:number,z:number)=>this.world.getIslandCollisionHeight(x,z);
+    const ground=(x:number,z:number)=>config.wanaka ? wanakaGround.height(x,z)??-10 : this.world.getIslandCollisionHeight(x,z);
     if(config.volcano && this.formation && this.evacuation){
       this.formation.evacCoop=new EvacCoop(this.formation,this.evacuation,config.volcano);
       return;
@@ -601,7 +601,7 @@ export class GameEngine {
     }
     if(!mode || !this.formation)return;
     if(mode==='tag'){
-      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map,!!config.tasmanArena,!!config.queenstown);
+      this.tag=new AirTag(this.scene,this.formation,config.difficulty,ground,map,!!config.tasmanArena,!!config.queenstown,!!config.wanaka);
       return;
     }
     if(mode==='fire'){
@@ -1309,6 +1309,7 @@ export class GameEngine {
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
     // A local referee may sample the valley when constructing the bot roster.
+    setWanakaGround(config.localArena && config.wanaka?wanakaGround:undefined);
     setQueenstownGround(config.localArena && config.queenstown?alpineGround:undefined);
     this.localArena=retained ?? (config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
       state=>this.syncArena(state), data=>this.showArenaTracer(data.shot)) : undefined);
@@ -1425,7 +1426,7 @@ export class GameEngine {
       : useTasman ? new Tasman(this.scene,detailedNZ) : undefined;
     if(this.tasman instanceof Wanaka)this.world.elevatedWater=this.tasman.waterLevel;
     if(config.tasmanArena)this.world.regionalTerrain=this.tasman;
-    setTasmanGround(this.localArena && config.tasmanArena && !config.queenstown ? this.tasman : undefined);
+    setTasmanGround(this.localArena && config.tasmanArena && !config.queenstown && !config.wanaka ? this.tasman : undefined);
     this.gearContact=nz && this.config.model!=='catalina'?new GearContact():undefined;
     if(this.gearContact)this.scene.add(this.gearContact.mesh);
     this.bombs=!nz && !config.qualification && !config.volcano && !config.nature && config.sortie==='free'?new BombRack(this.scene):undefined;
@@ -1553,8 +1554,9 @@ export class GameEngine {
           this.scene.add(ship);
           const wing=multiplayer.inRoom && multiplayer.mySeat==='wingman';
           this.carrierLaunch=new CarrierLaunch(this.flight,config.model,x,z,wing);
-        }else if(config.nature==='tag' && config.queenstown){
-          const {pos,heading}=queenstownTagStart((x,z)=>this.world.getIslandCollisionHeight(x,z));
+        }else if(config.nature==='tag' && (config.queenstown || config.wanaka)){
+          const entry=config.wanaka?wanakaTagStart:queenstownTagStart;
+          const {pos,heading}=entry((x,z)=>this.world.getIslandCollisionHeight(x,z));
           this.flight.configureLand(config.model,'air',pos,heading);
         }else this.flight.configureLand(config.model,'air',this.flight.position.clone(),0);
         if(solo)this.flight.throttle=Math.max(.82,this.flight.throttle);
@@ -1570,7 +1572,7 @@ export class GameEngine {
         enemy.mesh.position.copy(enemy.position);
       });
     }
-    this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena,livery):undefined;
+    this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena,livery,this.world.elevatedWater):undefined;
     if(!this.landPlane && !this.arena && !config.duel && !config.volcano && !config.nature &&
        !config.qualification && !config.breakwater && !this.circuit){
       this.bilge=new CrewFlood();

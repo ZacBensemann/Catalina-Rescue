@@ -13,16 +13,24 @@ export type TagFrame={
   time:number,it:string,target:string,hold:number,grace:number,waiting:number,rows:TagRow[]
 };
 
-export function outside(p:{x:number,y:number,z:number}){
-  return Math.hypot(p.x,p.z)>arenaRadius || p.y>arenaCeiling;
+// Straddle two headlands on the western approach to Glendhu Bay. Keep
+// aircraft, terrain samples and network poses in the NZWF world frame.
+const bayX=-14400,bayZ=-8750,bayCourse=114*Math.PI/180;
+export const wanakaTagCenter={x:bayX,z:bayZ} as const;
+export function tagDistance(p:{x:number,z:number},wanaka=false){
+  return wanaka?Math.hypot(p.x-bayX,p.z-bayZ):Math.hypot(p.x,p.z);
+}
+export function outside(p:{x:number,y:number,z:number},wanaka=false){
+  return tagDistance(p,wanaka)>arenaRadius || p.y>arenaCeiling;
 }
 
 // Face out along the reciprocal of runway 05, through the Frankton Arm.
 // All positions (including scoring) stay in metres above the lake datum.
 const lakeCourse=102*Math.PI/180;
-function valleyEntry(x:number,z:number,y:number,height:(x:number,z:number)=>number){
-  const c=Math.cos(lakeCourse),s=Math.sin(lakeCourse);
-  const pos=new Vector3(x*c+z*s,y,z*c-x*s);
+function valleyEntry(x:number,z:number,y:number,height:(x:number,z:number)=>number,wanaka=false){
+  const course=wanaka?bayCourse:lakeCourse;
+  const c=Math.cos(course),s=Math.sin(course);
+  const pos=new Vector3(x*c+z*s+(wanaka?bayX:0),y,z*c-x*s+(wanaka?bayZ:0));
   for(let d=0;d<=720;d+=40){
     pos.y=Math.max(pos.y,height(pos.x-d*s,pos.z-d*c)+120);
   }
@@ -33,16 +41,23 @@ export function queenstownTagStart(height:(x:number,z:number)=>number){
   return {pos:valleyEntry(0,130,245,height),heading:lakeCourse};
 }
 
+export function wanakaTagStart(height:(x:number,z:number)=>number){
+  return {pos:valleyEntry(0,130,195,height,true),heading:bayCourse};
+}
+
 /** Rejoin pointing towards the field. Each of the 16 sectors is more than
  * 250 m from the adjacent sectors, so a peer cannot occupy two starts. */
 export function tagReentry(slot:number,height:(x:number,z:number)=>number,
-    traffic:readonly {x:number,y:number,z:number}[]=[]){
+    traffic:readonly {x:number,y:number,z:number}[]=[],wanaka=false){
   const pos=new Vector3();
   let heading=0;
   for(let n=0;n<16;n++){
     heading=(slot+n)*Math.PI/8;
     pos.set(650*Math.sin(heading),420,650*Math.cos(heading));
-    for(let k=0;k<=10;k++)pos.y=Math.max(pos.y,height(pos.x*(1-k/10),pos.z*(1-k/10))+100);
+    const x=wanaka?bayX:0,z=wanaka?bayZ:0;
+    for(let k=0;k<=10;k++)pos.y=Math.max(pos.y,height(x+pos.x*(1-k/10),z+pos.z*(1-k/10))+100);
+    pos.x+=x;
+    pos.z+=z;
     if(!traffic.some(p=>pos.distanceToSquared(p)<120*120))break;
   }
   return {pos,heading};
@@ -50,12 +65,13 @@ export function tagReentry(slot:number,height:(x:number,z:number)=>number,
 
 // Keep the lower rail above trees and rooftops on the Motueka side of
 // the field. Its horizontal footprint remains the exact scoring radius.
-export function tagBoundary(height?:(x:number,z:number)=>number){
+export function tagBoundary(height?:(x:number,z:number)=>number,wanaka=false){
   const points:Vector3[]=[];
+  const cx=wanaka?bayX:0,cz=wanaka?bayZ:0;
   for(let n=0;n<120;n++){
     const a=n*Math.PI/60;
-    const x=arenaRadius*Math.cos(a),z=arenaRadius*Math.sin(a);
-    const x1=arenaRadius*Math.cos(a+.035),z1=arenaRadius*Math.sin(a+.035);
+    const x=cx+arenaRadius*Math.cos(a),z=cz+arenaRadius*Math.sin(a);
+    const x1=cx+arenaRadius*Math.cos(a+.035),z1=cz+arenaRadius*Math.sin(a+.035);
     const base=Math.max(0,height?.(x,z)??0);
     const rail=Math.max(40,base+28,(height?.(x1,z1)??0)+28);
     points.push(new Vector3(x,base+4,z),new Vector3(x,n%5===0?arenaCeiling:base+120,z));
@@ -81,6 +97,8 @@ export function order(a:TagRow,b:TagRow){
 // The lead owns all scoring. A wing can supply its flight pose, never a tag
 // or point delta. Missing pilots do not accumulate points while disconnected.
 export class TagRound {
+  private readonly wanaka:boolean;
+  constructor(wanaka=false){this.wanaka=wanaka;}
   readonly frame:TagFrame={time:roundSeconds,it:'',target:'',hold:0,grace:cooldown,waiting:0,rows:[]};
   private roster=new Map<string,TagRow>();
   private remainder=new Map<string,number>();
@@ -137,7 +155,7 @@ export class TagRound {
       const row=s.rows[i],p=poses[i];
       const eligible=Math.max(0,dt-row.penalty);
       row.penalty=Math.max(0,row.penalty-dt);
-      if(p.id===s.it || outside(p.position))continue;
+      if(p.id===s.it || outside(p.position,this.wanaka))continue;
       const total=(this.remainder.get(p.id)??0)+eligible;
       const earned=Math.floor(total+1e-8);
       row.points+=earned;
@@ -152,9 +170,9 @@ export class TagRound {
     const it=this.roster.get(hunter.id)!;
     let best=tagRadius;
     let chosen='';
-    if(!it.penalty && !outside(hunter.position)){
+    if(!it.penalty && !outside(hunter.position,this.wanaka)){
       for(const p of poses){
-        if(p===hunter || outside(p.position) || this.roster.get(p.id)?.penalty)continue;
+        if(p===hunter || outside(p.position,this.wanaka) || this.roster.get(p.id)?.penalty)continue;
         const d=p.position.distanceTo(hunter.position);
         if(d>tagRadius || !clear(hunter.position,p.position,height))continue;
         // Preserve a valid lock instead of jumping when another pilot cuts in.
@@ -215,17 +233,19 @@ export class TagBot implements TagPose {
 
   private readonly index:number;
   private readonly height:(x:number,z:number)=>number;
-  private readonly queenstown:boolean;
-  constructor(index:number,difficulty:Difficulty,height:(x:number,z:number)=>number,queenstown=false){
+  private readonly alpine:boolean;
+  private readonly wanaka:boolean;
+  constructor(index:number,difficulty:Difficulty,height:(x:number,z:number)=>number,queenstown=false,wanaka=false){
     this.index=index;
     this.height=height;
-    this.queenstown=queenstown;
+    this.alpine=queenstown||wanaka;
+    this.wanaka=wanaka;
     this.id='runner-'+index;
     this.skill=skills[difficulty];
     const x=[-56,255,-340][index],z=[-160,-320,-470][index];
-    this.position=queenstown?valleyEntry(x,z,250+index*38,height):
+    this.position=this.alpine?valleyEntry(x,z,(wanaka?200:250)+index*38,height,wanaka):
       new Vector3(x,Math.max(325+index*38,height(x,z)+80),z);
-    this.heading=queenstown?-lakeCourse:0;
+    this.heading=wanaka?-bayCourse:queenstown?-lakeCourse:0;
     this.velocity.set(Math.sin(this.heading)*this.speed,0,-Math.cos(this.heading)*this.speed);
   }
 
@@ -233,16 +253,17 @@ export class TagBot implements TagPose {
     const pos=this.position, goal=this.goal;
     const hunter=poses.find(p=>p.id===it)??poses[0];
     const chasing=this.id===it;
-    const r=Math.hypot(pos.x,pos.z);
+    const r=tagDistance(pos,this.wanaka);
+    const cx=this.wanaka?bayX:0,cz=this.wanaka?bayZ:0;
     const angle=time*.102+this.index*2.1;
     const wave=Math.sin(time*.39+this.index);
-    const drift=(this.queenstown?280:370)+this.index*48+120*wave;
+    const drift=(this.alpine?280:370)+this.index*48+120*wave;
     let speed=this.skill.speed;
     if(chasing){
       let best=Infinity;
       let prey=poses[0];
       for(const p of poses){
-        if(p===this || outside(p.position))continue;
+        if(p===this || outside(p.position,this.wanaka))continue;
         const d=pos.distanceTo(p.position)*(p.id===this.target ? .7 : 1);
         if(d<best){prey=p;best=d;}
       }
@@ -253,14 +274,14 @@ export class TagBot implements TagPose {
     }else{
       this.target='';
       const d=pos.distanceTo(hunter.position);
-      goal.set(Math.sin(angle)*1000,drift,Math.cos(angle)*970);
+      goal.set(cx+Math.sin(angle)*1000,drift,cz+Math.cos(angle)*970);
       if(d<540){
         const away=Math.atan2(pos.x-hunter.position.x,pos.z-hunter.position.z)+wave*.93;
         goal.set(pos.x+Math.sin(away)*570,drift,pos.z+Math.cos(away)*570);
         speed+=7;
       }
     }
-    if(r>1450)goal.set(0,drift,0);
+    if(r>1450)goal.set(cx,drift,cz);
     const diff=Math.atan2(goal.x-pos.x,pos.z-goal.z)-this.heading;
     const turn=clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),this.skill.turn);
     this.heading+=turn*dt;

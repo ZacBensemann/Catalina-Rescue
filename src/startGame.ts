@@ -77,7 +77,12 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
-    if(cfg.wanaka && (net.joiningRoom || net.room?.wanakaBlocked || cfg.queenstown || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
+    if(cfg.wanaka){
+      if(net.joiningRoom || cfg.queenstown)return false;
+      if(cfg.tasmanArena){
+        if(net.room?.wanakaBattleBlocked || (cfg.sortie!=='dogfight' && cfg.nature!=='tag'))return false;
+      }else if(net.room?.wanakaBlocked || cfg.region!=='tasman' || cfg.sortie!=='free')return false;
+    }
     if(cfg.queenstown && net.room?.queenstownBlocked)return false;
     if(cfg.queenstown && cfg.region==='tasman' && net.room?.alpineFlightBlocked)return false;
     if(cfg.alpineRescue && net.room?.alpineRescueBlocked)return false;
@@ -462,6 +467,7 @@ export function startGame(crew: CrewLink) {
   lobbyRoot.addEventListener('change',event=>{
     if(!(event.target instanceof HTMLSelectElement) || event.target.id!=='pacific-map')return;
     if(event.target.value==='tasman')void loadTerrain().catch(()=>{});
+    if(event.target.value==='wanaka')void loadWanaka().catch(()=>{});
     if(event.target.value==='queenstown')void loadQueenstown().catch(()=>{});
   });
   const arenaPilot=()=>net.isHost || (net.mySeat==='wingman' && net.players.some(p=>p.id===net.playerId && p.ready));
@@ -531,7 +537,9 @@ export function startGame(crew: CrewLink) {
       return;
     }
     const cfg=structuredClone(defaultConfig);
-    if(state.tasmanArena && !readyForRegion(state.queenstown?'queenstown':'tasman'))return;
+    if(state.wanaka && (!state.tasmanArena || state.queenstown || state.map!=='lagoon'))return;
+    if(state.tasmanArena && !readyForRegion(state.wanaka?'wanaka':state.queenstown?'queenstown':'tasman'))return;
+    cfg.wanaka=state.tasmanArena && state.wanaka;
     cfg.queenstown=state.tasmanArena && state.queenstown;
     waiting.remove();
     cfg.tasmanArena=state.tasmanArena;
@@ -606,13 +614,16 @@ export function startGame(crew: CrewLink) {
            rescue.routeIndex<0 || rescue.routeIndex>=3 || typeof rescue.practice!=='boolean')return;
         cfg.alpineRescue={route:rescue.routeIndex,practice:rescue.practice};
       }
-    }else if(world.extra?.wanaka || (world.extra?.queenstown && nature!=='tag'))return;
+    }else if(world.extra?.wanaka){
+      if(nature!=='tag' || world.extra.queenstown || world.extra.map!=='lagoon' || world.extra.tasmanArena!==true)return;
+    }else if(world.extra?.queenstown && nature!=='tag')return;
     if(nature!==undefined){
       if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;
       cfg.nature=nature;
       if(nature==='tag' && world.extra?.tasmanArena===true){
+        cfg.wanaka=world.extra.wanaka===true;
         cfg.queenstown=world.extra.queenstown===true;
-        if(!readyForRegion(cfg.queenstown?'queenstown':'tasman'))return;
+        if(!readyForRegion(cfg.wanaka?'wanaka':cfg.queenstown?'queenstown':'tasman'))return;
         cfg.tasmanArena=true;
       }
       const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;

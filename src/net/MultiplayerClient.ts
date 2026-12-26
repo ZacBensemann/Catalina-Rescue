@@ -626,7 +626,7 @@ export class MultiplayerClient {
         }
       }
       const reply=await this.awaitReply<RoomStateMsg|false>(
-        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true,wanaka:true,alpineFlight:true,alpineRescue:true});
+        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,alpineFlight:true,alpineRescue:true});
       return reply || null;
     } finally {
       this.joining=false;

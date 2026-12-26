@@ -1,5 +1,5 @@
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
-import {arenaRadius as tagRadius} from '../game/TagRound';
+import {arenaRadius as tagRadius,wanakaTagCenter} from '../game/TagRound';
 import {courses} from '../game/LagoonCircuit';
 import {pacificMaps} from '../world/PacificMaps';
 import {reliefTile} from './ChartTile';
@@ -423,7 +423,7 @@ export class FlightMap {
     if(snap.nature==='tag'){
       c.save();
       c.beginPath();
-      c.arc(X(0),Y(0),tagRadius*px,0,2*Math.PI);
+      c.arc(X(wanaka?wanakaTagCenter.x:0),Y(wanaka?wanakaTagCenter.z:0),tagRadius*px,0,2*Math.PI);
       c.lineWidth=3;
       c.strokeStyle='#132634bb';
       c.stroke();

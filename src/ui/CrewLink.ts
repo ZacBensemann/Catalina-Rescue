@@ -1197,7 +1197,9 @@ export class CrewLink {
     plan.textContent=plan.hidden?'':String(data.brief).slice(0,320);
     // New Zealand battles retain a fallback Pacific map for launch compatibility.
     // They aren't a liferaft drill, even with Air Tag's locked Corsair kit.
-    const map=data.tasmanArena===true?(data.queenstown===true?'queenstown':'tasman'):String(data.map);
+    const map=data.tasmanArena===true
+      ? data.wanaka===true?'wanaka':data.queenstown===true?'queenstown':'tasman'
+      : String(data.map);
     const nz=map==='tasman'||map==='queenstown'||map==='wanaka';
     this.field('#link-briefing').dataset.map=nz||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
     this.mapSelectable=!nz && data.selectable===true;

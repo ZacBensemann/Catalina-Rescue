@@ -4,6 +4,7 @@ interface Surface {
   hasTender?:boolean;
   tenderPosition: Vector3;
   getIslandCollisionHeight(x: number, z: number): number;
+  elevatedWater?:(x:number,z:number)=>number;
   getWaveHeight(x: number, z: number, time: number, sea: number): number;
 }
 
@@ -168,7 +169,8 @@ export class AirframeContacts {
         if (world.hasTender!==false && Math.abs(x) < 12 && (p.y < tenderHeight(x, z)
           || (Math.abs(x) < 1 && Math.abs(z-38) < 10.5 && Math.abs(p.y-16-(z-38)*0.4) < 1)
           || (Math.abs(p.y-46) < 1 && x*x + (z+16)**2 < 18.1))) return 'Tender collision';
-        if ((probe.y >= 2 || Boolean(fighter)) && p.y < 8 && p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
+        if ((probe.y >= 2 || Boolean(fighter)) && p.y < (world.elevatedWater ? 73 : 8) &&
+            p.y < world.getWaveHeight(p.x, p.z, sampleTime, sea) - 0.25) {
           return 'Wing or tail submerged';
         }
         for (const { unit, inverse } of this.nearby) {

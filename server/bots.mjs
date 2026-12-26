@@ -7,6 +7,7 @@ const {speed:shotSpeed,lifeSeconds:shotLife}=arenaWeapons.fifty_cal;
 
 // Server-side arena pilots. Distances in metres, dt in seconds, timers in ms.
 // Match all sixteen client starts (JoinPosition.ts).
+export const wanakaArenaCenter=Object.freeze({x:-18500,z:-6300});
 const sectors=[0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15];
 const skills={
   // Beginners lead by three quarters. Allow a shot before the long, shallow
@@ -168,13 +169,13 @@ export function targetCost(bot,row,rows,baseCost,now){
 // No raster fetch or terrain sampling in the bot loop.
 const tasmanFloor=(x,z)=>Math.min(1660,170+Math.max(-.13*x,.03*x,.08*Math.abs(z)));
 
-const alpineGround=(x,z)=>Math.max(0,rescueGround('queenstown',x,z));
+const alpineGround=(map,x,z)=>Math.max(0,rescueGround(map,x,z));
 // Estimate the height needed now to clear the rising ground ahead at a
 // sustainable climb. Reserve space to pull out of a diving pursuit first.
-function alpinePath(x,z,dx,dz,gradient){
+function alpinePath(map,x,z,dx,dz,gradient){
   let required=0;
   for(let d=160;d<=2400;d+=d<960?160:240){
-    required=Math.max(required,alpineGround(x+dx*d,z+dz*d)+175-gradient*d);
+    required=Math.max(required,alpineGround(map,x+dx*d,z+dz*d)+175-gradient*d);
   }
   return required;
 }
@@ -182,23 +183,23 @@ function alpinePath(x,z,dx,dz,gradient){
 // Short-range clearance on both wings covers abrupt changes of heading.
 // If climbing alone won't clear the ridge, bank towards the lower pass.
 // Sample at 5 Hz per pilot, keeping the flight controls smooth every tick.
-function alpineScan(s,p,loss,now){
+function alpineScan(map,s,p,loss,now){
   if(now<s.nextScan)return;
   s.nextScan=now+200;
   const x=p[0],z=p[2],dx=-sin(s.yaw),dz=-cos(s.yaw);
   const gradient=Math.max(0,.255-.4*loss);
-  const ahead=alpinePath(x,z,dx,dz,gradient);
-  let floor=Math.max(230,alpineGround(x,z)+195,ahead);
+  const ahead=alpinePath(map,x,z,dx,dz,gradient);
+  let floor=Math.max(230,alpineGround(map,x,z)+195,ahead);
   for(let d=240;d<=480;d+=240){
     for(let side=-1;side<=1;side+=2){
-      const h=alpineGround(x+d*(dx+side*dz),z+d*(dz-side*dx));
+      const h=alpineGround(map,x+d*(dx+side*dz),z+d*(dz-side*dx));
       floor=Math.max(floor,h+170-1.414*d*gradient);
     }
   }
   s.alpineFloor=floor;
   if(ahead>p[1] && !(now<s.bankUntil)){
-    const left=alpinePath(x,z,.6*dx+.8*dz,.6*dz-.8*dx,gradient);
-    const right=alpinePath(x,z,.6*dx-.8*dz,.6*dz+.8*dx,gradient);
+    const left=alpinePath(map,x,z,.6*dx+.8*dz,.6*dz-.8*dx,gradient);
+    const right=alpinePath(map,x,z,.6*dx-.8*dz,.6*dz+.8*dx,gradient);
     if(Math.min(left,right)<ahead-45 || ahead>p[1]+120){
       s.alpineTurn=left<right?1:-1;
       s.bankUntil=now+1800;
@@ -211,8 +212,9 @@ function spawn(bot,flags){
   const start=lane?{x:lane[0],y:lane[1],z:lane[2],yaw:lane[3]}:flags && flagLaunch(flags.bases,bot.team,bot.slot);
   bot.reinforce=undefined;
   const yaw=start?.yaw??sectors[bot.slot]*Math.PI/8;
-  bot.pose=[start?.x??460*sin(yaw),start?.y??550,start?.z??460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
-  if(bot.queenstown)bot.pose[1]=Math.max(bot.pose[1],alpineGround(bot.pose[0],bot.pose[2])+380);
+  const center=bot.wanaka?wanakaArenaCenter:undefined;
+  bot.pose=[start?.x??(center?.x??0)+460*sin(yaw),start?.y??550,start?.z??(center?.z??0)+460*cos(yaw),0,sin(yaw/2),0,cos(yaw/2),-72*sin(yaw),0,-72*cos(yaw)];
+  if(bot.queenstown || bot.wanaka)bot.pose[1]=Math.max(bot.pose[1],alpineGround(bot.wanaka?'wanaka':'queenstown',bot.pose[0],bot.pose[2])+380);
   else if(bot.tasmanArena && start)bot.pose[1]=Math.max(start.y,tasmanFloor(start.x,start.z));
   bot.flight={life:bot.life,yaw,pitch:0,roll:0,speed:72,focus:null,shots:0,fireAt:0,breakUntil:0};
 }
@@ -257,7 +259,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   if(flags && !command)command=flagOrder(bot,rows,flags,now);
   const mode=command?.order;
   const lead=command?.pilot?.pose;
-  const station=zone??flags?.bases[bot.team];
+  const center=bot.wanaka?wanakaArenaCenter:undefined;
+  const station=zone??flags?.bases[bot.team]??center;
   const run=command?.base;
   const escort=mode==='cover' || mode==='regroup';
   const stationX=escort?lead[0]:station?.x??0,stationZ=escort?lead[2]:station?.z??0;
@@ -326,7 +329,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   }
   const phase=now*.001+bot.slot*2.4;
   // After reaching a new island, patrol that centre instead of drifting
-  // back to spawn. Other modes keep the original circuit around the origin.
+  // back to spawn. Other modes keep a circuit around the launch ring.
   let x=(station?.x??0)+520*sin(phase*.14)-p[0],y=550+55*sin(phase*.31)-p[1],
     z=(station?.z??0)+520*cos(phase*.14)-p[2];
   if(escort && !target){
@@ -384,9 +387,12 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const extending=now<s.breakUntil;
   // Keep prolonged bot-only chases near the fight. A human can still
   // draw a pursuer away from the centre.
-  const radius=hypot(p[0],p[2]);
+  const radius=hypot(p[0]-(center?.x??0),p[2]-(center?.z??0));
   const highland=bot.map==='fjord' || bot.map==='rift';
-  if(command && mode!=='defend')s.returning=false;
+  // Glendhu Bay is close to the western map edge. Leave enough room to
+  // roll out of an outward pursuit before the end of the surveyed terrain.
+  if(center && (Math.abs(p[0])>22400 || p[2]<-38400 || p[2]>22400))s.returning=true;
+  else if(command && mode!=='defend')s.returning=false;
   else if(zone){
     const range=hypot(p[0]-zone.x,p[2]-zone.z);
     if(range<zone.radius*.6 && p[1]<zone.ceiling)s.returning=false;
@@ -406,7 +412,7 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
     turn=-1;
     climb=s.evadePitch;
   }else if(s.returning && !(zone && threat)){
-    const home=atan2(p[0]-(zone?.x??0),p[2]-(zone?.z??0))-s.yaw;
+    const home=atan2(p[0]-(zone?.x??center?.x??0),p[2]-(zone?.z??center?.z??0))-s.yaw;
     turn=atan2(sin(home),cos(home));
     climb=(550-p[1])*.005;
   }else if(threat){
@@ -425,8 +431,8 @@ export function flyBot(bot,rows,dt,now,zone,collisions=false,command,carrierStar
   const damage=bot.surfaces;
   if(damage)climb=clamp(climb,-.42,.33)*(1-.005*damage[2]);
   let floor=395;
-  if(bot.queenstown){
-    alpineScan(s,p,loss,now);
+  if(bot.queenstown || bot.wanaka){
+    alpineScan(bot.wanaka?'wanaka':'queenstown',s,p,loss,now);
     floor=s.alpineFloor;
     climb=Math.max(climb,(floor-p[1])*.014);
     if(now<s.bankUntil && !evading)turn=s.alpineTurn;

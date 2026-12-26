@@ -8,6 +8,7 @@ export type LocalArenaOptions={
   map:PacificMap;
   tasmanArena?:boolean;
   queenstown?:boolean;
+  wanaka?:boolean;
   quickPlay?:boolean;
   carrierStart?:boolean;
   manualRespawn?:boolean;

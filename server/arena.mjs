@@ -10,7 +10,7 @@ import {advanceFlags,createFlags} from './flags.mjs';
 import {ignite,advanceFire} from './fire.mjs';
 import {advanceFlood} from './flood.mjs';
 import {startRescue,rescueInput,advanceRescue,rescueSnapshot,checkPickup,releasePickup} from './rescue.mjs';
-import {rescueGround} from './rescue-ground.mjs';
+import {rescueGround,rescueWaterLevel} from './rescue-ground.mjs';
 import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
@@ -49,13 +49,13 @@ function botModels(input){
   return models.length?models:['catalina'];
 }
 
-function botRoster({map,tasmanArena,queenstown,enemies,allies,enemySkill,allySkill,enemyModels,allyModels},teams){
+function botRoster({map,tasmanArena,queenstown,wanaka,enemies,allies,enemySkill,allySkill,enemyModels,allyModels},teams){
   const bots=[];
   // Interleave the two flights so a full room still gets opponents first.
   function add(team,skill,model){
     const number=bots.length+1;
     bots.push({id:'bot-'+number,bot:true,name:'AI '+String(number).padStart(2,'0'),
-      skill,team,map,tasmanArena,queenstown,model,weapon:'fifty_cal',kills:0,assists:0,deaths:0,gunHits:0,next:0,hp:0,life:0,at:0,pose:null});
+      skill,team,map,tasmanArena,queenstown,wanaka,model,weapon:'fifty_cal',kills:0,assists:0,deaths:0,gunHits:0,next:0,hp:0,life:0,at:0,pose:null});
   }
   for(let i=0;i<Math.max(enemies,allies) && bots.length<capacity-1;i++){
     if(i<enemies)add(teams?'blue':undefined,enemySkill,enemyModels[i%enemyModels.length]);
@@ -120,7 +120,7 @@ function openArena(room,client,settings,now,hostLoadout){
     updateArenaLoadout(client,hostLoadout);
   const teams=settings.teams?{red:0,blue:0}:undefined;
   room.arena={id:matchId(),started:now,settings,map:settings.map,tasmanArena:settings.tasmanArena,
-    queenstown:settings.queenstown,teams,killLimit:settings.killLimit,
+    queenstown:settings.queenstown,wanaka:settings.wanaka,teams,killLimit:settings.killLimit,
     carriers:settings.carrierStart?teamCarrierSites(settings.map,!!settings.flags):undefined,
     flags:settings.flags?createFlags(settings.map):undefined,
     zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
@@ -150,9 +150,10 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
       if(a?.winner && data?.id===a.id)openArena(room,client,a.settings,now);
     }else if(isArenaMap(data?.map) &&
       [...room.players.values()].every(p=>p===client || (p.ready&&p.seat!=='none'))){
-      // Lagoon is the compatible wire map. Both NZ regions use their own terrain,
+      // Lagoon is the compatible wire map. NZ regions use their own terrain,
       // so never inherit Pacific objectives or deck sites from hidden controls.
       const tasmanArena=data.map==='lagoon' && data.tasmanArena===true;
+      if(data.wanaka===true && (!tasmanArena || data.queenstown || data.alpineFlight || data.alpineRescue))return true;
       const quickPlay=!tasmanArena && data.quickPlay===true;
       const teams=data.teams===true;
       const flags=!tasmanArena && teams && data.flags===true && !quickPlay;
@@ -172,6 +173,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
         enemySkill:skillOf(data.enemySkill),allySkill:skillOf(data.allySkill)};
       if(tasmanArena)settings.tasmanArena=true;
       if(tasmanArena && data.queenstown===true)settings.queenstown=true;
+      if(data.wanaka===true)settings.wanaka=true;
       openArena(room,client,quickPlay
         ?firstRound(settings,data.allies===undefined?undefined:botCount(data.allies))
         :settings,now,data.hostLoadout);
@@ -233,7 +235,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   }
   if(kind==='arenaCrash')down(a,r,null,now);
   if(kind==='arenaBail' && !r.bot && r.hp<100 && now>=r.shield &&
-    r.pose && now-r.at<600 && r.pose[1]>=100){
+    r.pose && now-r.at<600 && r.pose[1]>=100+lakeLevel(a,r.pose)){
     r.bailed=true;
     startRescue(r,now,terrainMap(a));
     down(a,r,scorer(a,r.lastHitBy),now);
@@ -250,7 +252,8 @@ function applyPose(a,r,data,at,now){
   r.poseDue=now+poseIntervalMs;
   const p=data.pose;
   if(r.hp<100){
-    const resting=r.model==='catalina' && data.moored===true && data.onWater!==false && p[1]>=-3 && p[1]<=7 &&
+    const relativeY=p[1]-lakeLevel(a,p);
+    const resting=r.model==='catalina' && data.moored===true && data.onWater!==false && relativeY>=-3 && relativeY<=7 &&
       Math.abs(p[8])<=4 && Math.hypot(p[7],p[9])<=8;
     if(!resting)r.repairStart=undefined;
     else if(r.repairStart===undefined || at-r.at>500)r.repairStart=at;
@@ -587,7 +590,7 @@ export function tickArena(room,now=Date.now()){
     if(zone===a.zone)zone={...zone,lanes:{}};
     zone.lanes[r.slot]=r.reinforce;
   }
-  multicast(room,'arenaState',{id:a.id,map:a.map,tasmanArena:a.tasmanArena,queenstown:a.queenstown,quickPlay:a.settings.quickPlay,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
+  multicast(room,'arenaState',{id:a.id,map:a.map,tasmanArena:a.tasmanArena,queenstown:a.queenstown,wanaka:a.wanaka,quickPlay:a.settings.quickPlay,teams:a.teams,manualRespawn:a.settings.manualRespawn || undefined,carrierStart:a.settings.carrierStart || undefined,orders:orderSnapshot(a,now),killLimit:a.killLimit,clock:a.clock,
     betaSeconds,betaEnded:a.betaEnded,winnerId:a.winnerId,winnerName:a.winnerName,
     collisions:a.settings.collisions,zone,flags:a.flags,wrecks:wreckSnapshot(a,now),winner:a.winner,rows,feed:a.time<a.until?a.feed:''},undefined,reliable);
 }
@@ -686,7 +689,11 @@ function assignDeck(a,r){
 }
 
 function terrainMap(a){
-  return a.queenstown?'queenstown':a.tasmanArena?'tasman':a.map;
+  return a.wanaka?'wanaka':a.queenstown?'queenstown':a.tasmanArena?'tasman':a.map;
+}
+
+function lakeLevel(a,p){
+  return a.wanaka && p ? rescueWaterLevel('wanaka',p[0],p[2]) : 0;
 }
 
 function simulate(room,a,activeBots,now){
@@ -772,7 +779,7 @@ function simulate(room,a,activeBots,now){
     // Stop a low shot at the first NZ slope it meets. A delayed tick
     // can cross several triangles, even if both ends are above ground.
     let length=travel,blocked=false;
-    if(a.tasmanArena && Math.min(b.y,b.y+travel*b.v)<(a.queenstown?2200:1500)){
+    if(a.tasmanArena && Math.min(b.y,b.y+travel*b.v)<(a.queenstown || a.wanaka?2200:1500)){
       const steps=Math.max(1,Math.ceil(travel/6));
       for(let n=0;n<=steps;n++){
         const d=travel*n/steps;
@@ -864,7 +871,7 @@ function simulate(room,a,activeBots,now){
   // A lethal fire has already consumed the life. Only survivors can sink.
   for(const r of a.rows.values()){
     if(a.winner)break;
-    if(r.hp && r.leak && advanceFlood(r,dt,now)){
+    if(r.hp && r.leak && advanceFlood(r,dt,now,lakeLevel(a,r.pose))){
       r.sunk=true;
       startRescue(r,now,groundMap);
       down(a,r,scorer(a,r.lastHitBy),now);
