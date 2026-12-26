@@ -22,7 +22,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo free flight and lake landings playable. Add shared Wānaka modes, Milford Sound and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Add Wānaka competitions, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
@@ -375,6 +375,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-27 · `dd3207b` · Multiplayer → Free flight · Wānaka. Start together at NZWF or over the lakes. Late pilots can join by invitation or public listing. Ops has a live chart for both Wānaka and Queenstown.
 - 2026-12-27 · `b6bbc25` · Solo Play → Free flight · Wānaka. Take off from runway 11 or choose a final approach, Glendhu Bay, Roys Peak or Hāwea. Land the Catalina on either lake. Shared flying and competitive modes remain open for this region.
 - 2026-12-27 · `5412916` · Mountain Rescue in Solo Play and Multiplayer. Choose Queenstown Hill, Walter Reach or Southern Narrows. Fly the six-minute mission or practise the water approach. A second pilot can take the pickup after the first finds the signal.
 - 2026-12-27 · `ae01034` · Multiplayer → Free flight · Queenstown. Share the host aircraft type and weather, fly independently and use the chart to regroup. Pilots can cycle destinations or invite Ops to guide them.
