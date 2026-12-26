@@ -11,6 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
+import {loadMilford} from './world/Milford';
 import {loadWanaka,wanakaReady} from './world/Wanaka';
 import {loadQueenstown,queenstownReady} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
@@ -77,6 +78,8 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
+    if(cfg.milford && (net.inRoom || net.joiningRoom || cfg.wanaka || cfg.queenstown || cfg.skydive ||
+        cfg.tasmanArena || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.skydive && (net.inRoom || net.joiningRoom || cfg.queenstown || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.wanaka){
       if(net.joiningRoom || cfg.queenstown)return false;
@@ -201,8 +204,8 @@ export function startGame(crew: CrewLink) {
       const label=button.textContent;
       const room=net.roomCode;
       launching=true;
-      button.disabled=true;button.textContent=cfg.wanaka?'Loading Wānaka…':cfg.queenstown?'Loading Queenstown…':'Loading Tasman...';
-      try {await (cfg.wanaka?loadWanaka():cfg.queenstown?loadQueenstown():loadTerrain());}
+      button.disabled=true;button.textContent=cfg.milford?'Loading Milford Sound…':cfg.wanaka?'Loading Wānaka…':cfg.queenstown?'Loading Queenstown…':'Loading Tasman...';
+      try {await (cfg.milford?loadMilford():cfg.wanaka?loadWanaka():cfg.queenstown?loadQueenstown():loadTerrain());}
       catch {button.textContent='Retry terrain download';button.disabled=false;return;}
       finally{launching=false;}
       button.disabled=false;button.textContent=label;

@@ -71,7 +71,8 @@ export interface MissionConfig {
   escorts?: number;
   allySkill?: Difficulty;
   conditions?: Conditions;
-  airSpawn?: 'abel'|'mapua'|'bay'|'peaks'|'hawea';
+  airSpawn?: 'abel'|'mapua'|'bay'|'peaks'|'hawea'|'falls';
+  milford?:boolean;
   wanaka?:boolean;
   queenstown?:boolean;
   region?: 'tasman'|'pacific';
@@ -293,7 +294,8 @@ export interface HudSnapshot {
   flightGear?:string;
   queenstown?:boolean;
   wanaka?:boolean;
-  airfield?: {wanaka?:boolean;queenstown?:boolean;asl?:number;gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
+  milford?:boolean;
+  airfield?: {milford?:boolean;wanaka?:boolean;queenstown?:boolean;asl?:number;gear?:string; destination:number; model:string; running:boolean; grounded:boolean; brake:boolean; hint:string; clock:string};
   gate?: ReturnType<import('./game/LagoonCircuit').LagoonCircuit['guidance']>;
   impactReason?: string;
   approachAssist: boolean;

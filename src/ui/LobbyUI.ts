@@ -2,7 +2,7 @@ import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
 import {briefingKeys,keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
-import {alpineBrief, arenaTimePlan, dispatchBrief, incidentBriefs, wanakaBrief} from './DispatchBrief';
+import {alpineBrief, arenaTimePlan, dispatchBrief, incidentBriefs, milfordBrief, wanakaBrief} from './DispatchBrief';
 import {alpineRoutes} from '../game/AlpineRoutes';
 import {dispatchPlate} from './DispatchPlate';
 import {drawDispatchMap} from './DispatchMap';
@@ -60,7 +60,12 @@ import {
   computeAircraftStats,
 } from '../types';
 function nzFlight(mode?:string){
-  return mode==='tasman'||mode==='queenstown'||mode==='wanaka';
+  return mode==='tasman'||mode==='queenstown'||mode==='wanaka'||mode==='milford';
+}
+// Shared variants have a distinct coop- choice. Never mirror the solo choice in a room.
+function soloChoice(id=''){
+  return ['milford','wanaka','alpine','queenstown','qualification','skydive','operation','volcano'].includes(id)
+    || (!id.startsWith('coop-') && !!natureMode(id));
 }
 const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value="${id}">${f.label}</option>`).join('');
 const hullDrillBrief='Start on the water. You have 20 seconds before sinking. Idle below 15 kt and tap Pump to seal the leak. Take off and climb to 55 m.';
@@ -310,6 +315,7 @@ export class LobbyUI {
     if(!net.isHost || !this.isVisible())return;
     const choice=this.container.querySelector<HTMLButtonElement>('[data-sortie][aria-pressed=true]')!;
     const mode=this.container.classList.contains('custom')?'custom':choice.dataset.sortie;
+    if(mode==='milford')return;
     const select=(id:string)=>this.container.querySelector<HTMLSelectElement>('#'+id)!;
     const label=(id:string)=>select(id).selectedOptions[0].text;
     const evacuation=mode==='coop-volcano';
@@ -471,11 +477,12 @@ export class LobbyUI {
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     const location=value('pacific-map');
-    const map=sortie==='custom'||sortie==='wanaka'||sortie==='skydive'?'lagoon':nzFlight(location)?location:this.map;
+    const milford=sortie==='milford';
+    const map=sortie==='custom'||sortie==='wanaka'||milford||sortie==='skydive'?'lagoon':nzFlight(location)?location:this.map;
     const wanaka=sortie==='wanaka' || map==='wanaka' || (sortie==='skydive' && value('jump-zone')==='wanaka');
     const queenstown=sortie==='queenstown' || sortie==='alpine' || map==='queenstown';
     const canyon=natureMode(sortie)==='canyon';
-    return {map,queenstown,wanaka,skydive:sortie==='skydive',canyonReverse:canyon && value('canyon-direction')==='reverse',
+    return {map,queenstown,wanaka,milford,skydive:sortie==='skydive',canyonReverse:canyon && value('canyon-direction')==='reverse',
       sortie:canyon?'canyon':sortie==='skydive'||sortie==='alpine'||nz?'tasman':sortie,model,start,naval,rules,carrier,livery,weather};
   }
 
@@ -1154,6 +1161,11 @@ export class LobbyUI {
     ];
     const regionStarts={
       tasman:motuekaStarts,queenstown:queenstownStarts,
+      milford:[
+        new Option('Milford Sound · Piopiotahi','bay'),new Option('Mitre Peak','peaks'),
+        new Option('Stirling Falls','falls'),new Option('NZMF · Final approach','air'),
+        new Option('NZMF · Engine off','cold'),new Option('NZMF · Running','runway')
+      ],
       wanaka:[
         new Option('Runway · Running','runway'),new Option('Runway · Engine off','cold'),
         new Option('NZWF · Final approach','air'),new Option('Glendhu Bay','bay'),
@@ -1162,9 +1174,10 @@ export class LobbyUI {
     };
     let nzRegion:keyof typeof regionStarts='tasman';
     const selectRegion=(mode?:string)=>{
-      const region=mode==='queenstown'||mode==='wanaka'?mode:'tasman';
+      const region=mode==='queenstown'||mode==='wanaka'||mode==='milford'?mode:'tasman';
       if(nzRegion===region)return;
       nzRegion=region;
+      this.container.querySelector('#nz-options a')!.textContent=region==='milford'?'Mapzen + Copernicus DEM':'Mapzen Terrain Tiles';
       nzStart.replaceChildren(...regionStarts[region]);
     };
     const raftEntry=this.container.querySelector<HTMLSelectElement>('#nz-raft-entry')!;
@@ -1426,6 +1439,7 @@ export class LobbyUI {
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
       if(mode==='alpine')return alpineBrief(rescuePlan().practice,net.inRoom || multiplayer);
+      if(mode==='milford')return milfordBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'));
       if(mode==='wanaka')return wanakaBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer);
       if(mode==='queenstown'){
         const key=briefingKeys();
@@ -1570,7 +1584,7 @@ export class LobbyUI {
         control.disabled=locked;
       }
       for(const button of this.container.querySelectorAll<HTMLButtonElement>('#list-solo [data-sortie]')){
-        if(button.dataset.sortie==='wanaka' || button.dataset.sortie==='alpine' || button.dataset.sortie==='queenstown' || button.dataset.sortie==='qualification' || button.dataset.sortie==='skydive' || button.dataset.sortie==='operation' || button.dataset.sortie==='volcano' || natureMode(button.dataset.sortie))button.disabled=net.inRoom;
+        if(soloChoice(button.dataset.sortie))button.disabled=net.inRoom;
       }
     };
     lockSetup();
@@ -1580,7 +1594,7 @@ export class LobbyUI {
         hosting=net.isHost;
         lockSetup();
         // A pilot can open Host / Join with a solo challenge still selected.
-        if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive])[aria-pressed=true]'))){
+        if(inRoom && (!natureOptions.hidden || this.container.querySelector(':is([data-sortie=qualification],[data-sortie=skydive],[data-sortie=milford])[aria-pressed=true]'))){
           const id=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
           if(id && !id.startsWith('coop-')){
             const choice=id==='tag'||id==='fire'||id==='canyon'?'coop-'+id:'formation';
@@ -1703,7 +1717,7 @@ export class LobbyUI {
         if(id==='teams' && goal()==='rotating')id='hop';
       }
       if(id==='free' && (multiplayer || net.inRoom))id='formation';
-      if((nzFlight(id) || id==='alpine') && (multiplayer || net.inRoom))id='coop-'+id;
+      if(id!=='milford' && (nzFlight(id) || id==='alpine') && (multiplayer || net.inRoom))id='coop-'+id;
       if(mode==='dogfight' && !net.inRoom && !multiplayer && ['quick','arena','teams','control','flags','hop'].includes(id))id='solo-'+id;
       markMode(this.container,id);
       if(guest())run.textContent='Open Crew';
@@ -1715,7 +1729,7 @@ export class LobbyUI {
       // Resolve identifiers and options against this build, never markup from the network.
       const selected=Array.from(choices).find(button=>button.dataset.modeChoice===id);
       if(id==='coop-custom')return;
-      if(!selected || id==='wanaka' || id==='alpine' || id==='queenstown' || id==='qualification' || id==='skydive' || id==='operation' || id==='volcano' || (natureMode(id) && !id.startsWith('coop-')))return;
+      if(!selected || soloChoice(id))return;
       multiplayer=true;
       selectRegion(selected.dataset.sortie);
       for(const field of fields.querySelectorAll('select')){
@@ -1797,6 +1811,9 @@ export class LobbyUI {
       }
       const cfg = structuredClone(this.config);
       const wanaka=nzRegion==='wanaka',queenstown=nzRegion==='queenstown';
+      const milford=nzRegion==='milford';
+      if(milford && (net.inRoom || net.joiningRoom || multiplayer))return;
+      cfg.milford=milford || undefined;
       cfg.wanaka=wanaka || picker.value==='wanaka' || undefined;
       cfg.tasmanArena=nzMapSelected() || undefined;
       const alpineRescue=!alpineOptions.hidden;
@@ -1878,7 +1895,8 @@ export class LobbyUI {
         const tasmanBailout=tasmanDrill && raftEntry.value==='bailout';
         const model=tasmanDrill?'catalina':nzPlane.value as MissionConfig['model'];
         const airSpawn=wanaka && spawn==='hawea' ? spawn
-          : queenstown || wanaka ? (spawn==='bay' || spawn==='peaks' ? spawn : undefined)
+          : milford && spawn==='falls' ? spawn
+          : queenstown || wanaka || milford ? (spawn==='bay' || spawn==='peaks' ? spawn : undefined)
           : spawn==='abel' || spawn==='mapua' ? spawn : undefined;
         const start=spawn==='cold' || spawn==='runway' ? spawn : 'air';
         const tasmanCover=tasmanDrill && net.isHost && rescueStart.value==='mixed';

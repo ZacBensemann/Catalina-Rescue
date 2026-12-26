@@ -41,7 +41,7 @@ export function alpineColor(out:T.Color,x:number,z:number,h:number,slope:number,
 
 // A single periodic height field serves both the long mineral bands and
 // the near-ground grain. Use hardware mipmaps instead of per-pixel noise.
-function grainMap(){
+export function grainMap(){
   const size=256,values=new Float32Array(size*size);
   let seed=71957;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);

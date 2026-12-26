@@ -86,6 +86,8 @@ import {rescueStart,raftX,raftZ,type RescueOrder} from './TasmanContact';
 import { TasmanRescue } from './TasmanRescue';
 import { TasmanRescueScene } from '../graphics/TasmanRescueScene';
 import { TasmanRescuePanel } from '../ui/TasmanRescuePanel';
+import {Milford,milfordShore,milfordRelief} from '../world/Milford';
+import {milfordLandmarks,milfordStrip,milfordStart,milfordFinal} from '../world/MilfordGrid';
 import {Wanaka,wanakaShore,wanakaGround} from '../world/Wanaka';
 import {wanakaDatum,wanakaFinal,wanakaLandmarks,wanakaStart,wanakaStrip} from '../world/WanakaGrid';
 import {Queenstown,lakeShore,alpineGround} from '../world/Queenstown';
@@ -178,8 +180,12 @@ export class GameEngine {
     if(multiplayer.isHost)multiplayer.sendGameEvent('flightBomb',{ordnance:torpedo?'torpedo':undefined,flightId:this.formation?.flightId,drop:[...p.toArray(),...v.toArray()]});
   }
   private crewCamera=new CrewCamera();
-  private tasman?: Tasman|Queenstown|Wanaka;
-  private get flightLandmarks(){return this.config.wanaka?wanakaLandmarks:this.config.queenstown?queenstownLandmarks:landmarks;}
+  private tasman?: Tasman|Queenstown|Wanaka|Milford;
+  private get flightLandmarks(){return this.config.milford?milfordLandmarks:this.config.wanaka?wanakaLandmarks:this.config.queenstown?queenstownLandmarks:landmarks;}
+  private get chartBoundary(){
+    const name=this.config.milford?'Milford Sound':this.config.wanaka?'Wānaka':this.config.queenstown?'Queenstown':'Tasman';
+    return 'Outside the '+name+' chart';
+  }
   private get fieldDatum(){return this.config.wanaka?wanakaDatum:this.config.queenstown?lakeDatum:0;}
   private alpine?:AlpineRescue;
   private alpineScene?:AlpineRescueScene;
@@ -1421,12 +1427,14 @@ export class GameEngine {
         this.scene.add(ship);
       }
     }
-    this.world = new PacificWorld(this.scene,useTasman,config.pacificMap,config.wanaka?wanakaShore:config.queenstown?lakeShore:undefined);
+    const shore=config.milford?milfordShore:config.wanaka?wanakaShore:config.queenstown?lakeShore:undefined;
+    this.world = new PacificWorld(this.scene,useTasman,config.pacificMap,shore,config.milford?milfordRelief:undefined);
     if(this.skyMap)this.world.setPhotoSky(this.skyMap);
     if(!useTasman)prepareFlightChart(config.pacificMap??'lagoon');
     const detailedNZ=!this.showTouch && Number(this.graphics.detail)>1;
     const detailedAlps=!this.showTouch && Number(this.graphics.detail)>=1;
-    this.tasman = config.wanaka ? new Wanaka(this.scene,detailedAlps)
+    this.tasman = config.milford ? new Milford(this.scene,detailedAlps,this.world.sunDirection)
+      : config.wanaka ? new Wanaka(this.scene,detailedAlps)
       : config.queenstown ? new Queenstown(this.scene,detailedAlps)
       : useTasman ? new Tasman(this.scene,detailedNZ) : undefined;
     if(this.tasman instanceof Wanaka)this.world.elevatedWater=this.tasman.waterLevel;
@@ -1500,6 +1508,9 @@ export class GameEngine {
         this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
         this.flight.throttle=.88;
         this.input.setFlaps(0);
+      }else if(config.milford){
+        const entry=milfordStart(start,config.airSpawn);
+        this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.wanaka){
         const entry=alpineFlight && start!=='air'?alpineLeadStart(true):wanakaStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
@@ -2263,7 +2274,7 @@ export class GameEngine {
     this.tasman?.contacts.begin(this.flight.position,this.flight.quaternion);
     if(this.tasman && !this.config.tasmanArena){
       const {x,z}=this.flight.position;
-      const r=this.config.wanaka?wanakaStrip(x,z):this.config.queenstown?queenstownStrip(x,z):strip(x,z);
+      const r=this.config.milford?milfordStrip(x,z):this.config.wanaka?wanakaStrip(x,z):this.config.queenstown?queenstownStrip(x,z):strip(x,z);
       this.flight.groundHeight=this.tasman.height(x,z);
       this.flight.onRunway=r.sealed || r.grass;
       const ground=this.touch?.ground(this.flight.engineRunning,this.parkingBrake,this.flight.grounded) || this.input.padGround;
@@ -2313,7 +2324,7 @@ export class GameEngine {
     }
     if(this.tasman && !this.config.tasmanArena){
       const {x,y,z}=this.flight.position;
-      this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? (this.config.wanaka?'Outside the Wānaka chart':this.config.queenstown?'Outside the Queenstown chart':'Outside the Tasman chart')
+      this.impactReason = Math.abs(x)>23900 || z< -39900 || z>23900 ? this.chartBoundary
         : physHit.terrainDamage>=100 ? (this.flight.grounded && this.flight.gearExtension < 1 ? 'Landing gear not locked down' : 'Hard ground impact')
         : this.landPlane && this.flight.telemetry.isOnWater ? 'Water impact'
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model ?? 'cessna');
@@ -2326,7 +2337,7 @@ export class GameEngine {
       environmentTime, weather.seaState, this.entities.enemies,isFighter(this.config.model) && this.config.model!=='spitfire'?this.config.model:!!this.landPlane);
     if(this.tasman && this.config.tasmanArena){
       const {x,z}=this.flight.position;
-      this.impactReason ||= Math.abs(x)>23900 || z< -39900 || z>23900 ? (this.config.wanaka?'Outside the Wānaka chart':this.config.queenstown?'Outside the Queenstown chart':'Outside the Tasman chart')
+      this.impactReason ||= Math.abs(x)>23900 || z< -39900 || z>23900 ? this.chartBoundary
         : this.tasman.contacts.check(this.flight.position,this.flight.quaternion,this.config.model??'catalina');
     }
     if(this.deckFlight)this.impactReason ||= this.deckFlight.impactReason ?? '';
@@ -2602,7 +2613,7 @@ export class GameEngine {
         }
       }
       this.gearContact?.update(this.config.model??'cessna',f.position,f.quaternion,f.gearExtension);
-      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position);
+      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position,weather.cloudCover);
       this.world.update(environmentTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
       if(f.engineRunning && this.missionState==='playing') this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall,f.engineControls?.pitch);
@@ -3082,13 +3093,14 @@ export class GameEngine {
     const takeoff=f.telemetry.airspeedMs>=rotation?(this.showTouch?'ROTATE':this.input.keyLabel('pitchUp')+' ROTATE')+' / 10° NOSE UP':
       (this.showTouch?'POWER':this.input.keyLabel('throttleUp')+' POWER')+' / ROTATE AT '+Math.ceil(rotation*1.94384)+' KT';
     const hint=!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
-      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.wanaka?'RWY 11':this.config.queenstown?'RWY 05':'RWY 02')+' / '+takeoff:
+      f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.milford?'RWY 29':this.config.wanaka?'RWY 11':this.config.queenstown?'RWY 05':'RWY 02')+' / '+takeoff:
       this.simTime<this.climbCueUntil?'EASE TO 10° NOSE UP / BUILD SPEED':
       f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
+      (this.config.milford && !this.destination && milfordFinal(f.position,f.velocity)) ||
       (this.config.wanaka && !this.destination && wanakaFinal(f.position,f.velocity)) ||
       (this.config.queenstown && !this.destination && queenstownFinal(f.position,f.velocity)) ||
       destination+'  '+(Math.hypot(f.position.x-x,f.position.z-z)/1000).toFixed(1)+' KM / '+Math.round(this.computeBearingDeg(x,z))+String.fromCharCode(176)+'  /  '+Math.round(f.velocity.y)+' M/S';
-    return {model,clock,hint,wanaka:this.config.wanaka,queenstown:this.config.queenstown,asl:this.fieldDatum?Math.round(f.position.y+this.fieldDatum):undefined,gear:f.gearState,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
+    return {model,clock,hint,milford:this.config.milford,wanaka:this.config.wanaka,queenstown:this.config.queenstown,asl:this.fieldDatum || this.config.milford?Math.round(f.position.y+this.fieldDatum):undefined,gear:f.gearState,destination:this.destination,grounded:f.grounded,brake:f.wheelBrake,running:f.engineRunning};
   }
 
   private emitHud(weather: ReturnType<WeatherSystem['getState']>): void {
@@ -3371,7 +3383,7 @@ export class GameEngine {
           flightId:this.torpedoes?(multiplayer.mySeat==='wingman'?this.formation?.joinedId:this.formation?.flightId):undefined,
           reload:Math.max(0,Math.ceil(this.bombReady-this.simTime)),boats:this.entities.enemies.reduce((count,e)=>count+Number(e.kind==='gunboat'),0)}:undefined,
         flightGear:this.flight.gearState,
-        wanaka:this.config.wanaka,queenstown:this.config.queenstown,
+        milford:this.config.milford,wanaka:this.config.wanaka,queenstown:this.config.queenstown,
         airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
         alpineRescue:this.alpineHud(),
         fps: this.smoothedFps,

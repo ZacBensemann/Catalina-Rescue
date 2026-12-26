@@ -1,4 +1,4 @@
-import {DataTexture,LinearFilter,RGFormat,type ShaderMaterial} from 'three';
+import {DataTexture,LinearFilter,RedFormat,RGFormat,type ShaderMaterial} from 'three';
 
 const width=601,height=801,cell=80,diagonal=113;
 let coast:Uint8Array|undefined;
@@ -79,6 +79,23 @@ const water=/* glsl */ `
   vec3 inlet=mix(vec3(.027,.175,.197),vec3(.063,.222,.201),estuary);
   vec3 sand=mix(vec3(.104,.316,.291),vec3(.235,.33,.214),estuary);
   vec3 lagoonAqua=mix(inlet,sand,flats*(.85-.48*reef));
+  #ifdef FJORD
+    deepOcean=vec3(.003,.025,.047);
+    midTurquoise=vec3(.007,.079,.095);
+    crestEmerald=vec3(.019,.15,.14);
+    lagoonAqua=mix(vec3(.01,.092,.108),vec3(.048,.18,.153),flats);
+    float reach=max(120.,range+70.);
+    float rise=max(.0,R.y*invHorizontal+.025*(h0-.5));
+    for(int k=0;k<7;k++){
+      vec2 sampleGrid=grid+viewDir*(reach/80.);
+      vec2 uv=(sampleGrid+.5)/vec2(601.,801.);
+      float wall=texture2D(uFiordRelief,uv).r*2550.;
+      float softness=32.+.048*reach;
+      float hit=smoothstep(0.,softness,wall-reach*rise);
+      reflectedLand=max(reflectedLand,hit*margin);
+      reach=reach*1.46+124.;
+    }
+  #endif
   float resolve=1.-smoothstep(3.,15.,fwidth(range));
   if(range<100. && margin*resolve>0.){
     // Thin broken crests travel towards shore. Sheltered lowland inlets
@@ -92,7 +109,7 @@ const water=/* glsl */ `
 `;
 
 /** Bind before the first render. Only CPU bytes persist between missions. */
-export function bindTasmanCoast(material:ShaderMaterial,shore=coast){
+export function bindTasmanCoast(material:ShaderMaterial,shore=coast,relief?:Uint8Array){
   if(!shore || material.uniforms.uTasmanCoast)return;
   const anchor=/vec3\s+lagoonAqua\s*=\s*mix\([^;]+;/;
   if(!anchor.test(material.fragmentShader))return;
@@ -102,6 +119,17 @@ export function bindTasmanCoast(material:ShaderMaterial,shore=coast){
   map.needsUpdate=true;
   material.uniforms.uTasmanCoast={value:map};
   material.fragmentShader='uniform sampler2D uTasmanCoast;\n'+material.fragmentShader.replace(anchor,water);
+  if(relief){
+    // A filtered elevation lookup approximates the silhouette along the
+    // reflected view ray without a second scene render or a depth buffer.
+    const peaks=new DataTexture(relief,width,height,RedFormat);
+    peaks.minFilter=peaks.magFilter=LinearFilter;
+    peaks.needsUpdate=true;
+    material.defines.FJORD=1;
+    material.uniforms.uFiordRelief={value:peaks};
+    material.fragmentShader='uniform sampler2D uFiordRelief;\n'+material.fragmentShader;
+    material.addEventListener('dispose',()=>peaks.dispose());
+  }
   const release=()=>{
     material.removeEventListener('dispose',release);
     map.dispose();

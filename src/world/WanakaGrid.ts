@@ -1,3 +1,4 @@
+import type {MissionConfig} from '../types.ts';
 import {Vector3} from 'three';
 import {wanakaCourse,wanakaStrip} from '../../server/wanaka-grid.mjs';
 export {wanakaCourse,wanakaStrip,wanakaGrid,hasHaweaVertex,wanakaHeight,haweaLevel,wanakaFloor} from '../../server/wanaka-grid.mjs';
@@ -16,7 +17,7 @@ export const wanakaLandmarks=[
   ['Mount Maude',-2080,-13360],['Mount Barker',-4080,4160]
 ] as const;
 
-export function wanakaStart(start:'cold'|'runway'|'air',airSpawn?:'abel'|'mapua'|'bay'|'peaks'|'hawea'){
+export function wanakaStart(start:'cold'|'runway'|'air',airSpawn?:MissionConfig['airSpawn']){
   if(start==='air'){
     if(airSpawn==='bay')return {position:new Vector3(-18500,500,-6300),heading:-.54};
     if(airSpawn==='peaks')return {position:new Vector3(-17500,1690,-3700),heading:-2.47};

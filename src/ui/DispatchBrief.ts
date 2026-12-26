@@ -3,6 +3,19 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
+export function milfordBrief(start:string,touch:boolean):Brief{
+  const key=briefingKeys();
+  const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
+  const route=start==='air'?'Follow the glide cues down the fiord to Runway 11.'
+    :start==='runway'?'Depart Runway 29 over the water.'
+    :start==='peaks'?'Circle Mitre Peak for a view down the fiord.'
+    :start==='falls'?'Follow the cliff face past Stirling Falls.'
+    :'Explore Piopiotahi between Mitre Peak and Stirling Falls.';
+  const cold=touch?'Tap Start engine, then Release brake. Add power to roll.'
+    :`Start the engine with ${key('engine')}, then release the parking brake with ${key('parking')}.`;
+  return ['Milford Sound · NZMF',start==='cold'?cold:route+' '+nav,'Fly NZMF'];
+}
+
 export function wanakaBrief(start:string,touch:boolean,shared:boolean):Brief{
   const key=briefingKeys();
   const crew=shared?'Choose Wingman to fly the same aircraft type as the host. ':'';
@@ -142,6 +155,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
     case 'wanaka': return wanakaBrief('runway',touch,false);
+    case 'milford': return milfordBrief('bay',touch);
     case 'tasman': {
       const key=briefingKeys();
       return ['Tasman Bay',

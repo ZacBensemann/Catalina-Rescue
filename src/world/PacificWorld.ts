@@ -164,7 +164,8 @@ export class PacificWorld {
   private readonly cascades?:Cascades;
   private readonly seabirds?:Seabirds;
 
-  constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon',private readonly lakeShore?:Uint8Array) {
+  constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon',private readonly lakeShore?:Uint8Array,
+    private readonly fjordRelief?:Uint8Array) {
     this.scene = scene;
     this.dayEnvironment = scene.environmentIntensity;
     if (!tasman) this.textures = createEnvironmentTextures();
@@ -719,8 +720,18 @@ export class PacificWorld {
           vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, smoothstep(0.0, 0.55, max(R.y, 0.0)));
           skyRefl += uSunColor * pow(max(dot(R, L), 0.0), 21.0) * 0.18;
 
-          reflectedLand *= 1.0-0.59*blur+0.24*scatter;
-          skyRefl = mix(skyRefl,vec3(0.045,0.105,0.085),reflectedLand*0.83);
+          #ifdef FJORD
+            // Broken mountain reflections through the wind ripples.
+            reflectedLand *= .92+.14*scatter;
+            skyRefl *= .91;
+          #else
+            reflectedLand *= 1.0-0.59*blur+0.24*scatter;
+          #endif
+          #ifdef FJORD
+            skyRefl = mix(skyRefl,vec3(.034,.075,.068)*mix(.045,1.,uDay),reflectedLand*.91);
+          #else
+            skyRefl = mix(skyRefl,vec3(0.045,0.105,0.085),reflectedLand*0.83);
+          #endif
           vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.84, 0.04, 0.86));
 
           // Sunlit ocean glitter path
@@ -838,7 +849,7 @@ export class PacificWorld {
       `,
     });
 
-    if(this.tasman)bindTasmanCoast(oceanMat,this.lakeShore);
+    if(this.tasman)bindTasmanCoast(oceanMat,this.lakeShore,this.fjordRelief);
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.oceanMesh.onBeforeRender=renderer=>this.setFogOutput(renderer);
     // Let opaque terrain and cockpit depth reject hidden water before shading.

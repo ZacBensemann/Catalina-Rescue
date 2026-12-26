@@ -1,8 +1,8 @@
 MAYDAY PACIFIC
 New Zealand terrain credits
 
-Tasman Bay, Queenstown and Wānaka use Mapzen Terrain Tiles from the AWS Open Data
-Registry, resampled into 80 metre grids for simulated flight.
+Tasman Bay, Queenstown, Wānaka and Milford Sound use Mapzen Terrain Tiles
+from the AWS Open Data Registry, resampled into 80 metre grids for simulated flight.
 https://registry.opendata.aws/terrain-tiles/
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
@@ -22,3 +22,21 @@ adapted for gameplay. These maps are unsuitable for real-world navigation.
 
 Wānaka uses a 277 metre lake datum, with Lake Hāwea at 342 metres.
 Lake surfaces, shorelines and low valley floors are adapted for gameplay.
+
+Milford Sound / Piopiotahi
+The sea-level grid blends Mapzen Terrarium with Copernicus DEM GLO-30
+(S45 E167), resampled to 80 metres to correct the fjord and shoreline.
+Water depths and the airfield are simulated. Unsuitable for navigation.
+https://registry.opendata.aws/copernicus-dem/
+
+Milford Sound terrain was produced using Copernicus WorldDEM-30
+© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided
+under COPERNICUS by the European Union and ESA; all rights reserved.
+
+The organisations in charge of the Copernicus programme by law or by
+delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+No endorsement is implied. Redistribution of the Copernicus data in this
+grid is subject to the GLO-30 licence. Redistributors must retain these
+notices and pass on all obligations in Article 6 to subsequent users.
+https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf

@@ -7,6 +7,7 @@ import {formationGuide} from './FormationGuide';
 import type { HudSnapshot, IslandInfo } from '../types';
 import {lakeDatum,queenstownLandmarks,queenstownRunway} from '../world/QueenstownGrid';
 import {wanakaDatum,wanakaLandmarks,wanakaRunway} from '../world/WanakaGrid';
+import {milfordDatum,milfordLandmarks,milfordRunway} from '../world/MilfordGrid';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
 
@@ -19,6 +20,7 @@ const flagColors={red:'#ff675d',blue:'#57caff'};
 const mapLabel = 'North-up moving map';
 const alpineEnds=[queenstownRunway(0,-945.5),queenstownRunway(0,945.5)];
 const wanakaEnds=[wanakaRunway(0,-600),wanakaRunway(0,600)];
+const milfordEnds=[milfordRunway(0,383.5),milfordRunway(0,-383.5)];
 const grassEnds=[wanakaRunway(-47,-460),wanakaRunway(-47,460)];
 const airportEnds = [runwayPosition(0,-420.5),runwayPosition(0,390.5)];
 const distance = (m:number) => m < 1000 ? m + ' m' : m/1000 + ' km';
@@ -307,11 +309,12 @@ export class FlightMap {
     }
     const span = scales[this.zoom], px = w/span;
     const wanaka=!!(snap.wanaka || snap.airfield?.wanaka);
-    const alpine=wanaka || !!(snap.queenstown || snap.airfield?.queenstown);
-    const datum=wanaka?wanakaDatum:lakeDatum;
-    const places=wanaka?wanakaLandmarks:alpine?queenstownLandmarks:landmarks;
-    const ends=wanaka?wanakaEnds:alpine?alpineEnds:airportEnds;
-    const title=chart ? (wanaka?'NZWF':alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
+    const milford=!!(snap.milford || snap.airfield?.milford);
+    const alpine=milford || wanaka || !!(snap.queenstown || snap.airfield?.queenstown);
+    const datum=milford?milfordDatum:wanaka?wanakaDatum:lakeDatum;
+    const places=milford?milfordLandmarks:wanaka?wanakaLandmarks:alpine?queenstownLandmarks:landmarks;
+    const ends=milford?milfordEnds:wanaka?wanakaEnds:alpine?alpineEnds:airportEnds;
+    const title=chart ? (milford?'NZMF':wanaka?'NZWF':alpine?'NZQN':'TASMAN') : pacificMaps[snap.pacificMap??'lagoon'].chart;
     const scale=distance(span);
     if(this.title.textContent!==title)this.title.textContent=title;
     if(this.scale.textContent!==scale)this.scale.textContent=scale;
@@ -347,7 +350,7 @@ export class FlightMap {
         line(X(g0.x),Y(g0.z),X(g1.x),Y(g1.z));
         c.setLineDash([]);
       }
-      c.lineWidth=Math.max(3,(wanaka?30:alpine?45:18)*px);
+      c.lineWidth=Math.max(3,(milford?16:wanaka?30:alpine?45:18)*px);
       c.strokeStyle='#24333c';
       line(X(a.x),Y(a.z),X(b.x),Y(b.z));
       c.lineWidth=Math.max(1,4*px);
@@ -638,7 +641,7 @@ export class FlightMap {
       c.textAlign='left';
       c.lineJoin='round';
       if(alpine && this.expanded && w>=185 && h>=122){
-        // Alpine terrain is relative to the local lake. Match the chart's
+        // Alpine terrain is relative to the local water level. Match the chart's
         // unshaded 200 m colour bands, but label them in cockpit metres ASL.
         c.fillStyle='#041d29ed';
         c.fillRect(4,h-21,174,17);
@@ -653,7 +656,7 @@ export class FlightMap {
         }
         labels.push({x:4,y:h-9,right:178});
       }
-      const thresholds=alpine && (wanaka?1200:1891)*px>=54 && h>=74;
+      const thresholds=alpine && (milford?767:wanaka?1200:1891)*px>=54 && h>=74;
       if(thresholds){
         for(const [i,end] of ends.entries()){
           const u=X(end.x),v=Y(end.z);
@@ -665,12 +668,12 @@ export class FlightMap {
           c.fillStyle='#041d29ed';
           c.fillRect(u-10,top-11,20,14);
           c.fillStyle='#fff2c8';
-          c.fillText(wanaka?(i===0?'11':'29'):(i===0?'05':'23'),u-6,top);
+          c.fillText(wanaka||milford?(i===0?'11':'29'):(i===0?'05':'23'),u-6,top);
           labels.push({x:u-10,y:top,right:u+10});
         }
       }
       for(const [name,x,z] of places) {
-        const u=X(x),v=Y(z), airport=name==='NZMK'||name==='NZQN'||name==='NZWF';
+        const u=X(x),v=Y(z), airport=name==='NZMK'||name==='NZQN'||name==='NZWF'||name==='NZMF';
         if(airport) marker(x,z,'#ffdb78','extract');
         if(u<0 || v<10 || u>w || v>h-4)continue;
         const length=c.measureText(name).width;

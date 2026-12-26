@@ -89,6 +89,90 @@ function wanaka(start:string){
   return finishRange(g,(wanakaViews[start]??wanakaViews.air).yaw);
 }
 
+export const milfordViews:Record<string,{yaw:number,height:number}>={
+  cold:{yaw:-.89,height:0},runway:{yaw:-.32,height:0},air:{yaw:.20,height:145},
+  bay:{yaw:.83,height:214},peaks:{yaw:1.05,height:790},falls:{yaw:-.76,height:172}
+};
+
+// Compress the fiord in depth. The two banks have independent folds, with
+// more vertices at the vertical faces than at the distant mountain tops.
+function milford(start:string,yaw:number){
+  const close=start==='falls',high=start==='peaks',field=!close&&!high&&start!=='bay';
+  const grid=new T.PlaneGeometry(2,2,144,128);
+  const pos=grid.attributes.position;
+  const seed=close?19:high?44:field?31:7;
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i),v=(pos.getY(i)+1)*.5;
+    const d=120+2500*v+6340*v*v;
+    const side=Math.sign(u),along=Math.abs(u);
+    const rough=ridge(d*.0018+seed,side+u*1.1)-.46;
+    const shore=close?415:field?710:high?640:490;
+    const arc=Math.sin(d*.00142+seed)*145+Math.sin(d*.00271)*70;
+    const falls=close && side>0?1-T.MathUtils.smoothstep(Math.abs(d-2090),150,610):0;
+    const wall=T.MathUtils.lerp(shore+arc*side+rough*236,310+rough*85,falls);
+    const inset=along*510+along**3*8300-115;
+    const x=side*(wall+inset);
+    const fold=ridge(x*.00115+seed,d*.00084)-.47;
+    const ravine=Math.abs(ridge(x*.0037+fold,d*.0025)-.44);
+    const ridgeLine=(high?3480:4780)+fold*850;
+    const summit=high?1630:1400;
+    const spire=summit-Math.abs(x-(high?-915:1220)+fold*345)*.95-Math.abs(d-ridgeLine)*.90;
+    const remote=1780-Math.abs(d-7670+fold*1650)*.76+rough*940;
+    const ledge=side>0?2580:3410;
+    const flank=(high?1240:820)-Math.abs(d-ledge+fold*1060)*.54+fold*640+rough*310;
+    // Open a continuous S bend between the spurs. Keep Stirling's plunge
+    // vertical while the lower, wooded headlands dip down into the fiord.
+    const slope=(high?1.48:.89)+fold*.84+falls*6+Math.max(0,inset-190)*.0012;
+    const wallHeight=inset*slope+rough*95;
+    const shoulder=Math.min(wallHeight,Math.max(125+rough*210,flank,falls*650));
+    const spurs=Math.min(spire+fold*285-ravine*270,wallHeight+Math.max(0,inset)*1.6);
+    const backdrop=Math.max(spurs,remote+fold*285-ravine*270);
+    const mask=field?Math.max(0,1760-d)*.67:0;
+    pos.setXYZ(i,x,Math.max(-32,Math.max(shoulder,backdrop)-mask),-d);
+  }
+  grid.computeVertexNormals();
+  grid.rotateY(yaw);
+  return grid;
+}
+
+// Scatter clustered beech crowns over the actual triangles. A single
+// instanced draw gives a ragged canopy silhouette even against the water.
+function beech(grid:T.PlaneGeometry,yaw:number){
+  const p=grid.attributes.position,idx=grid.index!.array;
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3();
+  const s=Math.sin(yaw),co=Math.cos(yaw);
+  const wood=new T.InstancedMesh(new T.IcosahedronGeometry(1),
+    new T.MeshLambertMaterial({flatShading:true}),3400);
+  const matrix=new T.Matrix4(),tint=new T.Color();
+  let count=0,seed=145;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=idx.length-3;i>=0 && count<wood.count;i-=3){
+    a.fromBufferAttribute(p,idx[i]);
+    const d=-s*a.x-co*a.z,x=co*a.x-s*a.z;
+    if(a.y<0 || a.y>530 || d>4470 || Math.abs(x)>d*.59 || Math.abs(d-2090)<95 && x>0)continue;
+    b.fromBufferAttribute(p,idx[i+1]).sub(a);
+    c.fromBufferAttribute(p,idx[i+2]).sub(a);
+    const area=Math.abs(b.x*c.z-b.z*c.x)*.5;
+    // Keep round crowns on wooded ledges, clear of the sheer falls.
+    if(Math.hypot(b.y*c.z-b.z*c.y,b.x*c.y-b.y*c.x)>area*3.2)continue;
+    const density=.23+.77*Math.sin(x*.012+d*.003)**2;
+    const n=Math.min(10,Math.floor(area*density/195+random()));
+    for(let k=0;k<n && count<wood.count;k++){
+      const u=Math.sqrt(random()),v=random();
+      q.copy(a).addScaledVector(b,u*(1-v)).addScaledVector(c,u*v);
+      if(q.y<2 || q.y>410+random()*115)continue;
+      const r=7+11*random();
+      q.y+=r*.35;
+      matrix.makeScale(r,r*(.85+random()*.42),r*.96).setPosition(q);
+      wood.setMatrixAt(count,matrix);
+      wood.setColorAt(count++,tint.setHex([0x12452e,0x24502b,0x375e28,0x193e2a,0x44722e][Math.floor(random()*5)]));
+    }
+  }
+  wood.count=count;
+  wood.name='Piopiotahi · beech canopy';
+  return wood;
+}
+
 function finishRange(g:T.PlaneGeometry,yaw:number){
   const pos=g.attributes.position;
   const colors=new Float32Array(pos.count*3);
@@ -201,6 +285,9 @@ void main(){
   colour=mix(colour,vec3(1.2,1.25,1.3),veil);
   colour=mix(colour,cloud,smoothstep(.50,.68,body)*smoothstep(0.,.09,y));
   colour=mix(horizon(ray),colour,smoothstep(0.,.075,y));
+  #ifdef FIORD
+    colour=mix(colour,vec3(.07,.28,.55)+cloud*.23,.18+.19*smoothstep(.31,.72,body));
+  #endif
 `+finish;
 
 const water=common+`
@@ -232,6 +319,14 @@ void main(){
   colour+=vec3(1.,.76,.39)*(3.5*pow(spark,135.)+.11*pow(spark,12.));
   colour+=vec3(.45,.72,.75)*smoothstep(.49,.76,waves.y)*(.23+shallows);
   colour=mix(colour,horizon(ray),1.-exp(-length(cameraPosition-world)*mist*.52));
+  #ifdef FIORD
+    // A dark mountain reflection breaks into silver streaks at grazing angles.
+    float bankside=abs(dot(ray.xz,vec2(fiord.y,-fiord.x)))+waves.x*.12;
+    colour=mix(colour,vec3(.012,.148,.195),.43);
+    colour*=1.-.49*smoothstep(.05,.32,bankside);
+    float foam=length(p+fiord.xy*fiord.z-vec2(fiord.y,-fiord.x)*310.);
+    colour+=vec3(.3,.48,.51)*(1.-smoothstep(12.,95.,foam))*step(400.,fiord.w)*(.44+waves.y);
+  #endif
 `+finish;
 
 const land=common+`
@@ -272,6 +367,45 @@ void main(){
   colour=mix(colour,vec3(.345,.51,.74),1.-exp(-length(cameraPosition-world)*mist));
 `+finish;
 
+// Use the same noise texture as the water and sky for folded granite,
+// low beech forest, drifting cloud and falling water. The waterfall is
+// projected on the actual cliff, so no floating mist sprites or z fighting.
+const fiordLand=common+`
+void main(){
+  vec3 n=normalize(face);
+  float h=world.y;
+  vec2 p=vec2(dot(world.xz,vec2(fiord.y,-fiord.x)),dot(world.xz,-fiord.xy));
+  float rock=detail(vec2(p.y+.16*h,p.x*.59+h*.24)*.025);
+  float wood=detail(vec2(p.x+p.y,h+.36*p.y)*.094);
+  float shelf=smoothstep(.22,.55,n.y+.31*(rock-.5));
+  float grove=smoothstep(.26,.74,shelf*.79+wood*.55)*(1.-smoothstep(510.,1070.,h+160.*rock));
+  vec3 colour=mix(vec3(.074,.088,.107)*(.21+1.64*rock),
+                  mix(vec3(.002,.026,.014),vec3(.064,.198,.036),wood*wood),grove);
+  float ice=smoothstep(1120.,1540.,h+510.*(rock-.5))*smoothstep(.21,.57,n.y);
+  colour=mix(colour,vec3(.8,.89,1.),ice);
+  vec3 key=normalize(vec3(-fiord.y*.73+fiord.x*.48,.69,fiord.x*.73+fiord.y*.48));
+  colour*=vec3(.36,.54,.69)+vec3(1.49,1.28,1.)*max(0.,dot(n,key));
+  colour*=.53+.92*wood;
+  // The central plume fans out into spray at the waterline. Fine threads
+  // either side break up with the same downhill motion.
+  float height=p.x<0.?220.:fiord.w;
+  float band=p.y-(p.x<0.?3040.:fiord.z);
+  if(abs(band)<180. && h<height && abs(p.x)>180. && n.y<.61){
+    float drop=1.-h/height;
+    float flow=texture2D(grain,vec2(band*.43,h*.046+time*2.8)/256.).x;
+    float r=abs(band+10.*sin(drop*4.6)+5.*(rock-.5));
+    float width=11.+28.*drop*drop+8.*flow;
+    float plume=1.-smoothstep(width*.24,width,r);
+    float spray=1.-smoothstep(0.,90.,length(vec2(band,h*1.6)));
+    float thread=(1.-smoothstep(1.,6.,abs(r-54.)))*rock*.67;
+    colour=mix(colour,vec3(.82,.95,1.),clamp((plume*(.64+.36*flow)+thread+spray*.55)*smoothstep(0.,.06,drop),0.,1.));
+  }
+  float haze=1.-exp(-length(cameraPosition-world)*mist);
+  float cloud=detail(vec2(p.x*.0016+.033*time,h*.007+p.y*.00068));
+  haze+=.13*smoothstep(.41,.74,cloud)*(1.-smoothstep(25.,270.,abs(h-765.)));
+  colour=mix(colour,vec3(.23,.395,.54),min(.96,haze));
+`+finish;
+
 export class DispatchLandscape {
   private readonly group=new T.Group();
   private readonly ocean:T.Mesh;
@@ -282,7 +416,8 @@ export class DispatchLandscape {
 
   constructor(scene:T.Scene,map:string,airborne=false,start='runway'){
     const region=readPacificMap(map);
-    const southern=map==='wanaka',lake=map==='queenstown'||southern;
+    const fiord=map==='milford',southern=map==='wanaka',lake=map==='queenstown'||southern||fiord;
+    const yaw=fiord?(milfordViews[start]??milfordViews.bay).yaw:0;
     // Widen the western channel in the two tight reefs so the menu's
     // rescue flotilla has an uninterrupted passage behind the hero.
     const islands=map==='tasman'?ranges:pacificMaps[region].islands.map(d=>
@@ -302,18 +437,23 @@ export class DispatchLandscape {
     texture.needsUpdate=true;
     const uniforms={
       time:this.clock, grain:{value:texture},
-      mist:{value:lake ? .000057 : alpine ? .000094 : map==='reach' ? .00016 : .00026},
-      deep:{value:new T.Color(southern?(start==='hawea'?0x056474:0x084962):lake?0x093f62:alpine?0x10405c:map==='coral'?0x076072:0x084467)},
-      coast:{value:new T.Color(southern?0x39b6aa:lake?0x12869a:alpine?0x288187:0x32caba)},
+      mist:{value:fiord?.000055:lake ? .000057 : alpine ? .000094 : map==='reach' ? .00016 : .00026},
+      fiord:{value:new T.Vector4(Math.sin(yaw),Math.cos(yaw),2090,start==='falls'?450:230)},
+      deep:{value:new T.Color(fiord?0x03476b:southern?(start==='hawea'?0x056474:0x084962):lake?0x093f62:alpine?0x10405c:map==='coral'?0x076072:0x084467)},
+      coast:{value:new T.Color(fiord?0x197873:southern?0x39b6aa:lake?0x12869a:alpine?0x288187:0x32caba)},
       banks:{value:islands.map(d=>new T.Vector3(d.x,d.z,1/(d.r*d.r)))}
     };
     const material=(fragmentShader:string)=>{
-      const m=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader});
+      const m=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:fiord?'#define FIORD\nuniform vec4 fiord;\n'+fragmentShader:fragmentShader});
       this.materials.push(m);
       return m;
     };
-    const ground=material(lake?alpineLand:land);
-    if(lake){
+    const ground=material(fiord?fiordLand:lake?alpineLand:land);
+    if(fiord){
+      const backdrop=new T.Mesh(milford(start,yaw),ground);
+      backdrop.name='Milford Sound · Piopiotahi';
+      this.group.add(backdrop,beech(backdrop.geometry,yaw));
+    }else if(lake){
       ground.vertexColors=true;
       const backdrop=new T.Mesh(southern?wanaka(start):wakatipu(airborne?1.15:-.5),ground);
       backdrop.name=southern?(start==='hawea'?'Lake Hāwea':'Wānaka · Southern Alps'):'Lake Wakatipu · The Remarkables';
@@ -349,7 +489,13 @@ export class DispatchLandscape {
 
   dispose(){
     this.group.removeFromParent();
-    for(const mesh of this.group.children)(mesh as T.Mesh).geometry.dispose();
+    for(const mesh of this.group.children){
+      if(mesh instanceof T.InstancedMesh){
+        if(!Array.isArray(mesh.material))mesh.material.dispose();
+        mesh.dispose();
+      }
+      (mesh as T.Mesh).geometry.dispose();
+    }
     for(const m of this.materials)m.dispose();
     this.texture.dispose();
     this.group.clear();

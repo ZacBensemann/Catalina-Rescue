@@ -1177,7 +1177,7 @@ select {
 #lobby-root[data-map=wanaka]{--dispatch-map:url('./assets/maps/wanaka.jpg')}
 #lobby-root[data-map=spires]{--dispatch-map:url('./assets/maps/spires.jpg')}
 #lobby-root[data-map=reach]{--dispatch-map:url('./assets/maps/reach.jpg')}
-#lobby-root[data-map=fjord]{--dispatch-map:url('./assets/maps/fjord.jpg')}
+#lobby-root[data-map=milford],#lobby-root[data-map=fjord]{--dispatch-map:url('./assets/maps/fjord.jpg')}
 #lobby-root[data-map=rift]{--dispatch-map:url('./assets/maps/rift.jpg')}
 #lobby-root[data-map=coral]{--dispatch-map:url('./assets/maps/coral.jpg')}
 #aircraft-options:not([hidden]){

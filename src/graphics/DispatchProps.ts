@@ -13,7 +13,7 @@ import {readPacificMap} from '../world/PacificMaps';
 import {NatureWeather} from './NatureWeather';
 import {WeatherSystem} from '../physics/WeatherSystem';
 import type {DispatchOptions} from './DispatchScene';
-import {wanakaViews} from './DispatchLandscape';
+import {milfordViews,wanakaViews} from './DispatchLandscape';
 
 // Bake static fittings together. Each independently moving object gets one
 // draw and has no texture, material or geometry dependencies on a flight.
@@ -141,6 +141,68 @@ function airfield(queenstown=false){
       Math.cos(t)*252,10,Math.sin(t)*595);
   }
   return p.finish(queenstown?'Queenstown · NZQN runway 05/23':'Motueka strip');
+}
+
+function milfordScenery(start:string){
+  const p=new Paint(),white=0xf0f1e3;
+  if(start==='bay'||start==='falls'||start==='peaks'){
+    // Small excursion launches under the cliffs give a sense of scale.
+    for(const [x,z,h] of [[-94,-777,.29],[147,-1365,-.38],[29,-1970,.22]]){
+      const hull=(w:number,height:number,d:number,y:number,c:number)=>
+        p.box(c,x,y,z,w,height,d,0,h);
+      hull(9,3,34,1,0x112d39);
+      hull(9.6,1.2,35,2.5,white);
+      hull(8,4.2,25,4.8,white);
+      for(const y of [4,6])hull(8.1,1.3,25.2,y,0x234256);
+      hull(9,.42,27,7.1,white);
+      hull(5,2,8,8.2,white);
+      hull(.35,5,.35,11,0xffbf5b);
+      for(const s of [-1,1]){
+        const wake=new T.PlaneGeometry(3,65).rotateX(-Math.PI/2)
+          .rotateY(s*.21).translate(s*11,.3,40).rotateY(h);
+        p.shape(wake,0x83b7b4,x,0,z);
+      }
+    }
+    const boats=p.finish('Piopiotahi · scenic launches');
+    boats.rotation.y=milfordViews[start].yaw;
+    return boats;
+  }
+  // NZMF 11/29. Keep the narrow sealed strip and terminal on a forested
+  // alluvial apron, with the water on the threshold side.
+  for(let i=0;i<3;i++){
+    const terrace=new T.CylinderGeometry(1,1.05,7,38).scale(344-17*i,1,624-24*i);
+    p.shape(terrace,[0x6b7978,0x737b60,0x526d36][i],42,-1.5+i*.9,-39);
+  }
+  p.box(0x778256,3,3.84,0,72,.08,811);
+  p.box(0x343c41,0,3.91,0,16,.16,767);
+  p.box(0x647071,92,3.88,-34,102,.16,352);
+  for(let k=-10;k<=10;k++)p.box(white,0,4,34*k,.48,.01,15);
+  for(const s of [-1,1]){
+    p.box(white,s*7.55,4,0,.21,.01,758);
+    for(const z of [-371,371])for(let j=0;j<3;j++)p.box(white,s*(1.4+2*j),4,z,1.2,.01,16);
+    for(let z=-362;z<=362;z+=24)p.box(white,s*9,4.23,z,.42,.6,.42);
+    p.box(0x626c6a,28,3.9,s*114,42,.16,13);
+    p.box(0xe6b845,28,4,s*114,42,.02,.36);
+  }
+  for(let k=0;k<4;k++){
+    const z=-162+65*k;
+    p.box(0x999f99,119,9,z,30,10,55);
+    p.box(0x203338,103.9,8.8,z,.3,8.8,49);
+    for(const s of [-1,1])p.shape(new T.BoxGeometry(33,.66,29).rotateX(.18*s),
+      k===1?0x933f2b:0x354b52,119,16.5,z+s*14);
+  }
+  p.box(white,89,11,92,8.5,14,8.5);
+  p.box(0x28444f,89,20,92,12,5,12);
+  p.box(white,89,23,92,14,1,14);
+  for(let i=0;i<185;i++){
+    const a=i*2.4,r=.73+.24*Math.sin(i*19)**2,h=13+11*Math.cos(i*7)**2;
+    const x=42+280*r*Math.cos(a),z=-39+550*r*Math.sin(a);
+    if(Math.abs(x)<53 || (x>0 && x<154 && Math.abs(z)<240))continue;
+    p.shape(new T.ConeGeometry(7+i%5,h,6),[0x264332,0x35563b,0x49673f][i%3],x,3+h/2,z);
+  }
+  const field=p.finish('Milford Sound · NZMF');
+  if(start==='air')field.position.z=-890;
+  return field;
 }
 
 function poplar(p:Paint,x:number,z:number,base:number,i:number){
@@ -632,7 +694,8 @@ export class DispatchProps {
         ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
     }
     else if(opts.sortie==='tasman'){
-      if(opts.wanaka){
+      if(opts.milford)this.root.add(milfordScenery(opts.start));
+      else if(opts.wanaka){
         if(opts.start==='bay'||opts.start==='hawea')this.root.add(wanakaShore(opts.start));
         else if(opts.start!=='peaks')this.root.add(wanakaField(opts.start));
       }else if(!opts.queenstown || opts.start==='runway' || opts.start==='cold')this.root.add(airfield(opts.queenstown));

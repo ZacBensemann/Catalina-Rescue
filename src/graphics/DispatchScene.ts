@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {Livery} from '../game/Livery';
 import type {MissionConfig,WeatherPreset} from '../types';
 import {HangarModel} from './HangarModel';
-import {DispatchLandscape,wanakaViews} from './DispatchLandscape';
+import {DispatchLandscape,wanakaViews,milfordViews} from './DispatchLandscape';
 import {dispatchJumper} from './DispatchJumper';
 import {DispatchProps} from './DispatchProps';
 
@@ -20,11 +20,12 @@ export type DispatchOptions={
   canyonReverse?:boolean;
   queenstown?:boolean;
   wanaka?:boolean;
+  milford?:boolean;
   skydive?:boolean;
 };
 
 export function previewRegion(options:DispatchOptions){
-  return options.sortie==='tasman'?(options.wanaka?'wanaka':options.queenstown?'queenstown':'tasman'):options.map;
+  return options.sortie==='tasman'?(options.milford?'milford':options.wanaka?'wanaka':options.queenstown?'queenstown':'tasman'):options.map;
 }
 
 function stance(options:DispatchOptions){
@@ -99,7 +100,7 @@ export class DispatchScene {
     const old=this.current;
     const map=previewRegion(options);
     const pose=stance(options);
-    if(!old || map!==previewRegion(old) || (map==='wanaka' && sceneryStart(old)!==sceneryStart(options)) ||
+    if(!old || map!==previewRegion(old) || ((map==='wanaka' || map==='milford') && sceneryStart(old)!==sceneryStart(options)) ||
        (options.queenstown && (stance(old)==='air')!==(pose==='air'))){
       this.world?.dispose();
       this.world=new DispatchLandscape(this.scene,map,pose==='air',sceneryStart(options));
@@ -114,7 +115,7 @@ export class DispatchScene {
       ortho.top=ortho.right=r;
       ortho.updateProjectionMatrix();
     }
-    if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.wanaka!==options.wanaka ||
+    if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.wanaka!==options.wanaka || old.milford!==options.milford ||
        old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
        old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
       this.props?.dispose();
@@ -126,9 +127,9 @@ export class DispatchScene {
     }else if(!options.skydive)this.releaseJumper();
     this.current={...options};
     const storm=options.weather==='tropical_squall'||options.sortie==='hurricane';
-    this.sun.intensity=storm ? 1.15 : 3.25;
+    this.sun.intensity=storm ? 1.15 : options.milford?2.68:3.25;
     this.fill.intensity=storm ? 1.34 : 1.65;
-    this.sun.color.setHex(storm?0xd8e8ff:0xffdeab);
+    this.sun.color.setHex(storm?0xd8e8ff:options.milford?0xffedd0:0xffdeab);
     this.rim.color.setHex(storm?0xc3d7ed:0xffefd9);
     this.invalidate();
   }
@@ -171,7 +172,7 @@ export class DispatchScene {
     const t=this.seconds, w=this.width,h=this.height;
     const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
-    const wanaka=opts.wanaka?wanakaViews[sceneryStart(opts)]:undefined;
+    const overlook=opts.milford?milfordViews[opts.start]:opts.wanaka?wanakaViews[sceneryStart(opts)]:undefined;
     const root=plane.root;
     root.position.x=root.position.z=0;
     if(recovery){
@@ -182,7 +183,7 @@ export class DispatchScene {
     }else if(air){
       // Battle escorts fly at 120 m. Keep the higher scenic starts in free flight.
       const scenic=opts.sortie==='tasman' && opts.queenstown;
-      const height=opts.sortie==='tasman' && wanaka?wanaka.height:scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120;
+      const height=opts.sortie==='tasman' && overlook?overlook.height:scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120;
       root.position.y=height+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
     }else{
@@ -236,12 +237,16 @@ export class DispatchScene {
     let yaw=recovery?-.064+.023*Math.sin(t*.21):(air ? 1.15 : -.50)+.065*Math.sin(.124*t+.71);
     let pitch=recovery ? .167+Math.atan((tall ? .071 : .285)*horizontalSpan/(distance*aspect)):
       (air ? .204 : .132)+.026*Math.sin(.18*t);
-    if(wanaka)yaw=wanaka.yaw+.047*Math.sin(t*.15);
-    if((opts.queenstown || wanaka) && !tall){
+    if(overlook)yaw=overlook.yaw+.047*Math.sin(t*.15);
+    if((opts.queenstown || overlook) && !tall){
       // Frame the peaks above the wing and keep the lake in the centre gap.
       y=air ? .65 : .63;
       const span=horizontalSpan/(distance*aspect);
       pitch=Math.atan(Math.min(air ? .34 : .19,(air ? .23 : .12)*span))+.009*Math.sin(.18*t);
+      if(opts.milford && opts.start!=='air'){
+        y=opts.start==='peaks'?.59:.65;
+        pitch=Math.atan(Math.min(.32,(opts.start==='peaks'?.31:air?.215:.13)*span))+.012*Math.sin(.14*t);
+      }
     }
     const canyon=this.props?.canyon;
     if(canyon){

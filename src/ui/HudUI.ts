@@ -1197,7 +1197,8 @@ export class HudUI {
       }
     }
     if (snap.airfield) {
-      const airport=snap.airfield.wanaka || snap.wanaka?'NZWF':snap.airfield.queenstown?'NZQN':'';
+      const airport=snap.airfield.milford || snap.milford?'NZMF':
+        snap.airfield.wanaka || snap.wanaka?'NZWF':snap.airfield.queenstown?'NZQN':'';
       pill = snap.airfield.model + ' / ' + snap.airfield.clock + (airport?' / '+airport+' · '+snap.airfield.asl+' m ASL':'');
       setReadout(q('#run-guide'),snap.airfield.hint);
     }
