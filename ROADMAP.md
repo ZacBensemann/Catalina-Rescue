@@ -25,7 +25,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
-| 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Civilian routes, skydiving and a mission editor |
+| 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
 
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+- 2026-12-26 · `65b78fc` · Solo Play → Flight school & contracts → Motueka Skydive. Keep the Cessna on 222° at 88% power. Exit above 600 m AGL within 1.6 km. Open early for a long glide or try a late exit near 315 m with reserve deployment at 240 m. Steer with left/right, drive forward with up and flare below 12 m with down. In solo Tasman free flight the same exit appears inside the jump window.
 
 - 2026-12-26 · `fed9e2d` · Tasman assisted glide from 2 km through boarding, plus simultaneous taxi pickup and airborne cover with 250 ms added inbound delay in three local browsers.
 

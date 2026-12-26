@@ -8,6 +8,8 @@
 
 ## Resume prompt for a new chat
 
+Run `python tests/hosted.py --only skydive skydive_touch skydive_free` for manual opening, mobile landing and the optional Tasman jump. Test the simulation with `node --test tests/skydive.mjs`.
+
 Test with `python tests/hosted.py --only tasman_pair tasman_cover tasman_bail tasman_crew`. Set `TASMAN_PAIR_BAIL=1` for the two-pilot parachute variant. Run `python tests/hosted.py --only tasman_approach tasman_three` for the assisted glide and mixed taxi/airborne starts. Set `LOADOUT_DELAY=1` for 250 ms inbound delay in tasman_three.
 
 Run `python tests/hosted.py --only removal_lobby removal_arena crew_scroll` to check reports, host controls and mid-flight removal. An unlocked room permits manual rejoining.
@@ -26,7 +28,7 @@ Fly v76 introduced `2fb063e`. Try Solo Play → Relief operations → Fireline. 
 
 ### Gameplay evolution
 
-Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 24 milestones and 67 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
+Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 25 milestones and 71 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
 
 For future visible changes use the vis-dev-hist skill. With a local build running, set `$env:GAME_URL='http://127.0.0.1:4187'` to the actual local origin and run `python tests/history_capture.py`. The baseline is Rescue, seed 4711, 1440×900, chase camera and two seconds after ignition. Inspect the new folder in screenshots. Append only verified milestones with stable scene IDs (rescue, menu, cockpit, circuit, touch, fighter, reef, carrier, bailout, disaster, weather, gates, contracts, raft, formation) using the skill writer and run its --check. Preserve the original HTML and check the slider offline.
 

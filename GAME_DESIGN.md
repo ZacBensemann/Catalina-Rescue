@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Fly a jump run, step out in first person and steer home to Motueka.~~ *(Implemented 2026-12-26 by Codex — `65b78fc`: The Cessna carries on as the camera falls away. Gloves, wrist altimeter, strap tension, wind noise and fabric movement convey the opening. The 50 m grass target rewards accurate landings and a low flare.)*
+
 - [x] ~~Guide the Tasman pilot from final approach through water pickup.~~ *(Implemented 2026-12-26 by Codex — `fed9e2d`: Glide cues, distress flare and closing speed support manual approaches. Optional Water assist flies the approach with stick override. Separate taxi and cover starts give the crew distinct jobs. The debrief names the pilot who made contact.)*
 
 - [x] ~~Guide a wingman to a crew after parachuting into Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `739e77e`: Steer beneath the canopy, signal from the actual touchdown location and fire a flare at 100 m. The rescue pilot uses bearing, distance and water speed to hold alongside for three seconds.)*

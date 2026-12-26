@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `65b78fc` — Motueka Skydive, optional free-flight exit, first-person jump, manual and reserve opening, pilot steering, obstacle contact and precision scoring. See GAME_DESIGN.md under Game Feel. Updated JumpFlight, JumpRun, Skydive, GameEngine, FlightLabels, SkydiveScene, SkydiveAudio, SoundEngine, InputManager, SceneryContacts, HudUI, LobbyUI, ModeLibrary, SkydivePanel and CSS, startGame, types, package.json and hosted/skydiving tests. Public npm run build passed with the existing chunk warning. All 1,344 npm tests passed. Hosted Edge exercised the climb, exit, manual opening, pause/resume and touch landing.
+
 - Codex verified Fly v85 (`fed9e2d`) in a private two-browser room. The wingman armed Water assist on the 2 km approach, landed 719 m short and boarded the crew at 59 m and 5 kt. Both browsers reached Crew rescued with no page errors. Fly health passed.
 
 - Codex `fed9e2d` — Tasman Water assist, mixed taxi and airborne cover, pilot identification and individual rescue credit. See GAME_DESIGN.md under Game Feel. Updated game FlightLabels, GameEngine and Tasman modules, TasmanRescueScene, types, CrewLink, HudUI, LobbyUI, TasmanRescuePanel and CSS, package.json and crew/Tasman/hosted tests. All 1,336 npm tests passed and the public npm run build succeeded with the chunk-size warning. Two local Edge pilots completed a 2 km approach, splashdown and boarding. Three browsers agreed on the pickup and credit with and without 250 ms added inbound delay.
