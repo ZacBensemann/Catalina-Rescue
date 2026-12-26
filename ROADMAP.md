@@ -373,6 +373,8 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+**26 December 2026 · Squadron controls · 46279db.** Select ••• next to a pilot in Squadron or Crew. Hosts can remove a pilot while others continue flying. Locking prevents all joins until unlocked. Anyone can save a local incident report about another pilot. No report leaves the device automatically.
+
 **26 December 2026 · Public flights · f7bc381.** On Fly, rooms start private. In Host / Join, select List publicly to let other pilots find a room. Browse public flights to see the map, mode and occupancy. Choose Join and a station or Wingman. Unlist to stop public discovery while keeping codes valid. Lock to prevent new joins. Unlocking and changing hosts leave the room unlisted. The separate LAN-only relay retains legacy discovery.
 
 **26 December 2026 · Liferaft rescue · 79eb3b3.** If your Catalina sinks in a multiplayer arena, choose Signal SOS or press the bailout key. A friendly Catalina can taxi within 60 m at 23 kt or slower for three seconds. In free-for-all any human Catalina can help. You can still choose to respawn. SOS expires two minutes after sinking.

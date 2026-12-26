@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Handle a disruptive pilot without interrupting the flight.~~ *(Implemented 2026-12-26 by Codex — `46279db`: Squadron and Crew offer per-player actions. Confirm removal by callsign with Cancel focused first. Locking also unlists the room. A removed player returns to Host or join.)*
+
 - [x] ~~Find an open flight directly in the room panel.~~ *(Implemented 2026-12-26 by Codex — `f7bc381`: Browse and refresh on demand. Review the mode, map and occupancy before joining, then pick a seat. The host controls listing separately from locking.)*
 
 - [x] ~~Signal after sinking and float clear of a downed Catalina.~~ *(Implemented 2026-12-26 by Codex — `79eb3b3`: A seated survivor raises a flare from a shared raft mesh that follows local swell. The water detail moves with the survivor, and the rescuer gets taxi speed guidance.)*

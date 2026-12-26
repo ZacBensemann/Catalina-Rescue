@@ -20,7 +20,7 @@
 
 - [x] ~~Browse opt-in rooms by mode, map and player count without entering an invite code.~~
 - [x] ~~Join an ongoing public arena, retain invite access and unlist on lock or host transfer.~~
-- [ ] Add a host-managed removal action and explicit player reporting path for open lobbies.
+- [x] ~~Add a host-managed removal action and explicit player reporting path for open lobbies.~~ *(Codex, 2026-12-26, `46279db` — optional room lock and local report download. No automatic submission.)*
 
 ## Catalina damage control · 2026-12-26
 

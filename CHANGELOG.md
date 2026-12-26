@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Squadron controls · Codex · `46279db`
+
+- Added host removal with optional locking, a guest exit notice and on-device incident text downloads. See GAME_DESIGN.md under Game Feel. No ban or report service.
+- Changed server/relay.mjs, src/net/Multiplayer{Client,Protocol}.ts, src/ui/{CrewLink,RoomRoster,PlayerActions,IncidentReport}.ts and roster and action styles, package.json, tests/hosted.py and removal and incident tests.
+- npm test passed 1,305 tests. Public npm run build passed with the bundle size warning. Hosted Edge checks passed for mobile reporting, cancellation, lock, refresh, unlocked re-entry to the same arena and crew scrolling.
+
 ### Public flights · Codex · `f7bc381` · Fly v81
 
 - Fly passed its health check. Live desktop host and emulated phone guest verified private default, directory refresh, code entry and wing readiness. Public listing, revocation and joining in progress were verified on the isolated hosted relay. The archive passed both widths with 20 milestones and 56 captures.
