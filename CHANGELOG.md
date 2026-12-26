@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v98 (`d9a082b`) in Singapore and updated HANDOFF.md. HTTP health passed. Live Edge launched Lagoon Circuit with the manual first-run HUD and loaded the replay bundle. Local assisted run completed in 1:01.17. Offline history passed desktop and phone checks with 39 milestones and 110 captures.
+
 - Codex `d9a082b` — Circuit personal-best review in CircuitTrial, LapPlayback, CircuitDisplay, LapChart, LapReplay, lap-replay.css and MenuEdit. See GAME_DESIGN.md. Added course and playback tests in package.json and tests, plus browser checks in circuit_trial.py and lap_comparison.py. All 1,479 npm tests passed and the public npm run build passed with the existing chunk warning. Edge verified the assisted Lagoon lap, retry ghost, touch layout and simulated controller seeking. Physical laps remain outstanding.
 
 - Codex verified Fly v97 (`30fade3`) in Singapore and updated HANDOFF.md. HTTP health passed. A private live co-op flight with two Edge clients received 43 lead and 28 wing updates. Rescue paint was visible from the stock lead's rear camera. Offline history passed desktop and mobile checks with 38 milestones and 107 captures.
