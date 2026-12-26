@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `dd3207b` on Fly v114. Verified Singapore health, terrain downloads, live Wānaka wing flight, navigator route, camera switch and return to lobby. The offline gallery now covers 63 milestones, 105 views and 196 captures. Preserved all earlier checksums and verified desktop and narrow layouts, comparison and zoom. See HANDOFF.md.
+
 - Codex `dd3207b` — Wānaka formation flying and live alpine Ops maps. See GAME_DESIGN.md. Changed relay, MultiplayerClient and Protocol, startGame, GameEngine, Formation, AlpineJoin, ControlBindings, lobby and crew UI, public listings, preview assets, AlpineOpsChart, AlpineRelief, AlpineChart and both alpine loaders. Updated package.json and coverage for regional capabilities, client plans, wing joins, phone navigation, public and late arrivals, terrain caching, interrupted downloads and return to room. All 1,755 tests and the public build passed. Checked paired C172 flights, late Catalina start, public Corsair join, interrupted loading, desktop and phone menus and both Ops charts with camera switching in Edge.
 
 - Codex `b6bbc25` on Fly v113. Verified Singapore health, terrain downloads and a live Lake Hāwea flight. The offline gallery now covers 62 milestones, 100 views and 191 captures. Preserved earlier checksums and verified navigation, zoom and the comparison slider at 1440 and 390 pixels. See HANDOFF.md.
