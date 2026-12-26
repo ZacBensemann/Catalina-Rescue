@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Tasman liferaft · Codex · `b1d1992`
+### Tasman liferaft · Codex · `b1d1992` · Fly v83
+
+- Production health passed. Completed the live drill on a 915×412 emulated touch screen. A local keyboard test verified SOS, pause, resume and the missed-flare outcome.
 
 - Shared Tasman aircraft, a dedicated drill and a rescue launch after sinking. Pilot or Ops can signal and fire the flare. See GAME_DESIGN.md under Game Feel.
 - Changed game/{GameEngine,FlightLabels,TasmanRescue}, graphics/TasmanRescueScene, types, ui/{CrewLink,HudUI,LobbyUI,ModeLibrary,TasmanRescuePanel}, rescue and crew styles, package.json, tests/{hosted,crew-pump,tasman-rescue,tasman_rescue,tasman_crew}.
