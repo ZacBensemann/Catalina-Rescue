@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `f31eec9` — See GAME_DESIGN.md for Canyon Run, Hurricane Hunter, biome and shoreline detail. GameEngine, NatureContacts, NatureMission, NatureRoutes, FireMission, NatureScene, NatureArch, CloudField, NatureWeather, PacificWorld, MissionRange, Seabirds, Cascades and server/highlands.mjs integrate routes, cliffs, birds and waterfalls. FlightMap and types carry chart relief. CoastModels, CoastDetail, CanopyDetail, coast.glb, server/hosted.mjs and tools/*coast*.mjs add near models. Package tests and tests/{epic-*,coast*,nature-mission,landscape,hosted} cover flight, assets and rendering. Public npm run build passed with the existing chunk warning. All 1,531 npm tests passed.
+
 - Codex verified Fly v103 (`9252d1e`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge verified default off in settings, both optional chunks and notices served, live Catalina launch and reverting to standard. Additional six-second local cockpit samples at 1440×810 averaged 59.91 FPS standard, 59.24 SMAA, 59.41 with contact shadows. Offline visual history verified at desktop and mobile widths, 48 milestones across 55 views with 135 captures.
 
 - Codex `9252d1e` — Detail effects in Graphics, FlightSettings, GameEngine, PostFX, EdgePass, ContactPass and n8ao.d.ts. Package manifests, public/detail-fx-notices.txt, hosted.mjs and .dockerignore deliver optional dependencies and notices. See GAME_DESIGN.md. Tests in detail-fx.mjs and detail_fx.py. All 1,522 npm tests passed, public npm run build passed with existing chunk warning. Matched Catalina frames restored exactly in the sampled area. Short 1440×810 Radeon Edge free flight measured 59.91 FPS with standard, SMAA and contact modes (2.4 s each).

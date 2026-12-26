@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `f31eec9` · Canyon Run, Hurricane Hunter and Pacific highland scenery. Rift Valley and Fjord Run each have a 10.8 km course.
 - 2026-12-26 · `9252d1e` · On-demand edge smoothing and aircraft contact shadows in Flight settings. Standard rendering stays the default.
 - 2026-12-26 · `8390fa6` · Optional photographic sky and aircraft reflections. Normal flights have no panorama download.
 - 2026-12-26 · `bfc5f8a` · Manual engine settings for local pilots, lever bindings, temperature readouts, cockpit RPM and sound. Automatic for AI, remote pilot input and timed circuits.

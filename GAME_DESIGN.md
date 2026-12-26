@@ -184,7 +184,7 @@
 
 - [x] ~~Bring the six other aircraft closer to the Catalina in close views.~~ *(Implemented 2026-12-21 by Codex — `30e78c3` — Added model-specific cockpit hardware, surface markings and mechanical parts. Distant aircraft keep the cheaper geometry.)*
 
-- [ ] Level of Detail (LOD)
+- [x] ~~Level of Detail (LOD)~~ *(Implemented 2026-12-26 by Codex — `f31eec9`: Batch nearby shore assets at 150 m and revert beyond 180 m. Distant instances retain lightweight geometry.)*
 - [ ] HLOD (Hierarchical LOD)
 - [ ] Virtual Geometry (Nanite-style)
 - [ ] Meshlets / Cluster Culling
@@ -267,7 +267,8 @@
 - [ ] Alpha-to-Coverage
 - [ ] Dithered LOD Transition
 - [x] ~~Procedural Scattering~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: terrain-aware trees and shelterbelts)*
-- [ ] Biome Rules
+- [x] ~~Biome Rules~~ *(Implemented 2026-12-26 by Codex — `f31eec9`: Alpine conifers, tropical crowns, cycads, stepped mesas and glacial peaks. Elevation, slope and moisture influence appearance.)*
+- [x] ~~Scale up extreme-weather missions and build distinct cavern approaches.~~ *(Implemented 2026-12-26 by Codex — `f31eec9`: Mission ridges share collision and chart heights. Fourteen cave shells, spiral storm bands, sixteen waterfalls and banking flocks.)*
 - [x] ~~Ground Cover~~ *(Implemented 2026-12-17 by Codex — `6dfda84`: tufts along grass strips and apron)*
 - [ ] Rocks & Debris Scattering
 - [ ] Terrain Blending

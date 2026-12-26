@@ -100,6 +100,9 @@
 - [ ] **WebGPU Renderer Upgrade:** Migrate Three.js renderer to `THREE.WebGPURenderer` (with automatic WebGL2 fallback) + TSL volumetric 3D clouds and GPU compute FFT ocean waves.
 - [x] ~~**4K Photographic HDRI Sky & IBL:** Load a CC0 golden-hour Pacific HDRI (`.hdr` / `.exr`) via `RGBELoader` + `PMREMGenerator` for realistic metallic/glass reflections.~~ *(Codex, 2026-12-26, `8390fa6` — Opt-in Poly Haven coastal lighting. Noordhoek Sunset is a lighting reference, not a Pacific location capture.)*
 - [ ] Measure peak HDR decode memory and first upload stalls on physical phones. Compare a location-matched Pacific sunset if one becomes available.
+- [x] ~~Load PBR palm trunks, fronds and basalt rocks from GLB with a procedural fallback.~~ *(Codex `f31eec9` — Pacific shores. Aircraft and tender replacements remain below.)*
+- [x] ~~Build varied fly-through caverns and mountain channels for Canyon Run and give Hurricane Hunter a larger storm system.~~ *(Codex `f31eec9` — 14 formations, map-specific sequences, radar relief, weather, birds and vegetation.)*
+- [ ] Assess low-pass scenery transitions, waterfall visibility in heavy cloud and sustained phone performance across all six routes.
 - [ ] **Sculpted `.glb` 3D Asset Pipeline:** Add `GLTFLoader` support to swap procedural meshes for sculpted PBR `.glb` models (PBY-5A Catalina, Zero fighter, Seaplane Tender, tropical palms, coastal boulders) while preserving moving props, control surfaces, and hitboxes.
 - [x] ~~**Post-Processing Polish:** Integrate `pmndrs/postprocessing` (`SMAA` anti-aliasing + `N8AO` ambient occlusion) for crisp edges and grounded cockpit/wing contact shadows at 60 FPS.~~ *(Codex, 2026-12-26, `9252d1e` — Optional modes. Short Edge Radeon chase samples at 1440×810 reached 59.9 FPS.)*
 - [ ] Measure sustained detail effects in full 16-player storms and on mobile hardware before considering a default change.
