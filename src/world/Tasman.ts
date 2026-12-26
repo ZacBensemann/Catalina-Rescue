@@ -1,7 +1,10 @@
+import {districtCanvas,tasmanSurface} from '../graphics/TasmanSurface.ts';
+import {paintMotuekaTown} from '../graphics/MotuekaTown.ts';
+import {prepareTasmanCoast} from '../graphics/TasmanCoast.ts';
 import {coastalHeights} from './CoastalHeights.ts';
 import {paintTasmanFields} from '../graphics/TasmanFields.ts';
 import {createAirfieldBuildings} from '../graphics/AirfieldBuildings.ts';
-import {createApronTexture,createRunwayTexture} from '../graphics/RunwayPaint.ts';
+import {paintTurf,createApronTexture,createRunwayTexture} from '../graphics/RunwayPaint.ts';
 import {createAirfieldVerge} from '../graphics/AirfieldVerge.ts';
 import {createTasmanHomes,siteTasmanHomes} from '../graphics/TasmanHomes.ts';
 import {tasmanPine,tasmanTreeColor} from '../graphics/TasmanTrees.ts';
@@ -24,6 +27,7 @@ export async function loadTerrain(){
   const buf=await r.arrayBuffer();
   if(buf.byteLength!==601*801*2)throw Error('Invalid elevation grid');
   data=coastalHeights(new Int16Array(buf),601);
+  prepareTasmanCoast(data);
 }
 const c=Math.cos(course),s=Math.sin(course);
 export function strip(x:number,z:number){
@@ -72,7 +76,7 @@ export class Tasman {
     const colors=new Float32Array(this.grid.length*3);
     const color=new T.Color();
     const shingle=new T.Color(0x998f73),sand=new T.Color(0xe0ce9f);
-    const pasture=new T.Color(0xa7a87d),beech=new T.Color(0x315540);
+    const pasture=new T.Color(0xabb786),beech=new T.Color(0x294d39);
     const tussock=new T.Color(0x93905d),rock=new T.Color(0x787972);
     const fade=T.MathUtils.smoothstep;
     let seed=1408;
@@ -85,15 +89,17 @@ export class Tasman {
       // Adjacent 80 m samples distinguish shaded gullies from exposed spurs.
       // Use the same neighbours across tile seams and leave the height grid intact.
       const variation=rand()-.5;
-      if(h<3)color.copy(shingle).lerp(sand,fade(h,-3,2));
+      const west=i?Math.max(0,data[k-1]):Math.max(0,h),east=i<600?Math.max(0,data[k+1]):Math.max(0,h);
+      const north=j?Math.max(0,data[k-601]):Math.max(0,h),south=j<800?Math.max(0,data[k+601]):Math.max(0,h);
+      if(h<=0)color.copy(shingle);
       else {
         // The source also includes deep bathymetry. Stop shore slopes at sea level.
-        const west=i?Math.max(0,data[k-1]):h,east=i<600?Math.max(0,data[k+1]):h;
-        const north=j?Math.max(0,data[k-601]):h,south=j<800?Math.max(0,data[k+601]):h;
         const relief=Math.max(Math.abs(east-west),Math.abs(north-south));
         const ridge=T.MathUtils.clamp((4*h-west-east-north-south)/95,-1,1);
         color.copy(pasture).lerp(beech,Math.max(fade(h,35,140),fade(relief,12,52)));
-        if(h<9)color.lerp(sand,1-fade(h,2,9));
+        // Most of Motueka is on low alluvial land. Only exposed shore samples
+        // get the pale sand tint, preserving the grass in the inland valley.
+        if(h<9 && Math.min(west,east,north,south)===0)color.lerp(sand,1-fade(h,2,9));
         if(h>800)color.lerp(tussock,fade(h+ridge*95+variation*100,900,1210));
         if(relief>70)color.lerp(rock,fade(relief,70,155)*.78);
         color.multiplyScalar(1+ridge*.18);
@@ -101,9 +107,15 @@ export class Tasman {
       color.multiplyScalar(.97+variation*.25);
       color.toArray(colors,k*3);
       const p=k*4;
-      pixels.data[p]=h<0?24:h<6?202:65+h*.045;
-      pixels.data[p+1]=h<0?77:h<6?190:104+h*.04;
-      pixels.data[p+2]=h<0?96:h<6?138:77+h*.03;
+      // The navigation chart shares the terrain grid. Northwest illumination
+      // separates ridges from valleys without obscuring the white place names.
+      const shade=T.MathUtils.clamp((east+south-west-north)*.29,-36,31);
+      const fringe=h<0 && Math.max(west,east,north,south)>0;
+      const beach=h>0 && h<9 && Math.min(west,east,north,south)===0;
+      const rise=fade(h,0,1400);
+      pixels.data[p]=h<0?(fringe?35:22):beach?197:68+rise*86+shade;
+      pixels.data[p+1]=h<0?(fringe?113:74):beach?178:109+rise*25+shade;
+      pixels.data[p+2]=h<0?(fringe?124:96):beach?123:78+rise*22+shade;
       pixels.data[p+3]=255;
     }
     ctx.putImageData(pixels,0,0);
@@ -123,21 +135,8 @@ export class Tasman {
     const turf=document.createElement('canvas');turf.width=turf.height=512;
     const turfMap=new T.CanvasTexture(turf);
     turfMap.wrapS=turfMap.wrapT=T.RepeatWrapping;turfMap.repeat.set(1,9);
-    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,map});
-    mat.onBeforeCompile=shader=>{
-      shader.uniforms.fieldGrain={value:turfMap};
-      shader.vertexShader='varying float farmland;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfarmland=smoothstep(3.,9.,position.y)*(1.-smoothstep(35.,110.,position.y));');
-      // The 8 km farm atlas resolves fields, not grass. Reuse the airport
-      // turf at a 40 m scale only on close approaches and crash views.
-      shader.fragmentShader='varying float farmland; uniform sampler2D fieldGrain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-        diffuseColor.rgb *= mix(vec3(1.),texture2D(map,vMapUv).rgb,farmland);
-        if(vViewPosition.z<180. && farmland>0.){
-          vec3 grain=texture2D(fieldGrain,vMapUv*200.).rgb;
-          float nearField=farmland*(1.-smoothstep(45.,180.,vViewPosition.z));
-          diffuseColor.rgb *= 1.+(grain-.80)*1.45*nearField;
-        }`);
-    };
+    const district=districtCanvas(detailed);
+    const mat=tasmanSurface(map,turfMap,district.sheet);
     for(let row=0;row<800;row+=100)for(let col=0;col<600;col+=100){
       const geo=new T.PlaneGeometry(8000,8000,100,100);
       geo.rotateX(-Math.PI/2);
@@ -158,7 +157,15 @@ export class Tasman {
       if(!visible.length){geo.dispose();continue;}
       geo.setIndex(visible);
       geo.setAttribute('color',new T.BufferAttribute(tint,3));
-      geo.computeVertexNormals();
+      // Shared edge vertices must use the same neighbours on both tiles.
+      const normals=geo.attributes.normal;
+      const slope=new T.Vector3();
+      for(let j=0;j<=100;j++)for(let i=0;i<=100;i++){
+        const x=col+i,z=row+j,k=x+z*601;
+        slope.set(this.grid[x?k-1:k]-this.grid[x<600?k+1:k],160,
+          this.grid[z?k-601:k]-this.grid[z<800?k+601:k]).normalize();
+        normals.setXYZ(j*101+i,slope.x,slope.y,slope.z);
+      }
       const tile=new T.Mesh(geo,mat);
       tile.position.set(col*80-20000,0,row*80-36000);
       tile.receiveShadow=true;scene.add(tile);
@@ -171,22 +178,10 @@ export class Tasman {
       m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=h>1;airport.add(m);return m;
     };
     const verge=box(145,.04,881,-5,0,0,0x788049);
-    const grass=turf.getContext('2d')!;
-    grass.fillStyle='#d6d9ce';grass.fillRect(0,0,512,512);
     // A separate stream keeps surface wear independent of obstacle placement.
     let wearSeed=719;
     const wear=()=> (wearSeed=(Math.imul(wearSeed,1664525)+1013904223)>>>0)/4294967296;
-    for(let i=0;i<640;i++){
-      grass.fillStyle=i%3?'#49582f1f':'#f6c8864a';
-      grass.fillRect(wear()*512,wear()*512,3+wear()*13,4+wear()*24);
-    }
-    for(let i=0;i<24000;i++){
-      grass.fillStyle=i%2?'#384b2c78':'#fff2be80';
-      grass.fillRect(rand()*512,rand()*512,.5+rand()*2,.6+rand()*6);
-    }
-    for(let i=0;i<512;i+=64){
-      grass.fillStyle='#25302014';grass.fillRect(i,0,32,512);
-    }
+    paintTurf(turf,rand,wear);
     verge.material.map=turfMap;
     const grassStrip=box(30,.03,733,-32,.027,0,0x909655);
     grassStrip.material.map=turfMap;
@@ -261,6 +256,12 @@ export class Tasman {
     }
     trees.count=n;scene.add(trees);
     siteTasmanHomes(houses,trees,(x,z)=>this.height(x,z),strip,this.contacts);
+    paintMotuekaTown(district.pen,houses);
+    // One chart pixel spans 80 m. Use the district sheet as a settlement tint.
+    ctx.save();
+    ctx.globalAlpha=.52;
+    ctx.drawImage(district.sheet,308,458,25,50);
+    ctx.restore();
     this.lights.add(tasmanWindows(houses,(x,z)=>this.height(x,z),runwayPosition));
     scene.add(createAirfieldVerge(this.wind,runwayPosition));
     this.activity=new TasmanActivity(airport,scene,trees,(x,z)=>this.height(x,z),course);

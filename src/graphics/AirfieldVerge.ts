@@ -11,15 +11,18 @@ export function createAirfieldVerge(wind:FoliageWind,runwayPosition:(cross:numbe
     // Short splayed outer leaves around a taller central crown.
     const angle=i*2.4, x=Math.cos(angle),z=Math.sin(angle);
     const inner=i<4;
-    const root=inner ? .025 : .075+random()*.045;
-    const reach=root+(inner ? .044 : .13)+random()*.065;
-    const height=(inner ? .19 : .095)+random()*.085;
-    const width=.025+random()*.022;
+    const root=inner ? .018 : .055+random()*.045;
+    const reach=root+(inner ? .037 : .108)+random()*.058;
+    const height=(inner ? .15 : .079)+random()*.073;
+    const width=.016+random()*.018;
     vertices.push(root*x-width*z,0,root*z+width*x,
       root*x+width*z,0,root*z-width*x,reach*x,height,reach*z);
     // Soft canopy normals keep blade brightness close to the underlying turf.
     for(let j=0;j<3;j++)normals.push(x*.22,1,z*.22);
-    colors.push(.36,.4,.32, .45,.48,.39, 1,.96,.86);
+    // The exposed outer blades dry to straw before the protected crown.
+    colors.push(.34,.4,.28, .48,.54,.43);
+    if(inner)colors.push(.86,1,.85);
+    else colors.push(1.2,1.03,.69);
   }
   const tuft=new T.BufferGeometry();
   tuft.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -46,21 +49,28 @@ export function createAirfieldVerge(wind:FoliageWind,runwayPosition:(cross:numbe
   const mesh=new T.InstancedMesh(tuft,straw,3200);
   mesh.name='Motueka grass verge';
   const pose=new T.Object3D(),color=new T.Color();
-  const meadow=[0x697143,0x707544,0x80804e,0x7a7746,0x777c4a];
+  const meadow=[0x727b42,0x818550,0x858644,0x737d45,0x9b9253];
+  const cut=[0x999056,0x999553,0x878849,0x7f814b,0x89874b];
   let i=0;
   while(i<mesh.count){
     const side=random()<.5?-1:1;
     const along=random()*811-420.5;
-    const edge=8.25+random()*6;
+    // Leave a half metre clear of the hard strip and stay inside the
+    // shoulders, well clear of both the west grass runway and the apron.
+    const edge=7.35+random()*6.9;
     const patch=3+Math.floor(random()*5);
-    const tint=meadow[Math.floor(random()*meadow.length)];
-    const height=.55+random()*.49;
+    const margin=(edge-7.35)/6.9;
+    const palette=margin<.36?cut:meadow;
+    const tint=palette[Math.floor(random()*palette.length)];
+    const height=.36+.34*margin+random()*.36;
     for(let j=0;j<patch && i<mesh.count;j++,i++){
-      const cross=side*(edge+random()*.86-.43);
-      pose.position.copy(runwayPosition(cross,along+random()*2.8-1.4,11.018));
+      // Irregular ribbons along the direction of the mower rather than a
+      // uniform scatter. Low, broad leaves blend into the cut shoulder.
+      const cross=side*(edge+random()*.68-.34);
+      pose.position.copy(runwayPosition(cross,along+random()*1.96-.98,11.018));
       pose.rotation.y=random()*Math.PI*2;
-      const width=.84+random()*.62;
-      pose.scale.set(width,height*(.73+random()*.43),width);
+      const width=.84+random()*.54;
+      pose.scale.set(width,height*(.78+random()*.4),width);
       pose.updateMatrix();
       mesh.setMatrixAt(i,pose.matrix);
       mesh.setColorAt(i,color.setHex(tint).multiplyScalar(.88+random()*.16));

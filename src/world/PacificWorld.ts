@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bindTasmanCoast} from '../graphics/TasmanCoast.ts';
 import { Twilight } from '../graphics/Twilight';
 import { RainField } from '../graphics/RainField.ts';
 import { Seabirds } from './Seabirds.ts';
@@ -770,6 +771,7 @@ export class PacificWorld {
       `,
     });
 
+    if(this.tasman)bindTasmanCoast(oceanMat);
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.oceanMesh.onBeforeRender=renderer=>this.setFogOutput(renderer);
     // Let opaque terrain and cockpit depth reject hidden water before shading.

@@ -44,6 +44,10 @@ export function streets(height:Height,trees:T.InstancedMesh){
   }
   const routes:Path[]=[];
   const clear=(p:Path)=>{
+    // Keep traffic within the built-up blocks, off the open approach strip.
+    // On the 042-degree alignment the cross coordinate increases with x and z.
+    const cross=p.x*.743145+p.z*.669131;
+    if(cross<145 && cross+p.width*.743145+p.length*.669131> -145)return false;
     let last=0;
     for(let d=0;d<lap(p);d+=5){
       const {x,z}=onLane(p,d);
@@ -64,7 +68,7 @@ export function streets(height:Height,trees:T.InstancedMesh){
 
 function roadMesh(routes:Path[],height:Height){
   const points:number[]=[],colors:number[]=[],faces:number[]=[];
-  const stone=new T.Color(0x787771),seal=new T.Color(0x51545a),stripe=new T.Color(0xe3debb);
+  const stone=new T.Color(0x999684),seal=new T.Color(0x777b78),stripe=new T.Color(0xe3debb);
   for(const route of routes){
     const n=Math.ceil(lap(route)/5);
     for(let i=0;i<=n;i++){

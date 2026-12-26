@@ -3,7 +3,8 @@ import {BufferGeometry, Float32BufferAttribute, type Color} from 'three';
 // The runway rows interleave left and right, so a repeating colour sequence
 // would paint stripes down each side. Vary hue and value without drawing
 // from the placement generator or changing any instance transform.
-const greens=[0x45643b,0x375b40,0x3e6044,0x4b683c,0x566f3e,0x365646,0x446b48,0x496536];
+// Cool blue-green mature trees, deep conifers and warmer new growth.
+const greens=[0x39663d,0x285d43,0x457639,0x526e32,0x648443,0x30574c,0x35724b,0x506d40];
 
 export function tasmanTreeColor(index:number,out:Color):Color {
   let bits=Math.imul(index+1,0x9e3779b1);
@@ -11,11 +12,13 @@ export function tasmanTreeColor(index:number,out:Color):Color {
   return out.setHex(greens[bits>>>29]).multiplyScalar(.88+((bits>>>8)&255)*.001);
 }
 
-// [skirt height, longest branch, crown height, light, number of branch tips]
-const tiers=[
-  [3.05,4.05,8.15,.78,8],
-  [5.62,3.63,10.48,.93,8],
-  [8.13,2.52,12,1.12,7],
+// Two opposing boughs support the upright leader. The offset crests remain
+// visible beside it from overhead, where concentric skirts look like rings.
+// [height, lateral offset, radius, crest, light, rim vertices]
+const crowns=[
+  [3.45,1.15,2.96,8.3,.85,8],
+  [4.52,-1.35,2.74,9.55,.99,8],
+  [7.23,.12,2.63,12,1.14,7],
 ] as const;
 
 /** A closed skirt above and below each whorl. All 8,000 instances share
@@ -33,25 +36,23 @@ export function tasmanPine(rand:()=>number):BufferGeometry {
     const k=2*i,next=(k+2)%6;
     faces.push(k,next,k+1,k+1,next,next+1);
   }
-  for(const [layer,[y,r,top,light,count]] of tiers.entries()){
-    // Rotate the breaks in the foliage between tiers. Instance yaw exposes
-    // different sides of the asymmetric crown along a shelterbelt.
-    const phase=layer*2.4+rand()*.38;
-    const dx=(rand()-.5)*.58, dz=(rand()-.5)*.58;
+  for(const [layer,[y,offset,r,top,light,count]] of crowns.entries()){
+    const phase=layer*2.12+rand()*.43;
+    const dx=offset*1.24+(rand()-.5)*.43, dz=(rand()-.5)*.78;
     const apex=positions.length/3;
-    positions.push(dx,top,dz,dx*.4,y-.56,dz*.4);
-    colors.push(light*1.19,light*1.16,light, light*.31,light*.39,light*.43);
+    positions.push(dx,top,dz,offset*.76,y-.65,dz*.5);
+    colors.push(light*1.55,light*1.36,light*.84, light*.19,light*.29,light*.34);
     for(let j=0;j<count;j++){
       const v=rand();
-      const a=phase+tau*(j+(v-.5)*.21)/count;
-      // Long drooping tips alternating with shorter, higher recesses leave
-      // distinct branch silhouettes even when the tree is only a few pixels tall.
+      const a=phase+tau*(j+(v-.5)*.36)/count;
+      // Broaden across the fork and leave cool shaded notches where branches meet.
       const tip=j%2===0;
-      const radius=r*((tip?.88:.61)+v*.12);
-      const height=y+r*((tip?-.16:.14)+.21*v);
-      const brightness=light*((tip?.86:.58)+.22*v);
-      positions.push(dx*.4+radius*Math.sin(a),height,dz*.4+radius*Math.cos(a));
-      colors.push(brightness*(tip?1.1:.88),brightness,brightness*(tip?.81:1.04));
+      const radius=r*((tip?.84:.57)+v*.16);
+      const height=y+r*((tip?-.28:.18)+.29*v);
+      const brightness=light*((tip?.86:.35)+.26*v);
+      const x=offset+radius*Math.sin(a),z=radius*Math.cos(a)*(layer===2?1:1.18);
+      positions.push(x,height,z);
+      colors.push(brightness*(tip?1.17:.71),brightness,brightness*(tip?.72:1.22));
       const k=apex+2+j,next=apex+2+(j+1)%count;
       faces.push(apex,k,next,apex+1,next,k);
     }

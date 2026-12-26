@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Scene,Matrix4,Vector3} from 'three';
-import {loadTerrain,runwayPosition,Tasman} from '../src/world/Tasman.ts';
+import {loadTerrain,runwayPosition,strip,Tasman} from '../src/world/Tasman.ts';
 import {lap,onLane,serviceLane} from '../src/world/TasmanActivity.ts';
 
 test('Apron vehicle follows a closed lane clear of the runway and hangars',()=>{
@@ -34,6 +34,7 @@ test('Motueka traffic stays on dry roads, yields on the apron, and reacts to a l
   for(const road of roads)for(let d=0;d<lap(road);d+=2){
     const {x,z}=onLane(road,d);
     assert.ok(world.height(x,z)>0);
+    assert.ok(Math.abs(strip(x,z).cross)>=145);
   }
   const track=()=>{
     const m=new Matrix4();
