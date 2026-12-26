@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v93 (`eb3d234`) in Singapore. HTTP health passed. A private three-client Edge flight checked the read-only custom briefing, Act I and shared Grade C after a deliberate impact, with separate gunner and Ops callouts. HANDOFF.md updated.
+
 - Codex `eb3d234` — Custom rescue acts, bounded reinforcement spawns, guest briefings and shared crew debriefs (GAME_DESIGN.md). Updated MissionDirector, CoopCrewSystem, MissionEntities, GameEngine, types, MultiplayerClient, relay, CrewLink, HudUI, LobbyUI, ModeLibrary, PublicFlights, SortieReport and related CSS. Added director and reinforcement tests in package.json and hosted.py, updated mode_library.py. Public npm run build passed with existing chunk warning and all 1,407 npm tests passed. Edge checks covered touch emulation, retry, private crew, a peaceful Grade A return and an armed Veteran interception.
 
 - Codex verified Fly v92 (`56d81f0`), HTTP health and a private Free-for-all. The lead hit water, saw the impact banner and respawned while the emulated mobile guest kept flying. Offline archive comparisons passed at 390 and 1440 px, 33 stages and 92 captures.
