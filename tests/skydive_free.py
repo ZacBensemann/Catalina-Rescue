@@ -17,6 +17,10 @@ with sync_playwright() as p:
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
     page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]})")
+    if wanaka:
+        # Match the still-air approach used for the trajectory test.
+        page.add_init_script('''localStorage.setItem("mayday.flightSettings.v1", JSON.stringify({
+          conditions:{hour:16,timeRate:0,weather:"golden_clear",windSpeed:0,windFrom:0}}))''')
     page.goto(url)
     choose_sortie(page,'wanaka' if wanaka else 'tasman')
     page.select_option('#nz-plane','cessna')

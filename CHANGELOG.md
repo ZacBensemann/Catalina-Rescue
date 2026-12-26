@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `0c1847a` on Fly v116. Singapore health, terrain files and a production Wānaka skydive verified. The reserve landing finished 4.4 m from centre, followed by a short final retry with weather locked. Offline history expanded to 65 milestones, 116 views and 207 captures. Verified previous checksums, navigation and comparison at desktop and narrow widths. The Free Flight jump check in tests/skydive_free.py uses calm conditions to keep its straight climb repeatable. See HANDOFF.md.
+
 - Codex `0c1847a` — Wānaka Skydive. See GAME_DESIGN.md for the field, canopy preview and precision approach. Changed GameEngine, FlightLabels, JumpFlight, JumpRun, Skydive, SkydiveScene, DispatchScene, DispatchProps, DispatchJumper, startGame, types, LobbyUI, ModeLibrary, HudUI, SkydivePanel, DispatchPreview, solo-setup and skydive styles. Updated package.json and the hosted, menu, skydive, jump-run and Wānaka jump tests. All 1,787 tests and the public build passed. Edge verified Wānaka short final, manual and reserve openings, retry, desktop and touch controls, and Motueka regression coverage.
 
 - Codex `00fce79` on Fly v115. Singapore health, terrain assets, live 16-aircraft Free-for-all and paired Air Tag verified. The local visual history now has 64 milestones, 110 views and 201 captures. Earlier checksums, navigation and comparison checked at desktop and narrow widths. See HANDOFF.md.
