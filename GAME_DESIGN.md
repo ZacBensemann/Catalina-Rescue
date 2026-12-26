@@ -370,6 +370,7 @@
 
 ## Game Feel
 
+- [x] ~~Review the best racing line alongside the just-finished lap on every Pacific circuit.~~ *(Implemented 2026-12-26 by Codex — `d9a082b`: Numbered gates, time scrub, gate steps and 1× to 8× playback. Preserve exact gate samples during trace thinning.)*
 - [x] ~~Keep pilot paint visible to co-op partners and identify arena teammates across fighter detail levels.~~ *(Implemented 2026-12-26 by Codex — `30fade3`: Red and blue bands use the existing wing panels and distant geometry. Blue has a split stripe up close. Duels retain stock paint.)*
 - [x] ~~Match chart coastlines and summit heights to the actual islands.~~ *(Implemented 2026-12-26 by Codex — `7c9eab0`: The map uses shaded relief, shelves and contour bands. Expanded Pacific charts include a metric grid. Non-arena flights can see actual peak elevations where space allows.)*
 - [x] ~~Fly from a tracked seat with physical instruments and a cockpit flight card.~~ *(Implemented 2026-12-26 by Codex — `524538e`: A metre of head motion moves the viewpoint one world metre. Recenter restores forward yaw without levelling the aircraft. No flat HUD, post-processing or artificial camera shake in the headset.)*
