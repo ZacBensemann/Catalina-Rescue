@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Guide a wingman to a crew after parachuting into Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `739e77e`: Steer beneath the canopy, signal from the actual touchdown location and fire a flare at 100 m. The rescue pilot uses bearing, distance and water speed to hold alongside for three seconds.)*
+
 - [x] ~~Keep the crew involved after the Catalina sinks in Tasman Bay.~~ *(Implemented 2026-12-26 by Codex — `b1d1992`: A drifting camera follows the raft, visible smoke marks the call, and the second flare guides the launch alongside. A cut to the aft deck shows the survivors aboard.)*
 
 - [x] ~~Handle a disruptive pilot without interrupting the flight.~~ *(Implemented 2026-12-26 by Codex — `46279db`: Squadron and Crew offer per-player actions. Confirm removal by callsign with Cancel focused first. Locking also unlists the room. A removed player returns to Host or join.)*

@@ -48,7 +48,8 @@
 - [x] ~~Keep SOS keyboard controls separate from respawn and compute pickup guidance from horizontal ground speed.~~
 - [x] ~~Test score retention across repeated host transfers, duplicate requests and delayed life events.~~
 - [x] ~~Extend raft recovery to Tasman crew flights.~~ *(Codex, 2026-12-26, `b1d1992` — pilot or Ops can guide the rescue launch after sinking.)*
-- [ ] Add the full Tasman Bay bailout and pickup by a second human Catalina with independent cover aircraft. Test the unplanned hard-landing path in coastal inlets.
+- [x] ~~Add the full Tasman Bay bailout and pickup by a second human Catalina with independent cover aircraft.~~ *(Codex, 2026-12-26, `739e77e` — wingmen can collect or circle. Verified one player-flown rescuer.)*
+- [ ] Fly a complete 2 km approach through touchdown, verify simultaneous cover pilots under latency, and test the unplanned hard-landing path in coastal inlets.
 
 ## Flight operations · 2026-12-26
 

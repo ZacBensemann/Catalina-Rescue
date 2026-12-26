@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Player-flown Tasman rescue · Codex · `739e77e`
+
+- Added sinking or bailout entry, steerable descent, shared raft coordinates, separate rescue aircraft, water or airborne approaches, shared pickup and an AI launch if all rescuers leave. See GAME_DESIGN.md under Game Feel.
+- Changed src/game/{Bailout,GameEngine,TasmanContact,TasmanFlight,TasmanRescue}, graphics/TasmanRescueScene, startGame, types, ui/{CrewLink,HudUI,LobbyUI,ModeLibrary,TasmanBailPanel,TasmanRescuePanel}, crew and Tasman styles, package.json and tests for crew, contacts, bailouts, transfer and hosted pickup.
+- Public npm run build passed with chunk warning. npm test passed 1,329 tests. Hosted Edge verified pilot pickup after sinking and after a 231 m parachute displacement, airborne controls and departure to launch fallback, touch bailout through boat pickup, and emulated Ops recovery.
+
 ### Tasman liferaft · Codex · `b1d1992` · Fly v83
 
 - Production health passed. Completed the live drill on a 915×412 emulated touch screen. A local keyboard test verified SOS, pause, resume and the missed-flare outcome.

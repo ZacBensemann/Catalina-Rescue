@@ -24,7 +24,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
 | 7 · New Zealand | Tasman flying, airfields, ground starts and live cockpit instruments | Expand to Queenstown, Milford Sound and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
-| 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Add Tasman bailout and human Catalina pickup |
+| 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Validate multi-aircraft cover and the full airborne approach |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Civilian routes, skydiving and a mission editor |
 
 **Flight dispatch · 20 December 2026.** The landing menu brings the squadron insignia, five flight modes, mission briefing, map and launch controls together. Focus a mode and use the arrow keys to change it, or Home and End to jump to the first and last modes. The Pacific chart shows the islands and plots the start and gates in Circuit. On larger screens the footer shows the selected aircraft’s name and silhouette. Narrow and short landscape layouts omit the silhouette to keep flight controls in reach.
@@ -372,6 +372,8 @@ Overall estimate|6.2|9.5|
 10. **World of Flight** — civilian routes, skydiving, editing and exploration.
 
 ## Verified milestones
+
+**26 December 2026 · Human rescue · 739e77e.** In Free flight · Tasman select Liferaft drill, then sinking or bailout. In multiplayer a ready Wingman gets a Catalina after splashdown. Start 145 m away on water or 2 km out in the air. The crew sends SOS and fires a flare when the aircraft reaches 100 m. Taxi within 60 m at 23 kt or slower and remain alongside for three seconds. Other pilots may circle or collect. The launch answers instead when no rescue pilot remains.
 
 **26 December 2026 · Tasman liferaft · b1d1992.** In Solo or Multiplayer, choose Free flight · Tasman, then Liferaft drill under Starting position. The pilot or Operations has 30 seconds to send SOS. When the launch reaches 40 m, fire a flare within 18 seconds to finish the pickup. This is a shared aircraft with a computer-controlled rescue boat.
 
