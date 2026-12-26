@@ -118,7 +118,7 @@ export interface RoomPlayer {
 // Wire messages (client -> relay)
 // ---------------------------------------------------------------------------
 
-interface RoomCapabilities { queenstown?:true; wanaka?:true; wanakaBattle?:true; milford?:true; alpineFlight?:true; alpineRescue?:true; arenaCodec?:1|2; }
+interface RoomCapabilities { queenstown?:true; wanaka?:true; wanakaBattle?:true; milford?:true; fjord?:true; alpineFlight?:true; alpineRescue?:true; arenaCodec?:1|2; }
 export interface HostRoomMsg extends RoomCapabilities { t: 'host'; v: number; name: string; mode: RoomMode; }
 export type JoinRoomMsg = RoomCapabilities & {t:'join'; v:number; name:string} & (
   | {code:string; scoreTicket?:string; listing?:never}
@@ -215,6 +215,7 @@ export interface RoomStateMsg {
   wanakaBlocked?:true;
   wanakaBattleBlocked?:true;
   milfordBlocked?:true;
+  fjordBlocked?:true;
   alpineFlightBlocked?:true;
   alpineRescueBlocked?:true;
   betaSeconds?:number;

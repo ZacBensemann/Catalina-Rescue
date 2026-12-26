@@ -1,0 +1,109 @@
+#hud-root.fjord-flight :is(.hud-brand,#run-guide){display:none!important}
+#fjord-pursuit:not([hidden]){
+  --accent:#ffca73;
+  position:absolute;
+  top:max(17px,env(safe-area-inset-top));
+  left:max(18px,env(safe-area-inset-left));
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  gap:4px 10px;
+  min-width:220px;
+  padding:10px 14px;
+  color:#effaff;
+  background:linear-gradient(112deg,#031b29f5,#072535df);
+  border-left:3px solid var(--accent);
+  border-radius:3px 8px 8px 3px;
+  font:600 13px/1.22 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+#fjord-pursuit[data-phase=escape]{--accent:#84f2d0}
+#fjord-pursuit span{font-weight:800;font-size:11px;letter-spacing:.08em;color:var(--accent);white-space:pre}
+#fjord-pursuit :is(strong,div,progress){grid-column:1/-1}
+#fjord-objective{font-size:18px}
+#fjord-course{color:#d7f0ff}
+#fjord-altitude{color:#b3ccda}
+#fjord-bonus{color:#ffd384;font-size:12px}
+#fjord-pursuit:is(.high,.tracked,.wing-tracked) #fjord-bonus{display:none}
+#fjord-pursuit.high #fjord-altitude,#fjord-pursuit.urgent time{color:#ffb067;font-weight:800}
+#fjord-threat{color:var(--accent);font-weight:700}
+#fjord-pursuit.tracked{--accent:#ffb2a5;background:linear-gradient(112deg,#4f1717f5,#280f18e8)}
+#fjord-pursuit.wing-tracked{--accent:#ffcd7b}
+#fjord-lock{width:100%;height:7px;border:none;border-radius:4px;overflow:hidden;accent-color:var(--accent);background:#ffffff26}
+#fjord-lock::-webkit-progress-bar{background:#ffffff26}
+#fjord-lock::-webkit-progress-value{background:var(--accent)}
+#fjord-lock::-moz-progress-bar{background:var(--accent)}
+#fjord-beacon:not([hidden]){
+  position:absolute;
+  pointer-events:none;
+  transform:translate(-50%,calc(-100% - 11px));
+  background:#031b29e6;
+  border:1px solid #ffcd79;
+  border-radius:4px;
+  color:#ffde9a;
+  font:800 10px/1 system-ui;
+  letter-spacing:.1em;
+  padding:4px 7px;
+}
+#fjord-beacon::after{
+  content:'';
+  position:absolute;
+  left:50%;
+  top:100%;
+  transform:translateX(-50%);
+  border:5px solid transparent;
+  border-top-color:#ffcd79;
+}
+#fjord-beacon.raised{transform:translate(-50%,calc(-100% - 11vh))}
+#fjord-beacon.raised::before{content:'';position:absolute;top:100%;height:11vh;left:50%;border-left:1px dashed #ffda82b3}
+.fjord-contact:not([hidden]){
+  position:absolute;
+  pointer-events:none;
+  transform:translate(-50%,calc(-100% - 22px));
+  background:#261519db;
+  color:#ffd3c6;
+  padding:2px 5px;
+  border-radius:3px;
+  white-space:nowrap;
+  font:700 11px/1.15 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.fjord-contact::after{
+  content:'';
+  position:absolute;
+  top:calc(100% + 3px);
+  left:50%;
+  width:15px;
+  height:8px;
+  background:#ff856b;
+  transform:translateX(-50%);
+  clip-path:polygon(0 0,50% 54%,100% 0,100% 42%,50% 100%,0 42%);
+}
+.fjord-contact.below:not([hidden]){transform:translate(-50%,22px)}
+.fjord-contact.below::after{top:-11px;transform:translateX(-50%) rotate(180deg)}
+body:has(> #voice-chat:not([hidden])) #fjord-pursuit{top:64px}
+@media(max-height:600px),(max-width:960px){
+  #fjord-bonus{display:none}
+  #fjord-pursuit:not([hidden]){
+    min-width:177px;
+    gap:2px 6px;
+    padding:6px 8px;
+    font-size:11px;
+    top:max(7px,env(safe-area-inset-top));
+    left:max(8px,env(safe-area-inset-left));
+  }
+  #fjord-pursuit span{font-size:9px}
+  #fjord-objective{font-size:14px}
+  #fjord-beacon:not([hidden]){font-size:9px;padding:3px 5px}
+  body:has(> #voice-chat:not([hidden])) #fjord-pursuit:not([hidden]){top:50px}
+  html[data-map-side=left] #fjord-pursuit:not([hidden]){
+    top:52px;right:max(8px,env(safe-area-inset-right));left:auto;
+  }
+}
+@media(max-width:560px){
+  #fjord-pursuit:not([hidden]),html[data-map-side=left] #fjord-pursuit:not([hidden]){
+    top:64px;right:auto;left:max(8px,env(safe-area-inset-left));
+  }
+  body:has(> #voice-chat:not([hidden])) #fjord-pursuit:not([hidden]){top:108px}
+}

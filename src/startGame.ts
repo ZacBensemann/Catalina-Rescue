@@ -11,6 +11,8 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
+import {validFjordState} from './game/FjordPursuit';
+import {fjordRoutes} from './game/FjordRoutes';
 import {loadMilford,milfordReady} from './world/Milford';
 import {loadAlpineGrid} from './world/AlpineChart';
 import {loadWanaka,wanakaReady} from './world/Wanaka';
@@ -79,6 +81,8 @@ function formationAllowed(cfg:MissionConfig){
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
+    if(cfg.fjord && (!cfg.milford || net.room?.fjordBlocked || cfg.model!=='corsair' ||
+        cfg.start!=='air' || cfg.airSpawn || !Number.isInteger(cfg.fjord.route) || !fjordRoutes[cfg.fjord.route]))return false;
     if(cfg.milford && (net.joiningRoom || net.room?.milfordBlocked || net.room?.alpineFlightBlocked ||
         cfg.wanaka || cfg.queenstown || cfg.skydive || cfg.nature || cfg.alpineRescue ||
         cfg.tasmanArena || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
@@ -611,6 +615,13 @@ export function startGame(crew: CrewLink) {
     cfg.carrierStart=mode==='free' && world.extra?.carrierStart===true;
     const nature=world.extra?.nature;
     const alpine=world.extra?.alpineFlight===true;
+    const pursuit=world.extra?.fjord;
+    if(pursuit!==undefined){
+      if(!alpine || world.extra?.milford!==true || world.extra.alpineModel!=='corsair' ||
+         world.extra.alpineStart!=='air' || world.extra.alpineSpawn!==undefined ||
+         !validFjordState(pursuit) || pursuit.phase==='safe' || pursuit.phase==='lost')return;
+      cfg.fjord={route:pursuit.routeIndex};
+    }
     if(alpine){
       if(world.mission.state!=='playing'){waiting.remove();return;}
       const {alpineModel:model,alpineStart:start,alpineSpawn:spawn}=world.extra!;

@@ -355,7 +355,7 @@ function publicDirectory(client) {
       summary.mode='tag';
     } else if (room.alpineFlight) {
       summary.map=room.milford?'milford':room.wanaka?'wanaka':'queenstown';
-      summary.mode=room.alpineRescue?'alpine':'free';
+      summary.mode=room.fjord?'fjord':room.alpineRescue?'alpine':'free';
     } else if (active && isArenaMap(arena.map)) {
       const rules = arena.settings;
       // Listings show the actual scenery. The arena keeps its Pacific
@@ -405,6 +405,7 @@ function isArenaPilot(room, player) {
 // selected scenery, even when both regions support the same aircraft.
 function alpineCapabilities(client,msg) {
   client.milford = msg.milford === true && msg.alpineFlight === true;
+  client.fjord = client.milford && msg.fjord === true;
   client.wanaka = msg.wanaka === true && msg.alpineFlight === true;
   client.wanakaBattle = client.wanaka && msg.wanakaBattle === true;
   client.queenstown = msg.queenstown === true;
@@ -430,14 +431,34 @@ function validMilfordFlight(x) {
   return x.alpineSpawn===undefined || (x.alpineStart==='air' &&
     (x.alpineSpawn==='bay' || x.alpineSpawn==='peaks' || x.alpineSpawn==='falls'));
 }
+const pursuitPhases=new Set(['recon','escape','safe','lost']);
+function validPursuit(x){
+  const f=x.fjord;
+  if(x.milford!==true || x.alpineModel!=='corsair' || x.alpineStart!=='air' ||
+      x.alpineSpawn!==undefined || x.milfordQueue!==undefined || !pursuitPhases.has(f?.phase))return false;
+  // The route engine checks the exact waypoint count. Keep malformed snapshots
+  // from activating a compatibility lock or being multiplied across a room.
+  return Number.isInteger(f.routeIndex) && f.routeIndex>=0 && f.routeIndex<=2 &&
+    Number.isInteger(f.point) && f.point>=0 && f.point<32 &&
+    Number.isFinite(f.seconds) && f.seconds>=0 && f.seconds<=360 &&
+    Number.isInteger(f.score) && f.score>=0 &&
+    Number.isFinite(f.lock) && f.lock>=0 && f.lock<=1 &&
+    (f.lock>0 ? typeof f.lockTarget==='string' && f.lockTarget.length>0 && f.lockTarget.length<=128 : f.lockTarget===undefined) &&
+    (f.reason===undefined || f.reason==='timeout' || f.reason==='tagged') &&
+    (f.point===0 ? (f.phase==='recon' || f.phase==='lost') : f.phase!=='recon') &&
+    Array.isArray(f.hunters) && f.hunters.length===(f.point===0?0:2) &&
+    f.hunters.every(h=>Number.isFinite(h?.x) && Number.isFinite(h.y) && Number.isFinite(h.z) &&
+      Number.isFinite(h.heading) && Number.isFinite(h.pitch) && Number.isFinite(h.bank));
+}
 function clearScenery(room){
-  room.milford=room.wanaka=room.queenstownTag=room.wanakaTag=false;
+  room.fjord=room.milford=room.wanaka=room.queenstownTag=room.wanakaTag=false;
   room.alpineRescue=room.alpineDebrief=room.alpineFlight=false;
   room.sceneryWarning=false;
 }
 const refreshQueenstown='Refresh the game on every device before flying Queenstown.';
 const refreshWanaka='Refresh the game on every device before flying Wānaka.';
 const refreshMilford='Refresh the game on every device before flying Milford Sound.';
+const refreshFjord='Refresh the game on every device before flying Fjord Pursuit.';
 
 function serializeRoomState(room) {
   const players = [];
@@ -466,6 +487,7 @@ function serializeRoomState(room) {
     wanakaBlocked: room.players.get(room.hostId)?.wanaka && missingSceneryCapability(room,'wanaka') || undefined,
     wanakaBattleBlocked: room.players.get(room.hostId)?.wanakaBattle && missingSceneryCapability(room,'wanakaBattle') || undefined,
     milfordBlocked: room.players.get(room.hostId)?.milford && missingSceneryCapability(room,'milford') || undefined,
+    fjordBlocked: room.players.get(room.hostId)?.fjord && missingSceneryCapability(room,'fjord') || undefined,
     alpineFlightBlocked: room.players.get(room.hostId)?.alpineFlight && missingSceneryCapability(room,'alpineFlight') || undefined,
     alpineRescueBlocked: room.players.get(room.hostId)?.alpineRescue && missingSceneryCapability(room,'alpineRescue') || undefined,
     betaSeconds: betaSeconds(room.betaEndsAt),
@@ -748,6 +770,10 @@ function handleMessage(client, rawText) {
         client.sendJson(serializeRoomState(room));
         return;
       }
+      if(room.fjord && msg.fjord!==true){
+        sendError(client,'NOT_READY',refreshFjord);
+        return;
+      }
       if(room.milford && (msg.milford!==true || msg.alpineFlight!==true)){
         sendError(client,'NOT_READY',refreshMilford);
         return;
@@ -922,6 +948,8 @@ function handleMessage(client, rawText) {
       const rescue=msg.x?.alpineRescue!==undefined;
       const wanaka=msg.x?.wanaka === true;
       const milford=msg.x?.milford === true;
+      const fjord=msg.x?.fjord!==undefined;
+      if(fjord && !validPursuit(msg.x))return;
       const queenstown=msg.x?.queenstown === true;
       const queue=msg.x?.milfordQueue;
       if(queue!==undefined && (!milford || !Number.isInteger(queue) || queue<5 || queue>15))return;
@@ -936,10 +964,10 @@ function handleMessage(client, rawText) {
         if (!wanaka && x.alpineSpawn==='hawea')return;
         if (free ? (x.sortie!=='free' || x.nature!=null || x.tasmanArena || room.arena)
                  : (x.tasmanArena!==true || x.nature!=='tag')) return;
-        const capability=milford?'milford':wanaka ? (free?'wanaka':'wanakaBattle') :
+        const capability=fjord?'fjord':milford?'milford':wanaka ? (free?'wanaka':'wanakaBattle') :
           rescue?'alpineRescue':free?'alpineFlight':'queenstown';
         if (missingSceneryCapability(room,capability)) {
-          const warning=milford?refreshMilford:wanaka?refreshWanaka:refreshQueenstown;
+          const warning=fjord?refreshFjord:milford?refreshMilford:wanaka?refreshWanaka:refreshQueenstown;
           if (room.sceneryWarning!==warning) sendError(client,'NOT_READY',warning);
           room.sceneryWarning=warning;
           return;
@@ -950,10 +978,12 @@ function handleMessage(client, rawText) {
       room.alpineFlight=free;
       room.wanaka=free && wanaka;
       room.milford=milford;
+      room.fjord=fjord;
       room.alpineRescue=rescue;
       // Keep existing wings and the terrain guard through the result screen,
       // but don't advertise an ended flight or admit a stale public listing.
       room.alpineDebrief=(free || room.wanakaTag) && (msg.m?.[0]===1 || msg.m?.[0]===2 ||
+        (fjord && (msg.x.fjord.phase==='safe' || msg.x.fjord.phase==='lost')) ||
         (rescue && (msg.x.alpineRescue.phase==='saved' || msg.x.alpineRescue.phase==='lost')));
       room.sceneryWarning=false;
       if (room.players.size < 2) return;
@@ -1007,12 +1037,16 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
-      if(msg.kind==='flightPlan' && (msg.data?.choice==='coop-milford' || msg.data?.milford===true || msg.data?.map==='milford')){
+      if(msg.kind==='flightPlan' && (msg.data?.choice==='coop-fjord' || msg.data?.fjord===true ||
+         msg.data?.choice==='coop-milford' || msg.data?.milford===true || msg.data?.map==='milford')){
         const plan=msg.data;
-        if(room.hostId!==client.id || plan.choice!=='coop-milford' || plan.map!=='milford' ||
+        const pursuit=plan.choice==='coop-fjord';
+        if(room.hostId!==client.id || (pursuit?plan.fjord!==true:plan.choice!=='coop-milford' || plan.fjord) || plan.map!=='milford' ||
            plan.milford!==true || plan.queenstown || plan.wanaka || plan.alpineRescue || plan.tasmanArena ||
            plan.selectable!==false || plan.wingMode!=='locked')return;
-        room.preview={mode:'free',map:'milford'};
+        if(pursuit && plan.fields && (plan.fields['nz-plane']!=='corsair' || plan.fields['nz-start']!=='air' ||
+            !['0','1','2'].includes(plan.fields['fjord-route'])))return;
+        room.preview={mode:pursuit?'fjord':'free',map:'milford'};
       } else if(msg.kind==='flightPlan' && msg.data?.wanaka===true && msg.data.tasmanArena===true){
         const plan=msg.data,mode=publicModes.get(plan.choice);
         if(room.hostId!==client.id || plan.map!=='lagoon' || plan.queenstown || plan.alpineRescue ||
@@ -1095,7 +1129,7 @@ function handleMessage(client, rawText) {
       }
       const previous=room.arena;
       const previousKit=client.arenaLoadout;
-      if(msg.kind==='arenaOpen' && msg.data?.milford===true)return;
+      if(msg.kind==='arenaOpen' && (msg.data?.milford===true || msg.data?.fjord))return;
       if(msg.kind==='arenaOpen' && msg.data?.wanaka===true){
         if(room.hostId!==client.id || msg.data.map!=='lagoon' || msg.data.tasmanArena!==true ||
             msg.data.queenstown || msg.data.alpineFlight || msg.data.alpineRescue)return;

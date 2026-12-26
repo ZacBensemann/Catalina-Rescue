@@ -35,6 +35,10 @@ import { AirframeContacts } from '../physics/AirframeContacts';
 import { CanyonRace } from './CanyonRace';
 import {queenstownTagStart,wanakaTagStart} from './TagRound';
 import {alpineLeadStart,milfordQueue} from './AlpineJoin';
+import {fjordSight} from './FjordHunters';
+import {FjordPursuit} from './FjordPursuit';
+import {fjordRoutes} from './FjordRoutes';
+import {FjordScene} from '../graphics/FjordScene';
 import {AlpineRescue,type AlpinePilot} from './AlpineRescue';
 import {alpineRoutes} from './AlpineRoutes';
 import {AlpineRescueScene} from '../graphics/AlpineRescueScene';
@@ -187,6 +191,8 @@ export class GameEngine {
     return 'Outside the '+name+' chart';
   }
   private get fieldDatum(){return this.config.wanaka?wanakaDatum:this.config.queenstown?lakeDatum:0;}
+  private fjord?:FjordPursuit;
+  private fjordScene?:FjordScene;
   private alpine?:AlpineRescue;
   private alpineScene?:AlpineRescueScene;
   private alpineAssist?:TasmanAssist;
@@ -200,6 +206,28 @@ export class GameEngine {
   private alpinePilot():AlpinePilot{
     const f=this.flight,{x,y,z}=f.position;
     return {id:multiplayer.playerId??'solo',x,y,z,speed:Math.hypot(f.velocity.x,f.velocity.z),onWater:f.telemetry.isOnWater};
+  }
+
+  private fjordHud(){
+    if(!this.fjord)return;
+    const v=this.fjord.view(this.alpinePilot());
+    const targetName=v.lockTarget===undefined?undefined:
+      v.lockTarget==='solo'||v.lockTarget===multiplayer.playerId?'You':
+      multiplayer.players.find(p=>p.id===v.lockTarget)?.name;
+    const contacts:{x:number,y:number,distance:number}[]=[];
+    const terrain=this.tasman?.height;
+    if(this.peeking && terrain){
+      const eye=this.camera.position;
+      const maxRange=.48/(this.sharedSky??this.weatherSystem).getState().visibilityFog;
+      this.fjordScene?.visibleContacts(position=>{
+        const s=this.projectToScreen(position);
+        if(!s.inFront || s.x<0 || s.x>1 || s.y<0 || s.y>1)return;
+        const distance=eye.distanceTo(position);
+        if(distance<maxRange && fjordSight(terrain,eye,position,distance))
+          contacts.push({x:s.x,y:s.y,distance});
+      });
+    }
+    return {...v,targetName,contacts,screen:this.projectToScreen(this.alpineTarget.set(v.x,v.y,v.z))};
   }
 
   private alpineHud(){
@@ -239,7 +267,7 @@ export class GameEngine {
       !this.arena && !this.breakup && !this.crashReplay && !this.jump?.state && !this.chute && !this.recovery &&
       !this.sinkingTime && !this.sunkElapsed && this.aircraft.hull>0 &&
       (this.config.sortie==='free' || this.config.sortie==='circuit' || !this.config.sortie) &&
-      !this.config.skydive && (!this.config.nature || this.config.nature==='fire') && !this.config.volcano &&
+      !this.config.skydive && !this.config.fjord && (!this.config.nature || this.config.nature==='fire') && !this.config.volcano &&
       !this.config.qualification && !this.config.breakwater && !this.hullDrill && !this.config.tasmanDrill;
   }
   private environmentTarget: THREE.WebGLRenderTarget;
@@ -381,7 +409,7 @@ export class GameEngine {
 
   canFinishFreeFlight(){
     return this.canResume() && this.paused && this.logSeconds>0 && !this.logged &&
-      this.config.sortie==='free' && !this.alpine && !this.config.skydive && !this.jump?.state && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
+      this.config.sortie==='free' && !this.alpine && !this.fjord && !this.config.skydive && !this.jump?.state && !this.hullDrill && !this.config.tasmanDrill && !this.sunkElapsed && !this.config.qualification && !this.config.breakwater && !this.config.volcano && !this.config.nature && !this.arena &&
       !this.logPilot && !multiplayer.inRoom && !this.formation?.recovery.seconds;
   }
 
@@ -1154,7 +1182,7 @@ export class GameEngine {
     this.input = new InputManager({
       onLandAction: action=>{
         if(!this.tasman || this.paused || !this.canResume())return;
-        if(action==='destination' && !this.alpine) this.destination=(this.destination+1)%this.flightLandmarks.length;
+        if(action==='destination' && !this.alpine && !this.fjord) this.destination=(this.destination+1)%this.flightLandmarks.length;
         if(action==='engine') this.flight.engineRunning=!this.flight.engineRunning;
         if(action==='parking') this.parkingBrake=!this.parkingBrake;
       },
@@ -1255,7 +1283,7 @@ export class GameEngine {
         this.leadHold.announce(msg.data?.mode,msg.data?.paused);
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
         this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
-      if (!multiplayer.playerId || !this.tasman || this.alpine || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
+      if (!multiplayer.playerId || !this.tasman || this.alpine || this.fjord || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
           !!this.config.milford!==(msg.data?.milford===true) || !!this.config.wanaka!==(msg.data?.wanaka===true) ||
           !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
       const seats=multiplayer.crewSeats(multiplayer.playerId);
@@ -1358,6 +1386,9 @@ export class GameEngine {
     this.recovery=undefined;
     this.tasmanFlight?.dispose();
     this.tasmanFlight=undefined;
+    this.fjordScene?.dispose();
+    this.fjordScene=undefined;
+    this.fjord=undefined;
     this.alpineScene?.dispose();
     this.alpineScene=undefined;
     this.alpine=undefined;
@@ -1513,6 +1544,13 @@ export class GameEngine {
         this.flight.configureLand('cessna','air',new THREE.Vector3(run.x,run.y,run.z),-run.yaw);
         this.flight.throttle=.88;
         this.input.setFlaps(0);
+      }else if(config.milford && config.fjord && this.tasman){
+        const route=config.fjord.route;
+        const {x,y,z,heading}=fjordRoutes[route].start;
+        this.fjord=new FjordPursuit(route,this.tasman.height);
+        this.fjordScene=new FjordScene(this.scene,route,detailedAlps);
+        this.flight.configureLand('corsair','air',new THREE.Vector3(x,y,z),heading);
+        this.input.setFlaps(0);
       }else if(config.milford){
         const entry=alpineFlight && start!=='air'?alpineLeadStart(false,true,queue):milfordStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
@@ -1628,6 +1666,7 @@ export class GameEngine {
         this.formation.milford=!!config.milford;
         if(queue!==undefined)this.formation.milfordQueue=queue;
         this.formation.alpineRescue=this.alpine;
+        this.formation.fjord=this.fjord;
         this.formation.alpineModel=config.model??'cessna';
         this.formation.alpineStart=config.start??'runway';
         const spawn=config.airSpawn;
@@ -2597,6 +2636,18 @@ export class GameEngine {
           if(lead.mission.state==='defeat')this.impactReason='Lead flight ended';
         }
       }
+      if(this.fjord){
+        const visibility=THREE.MathUtils.clamp((.00062-weather.visibilityFog)/.00036,0,1);
+        const state=multiplayer.mySeat==='wingman'?this.fjord.snapshot():
+          this.fjord.update(dt,[this.alpinePilot(),...this.formation?.pursuitPilots()??[]],visibility);
+        this.fjordScene?.update(dt,state,f.position);
+        this.score=state.score;
+        if(state.phase==='safe'||state.phase==='lost'){
+          this.missionState=state.phase==='safe'?'victory':'defeat';
+          this.impactReason=state.reason==='tagged'?'Fighter lock':state.reason==='timeout'?'Time expired':'';
+          this.sound.stopContinuous();
+        }
+      }
       if(this.alpine){
         const state=multiplayer.mySeat==='wingman'?this.alpine.snapshot():
           this.alpine.update(dt,[this.alpinePilot(),...this.formation?.rescuePilots(this.tasman.height)??[]]);
@@ -3100,7 +3151,7 @@ export class GameEngine {
     const rotation=rotationSpeedMs[this.config.model??'cessna'];
     const takeoff=f.telemetry.airspeedMs>=rotation?(this.showTouch?'ROTATE':this.input.keyLabel('pitchUp')+' ROTATE')+' / 10° NOSE UP':
       (this.showTouch?'POWER':this.input.keyLabel('throttleUp')+' POWER')+' / ROTATE AT '+Math.ceil(rotation*1.94384)+' KT';
-    const hint=!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
+    const hint=this.fjord?this.fjord.view(this.alpinePilot()).hint:!f.engineRunning?'ENGINE OFF / '+this.input.keyLabel('engine')+' TO START':this.parkingBrake?'PARKING BRAKE / '+this.input.keyLabel('parking')+' TO RELEASE':
       f.grounded?this.landing?this.landing+' / X BRAKE':this.braking?'BRAKING':(this.config.milford?'RWY 29':this.config.wanaka?'RWY 11':this.config.queenstown?'RWY 05':'RWY 02')+' / '+takeoff:
       this.simTime<this.climbCueUntil?'EASE TO 10° NOSE UP / BUILD SPEED':
       f.gearState && f.gearState!=='DOWN' && f.telemetry.altitudeMeters<75 && f.velocity.y < -1 ? 'CHECK LANDING GEAR' :
@@ -3194,7 +3245,7 @@ export class GameEngine {
     const latestRadio = this.coopCrew.getLatestMessage();
     const radio=latestRadio && this.simTime-latestRadio.time<5.5?latestRadio:undefined;
     const marking=this.canMark();
-    this.touch?.markAvailable(marking,!!this.tasman && !this.alpine && !this.config.tasmanArena && !this.config.skydive && !this.config.tasmanDrill && !this.config.tasmanPilot);
+    this.touch?.markAvailable(marking,!!this.tasman && !this.alpine && !this.fjord && !this.config.tasmanArena && !this.config.skydive && !this.config.tasmanDrill && !this.config.tasmanPilot);
     const crewSignals=marking?{
       radio:radio && {id:radio.id,speaker:radio.speaker,text:radio.text,priority:radio.priority},
       marks:this.coopCrew.getActivePings().map(p=>{
@@ -3394,6 +3445,7 @@ export class GameEngine {
         milford:this.config.milford,wanaka:this.config.wanaka,queenstown:this.config.queenstown,
         airfield: this.tasman && !this.config.tasmanArena ? this.fieldStatus() : undefined,
         alpineRescue:this.alpineHud(),
+        fjord:this.fjordHud(),
         fps: this.smoothedFps,
         speedKnots: this.flight.telemetry.airspeedKnots,
         groundSpeedMs:Math.hypot(this.flight.velocity.x,this.flight.velocity.z),

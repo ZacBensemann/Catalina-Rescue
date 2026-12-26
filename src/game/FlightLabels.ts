@@ -30,6 +30,7 @@ export function modeLabel(config: MissionConfig): string {
   if (config.duel) return config.series ? 'Duel · First to 3' : 'Duel';
   if (config.alpineRescue) return config.alpineRescue.practice ? 'Mountain Rescue · Practice' : 'Mountain Rescue';
   if (config.skydive) return config.wanaka?'Wānaka Skydive':'Motueka Skydive';
+  if (config.fjord) return 'Fjord Pursuit';
   if (config.milford) return 'Milford Sound · Piopiotahi';
   if (config.queenstown) return 'Queenstown · Lake Wakatipu';
   if (config.wanaka) return 'Wānaka · Southern Lakes';

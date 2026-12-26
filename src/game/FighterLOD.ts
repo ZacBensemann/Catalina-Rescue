@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // A single opaque draw at long range. The four silhouettes retain their
 // characteristic span, wing kink, nose length, canopy, fin and paint.
-function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
+export function silhouette(kind:string,section?:-1|1|2,fragment?:BufferGeometry[]){
   const corsair=kind==='corsair',zero=kind==='zero',mustang=kind==='mustang';
   const paint=mustang?0xc5cfd6:zero?0x17473e:corsair?0x183956:0x53634d;
   const span=mustang?5.65:zero?6:corsair?6.25:5.62;

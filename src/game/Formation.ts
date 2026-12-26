@@ -7,6 +7,7 @@ import {formationEngines} from './FormationEngines.ts';
 import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
 import {joinPosition} from './JoinPosition';
 import {alpineJoin} from './AlpineJoin';
+import type {FjordPursuit} from './FjordPursuit';
 import type {AlpinePilot,AlpineRescue} from './AlpineRescue';
 import {outside,tagReentry} from './TagRound';
 import {Quaternion, Scene, Vector3} from 'three';
@@ -50,6 +51,7 @@ export class Formation {
   milfordQueue=15;
   alpineFlight=false;
   alpineRescue?:AlpineRescue;
+  fjord?:FjordPursuit;
   private lastWet=-Infinity;
   alpineModel:NonNullable<MissionConfig['model']>='cessna';
   alpineStart:NonNullable<MissionConfig['start']>='air';
@@ -110,6 +112,7 @@ export class Formation {
     this.scores?.sync(world.extra.scores);
     this.breakwater?.sync(world.extra.breakwater);
     this.alpineRescue?.sync(world.extra.alpineRescue);
+    this.fjord?.sync(world.extra.fjord);
     this.fireCoop?.read();
     if(world.mission.state!=='playing' && this.evacCoop){
       const {x,y,z}=f.position;
@@ -180,6 +183,7 @@ export class Formation {
       .filter(w=>w.flightId===id && w.pose.hull>0).map(w=>w.pose.pos);
     if(this.alpineFlight){
       if(!this.matchesAlpine(world))return;
+      this.fjord?.sync(world.extra.fjord);
       // Remember the lead's original runway layout even if room membership
       // changes before we take over the flight.
       if(this.milford)this.milfordQueue=validQueue(world.extra.milfordQueue)?world.extra.milfordQueue:15;
@@ -325,6 +329,7 @@ export class Formation {
   private validAlpineRegion(){
     return Number(this.queenstown)+Number(this.wanaka)+Number(this.milford)===1 && !this.tasmanArena && this.mode==='free' &&
       !this.nature && !this.evacCoop && !this.duel && !this.carrierStart &&
+      (!this.fjord || this.milford && this.alpineModel==='corsair' && this.alpineStart==='air' && this.alpineSpawn===undefined) &&
       (this.queenstown || !this.alpineRescue) && this.validAlpineSpawn(this.alpineSpawn) &&
       (this.alpineSpawn===undefined || this.alpineStart==='air');
   }
@@ -333,6 +338,8 @@ export class Formation {
     const x=world.extra;
     return this.validAlpineRegion() && x?.alpineFlight===true && x.map==='lagoon' && x.sortie==='free' &&
       !x.tasmanArena && !x.nature && !x.volcano && !x.duelist && !x.carrierStart &&
+      (this.fjord ? !!x.fjord && typeof x.fjord==='object' && 'routeIndex' in x.fjord &&
+        x.fjord.routeIndex===this.fjord.routeIndex : x.fjord===undefined) &&
       this.validAlpineSpawn(x.alpineSpawn) &&
       (this.queenstown?x.queenstown===true:!x.queenstown && x.alpineRescue===undefined) &&
       (this.wanaka?x.wanaka===true:!x.wanaka) &&
@@ -344,8 +351,16 @@ export class Formation {
   /** Only the lead may credit a rescue. A dry pass can spot the raft but
    * pulling alongside also requires a wet hull at lake level. */
   rescuePilots(terrain?:AlpineTerrain):AlpinePilot[]{
+    if(this.wanaka || this.milford || !this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return [];
+    return this.livePilots(terrain);
+  }
+
+  pursuitPilots():AlpinePilot[]{
+    return this.fjord && net.isHost?this.livePilots():[];
+  }
+
+  private livePilots(terrain?:AlpineTerrain):AlpinePilot[]{
     const crew:AlpinePilot[]=[];
-    if(this.wanaka || this.milford || !this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
     for(const w of net.getInterpolatedWingmen(undefined,500)){
       if(w.flightId!==this.flightId || w.name!==this.mode || !(w.pose.hull>0) ||
         !net.players.some(p=>p.id===w.id && !p.host && p.seat==='wingman' && p.ready))continue;
@@ -365,6 +380,7 @@ export class Formation {
     const shared=latest && id!==undefined && latest.extra?.flightId===id && this.matchesAlpine(latest)?latest:null;
     if(shared){
       this.alpineRescue?.sync(shared.extra?.alpineRescue);
+      this.fjord?.sync(shared.extra?.fjord);
       const smooth=net.getInterpolatedSnapshot();
       const lead=smooth?.extra?.flightId===id && smooth && this.matchesAlpine(smooth)?smooth:shared;
       const pilot=net.players.find(p=>p.host);
@@ -536,7 +552,8 @@ export class Formation {
         ship:this.pose(f,hull),turret:idle,mission,objectives:[],enemies:[],
         extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:this.queenstown||undefined,
           wanaka:this.wanaka||undefined,milford:this.milford||undefined,alpineFlight:true,
-          milfordQueue:this.milford?(validQueue(this.milfordQueue)?this.milfordQueue:15):undefined,
+          fjord:this.fjord?.snapshot(),
+          milfordQueue:this.milford && !this.fjord?(validQueue(this.milfordQueue)?this.milfordQueue:15):undefined,
           alpineModel:this.alpineModel,alpineStart:this.alpineStart,alpineSpawn:this.alpineSpawn,
           alpineRescue:this.alpineRescue?.snapshot(),
           alpineRunning:f.engineRunning,livery:this.pilotPaint,difficulty:this.difficulty,

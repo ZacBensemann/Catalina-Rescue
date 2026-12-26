@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier';
 import {Volcano} from './Volcano';
 import {FireScene} from './FireScene';
+import {fjordInterceptor} from './FjordScene';
 import {freightPier} from './FreightDepot';
 import {FormationShow} from './FormationShow';
 import {arch,stoneAt} from './NatureArch';
@@ -638,6 +639,7 @@ export class DispatchProps {
   private readonly root=new T.Group();
   readonly canyon?:ReturnType<typeof canyon>;
   private readonly escorts:T.Mesh[]=[];
+  private hunters?:T.Mesh[];
   private depot?:FuelDepot;
   private battery?:CoastalRadar;
   private flare?:T.Sprite;
@@ -694,6 +696,11 @@ export class DispatchProps {
         ambient:new WeatherSystem('tropical_squall'),wind:new T.Vector3()};
     }
     else if(opts.sortie==='tasman'){
+      if(opts.fjord){
+        const hunter=fjordInterceptor();
+        this.hunters=[hunter,hunter.clone()];
+        this.root.add(...this.hunters);
+      }
       if(opts.milford)this.root.add(milfordScenery(opts.start));
       else if(opts.wanaka){
         if(opts.start==='bay'||opts.start==='hawea')this.root.add(wanakaShore(opts.start));
@@ -790,6 +797,26 @@ export class DispatchProps {
       const {weather,ambient,wind}=this.storm;
       wind.set(0,0,0);
       weather.update(seconds,camera.position,ambient.getState(),wind,camera);
+    }
+    if(this.hunters && camera){
+      // Camera-space echelon keeps both banked silhouettes above the
+      // Corsair even when a docked room narrows the gap between panels.
+      const projection=camera.projectionMatrix.elements;
+      const aspect=camera.aspect;
+      const yaw=Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]);
+      for(let i=0;i<2;i++){
+        const f=this.hunters[i],side=i?1:-1;
+        f.visible=aspect>=1;
+        if(!f.visible)continue;
+        const phase=.45*seconds+1.2*i;
+        const w=Math.min(.076,.108/aspect)*(i?.8:1);
+        const depth=5.65*projection[0]/w;
+        const offset=side*(w*1.11+.012*Math.sin(phase));
+        const line=(i?.248:.322)+.022*Math.cos(phase);
+        f.position.set(offset*2*depth/projection[0],(1-2*line+projection[9])*depth/projection[5],-depth)
+          .applyMatrix4(camera.matrixWorld);
+        f.rotation.set(-.029,yaw+Math.PI+side*.31,side*.34+.15*Math.sin(phase),'YXZ');
+      }
     }
     for(let i=0;i<this.escorts.length;i++){
       const f=this.escorts[i],phase=seconds*.32+i*1.4;

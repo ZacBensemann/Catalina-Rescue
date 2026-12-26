@@ -39,7 +39,7 @@ export function installDispatchPreview(root:HTMLElement,lobby:LobbyUI){
         scene.update(selected);
         previous=key;
         Object.assign(canvas.dataset,{map:previewRegion(selected),
-          skydive:String(!!selected.skydive),model:selected.model,previewSortie:selected.sortie,start:selected.start,rules:selected.rules});
+          fjordRoute:selected.fjord?String(selected.fjordRoute):'',skydive:String(!!selected.skydive),model:selected.model,previewSortie:selected.sortie,start:selected.start,rules:selected.rules});
       }
       requestAnimationFrame(()=>{
         if(ticket===requested && scene && lobby.isVisible() && !root.classList.contains('scene-ready'))root.classList.add('scene-ready');

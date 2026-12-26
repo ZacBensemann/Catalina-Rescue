@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 33, 'multi': 22}[group])
+        expect(choices).to_have_count({'solo': 34, 'multi': 23}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -79,7 +79,7 @@ def check(browser, mobile):
     def choose(group, mode, sortie, **fields):
         select(group, mode)
         expect(room).to_be_hidden()
-        preview('tasman' if sortie in ('queenstown', 'alpine', 'wanaka', 'milford', 'skydive') else sortie)
+        preview('tasman' if sortie in ('queenstown', 'alpine', 'wanaka', 'milford', 'fjord', 'skydive') else sortie)
         if 'fight_rules' in fields:
             expect(scene).to_have_attribute('data-rules', fields['fight_rules'])
         if 'pacific_start' in fields:
@@ -96,7 +96,7 @@ def check(browser, mobile):
         expect(page.locator('[data-mode-group]:visible')).to_have_count(2)
         expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'true')
         expect(modes).to_be_visible()
-        expect(choices).to_have_count(33)
+        expect(choices).to_have_count(34)
         expect(setup).to_be_visible()
         expect(room).to_be_hidden()
         expect(solo.locator(':focus')).to_have_count(0)
@@ -186,8 +186,24 @@ def check(browser, mobile):
         choose('solo','queenstown','queenstown',nz_start='peaks')
         expect(starts.locator('[value=hawea]')).to_have_count(0)
         preview('tasman',map='queenstown',start='peaks')
+        for group, mode in [('solo','fjord'), ('multi','coop-fjord')]:
+            choose(group, mode, 'fjord', fjord_route='0')
+            preview('tasman', map='milford', model='corsair', start='air')
+            expect(page.locator('.dispatch h2')).to_have_text('Fjord Pursuit')
+            expect(page.locator('#match-fields > p').first).to_contain_text('below 300 m')
+            for control in ('nz-options','pacific-options','aircraft-options','escort-options','naval-options','alpine-options'):
+                expect(page.locator('#'+control)).to_be_hidden()
+            expect(page.locator('#fjord-route option')).to_have_text(['Sound to Sea','Homeward Run','Stirling Switchback'])
+            for route, finish in enumerate(('Tasman Sea','Bowen approach','Open channel')):
+                page.select_option('#fjord-route',str(route))
+                expect(page.locator('#fjord-route-note')).to_contain_text(finish)
+            if group=='solo':
+                expect(launch).to_have_text('Start pursuit')
+            page.screenshot(path=shots / f'mode-{mode}-{name}.png')
+            page.select_option('#fjord-route','0')
         for group, mode in [('solo','alpine'), ('multi','coop-alpine')]:
             choose(group, mode, 'alpine', alpine_route='0', alpine_entry='search')
+            expect(page.locator('#fjord-options')).to_be_hidden()
             preview('tasman', map='queenstown', model='catalina', start='air')
             expect(page.locator('.dispatch h2')).to_have_text('Mountain Rescue')
             expect(page.locator('#alpine-route option')).to_have_count(3)

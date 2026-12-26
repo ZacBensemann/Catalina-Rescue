@@ -21,6 +21,8 @@ export type DispatchOptions={
   queenstown?:boolean;
   wanaka?:boolean;
   milford?:boolean;
+  fjord?:boolean;
+  fjordRoute?:number;
   skydive?:boolean;
 };
 
@@ -39,6 +41,9 @@ function stance(options:DispatchOptions){
 
 // Both Air Tag and dogfights start airborne over Lake Wānaka.
 function sceneryStart(options:DispatchOptions){
+  // Outbound opens onto the sound, homeward frames NZMF, the switchback
+  // swings past the waterfall. All three are airborne fighter starts.
+  if(options.fjord)return options.fjordRoute===1?'air':options.fjordRoute===2?'falls':'bay';
   return options.wanaka && options.sortie!=='tasman'?'bay':options.start;
 }
 
@@ -116,10 +121,11 @@ export class DispatchScene {
       ortho.updateProjectionMatrix();
     }
     if(!old || old.map!==options.map || old.queenstown!==options.queenstown || old.wanaka!==options.wanaka || old.milford!==options.milford ||
+       old.fjord!==options.fjord || old.fjordRoute!==options.fjordRoute ||
        old.canyonReverse!==options.canyonReverse || old.sortie!==options.sortie || old.carrier!==options.carrier ||
        old.start!==options.start || old.naval!==options.naval || old.rules!==options.rules || old.model!==options.model){
       this.props?.dispose();
-      this.props=new DispatchProps(this.scene,options);
+      this.props=new DispatchProps(this.scene,options.fjord?{...options,start:sceneryStart(options)}:options);
     }
     if(options.skydive && !this.jumper){
       this.jumper=dispatchJumper();
@@ -172,7 +178,8 @@ export class DispatchScene {
     const t=this.seconds, w=this.width,h=this.height;
     const recovery=opts.sortie==='qualification';
     const air=stance(opts)==='air', r=plane.subjectRadius;
-    const overlook=opts.milford?milfordViews[opts.start]:opts.wanaka?wanakaViews[sceneryStart(opts)]:undefined;
+    const start=sceneryStart(opts);
+    const overlook=opts.milford?milfordViews[start]:opts.wanaka?wanakaViews[start]:undefined;
     const root=plane.root;
     root.position.x=root.position.z=0;
     if(recovery){
@@ -186,6 +193,7 @@ export class DispatchScene {
       const height=opts.sortie==='tasman' && overlook?overlook.height:scenic?(opts.start==='peaks'?940:opts.start==='bay'?420:250):120;
       root.position.y=height+Math.sin(t*.32)*.95;
       root.rotation.set(.042+.015*Math.cos(t*.45),0,-.17+.086*Math.sin(t*.29),'YXZ');
+      if(opts.fjord)root.rotation.z=(opts.fjordRoute===2?1:-1)*(.31+.091*Math.sin(t*.49));
     }else{
       const drop=opts.model==='catalina'?2.85:opts.model==='mitchell'?2.35:1.5;
       root.position.y=(opts.carrier?18:4)+drop;
@@ -243,9 +251,9 @@ export class DispatchScene {
       y=air ? .65 : .63;
       const span=horizontalSpan/(distance*aspect);
       pitch=Math.atan(Math.min(air ? .34 : .19,(air ? .23 : .12)*span))+.009*Math.sin(.18*t);
-      if(opts.milford && opts.start!=='air'){
-        y=opts.start==='peaks'?.59:.65;
-        pitch=Math.atan(Math.min(.32,(opts.start==='peaks'?.31:air?.215:.13)*span))+.012*Math.sin(.14*t);
+      if(opts.milford && start!=='air'){
+        y=start==='peaks'?.59:.65;
+        pitch=Math.atan(Math.min(.32,(start==='peaks'?.31:air?.215:.13)*span))+.012*Math.sin(.14*t);
       }
     }
     const canyon=this.props?.canyon;

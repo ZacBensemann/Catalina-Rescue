@@ -80,7 +80,7 @@ export function alpineJoin(f:FlightDynamics,world:WorldSnapshot,slot:number,
   const rank=Math.floor(slot/2);
   // Milford's arrival heads opposite takeoff. Two narrow files keep rear
   // arrivals on the open-water glide path instead of high over the cliffs.
-  const approach=alpineStart==='air' && !alpineSpawn && Math.abs(strip.cross)<350 &&
+  const approach=!world.extra?.fjord && alpineStart==='air' && !alpineSpawn && Math.abs(strip.cross)<350 &&
     (milford?strip.along>800 && direction.x*Math.sin(milfordCourse)+direction.z*Math.cos(milfordCourse)>0:strip.along< -800);
   const final=milford && approach;
   const trail=final?135+90*rank:125+60*rank;

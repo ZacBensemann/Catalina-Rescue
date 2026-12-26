@@ -81,6 +81,7 @@ for(const [map,spawn,pos] of [
     assert.equal(room.wanakaBlocked,undefined);
     assert.equal(room.wanakaBattleBlocked,undefined);
     assert.equal(room.milfordBlocked,undefined);
+    assert.equal(room.fjordBlocked,undefined);
     const received=wait(guest,'snapshot');
     assert.ok(host.broadcastWorldSnapshot(snapshot,150));
     const world=await received;
@@ -89,6 +90,15 @@ for(const [map,spawn,pos] of [
     const reply=wait(host,'wingman');
     assert.ok(guest.sendWingmanState({flightId:81,name:'free',airframe:'rescue',pose:ship,turret}));
     assert.deepEqual((await reply).pose,ship);
+    if(map==='milford'){
+      const fjord={routeIndex:1,phase:'recon',seconds:360,point:0,score:0,lock:0,hunters:[]};
+      const pursuit={...extra,flightId:82,alpineModel:'corsair',fjord};
+      delete pursuit.alpineSpawn;
+      const launched=wait(guest,'snapshot');
+      assert.ok(host.broadcastWorldSnapshot({...snapshot,extra:pursuit},250));
+      assert.deepEqual((await launched).extra,pursuit);
+      assert.deepEqual(await guest.browseRooms(),[{...listing,players:2,active:true,mode:'fjord'}]);
+    }
     if(map!=='queenstown')return;
     // Reuse both connections to verify that a rescue has a distinct public
     // identity while its private search route travels only to the wing.
@@ -171,7 +181,7 @@ test('A listing request cannot carry an existing ticket, private code or profile
   net.leaveRoom();
   assert.equal(await net.joinListing('12345','Crew'),null);
   assert.equal(await net.joinListing(listing,'Crew'),null);
-  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,milford:true,alpineFlight:true,alpineRescue:true});
+  assert.deepEqual(messages[1],{t:'join',listing,name:'Crew',v:1,arenaCodec:2,queenstown:true,wanaka:true,wanakaBattle:true,milford:true,fjord:true,alpineFlight:true,alpineRescue:true});
   await net.joinRoom('12345','Crew');
   assert.equal(messages[2].scoreTicket,'private');
 });

@@ -33,6 +33,11 @@ export function wanakaBrief(start:string,touch:boolean,shared:boolean):Brief{
   return ['Wānaka · NZWF',crew+(start==='cold'?cold:route+nav),'Fly NZWF'];
 }
 
+export function fjordBrief(shared:boolean):Brief{
+  const orders='Fly below 300 m over the recon boat. Hide behind cliffs as you escape down the valley.';
+  return ['Fjord Pursuit',orders+(shared?' Join as Wingman.':''),'Start pursuit'];
+}
+
 export function alpineBrief(practice:boolean,shared:boolean):Brief{
   const search=practice?'Start on final approach. ':
     'Spend 2 s within 400 m of the ridge marker, 70–460 m above it. ';
@@ -162,6 +167,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         'Race the circuit'];
     case 'wanaka': return wanakaBrief('runway',touch,false);
     case 'milford': return milfordBrief('bay',touch);
+    case 'fjord': return fjordBrief(false);
     case 'tasman': {
       const key=briefingKeys();
       return ['Tasman Bay',

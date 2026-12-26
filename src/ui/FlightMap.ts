@@ -7,6 +7,7 @@ import {formationGuide} from './FormationGuide';
 import type { HudSnapshot, IslandInfo } from '../types';
 import {lakeDatum,queenstownLandmarks,queenstownRunway} from '../world/QueenstownGrid';
 import {wanakaDatum,wanakaLandmarks,wanakaRunway} from '../world/WanakaGrid';
+import {fjordRoutes} from '../game/FjordRoutes';
 import {milfordDatum,milfordLandmarks,milfordRunway} from '../world/MilfordGrid';
 import { landmarks, runwayPosition } from '../world/Tasman';
 import './flight-map.css';
@@ -690,7 +691,28 @@ export class FlightMap {
         c.fillText(name,left,top);
       }
     }
-    if(chart && snap.alpineRescue){
+    if(chart && snap.fjord){
+      const {x,z,point,radius,routeIndex,hunters}=snap.fjord;
+      const course=fjordRoutes[routeIndex].points;
+      const end=this.expanded?course.length:Math.min(course.length,point+3);
+      // Show the bend beyond the objective before the HUD hands it over.
+      c.save();
+      c.setLineDash([5,4]);c.lineWidth=2;
+      c.strokeStyle='#ffce65';
+      line(w/2,h/2,X(x),Y(z));
+      c.setLineDash([]);
+      c.beginPath();c.arc(X(x),Y(z),Math.max(7,px*radius),0,tau);
+      c.fillStyle='#ffbd4438';c.fill();c.stroke();
+      c.strokeStyle='#a6f8ffd6';
+      for(let i=point+1;i<end;i++){
+        const p=course[i-1],q=course[i];
+        line(X(p.x),Y(p.z),X(q.x),Y(q.z));
+        dot(X(q.x),Y(q.z),3,'#affafc');
+      }
+      c.restore();
+      marker(x,z,'#ffcc69','gate');
+      for(const hunter of hunters)marker(hunter.x,hunter.z,'#ff6863','enemy');
+    }else if(chart && snap.alpineRescue){
       const {x,z,phase}=snap.alpineRescue;
       c.save();
       c.setLineDash([5,4]);

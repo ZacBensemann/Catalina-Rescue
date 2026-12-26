@@ -64,7 +64,9 @@ const natureCards:Category['modes']=[
   ['tag',natureNames.tag,'Stay free or pass the tag','M4 3h9l9 9 -10 10 -9 -9V3ZM7 8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']
 ];
 const alpineIcon='M2 17 9 4l5 9 3-5 5 9M6 10l3 2 3-2M2 20q3-2 5 0t5 0t5 0t5 0';
+const fjordIcon='M2 4l5 12 3-6m4 0 3 6 5-12M12 17V3m-4 4 4-4 4 4M2 21q3-2 5 0t5 0t5 0t5 0';
 solo.modes.push(['alpine','Mountain Rescue','Find three hikers above Lake Wakatipu',alpineIcon]);
+solo.modes.push(['fjord','Fjord Pursuit','Scout a boat and escape through Milford Sound',fjordIcon]);
 solo.modes.push(...natureCards,
   ['operation','Relief operations','Three missions shaped by your results','M4 6h16v15H4zM9 3h6v5H9zM12 11v7M8.5 14.5h7'],
   ['cargo',natureNames.cargo,'Deliver cargo and answer relief calls','M2 7l10 -5 10 5v10l-10 5 -10 -5ZM2 7l10 5 10 -5M12 12v10M7 5l10 5v5'],
@@ -81,6 +83,7 @@ for(const [id,name,detail,path] of natureCards){
 }
 multi.modes.push(['coop-volcano','Volcanic Evacuation','Share pickups and fly survivors home',solo.modes.find(m=>m[0]==='volcano')![3]]);
 multi.modes.push(['coop-alpine','Mountain Rescue','Scout the ridge and share the lake rescue',alpineIcon]);
+multi.modes.push(['coop-fjord','Fjord Pursuit','Evade pursuit together in Milford Sound',fjordIcon]);
 const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','flags','hop'].includes(id));
 solo.modes.push(...flight.modes);
 for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
@@ -102,6 +105,7 @@ function sortie(id:string){
   if(id==='coop-wanaka')return 'wanaka';
   if(id==='coop-milford')return 'milford';
   if(id==='alpine'||id==='coop-alpine')return 'alpine';
+  if(id==='fjord'||id==='coop-fjord')return 'fjord';
   if(id==='qualification'||id==='skydive'||id==='operation'||natureMode(id)||id==='coop-volcano')return id;
   if(id==='custom'||id==='coop-custom')return '';
   if(['formation','naval','breakwater','coastal','coop-coastal','blackout','coop-blackout','deck'].includes(id))return 'free';

@@ -6,6 +6,7 @@ import {NavalSight} from './NavalSight';
 import {DeckDisplay} from './DeckDisplay';
 import {RescueDisplay} from './RescueDisplay';
 import {AlpineDisplay} from './AlpineDisplay';
+import {FjordDisplay,fjordResult} from './FjordDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
 import {natureNames} from '../game/FlightLabels';
 import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
@@ -214,6 +215,7 @@ export class HudUI {
   private readonly crewSignals:CrewSignals;
   private readonly sortieReport:SortieReport;
   private readonly alpine:AlpineDisplay;
+  private readonly fjord:FjordDisplay;
   private readonly nature: NatureDisplay;
   private readonly navalSight:NavalSight;
   private readonly deck: DeckDisplay;
@@ -304,6 +306,7 @@ export class HudUI {
     this.sortieReport=new SortieReport(this.readouts.get('#end-summary')!.parentElement!);
     this.trial=new CircuitDisplay(this.container);
     this.alpine=new AlpineDisplay(this.container,callbacks.onAlpineAssist);
+    this.fjord=new FjordDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
     this.navalSight=new NavalSight(this.container,callbacks.onOrdnance);
     this.deck=new DeckDisplay(this.container);
@@ -1196,7 +1199,7 @@ export class HudUI {
         gear.setAttribute('aria-label', 'Landing gear ' + state.toLowerCase());
       }
     }
-    if (snap.airfield) {
+    if (snap.airfield && !snap.fjord) {
       const airport=snap.airfield.milford || snap.milford?'NZMF':
         snap.airfield.wanaka || snap.wanaka?'NZWF':snap.airfield.queenstown?'NZQN':'';
       pill = snap.airfield.model + ' / ' + snap.airfield.clock + (airport?' / '+airport+' · '+snap.airfield.asl+' m ASL':'');
@@ -1247,6 +1250,12 @@ export class HudUI {
       setReadout(guide,'');
     }
     this.alpine.update(snap,this.assistHint);
+    const fjordTurn=this.fjord.update(snap);
+    this.container.classList.toggle('fjord-flight',!!snap.fjord);
+    if(snap.fjord){
+      pill='FJORD PURSUIT / '+snap.fjord.score+' PTS';
+      setReadout(guide,snap.fjord.hint);
+    }
     if(snap.alpineRescue){
       pill='NZQN · '+snap.alpineRescue.name.toUpperCase()+' / '+snap.score+' PTS';
       setReadout(guide,snap.alpineRescue.hint);
@@ -1275,7 +1284,8 @@ export class HudUI {
     this.drawCompassTape(snap.headingDeg);
     const evacTurn=this.evac.update(snap,snap.volcano?clockText(snap.volcano.seconds):'');
     const natureTurn=this.nature.update(snap);
-    if(snap.alpineRescue && !snap.peekBehind)this.drawCourse(normalizeAngleDelta(snap.alpineRescue.bearing-snap.headingDeg));
+    if(fjordTurn!=null)this.drawCourse(fjordTurn);
+    else if(snap.alpineRescue && !snap.peekBehind)this.drawCourse(normalizeAngleDelta(snap.alpineRescue.bearing-snap.headingDeg));
     else if(natureTurn!=null && !snap.peekBehind)this.drawCourse(natureTurn);
     else if(evacTurn!=null && !snap.peekBehind)this.drawCourse(evacTurn);
     else if(this.route.bearing!=null && snap.arena?.signal!=='lost' && !snap.arena?.winner && !snap.peekBehind){
@@ -1625,13 +1635,19 @@ export class HudUI {
       setReadout(q('#btn-end-lobby'),net.inRoom?'CREW LOBBY':'MAIN MENU');
       q('#btn-end-leave').hidden=!net.inRoom;
       q('#btn-end-restart').hidden=!!snap.standings && !snap.standings.lead || !!snap.duel && (!snap.duel.lead || snap.duel.result==='cancelled');
-      if((snap.nature || snap.volcano || snap.alpineRescue) && net.inRoom && !net.isHost){
+      if((snap.nature || snap.volcano || snap.alpineRescue || snap.fjord) && net.inRoom && !net.isHost){
         q('#btn-end-restart').hidden=true;
         if(snap.standings?.rejoin){
           setReadout(q('#end-title'),'Replacement aircraft');
           setReadout(q('#end-summary'),'Rejoining your crew in '+Math.ceil(snap.standings.rejoin)+' s · '+snap.score+' team points');
           return;
         }
+      }
+      if(snap.fjord){
+        const result=fjordResult(snap.fjord,snap.impactReason);
+        setReadout(q('#end-title'),result.title);
+        setReadout(q('#end-summary'),result.summary);
+        return;
       }
       if(snap.alpineRescue){
         const r=snap.alpineRescue,ok=r.phase==='saved';
