@@ -114,7 +114,8 @@
 - [x] ~~**Honeycomb Alpha/Bravo/Charlie + Xbox + Standard Flight Controller Auto-Detection Driver Suite:** Auto-detects plugged-in USB hardware by VID/PID (`294b:1900` Alpha Yoke, `294b:1901` Bravo Throttle, `294b:1903` Charlie Rudder Pedals, `045e:*` Xbox, `046d:c215` Logitech E3D, Thrustmaster, Saitek, VKB, CH), fuses yoke + twin-lever thrust + rudder + auto-calibrating toe brakes, and displays rig telemetry in `LobbyUI.ts`.~~ *(Completed 2026-12-17 by Neon — `tests/controllers.mjs` 79/79 passing)*
 - [x] ~~Add differential twin-engine thrust with single-engine failure and asymmetric yaw in Catalina arena battles.~~ *(Completed 2026-12-20 by Codex — `81e4896`)*
 - [x] ~~Extend engine failures to co-op and duels.~~ *(Codex, 2026-12-26, `3a52c67` — Catalina formation damage, differential yaw, crew warnings and repair.)*
-- [ ] Add optional prop-pitch and radiator cowl-flap heat management.
+- [x] ~~Add optional prop-pitch and radiator cowl-flap heat management.~~ *(Codex, 2026-12-26, `bfc5f8a` — Manual mode with independent control axes, heat guidance and cockpit feedback.)*
+- [ ] Verify spare physical lever mappings through takeoff, high-power climb and cruise on the Bravo.
 - [x] ~~**Plug-and-Play Logitech Extreme 3D Pro USB Joystick (`VID_046D&PID_C215`):** 10-axis Windows DirectInput (`axes[5]` twist rudder, `axes[6]` throttle slider, `axes[9]` POV hat) + 4-axis fallback, auto-assign to Pilot, trigger fire, winch/flaps/assist/cam buttons, and live Dispatch telemetry.~~ *(Completed 2026-12-16 by Neon — `3f601e4`, logged in `CHANGELOG.md`)*
 - [x] ~~**True Unassisted 6-DOF Roll/Pitch/Stall/Dive Physics:** Removed forced Flight Assist on Rescue & Circuit sorties and cruise-speed stall blocker so full roll spirals continuously without a bank cap, full aft pitch stalls cleanly, and full forward push dives vertically.~~ *(Completed 2026-12-16 by Neon — `68e7155`, logged in `CHANGELOG.md`)*
 

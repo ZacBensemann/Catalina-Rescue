@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex `bfc5f8a` — Manual engine management in EngineControls, FlightDynamics, GameEngine, types, ControlBindings, InputManager, FlightSettings, HudUI, flight-settings.css and engine-readout.css. Catalina, Mitchell, LandPlane, CatalinaTextures and SoundEngine reflect RPM. See GAME_DESIGN.md. Updated package.json and engine tests. All 1,513 npm tests passed and public npm run build passed with the existing chunk warning. Edge verified keyboard controls, automatic circuit override, preference persistence and in-flight adjustments on desktop and emulated phone. Physical hardware remains untested.
+
 - Codex verified Fly v100 (`3a52c67`) in Singapore and updated HANDOFF.md. HTTP health passed. Both Edge pilots launched into a private production duel with the new bundle and healthy engines. Failure and recovery used local fixtures only. The local history passed desktop and mobile checks with 42 milestones and 123 captures.
 
 - Codex `3a52c67` — Catalina combat engine damage and recovery in Formation, FormationEngines, FormationSmoke, GameEngine, types, CrewLink, HudUI and stall-cue.css. See GAME_DESIGN.md. Updated package.json, tests/hosted.py and formation and duel tests. All 1,501 npm tests passed. Public npm run build passed with its existing chunk warning. Edge fixtures verified asymmetric damage, windmilling, partial and full co-op repair, duel lockout and the guest cue through a local relay with simulated hull damage.

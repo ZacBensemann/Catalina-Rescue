@@ -373,6 +373,7 @@ Overall estimate|6.2|9.5|
 
 ## Verified milestones
 
+- 2026-12-26 · `bfc5f8a` · Manual engine settings for local pilots, lever bindings, temperature readouts, cockpit RPM and sound. Automatic for AI, remote pilot input and timed circuits.
 - 2026-12-26 · `3a52c67` · Single-engine Catalina flight in formation combat. Local and remote aircraft share the existing hull signal.
 - 2026-12-26 · `6ca066b` · Cessna and Spitfire fittings in flight and in the hangar. All eight matched views retained their draw counts.
 - 2026-12-26 · `d9a082b` · Time trial debriefs compare a recorded personal best and the current lap on all six courses. Times without a trace keep split comparisons only.
