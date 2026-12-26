@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Player-flown Tasman rescue · Codex · `739e77e`
+### Player-flown Tasman rescue · Codex · `739e77e` · Fly v84
+
+- Production health passed. Two Edge sessions in one private Fly room completed bailout, SOS, flare, taxi from 145 m and pickup. The wingman reported boarding at 57 m and 15 kt. Both pilots saw Crew rescued.
 
 - Added sinking or bailout entry, steerable descent, shared raft coordinates, separate rescue aircraft, water or airborne approaches, shared pickup and an AI launch if all rescuers leave. See GAME_DESIGN.md under Game Feel.
 - Changed src/game/{Bailout,GameEngine,TasmanContact,TasmanFlight,TasmanRescue}, graphics/TasmanRescueScene, startGame, types, ui/{CrewLink,HudUI,LobbyUI,ModeLibrary,TasmanBailPanel,TasmanRescuePanel}, crew and Tasman styles, package.json and tests for crew, contacts, bailouts, transfer and hosted pickup.
