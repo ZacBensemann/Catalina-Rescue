@@ -1,3 +1,6 @@
+import type { EdgePass } from './EdgePass';
+import type { ContactPass } from './ContactPass';
+type DetailMode = 'off' | 'smaa' | 'contact';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -17,6 +20,7 @@ export const CinematicGradeShader = {
   name: 'CinematicGradeShader',
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
+    uExternalAA: { value: false },
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1920, 1080) },
     uGForce: { value: 1 },
@@ -35,6 +39,7 @@ export const CinematicGradeShader = {
   fragmentShader: /* glsl */ `
     precision highp float;
     uniform sampler2D tDiffuse;
+    uniform bool uExternalAA;
     uniform float uTime;
     uniform vec2 uResolution;
     uniform float uGForce;
@@ -68,6 +73,7 @@ export const CinematicGradeShader = {
     vec3 sceneColor(vec2 uv){
       vec3 center=texture2D(tDiffuse,uv).rgb;
       vec2 px=1.0/uResolution;
+      if(uExternalAA)return center;
       float l=luma(center);
       float w=luma(texture2D(tDiffuse,uv-vec2(px.x,0.)).rgb);
       float e=luma(texture2D(tDiffuse,uv+vec2(px.x,0.)).rgb);
@@ -268,6 +274,7 @@ export class PostFX {
   /** Update the camera used by the render pass (e.g. if the camera object is swapped). */
   public setCamera(camera: THREE.PerspectiveCamera): void {
     this.renderPass.camera = camera;
+    this.contact?.setCamera(camera);
   }
 
   /** UV height from the bottom of the screen. Looking down brings the
@@ -314,7 +321,57 @@ export class PostFX {
     this.gradePass.uniforms.uGradeStrength.value = THREE.MathUtils.clamp(v, 0, 1);
   }
 
-  /** Disable to fall back to a direct renderer.render() (e.g. low-end mode). */
+  private requestedDetail: DetailMode = 'off';
+  private edge?: EdgePass;
+  private contact?: ContactPass;
+
+  get activeDetail(): DetailMode {
+    return this.contact ? 'contact' : this.edge ? 'smaa' : 'off';
+  }
+
+  // Optional chunks never enter the normal flight's startup path. Check the
+  // request again after each import because settings and GPU pressure change.
+  public async setDetail(mode: DetailMode): Promise<void> {
+    if (this.requestedDetail === mode) return;
+    this.requestedDetail = mode;
+    if (this.contact) {
+      this.renderPass.enabled = true;
+      this.composer.removePass(this.contact);
+      this.contact.dispose();
+      this.contact = undefined;
+    }
+    if (mode === 'off') {
+      if (this.edge) {
+        this.composer.removePass(this.edge);
+        this.edge.dispose();
+        this.edge = undefined;
+        this.gradePass.uniforms.uExternalAA.value = false;
+      }
+      return;
+    }
+
+    try {
+      const { EdgePass } = await import('./EdgePass');
+      if (this.requestedDetail !== mode) return;
+      if (!this.edge) {
+        this.edge = new EdgePass(this.renderer, this.renderPass.camera);
+        this.composer.insertPass(this.edge, this.composer.passes.indexOf(this.gradePass));
+        this.gradePass.uniforms.uExternalAA.value = true;
+      }
+      if (mode === 'contact' && this.renderer.extensions.has('EXT_color_buffer_float')) {
+        const { ContactPass } = await import('./ContactPass');
+        if (this.requestedDetail !== mode || this.contact) return;
+        this.contact = new ContactPass(this.renderPass.scene, this.renderPass.camera as THREE.PerspectiveCamera);
+        this.composer.insertPass(this.contact, 0);
+        this.renderPass.enabled = false;
+      }
+    } catch (error) {
+      if (this.requestedDetail !== mode) return;
+      console.warn('Optional aircraft detail unavailable', error);
+      await this.setDetail('off');
+    }
+  }
+
   public setEnabled(on: boolean): void {
     this.enabled = on;
   }
@@ -324,10 +381,19 @@ export class PostFX {
       this.renderer.render(this.renderPass.scene, this.renderPass.camera);
       return;
     }
-    this.composer.render();
+    try {
+      this.composer.render();
+    } catch (error) {
+      if (!this.edge) throw error;
+      console.warn('Reverting to standard effects', error);
+      void this.setDetail('off');
+      this.renderer.setRenderTarget(null);
+      this.composer.render();
+    }
   }
 
   public dispose(): void {
+    void this.setDetail('off');
     this.composer.dispose();
     this.bloomPass.dispose();
     this.bloomPass.materialHighPassFilter.dispose();

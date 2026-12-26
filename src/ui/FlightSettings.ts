@@ -242,6 +242,14 @@ export class FlightSettings {
             </label>
           </div>
           <p id="fs-preview"></p>
+          <label>Detail effects
+            <select name="detailFX" aria-describedby="fs-detail-help">
+              <option value="off">Off</option>
+              <option value="smaa">Smooth edges · SMAA</option>
+              <option value="contact">SMAA + contact shadows</option>
+            </select>
+          </label>
+          <p id="fs-detail-help"></p>
           <label>Photographic lighting
             <select name="photoSky" aria-describedby="fs-photo-help fs-photo-status">
               <option value="off">Off</option>
@@ -365,7 +373,7 @@ export class FlightSettings {
       if(field.closest('#fs-weather')) this.weatherChanged=true;
       if(field.name==='propFine') this.pitchChanged=true;
       if(field.name==='cooling') this.coolingChanged=true;
-      if(field.name!=='photoSky' && field.closest('#fs-graphics')){
+      if(field.name!=='photoSky' && field.name!=='detailFX' && field.closest('#fs-graphics')){
         if(field.name==='preset'){
           if(field.value!=='custom') for(const [key,value] of Object.entries(graphicsPresets[field.value as keyof typeof graphicsPresets])){
             (form.elements.namedItem(key) as HTMLSelectElement).value=value;
@@ -496,6 +504,10 @@ export class FlightSettings {
     this.deviceHint();
     const values = new FormData(this.panel.querySelector('form')!);
     this.photoStatus(values.get('photoSky')==='on');
+    this.panel.querySelector('#fs-detail-help')!.textContent=
+      (values.get('effects')==='off' && values.get('detailFX')!=='off'
+        ? 'Inactive. Turn on post-processing to use these effects.'
+        : 'Requires post-processing.')+' Effects may pause automatically if the frame rate drops.';
     this.panel.querySelector<HTMLElement>('#fs-engine-keys')!.hidden=touchDevice() || values.get('engineMode')!=='manual';
     this.panel.querySelector<HTMLElement>('#fs-engine-manual')!.hidden=values.get('engineMode')!=='manual';
     this.panel.querySelector('#fs-prop-value')!.textContent=values.get('propFine')+'%';

@@ -8,6 +8,7 @@
 !src/**
 !public/
 !public/tasman.bin
+!public/detail-fx-notices.txt
 !public/lighting/
 !public/lighting/noordhoek_sunset_4k.hdr
 !concepts/

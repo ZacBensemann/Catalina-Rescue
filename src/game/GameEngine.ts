@@ -986,6 +986,7 @@ export class GameEngine {
     if(this.renderer.getPixelRatio()!==this.budget.ratio) this.resizeTargets();
     this.renderer.shadowMap.enabled=g.shadows==='on' && this.budget.allowShadows;
     this.postFX.setEnabled(g.effects!=='off' && this.budget.allowEffects);
+    void this.postFX.setDetail(g.effects!=='off' && this.budget.allowBloom ? g.detailFX ?? 'off' : 'off');
     this.postFX.bloomPass.enabled=g.effects==='bloom' && this.budget.allowBloom;
   }
 
