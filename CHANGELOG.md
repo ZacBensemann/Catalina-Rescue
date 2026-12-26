@@ -16,7 +16,9 @@
 
 ## 2026-12-26
 
-### Carrier qualification and Pacific Strike · Codex · `90d65cf` and `a5f7f3e`
+### Carrier qualification and Pacific Strike · Codex · `90d65cf` and `a5f7f3e` · Fly v78
+
+- Fly health passed. Live desktop and emulated phone checks opened the carrier approach, returned to the menu and released a torpedo in Operation Breakwater. Offline archive verified at 1440 and 390 px with 17 milestones, 18 views and 47 captures.
 
 - Added moving carrier recovery, assisted and manual approach, service and launch. See GAME_DESIGN.md → Game Feel. Touched DeckQualification, DeckAssist, CarrierRoutes, RecoveryDeck, PacificWorld, DispatchScene, DispatchProps, SoundEngine, DeckDisplay, menu, HUD, mission configuration and tests.
 - Added high and low naval entries, weapon switching, projected course, water entry, wake and crew controls. Shifted the low lane 32 m to port after a three-client test reproduced a tender mast collision. Touched GameEngine, TorpedoRack, TorpedoLead, TorpedoTrail, NavalSight, CrewLink, DispatchBrief, HudUI, LobbyUI, bindings, startGame, types, relay, package scripts and tests.
