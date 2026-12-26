@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v99 (`6ca066b`) in Singapore and updated HANDOFF.md. HTTP health passed. Edge launched both Tasman air starts on production and displayed all five live instruments in each cockpit. The offline gallery passed desktop and mobile comparison checks with 41 milestones and 120 captures.
+
 - Codex `6ca066b` — Cessna and Spitfire detail in LandPlane, CockpitDetails, CabinKit, ExteriorKit, TrainerCabin, SpitfireCabin, CessnaExterior and SpitfireExterior. See GAME_DESIGN.md. Tests in tasman-detail.mjs, tasman_detail.py, cockpits.py and package.json. All 1,483 npm tests and public npm run build passed with the existing chunk warning. Edge verified camera cycling, simulated controller sweeps and mobile layouts. Final matched exterior views stayed at 33 and 41 aircraft draws with 1,872 and 1,728 additional triangles respectively. Cabin fittings added 1,392 and 1,316. Remote counts unchanged.
 
 - Codex verified Fly v98 (`d9a082b`) in Singapore and updated HANDOFF.md. HTTP health passed. Live Edge launched Lagoon Circuit with the manual first-run HUD and loaded the replay bundle. Local assisted run completed in 1:01.17. Offline history passed desktop and phone checks with 39 milestones and 110 captures.
