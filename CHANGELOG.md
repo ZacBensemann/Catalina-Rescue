@@ -16,6 +16,8 @@
 
 ## 2026-12-26
 
+- Codex verified Fly v97 (`30fade3`) in Singapore and updated HANDOFF.md. HTTP health passed. A private live co-op flight with two Edge clients received 43 lead and 28 wing updates. Rescue paint was visible from the stock lead's rear camera. Offline history passed desktop and mobile checks with 38 milestones and 107 captures.
+
 - Codex `30fade3` — Shared co-op paint and fighter recognition bands. Updated GameEngine, Formation, TasmanFlight, Arena, FighterLOD, RemotePaint, LandPlane, Mitchell, relay, MultiplayerProtocol, HangarPaint, LobbyUI and PilotLogUI. Added formation, Mitchell, fighter band and browser checks in tests, hosted.py and package.json. See GAME_DESIGN.md. All 1,464 npm tests passed and the public npm run build passed with the existing chunk warning. Eight fighters in Edge kept the same 64 near and 8 distant draws. Two local pilots verified paint delivery and rear camera visibility. tests/livery.py now waits through the launch fade. Solo paint passed on three airframes and touch previews passed at 320×568 and 915×360.
 
 - Codex verified Fly v96 (`7c9eab0`) in Singapore and updated HANDOFF.md. HTTP health passed. The production Edge run tested six distinct map previews, chart expansion and collapse, zoom and shoreline pixels at 24 combinations of region, display and scale. Phone input was emulated. Local regression also passed all six circuit starts and the Spitfire naval bomb check.
