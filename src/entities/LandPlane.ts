@@ -529,7 +529,15 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
     c.fillRect(80,61,910,3);
   }
   if(detail)servicePaint(c,detail,isWing,coat);
-  return new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
+  const material=new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
+  material.userData.airframePanel=isWing?'wing':'body';
+  return material;
+}
+
+// Remote templates share the same painted panels without the cockpit or
+// close-up stencil pass used on the player's own aircraft.
+export function remotePanel(model:Exclude<Model,'cessna'>,wing:boolean,livery:Livery){
+  return paint(false,wing,model==='corsair',model==='zero',model==='mustang',colours(livery));
 }
 
 // A single player-only atlas. The top half follows the chord on both faces

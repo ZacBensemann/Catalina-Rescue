@@ -1,6 +1,7 @@
 import {TargetLock,leadCost} from './TargetLock';
 import {QuickVote,variantTitle} from './QuickVote';
 import {CircuitDisplay} from './CircuitDisplay';
+import {RescueDisplay} from './RescueDisplay';
 import {NatureDisplay,natureResult} from './NatureDisplay';
 import {natureNames} from '../game/FlightLabels';
 import {EvacDisplay,evacResult,renderManifest} from './EvacDisplay';
@@ -172,6 +173,7 @@ export class HudUI {
   private readonly readouts=new Map<string,HTMLElement>();
   private readonly trial:CircuitDisplay;
   private readonly nature: NatureDisplay;
+  private readonly rescue: RescueDisplay;
   private readonly evac:EvacDisplay;
   private readonly bars=new WeakMap<HTMLElement,{lit:number,color:string}>();
   private readonly route:Route={};
@@ -229,6 +231,8 @@ export class HudUI {
     callbacks: {
       onDropBomb: () => void;
       onBailHeld: (held:boolean) => void;
+      onSignalSurvivor: ()=>void;
+      onSteerSurvivor: (turn:-1|0|1)=>void;
       onToggleGear: () => void;
       onToggleCam: () => void;
       onRearPeek: (held:boolean)=>void;
@@ -250,6 +254,7 @@ export class HudUI {
     this.buildDom();
     this.trial=new CircuitDisplay(this.container);
     this.nature=new NatureDisplay(this.container);
+    this.rescue=new RescueDisplay(this.container,callbacks.onSignalSurvivor,callbacks.onSteerSurvivor);
     this.evac=new EvacDisplay(this.container);
     this.quickVote=new QuickVote(this.arenaResults,callbacks.onArenaVote);
     this.gunHit=new GunHit(this.container);
@@ -765,7 +770,7 @@ export class HudUI {
       previous?.winnerName===arena.winnerName && previous?.killLimit === killLimit && this.lastHost === net.isHost &&
       (last === ranks || last && last.length === ranks.length && ranks.every((r,i) =>
       r.name === last[i].name && r.skill === last[i].skill && r.mine === last[i].mine && r.team === last[i].team &&
-      r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists &&
+      r.kills === last[i].kills && r.deaths === last[i].deaths && r.assists === last[i].assists && r.rescues === last[i].rescues &&
       r.captures === last[i].captures && r.points === last[i].points))) {
       this.lastArena = arena;
       return;
@@ -829,6 +834,12 @@ export class HudUI {
         row.insertCell().textContent = String(value);
       }
       row.cells[1].title=pilot.name;
+      if(pilot.rescues){
+        const badge=document.createElement('small');
+        badge.textContent='✚ '+pilot.rescues;
+        badge.title=pilot.rescues+' rescued';
+        row.cells[1].append(' ',badge);
+      }
       if (pilot.skill) {
         row.dataset.bot = pilot.skill;
         const badge = document.createElement('small');
@@ -941,6 +952,7 @@ export class HudUI {
       if(!snap.airfield && !(snap.sortie==='circuit' && snap.gate))setReadout(q('#run-guide'),snap.launchHint || cue);
     }
     this.container.classList.toggle('arena-respawning',!!snap.arena?.waitingForRespawn);
+    this.rescue.update(snap);
     const bail=q('#arena-bail');
     bail.hidden=!snap.arena?.canBail;
     if(snap.arena?.canBail){

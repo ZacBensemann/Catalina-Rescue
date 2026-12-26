@@ -438,6 +438,16 @@ export class FlightMap {
       c.strokeStyle='#062032';
       c.lineWidth=1.5;
       c.beginPath();
+      if(kind==='beacon'){
+        if(near<18*18)c.translate(relativeX<0?-16:16,0);
+        c.arc(0,0,7,0,tau);
+        c.fillStyle='#032732';c.fill();
+        c.strokeStyle=color;c.lineWidth=2;c.stroke();
+        c.lineWidth=2.5;
+        line(-4,0,4,0);line(0,-4,0,4);
+        c.restore();
+        return;
+      }
       if(kind==='flag' || kind==='carried'){
         // Plant the pole clear of the aircraft symbol, even on the map rim.
         const outward=relativeX>=0?1:-1;
@@ -699,6 +709,11 @@ export class FlightMap {
       this.canvas.setAttribute('aria-label',mapLabel);
     }
     if(combat)this.drawTraffic(snap,w,h,px);
+    if(snap.arena && !snap.arena.waitingForRespawn && snap.arena.signal!=='lost'){
+      for(const survivor of snap.arena.survivors??[]){
+        if(survivor.signal>0 && !survivor.savedBy)marker(survivor.x,survivor.z,'#67ffe2','beacon');
+      }
+    }
     if(flags && snap.arena){
       for(const team of flagTeams){
         const base=flags.bases[team],color=flagColors[team];

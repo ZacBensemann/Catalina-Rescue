@@ -568,7 +568,7 @@ export class MultiplayerClient {
         }
       }
       const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-      this.send({...request,arenaCodec:1});
+      this.send({...request,arenaCodec:2});
       return (await reply) || null;
     } finally {
       this.joining=false;

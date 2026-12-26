@@ -8,7 +8,7 @@ import {createRelayServer} from '../server/relay.mjs';
 import {unpackArenaRows} from '../server/arena-codec.mjs';
 
 const packed=process.argv.includes('--packed');
-const codec=packed?{arenaCodec:1}:{};
+const codec=packed?{arenaCodec:2}:{};
 
 if(!isMainThread){
   const server=createRelayServer({serveGame:(_,res)=>res.end()});
@@ -149,6 +149,10 @@ async function run(port,clients,minutes){
     assert.equal(c.state.clock.seconds,minutes*60);
   }
   assert.equal(next.self.team,'blue');
+  if(packed){
+    host.event('arenaLivery',{id:host.state.id,life:host.self.life,livery:'rescue'});
+    await until(()=>active.every(c=>c.state.rows.some(row=>row.id===host.id && row.livery==='rescue')));
+  }
   await until(()=>host.self.kills===1 && next.self.deaths===1,10000);
   duel=false;
   assert.equal(host.self.gunHits,8);
@@ -179,6 +183,7 @@ async function run(port,clients,minutes){
     const r=c.state.rows.find(p=>p.id===back.id);
     assert.equal(r.team,'red');
     assert.equal(r.kills,1);
+    if(packed)assert.equal(r.livery,'rescue');
     assert.equal(r.gunHits,8);
   }
   console.log('Host transferred and returned with one kill and eight gun hits');

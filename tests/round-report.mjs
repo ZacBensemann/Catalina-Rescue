@@ -24,6 +24,9 @@ test('Flag Runner rewards personal captures even on a loss and keeps the three r
     assert.equal(labels.length,3);
     return Object.fromEntries(labels.map((label,i)=>[label,values[i].textContent]));
   }
+  assert.deepEqual(report({...pilot,rescues:2},false),{Rescues:'2',Kills:'5',Losses:'1'});
+  assert.match(panel.innerHTML,/<strong>Guardian Angel<\/strong>/);
+  assert.deepEqual(report({...pilot,rescues:1,captures:2},true),{Rescues:'1',Captures:'2',Losses:'1'});
   assert.deepEqual(report({...pilot,captures:2},false),{Captures:'2',Kills:'5',Losses:'1'});
   assert.match(panel.innerHTML,/<strong>Flag Runner<\/strong>/);
   assert.deepEqual(report({...pilot,captures:0},true),{Captures:'0',Kills:'5',Losses:'1'});

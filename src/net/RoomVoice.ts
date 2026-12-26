@@ -20,6 +20,21 @@ type Peer = {
 // the room operator supplies a TURN relay.
 const fallback: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
+type Pilot = ArenaState['rows'][number];
+function position(row?: Pilot) {
+  if (!row || row.bot || !Number.isFinite(row.hp)) return;
+  // Dead aircraft retain their last pose for crash effects. Only a live
+  // parachute or survivor can use the radio after leaving the aircraft.
+  const s = row.rescue;
+  const p = row.hp === 0 && row.bailed && s && !s.savedBy ? [s.x,s.y,s.z] :
+    !row.bailed && row.hp > 0 && Array.isArray(row.pose) ? row.pose : undefined;
+  if (p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])) return p;
+}
+
+function seated(id: string) {
+  return net.room?.hostId === id || net.players.some(p => p.id === id && p.ready && p.seat === 'wingman');
+}
+
 export class RoomVoice {
   readonly peers = new Map<string, Peer>();
   onChange?: () => void;
@@ -27,12 +42,21 @@ export class RoomVoice {
   pending = false;
   openMic = false;
   talking = false;
-  private teamScope = false;
+  private scope: 'room'|'team'|'nearby' = 'room';
+  private teamSide?: Pilot['team'];
   private teamArena?: string;
   private teamRoom?: string | null;
   private teamExpiry = 0;
   private teamTimer?: number;
   private allies = new Set<string>();
+  private nearbyArena?: string;
+  private nearbyRoom?: string | null;
+  private nearbySide?: Pilot['team'];
+  private nearbyLife?: number;
+  private nearbyBailed = false;
+  private nearbyExpiry = 0;
+  private nearbyTimer?: number;
+  private listeners = new Map<string,number>();
   error = '';
   private room: string | null = null;
   private stream?: MediaStream;
@@ -55,15 +79,28 @@ export class RoomVoice {
       net.on('status', state => {
         if (state !== 'in_room') {
           this.disable();
+          this.updateNearby();
           this.updateTeam();
         }
       }),
       net.on('room', room => {
         // Only pilots receive arena snapshots. A seat change can remove us
         // from the broadcast before we ever receive an arenaClosed event.
-        if (this.teamArena) {
+        if (this.teamArena || this.nearbyArena) {
           const eligible = room.players.filter(p => p.id === room.hostId || (p.seat === 'wingman' && p.ready));
-          if (room.code !== this.teamRoom || !eligible.some(p => p.id === net.playerId)) this.updateTeam();
+          const active = eligible.some(p => p.id === net.playerId);
+          if (room.code !== this.nearbyRoom || !active) this.updateNearby();
+          else {
+            const count = this.listeners.size;
+            for (const id of this.listeners.keys()) {
+              if (!eligible.some(p => p.id === id)) this.listeners.delete(id);
+            }
+            if (count !== this.listeners.size) {
+              this.routeTracks();
+              this.onChange?.();
+            }
+          }
+          if (room.code !== this.teamRoom || !active) this.updateTeam();
           else {
             const count = this.allies.size;
             for (const id of this.allies) {
@@ -137,14 +174,29 @@ export class RoomVoice {
 
   private release = () => { if (!this.openMic) this.setTalking(false); };
 
-  get teamOnly() { return this.teamScope; }
+  get teamOnly() { return this.scope === 'team'; }
   get teamAvailable() { return this.teamArena !== undefined; }
-  get canTransmit() { return this.enabled && (!this.teamOnly || this.teamAvailable); }
+  get nearbyOnly() { return this.scope === 'nearby'; }
+  get nearbyAvailable() {
+    return this.nearbyArena !== undefined && this.nearbyRoom === net.roomCode &&
+      net.inRoom && performance.now() < this.nearbyExpiry;
+  }
+  get canTransmit() {
+    return this.enabled && this.room === net.roomCode && net.inRoom &&
+      (this.nearbyOnly ? this.nearbyAvailable : !this.teamOnly || this.teamAvailable);
+  }
   teammate(id: string) { return this.allies.has(id); }
+  nearby(id: string) { return this.nearbyAvailable && this.listeners.has(id); }
 
   setTeamOnly(value: boolean) {
-    if (value === this.teamScope) return;
-    this.teamScope = value;
+    if (value === this.teamOnly) return;
+    this.scope = value ? 'team' : 'room';
+    this.disarm();
+  }
+
+  setNearbyOnly(value: boolean) {
+    if (value === this.nearbyOnly) return;
+    this.scope = value ? 'nearby' : 'room';
     this.disarm();
   }
 
@@ -156,12 +208,71 @@ export class RoomVoice {
     this.onChange?.();
   }
 
+  private permits(id: string) {
+    return this.nearbyOnly ? this.nearby(id) : !this.teamOnly || this.teammate(id);
+  }
+
   private routeTracks() {
     const active = this.canTransmit && this.talking;
     for (const [id, peer] of this.peers) {
-      peer.outgoing.enabled = active && (!this.teamOnly || this.teammate(id));
+      peer.outgoing.enabled = active && this.permits(id);
     }
     this.stream?.getAudioTracks().forEach(track => { track.enabled = active; });
+  }
+
+  // The referee removes stale individual poses. Also close the entire
+  // channel if the snapshot stream itself stalls, even during open mic.
+  private checkNearby = () => {
+    const left = this.nearbyExpiry - performance.now();
+    if (left > 0) this.nearbyTimer = window.setTimeout(this.checkNearby, left);
+    else this.updateNearby();
+  };
+
+  private updateNearby(state?: ArenaState) {
+    const own = Array.isArray(state?.rows) ? state.rows.find(r => r.id === net.playerId) : undefined;
+    const self = position(own);
+    if (!state?.id || state.winner || !net.inRoom || !own || !self || !seated(own.id)) {
+      if (this.nearbyArena === undefined) return;
+      clearTimeout(this.nearbyTimer);
+      this.nearbyTimer = undefined;
+      this.nearbyRoom = this.nearbyArena = undefined;
+      this.listeners.clear();
+      if (this.nearbyOnly) this.disarm();
+      else this.onChange?.();
+      return;
+    }
+    const now = performance.now();
+    const reset = state.id !== this.nearbyArena || net.roomCode !== this.nearbyRoom ||
+      own.life !== this.nearbyLife || own.team !== this.nearbySide ||
+      !!own.bailed !== this.nearbyBailed || now >= this.nearbyExpiry;
+    this.nearbyExpiry = now + 750;
+    if (this.nearbyTimer === undefined) this.checkNearby();
+    const next = new Map<string,number>();
+    let changed = reset;
+    for (const row of state.rows) {
+      if (row.id === net.playerId) continue;
+      const p = position(row);
+      if (!p) continue;
+      // Re-enter inside 950 m to avoid rapid toggling near the hard 1 km limit.
+      const retained = !reset && this.listeners.has(row.id) && this.listeners.get(row.id) === row.life;
+      const radius = retained ? 1000 : 950;
+      if ((self[0]-p[0])**2 + (self[1]-p[1])**2 + (self[2]-p[2])**2 <= radius**2 && seated(row.id)) {
+        next.set(row.id,row.life);
+        if (!retained) changed = true;
+      }
+    }
+    if (!changed && next.size === this.listeners.size) return;
+    this.nearbyArena = state.id;
+    this.nearbyRoom = net.roomCode;
+    this.nearbyLife = own.life;
+    this.nearbySide = own.team;
+    this.nearbyBailed = !!own.bailed;
+    this.listeners = next;
+    if (reset && this.nearbyOnly) this.disarm();
+    else {
+      if (this.nearbyOnly) this.routeTracks();
+      this.onChange?.();
+    }
   }
 
   // One watchdog for the whole roster. Refresh only the deadline at 20 Hz.
@@ -191,9 +302,10 @@ export class RoomVoice {
     for (const row of state.rows) {
       if (row.team === side && !row.bot && row !== own) allies.add(row.id);
     }
-    const newBattle = state.id !== this.teamArena;
+    const newBattle = state.id !== this.teamArena || side !== this.teamSide;
     if (!newBattle && allies.size === this.allies.size && [...allies].every(id => this.allies.has(id))) return;
     this.teamArena = state.id;
+    this.teamSide = side;
     this.teamRoom = net.roomCode;
     this.allies = allies;
     if (newBattle && this.teamOnly) this.disarm();
@@ -265,11 +377,18 @@ export class RoomVoice {
     // Arena messages originate at the relay and have no player sender.
     // Keep the current audience even when voice has not yet been enabled.
     if (!id && kind === 'arenaState') {
+      this.updateNearby(data as unknown as ArenaState);
       this.updateTeam(data as unknown as ArenaState);
       return;
     }
-    if (!id && kind === 'arenaClosed' && data?.id === this.teamArena) {
+    if (kind === 'returnToLobby' && id && id === net.room?.hostId) {
+      this.updateNearby();
       this.updateTeam();
+      return;
+    }
+    if (!id && kind === 'arenaClosed') {
+      if (data?.id === this.nearbyArena) this.updateNearby();
+      if (data?.id === this.teamArena) this.updateTeam();
       return;
     }
     if (!this.enabled || !id || !data || this.room !== net.roomCode) return;
@@ -329,7 +448,7 @@ export class RoomVoice {
     // Independent tracks gate outgoing audio without renegotiating WebRTC
     // or muting incoming room traffic. Gate before attaching a new sender.
     const outgoing = this.stream!.getAudioTracks()[0].clone();
-    outgoing.enabled = this.talking && this.canTransmit && (!this.teamOnly || this.teammate(id));
+    outgoing.enabled = this.talking && this.canTransmit && this.permits(id);
     const p: Peer = { pc, audio, outgoing, state: 'connecting', speaking: false, sampling: false,
       blocked: false, chain: Promise.resolve(), candidates: [] };
     this.peers.set(id, p);
@@ -439,6 +558,7 @@ export class RoomVoice {
     this.disposed = true;
     this.onChange = undefined;
     this.disable();
+    this.updateNearby();
     this.updateTeam();
     this.unsubscribe.forEach(off => off());
     window.removeEventListener('pagehide', this.disable);

@@ -1,4 +1,4 @@
-import {packArenaRows} from './arena-codec.mjs';
+import {isArenaLivery,packArenaRows} from './arena-codec.mjs';
 // One clock and one damage authority per arena. Clients integrate their
 // own aircraft. The relay owns lives, projectile travel and scoring.
 import {firstRound,castVote,advancePlaylist} from './playlist.mjs';
@@ -9,6 +9,7 @@ import {advanceControl,createControl,reinforcement} from './control.mjs';
 import {advanceFlags,createFlags} from './flags.mjs';
 import {ignite,advanceFire} from './fire.mjs';
 import {advanceFlood} from './flood.mjs';
+import {startRescue,rescueInput,advanceRescue,rescueSnapshot,checkPickup,releasePickup} from './rescue.mjs';
 import {contactPairs} from './contacts.mjs';
 import {roundClock} from './round-clock.mjs';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId} from './weapons.mjs';
@@ -78,11 +79,14 @@ function frame(kind,data,reliable){
 
 function multicast(room,kind,data,except,reliable=false){
   const large=kind==='arenaState' && data.rows.length>=8;
+  // v1 decoders reject a whole snapshot on unfamiliar compact fields.
+  // Plain rows tolerate additions, so use them only while extensions exist.
+  const extended=large && data.rows.some(r=>r.livery || r.rescue || r.rescues);
   let plain,compact;
   for(const p of room.players.values()){
     if(p.id===except || !pilot(room,p))continue;
     let packet;
-    if(large && p.arenaCodec===1){
+    if(large && (p.arenaCodec===2 || (p.arenaCodec===1 && !extended))){
       compact??=frame(kind,{...data,rows:undefined,packedRows:packArenaRows(data.rows)},reliable);
       packet=compact;
     }else{
@@ -118,7 +122,8 @@ function openArena(room,client,settings,now,hostLoadout){
     carriers:settings.carrierStart?teamCarrierSites(settings.map,!!settings.flags):undefined,
     flags:settings.flags?createFlags(settings.map):undefined,
     zone:settings.control?createControl(settings.map,settings.rotating):undefined,wrecks:[],wreckDue:Infinity,
-    bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),bullets:[],time:now,feed:'',serial:0};
+    bots:botRoster(settings,teams),rows:new Map(),returns:new Map(),liverySent:new WeakSet(),
+    bullets:[],time:now,feed:'',serial:0};
   tickArena(room,now);
 }
 
@@ -174,6 +179,21 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   if(!a || a.winner || !r || !pilot(room,client) || data?.id!==a.id || data.life!==r.life)return true;
   // A packet can land after full time but before the last referee tick.
   if(a.flags && now>roundDeadline(a))return true;
+  if(kind==='arenaLivery'){
+    // One cosmetic choice per connection per round. A returning pilot keeps
+    // their paint until the new connection supplies a valid replacement.
+    if(!r.bot && room.players.get(client.id)===client && (client.scoreId??client.id)===r.scoreId &&
+       !a.liverySent.has(client) && isArenaLivery(data.livery) && Object.keys(data).length===3){
+      a.liverySent.add(client);
+      r.livery=data.livery==='stock'?undefined:data.livery;
+    }
+    return true;
+  }
+  if(kind==='arenaSignal' || kind==='arenaSteer'){
+    if(!r.bot && room.players.get(client.id)===client &&
+       (a.settings.manualRespawn || now<r.back || r.rescue?.signal))rescueInput(r,kind,data,now);
+    return true;
+  }
   if(kind==='arenaKit' || kind==='arenaRespawn'){
     // A draft is never consent to launch. Accept a single, complete kit for
     // this life after the replay, then apply it atomically at the next tick.
@@ -182,7 +202,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
     if(kind==='arenaRespawn'){
       if(!a.settings.manualRespawn || now<r.back)return true;
       r.launch=true;
-    }else if(!a.settings.manualRespawn && now>=r.back)return true;
+    }else if(!a.settings.manualRespawn && now>=r.back && !r.rescue?.signal)return true;
     r.nextModel=data.model;
     r.nextWeapon=data.weapon;
     return true;
@@ -207,6 +227,7 @@ export function arenaEvent(room,client,kind,data,now=Date.now()){
   if(kind==='arenaBail' && !r.bot && r.hp<100 && now>=r.shield &&
     r.pose && now-r.at<600 && r.pose[1]>=100){
     r.bailed=true;
+    startRescue(r,now,a.map);
     down(a,r,scorer(a,r.lastHitBy),now);
   }
   if(kind==='arenaShot')shoot(room,r,data.shot,now);
@@ -228,7 +249,9 @@ function applyPose(a,r,data,at,now){
   }
   r.throttle=Number.isFinite(data.throttle)?Math.max(0,Math.min(1,data.throttle)):1;
   r.onWater=typeof data.onWater==='boolean'?data.onWater:undefined;
+  const previous=r.at;
   r.pose=p;r.at=at;
+  if(a.activePickup)checkPickup(a,r,previous,at);
   // Receipt of this life's first pose acknowledges the chosen launch lane.
   r.reinforce=undefined;
   // Launch clearance is latched for the rest of this life, even on a low pass.
@@ -424,9 +447,14 @@ export function tickArena(room,now=Date.now()){
     // protection, skip a respawn delay or erase the pilot's record.
     const {kills,assists,deaths,gunHits,back,hp,shield,next,team}=row;
     const record={kills,assists,deaths,gunHits,back,hp,shield,next,team,surfaces:row.surfaces,engines:row.engines,
+      rescues:row.rescues,rescue:row.rescue,livery:row.livery,
       model:row.model,weapon:row.weapon,nextModel:row.nextModel,nextWeapon:row.nextWeapon,
       leak:row.leak,flood:row.flood,
       name:row.name,scoreId:row.scoreId,lastHitBy:row.lastHitBy,hits:row.hits,fire:row.fire};
+    if(row.rescue && !row.rescue.savedBy && !a.winner){
+      releasePickup(row.rescue);
+      row.rescue.turnUntil=0;
+    }
     // The final result and capture tally use public connection ids. Carry
     // the credit with the private score record, never the flag itself.
     if(a.winner==='ffa' && a.winnerId===id)record.won=true;
@@ -535,13 +563,14 @@ export function tickArena(room,now=Date.now()){
     // until they score, with no delta history needed after a dropped packet.
     assists:r.bot && r.assists===0 ? undefined : r.assists,
     gunHits:r.bot && r.gunHits===0 ? undefined : r.gunHits,
-    model:r.model,weapon:r.weapon,nextModel:r.nextModel,nextWeapon:r.nextWeapon,
+    model:r.model,weapon:r.weapon,livery:r.livery,nextModel:r.nextModel,nextWeapon:r.nextWeapon,
     bot:r.bot,name:r.bot?r.name:undefined,skill:r.skill,surfaces:r.surfaces,engines:r.engines,fire:r.fire,shotDown:r.shotDown,
     killerId:r.killerId,
     graze:r.hp && r.grazeUntil>now?r.graze:undefined,
     leak:r.leak,flood:r.flood,sunk:r.sunk,
+    rescue:r.rescue && rescueSnapshot(r.rescue),rescues:r.rescues,
     collision:r.collision,bailed:r.bailed,pose:(r.bailed || r.sunk || (r.hp?a.time-r.at<=livePoseMs:a.time-r.at<1000)) && r.pose?r.pose.map(packPose):null,
-    seconds:a.winner?0:Math.max(0,Math.ceil((r.back-now)/1000))
+    seconds:a.winner?0:Math.max(!a.settings.manualRespawn && r.rescue?.signal || 0,Math.ceil((r.back-now)/1000))
   }));
   // Keep transient lanes outside the negotiated row codec. Older clients
   // reject entire snapshots containing unfamiliar optional row fields.
@@ -656,8 +685,11 @@ function simulate(room,a,activeBots,now){
       r.pendingPose=undefined;
       if(r.hp && now-data.at<=livePoseMs)applyPose(a,r,data,data.at,now);
     }
+    if(r.rescue && !r.rescue.savedBy && now>=r.rescue.until)r.rescue=undefined;
     if(!r.hp && !(r.back>now)){
       if(a.settings.manualRespawn && !r.bot && r.deaths && !r.launch)continue;
+      if(!a.settings.manualRespawn && r.rescue?.signal)continue;
+      r.rescue=undefined;
       r.launch=undefined;
       r.model=r.nextModel??r.model??'catalina';
       r.weapon=r.nextWeapon??r.weapon??'fifty_cal';
@@ -813,5 +845,14 @@ function simulate(room,a,activeBots,now){
     a.winner=advanceControl(a.zone,live,dt,elapsed);
   }
   if(a.winner)a.bullets.length=0;
-  else for(const r of a.rows.values())updateRepair(r,now);
+  else {
+    a.activePickup=false;
+    for(const r of a.rows.values()){
+      updateRepair(r,now);
+      if(r.rescue){
+        advanceRescue(a,r,now);
+        if(r.rescue.by)a.activePickup=true;
+      }
+    }
+  }
 }

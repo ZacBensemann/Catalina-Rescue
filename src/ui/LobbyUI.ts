@@ -401,7 +401,7 @@ export class LobbyUI {
       sortie==='free'||sortie==='dogfight'?value('pacific-plane'):'catalina';
     const model:NonNullable<MissionConfig['model']>=isFighter(plane)||plane==='cessna'?plane:'catalina';
     const pilot=activeProfile().id;
-    const livery=net.inRoom?undefined:getLivery(careerRank(readCareer(pilot)).xp,pilot);
+    const livery=net.inRoom && !['quick','arena','teams'].includes(rules)?undefined:getLivery(careerRank(readCareer(pilot)).xp,pilot);
     const weather:WeatherPreset=FlightSettings.shared().conditions?.weather??
       (sortie==='custom'?this.config.weather:sortie==='free'?'dynamic':'golden_clear');
     return {map:sortie==='custom'?'lagoon' as const:this.map,sortie,model,start,naval,rules,carrier,livery,weather};

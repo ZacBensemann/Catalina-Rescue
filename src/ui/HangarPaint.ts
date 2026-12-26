@@ -9,10 +9,10 @@ export function bindHangarPaint(dialog:HTMLDialogElement, paint:Livery, xp:numbe
   const pilotId=activeProfile().id;
   const panel=dialog.querySelector<HTMLElement>('.hangar-finish')!;
   panel.setAttribute('role','group');
-  panel.setAttribute('aria-label','Paint for solo flights only');
+  panel.setAttribute('aria-label','Paint for solo flights and arena battles');
   panel.innerHTML=`
     <button type="button" id="hangar-paint-next" aria-label="Preview next paint" aria-describedby="hangar-paint-state"
-      title="Preview next paint for solo flights">
+      title="Preview next paint for solo flights and arena battles">
       <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
         <path d="M14 2a12 12 0 0 0 0 24c4 0 4-3 3-5s0-4 3-4h2c6 0 4-15-8-15Z"
           fill="var(--paint-base)" stroke="#f9edcf" stroke-width="1.5"/>
@@ -20,7 +20,7 @@ export function bindHangarPaint(dialog:HTMLDialogElement, paint:Livery, xp:numbe
           <circle cx="7.5" cy="14" r="2"/><circle cx="11" cy="8" r="2"/><circle cx="18" cy="9" r="2"/>
         </g>
       </svg>
-      <span>Solo paint<strong id="hangar-paint"></strong></span>
+      <span>Paint<strong id="hangar-paint"></strong></span>
       <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true" focusable="false">
         <path d="m3 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/>
       </svg>
@@ -50,8 +50,8 @@ export function bindHangarPaint(dialog:HTMLDialogElement, paint:Livery, xp:numbe
     apply.toggleAttribute('data-temporary',temporary);
     label.textContent=active?'Equipped':locked?current.xp+' XP':'Apply';
     const state=active?'Equipped':locked?'Locked until '+current.xp+' XP':'Preview';
-    status.textContent=[current.name,state,'Solo only',...(temporary?['This tab only']:[])].join(' · ');
-    apply.title=apply.disabled?status.textContent:'Use '+current.name+' on your next solo flight';
+    status.textContent=[current.name,state,'Solo + arena',...(temporary?['This tab only']:[])].join(' · ');
+    apply.title=apply.disabled?status.textContent:'Use '+current.name+' on your next solo flight or arena battle';
   }
   next.onclick=()=>{
     current=liveries[(liveries.findIndex(p=>p.id===current.id)+1)%liveries.length];

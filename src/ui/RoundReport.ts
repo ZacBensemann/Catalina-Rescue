@@ -1,9 +1,10 @@
 import {roundMedal} from './RoundMedal.ts';
 
-type RoundStats = {kills:number, assists:number, deaths:number, captures?:number};
+type RoundStats = {kills:number, assists:number, deaths:number, captures?:number,rescues?:number};
 
 // Round distinctions are independent of persistent pilot badges and XP.
-export function distinction({kills,assists,deaths,captures=0}:RoundStats,won:boolean){
+export function distinction({kills,assists,deaths,captures=0,rescues=0}:RoundStats,won:boolean){
+  if(rescues>0)return 'guardian';
   if(captures>0)return 'runner';
   if(kills>=5)return 'ace';
   if(assists>=3)return 'support';
@@ -13,7 +14,7 @@ export function distinction({kills,assists,deaths,captures=0}:RoundStats,won:boo
 }
 
 const titles={
-  runner:'Flag Runner', ace:'Fighter ace', support:'Wingman', survivor:'No losses',
+  guardian:'Guardian Angel', runner:'Flag Runner', ace:'Fighter ace', support:'Wingman', survivor:'No losses',
   victory:'Victory', sortie:'Flight report'
 };
 
@@ -22,7 +23,8 @@ export function renderRoundReport(panel:HTMLElement,pilot:RoundStats|undefined,w
   if(!pilot)return;
   const kind=distinction(pilot,won);
   // Preserve the three phone columns. Assists remain in the full team standings.
-  const stats=pilot.captures===undefined
+  const stats=pilot.rescues ? {Rescues:pilot.rescues,...(pilot.captures?{Captures:pilot.captures}:{Kills:pilot.kills}),Losses:pilot.deaths}
+    : pilot.captures===undefined
     ? {Kills:pilot.kills, Assists:pilot.assists, Losses:pilot.deaths}
     : {Captures:pilot.captures, Kills:pilot.kills, Losses:pilot.deaths};
   // Only static titles and artwork enter the template. Never interpolate callsigns.

@@ -34,7 +34,11 @@ export class VoiceChat {
         <div id="voice-privacy">Everyone in room voice can hear you when you transmit. Direct calls may reveal your IP address to other participants.</div>
         <button id="voice-enable" aria-describedby="voice-privacy">Join voice · Allow microphone</button>
         <div id="voice-routing" hidden>
-          <label><input type="checkbox" id="voice-team" aria-describedby="voice-audience"> Team transmit only</label>
+          <div class="voice-channels" role="group" aria-label="Limit who hears you">
+            <label><input type="checkbox" id="voice-team" aria-describedby="voice-audience">Team only</label>
+            <label><input type="checkbox" id="voice-nearby" aria-describedby="voice-range voice-audience">Nearby</label>
+          </div>
+          <div id="voice-range">Nearby includes opponents within 1 km. You still hear room voice.</div>
           <div id="voice-audience" role="status"></div>
         </div>
         <button id="voice-open" hidden aria-pressed="false">Open mic</button>
@@ -48,6 +52,12 @@ export class VoiceChat {
     };
     this.button('enable').onclick = () => void voice.enable();
     const team = this.root.querySelector<HTMLInputElement>('#voice-team')!;
+    const nearby = this.root.querySelector<HTMLInputElement>('#voice-nearby')!;
+    nearby.onchange = () => {
+      const selected = nearby.checked;
+      this.release();
+      voice.setNearbyOnly(selected);
+    };
     team.onchange = () => {
       const selected = team.checked;
       this.release();
@@ -85,7 +95,7 @@ export class VoiceChat {
     // Crew controls consume keyboard events, so listen before the dialog.
     window.addEventListener('keydown', e => {
       if (!voice.enabled || !voice.canTransmit || voice.openMic || this.key || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
-          !(e.target instanceof Element) || (e.target !== team && e.target.closest('input,textarea,select,[contenteditable]')) ||
+          !(e.target instanceof Element) || (e.target !== team && e.target !== nearby && e.target.closest('input,textarea,select,[contenteditable]')) ||
           document.querySelector('dialog[open]:not(#crew-link)')) return;
       if (e.code === 'KeyY') {
         if (Object.values(loadControlBindings().keys).includes('KeyY')) return;
@@ -193,7 +203,7 @@ export class VoiceChat {
       button.remove();
       this.peerButtons.delete(id);
     }
-    let connected = 0, allies = 0, failed = 0, speaking = '';
+    let connected = 0, allies = 0, nearbyCount = 0, failed = 0, speaking = '';
     if (v.enabled) for (const [id,peer] of v.peers) {
       let button = this.peerButtons.get(id);
       if (!button) {
@@ -205,30 +215,41 @@ export class VoiceChat {
       const name = net.players.find(p=>p.id===id)?.name || 'Crew';
       const muted = v.isMuted(id);
       const ally = v.teammate(id);
+      const inRange = peer.state === 'connected' && v.nearbyAvailable && v.nearby(id);
       if (peer.state === 'connected') {
         connected++;
         if (ally) allies++;
+        if (inRange) nearbyCount++;
       }
       if(peer.state==='failed')failed++;
       if (peer.speaking && !muted) speaking ||= name;
       const state = muted ? 'Muted' : peer.speaking ? 'Speaking' : peer.state;
       button.setAttribute('aria-pressed',String(muted));
       button.setAttribute('aria-label','Mute '+name);
-      button.textContent = name+(ally?' · Ally':'')+' · '+state+' · '+(muted?'Unmute':'Mute');
+      button.textContent = name+(ally?' · Ally':'')+(v.nearbyOnly && inRange?' · Nearby':'')+' · '+state+' · '+(muted?'Unmute':'Mute');
     }
     const live = v.enabled && v.canTransmit && (v.openMic || v.talking);
     const team = v.enabled && v.teamOnly;
-    this.root.querySelector<HTMLElement>('#voice-routing')!.hidden = !v.enabled || (!v.teamAvailable && !team);
-    this.root.querySelector<HTMLInputElement>('#voice-team')!.checked = team;
+    const nearby = v.enabled && v.nearbyOnly;
+    this.root.querySelector<HTMLElement>('#voice-routing')!.hidden = !v.enabled;
+    const teamBox = this.root.querySelector<HTMLInputElement>('#voice-team')!;
+    teamBox.checked = team;
+    teamBox.parentElement!.hidden = !v.teamAvailable && !team;
+    this.root.querySelector<HTMLInputElement>('#voice-nearby')!.checked = nearby;
     const audience = this.root.querySelector<HTMLElement>('#voice-audience')!;
-    const route = !team ? 'Everyone in room voice can hear you.' :
+    const route = nearby ?
+      !v.nearbyAvailable ? 'Nearby unavailable. Waiting for a live match position. Uncheck for room voice.' :
+      'Nearby · '+nearbyCount+' connected in range. Uncheck for room voice.' :
+      !team ? 'Everyone in room voice can hear you.' :
       !v.teamAvailable ? 'Team unavailable. Uncheck to talk to the room.' :
       !allies ? 'No teammates connected. You still hear room voice.' :
       'Only teammates hear you. You still hear room voice.';
     if (audience.textContent !== route) audience.textContent = route;
     this.root.classList.toggle('live',live);
     this.root.classList.toggle('receiving',!!speaking);
-    this.button('toggle').textContent = v.blocked && !live ? 'Play audio' : failed && !connected && !live ? 'Retry !' : team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
+    this.button('toggle').textContent = v.blocked && !live ? 'Play audio' : failed && !connected && !live ? 'Retry !' :
+      nearby ? (!v.nearbyAvailable?'Near off':live?'Near live':'Near · '+nearbyCount) :
+      team ? (!v.canTransmit?'Team off':live?'Team live':'Team · '+allies) :
       live ? (v.openMic?'Mic on':'Talking') :
       v.error || v.blocked ? 'Voice !' : v.enabled ? speaking || 'Voice · '+connected : 'Voice';
     this.button('hold').hidden = !v.enabled || v.openMic;

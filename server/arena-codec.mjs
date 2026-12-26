@@ -3,6 +3,7 @@ import {isArenaModelId, isArenaWeaponId} from './weapons.mjs';
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const percent = n => Number.isFinite(n) && n >= 0 && n <= 100;
 const flag = v => typeof v === 'boolean';
+export const isArenaLivery = v => v === 'stock' || v === 'rescue' || v === 'lagoon' || v === 'night';
 const label = v => typeof v === 'string' && v.length > 0 && v.length <= 64;
 const record = v => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 
@@ -12,9 +13,20 @@ function vector(v, size, check) {
   return true;
 }
 
-// Only present damage, bot and launch details pay for their field names.
+const rescueKeys = new Set(['x', 'y', 'z', 'signal', 'progress', 'by', 'savedBy', 'onLand']);
+function rescue(v) {
+  return record(v) && Number.isFinite(v.x) && Number.isFinite(v.y) && v.y >= 0 &&
+    Number.isFinite(v.z) && count(v.signal) && v.signal <= 120 &&
+    Number.isFinite(v.progress) && v.progress >= 0 && v.progress <= 1 &&
+    (v.by === undefined || label(v.by)) && (v.savedBy === undefined || label(v.savedBy)) &&
+    (v.onLand === undefined || flag(v.onLand)) &&
+    Object.keys(v).every(key => rescueKeys.has(key));
+}
+
+// Only present damage, rescue, bot and launch details pay for their field names.
 // This list also prevents extra fields from overriding core values on decode.
 const extras = {
+  livery: isArenaLivery,
   repair: count, deck: flag, deckProtected: flag,
   nextModel: isArenaModelId, nextWeapon: isArenaWeaponId,
   bot: flag, name: label, skill: v => v === 'cadet' || v === 'veteran' || v === 'ace',
@@ -25,6 +37,7 @@ const extras = {
     Number.isFinite(v.idle) && v.idle >= 0,
   shotDown: flag, killerId: label, graze: v => v === 1 || v === 2,
   leak: flag, flood: percent, sunk: flag, collision: flag, bailed: flag,
+  rescue, rescues: v => count(v) && v > 0,
 };
 const extraKeys = Object.keys(extras);
 

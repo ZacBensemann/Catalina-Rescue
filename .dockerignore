@@ -16,6 +16,10 @@
 !server/playlist.mjs
 !server/playlist.d.mts
 !server/arena.mjs
+!server/rescue.mjs
+!server/rescue-ground.mjs
+!server/pacific-islands.mjs
+!server/pacific-islands.d.mts
 !server/arena.d.mts
 !server/arena-codec.d.mts
 !server/arena-codec.mjs

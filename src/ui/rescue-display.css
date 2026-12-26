@@ -1,0 +1,67 @@
+#rescue-display {
+  position:absolute;
+  z-index:6;
+  top:76px;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(304px,94%);
+  padding:6px;
+  border:1px solid #80d9ce88;
+  border-radius:9px;
+  background:linear-gradient(110deg,#081c2bf5,#0d343ff0);
+  box-shadow:0 3px 12px #02131f6b;
+  font:650 13px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:#f7f4df;
+  text-align:center;
+  pointer-events:none;
+  user-select:none;
+}
+#rescue-display:not([hidden]) { display:flex; align-items:center; gap:5px }
+#rescue-display[data-role=down] {
+  top:auto;
+  bottom:calc(166px + env(safe-area-inset-bottom));
+  width:min(468px,96%);
+}
+#rescue-display .rescue-readout { flex:1; min-width:0 }
+#rescue-display :is(strong,span) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#rescue-display strong { color:#8ff0d7; letter-spacing:.03em }
+#rescue-display progress:not([hidden]) { display:block; width:90%; margin:3px auto 0; height:5px; accent-color:#8ff0d7 }
+#rescue-display button {
+  flex:none;
+  min-width:44px;
+  height:44px;
+  background:#173c50;
+  color:#ffdb93;
+  border:1px solid #527a91;
+  border-radius:6px;
+  font:650 28px/1 system-ui;
+  cursor:pointer;
+  touch-action:none;
+  pointer-events:auto;
+  -webkit-touch-callout:none;
+}
+#rescue-display #rescue-signal { padding:0 9px; font:750 13px/1 system-ui; color:#092334; background:#ffc36b }
+#rescue-display #rescue-signal[aria-pressed=true] { background:#8ff0d7 }
+#rescue-display button:active { color:#092334; background:#ffc36b }
+#rescue-display button:focus-visible { outline:2px solid white; outline-offset:1px }
+/* Substitute the parachute readout for spectator text. Keep the launch timer on the picker. */
+#hud-root:has(#rescue-display[data-role=down]:not([hidden])) #run-guide { display:none!important }
+#hud-root:has(#rescue-display[data-role=down]:not([hidden])) #respawn-kit [role=timer] { display:block!important }
+@media(max-height:520px),(max-width:740px) {
+  #rescue-display { font-size:11px; padding:4px; gap:3px; top:54px; width:min(242px,94%) }
+  #rescue-display[data-role=down] { bottom:calc(138px + env(safe-area-inset-bottom)); width:min(394px,96%) }
+  #rescue-display #rescue-signal { font-size:11px; padding:0 5px }
+}
+@media(max-width:660px) and (min-height:521px) {
+  html.touch-flight #hud-root:has(#respawn-kit.manual:not([hidden])) #rescue-display[data-role=down] {
+    bottom:calc(298px + env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:560px) {
+  #rescue-display[data-role=pilot] { top:auto; bottom:calc(296px + env(safe-area-inset-bottom)) }
+}
+@media(max-width:350px) {
+  #rescue-display[data-role=down] { width:99%; padding-inline:2px }
+  #rescue-display #rescue-signal { padding-inline:3px }
+}

@@ -79,6 +79,8 @@ export function startGame(crew: CrewLink) {
     onRearPeek: held => engine.setRearPeek(held),
     onDropBomb: () => engine.dropBomb(),
     onBailHeld: held => engine.setBailHeld(held),
+    onSignalSurvivor: ()=>engine.signalSurvivor(),
+    onSteerSurvivor: turn=>engine.steerSurvivor(turn),
     onToggleGear: () => engine.toggleGear(),
     onToggleCam: () => engine.toggleCameraMode(),
     onLeaveMatch: leaveMatch,

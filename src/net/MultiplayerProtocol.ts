@@ -117,8 +117,8 @@ export interface RoomPlayer {
 // Wire messages (client -> relay)
 // ---------------------------------------------------------------------------
 
-export interface HostRoomMsg { arenaCodec?:1; t: 'host'; v: number; name: string; mode: RoomMode; }
-export interface JoinRoomMsg { arenaCodec?:1; scoreTicket?:string; t: 'join'; v: number; code: string; name: string; }
+export interface HostRoomMsg { arenaCodec?:1|2; t: 'host'; v: number; name: string; mode: RoomMode; }
+export interface JoinRoomMsg { arenaCodec?:1|2; scoreTicket?:string; t: 'join'; v: number; code: string; name: string; }
 export interface LeaveRoomMsg { t: 'leave'; }
 export interface RoomLockMsg { t: 'lock'; locked: boolean; }
 export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; aircraftId?: string; }

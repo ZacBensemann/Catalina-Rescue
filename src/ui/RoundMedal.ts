@@ -1,4 +1,11 @@
 const insignia = {
+  guardian: {
+    ribbon:'#10736c', stripes:'M9 3h3v10H9zM20 3h3v10h-3z',
+    metal:'#f7df94',
+    device:`<path d="M1 21l10 3v7l-6-2-1-2 5 1-6-3zM31 21l-10 3v7l6-2 1-2-5 1 6-3z"/>
+      <circle cx="16" cy="27" r="6" fill="#135d61" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M14.5 23h3v2.5H20v3h-2.5V31h-3v-2.5H12v-3h2.5z"/>`,
+  },
   runner: {
     ribbon: '#006f87', stripes: 'M7 3h4l8 11-3 2zm8 0h4l6 8-3 2z',
     metal: '#ffdc85',

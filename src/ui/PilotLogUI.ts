@@ -103,8 +103,8 @@ export function openPilotLog(locked:()=>boolean):void {
           </div>
         </section>
         <details id="pilot-log-paint">
-          <summary>Solo paint · <span id="pilot-log-current"></span></summary>
-          <p>Applies to your next solo flight. Multiplayer keeps standard markings.</p>
+          <summary>Aircraft paint · <span id="pilot-log-current"></span></summary>
+          <p>Applies to your next solo flight or arena battle. Other pilots see your paint in Quick Play, free-for-all and team battles.</p>
           <div id="pilot-log-hangar">
             <div id="pilot-log-viewer">
               <div id="pilot-log-preview"></div>
@@ -176,7 +176,7 @@ export function openPilotLog(locked:()=>boolean):void {
       result.textContent=f.result+' · '+f.score.toLocaleString()+' pts';
       time.dateTime=new Date(f.at).toISOString();
       time.textContent=date.format(f.at)+' · '+duration(f.seconds);
-      const objective=f.captures===undefined?'Rescues '+f.rescued:'Captures '+f.captures;
+      const objective=f.captures===undefined?'Rescues '+f.rescued:'Captures '+f.captures+(f.rescued?' · Rescues '+f.rescued:'');
       detail.textContent='Kills '+f.kills+' · Assists '+f.assists+' · Deaths '+f.deaths+' · '+objective;
       row.append(title,result,time,detail);
       history.append(row);

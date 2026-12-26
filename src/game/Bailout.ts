@@ -1,5 +1,8 @@
 import * as T from 'three';
 import type {PacificWorld} from '../world/PacificWorld';
+import {rescueFlare} from '../graphics/RescueFlare.ts';
+
+type RescueState = {x:number,y:number,z:number,signal:number,progress:number,by?:string,savedBy?:string,onLand?:boolean};
 
 const gores=20, radius=4.3, skirt=6.6;
 
@@ -37,7 +40,7 @@ function silk(){
 }
 
 // Batch the helmet, goggles, flight suit, life vest and boots in one draw.
-function pilot(){
+function pilot(seated=false){
   const v:number[]=[],c:number[]=[],idx:number[]=[];
   const unit=new T.SphereGeometry(1,8,6);
   const p=unit.attributes.position,color=new T.Color();
@@ -52,6 +55,32 @@ function pilot(){
     for(const n of unit.index!.array)idx.push(base+n);
   }
   const leather=0x39281d,suit=0x566443;
+  if(seated){
+    // The floor, inflatable tubes, reinforcement bands and grab line all
+    // share the seated airman's vertex buffer. Origin at the pilot's chest.
+    part(0x514829,0,-.39,-.29,.77,.09,1.05);
+    part(0xf34013,-.42,-.22,-.5,.15,.13,.24);
+    part(0xffefd2,-.42,-.215,-.5,.155,.135,.05);
+    const tube=(size:number,offset:number,y:number,rope:boolean)=>{
+      for(let j=0;j<48;j++){
+        const base=v.length/3;
+        color.setHex(rope?0xffebbd:j%6===0?0x39342e:j%6===1?0xffefbb:0xffbc0b);
+        for(let k=j;k<=j+1;k++){
+          const angle=k*Math.PI/24;
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4,r=offset+size*Math.cos(a);
+            v.push((.7+r)*Math.sin(angle),y+size*Math.sin(a)-(rope ? .095*Math.abs(Math.sin(4*angle)) : 0),
+              (1+r)*Math.cos(angle)-.29);
+            c.push(color.r,color.g,color.b);
+            const n=base+i,m=base+(i+1)%8;
+            if(k===j)idx.push(n,n+8,m,m,n+8,m+8);
+          }
+        }
+      }
+    };
+    tube(.2,0,-.29,false);
+    tube(.014,.2,-.21,true);
+  }
   part(suit,0,0,0,.26,.43,.17);
   part(leather,0,.09,.17,.24,.28,.11);
   part(0xffbb26,0,.27,0,.28,.16,.21);
@@ -59,6 +88,15 @@ function pilot(){
   part(0xfee1a6,0,.54,0,.16,.13,.17);
   part(0x1a3040,0,.48,-.1,.16,.07,.1);
   for(const s of [-1,1]){
+    if(seated){
+      part(suit,s*.29,.21,0,.09,.17,.09,0,s*.35);
+      part(suit,s*.37,.51,0,.08,.19,.08,-.3,s*.15);
+      part(leather,s*.4,.71,-.05,.08,.1,.08);
+      part(suit,s*.14,-.18,-.2,.13,.13,.26);
+      part(suit,s*.15,-.18,-.53,.1,.1,.22);
+      part(leather,s*.15,-.135,-.76,.105,.15,.115);
+      continue;
+    }
     part(suit,s*.31,.39,0,.09,.24,.08,.15,.4*s);
     part(leather,s*.39,.59,0,.08,.095,.08);
     part(0x242927,s*.14,.03,-.14,.035,.28,.045);
@@ -80,6 +118,9 @@ export class Bailout {
   private readonly target=new T.Vector3();
   private age=0;
   private grounded=false;
+  private tracking=false;
+  private raft?:ReturnType<typeof pilot>;
+  private flare?:ReturnType<typeof rescueFlare>;
 
   constructor(scene:T.Scene,pose:number[]){
     this.root.position.fromArray(pose);
@@ -105,7 +146,66 @@ export class Bailout {
     this.cords.needsUpdate=true;
   }
 
-  update(dt:number,world:PacificWorld,time:number,sea:number,camera?:T.PerspectiveCamera){
+  update(dt:number,world:PacificWorld,time:number,sea:number,camera?:T.PerspectiveCamera,rescue?:RescueState){
+    const p=this.root.position;
+    this.root.visible=!rescue?.savedBy;
+    if(!this.root.visible)return;
+    if(rescue){
+      this.age+=dt;
+      this.target.set(rescue.x,rescue.y,rescue.z);
+      const snap=!this.tracking || p.distanceToSquared(this.target)>60*60;
+      p.lerp(this.target,snap?1:1-Math.exp(-18*dt));
+      this.tracking=true;
+      const ground=world.getIslandCollisionHeight(p.x,p.z);
+      const afloat=!rescue.onLand && rescue.y<=0;
+      this.grounded=afloat || !!rescue.onLand || (ground>0 && rescue.y<=ground+1.1);
+      if(afloat){
+        if(!this.raft){
+          this.raft=pilot(true);
+          this.raft.name='Survivor raft';
+          this.root.add(this.raft);
+        }
+        p.y=world.getWaveHeight(p.x,p.z,time,sea)+.46;
+      }else if(this.grounded)p.y=Math.max(ground,rescue.y)+1.1;
+      else p.y=Math.max(p.y,world.getWaveHeight(p.x,p.z,time,sea)+1.1);
+      if(rescue.signal>0){
+        if(!this.flare){
+          this.flare=rescueFlare();
+          this.root.add(this.flare);
+        }
+        this.flare.material.uniforms.time.value=time;
+        const wind=world.windVector;
+        this.flare.material.uniforms.wind.value.set(wind?.x??2,wind?.z??-1);
+      }
+      if(this.flare)this.flare.visible=rescue.signal>0;
+      if(this.raft)this.raft.visible=afloat;
+      this.jumper.visible=!afloat;
+      this.canopy.visible=this.lines.visible=!this.grounded;
+      if(this.grounded){
+        this.root.rotation.x=afloat ? .06*Math.sin(time*1.7) : 0;
+        this.root.rotation.z=afloat ? .085*Math.cos(time*1.2) : 0;
+        if(camera)this.follow(camera,world,6,.5,2.45,Math.PI+.45*Math.sin(time*.35));
+        return;
+      }
+    }else{
+      this.tracking=false;
+      if(this.flare)this.flare.visible=false;
+      if(this.raft)this.raft.visible=false;
+      this.jumper.visible=this.canopy.visible=this.lines.visible=true;
+      this.integrate(dt,world,time,sea);
+    }
+    const t=this.age,open=T.MathUtils.smoothstep(t,.15,1.05);
+    if(this.canopy.scale.x<1)this.rig(open);
+    this.root.rotation.x=.42*(1-open)+open*.28*Math.sin(3.4*t)*Math.exp(-.48*t);
+    this.root.rotation.z=.11*Math.sin(2.6*t)*open;
+    if(camera){
+      const span=Math.max(5+11*open,11*open/Math.max(.3,camera.aspect));
+      const range=span/Math.tan(T.MathUtils.degToRad(camera.fov/2))*.55;
+      this.follow(camera,world,range,4.2*open,2+4*open,1.03+.22*t);
+    }
+  }
+
+  private integrate(dt:number,world:PacificWorld,time:number,sea:number){
     const p=this.root.position,v=this.velocity;
     // Integrate the opening shock in short steps, converging to a 5.2 m/s descent.
     for(let remaining=Math.min(.25,dt);remaining>0;){
@@ -127,25 +227,21 @@ export class Bailout {
       this.grounded=true;
       v.setScalar(0);
     }
-    const t=this.age,open=T.MathUtils.smoothstep(t,.15,1.05);
-    if(this.canopy.scale.x<1)this.rig(open);
-    this.root.rotation.x=.42*(1-open)+open*.28*Math.sin(3.4*t)*Math.exp(-.48*t);
-    this.root.rotation.z=.11*Math.sin(2.6*t)*open;
-    if(camera){
-      const yaw=this.root.rotation.y+1.03+.22*t;
-      const span=Math.max(5+11*open,11*open/Math.max(.3,camera.aspect));
-      const range=span/Math.tan(T.MathUtils.degToRad(camera.fov/2))*.55;
-      camera.position.set(p.x+range*Math.sin(yaw),p.y+2+4*open,p.z+range*Math.cos(yaw));
-      camera.position.y=Math.max(camera.position.y,world.getIslandCollisionHeight(camera.position.x,camera.position.z)+2);
-      camera.up.set(0,1,0);
-      camera.lookAt(this.target.copy(p).setY(p.y+4.2*open));
-      camera.updateMatrixWorld();
-    }
+  }
+
+  private follow(camera:T.PerspectiveCamera,world:PacificWorld,range:number,aim:number,height:number,angle:number){
+    const p=this.root.position,yaw=this.root.rotation.y+angle;
+    camera.position.set(p.x+range*Math.sin(yaw),p.y+height,p.z+range*Math.cos(yaw));
+    camera.position.y=Math.max(camera.position.y,world.getIslandCollisionHeight(camera.position.x,camera.position.z)+2);
+    camera.up.set(0,1,0);
+    camera.lookAt(this.target.copy(p).setY(p.y+aim));
+    camera.updateMatrixWorld();
   }
 
   dispose(){
     this.root.removeFromParent();
-    for(const part of [this.jumper,this.lines,this.canopy]){
+    for(const part of [this.jumper,this.lines,this.canopy,this.raft,this.flare]){
+      if(!part)continue;
       part.geometry.dispose();
       part.material.dispose();
     }

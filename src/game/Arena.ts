@@ -7,6 +7,8 @@ import {fighterDetail,fighterLOD} from './FighterLOD';
 import {DamageContact,damagePoint} from './DamageContact.ts';
 import {LandPlane} from '../entities/LandPlane';
 import {RemoteMotion,remoteStreamExpired} from './RemoteMotion';
+import {paintRemote,disposeRemotePaint} from './RemotePaint.ts';
+import type {Livery} from './Livery';
 import type {ArenaModelId,ArenaWeaponId} from '../../server/weapons.mjs';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {FlightDynamics} from '../physics/FlightDynamics';
@@ -27,10 +29,14 @@ import type {QuickPlayState} from '../../server/playlist.mjs';
 import type {Difficulty} from '../types';
 
 type Team='red'|'blue';
+export type RescueState={x:number,y:number,z:number,signal:number,progress:number,by?:string,savedBy?:string,onLand?:true};
+export type Survivor=RescueState & {id:string,name:string};
 export type SquadOrder='cover'|'attack'|'regroup'|'defend'|'auto';
 export type SquadStatus={order:SquadOrder,seconds:number,count:number,target?:string,leader?:string};
 type ActiveOrder={order:Exclude<SquadOrder,'auto'>,leader:string,seconds:number,target?:string};
 type Row={
+  livery?:string,
+  rescue?:RescueState,rescues?:number,
   // A deck spawn lasts for one life. Launch protection ends separately.
   deck?:boolean,deckProtected?:boolean,
   killerId?:string,
@@ -155,7 +161,9 @@ export class Arena {
   private view='';
   private repairHint='';
   private previousHP=100;
-  private chutes=new Map<string,Bailout>();
+  private chutes=new Map<string,{life:number,chute:Bailout,tracked:boolean}>();
+  private nextSteerAt=0;
+  private steering=false;
   private hold=0;
   private keyLabel='';
   pointerBail=false;
@@ -175,12 +183,62 @@ export class Arena {
     this.hold=Math.min(1,this.hold+dt);
     if(this.hold>=1)this.send('arenaBail');
   }
+  private get canSignal(){
+    const row=this.own;
+    return !!row?.bailed && !row.hp && !!row.rescue && !row.rescue.savedBy && !row.rescue.onLand &&
+      !this.pendingLaunch && !this.contactsExpired && !this.state.winner;
+  }
+  signalBail(){
+    const own=this.own;
+    if(!this.canSignal || this.local || !own)return false;
+    // Match the SOS button for keyboard and stick pilots. A pilot can
+    // still cancel a live signal if the final potential rescuer leaves.
+    if(!own.rescue?.signal && !this.state.rows.some(r=>r.id!==own.id && !r.bot && r.team===own.team))return false;
+    return this.send('arenaSignal',{life:own.life});
+  }
+  steerBail(turn:number){
+    const row=this.own;
+    if(!this.canSignal || !row?.rescue || row.rescue.y<=1){
+      this.steering=false;
+      this.nextSteerAt=0;
+      return;
+    }
+    const now=performance.now();
+    const value=Number.isFinite(turn)&&Math.abs(turn)>.05?Math.max(-1,Math.min(1,turn)):0;
+    // Refresh a held turn well within the referee's 500 ms expiry. Release
+    // immediately and never queue stale stick positions behind a slow link.
+    if(!value?!this.steering:now<this.nextSteerAt)return;
+    if(this.send('arenaSteer',{life:row.life,turn:value})){
+      this.steering=!!value;
+      this.nextSteerAt=value?now+100:0;
+    }else this.nextSteerAt=now+50;
+  }
   updateChutes(dt:number,world:PacificWorld,time:number,sea:number,camera:PerspectiveCamera){
-    for(const [id,chute] of this.chutes){
-      if(!this.state.rows.some(r=>r.id===id && r.bailed)){
-        chute.dispose();
+    // Reconcile by life, not just by death edges. Live joins can receive a
+    // parachutist without ever seeing the pilot's preceding aircraft.
+    const rows=this.state.rows;
+    for(const [id,entry] of this.chutes){
+      const row=rows.find(r=>r.id===id);
+      if(!row?.bailed || row.hp || row.life!==entry.life || row.rescue?.savedBy){
+        entry.chute.dispose();
         this.chutes.delete(id);
-      }else chute.update(dt,world,time,sea,id===this.playerId?camera:undefined);
+      }
+    }
+    for(const row of rows){
+      if(!row.bailed || row.hp || row.rescue?.savedBy)continue;
+      const rescue=row.rescue;
+      let entry=this.chutes.get(row.id);
+      if(!entry){
+        const pose=row.pose??(rescue?[rescue.x,rescue.y,rescue.z,0,0,0,1,0,0,0]:null);
+        if(!pose)continue;
+        entry={life:row.life,chute:new Bailout(this.scene,pose),tracked:!!rescue};
+        this.chutes.set(row.id,entry);
+      }
+      if(rescue)entry.tracked=true;
+      // A retired beacon must not restart the old local descent at expiry.
+      entry.chute.root.visible=!entry.tracked || !!rescue;
+      if(!entry.chute.root.visible)continue;
+      entry.chute.update(dt,world,time,sea,row.id===this.playerId?camera:undefined,rescue);
     }
   }
   private ring?:ControlRing;
@@ -189,6 +247,17 @@ export class Arena {
   private get playerId(){return this.local?.playerId ?? net.playerId;}
   get aimRttMs(){return this.local ? 0 : net.aimRttMs;}
   private snapshot:ArenaState;
+  private sentPaint=false;
+  private stopPaintWatch?:()=>void;
+  private publishPaint(){
+    if(this.sentPaint || !this.paint || this.local || this.state.winner || !net.inRoom)return;
+    const row=this.own;
+    if(!row || row.bot || !row.life)return;
+    // Use the same unlocked paint as the local aircraft. Retry a blocked
+    // send only on a fresh snapshot, never on a render tick or respawn.
+    const livery=this.paint.id;
+    this.sentPaint=(row.livery??'stock')===livery || this.send('arenaLivery',{life:row.life,livery});
+  }
   private pendingLaunch?:{id:string,pilot:string,life:number,model:ArenaModelId,weapon:ArenaWeaponId,retryAt:number};
   private receivedAt=performance.now();
   private lastFrame=this.receivedAt;
@@ -198,6 +267,7 @@ export class Arena {
   set state(state:ArenaState){
     this.snapshot=state;
     this.receivedAt=performance.now();
+    this.publishPaint();
     const pending=this.pendingLaunch;
     if(pending){
       const row=this.own;
@@ -212,8 +282,12 @@ export class Arena {
       }
     }
   }
-  constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena){
+  constructor(private scene:Scene,state:ArenaState,private readonly local?:LocalArena,private readonly paint?:Livery){
     this.snapshot=state;
+    if(paint && !local && !state.winner){
+      this.stopPaintWatch=net.on('status',status=>{if(status!=='in_room')this.sentPaint=false;});
+      this.publishPaint();
+    }
     this.wrecks=new ArenaWrecks(scene);
     this.sites=new SettledWrecks(scene);
     if(state.wrecks)this.sites.sync(state.wrecks);
@@ -226,12 +300,14 @@ export class Arena {
     }
   }
   dispose(keepLocal=false){
+    this.stopPaintWatch?.();
+    for(const model of this.models.values())disposeRemotePaint(model.root);
     if(!keepLocal)this.local?.dispose();
     this.disposeReplay();
     this.ring?.dispose();
     this.flagRun?.dispose();
     this.sites.dispose();
-    for(const chute of this.chutes.values())chute.dispose();
+    for(const entry of this.chutes.values())entry.chute.dispose();
     this.chutes.clear();
   }
 
@@ -268,8 +344,8 @@ export class Arena {
       this.view='HULL SUNK';
       return;
     }
-    if(this.playerId && this.chutes.has(this.playerId)){
-      this.view='PARACHUTE';
+    if(this.playerId && this.chutes.get(this.playerId)?.chute.root.visible){
+      this.view=casualty.rescue?.onLand?'LANDED':casualty.rescue && casualty.rescue.y<=1?'AWAITING RESCUE':'PARACHUTE';
       return;
     }
     const rows=this.state.rows;
@@ -292,7 +368,9 @@ export class Arena {
     if(killer && this.replay)this.disposeReplay();
     const eligible=(r:Row)=>r.id!==casualty.id && r.hp && (!casualty.team || r.team===casualty.team)
       && this.models.get(r.id)?.root.visible;
-    const target=killer || rows.find(r=>r.id===this.watching && eligible(r)) || rows.find(eligible);
+    const rescuer=casualty.rescue?.savedBy;
+    const target=killer || (rescuer && rows.find(r=>r.id===rescuer && eligible(r))) ||
+      rows.find(r=>r.id===this.watching && eligible(r)) || rows.find(eligible);
     if(!target){
       this.view=this.replay?.focus?this.replay.label:'';
       return;
@@ -306,7 +384,7 @@ export class Arena {
     camera.up.set(0,1,0);
     camera.lookAt(root.position);
     camera.updateMatrixWorld();
-    this.view=(killer?'KILL CAM · ':'WATCHING ')+this.pilotName(target);
+    this.view=(killer?'KILL CAM · ':target.id===rescuer?'RESCUED BY ':'WATCHING ')+this.pilotName(target);
   }
   private ownIndex=-1;
   get own(){
@@ -402,7 +480,7 @@ export class Arena {
   }
   private makeRank(row:Row){
     const {id,slot,kills,assists=0,deaths,team,bot,skill}=row;
-    return {id,slot,kills,assists,deaths,team,captures:this.captures(id),skill:bot?skill:undefined,points:points(kills,assists),
+    return {id,slot,kills,assists,deaths,team,captures:this.captures(id),rescues:row.rescues??0,skill:bot?skill:undefined,points:points(kills,assists),
       mine:id===this.playerId,name:this.pilotName(row)};
   }
   private squadCache?:SquadStatus;
@@ -441,7 +519,7 @@ export class Arena {
       for(;i<rows.length;i++){
         const row=rows[i],old=cache.roster[i];
         if(row.id!==old.id || row.slot!==old.slot || row.team!==old.team || (row.id===playerId)!==old.mine ||
-          this.captures(row.id)!==old.captures || row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists ||
+          this.captures(row.id)!==old.captures || row.kills!==old.kills || row.deaths!==old.deaths || (row.assists??0)!==old.assists || (row.rescues??0)!==old.rescues ||
           (row.bot?row.skill:undefined)!==old.skill || this.pilotName(row)!==old.name)break;
       }
       if(i===rows.length)return cache.sorted;
@@ -461,8 +539,15 @@ export class Arena {
     const signal:'lost'|'delayed'|undefined=this.local || winner ? undefined :
       this.contactsExpired ? 'lost' : this.lastFrame-this.receivedAt>=400 ? 'delayed' : undefined;
     const winnerName=winner==='ffa' ? this.state.winnerName ?? ranks.find(r=>r.id===winnerId)?.name : undefined;
+    const survivors:Survivor[]=[];
+    if(own && !winner && !this.contactsExpired)for(const row of this.state.rows){
+      const r=row.rescue;
+      if(!r || r.onLand || !row.bailed || row.hp || (own.team && row.team!==own.team) || (!r.signal && !r.savedBy))continue;
+      survivors.push({...r,id:row.id,name:this.pilotName(row)});
+    }
     return {leak:own?.leak,flood:own?.flood??0,graze:own?.graze,clock:this.state.clock,traffic,collision:own?.collision,collisions:this.state.collisions,sites:this.sites.markers,fire:own?.fire,engineWarning:this.engineWarning(own?.engines),zone:this.state.zone,flags:this.state.flags,canBail:this.canBail,bailKey:this.keyLabel,bailProgress:this.hold,view:this.view,repair:this.repairHint,damage:this.damage.warning,kills:own?.kills??0,deaths:own?.deaths??0,feed:this.state.feed,seconds:own?.seconds??0,
       id,local:!!this.local,assists:own?.assists??0,killLimit:this.state.killLimit??0,
+      rescue:own?.rescue,rescues:own?.rescues??0,canSignal:this.canSignal,survivors,
       quickPlay:this.state.quickPlay,playerId:this.playerId,
       manualRespawn:!!this.state.manualRespawn,respawnPending:this.respawnPending,
       waitingForRespawn:!!own && !own.hp && !winner,
@@ -535,9 +620,8 @@ export class Arena {
           if(row.sunk)entities.spawnWaterSplash(model.root.position,1.2);
           else if((row.shotDown || row.bailed) && row.pose && model.root.position.distanceToSquared(f.position)<2000*2000){
             this.wrecks.add(row.slot,row.pose,row.surfaces,row.model??model.kind);
-            if(row.bailed)this.chutes.set(row.id,new Bailout(this.scene,row.pose));
-            else entities.spawnExplosion(model.root.position,0xff7432,8,4);
-          }else entities.spawnExplosion(model.root.position,0xff7432,16,10);
+            if(!row.bailed)entities.spawnExplosion(model.root.position,0xff7432,8,4);
+          }else if(!row.bailed)entities.spawnExplosion(model.root.position,0xff7432,16,10);
         }
         if(model){
           model.seen=frame;
@@ -550,7 +634,10 @@ export class Arena {
       }
       const kind=row.model??'catalina';
       if(!model || model.kind!==kind){
-        model?.root.removeFromParent();
+        if(model){
+          disposeRemotePaint(model.root);
+          model.root.removeFromParent();
+        }
         model=this.remotePlane(kind);
         this.scene.add(model.root);
         this.models.set(row.id,model);
@@ -568,6 +655,7 @@ export class Arena {
         catalina.rightEngineDamage=row.engines?.[1]??0;
         catalina.update(dt,.86,row.team,row.bot && own?.hp ? root.position.distanceToSquared(f.position) : 0);
       }
+      if(!row.bot)paintRemote(root,row.livery);
       // Snapshot deltas give a confirmed section, not an exact bullet hole.
       // Place the spark on that section of the interpolated visible plane.
       const struck=model.damage.update(row);
@@ -588,6 +676,7 @@ export class Arena {
     this.contacts.length=contactCount;
     // Every row has a unique pilot id. Only scan the models on a departure.
     if(seen!==this.models.size)for(const [id,model] of this.models)if(model.seen!==frame){
+      disposeRemotePaint(model.root);
       this.scene.remove(model.root);
       this.models.delete(id);
     }
@@ -598,6 +687,8 @@ export class Arena {
     if(!own)return;
     const spawn=own.life!==this.life;
     if(spawn){
+      this.nextSteerAt=0;
+      this.steering=false;
       this.disposeReplay();
       this.lossTime=0;
       this.attacker=undefined;
@@ -635,6 +726,9 @@ export class Arena {
     // A repair can complete between two render ticks, even if another
     // shot arrives before the next frame. Use ordered relay surface totals.
     const repaired=!spawn && own.hp===100 && this.previousHP>0 && this.previousHP<100;
+    if(!spawn && this.previousHP>0 && own.bailed && own.pose){
+      this.wrecks.add(own.slot,own.pose,own.surfaces,own.model);
+    }
     this.previousHP=own.hp;
     f.hullFlood=own.flood??0;
     f.leftEngineDamage=own.engines?.[0]??0;
@@ -650,10 +744,6 @@ export class Arena {
       : own.repair?(f.hullFlood>0?'PUMPING '+Math.ceil(f.hullFlood)+'%':'REPAIRING')+'  /  HOLD IDLE '+own.repair+' S'
       : moor?(own.leak?'FLOODING '+Math.ceil(f.hullFlood)+'%':'REPAIR')+'  /  '+moor
       : '';
-    if(own.bailed && own.pose && !this.chutes.has(own.id)){
-      this.chutes.set(own.id,new Bailout(this.scene,own.pose));
-      this.wrecks.add(own.slot,own.pose,own.surfaces,own.model);
-    }
     if(!own.hp && !own.bailed && own.shotDown && !this.replay && !this.crashed && own.pose && this.lossTime<3.5 &&
         (!own.model || own.model==='catalina')){
       const section=this.damage.fracture || (own.slot%2?1:-1);
@@ -661,7 +751,8 @@ export class Arena {
     }
     if(!this.crashed && (own.fire?slot>=0:own.slot%4===slot))this.trail(own,f.position,f.quaternion,entities);
     if(own.hp && !this.crashed && (spawn || now>=this.nextPoseAt)){
-      const sent=this.send('arenaPose',{onWater:own.leak?f.telemetry.isOnWater:undefined,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
+      const onWater=own.leak?f.telemetry.isOnWater:(!own.model || own.model==='catalina') && f.telemetry?.isOnWater || undefined;
+      const sent=this.send('arenaPose',{onWater,throttle:own.fire?f.throttle:undefined,moored:own.hp<100 && f.moored || undefined,pose:[...f.position.toArray(),...f.quaternion.toArray(),...f.velocity.toArray()]});
       // Retry with a fresh pose on the next 60 Hz frame. Back off to the
       // normal cadence if the uplink stays blocked. Never queue old poses.
       this.retryDelayMs=sent?0:spawn?15:Math.min(45,this.retryDelayMs+15);

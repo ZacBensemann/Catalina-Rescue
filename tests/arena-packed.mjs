@@ -16,7 +16,7 @@ function mixedRoom(enemies=4){
     room.players.set(id,player);
     return player;
   }
-  const host=join('host',1),legacy=join('legacy'),wing=join('wing',1),unknown=join('unknown',2);
+  const host=join('host',2),legacy=join('legacy'),wing=join('wing',1),unknown=join('unknown',3);
   arenaEvent(room,host,'arenaOpen',{map:'lagoon',teams:true,enemies},1000);
   return {room,host,legacy,wing,unknown,join};
 }

@@ -313,7 +313,7 @@ export class GameEngine {
     this.careerChange=recordFlight({at:Date.now(),mode:modeLabel(this.config),aircraft:aircraftLabel(this.config),
       match:arena && this.logScoreId ? arena.state.id+':'+this.logScoreId : undefined,
       seconds:this.logSeconds,score:own ? own.kills*1000+(own.assists??0)*250 : this.score,result,
-      rescued:this.natureFlight ? (this.missionState==='victory'?this.natureFlight.hud.rescued:0) : this.evacuation?.delivered??rescued,
+      rescued:own ? own.rescues??0 : this.natureFlight ? (this.missionState==='victory'?this.natureFlight.hud.rescued:0) : this.evacuation?.delivered??rescued,
       kills:own?.kills??duelKills??personal?.kills??(soloFighters?this.entities.personalKills:formation?.scores?0:this.enemiesDestroyed),
       captures:arena?.state.flags && own ? arena.state.flags.captures?.[own.id]??0 : undefined,
       assists:own?.assists??personal?.assists??(soloFighters?this.entities.personalAssists:0),
@@ -866,12 +866,12 @@ export class GameEngine {
     this.arena?.dispose(!!retained);
     this.fightersInUse.clear();
     this.kitChoice=undefined;
-    // Capture one pilot's paint before local matches acquire an arena snapshot.
+    // Freeze the pilot's paint at launch for offline and replicated arena aircraft.
     // Respawns and aircraft swaps keep it for this round, even after a pause.
-    const soloFlight=!multiplayer.inRoom && !config.duel && (!config.arena || !!config.localArena);
-    const pilotXp=soloFlight ? careerRank(readCareer(this.careerOwner)).xp : 0;
-    const livery=soloFlight ? getLivery(pilotXp,this.careerOwner) : undefined;
-    this.arenaLivery=config.localArena ? livery : undefined;
+    const paintAllowed=!!config.arena || (!multiplayer.inRoom && !config.duel);
+    const pilotXp=paintAllowed ? careerRank(readCareer(this.careerOwner)).xp : 0;
+    const livery=paintAllowed ? getLivery(pilotXp,this.careerOwner) : undefined;
+    this.arenaLivery=config.localArena || config.arena ? livery : undefined;
     // Local rounds use the same rules and snapshots as a hosted match. The
     // adapter stays out of the serializable mission description and crew relay.
     this.localArena=retained ?? (config.localArena ? new LocalArena({...config.localArena,localBoost:pilotXp>=localBoostXp},
@@ -1062,7 +1062,7 @@ export class GameEngine {
         enemy.mesh.position.copy(enemy.position);
       });
     }
-    this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena):undefined;
+    this.arena=config.arena?new Arena(this.scene,config.arena,this.localArena,livery):undefined;
     if(this.arena)this.entities.onShot=(p,d,_speed,kind)=>{if(kind===1)this.arena?.fire(p,d);};
     this.formation = !this.arena && !nz && (config.sortie==='free' || config.sortie==='dogfight')
       ? new Formation(this.scene,config.sortie,config.escorts ?? 0,this.flight.position,
@@ -1170,6 +1170,17 @@ export class GameEngine {
     this.announceFlight();
   }
 
+  private beaconHeld=false;
+  private canopyTurn=0;
+
+  public signalSurvivor(){
+    if(!this.paused && this.running)this.arena?.signalBail();
+  }
+
+  public steerSurvivor(turn:number){
+    this.canopyTurn=this.paused?0:turn;
+  }
+
   public setBailHeld(held:boolean){
     if(this.arena)this.arena.pointerBail=held && !this.paused;
   }
@@ -1178,6 +1189,9 @@ export class GameEngine {
     if(p)this.pointerRear=this.peeking=false;
     if(p)this.sound.stopSinking();
     if(p && this.arena){
+      this.canopyTurn=0;
+      this.beaconHeld=true;
+      this.arena.steerBail(0);
       this.arena.pointerBail=false;
       this.arena.holdBail(0,false,'');
     }
@@ -1478,7 +1492,16 @@ export class GameEngine {
       this.arena.wrecks.update(dt,this.world,this.entities,this.simTime,sea);
       this.arena.sites.update(dt,this.world,this.entities,this.simTime,sea,this.camera.position);
       this.arena.updateChutes(dt,this.world,this.simTime,sea,this.camera);
-      this.arena.holdBail(dt,this.input.bailHeld(),this.input.bailKeyLabel());
+      // A held bailout command must be released before it can toggle the beacon.
+      // Poll the assigned stick even when the regular flight simulation is stopped.
+      const canopy=state.bailed ? this.input.getPilotInput(this.config.seats.pilot,true) : null;
+      const bailHeld=this.input.bailHeld();
+      if(state.bailed && this.arena.own?.rescue){
+        if(bailHeld && !this.beaconHeld)this.arena.signalBail();
+        this.arena.steerBail(this.canopyTurn || canopy?.roll || 0);
+      }else this.canopyTurn=0;
+      this.beaconHeld=bailHeld;
+      this.arena.holdBail(dt,bailHeld,this.input.bailKeyLabel());
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
         this.sound.stopSinking();

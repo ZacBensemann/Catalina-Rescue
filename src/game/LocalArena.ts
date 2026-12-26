@@ -71,7 +71,7 @@ export class LocalArena {
 
   send(kind:string,data:object):void{
     if(this.stopped || (kind!=='arenaPose' && kind!=='arenaShot' && kind!=='arenaCrash' &&
-        kind!=='arenaBail' && kind!=='arenaKit' && kind!=='arenaRespawn' && kind!=='arenaOrder' && kind!=='arenaVote'))return;
+        kind!=='arenaSignal' && kind!=='arenaSteer' && kind!=='arenaBail' && kind!=='arenaKit' && kind!=='arenaRespawn' && kind!=='arenaOrder' && kind!=='arenaVote'))return;
     // Keep sub-tick input times so fast guns are not rounded to 50 ms slots.
     arenaEvent(this.room,this.pilot,kind,structuredClone(data),this.time+Math.floor(this.remainder));
   }
