@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `a6d06a1` live on Fly v108. Singapore HTTP check passed. A fresh solo Edge session caught wire 3, relaunched, qualified with 893 points and retained one landing and one Deckhand medal after reload. Hosted pilot log, career debrief, profiles and profile transfer passed. `0b7446e` adds tools/history-viewer.mjs for the local archive. See GAME_DESIGN.md and HANDOFF.md. Verified the offline viewer at 1440 and 390 px, retaining all 157 earlier image hashes and adding four captures.
+
 - Codex `a6d06a1` — Ten pilot service medals. See GAME_DESIGN.md. FlightService, ServiceRecord, GameEngine and CloudField track live flight conditions. PilotLog, Career, ProfileBackup and server/backup.mjs preserve records and flag captures. ServiceMedals, HudUI, PilotLogUI and service-medals, pilot-log and career-debrief CSS show progress and unlocks. Tests in package.json, tests/{service-log,service-backup,flight-service}.mjs, service_medals.py and deck_landing.py. All 1,587 npm tests and public npm run build passed with the existing chunk warning. Edge checked seeded desktop and emulated touch pilots, a scripted low flight threshold crossing and a guided carrier stop and relaunch with one Deckhand award.
 
 - Codex `3441428` — Fly v107 in Singapore passed HTTP health. Two live Edge clients verified the Rift Valley radar strike, two pursuers, synchronized orders and return to the same private lobby. The fuel branch reached reconnaissance with no fighters on a live emulated phone. Coastal Strike still showed a fighter-free return on both local clients. HANDOFF.md records the offline gallery update. All 153 earlier checksums matched. Gallery controls passed desktop and narrow layout checks with 55 stages, 71 views and 157 captures.
