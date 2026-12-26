@@ -1,3 +1,4 @@
+import {PublicFlights} from './PublicFlights';
 import {arenaLoadoutHtml} from './ArenaLoadout';
 import {arenaKitLabel} from './RespawnKit';
 import {arenaWeapon,isArenaModelId,isArenaWeaponId,type ArenaModelId,type ArenaWeaponId} from '../../server/weapons.mjs';
@@ -51,6 +52,7 @@ export class CrewLink {
   private callsignDrafts = new Map<string,string>();
   private savedSeat?: {role:Station,pilot?:string,view:string};
   private restoring=false;
+  private readonly directory:PublicFlights;
   private busy = false;
   private invitation = '';
   private aircraft='';
@@ -96,10 +98,12 @@ export class CrewLink {
         <form><label>Room code<input id="link-code" maxlength="5" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="one-time-code" placeholder="12345"></label>
           <button id="link-join">Join crew</button></form>
         <button id="link-retry" hidden>Reconnect</button>
+        <div id="link-directory"></div>
         <small>Joining a pilot? Pick Gunner or Operations. Choose Wingman to fly your own plane.</small>
       </section>
       <section id="link-room" hidden>
         <div class="link-band"><span>ROOM <b id="link-room-code"></b></span><button id="link-leave">Leave</button></div>
+        <div id="link-access" aria-live="polite"></div>
         <button id="link-back">Choose flight</button>
         <div id="link-beta" hidden>
           <strong><span id="link-beta-label">Beta server · arena matches end in</span>
@@ -136,7 +140,11 @@ export class CrewLink {
         </section>
         <p id="link-sortie"></p>
         <div id="link-host-help">
-          <button id="link-lock">Lock room</button>
+          <div id="link-access-actions">
+            <button id="link-publish" aria-pressed="false" aria-describedby="link-publish-help">List publicly</button>
+            <button id="link-lock">Lock room</button>
+          </div>
+          <p id="link-publish-help">Anyone browsing can join a public room.</p>
           <p id="link-locked" hidden>Room locked. Unlock to let new or disconnected players join.</p>
           <div id="link-invite">
           <p>Scan to join or share the invite link.</p>
@@ -340,6 +348,7 @@ export class CrewLink {
     this.panel.onclose = () => {
       // Closing the embedded form can immediately reopen the same node for seat controls.
       if(this.panel.open)return;
+      this.directory.reset();
       this.restorePanel();
       this.release();
       if (this.panel.returnValue!=='lobby' && net.inRoom && !net.isHost && net.mySeat !== 'wingman') net.leaveRoom();
@@ -359,6 +368,17 @@ export class CrewLink {
       if(event.code==='KeyT' && net.mySeat==='ops')this.switchRack();
       if(event.code==='KeyG' && net.mySeat==='ops' || event.code==='KeyO' && net.mySeat==='gunner')
         this.field('#link-swap').click();
+    };
+    this.directory=new PublicFlights(this.field('#link-directory'),async()=>{
+      if(this.busy || net.inRoom)throw new Error('Already connecting');
+      if(!net.isConnected && !await net.connect())throw new Error('Relay unavailable');
+      return net.browseRooms();
+    },listing=>{
+      if(!this.busy && !net.inRoom && this.panel.open)void this.connect(false,listing);
+    });
+    this.field('#link-publish').onclick=()=>{
+      if(!net.isHost || net.room?.locked)return;
+      if(!net.setRoomListed(!net.room?.listed))this.status('Could not change room visibility.');
     };
     const codeField=this.field<HTMLInputElement>('#link-code');
     codeField.onpaste=event=>{
@@ -1067,7 +1087,7 @@ export class CrewLink {
     field.value=(name??'').slice(0,20);
   }
 
-  private async connect(host: boolean) {
+  private async connect(host: boolean, listing?:string) {
     if (this.busy) return;
     this.busy = true;
     this.status('Connecting…');
@@ -1076,20 +1096,27 @@ export class CrewLink {
         this.code = '';
         this.savedSeat = undefined;
       }
-      const seat = this.savedSeat;
+      const seat = listing ? undefined : this.savedSeat;
       this.restoring=!!seat;
       const name=this.field<HTMLInputElement>('#link-name').value.trim().slice(0,20);
       try{sessionStorage.setItem(this.callsignKey,name);}catch{}
-      const room = host ? await net.hostRoom(name||'Pilot', 'multi_crew') : await net.joinRoom(this.code,name||'Crew');
+      const room = host ? await net.hostRoom(name||'Pilot', 'multi_crew') :
+        listing ? await net.joinListing(listing,name||'Crew') : await net.joinRoom(this.code,name||'Crew');
       if (!room) {
         this.field('#link-retry').hidden = !this.code;
         if (!net.isConnected) this.status(hostedRelay() ? 'Crew server unavailable. Check your connection and retry.' : 'Relay unavailable. Start the laptop relay on port 5174 and check your Wi-Fi.');
+        else if(listing)this.status('Could not join that flight. Refresh the list or try a room code.');
         else if (this.field('#link-status').textContent === 'Connecting…') this.status('Room unavailable. Check the code.');
         return;
       }
       if (!host && !this.panel.open) {
         net.leaveRoom();
         return;
+      }
+      if(listing){
+        this.code=room.code;
+        this.savedSeat=undefined;
+        this.field<HTMLInputElement>('#link-code').value=room.code;
       }
       // Joining auto-assigns a lead seat. Never stream controls to that temporary seat.
       const restored=seat && await net.claimSeat(seat.role,seat.pilot);
@@ -1127,6 +1154,7 @@ export class CrewLink {
     this.updateBetaClock();
     this.field('#link-title').textContent=this.docked?(room?'Your room':'Host or join'):'Multiplayer';
     this.toggle.textContent = room ? 'Crew · ' + room.code : 'Host / Join';
+    if(room && !this.field('#link-start').hidden)this.directory.reset();
     this.field('#link-start').hidden = !!room;
     this.field('#link-room').hidden = !room;
     this.field('#link-retry').hidden = !this.code;
@@ -1163,6 +1191,19 @@ export class CrewLink {
     this.updateVotes();
     this.field('#link-room-code').textContent = room.code;
     if (net.isHost && this.invitation !== room.code) void this.invite(room.code);
+    const publish=this.field<HTMLButtonElement>('#link-publish');
+    publish.hidden=!net.isHost || room.locked;
+    publish.textContent=room.listed?'Unlist room':'List publicly';
+    publish.setAttribute('aria-pressed',String(!!room.listed));
+    this.field('#link-publish-help').hidden=room.locked;
+    this.field('#link-publish-help').textContent=room.listed?
+      'Unlisting keeps current players and invite links. Lock to stop new joins.':
+      'Anyone browsing can join a public room.';
+    const access=this.field('#link-access');
+    const visibility=room.locked?'Locked · No new joins':room.listed?'Public · Open to all pilots':
+      hostedRelay()?'Private · Invite or code only':'Local network · Unlisted';
+    if(access.textContent!==visibility)access.textContent=visibility;
+    access.classList.toggle('published',!!room.listed);
     this.field('#link-lock').textContent = room.locked ? 'Unlock room' : 'Lock room';
     this.field('#link-invite').hidden = room.locked;
     this.field('#link-locked').hidden = !room.locked;

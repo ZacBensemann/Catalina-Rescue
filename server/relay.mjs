@@ -301,6 +301,8 @@ const clients = new Map();
  *   mode: 'multi_crew' | 'wingman',
  *   hostId: string,
  *   locked: boolean,
+ *   listing?: string,
+ *   preview?: {mode:string,map:string},
  *   createdAt: number,
  *   betaEndsAt?: number,
  *   arenaClock: ReturnType<typeof createArenaClock>,
@@ -312,6 +314,48 @@ const clients = new Map();
 
 /** @type {Map<string, Room>} */
 const rooms = new Map();
+/** @type {Map<string, Room>} */
+const listings = new Map();
+
+function unpublish(room) {
+  if (!room.listing) return;
+  listings.delete(room.listing);
+  room.listing = undefined;
+}
+
+// Browsing and joining evaluate the same live conditions. A directory
+// result can be stale by the time the pilot clicks Join.
+function available(room, client) {
+  return room?.listing && room.arenaClock === client.arenaClock && !room.locked &&
+    room.players.size < MAX_ROOM_PLAYERS && betaSeconds(room.betaEndsAt) !== 0;
+}
+
+// Only known menu IDs can appear in a public listing. The full flight plan
+// contains player-specific details that belong inside the room.
+const publicModes=new Map(Object.entries({
+  arena:'ffa',teams:'teams',quick:'quick',control:'control',hop:'rotating',flags:'flags',
+  duel:'duel',series:'series',coop:'coop',formation:'free',free:'free',deck:'deck',
+  naval:'naval',breakwater:'breakwater','coop-volcano':'volcano','coop-fire':'fire','coop-tag':'tag'
+}));
+function publicDirectory(client) {
+  const results = [];
+  for (const room of listings.values()) {
+    if (!available(room, client)) continue;
+    const arena = room.arena;
+    const active = !!arena && !arena.winner;
+    const summary = { listing: room.listing, players: room.players.size, capacity: MAX_ROOM_PLAYERS, active };
+    // Never forward arbitrary flight plans, player names, codes or identifiers.
+    if (active && isArenaMap(arena.map)) {
+      const rules = arena.settings;
+      summary.map = arena.map;
+      summary.mode = rules.quickPlay ? 'quick' : rules.flags ? 'flags' :
+        rules.rotating ? 'rotating' : rules.control ? 'control' : rules.teams ? 'teams' : 'ffa';
+    }
+    if(!active && room.preview)Object.assign(summary,room.preview);
+    results.push(summary);
+  }
+  return results;
+}
 
 function betaSeconds(endsAt) {
   if (endsAt === undefined) return undefined;
@@ -362,6 +406,7 @@ function serializeRoomState(room) {
     mode: room.mode,
     hostId: room.hostId,
     locked: room.locked,
+    listed: !!room.listing,
     betaSeconds: betaSeconds(room.betaEndsAt),
     maxPlayers: MAX_ROOM_PLAYERS,
     players,
@@ -435,6 +480,8 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   leaveVoice(room,client);
   room.players.delete(client.id);
   clearClientSeats(room, client.id);
+  // The original host's choice must not survive a promotion or room closure.
+  if (room.hostId === client.id || room.players.size === 0) unpublish(room);
 
   // Only the relay-owned arena can outlive the original lead. Promote the
   // longest-connected ready wing pilot in place, preserving their life,
@@ -442,6 +489,7 @@ function leaveCurrentRoom(client, reason = 'host_left') {
   if (room.hostId === client.id && room.arena) {
     const next = [...room.players.values()].find(p => p.seat === 'wingman' && p.ready);
     if (next) {
+      room.preview=undefined;
       room.hostId = next.id;
       next.seat = 'pilot';
       room.seats = { pilot: next.id, gunner: null, ops: null };
@@ -508,6 +556,33 @@ function handleMessage(client, rawText) {
       return;
     }
 
+    case 'browse': {
+      client.sendJson({ t: 'directory', rooms: publicDirectory(client) }, { droppable: true });
+      return;
+    }
+
+    case 'publish': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || typeof msg.listed !== 'boolean') {
+        sendError(client, 'HOST_ONLY', 'Only the pilot hosting this room can change access.');
+        return;
+      }
+      if (msg.listed && room.locked) {
+        sendError(client, 'ROOM_LOCKED', 'Unlock the room before listing it.');
+        return;
+      }
+      if (!!room.listing === msg.listed) {
+        client.sendJson(serializeRoomState(room));
+        return;
+      }
+      if (msg.listed) {
+        room.listing = crypto.randomBytes(16).toString('hex');
+        listings.set(room.listing, room);
+      } else unpublish(room);
+      broadcastRoomState(room);
+      return;
+    }
+
     case 'host': {
       leaveCurrentRoom(client, 'host_left');
       const mode = msg.mode === 'wingman' ? 'wingman' : 'multi_crew';
@@ -548,6 +623,7 @@ function handleMessage(client, rawText) {
       }
       if (room.locked !== msg.locked) {
         room.locked = msg.locked;
+        if (room.locked) unpublish(room);
         broadcastRoomState(room);
       }
       return;
@@ -563,12 +639,17 @@ function handleMessage(client, rawText) {
         }
         client.joinAttempts.push(now);
       }
-      const code = normalizeCode(msg.code);
-      const room = rooms.get(code);
-      if (!room) {
-        sendError(client, 'ROOM_NOT_FOUND', `Room ${code || '?????'} does not exist.`);
+      const byListing = Object.hasOwn(msg, 'listing');
+      const room = byListing ? listings.get(msg.listing) : rooms.get(normalizeCode(msg.code));
+      if (byListing && !available(room, client)) {
+        sendError(client, 'ROOM_NOT_FOUND', 'This public room is no longer available.');
         return;
       }
+      if (!room) {
+        sendError(client, 'ROOM_NOT_FOUND', `Room ${normalizeCode(msg.code) || '?????'} does not exist.`);
+        return;
+      }
+      const code = room.code;
       if (room.locked && !room.players.has(client.id)) {
         sendError(client, 'ROOM_LOCKED', 'Room locked. Ask the pilot to unlock it, then retry.');
         return;
@@ -595,6 +676,9 @@ function handleMessage(client, rawText) {
 
       if (room.mode === 'wingman') {
         client.seat = 'wingman';
+      } else if (byListing) {
+        // A visitor browsing public flights chooses a crew station explicitly.
+        client.seat = 'none';
       } else {
         // Auto-seat into first available crew role (gunner -> ops -> pilot -> none)
         const preferred = ['gunner', 'ops', 'pilot'];
@@ -778,6 +862,10 @@ function handleMessage(client, rawText) {
       const room = client.roomCode ? rooms.get(client.roomCode) : null;
       if (!room) return;
       if(voiceEvent(room,client,msg))return;
+      if(msg.kind==='flightPlan' && room.hostId===client.id){
+        const mode=publicModes.get(msg.data?.choice);
+        room.preview=mode && isArenaMap(msg.data.map)?{mode,map:msg.data.map}:undefined;
+      }
       if(msg.kind==='selectOrdnance' || msg.kind==='wingBomb' || msg.kind==='flightBomb'){
         // Crew members request a rack setting from their own pilot. Only
         // the lead aircraft can publish the actual release coordinates.

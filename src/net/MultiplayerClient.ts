@@ -10,8 +10,8 @@ import {unpackArenaRows} from '../../server/arena-codec.mjs';
  * - Wingman: each wingman simulates its own aircraft locally and calls
  *   `sendWingmanState()` every frame (auto-throttled to 20Hz). Everyone renders
  *   remote ships via `getInterpolatedWingmen(performance.now())`.
- * - Fully offline-safe: every method is a no-op (never throws) when not
- *   connected, so the game runs 100% locally if the relay isn't running.
+ * - Offline play needs no relay. Only an explicit public room search rejects
+ *   when disconnected, to distinguish a search failure from an empty lobby.
  *
  * All `nowMs` parameters use the `performance.now()` clock.
  */
@@ -19,16 +19,17 @@ import type { CrewRole, GunnerInput, OpsInput, PilotInput } from '../types';
 import type { ArenaModelId, ArenaWeaponId } from '../../server/weapons.mjs';
 import {activeProfile} from '../game/Profiles.ts';
 import {
-  CREW_ROLES, INPUT_SEND_HZ, PROTOCOL_VERSION, SNAPSHOT_SEND_HZ, WINGMAN_SEND_HZ,
-  decodeMsg, defaultRelayUrl, encodeMsg, isCrewRole, normalizeRoomCode, relayHttpUrl,
+  CREW_ROLES, INPUT_SEND_HZ, MAX_ROOM_PLAYERS, PROTOCOL_VERSION, SNAPSHOT_SEND_HZ, WINGMAN_SEND_HZ,
+  decodeMsg, defaultRelayUrl, encodeMsg, isCrewRole, isRoomListing, normalizeRoomCode, relayHttpUrl,
   packGunnerInput, packOpsInput, packPilotInput, packWingmanState, packWorldSnapshot,
   unpackGunnerInput, unpackOpsInput, unpackPilotInput, unpackWingmanState, unpackWorldSnapshot,
 } from './MultiplayerProtocol';
 import type {
   ClientToRelayMsg, ErrorMsg, GameEventMsg, Quat, RadioChannel, RadioChatMsg, RelayToClientMsg,
-  RemoteInputMsg, RoomMode, RoomPlayer, RoomStateMsg, RoomSummary, SeatRole, ShipPose,
+  PublicRoom, RemoteInputMsg, RoomMode, RoomPlayer, RoomStateMsg, RoomSummary, SeatRole, ShipPose,
   TurretState, Vec3, WelcomeMsg, WingmanState, WorldSnapshot,
 } from './MultiplayerProtocol';
+export type {PublicRoom} from './MultiplayerProtocol';
 
 export type ConnectionStatus = 'offline' | 'connecting' | 'connected' | 'in_room' | 'error';
 
@@ -407,6 +408,7 @@ export class MultiplayerClient {
 
     return new Promise<boolean>((resolve) => {
       let settled = false;
+      let timer:ReturnType<typeof setTimeout>|undefined;
       const done = (ok: boolean) => { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } };
       let sock: WebSocket;
       try {
@@ -419,7 +421,7 @@ export class MultiplayerClient {
       }
       this.ws = sock;
       this.setStatus('connecting');
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => {
         if (this.ws === sock) { this.closeSocket(); this.setStatus('offline'); }
         done(false);
       }, this.opts.timeoutMs);
@@ -442,7 +444,7 @@ export class MultiplayerClient {
         if (this.ws !== sock) return;
         const wasInRoom = this._room !== null;
         this.ws = null;
-        this.stopHeartbeat();
+        this.closeSocket();
         this.resetRoomState();
         this.setStatus('offline');
         if (wasInRoom) this.emit('roomClosed', 'connection_lost');
@@ -521,7 +523,7 @@ export class MultiplayerClient {
     return !this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > limit;
   }
 
-  private awaitReply<T>(match: (m: RelayToClientMsg) => T | undefined): Promise<T | null> {
+  private awaitReply<T>(match: (m: RelayToClientMsg) => T | undefined, request?:ClientToRelayMsg): Promise<T | null> {
     return new Promise<T | null>((resolve) => {
       const w: Waiter = {
         match,
@@ -532,6 +534,11 @@ export class MultiplayerClient {
         }, this.opts.timeoutMs),
       };
       this.waiters.push(w);
+      if(request && !this.send(request)){
+        clearTimeout(w.timer);
+        this.waiters=this.waiters.filter(x=>x!==w);
+        resolve(null);
+      }
     });
   }
 
@@ -552,6 +559,34 @@ export class MultiplayerClient {
     return this.enterRoom({ t: 'join', v: PROTOCOL_VERSION, code:normalizeRoomCode(code), name:playerName });
   }
 
+  /** Resolve an opaque invitation on the relay. Only its welcome supplies a
+   * private room code and a return ticket, never the public directory. */
+  async joinListing(listing:string,name:string):Promise<RoomStateMsg|null> {
+    if(!isRoomListing(listing))return null;
+    return this.enterRoom({t:'join',v:PROTOCOL_VERSION,listing,name});
+  }
+
+  /** Search the current relay only. Errors must not look like zero results. */
+  async browseRooms():Promise<PublicRoom[]> {
+    if(!this.isConnected)throw new Error('Connect to the relay before searching for rooms.');
+    const response=await this.awaitReply(m=>m.t==='directory'||m.t==='error'?m:undefined,{t:'browse'});
+    if(!response)throw new Error(this.isConnected?'Room search timed out. Try again.':'Room search disconnected.');
+    if(response.t==='error')throw new Error(response.message || 'Room search unavailable.');
+    if(!Array.isArray(response.rooms))throw new Error('Invalid room directory.');
+    return response.rooms.map(entry=>{
+      if(!isRoomListing(entry?.listing) || !Number.isInteger(entry.players) || !Number.isInteger(entry.capacity) ||
+         entry.players<1 || entry.capacity>MAX_ROOM_PLAYERS || entry.players>=entry.capacity || typeof entry.active!=='boolean'){
+        throw new Error('Invalid room listing.');
+      }
+      // Copy only public fields, even if a different relay includes extras.
+      const {listing,players,capacity,active,map,mode}=entry;
+      const view:PublicRoom={listing,players,capacity,active};
+      if(typeof map==='string' && ['lagoon','spires','coral','reach','fjord','rift'].includes(map))view.map=map;
+      if(typeof mode==='string' && ['quick','ffa','teams','flags','rotating','control','duel','series','coop','free','deck','naval','breakwater','volcano','fire','tag'].includes(mode))view.mode=mode;
+      return view;
+    });
+  }
+
   private async enterRoom(request: Extract<ClientToRelayMsg,{t:'host'|'join'}>): Promise<RoomStateMsg | null> {
     if(this.joining)return null;
     this.joining=true;
@@ -561,15 +596,15 @@ export class MultiplayerClient {
     try {
       if (!(await this.ensureConnected()) || owner!==activeProfile().id) return null;
       this.roomProfile=owner;
-      if(request.t==='join'){
+      if(request.t==='join' && request.code!==undefined){
         const previous=this.scoreReturns.get(owner);
         if(previous && previous.server===this.serverUrl && previous.code===request.code){
           request.scoreTicket=previous.ticket;
         }
       }
-      const reply = this.awaitReply<RoomStateMsg | false>((m) => (m.t === 'room' ? m : m.t === 'error' ? false : undefined));
-      this.send({...request,arenaCodec:2});
-      return (await reply) || null;
+      const reply=await this.awaitReply<RoomStateMsg|false>(
+        m=>m.t==='room'?m:m.t==='error'?false:undefined,{...request,arenaCodec:2});
+      return reply || null;
     } finally {
       this.joining=false;
     }
@@ -599,6 +634,10 @@ export class MultiplayerClient {
 
   setRoomLocked(locked:boolean):boolean {
     return this.isHost && this.send({t:'lock',locked});
+  }
+
+  setRoomListed(listed:boolean):boolean {
+    return this.inRoom && this.isHost && typeof listed==='boolean' && this.send({t:'publish',listed});
   }
 
   crewSeats(id:string):Record<CrewRole,string|null> {
@@ -934,6 +973,9 @@ export class MultiplayerClient {
           clearTimeout(w.timer);
           this.waiters = this.waiters.filter((x) => x !== w);
           w.resolve(v);
+          // The relay answers each search in socket order. A rapid reopen
+          // must wait for its own directory instead of sharing the old one.
+          if (msg.t === 'directory') break;
         }
       }
     }

@@ -118,12 +118,17 @@ export interface RoomPlayer {
 // ---------------------------------------------------------------------------
 
 export interface HostRoomMsg { arenaCodec?:1|2; t: 'host'; v: number; name: string; mode: RoomMode; }
-export interface JoinRoomMsg { arenaCodec?:1|2; scoreTicket?:string; t: 'join'; v: number; code: string; name: string; }
+export type JoinRoomMsg = {arenaCodec?:1|2; t:'join'; v:number; name:string} & (
+  | {code:string; scoreTicket?:string; listing?:never}
+  | {listing:string; code?:never; scoreTicket?:never}
+);
 export interface LeaveRoomMsg { t: 'leave'; }
 export interface RoomLockMsg { t: 'lock'; locked: boolean; }
 export interface CrewSeatClaimMsg { t: 'claim'; role: SeatRole; aircraftId?: string; }
 export interface PingMsg { t: 'ping'; ts: number; }
 export interface ListRoomsMsg { t: 'list'; }
+export interface BrowseRoomsMsg { t:'browse'; }
+export interface PublishRoomMsg { t:'publish'; listed:boolean; }
 
 /** Packed pilot: [pitch, roll, yaw, throttle, throttleDelta, absThrottle(0|1), flaps, trimPitch] */
 export type PackedPilot = number[];
@@ -203,6 +208,7 @@ export interface GameEventMsg {
 export interface WelcomeMsg { scoreTicket?:string; t: 'welcome'; id: string; code: string; host: boolean; v: number; }
 export interface RoomStateMsg {
   betaSeconds?:number;
+  listed?:boolean;
   t: 'room';
   code: string;
   mode: RoomMode;
@@ -225,8 +231,23 @@ export interface RoomSummary {
   createdAt: number;
 }
 export interface RoomListMsg { t: 'rooms'; rooms: RoomSummary[]; }
+/** Public discovery deliberately excludes room codes, callsigns and tickets. */
+export interface PublicRoom {
+  listing:string;
+  players:number;
+  capacity:number;
+  active:boolean;
+  map?:string;
+  mode?:string;
+}
+export interface DirectoryMsg { t:'directory'; rooms:PublicRoom[]; }
+
+export function isRoomListing(value:unknown):value is string {
+  return typeof value==='string' && /^[0-9a-f]{32}$/.test(value);
+}
 
 export type ClientToRelayMsg =
+  | BrowseRoomsMsg | PublishRoomMsg
   | { t:'voteMap'; map:string|null }
   | { t:'wingKit'; kit:string }
   | { t:'arenaLoadout'; model:ArenaModelId; weapon:ArenaWeaponId }
@@ -234,14 +255,14 @@ export type ClientToRelayMsg =
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
 export type RelayToClientMsg =
-  | WelcomeMsg | RoomStateMsg | ErrorMsg | RoomClosedMsg | PongMsg | RoomListMsg
+  | WelcomeMsg | RoomStateMsg | ErrorMsg | RoomClosedMsg | PongMsg | RoomListMsg | DirectoryMsg
   | RemoteInputMsg | WorldSnapshotMsg | WingmanStateMsg | RadioChatMsg | GameEventMsg;
 
 export type ProtocolMsg = ClientToRelayMsg | RelayToClientMsg;
 
 const KNOWN_TYPES = new Set([
   'host', 'join', 'leave', 'rename', 'ready', 'lock', 'claim', 'ping', 'list', 'input', 'snap', 'wing', 'chat', 'evt',
-  'welcome', 'room', 'error', 'closed', 'pong', 'rooms',
+  'welcome', 'room', 'error', 'closed', 'pong', 'rooms', 'browse', 'publish', 'directory',
 ]);
 
 // ---------------------------------------------------------------------------

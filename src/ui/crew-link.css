@@ -361,3 +361,11 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
   #crew-link:not(.viewing) #link-ballot summary,
   #crew-link:not(.viewing) :is(#link-name,#link-callsign){min-height:44px}
 }
+
+#link-directory {grid-column:1/-1;min-width:0}
+#crew-link #link-access {font:600 12px/1.35 system-ui;color:#bdd4df;letter-spacing:.025em;margin:6px 0 8px}
+#crew-link #link-access.published {color:#70ebc4}
+#link-access-actions {display:flex;gap:8px}
+#link-access-actions button {flex:1;min-width:0}
+#crew-link #link-publish-help {font:400 12px/1.35 system-ui;color:#bbd0dc;text-align:left;margin:7px 0 10px}
+#crew-link #link-publish[aria-pressed=true] {background:#133c3d;border-color:#68d8b6;color:#94f6d6}
