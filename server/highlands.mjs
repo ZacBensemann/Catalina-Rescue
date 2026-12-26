@@ -45,7 +45,11 @@ export function highlandHeight(map,island,lx,lz){
   const radius=Math.sqrt(d2)/r;
   const coast=radius+.062*Math.sin(7*v+3*u+phase)
     +.043*Math.cos(11*u-4*v-phase)+.022*Math.sin(24*u+19*v);
-  const shelf=(1-smooth(.53,1,coast))*(1-smooth(.93,1.06,radius));
+  // Broad shoulders with abrupt sea cliffs. Leave the shoreline and
+  // the water corridor through the middle of each map in place.
+  // Pull glacial toes back slightly to keep the Falls Reach pickup clear.
+  const shelf=(1-(fjord ? smooth(.75,.972,coast) : smooth(.81,1,coast)))
+    *(1-smooth(.93,1.06,radius));
   if(shelf<=0)return -8;
 
   // Spur crests break into smaller rock ribs towards the water. Anchor
@@ -54,23 +58,40 @@ export function highlandHeight(map,island,lx,lz){
   const ribs=Math.abs(Math.sin(12*u+4*v+phase+3*bend));
   const rock=Math.abs(Math.sin(29*u-21*v+phase)*Math.cos(23*v+9*u));
   const shoulder=smooth(0,.42,Math.abs(u)+ridge);
-  let relief=1-.47*Math.abs(u)-.64*ridge-shoulder*(.115*ribs+.068*rock);
+  let relief;
   if(fjord){
+    // Angular horns rise from fluted shoulders. Two satellite summits
+    // sit beyond the saddles at different heights along each sound.
+    const skew=.09*Math.sin(phase);
+    const horn=Math.max(Math.abs(u+.44*v),Math.abs(u-.68*v),1.31*ridge);
+    const north=Math.max(Math.abs(u+.63-skew),1.28*Math.abs(v-.19+skew));
+    const south=Math.max(Math.abs(u-.62-skew),Math.abs(v+.08+skew));
+    const crest=Math.max(1-1.12*horn,.92+skew*.58-1.21*north,.86-skew-1.46*south);
+    const wall=.80-.17*radius-.15*ridge;
+    relief=Math.max(crest,wall)-shoulder*(.083*ribs+.042*rock);
     // A broad glacial trough opens to the sound, narrowing to a high
     // saddle behind the watershed. The opposite spur has a hanging valley.
     const trough=Math.abs(u-.34-.087*Math.sin(6*v+phase));
     const inlet=(1-smooth(.043,.205,trough))*(1-smooth(-.45,.28,v));
     const fork=Math.abs(u+.42-.26*v-.055*Math.cos(11*v-phase));
     relief*=1-inlet;
-    relief*=.38+.62*smooth(.015,.17,fork);
+    relief*=.24+.76*smooth(.026,.17,fork);
+    const cirque=Math.abs(u-.36+.83*(v+.26)+bend*.48);
+    relief*=1-.62*(1-smooth(.032,.152,cirque))*(1-smooth(-.47,-.2,v));
   }else{
     // Oblique fault gullies and a stepped escarpment, contrasting with
     // the rounded basin floors on the fjord chart.
     const fault=Math.abs(v-.39*u-.305-.043*Math.sin(10*u+phase));
     const spur=Math.abs(v+.58*u+.39+.055*Math.cos(13*u-phase));
-    relief*=.14+.86*smooth(.018,.15,fault);
-    relief*=.42+.58*smooth(.01,.118,spur);
-    relief-=.072*shoulder*(1-smooth(.04,.29,Math.abs(Math.sin(10*ridge+3*u))));
+    // A resistant capstone, lower wooded benches and undercut walls.
+    // Erode the shelves along a tributary running into the main fault.
+    const rim=coast+shoulder*(.048*ribs+.026*rock+.44*bend);
+    relief=1-.20*smooth(.24,.34,rim)-.19*smooth(.54,.64,rim)
+      -.20*smooth(.73,.81,rim)-shoulder*(.026*ribs+.017*rock+.045*radius);
+    const branch=Math.abs(v+1.25*u-.025+.035*Math.sin(13*v+phase));
+    const gorge=(1-smooth(.024,.132,branch))*smooth(.16,.31,v);
+    relief*=1-Math.max(.92*(1-smooth(.031,.133,fault)),.78*gorge);
+    relief*=.26+.74*smooth(.019,.116,spur);
   }
   // Match the bot climb envelope from the central bay. At 72 m/s the
   // upper bound gains 13.68 m/s, below sustained bot climb authority.

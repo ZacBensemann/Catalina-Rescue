@@ -18,7 +18,7 @@ if(local && process.argv.includes('--local-accounts')){
 }
 
 const root = new URL('../dist/',import.meta.url);
-const types = {'.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
+const types = {'.glb':'model/gltf-binary','.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.bin':'application/octet-stream'};
 const files = new Map();
 // Only serve build outputs registered here. Request paths never reach the filesystem.

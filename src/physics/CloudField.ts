@@ -59,6 +59,13 @@ export class CloudField {
         const a=(arm+.18)*tau/3-.27*i,r=826+166*i;
         cell(r*Math.cos(a),r*Math.sin(a),this.cloudBase*(.45+i*.12),280+random()*62,.34+random()*.42);
       }
+      // Curl the spiral into three broad feeder bands. Preserve the seed and
+      // placement of the original inner track for existing mission routes.
+      for(let arm=0;arm<3;arm++)for(let i=0;i<8;i++){
+        const a=(arm+.18)*tau/3-1.32-.16*i,r=1790+354*i;
+        cell(r*Math.cos(a),r*Math.sin(a),this.cloudBase*(1+.36*random()),
+          408+i*42+random()*65,.44+.52*random());
+      }
     }else{
       for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
         const x=(i+.38*(random()-.5))*tile/7,z=(j+.45*(random()-.5))*tile/7;
@@ -86,8 +93,10 @@ export class CloudField {
         c.z=c.initialZ*ca+c.initialX*sa;
         // Trailing edges thin out into broken scud before the approach.
         const fringe=smooth(930,1690,Math.hypot(c.x,c.z));
-        c.opacity=1-fringe*.66;
-        c.storm=c.wall?1:.72-fringe*.51;
+        const feeder=smooth(1570,2280,Math.hypot(c.x,c.z));
+        const swell=.5+.5*Math.cos(c.phase+time*.027);
+        c.opacity=1-fringe*.66+feeder*(.2+.31*swell);
+        c.storm=c.wall?1:.72-fringe*.51+feeder*(.11+.24*swell);
       }else{
         // Persistent high level trade flow. Wrap only beyond the visible
         // fringe so the field can be crossed indefinitely without popping.
@@ -98,7 +107,10 @@ export class CloudField {
         c.opacity=(.26+.62*growth+.69*build)*(1-smooth(2660,3650,Math.hypot(c.x-p.x,c.z-p.z)));
         c.opacity=Math.min(1,c.opacity);
       }
-      c.height=(c.wall?530:147)+c.tower*(190+675*c.storm)+24*Math.cos(c.phase+time*.049);
+      // An updraft grows vertically above its existing low cloud base. Keep
+      // the eye open above 2.5 km and the fair-weather cloud sizes unchanged.
+      c.height=(c.wall?530:147)+c.tower*(190+675*c.storm+700*c.storm*c.storm)
+        +24*Math.cos(c.phase+time*.049);
       const dx=p.x-c.x,dz=p.z-c.z;
       const d2=(dx*dx+dz*dz)/(c.radius*c.radius);
       if(d2>1.7)continue;

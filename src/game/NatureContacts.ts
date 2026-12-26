@@ -12,12 +12,14 @@ const probes=[
   ...Array.from({length:9},(_,i)=>new Vector3(0,0,i+1)),
   new Vector3(0,5,9),new Vector3(0,1,-8)
 ];
-const slot=(x:number)=>Math.max(0,Math.min(31,Math.floor(x/16)+16));
+const reach=16; // all airframe probes stay inside this sphere at any bank
 
 /** Index each local arch by horizontal strip, including the tree canopies.
  * Nothing is allocated per frame and most frames reject all arches by depth. */
 export class ArchContacts{
-  private readonly bins=Array.from({length:32},()=>[] as number[]);
+  private readonly bins:number[][];
+  private readonly min:Vector3;
+  private readonly max:Vector3;
   private readonly gate:Passage;
   private readonly geometry:BufferGeometry;
   private readonly a=new Vector3();
@@ -31,12 +33,23 @@ export class ArchContacts{
   constructor(gate:Passage,geometry:BufferGeometry){
     this.gate=gate;
     this.geometry=geometry;
+    // Long tunnels and high cliffs vary in depth and span, including trees.
+    // Derive broad-phase bounds from the same vertices the pilot sees.
+    geometry.computeBoundingBox();
+    const {min,max}=geometry.boundingBox!;
+    this.min=min;
+    this.max=max;
+    this.bins=Array.from({length:1+Math.floor((max.x-min.x)/16)},()=>[]);
     const idx=geometry.index!,pos=geometry.attributes.position;
     for(let t=0;t<idx.count;t+=3){
       const a=pos.getX(idx.getX(t)),b=pos.getX(idx.getX(t+1)),c=pos.getX(idx.getX(t+2));
-      const last=slot(Math.max(a,b,c));
-      for(let i=slot(Math.min(a,b,c));i<=last;i++)this.bins[i].push(t);
+      const last=this.slot(Math.max(a,b,c));
+      for(let i=this.slot(Math.min(a,b,c));i<=last;i++)this.bins[i].push(t);
     }
+  }
+
+  private slot(x:number){
+    return Math.max(0,Math.min(this.bins.length-1,Math.floor((x-this.min.x)/16)));
   }
 
   private local(out:Vector3,probe:Vector3,p:Fix,rotation:Quaternion){
@@ -50,20 +63,21 @@ export class ArchContacts{
     const g=this.gate;
     const h0=(from.x-g.x)*g.nx+(from.z-g.z)*g.nz;
     const h1=(to.x-g.x)*g.nx+(to.z-g.z)*g.nz;
-    if(Math.min(h0,h1)>75 || Math.max(h0,h1)<-75)return false;
+    if(Math.min(h0,h1)>this.max.z+reach || Math.max(h0,h1)<this.min.z-reach ||
+       Math.min(from.y,to.y)>this.max.y+reach || Math.max(from.y,to.y)<this.min.y-reach)return false;
     const idx=this.geometry.index!,pos=this.geometry.attributes.position;
     const a=this.previous,b=this.next,r=this.ray;
     for(const probe of probes){
       this.local(a,probe,from,start);
       this.local(b,probe,to,end);
-      if(Math.min(a.x,b.x)>220 || Math.max(a.x,b.x)<-220)continue;
+      if(Math.min(a.x,b.x)>this.max.x || Math.max(a.x,b.x)<this.min.x)continue;
       r.origin.copy(a);
       r.direction.subVectors(b,a);
       const lengthSq=r.direction.lengthSq();
       if(lengthSq<1e-10)continue;
       r.direction.normalize();
-      const last=slot(Math.max(a.x,b.x)),lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
-      for(let i=slot(Math.min(a.x,b.x));i<=last;i++)for(const t of this.bins[i]){
+      const last=this.slot(Math.max(a.x,b.x)),lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
+      for(let i=this.slot(Math.min(a.x,b.x));i<=last;i++)for(const t of this.bins[i]){
         const j=idx.getX(t),k=idx.getX(t+1),l=idx.getX(t+2);
         const y=pos.getY(j),v=pos.getY(k),w=pos.getY(l);
         if(lo>Math.max(y,v,w)||hi<Math.min(y,v,w))continue;

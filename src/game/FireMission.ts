@@ -40,8 +40,8 @@ const strips:Record<PacificMap,[number,number,number,number,string][]>={
   spires:[[4,114,.93,25,'Bayview'],[5,222,.91,31,'Windward'],[6,120,.93,33,'Cliff Harbour']],
   reach:[[4,24,.93,60,'East Landing'],[5,150,.93,59,'Gull Bay'],[2,171,.93,60,'Windbreak']],
   coral:[[1,192,.89,25,'Palm Beach'],[4,0,.63,24,'Pearl Bank'],[3,42,.85,28,'Shell Bay']],
-  fjord:[[4,123,.93,60,'Icefall'],[5,57,.93,60,'South Sound'],[0,195,.93,60,'Seal Cove']],
-  rift:[[5,243,.93,60,'Old Ferry'],[0,267,.93,60,'Mill Creek'],[3,120,.93,60,'Anchor Bay']],
+  fjord:[[4,195,.93,60,'Icefall'],[5,247,.93,60,'South Sound'],[0,195,.93,60,'Seal Cove']],
+  rift:[[5,240,.93,60,'Old Ferry'],[0,264,.93,60,'Mill Creek'],[3,121,.93,60,'Anchor Bay']],
 };
 const rules={
   cadet:{seconds:420,spread:49,damage:.004},

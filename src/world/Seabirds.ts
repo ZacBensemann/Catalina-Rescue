@@ -6,7 +6,9 @@ import type {IslandInfo} from '../types';
 type Flock={
   x:number;y:number;z:number;id:number;count:number;
   fright:number;sideX:number;sideZ:number;armed:boolean;
+  ridge?:{outX:number;outZ:number};
 };
+type Ground=(x:number,z:number)=>number;
 const reach=480,near=164;
 const smooth=T.MathUtils.smoothstep;
 
@@ -125,10 +127,14 @@ export class Seabirds{
   private previousTime=-1;
   private driftX=0;
   private driftZ=0;
+  private readonly ground?:Ground;
+  private ceiling=815;
 
-  constructor(islands:readonly IslandInfo[]){
-    const add=(x:number,y:number,z:number,id:number,count:number)=>{
-      this.flocks.push({x,y,z,id,count,fright:-100,sideX:1,sideZ:0,armed:true});
+  constructor(islands:readonly IslandInfo[],ground?:Ground){
+    this.ground=ground;
+    const add=(x:number,y:number,z:number,id:number,count:number,ridge?:Flock['ridge'])=>{
+      this.flocks.push({x,y,z,id,count,ridge,fright:-100,sideX:1,sideZ:0,armed:true});
+      this.ceiling=Math.max(this.ceiling,y+reach);
     };
     // A fishing party in the central channel and birds soaring on rising
     // air at the height of a departing flight. Keep the tender clear.
@@ -136,6 +142,23 @@ export class Seabirds{
     add(-25,306,-145,1,6);
     for(let i=0;i<islands.length;i++){
       const a=islands[i],towardBay=Math.atan2(-a.z,-a.x);
+      if(ground){
+        // Fly along the contours on the bay-facing shoulder. Sample the
+        // inner edge of the turn too, so a pilot sees a smooth dive over
+        // the trees rather than birds tracking every bump in the mesh.
+        const heading=towardBay+(i%2?-.22:.22);
+        const outX=Math.cos(heading),outZ=Math.sin(heading);
+        const dist=a.radius*(a.radius>1000?.48:.68);
+        const x=a.x+outX*dist,z=a.z+outZ*dist;
+        let height=ground(x,z)+45;
+        for(let k=0;k<20;k++){
+          const arc=k*Math.PI/10,c=Math.cos(arc),s=Math.sin(arc);
+          const along=82*s,across=40*c-14;
+          const h=ground(x+outX*across-outZ*along,z+outZ*across+outX*along);
+          height=Math.max(height,h+42+22*c);
+        }
+        add(x,height+i%3*9,z,2+islands.length+i,7,{outX,outZ});
+      }
       // Place circles on the seaward side of each headland. The radius
       // includes drift, the split on approach, and the rough coast of a reef.
       for(let n=0;n<16;n++){
@@ -168,7 +191,7 @@ export class Seabirds{
     geo.instanceCount=0;
     const dt=this.previousTime<0?0:Math.max(0,Math.min(.1,time-this.previousTime));
     this.previousTime=time;
-    if(!focus || focus.y>815 || day<=.08 || rain>=.64 || ash>=.5)return;
+    if(!focus || focus.y>this.ceiling || day<=.08 || rain>=.64 || ash>=.5)return;
     const wind=Math.min(1,Math.hypot(windX,windZ)/19);
     const visibility=smooth(day,.08,.36)*(1-smooth(rain,.16,.64))*(1-smooth(ash,.05,.5));
     const lag=1-Math.exp(-dt*.62);
@@ -200,13 +223,17 @@ export class Seabirds{
         f.sideZ=norm>.01?sz/norm:0;
       }
       const age=time-f.fright;
+      const ridge=f.ridge;
       const total=distance>310?Math.min(f.count,5):f.count;
       for(let i=0;i<total;i++){
         const id=f.id*11+i;
         const phase=id*2.39996;
         const dir=f.id%2===0?1:-1;
-        const speed=dir*(.31+.023*(id%4));
-        const angle=phase+time*speed;
+        // Staggered pairs trail a leader. A shared angular speed keeps
+        // the formation together through the turn and the following dive.
+        const rank=(i+1)>>1;
+        const speed=dir*(ridge?.205:.31+.023*(id%4));
+        const angle=(ridge?f.id*2.39996-dir*rank*.19:phase)+time*speed;
         const radius=21+id*7%18;
         const s=Math.sin(angle),c=Math.cos(angle);
         const t=age-i*.033;
@@ -217,18 +244,38 @@ export class Seabirds{
         const sign=(i%2===0?1:-1);
         const split=sign*(32+id%10);
         const rise=13+id%11;
-        const x=f.x+radius*c+this.driftX+f.sideX*split*climb;
-        const z=f.z+radius*s+this.driftZ+f.sideZ*split*climb;
-        const y=f.y+(id%5)*2+4*Math.sin(phase+time*.83)+wind*4+rise*climb;
-        const vx=-s*radius*speed+f.sideX*split*rate;
-        const vz=c*radius*speed+f.sideZ*split*rate;
+        let x=f.x+this.driftX+f.sideX*split*climb;
+        let z=f.z+this.driftZ+f.sideZ*split*climb;
+        let y=f.y+wind*4+rise*climb;
+        let vx=f.sideX*split*rate,vz=f.sideZ*split*rate,vy=rate*rise;
+        if(ridge){
+          const {outX,outZ}=ridge;
+          const offset=sign*rank*4,wide=76+offset,deep=40+offset;
+          x+=outX*deep*c-outZ*wide*s;
+          z+=outZ*deep*c+outX*wide*s;
+          vx-=speed*(outX*deep*s+outZ*wide*c);
+          vz+=speed*(outX*wide*c-outZ*deep*s);
+          y+=rank*2-22*c+3*Math.sin(time*.49+phase);
+          vy+=22*s*speed+1.47*Math.cos(time*.49+phase);
+          // Wind and the evasive split can carry a gull off its surveyed
+          // lane. Only sample the rendered birds, never distant roosts.
+          y=Math.max(y,this.ground!(x,z)+30);
+        }else{
+          x+=radius*c;
+          z+=radius*s;
+          y+=(id%5)*2+4*Math.sin(phase+time*.83);
+          vx-=s*radius*speed;
+          vz+=c*radius*speed;
+          vy+=2.3*Math.cos(phase+time*.83);
+        }
         const norm=Math.max(.01,Math.hypot(vx,vz));
-        const pitch=T.MathUtils.clamp((rate*rise+2.3*Math.cos(phase+time*.83))/norm,-.38,.62);
-        const bank=-dir*.32+sign*climb*.48+.09*Math.sin(phase+time*1.6);
+        const pitch=T.MathUtils.clamp(vy/norm,-.38,.62);
+        const bank=-dir*(ridge?.16+.39*s*s:.32)+sign*climb*.48+.09*Math.sin(phase+time*1.6);
         const flurry=away?1-smooth(t,1.5,4):0;
-        const flap=Math.max(flurry,smooth(Math.sin(phase+time*.91),.13,.65)*.73);
+        const flap=Math.max(flurry,smooth(Math.sin(phase+time*.91),.13,.65)*
+          (ridge?.82*smooth(vy,-1,3):.73));
         const beat=time*(16+id%3)+phase;
-        this.anchor.setXYZW(count,x,y,z,range*(.93+.046*(id%6)));
+        this.anchor.setXYZW(count,x,y,z,range*((ridge?1.2:.93)+.046*(id%6)));
         this.bearing.setXYZW(count,vx/norm,vz/norm,pitch,bank);
         this.wings.setXY(count,.05+flap*.59*Math.sin(beat),-.09+flap*.89*Math.sin(beat-.52));
         count++;

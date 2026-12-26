@@ -7,7 +7,7 @@ const vertex=/* glsl */`
   attribute vec4 lobe;   // world centre, width
   attribute vec4 shape;  // height, profile (-1 = rain), thickness, illumination
   uniform vec3 strike;
-  uniform float flash;
+  uniform float flash,rainClock;
   varying vec4 lightData;
   varying vec2 coords;
   varying vec2 local;
@@ -19,12 +19,17 @@ const vertex=/* glsl */`
     float height=shape.y<0.?shape.x:mix(shape.x,lobe.w,abs(viewMatrix[1][2]));
     vec2 offset=right*position.x*lobe.w+up*position.y*height;
     float rangeM=length(eye);
-    float pulse=flash*(1.-smoothstep(75.,780.,length(strike-lobe.xyz)));
+    float pulse=flash*(1.-smoothstep(75.,1060.,length(strike-lobe.xyz)));
     // Fade gently into the volume fog before any sheet crosses the eye plane.
     float alpha=shape.z*smoothstep(.17,.64,-eye.z/lobe.w);
     lightData=vec4(shape.w,alpha,rangeM,pulse);
     coords=(vec2(mod(shape.y,2.),floor(shape.y*.5))+.5+position.xy*.994)*.5;
-    if(shape.y<0.)coords=vec2(.5,.5)+position.xy*.998;
+    if(shape.y<0.){
+      // Streaks travel down through the fixed shaft, sheared by crosswinds.
+      // The atlas blue channel is independent of its four cloud profiles.
+      coords=vec2(.5+.66*position.x+.13*position.y,.5+.68*position.y);
+      coords+=vec2(.14*sin(shape.w+rainClock*.4),rainClock*.09+shape.w);
+    }
     local=position.xy*2.;
     gl_Position=projectionMatrix*vec4(eye.xy+offset,eye.z,1.);
   }
@@ -42,9 +47,10 @@ const fragment=/* glsl */`
     vec3 col;
     if(lightData.x<0.){
       // Fragmented trailing curtains, with diffuse bases at the surface.
-      alpha*=(.28+.52*field.b)*(1.-smoothstep(.21,1.,abs(local.x)))*smoothstep(-.68,.06,local.y)
-        *(1.-smoothstep(.48,1.,local.y));
-      col=vec3(.12,.18,.26);
+      float streak=field.b*field.b;
+      alpha*=(.17+.76*streak)*(1.-smoothstep(.23,1.,abs(local.x+.12*local.y)))
+        *smoothstep(-.93,-.08,local.y+.32*streak)*(1.-smoothstep(.32,1.,local.y));
+      col=mix(vec3(.048,.093,.16),vec3(.28,.39,.5),streak);
     }else{
       alpha*=field.a;
       float illumination=clamp(lightData.x*.36+field.r*.82,0.,1.);
@@ -52,7 +58,10 @@ const fragment=/* glsl */`
       vec3 rim=mix(vec3(1.18,1.13,1.04),vec3(.34,.4,.5),storm);
       illumination*=mix(1.,smoothstep(-.7,.8,local.y)*.32+.68,storm);
       col=mix(base,rim,illumination*illumination);
+      // Warm sun catches the anvil edge above the blue-grey rain shadow.
+      float crown=smoothstep(.63,1.2,lightData.x+local.y*.19);
       col+=vec3(.4,.38,.35)*field.g*illumination*(1.-storm*.86);
+      col+=storm*crown*vec3(.68,.61,.48)*(.62+field.g)*illumination;
     }
     float distanceHaze=smoothstep(240.,3400.,lightData.z)*.7;
     col=mix(col,mix(vec3(.48,.66,.84),vec3(.26,.34,.43),storm),distanceHaze);
@@ -133,6 +142,18 @@ const billows=[
   [.02,.01,.83,1.53,.51],
 ];
 
+// Ascending squall, flared anvil and detached cap. Units match billows.
+// A wall uses six lobes, an inner band four, a distant feeder only one.
+const towers=[
+  [0,0,.135,2.78,.39],
+  [.04,.06,.39,2.32,.64],
+  [-.13,.12,.65,2.29,.65],
+  [.04,-.06,.86,3.08,.34],
+  [-.45,-.17,.24,1.73,.46],
+  [.29,.11,.92,1.53,.29],
+  [.46,.04,.54,1.64,.52],
+];
+
 /** Persistent cloud layer. One sorted instanced draw, plus one draw only
  * while a discharge is visible. Sampling and movement use simulation time. */
 export class NatureWeather {
@@ -160,6 +181,7 @@ export class NatureWeather {
     this.drawOrder=Array.from({length:count},(_,i)=>i);
     this.distanceSq=new Float32Array(count);
     const geo=new T.InstancedBufferGeometry();
+    this.atlas.wrapT=T.RepeatWrapping;
     geo.setAttribute('position',new T.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,-.5,.5,0,.5,.5,0],3));
     geo.setIndex([0,1,2,2,1,3]);
     const capacity=count*(billows.length+1);
@@ -169,7 +191,7 @@ export class NatureWeather {
     geo.setAttribute('shape',this.shape);
     geo.instanceCount=0;
     const mat=new T.ShaderMaterial({
-      uniforms:{densityMap:{value:this.atlas},day:{value:1},storm:{value:0},mist:{value:0},
+      uniforms:{densityMap:{value:this.atlas},day:{value:1},storm:{value:0},mist:{value:0},rainClock:{value:0},
         strike:{value:this.strike},flash:{value:0}},
       vertexShader:vertex,fragmentShader:fragment,
       transparent:true,depthWrite:false,
@@ -199,25 +221,37 @@ export class NatureWeather {
       const radius=c.radius;
       const sa=Math.sin(c.phase),ca=Math.cos(c.phase);
       const distant=T.MathUtils.smoothstep(this.distanceSq[i],2400**2,3180**2);
-      const limit=distant===1?4:billows.length;
+      const strength=T.MathUtils.smoothstep(c.storm,.1,.72);
+      const radial=hurricane?Math.hypot(c.x,c.z):0;
+      const outer=radial>1700;
+      const limit=outer?1:hurricane?(c.wall?6:4):distant===1?4:billows.length;
       if(c.storm>.07){
-        this.lobe.setXYZW(k,c.x,c.base*.5,c.z,radius*1.85);
-        this.shape.setXYZW(k++,c.base*1.32,-1,c.opacity*c.storm*.36,-1);
+        const depth=c.base+c.height*.26;
+        this.lobe.setXYZW(k,c.x,depth*.49,c.z,radius*1.87);
+        this.shape.setXYZW(k++,depth*1.32,-1,c.opacity*c.storm*.63,-1-c.phase);
       }
       for(let j=0;j<limit;j++){
-        const q=billows[j];
-        const x=c.x+(q[0]*ca-q[1]*sa)*radius;
-        const z=c.z+(q[0]*sa+q[1]*ca)*radius;
-        const top=q[2];
-        this.lobe.setXYZW(k,x,c.base+c.height*top,z,q[3]*radius);
-        this.shape.setXYZW(k++,q[4]*c.height,(i+j)%4,c.opacity*(.79+.13*c.storm)*(j<4?1:1-distant),top);
+        const q=billows[j],t=towers[j];
+        const top=outer?.42:q[2]+(t[2]-q[2])*strength;
+        const lean=top*top*strength;
+        const dx=q[0]+(t[0]-q[0])*strength,dz=q[1]+(t[1]-q[1])*strength;
+        // Rising air fans out from the eye and lags the rotating base.
+        const x=c.x+(dx*ca-dz*sa)*radius+lean*(hurricane?.69*c.x+.21*c.z:-radius*.46);
+        const z=c.z+(dx*sa+dz*ca)*radius+lean*(hurricane?.69*c.z-.21*c.x:radius*.21);
+        const width=outer?2.8:q[3]+(t[3]-q[3])*strength;
+        const height=outer?1.16:q[4]+(t[4]-q[4])*strength;
+        this.lobe.setXYZW(k,x,c.base+c.height*top,z,width*radius);
+        const fade=j<4||c.wall?1:1-distant;
+        this.shape.setXYZW(k++,height*c.height,(i+j)%4,c.opacity*(.79+.13*c.storm)*fade,top);
       }
     }
     this.layer.geometry.instanceCount=k;
     this.lobe.needsUpdate=this.shape.needsUpdate=true;
     uniforms.day.value=T.MathUtils.smoothstep(w.sunElevation,-.25,.22);
     uniforms.mist.value=this.field.immersion;
-    uniforms.storm.value=hurricane?.85:T.MathUtils.smoothstep(w.cloudCover,.42,.86);
+    uniforms.rainClock.value=this.reduced?0:time;
+    uniforms.storm.value=hurricane?.34+.54*T.MathUtils.smoothstep(Math.hypot(cam.x,cam.z),295,535)
+      :T.MathUtils.smoothstep(w.cloudCover,.42,.86);
     // Strike times are irregular but repeatable. Do not replay a thunderclap
     // on joining an existing flight, on pause, or after a clock correction.
     const period=hurricane?10:14;

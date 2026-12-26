@@ -1,3 +1,6 @@
+import {Cascades} from './Cascades.ts';
+import {makeRange} from './MissionRange.ts';
+import type {CoastDetail} from './CoastDetail.ts';
 import * as THREE from 'three';
 import {bindTasmanCoast} from '../graphics/TasmanCoast.ts';
 import { Twilight } from '../graphics/Twilight';
@@ -11,6 +14,25 @@ import {pacificMaps,type PacificMap} from './PacificMaps';
 import {oceanSegments,oceanIndices,oceanRanges,oceanLevel} from './OceanGrid';
 import { IslandInfo, WeatherState } from '../types';
 import { createEnvironmentTextures, EnvironmentTextureBundle } from '../graphics/EnvironmentTextures';
+
+// Use vertical projections on cliffs so bedding and fissures keep the same
+// physical scale on a 13 km mountain mesh and a 200 m cave entrance.
+function applyStrata(shader:Parameters<THREE.Material['onBeforeCompile']>[0]){
+  shader.vertexShader='varying vec3 vStrata;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nvStrata=(modelMatrix*vec4(position,1.)).xyz;');
+  shader.fragmentShader='varying vec3 vStrata;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec3 face=abs(normalize(cross(dFdx(vStrata),dFdy(vStrata))));
+    vec2 bed=vec2(vStrata.x*.14+vStrata.z*.08,vStrata.y);
+    vec2 shelf=vec2(vStrata.x*.75+vStrata.z*.6,vStrata.y*1.8+bed.x);
+    float grain=texture2D(roughnessMap,shelf/116.).r;
+    float cleft=texture2D(roughnessMap,vec2(vStrata.z-vStrata.x,vStrata.y*.44+bed.x)/240.).r;
+    float walls=1.-smoothstep(.25,.9,face.y);
+    float damp=smoothstep(.51,.82,cleft*.68+grain*.32)*walls;
+    diffuseColor.rgb*=mix(1.,clamp(.12+grain*1.04+cleft*.61,.32,1.48),.42+.58*walls);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.38,.75,.34),damp);
+  `);
+}
 
 function hash2(x: number, y: number): number {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -80,6 +102,19 @@ export class PacificWorld {
   public readonly tenderRadius = 115;
   public readonly sunDirection = new THREE.Vector3(0.54, 0.32, -0.78).normalize();
   public readonly windVector = new THREE.Vector3(4.5, 0, -2.2);
+  private coastLayers?:CoastDetail[];
+  public updateCoast(eye:THREE.Vector3){
+    if(this.tasman)return;
+    if(!this.coastLayers){
+      this.coastLayers=[];
+      void import('./CoastModels.ts')
+        .then(({loadCoastModels})=>loadCoastModels(this.group,this.foliageWind,this.map))
+        .then(layers=>{this.coastLayers=layers;})
+        .catch(error=>console.warn('Using standard coastal scenery',error));
+    }
+    for(const layer of this.coastLayers)layer.update(eye);
+  }
+
   private readonly foliageWind = new FoliageWind();
   public sunLight!: THREE.DirectionalLight;
 
@@ -126,6 +161,7 @@ export class PacificWorld {
   private tenderRadarDish!: THREE.Group;
   private valleyMists: Array<{ sprite: THREE.Sprite; baseX: number; baseZ: number; phase: number }> = [];
   private readonly rain:RainField;
+  private readonly cascades?:Cascades;
   private readonly seabirds?:Seabirds;
 
   constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon') {
@@ -140,7 +176,10 @@ export class PacificWorld {
     if (!tasman) {
       this.buildVolcanicIslands();
       this.buildSeaplaneTender();
-      this.seabirds=new Seabirds(this.islands);
+      if(this.map==='rift'||this.map==='fjord'){
+        this.cascades=new Cascades(this.group,this.map,pacificMaps[this.map].islands,(x,z)=>this.getIslandCollisionHeight(x,z));
+      }
+      this.seabirds=new Seabirds(this.islands,(x,z)=>this.getIslandCollisionHeight(x,z));
       this.group.add(this.seabirds.mesh);
     }
     this.rain=new RainField();
@@ -878,12 +917,13 @@ export class PacificWorld {
     });
 
     terrainMat.onBeforeCompile = shader => {
+      applyStrata(shader);
       shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
         diffuseColor.rgb *= clamp(0.39 + 1.14*texelRoughness.r,0.48,1.42);
       `);
     };
-    terrainMat.customProgramCacheKey = () => 'basalt-detail-v1';
+    terrainMat.customProgramCacheKey = () => 'basalt-detail-v2';
 
     const palmTrunkMatrices: THREE.Matrix4[] = [];
     const palmFrondMatrices: THREE.Matrix4[] = [];
@@ -1035,7 +1075,7 @@ export class PacificWorld {
           * (1 - THREE.MathUtils.smoothstep(slope,0.13,0.43));
         if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*(this.map==='coral' ? .36 : highland ? .38 : .89)) continue;
         const cs = (highland?2.25:1)*(2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
-        dummy.position.set(d.x+lx, h+cs*0.32, d.z+lz);
+        dummy.position.set(d.x+lx, h+cs*(.22-.68*slope), d.z+lz);
         dummy.rotation.set(0, hash2(lx,lz)*6,0);
         dummy.scale.set(cs*1.14,cs*(0.65+hash2(lx+3,lz)*0.65),cs);
         dummy.updateMatrix();
@@ -1046,6 +1086,7 @@ export class PacificWorld {
       }
 
       const mesh = new THREE.Mesh(geo, terrainMat);
+      mesh.name='island-terrain';
       mesh.position.set(d.x, 0, d.z);
       mesh.receiveShadow = true;
       this.group.add(mesh);
@@ -1076,6 +1117,7 @@ export class PacificWorld {
       const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, boulderMatrices.length);
       boulderMatrices.forEach((m, idx) => rockInst.setMatrixAt(idx, m));
       rockInst.instanceMatrix.needsUpdate = true;
+      rockInst.name='coast-rock';
       this.group.add(rockInst);
     }
 
@@ -1104,6 +1146,7 @@ export class PacificWorld {
         bushInst.setColorAt(idx, crownColors[idx]);
       });
       bushInst.instanceMatrix.needsUpdate = true;
+      bushInst.name='coast-canopy';
       this.group.add(bushInst);
     }
 
@@ -1117,6 +1160,7 @@ export class PacificWorld {
       const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, palmTrunkMatrices.length);
       palmTrunkMatrices.forEach((m, idx) => trunkInst.setMatrixAt(idx, m));
       trunkInst.instanceMatrix.needsUpdate = true;
+      trunkInst.name='coast-trunk';
       this.group.add(trunkInst);
 
       // Six spans retain the curved midrib and staggered leaf edges. Each end
@@ -1157,6 +1201,7 @@ export class PacificWorld {
       const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palmFrondMatrices.length);
       palmFrondMatrices.forEach((m, idx) => frondInst.setMatrixAt(idx, m));
       frondInst.instanceMatrix.needsUpdate = true;
+      frondInst.name='coast-frond';
       this.group.add(frondInst);
     }
   }
@@ -1302,6 +1347,47 @@ export class PacificWorld {
 
   regionalTerrain?:{height(x:number,z:number):number|null};
   get hasTender(){return !this.tasman;}
+  public rangeChart?:HTMLCanvasElement;
+  public addMissionRange(route:{x:number,z:number}[],storm:boolean,landmarks:THREE.Group){
+    landmarks.traverse(node=>{
+      if(node instanceof THREE.Mesh && node.name.startsWith('Basalt arch ')){
+        node.material.roughnessMap=this.textures.roughnessMap;
+        node.material.onBeforeCompile=applyStrata;
+        node.material.customProgramCacheKey=()=> 'cave-strata';
+      }
+    });
+    const terrain=this.group.getObjectByName('island-terrain');
+    if(!(terrain instanceof THREE.Mesh))return;
+    const {geo,grid,crowns}=makeRange(this.map,route,storm,fbm2);
+    const cliffs=new THREE.Mesh(geo,terrain.material);
+    cliffs.name='Mission ridgelines';
+    cliffs.receiveShadow=true;
+    this.group.add(cliffs);
+    this.terrainGrids.push(grid);
+    // Draw the actual height grid once. Keep the channel clear on both
+    // the moving map and the expanded chart, even at full zoom.
+    if(typeof document!=='undefined'){
+      const chart=this.rangeChart=document.createElement('canvas');
+      const n=chart.width=chart.height=grid.segs+1;
+      const ctx=chart.getContext('2d')!;
+      const pixels=ctx.createImageData(n,n);
+      for(let i=0;i<grid.pos.count;i++){
+        const h=grid.pos.getY(i);
+        if(h<=0)continue;
+        const shade=geo.attributes.normal.getX(i)*26;
+        const t=Math.min(1,h/1650);
+        pixels.data.set([63+144*t+shade,115+91*t+shade,76+126*t+shade,255],4*i);
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    const forest=this.group.getObjectByName('coast-canopy');
+    if(forest instanceof THREE.InstancedMesh && crowns.length){
+      const trees=new THREE.InstancedMesh(forest.geometry,forest.material,crowns.length);
+      crowns.forEach((matrix,i)=>trees.setMatrixAt(i,matrix));
+      this.group.add(trees);
+    }
+  }
+
   public getIslandCollisionHeight(x: number, z: number): number {
     if(this.regionalTerrain)return this.regionalTerrain.height(x,z)??-10;
     let maxH = this.coastalDefence?.radarHeight(x,z) ?? -10;
@@ -1474,6 +1560,7 @@ export class PacificWorld {
     }
 
     this.rain.update(dt,focusTarget,rain,windX,windZ,this.lightLevel.value);
+    this.cascades?.update(time);
     this.seabirds?.update(time,focusTarget,orientation,windX,windZ,rain,this.lightLevel.value,this.ash);
 
     if (this.tasman) return;

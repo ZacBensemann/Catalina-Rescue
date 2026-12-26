@@ -3,72 +3,11 @@ import {buildEvacPassengers} from '../entities/EvacPassengers.ts';
 import type {FieldMode,Fix,Passage} from '../game/NatureRoutes.ts';
 import {ArchContacts} from '../game/NatureContacts.ts';
 import {freightPier} from './FreightDepot.ts';
+import {arch, stoneAt} from './NatureArch.ts';
+export {arch};
 
 const tau=2*Math.PI;
 const light=(color:number)=>new T.MeshBasicMaterial({color,toneMapped:false});
-const stoneAt=(g:Passage,x:number)=>2*g.y*Math.sqrt(Math.max(0,1-(x/g.radius)**2));
-const outerWidth=218;
-function crest(g:Passage,x:number){
-  const phase=g.x*.017+g.z*.01;
-  const ridge=2*g.y+34+14*Math.sin(.023*x+phase)+8*Math.sin(.056*x-phase*3);
-  // Raised rock stacks to either side of the channel, fading to a low shelf.
-  const foot=Math.max(0,Math.min(1,(outerWidth-Math.abs(x))/52));
-  const stack=Math.exp(-(((Math.abs(x)-138)/51)**2))*(45+35*Math.sin(phase+.013*x));
-  return (ridge+stack)*Math.sqrt(foot);
-}
-
-// Sweep a stack of weathered rock strata around the clear arch profile.
-// Vertex colours keep the wet tide line, undersides and moss texture
-// independent of the shadow map and do not require additional textures.
-export function arch(g:Passage,index:number){
-  const geo=new T.BufferGeometry(),vertices:number[]=[],colours:number[]=[],triangles:number[]=[];
-  const color=new T.Color();
-  const steps=72;
-  const fuzz=(u:number,v:number)=>Math.sin(u*31.47+v*56.24+index*6.12)*.55+
-    Math.sin(u*9.17+v*1.55+index)*.3+Math.sin(u*.51+v*2.18)*.15;
-  for(let i=0;i<=steps;i++){
-    const x=(2*i/steps-1)*outerWidth;
-    const base=Math.abs(x)>g.radius?-10:stoneAt(g,x);
-    const top=crest(g,x);
-    const wave=fuzz(i,3),depth=37+Math.sin(x*.063+index)*7+3*wave;
-    const count=20;
-    for(let j=0;j<count;j++){
-      const f=(10-Math.abs(j-10))/10,edge=Math.sin(Math.PI*f);
-      const n=fuzz(i,j);
-      const height=(i===0 || i===steps)?-11:base+(top-base)*f+n*edge*5;
-      const width=depth*Math.pow(edge,.33)*(1+n*.17+Math.sin(height*.11)*.08);
-      vertices.push(x+n*edge*3,height,j<10?width:-width);
-      const moss=f>.78 || (f>.54 && n+wave*.7>.41);
-      const granite=Math.sin(x*.033+index)+Math.sin(height*.083);
-      color.setHex(height<4?0x254443:moss?(n<.13?0x426330:0x64843b):f<.16?0x384247:
-        granite<-.4?0x606567:0x827b70).multiplyScalar((.89+.44*n)*Math.min(1,.62+f*1.28));
-      colours.push(color.r,color.g,color.b);
-      if(i){
-        const k=i*count+j,l=i*count+(j+1)%count;
-        triangles.push(k-count,k,l,l,l-count,k-count);
-      }
-    }
-  }
-  // Cluster a few low crowns into the ridge, baked into the same draw.
-  for(let i=0;i<150;i++){
-    const x=179*Math.sin(i*9.8+index),n=fuzz(i,8),r=4.7+2*n;
-    if(Math.sin(x*.056+index)<-.64)continue;
-    const y=crest(g,x)-2,z=13*fuzz(i,2),start=vertices.length/3;
-    color.setHex(n<0?0x345520:0x4c742a).multiplyScalar(1+n*.45);
-    vertices.push(x+n*2,y+r*1.6,z);
-    colours.push(color.r*1.5,color.g*1.5,color.b*1.5);
-    for(let k=0;k<5;k++){
-      vertices.push(x+r*Math.cos(k*tau/5),y+fuzz(i,k),z+r*Math.sin(k*tau/5));
-      colours.push(color.r*.58,color.g*.61,color.b*.58);
-      triangles.push(start,start+1+(k+1)%5,start+k+1);
-    }
-  }
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
-  geo.setIndex(triangles);
-  geo.computeVertexNormals();
-  return geo;
-}
 
 function orient(obj:T.Object3D,g:Passage){
   obj.position.set(g.x,0,g.z);
@@ -118,7 +57,7 @@ export class NatureScene{
         for(let i=0;i<48;i++){
           const a=i*tau/48,b=a+.72*tau/48;
           if(mode==='canyon'){
-            buffer.push(Math.cos(a)*.76,Math.sin(a)*.8,0,Math.cos(b)*.76,Math.sin(b)*.8,0);
+            buffer.push(Math.cos(a)*.66,Math.sin(a)*.73,0,Math.cos(b)*.66,Math.sin(b)*.73,0);
           }else{
             for(const y of [-1,1])buffer.push(Math.cos(a),y,Math.sin(a),Math.cos(b),y,Math.sin(b));
           }
@@ -158,7 +97,7 @@ export class NatureScene{
   }
 
   inOpening(g:Passage,dx:number,y:number){
-    return y<stoneAt(g,dx);
+    return y<stoneAt(g,dx,this.gates.indexOf(g));
   }
 
   pass(index:number,_t:number){
@@ -170,7 +109,20 @@ export class NatureScene{
         orient(root,g);
         root.position.y=g.y;
         root.scale.x=root.scale.z=g.radius;
-        if(g.name.startsWith('Arch '))root.scale.y=g.y;
+        if(this.obstacles.length){
+          root.scale.y=g.y;
+          // Fit the dashed upper arc beneath this gate's uneven ceiling.
+          const line=(root.children[0] as T.LineSegments).geometry;
+          const p=line.getAttribute('position');
+          const gate=this.gates.indexOf(g);
+          for(let j=0;j<p.count/2;j++){
+            const x=p.getX(j)*g.radius;
+            const angle=(Math.floor(j/2)+(j%2)*.72)*tau/48;
+            p.setY(j,Math.min(.73*Math.sin(angle),(stoneAt(g,x,gate)-7)/g.y-1));
+          }
+          p.needsUpdate=true;
+          line.computeBoundingSphere();
+        }
       }
     }
   }

@@ -559,6 +559,9 @@ export class GameEngine {
     }else{
       this.natureFlight=mode==='precision'?new FormationChallenge(map,seed,config.difficulty,ground)
         :new NatureMission(mode,map,seed,config.difficulty,ground);
+      if((mode==='canyon'||mode==='hurricane') && this.natureFlight instanceof NatureMission){
+        this.world.addMissionRange([this.natureFlight.spawn,...this.natureFlight.gates],mode==='hurricane',this.natureFlight.group);
+      }
       this.scene.add(this.natureFlight.group);
     }
     const spawn=(this.natureFlight??this.wildfire)!.spawn;
@@ -1829,6 +1832,7 @@ export class GameEngine {
       else this.vr.end();
       return;
     }
+    this.world.updateCoast(this.camera.position);
     this.crewCamera.bombTarget=!this.torpedoSelected && this.crewCamera.bomber && this.bombs && this.crewCamera.requestedBelow()?seaImpact(this.flight.position,this.flight.velocity):undefined;
     const hullPhase=this.bilge?.status?.phase;
     this.crewCamera.capture(this.renderer,this.scene,this.flight.position,this.flight.quaternion,
@@ -3178,6 +3182,7 @@ export class GameEngine {
         fixedGuns:!!this.landPlane && !this.crewCamera.bomber,
         mitchell:this.crewCamera.bomber,
         nature:this.config.nature,
+        rangeChart:this.world.rangeChart,
         natureFlight:this.natureFlight?.hud,
         wildfire:this.wildfire?.hud,
         icing:this.flight.icing,

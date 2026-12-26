@@ -3,7 +3,7 @@ import {evacRoute} from './EvacRoutes.ts';
 
 export type FieldMode='hurricane'|'search'|'emergency'|'canyon'|'cargo';
 export type Fix={x:number,y:number,z:number};
-export type Passage=Fix & {nx:number,nz:number,radius:number,name:string};
+export type Passage=Fix & {nx:number,nz:number,radius:number,name:string,formation?:number};
 type Point={x:number,z:number};
 export const metres=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const heading=(a:Point,b:Point)=>Math.atan2(a.x-b.x,a.z-b.z);
@@ -13,14 +13,14 @@ export const blend=(a:number,b:number,f:number)=>a+(b-a)*f;
 // flying boat's 32 m span. Heights select each arch's actual opening.
 const channels:Record<PacificMap,number[][]>={
   fjord:[
-    [300,68,4530],[505,61,3760],[330,49,3050],[-20,46,2420],[-365,55,1830],
-    [-405,60,1170],[-240,44,530],[120,41,-140],[410,60,-770],[395,63,-1440],
-    [142,55,-2050],[-225,46,-2650],[-465,39,-3240],[-445,51,-3900],[-244,56,-4600]
+    [620,68,4530],[810,61,3760],[530,46,3050],[20,39,2420],[-505,58,1830],
+    [-840,87,1170],[-630,65,530],[-80,44,-140],[520,68,-770],[740,94,-1440],
+    [420,74,-2050],[-130,51,-2650],[-710,38,-3240],[-820,60,-3900],[-405,77,-4600]
   ],
   rift:[
-    [-4650,64,110],[-3960,59,350],[-3250,54,410],[-2590,46,215],[-1980,39,-155],
-    [-1310,55,-450],[-650,63,-530],[40,57,-340],[650,43,-10],[1240,51,370],
-    [1910,66,490],[2590,53,340],[3250,45,-10],[3910,40,-315],[4600,51,-330]
+    [-4650,64,350],[-3960,59,695],[-3250,42,780],[-2590,38,490],[-1980,55,-60],
+    [-1310,78,-570],[-650,96,-850],[40,71,-640],[650,47,-120],[1240,39,390],
+    [1910,61,710],[2590,86,560],[3250,62,60],[3910,41,-535],[4600,53,-760]
   ],
   reach:[
     [-4150,60,2020],[-3480,58,1640],[-2850,52,1480],[-2150,49,1540],
@@ -49,11 +49,22 @@ function passage(p:Fix,before:Point,after:Point,radius:number,name:string):Passa
   return {...p,nx:(after.x-before.x)/length,nz:(after.z-before.z)/length,radius,name};
 }
 
+const formations=[
+  ['Sky Bridge',92],['Needle Eye',81],['Sea Grotto',105],['Split Pinnacle',89],
+  ['Jungle Tunnel',102],['Stone Table',89],['Cathedral',108],['Razorback',78],
+  ['Echo Cavern',105],['Knife Bridge',83],['Twin Spires',95],['Flooded Cave',106],
+  ['Crown Arch',87],["Giant's Causeway",97],
+] as const;
+
 function arches(map:PacificMap,seed:number){
   const points=channels[map].map(([x,y,z])=>({x,y,z}));
   if(seed&1)points.reverse();
-  return {origin:points[0],gates:points.slice(1).map((p,i)=>
-    passage(p,points[i],points[i+2]??p,92,'Arch '+(i+1)))};
+  return {origin:points[0],gates:points.slice(1).map((p,i)=>{
+    const offset={lagoon:6,coral:5,spires:10,reach:3,fjord:0,rift:4}[map];
+    const formation=(offset+i*(map==='rift'?5:map==='fjord'?3:1))%formations.length;
+    const [name,radius]=formations[formation];
+    return {...passage(p,points[i],points[i+2]??p,radius,name),formation};
+  })};
 }
 
 function storm(map:PacificMap,seed:number){
@@ -83,7 +94,7 @@ function storm(map:PacificMap,seed:number){
 }
 
 type Ground=(x:number,z:number)=>number;
-function bestRun(map:PacificMap,seed:number,ground:Ground){
+function bestRun(map:PacificMap,seed:number,ground:Ground,search:boolean){
   // Keep the raft and the entire final approach in clear water. A route
   // safe at cruise height might graze a shoal on a single-engine approach.
   let best=evacRoute(map,seed).pickups.slice(0,2);
@@ -91,9 +102,20 @@ function bestRun(map:PacificMap,seed:number,ground:Ground){
     const [a,b,c]=evacRoute(map,seed+n).pickups;
     for(const [p,q] of [[a,b],[b,c]]){
       const length=metres(p,q);
-      if(length>metres(best[0],best[1]))best=[p,q];
       if(length<1530)continue;
       const dx=(q.x-p.x)/length,dz=(q.z-p.z)/length;
+      if(search){
+        // The emergency strip ends before the far anchorage. A rescue
+        // needs room to alight and taxi on every side of the actual raft.
+        if(ground(q.x-dx*Math.min(3400,length),q.z-dz*Math.min(3400,length))>=0)continue;
+        let clear=true;
+        for(let i=0;i<24;i++){
+          const angle=i*Math.PI/12;
+          if(ground(q.x+95*Math.sin(angle),q.z+95*Math.cos(angle))>=0){clear=false;break;}
+        }
+        if(!clear)continue;
+      }
+      if(length>metres(best[0],best[1]))best=[p,q];
       let safe=true;
       for(let s=0;s<=1350 && safe;s+=15)for(let t=-85;t<=85;t+=17){
         const x=p.x+s*dx-t*dz,z=p.z+s*dz+t*dx;
@@ -132,7 +154,7 @@ export function itinerary(mode:FieldMode,map:PacificMap,seed:number,ground:Groun
   if(mode==='cargo')return freight(map,seed);
   // These two legs have already been surveyed for shallow coastal water,
   // approach clearance and ship separation in the evacuation charts.
-  const [from,to]=bestRun(map,seed,ground);
+  const [from,to]=bestRun(map,seed,ground,mode==='search');
   const d=metres(from,to), dx=(to.x-from.x)/d, dz=(to.z-from.z)/d;
   if(mode==='emergency'){
     const distance=Math.min(1030,d-370);

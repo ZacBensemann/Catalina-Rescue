@@ -124,6 +124,11 @@ function fly(world,mode,seed){
   const w=new WeatherSystem(hurricane?'tropical_squall':'dynamic');
   const cloud=new CloudField({hurricane,seed});
   const m=new NatureMission(mode,world.map,seed,'veteran',(x,z)=>world.getIslandCollisionHeight(x,z));
+  if(!emergency){
+    const count=world.terrainGrids.length;
+    world.addMissionRange([m.spawn,...m.gates],hurricane,m.group);
+    assert.equal(world.terrainGrids.length,count+1);
+  }
   const f=new FlightDynamics(),p=f.position,v=f.velocity,r=f.angularVelocity;
   const start=m.spawn,contacts=new AirframeContacts();
   f.reset(new Vector3(start.x,start.y,start.z),emergency?0:start.heading);
@@ -203,6 +208,10 @@ for(const map of Object.keys(pacificMaps))test(map+' · nature mission flight ch
   }
   for(const mode of ['emergency','canyon','hurricane']){
     if(process.env.NATURE_TEST && process.env.NATURE_TEST!==mode)continue;
-    for(const seed of (process.env.NATURE_ALL?[0,1,2,3]:[0]))fly(world,mode,seed);
+    for(const seed of (process.env.NATURE_ALL?[0,1,2,3]:[0])){
+      const count=world.terrainGrids.length;
+      fly(world,mode,seed);
+      world.terrainGrids.length=count;
+    }
   }
 });

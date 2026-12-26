@@ -244,6 +244,7 @@ export interface HudSnapshot {
   trial?:import('./game/CircuitTrial').TrialHud;
   deckFlight?:import('./game/DeckQualification').DeckHud;
   dispatchResult?:import('./game/DispatchChain').DispatchState;
+  rangeChart?:HTMLCanvasElement;
   natureFlight?:import('./game/NatureMission').NatureHud | import('./game/FormationChallenge').FormationChallenge['hud'];
   wildfire?:import('./game/FireMission').FireHud;
   icing?:number;

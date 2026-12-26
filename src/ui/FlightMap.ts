@@ -337,6 +337,10 @@ export class FlightMap {
         if(x+r<0 || x-r>w || y+r<0 || y-r>h)continue;
         c.drawImage(reliefTile(region,island),x-r,y-r,2*r,2*r);
       }
+      if(snap.rangeChart){
+        const edge=6500*257/256;
+        c.drawImage(snap.rangeChart,X(-edge),Y(-edge),edge*2*px,edge*2*px);
+      }
       if(this.expanded){
         // Label the highest actual vertex, not the nominal island height.
         // Preserve room for the aircraft, radio contacts and scale.

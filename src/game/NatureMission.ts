@@ -63,8 +63,15 @@ export class NatureMission{
     this.previous={...origin};
     this.spawn={...origin,heading:heading(origin,first)};
     this.priorRotation.setFromAxisAngle(new Vector3(0,1,0),this.spawn.heading);
+    // Extra bends on the mountain maps add about 1.2 km. Preserve the
+    // shorter courses' pace requirement in either direction.
+    let seconds=limits[mode];
+    if(mode==='canyon'){
+      const length=gates.reduce((d,g,i)=>d+metres(g,gates[i-1]??origin),0);
+      seconds=Math.max(seconds,length/45);
+    }
     this.hud={mode,phase:'playing',title:titles[mode],objective:'',detail:'',score:0,progress:0,
-      x:first.x,y:first.y,z:first.z,radius:first.radius,seconds:Math.ceil(limits[mode]*this.rule.time),rescued:0};
+      x:first.x,y:first.y,z:first.z,radius:first.radius,seconds:Math.ceil(seconds*this.rule.time),rescued:0};
     if(mode==='search'){
       // Dispatch reports a search area, never a bearing directly to the raft.
       const angle=(seed>>>0)*2.3999632297;
@@ -209,7 +216,7 @@ export class NatureMission{
     const suffix=' · '+(this.index+1)+'/'+this.gates.length;
     if(canyon){
       const past=(p.x-next.x)*next.nx+(p.z-next.z)*next.nz>0;
-      h.objective=(past?'Missed · Turn back':'Thread the gold arch')+suffix;
+      h.objective=(past?'Missed · Turn back':next.name)+suffix;
       const correction=p.y>next.y+9?'Descend to':p.y<next.y-9?'Climb to':'Hold';
       h.detail=correction+' '+next.y+' m · '+Math.round(knots(s.velocity))+' kt';
     }else{
