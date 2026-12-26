@@ -1,6 +1,6 @@
 import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
-import {keyboardHints} from './ControlHints';
+import {briefingKeys,keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
 import {arenaTimePlan, dispatchBrief, incidentBriefs} from './DispatchBrief';
 import {dispatchPlate} from './DispatchPlate';
@@ -59,8 +59,9 @@ import {
 } from '../types';
 const fighterOptions=Object.entries(fighterCatalog).map(([id,f])=>`<option value="${id}">${f.label}</option>`).join('');
 const hullDrillBrief='Start on the water. You have 20 seconds before sinking. Idle below 15 kt and tap Pump to seal the leak. Take off and climb to 55 m.';
-const raftBrief='After the Catalina sinks, send an SOS from the raft. Fire a flare when the rescue boat arrives.';
+const raftBrief='Send an SOS from the raft. Fire a flare when the rescue boat arrives.';
 const raftCrew='Pilot or Ops can signal. Gunner observes.';
+const raftPickup='Pilot or Ops sends SOS. Fire a flare when a Catalina is within 100 m. Any wingman can pick up survivors by taxiing within 60 m at 23 kt or less for 3 seconds. Others can circle.';
 
 export class LobbyUI {
   canPhotograph=()=>false;
@@ -307,11 +308,11 @@ export class LobbyUI {
     const wings=net.players.filter(p=>p.seat==='wingman').length;
     const waiting=net.players.filter(p=>!p.ready || p.seat==='none');
     if(nature==='tag' && !wings)run.disabled=true;
-    if(mode==='tasman' && wings)run.disabled=true;
+    if(mode==='tasman' && (raft?waiting.length>0:wings>0))run.disabled=true;
     const reason=nature==='tag' && !wings?'Air Tag needs a wingman':beta===0?'Beta ended. Leave the room to fly solo.'
       : arena && !wings && !Number(select('bot-enemies').value)?'Add an enemy bot or invite a Wingman':!arena && duel && wings!==1 ? 'Duel needs exactly one wingman'
-      : wings && mode==='tasman'?'Tasman uses one aircraft. Wingmen must switch to Ops or Gunner.'
-      : wings && !evacuation && !nature && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
+      : wings && mode==='tasman' && !raft?'Choose the Liferaft drill for wingmen, or switch to Ops or Gunner.'
+      : wings && !raft && !evacuation && !nature && mode!=='free' && mode!=='dogfight' ? 'Wingmen need Dogfight or Free flight'
       : waiting.length ? 'Waiting for '+waiting.map(p=>p.name).join(', ') : '';
     status.textContent='Room '+net.roomCode+' · '+(net.players.length-waiting.length)+'/'+net.players.length+' ready · '+(reason || 'Clear to launch');
     status.classList.toggle('waiting',!!reason);
@@ -357,7 +358,12 @@ export class LobbyUI {
       }
     }
     if(evacuation)parts.push(label('volcano-difficulty'),label('volcano-incident'));
-    if(raft)parts.push(raftBrief,raftCrew);
+    if(raft){
+      parts.push(label('nz-raft-entry'));
+      if(select('nz-raft-entry').value==='bailout')parts.push('Pilot parachutes over open water');
+      if(wings)parts.push(label('nz-rescue-start'),raftPickup);
+      else parts.push(raftBrief,raftCrew);
+    }
     if(nature)parts.push(label('nature-difficulty'),label('nature-cloud'));
     const carrier=select('pacific-start').value==='carrier' && !select('pacific-start').parentElement!.hidden;
     if(arena)parts.push(carrier?'Team carriers · Fighters launch from deck when available':'Individual loadouts');
@@ -370,7 +376,7 @@ export class LobbyUI {
     const map=mode==='tasman'?'tasman':mode==='custom'?'lagoon':this.map;
     const formation=mode==='free' || mode==='dogfight';
     const fighter=formation && !duel && select('pacific-plane').value!=='catalina';
-    const wingMode=evacuation || nature || drill?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
+    const wingMode=evacuation || nature || drill || raft?'locked':arena?(carrier?'arenaDeck':'arena'):!formation?'none':duel?'locked':fighter?'fighter':'choice';
     if(beta){
       this.betaClock=document.createElement('span');
       this.betaClock.id='dispatch-beta-clock';
@@ -687,6 +693,8 @@ export class LobbyUI {
           <div id="nz-options" hidden>
             <label>Aircraft<select id="nz-plane"><option value="cessna">Cessna 172</option>${fighterOptions}<option value="catalina">PBY Catalina</option></select></label>
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option><option value="rescue">Liferaft drill · Catalina</option></select></label>
+            <label hidden>Raft entry<select id="nz-raft-entry"><option value="sinking">Sinking Catalina</option><option value="bailout">Bailout · 140 m</option></select></label>
+            <label hidden>Catalina rescuer<select id="nz-rescue-start"><option value="taxi">Taxi practice · 145 m</option><option value="air">Airborne · 2 km</option></select></label>
             <span id="nz-gear-hint">Fighter gear · G / right stick click / tap GEAR</span>
             <span>Mapzen Terrain Tiles &middot; NZMK scenery for simulation only</span>
           </div>
@@ -1002,6 +1010,8 @@ export class LobbyUI {
     };
     const nzPlane=this.container.querySelector<HTMLSelectElement>('#nz-plane')!;
     const nzStart=this.container.querySelector<HTMLSelectElement>('#nz-start')!;
+    const raftEntry=this.container.querySelector<HTMLSelectElement>('#nz-raft-entry')!;
+    const rescueStart=this.container.querySelector<HTMLSelectElement>('#nz-rescue-start')!;
     nzPlane.addEventListener('change',updatePlate);
     const syncTasman=()=>{
       const rescue=nzStart.value==='rescue';
@@ -1013,10 +1023,12 @@ export class LobbyUI {
         this.beforeRaftDrill=undefined;
       }
       nzPlane.disabled=rescue;
+      raftEntry.parentElement!.hidden=!rescue;
+      rescueStart.parentElement!.hidden=!rescue || !(net.inRoom || multiplayer);
       this.container.querySelector<HTMLElement>('#nz-gear-hint')!.hidden=rescue;
       updatePlate();
     };
-    nzStart.onchange=()=>{
+    nzStart.onchange=raftEntry.onchange=()=>{
       syncTasman();
       [title.textContent,briefing.textContent]=brief('tasman');
     };
@@ -1188,8 +1200,19 @@ export class LobbyUI {
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
-      if(mode==='tasman' && nzStart.value==='rescue')return ['Tasman · Liferaft drill',
-        raftBrief+(net.inRoom || multiplayer?' '+raftCrew:''),'Start liferaft drill'];
+      if(mode==='tasman' && nzStart.value==='rescue'){
+        const crew=net.inRoom || multiplayer;
+        const pilots=net.inRoom && net.players.some(p=>p.seat==='wingman');
+        let entry='The Catalina sinks. ';
+        if(raftEntry.value==='bailout'){
+          const key=briefingKeys()('bail');
+          const action=key==='Unbound'?'tap Bail':`press ${key} or tap Bail`;
+          entry=guest()?'The pilot starts at 140 m and parachutes into open water. ':
+            `Start at 140 m. Over open water, ${action} to parachute to the raft. `;
+        }
+        const orders=pilots?raftPickup:crew?raftBrief+' '+raftCrew+' Add a wingman for a Catalina pickup.':raftBrief;
+        return ['Tasman · Liferaft drill',entry+orders,'Start liferaft drill'];
+      }
       if(drilling(mode))return ['Hull leak drill',hullDrillBrief,'Start drill'];
       if(mode==='qualification')return ['Carrier qualification','Line up the Corsair at 100 kt with gear down. Catch a wire, then take full power after service and climb to 55 m.','Fly approach'];
       if(mode==='operation')return ['Relief operations','Three flights. Each result changes your next assignment.',operation.started?'Continue operation':operation.completed?'Start new operation':'Start operation'];
@@ -1329,6 +1352,12 @@ export class LobbyUI {
           showFightBrief();
         }
         reflectMode();
+      }
+      if(!this.container.querySelector<HTMLElement>('#nz-options')!.hidden && nzStart.value==='rescue'){
+        // Wingmen can join or change stations while the setup stays open.
+        rescueStart.parentElement!.hidden=!(net.inRoom || multiplayer);
+        const orders=brief('tasman')[1];
+        if(briefing.textContent!==orders)briefing.textContent=orders;
       }
       const {enemies,allies}=syncRoster();
       if(inRoom || sortie!=='dogfight' || !isArena())return;
@@ -1526,10 +1555,12 @@ export class LobbyUI {
       if (!this.container.querySelector<HTMLElement>('#nz-options')!.hidden) {
         const spawn=nzStart.value;
         const tasmanDrill=spawn==='rescue';
+        const tasmanBailout=tasmanDrill && raftEntry.value==='bailout';
         const model=tasmanDrill?'catalina':nzPlane.value as MissionConfig['model'];
         const airSpawn=spawn==='abel' || spawn==='mapua' ? spawn : undefined;
         const start=spawn==='cold' || spawn==='runway' ? spawn : 'air';
-        this.onLaunch({...cfg,region:'tasman',model,start,airSpawn,tasmanDrill,sortie:'free',weather:'golden_clear',
+        const tasmanAirRescue=tasmanDrill && net.isHost && rescueStart.value==='air' && net.players.some(p=>p.seat==='wingman');
+        this.onLaunch({...cfg,region:'tasman',model,start,airSpawn,tasmanDrill,tasmanBailout,tasmanAirRescue,sortie:'free',weather:'golden_clear',
           enemyFighters:0,enemyGunboats:0,rescueCount:0,mineCount:0});
         return;
       }

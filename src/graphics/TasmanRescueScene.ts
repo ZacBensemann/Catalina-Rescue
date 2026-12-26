@@ -130,7 +130,7 @@ function coastguard(){
 
 // A single soft point cloud for each moving effect. Positions are local,
 // retaining sub-metre precision even at the outer edges of the Tasman map.
-function spray(count:number,flare=false){
+function spray(count:number,flare=false,beacon=false){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(count*3),3));
   g.setAttribute('size',new T.BufferAttribute(new Float32Array(count),1));
@@ -144,7 +144,7 @@ function spray(count:number,flare=false){
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(abs(size)*scale/max(1.,-p.z),1.,230.);
+        gl_PointSize=clamp(abs(size)*scale/max(1.,-p.z),${beacon?'15.':'1.'},230.);
         spark=step(size,0.);
       }`,
     fragmentShader:`
@@ -166,28 +166,98 @@ function spray(count:number,flare=false){
   return points;
 }
 
+class RescueDinghy{
+  readonly boat=dinghy();
+  private smoke=spray(50,true);
+  private beacon?:ReturnType<typeof spray>;
+  private age=100;
+  private time=0;
+  private phase?:TasmanRescueStatus['phase'];
+
+  constructor(remote=false){
+    this.smoke.position.set(2.09,1.29,.7);
+    this.smoke.visible=false;
+    this.boat.raft.add(this.smoke);
+    if(remote){
+      // Keep a bright point above the spray at distance. Depth testing
+      // stays on so a ridge still hides a survivor behind it.
+      const beacon=this.beacon=spray(1,true,true);
+      beacon.name='Raft distress strobe';
+      beacon.position.copy(this.smoke.position);
+      beacon.geometry.attributes.size.setX(0,-.46);
+      beacon.visible=false;
+      this.boat.raft.add(beacon);
+    }
+  }
+
+  update(dt:number,status:TasmanRescueStatus,waveY:number){
+    const t=this.time+=dt;
+    const {raft,passengers}=this.boat;
+    raft.position.y=waveY+.05*Math.sin(t*2.1);
+    raft.rotation.z=.043*Math.sin(t*1.9);
+    raft.rotation.x=.032*Math.cos(t*1.4);
+    const {phase}=status;
+    const active=phase==='approach'||phase==='flare'||phase==='pickup';
+    // A nearby crew can advance directly from SOS to flare range in one tick.
+    if(phase!==this.phase && (phase==='approach'||phase==='pickup'||
+      (phase==='flare' && this.phase!=='approach')))this.age=0;
+    this.phase=phase;
+    if(passengers.parent===raft)passengers.visible=phase!=='saved';
+    if(this.beacon){
+      this.beacon.visible=active;
+      this.beacon.material.uniforms.opacity.value=.5+.5*Math.cos(t*6)**8;
+    }
+    const age=this.age+=dt;
+    const sustained=!!this.beacon && active;
+    this.smoke.visible=active && (sustained || age<5.6);
+    if(!this.smoke.visible)return;
+    const {position,size}=this.smoke.geometry.attributes;
+    this.smoke.material.uniforms.opacity.value=1-(sustained?.35:1)*T.MathUtils.smoothstep(age,4,5.6);
+    position.setXYZ(0,0,0,0);
+    size.setX(0,-.68-.09*Math.sin(age*29));
+    for(let i=1;i<position.count;i++){
+      const a=(age*.4+i/position.count)%1;
+      const life=Math.min(1,age*.4)*a;
+      const drift=life*(2.5+.34*Math.sin(i*19-age*3));
+      position.setXYZ(i,drift,life*(sustained?30:10),life*Math.cos(i*12+age));
+      size.setX(i,.22+life*(sustained?8:3.7));
+    }
+    position.needsUpdate=size.needsUpdate=true;
+  }
+}
+
+/** The flying pilot keeps the normal chase or cockpit camera. */
+export function createTasmanRaft(scene:T.Scene,origin:T.Vector3){
+  const target=new RescueDinghy(true);
+  target.boat.raft.position.copy(origin);
+  scene.add(target.boat.raft);
+  return {update:(dt:number,status:TasmanRescueStatus,waveY:number)=>target.update(dt,status,waveY)};
+}
+
 export class TasmanRescueScene{
   private root=new T.Group();
-  private dinghy=dinghy();
-  private raft=this.dinghy.raft;
+  private dinghy=new RescueDinghy();
+  private raft=this.dinghy.boat.raft;
   private launch=coastguard();
-  private smoke=spray(50,true);
   private wake=spray(164);
   private lamp=new T.Mesh(new T.SphereGeometry(.2,8,6),new T.MeshBasicMaterial({color:0x65ccff,toneMapped:false}));
   private clock=0;
   private thrust=0;
   private phase?:TasmanRescueStatus['phase'];
-  private flareAge=100;
   private eye=new T.Vector3();
   private target=new T.Vector3();
+  private bearing:number;
+  private tracked=false;
+  private close=0;
+  private elevation=0;
+  pilot?:T.Vector3;
   waveHeight?:(x:number,z:number)=>number;
 
   constructor(scene:T.Scene,origin:T.Vector3,heading:number){
     this.root.position.set(origin.x,0,origin.z);
     this.root.rotation.y=heading;
+    this.bearing=heading;
     this.raft.rotation.y=-.1;
-    this.raft.add(this.smoke);
-    this.smoke.position.set(2.09,1.29,.7);
     this.lamp.position.set(0,4.06,-1.15);
     this.launch.add(this.lamp,this.wake);
     this.root.add(this.launch,this.raft);
@@ -197,10 +267,18 @@ export class TasmanRescueScene{
   update(dt:number,status:TasmanRescueStatus,camera:T.PerspectiveCamera):void{
     const t=this.clock+=dt;
     const {phase,distance}=status;
-    if(this.phase!==phase && (phase==='approach'||phase==='pickup'))this.flareAge=0;
+    const {x,z}=this.root.position,yaw=this.root.rotation.y;
+    const sea=this.waveHeight?.(x,z)??0;
+    this.launch.visible=!status.human;
+    if(status.human){
+      this.wake.visible=this.lamp.visible=false;
+      this.dinghy.update(dt,status,sea);
+      this.followPilot(dt,phase==='saved',sea,camera);
+      return;
+    }
     if(phase==='saved' && this.phase!==phase){
       // Cut to the two survivors seated on the launch's aft lockers.
-      const people=this.dinghy.passengers;
+      const people=this.dinghy.boat.passengers;
       this.launch.add(people);
       people.rotation.y=.59;
       people.position.set(0,1.43,3.6);
@@ -209,16 +287,11 @@ export class TasmanRescueScene{
     this.phase=phase;
     const near=1-T.MathUtils.smoothstep(distance,0,35);
     const d=distance<10?5+.05*distance*distance:distance;
-    const {x,z}=this.root.position,yaw=this.root.rotation.y;
-    const sea=this.waveHeight?.(x,z)??0;
     const launchSea=this.waveHeight?.(x+Math.sin(yaw)*d,z+Math.cos(yaw)*d)??0;
-    this.raft.position.y=sea+.05*Math.sin(t*2.1);
-    this.raft.rotation.z=.043*Math.sin(t*1.9);
-    this.raft.rotation.x=.032*Math.cos(t*1.4);
+    this.dinghy.update(dt,status,sea);
     this.launch.position.set(0,launchSea+.08*Math.sin(t*1.75),d);
     this.launch.rotation.set(.025*Math.cos(t*1.75),-near*1.55,.028*Math.sin(t*2.2),'YXZ');
     this.lamp.visible=t%1<.13 || (t%1>.23 && t%1<.36);
-    this.plume(dt);
     const drive=phase==='approach'?1:phase==='pickup'?.73:0;
     this.thrust=T.MathUtils.damp(this.thrust,drive*(1-near),3,dt);
     this.foam(this.thrust);
@@ -241,22 +314,37 @@ export class TasmanRescueScene{
     camera.lookAt(this.root.localToWorld(this.target));
   }
 
-  private plume(dt:number){
-    const age=this.flareAge+=dt;
-    this.smoke.visible=age<5.6;
-    if(!this.smoke.visible)return;
-    const {position,size}=this.smoke.geometry.attributes;
-    this.smoke.material.uniforms.opacity.value=1-T.MathUtils.smoothstep(age,4,5.6);
-    position.setXYZ(0,0,0,0);
-    size.setX(0,-.68-.09*Math.sin(age*29));
-    for(let i=1;i<position.count;i++){
-      const a=(age*.4+i/position.count)%1;
-      const life=Math.min(1,age*.4)*a;
-      const drift=life*(2.5+.34*Math.sin(i*19-age*3));
-      position.setXYZ(i,drift,life*10,life*Math.cos(i*12+age));
-      size.setX(i,.22+life*3.7);
+  private followPilot(dt:number,saved:boolean,sea:number,camera:T.PerspectiveCamera){
+    const origin=this.root.position,p=this.pilot;
+    let distance=Infinity,altitude=0;
+    if(p){
+      const dx=p.x-origin.x,dz=p.z-origin.z;
+      distance=Math.hypot(dx,dz);
+      altitude=Math.max(0,p.y-sea);
+      // Follow the short arc across north. Hold the last heading when
+      // passing directly overhead or when an interpolated pose drops out.
+      if(distance>3){
+        const angle=Math.atan2(dx,dz)-this.bearing;
+        this.bearing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(this.tracked?1-Math.exp(-5*dt):1);
+      }
     }
-    position.needsUpdate=size.needsUpdate=true;
+    const close=saved?1:1-T.MathUtils.smoothstep(distance,12,95);
+    this.close=this.tracked?T.MathUtils.damp(this.close,close,4,dt):close;
+    const narrow=Math.min(1,Math.max(.35,camera.aspect)/1.45);
+    const back=(7.6+this.close*17)/narrow;
+    const height=3.1+this.close*(saved?6.8:4.5);
+    const rise=Math.min(.72,Math.atan2(altitude,distance+back));
+    this.elevation=this.tracked?T.MathUtils.damp(this.elevation,rise,4,dt):rise;
+    this.tracked=true;
+    const fov=46+this.close*10+this.elevation*28;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    const c=Math.cos(this.bearing),s=Math.sin(this.bearing);
+    const side=-3.3-this.close*(saved?11:5);
+    const ahead=3.2+this.close*(saved?7:4);
+    camera.position.set(origin.x+side*c-back*s,sea+height,origin.z-side*s-back*c);
+    this.target.set(origin.x+ahead*s,sea+1.4+(back+ahead)*Math.tan(this.elevation*.5),origin.z+ahead*c);
+    camera.up.set(0,1,0);
+    camera.lookAt(this.target);
   }
 
   private foam(power:number){

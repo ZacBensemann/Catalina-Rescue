@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {registerHooks,stripTypeScriptTypes} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {CrewFlood} from '../src/game/CrewFlood.ts';
+import {TasmanRescue} from '../src/game/TasmanRescue.ts';
 
 // Test the crew panel against the production pump and a stub transport.
 const room='data:text/javascript,export const multiplayer={pumpTest:true}';
@@ -121,6 +122,54 @@ test('Tasman Ops gets rescue telemetry and all stations receive the final outcom
       assert.equal(event.data.tasmanRescue,undefined);
     }
   }
+});
+
+test('Tasman wingmen get a dedicated Catalina role only during the liferaft drill',t=>{
+  const {link,field}=setup(t);
+  net.mySeat='wingman';
+  net.playerId='wing';
+  net.players[0].host=true;
+  const rows=['lead','wing'].map(kit=>({dataset:{kit}}));
+  field('#link-names').querySelectorAll=()=>rows;
+  link.updateVotes=()=>{};
+  link.preview({map:'tasman',wingMode:'locked',leadKit:'PBY Catalina · Liferaft drill'});
+  assert.match(field('[data-station=wingman]').textContent,/Catalina rescuer/);
+  assert.match(field('#link-wingman p').textContent,/60 m/);
+  assert.match(rows[0].textContent,/Liferaft/);
+  assert.equal(rows[1].textContent,'Catalina rescuer');
+  assert.equal(field('#link-kit').hidden,true);
+  link.preview({map:'lagoon',wingMode:'locked',leadKit:'PBY Catalina'});
+  assert.doesNotMatch(field('[data-station=wingman]').textContent,/rescuer/);
+  assert.equal(rows[1].textContent,'PBY Catalina');
+});
+
+test('Ops can signal a human Catalina, monitor interrupted pickup, and fall back to the launch',t=>{
+  const {link,advance,field,repair}=setup(t);
+  const mission=new TasmanRescue(true);
+  const pilot={id:'wing',distance:95,speed:5,wet:true};
+  const tick=(seconds,contact)=>{
+    mission.step(seconds,repair(),contact);
+    link.showRescue(mission.status);
+    advance(200);
+  };
+  tick(.1);
+  assert.match(field('#link-rescue-range').textContent,/Awaiting Catalina/);
+  link.startPump();
+  tick(.1);
+  assert.match(field('#link-rescue-hint').textContent,/100 m/);
+  tick(.1,pilot);
+  assert.equal(mission.status.phase,'flare');
+  link.startPump();
+  pilot.distance=40;
+  tick(1.5,pilot);
+  assert.match(field('#link-rescue-hold').textContent,/1\.5 \/ 3 s/);
+  tick(.1,{...pilot,wet:false});
+  assert.match(field('#link-rescue-hold').textContent,/0\.0 \/ 3 s/);
+  mission.fallbackToLaunch();
+  tick(.1);
+  assert.equal(field('#link-rescue-hold').hidden,true);
+  assert.doesNotMatch(field('#link-rescue-hint').textContent,/Catalina/);
+  assert.equal(repair(),false);
 });
 
 test('Ops receives the approach instructions, can tap once, and must restart after moving',t=>{

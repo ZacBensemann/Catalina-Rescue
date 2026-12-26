@@ -20,8 +20,8 @@
   font-variant-numeric:tabular-nums;
   pointer-events:none;
 }
-#tasman-rescue[hidden],
-body:has(#lobby-root:not(.hidden),#photo-mode[open],#flight-settings[open],#control-remapper[open]) #tasman-rescue {
+#tasman-rescue[hidden],#tasman-pilot[hidden],
+body:has(#lobby-root:not(.hidden),#photo-mode[open],#flight-settings[open],#control-remapper[open]) :is(#tasman-rescue,#tasman-pilot) {
   display:none;
 }
 #tasman-rescue::after {
@@ -93,3 +93,46 @@ html.touch-flight #raft-signal kbd { display:none }
 body:has(#tasman-rescue) #hud-root {visibility:hidden}
 body:has(#tasman-rescue) #hud-root #btn-hud-lobby {visibility:visible}
 body:has(#tasman-rescue) .flight-map {display:none!important}
+
+/* The wingman is still flying. Keep the instruments and map in view and
+   replace the ordinary airfield destination with a relative raft bearing. */
+body:has(#tasman-pilot:not([hidden])) #hud-root #run-guide { display:none!important }
+#tasman-pilot {
+  position:fixed;
+  z-index:15;
+  top:calc(78px + env(safe-area-inset-top));
+  left:50%;
+  transform:translateX(-50%);
+  width:min(344px,94vw);
+  pointer-events:none;
+  background:linear-gradient(110deg,#041826f7,#103447f5);
+  border:1px solid #98cbe466;
+  border-radius:7px;
+  box-shadow:0 3px 12px #00101c55;
+  color:#fff8e6;
+  text-align:center;
+  font:600 13px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  padding:6px 10px;
+}
+#tasman-pilot > div:first-child {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  color:#90efd4;
+  margin-bottom:2px;
+}
+#tasman-pilot [role=timer] { flex:none; color:#ffc36b; font-weight:800 }
+#tasman-pilot.raft-urgent [role=timer],#tasman-pilot[data-phase=lost] { color:#ffa380 }
+#tasman-pilot[data-phase=saved] { color:#90efd4 }
+@media(max-width:840px),(max-height:520px) {
+  #tasman-pilot {
+    top:calc(54px + env(safe-area-inset-top));
+    width:min(296px,94vw);
+    padding:4px 8px;
+    font-size:12px;
+  }
+}
+@media(max-width:560px) and (min-height:521px) {
+  #tasman-pilot { top:calc(114px + env(safe-area-inset-top)) }
+}

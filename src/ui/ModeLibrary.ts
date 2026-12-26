@@ -63,7 +63,7 @@ const shared=multi.modes.filter(([id])=>['quick','arena','teams','control','flag
 solo.modes.push(...flight.modes);
 for(const [id,label,detail,symbol] of shared)solo.modes.push(['solo-'+id,label,detail,symbol]);
 multi.modes.push(['formation','Free flight','Explore the Pacific with your crew',flight.symbol]);
-multi.modes.push(['coop-tasman','Free flight · Tasman','One aircraft · Pilot, Ops and Gunner',flight.modes.find(m=>m[0]==='tasman')![3]]);
+multi.modes.push(['coop-tasman','Free flight · Tasman','Share a cockpit or fly a liferaft rescue',flight.modes.find(m=>m[0]==='tasman')![3]]);
 const groups=[solo,multi];
 
 function icon(path:string){

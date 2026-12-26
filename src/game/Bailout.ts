@@ -85,6 +85,7 @@ export class Bailout {
   private age=0;
   private grounded=false;
   private tracking=false;
+  private brake=0;
   private raft?:ReturnType<typeof survivalRaft>;
   private flare?:ReturnType<typeof rescueFlare>;
 
@@ -176,6 +177,52 @@ export class Bailout {
       const range=span/Math.tan(T.MathUtils.degToRad(camera.fov/2))*.55;
       this.follow(camera,world,range,4.2*open,2+4*open,1.03+.22*t);
     }
+  }
+
+  /** Local open-water descent. The caller replaces the jumper with the
+   * rescue scene at first contact. Arena movement remains referee-owned. */
+  updateTasman(dt:number,world:PacificWorld,time:number,sea:number,camera:T.PerspectiveCamera,
+    turn:number,windX:number,windZ:number):boolean{
+    if(this.grounded)return true;
+    const p=this.root.position,v=this.velocity,attitude=this.root.rotation;
+    if(!this.age && v.x===0 && v.z===0)attitude.y=0;
+    const input=Number.isFinite(turn)?T.MathUtils.clamp(turn,-1,1):0;
+    let open=T.MathUtils.smoothstep(this.age,.15,1.05);
+    // Preserve exit momentum while the canopy opens. Brake authority grows
+    // with inflation, then the wind carries the turning air-relative glide.
+    for(let left=Math.min(.25,dt);left>0;){
+      const h=Math.min(left,1/90);
+      left-=h;
+      this.age+=h;
+      open=T.MathUtils.smoothstep(this.age,.15,1.05);
+      this.brake=T.MathUtils.damp(this.brake,input*open,5,h);
+      // The pilot faces local -Z. A right turn decreases Three's yaw.
+      attitude.y-=1.16*this.brake*h;
+      const airspeed=6.4*open*(1-.16*this.brake**2);
+      const drag=1-Math.exp(-h*(.25+2.6*open));
+      v.x+=(windX-airspeed*Math.sin(attitude.y)-v.x)*drag;
+      v.z+=(windZ-airspeed*Math.cos(attitude.y)-v.z)*drag;
+      const sink=5.2+1.25*this.brake**2;
+      v.y-=9.81*h;
+      v.y/=1+h*open*9.81*Math.abs(v.y)/(sink*sink);
+      p.addScaledVector(v,h);
+      const surface=world.getWaveHeight(p.x,p.z,time-left,sea)+1.1;
+      if(p.y<=surface){
+        p.y=surface;
+        v.setScalar(0);
+        this.grounded=true;
+        break;
+      }
+    }
+    if(this.canopy.scale.x<1)this.rig(open);
+    attitude.x=.42*(1-open)+.28*open*Math.sin(3.4*this.age)*Math.exp(-.48*this.age);
+    attitude.z=.055*Math.sin(2.6*this.age)*open-.26*this.brake;
+    // Look past the pilot towards the landing point. A fixed chase angle
+    // keeps left/right consistent through turns, including on touch screens.
+    const span=Math.max(5+11*open,11*open/Math.max(.3,camera.aspect));
+    const range=.55*span/Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    this.follow(camera,world,range,3.4*open,2+8*open,.2);
+    return this.grounded;
   }
 
   private integrate(dt:number,world:PacificWorld,time:number,sea:number){

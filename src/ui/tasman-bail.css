@@ -1,0 +1,77 @@
+#tasman-bail-panel {
+  position:fixed;
+  z-index:15;
+  top:calc(78px + env(safe-area-inset-top));
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  max-width:96vw;
+  padding:5px 9px;
+  background:linear-gradient(110deg,#041826f7,#103447f5);
+  color:#d4e8f3;
+  border:1px solid #98cbe477;
+  border-radius:7px;
+  font:600 13px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+  white-space:nowrap;
+  pointer-events:none;
+  user-select:none;
+}
+#tasman-bail-panel[hidden],
+body:has(#lobby-root:not(.hidden),#photo-mode[open],#flight-settings[open],#control-remapper[open]) #tasman-bail-panel,
+#tasman-bail-panel:not([data-phase=descending]) :is(.bail-canopy,#tasman-bail-left,#tasman-bail-right),
+#tasman-bail-panel[data-phase=descending] :is(#tasman-bail,.bail-guide),
+html.touch-flight #tasman-bail kbd { display:none }
+#tasman-bail-panel button {
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:none;
+  min-width:48px;
+  min-height:46px;
+  padding:6px 10px;
+  border-radius:5px;
+  border:1px solid #98cbe477;
+  background:#174159;
+  color:#fff8e6;
+  font:800 15px/1.2 system-ui;
+}
+#tasman-bail-panel button:disabled { color:#afc6d2; cursor:default }
+#tasman-bail-panel #tasman-bail:enabled,
+#tasman-bail-panel button:enabled:active { background:#ffba53; color:#062031; border-color:#ffe2ae }
+#tasman-bail-panel button:focus-visible { outline:2px solid white; outline-offset:2px }
+#tasman-bail kbd:not(:empty) {
+  display:inline-block;
+  vertical-align:middle;
+  padding:2px 4px;
+  margin-left:6px;
+  border-radius:3px;
+  border:1px solid currentColor;
+  max-width:80px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font:700 12px/1 system-ui;
+}
+#tasman-bail-panel[data-phase=descending] {
+  top:auto;
+  bottom:calc(3vh + env(safe-area-inset-bottom));
+}
+#tasman-bail-panel strong { display:block; color:#90efd4; font-size:15px }
+body:has(#tasman-bail-panel[data-phase=descending]) #hud-root { visibility:hidden }
+body:has(#tasman-bail-panel[data-phase=descending]) #hud-root #btn-hud-lobby { visibility:visible }
+body:has(#tasman-bail-panel[data-phase=descending]) .flight-map { display:none!important }
+@media(max-width:840px),(max-height:520px) {
+  #tasman-bail-panel {
+    top:calc(54px + env(safe-area-inset-top));
+    padding:4px;
+    font-size:12px;
+    gap:6px;
+  }
+  #tasman-bail-panel button { min-width:44px; min-height:44px; font-size:13px }
+}
+@media(max-width:560px) and (min-height:521px) {
+  #tasman-bail-panel { top:calc(114px + env(safe-area-inset-top)) }
+  #tasman-bail kbd:not(:empty) { display:block; margin:3px auto 0 }
+}

@@ -13,6 +13,7 @@ import { HudUI } from './ui/HudUI';
 
 import { loadTerrain } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
+import {readRescueOrder,type RescueOrder} from './game/TasmanContact';
 import { FlightMap } from './ui/FlightMap';
 import { FlightSettings } from './ui/FlightSettings';
 
@@ -47,6 +48,7 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
 }
 
 function formationAllowed(cfg:MissionConfig){
+  if(cfg.tasmanDrill)return true;
   if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag';
   return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
 }
@@ -294,7 +296,39 @@ export function startGame(crew: CrewLink) {
   // A complete snapshot also covers pilots who load the 3D bundle after launch.
   let joined:number|undefined;
   let returnTimer:number|undefined;
+  let pendingRescue:RescueOrder|undefined;
+  let rescueHost:string|undefined;
+  async function joinRescue(order:RescueOrder,host:string){
+    if(joined===order.flightId && lastConfig.tasmanPilot){
+      engine.receiveBeacon(order);
+      return;
+    }
+    if(pendingRescue?.flightId===order.flightId && host===rescueHost){
+      pendingRescue.status=order.status;
+      return;
+    }
+    if(order.status.phase==='saved'||order.status.phase==='lost')return;
+    pendingRescue=order;
+    rescueHost=host;
+    try{await loadTerrain();}
+    catch{if(pendingRescue===order)pendingRescue=undefined;return;}
+    if(pendingRescue!==order)return;
+    pendingRescue=undefined;
+    if(net.room?.hostId!==host || net.mySeat!=='wingman' || lastConfig.arena ||
+       !net.players.some(p=>p.id===net.playerId && p.ready))return;
+    joined=order.flightId;
+    const cfg:MissionConfig={...structuredClone(defaultConfig),region:'tasman',sortie:'free',model:'catalina',
+      tasmanPilot:order,start:'air',enemyFighters:0,enemyGunboats:0,rescueCount:0,mineCount:0,escorts:0};
+    prepareFlight(cfg,settings);
+    lastConfig=cfg;
+    engine.audio.leaveLobby(true);
+    crew.enterFlight();
+    lobby.hide();
+    hud.show();
+    engine.startMission(cfg);
+  }
   function cancelReturn(){
+    pendingRescue=undefined;
     clearTimeout(returnTimer);
     returnTimer=undefined;
   }
@@ -375,6 +409,12 @@ export function startGame(crew: CrewLink) {
     if(!arenaPilot() || (net.inRoom && lastConfig.localArena))exitArena();
   });
   net.on('gameEvent',msg=>{
+    if(msg.kind==='tasmanBeacon' && net.mySeat==='wingman' && msg.from && msg.from===net.room?.hostId &&
+       net.players.some(p=>p.id===net.playerId && p.ready)){
+      const order=readRescueOrder(msg.data);
+      if(order)void joinRescue(order,msg.from);
+      return;
+    }
     if(msg.kind==='returnToLobby' && net.inRoom && msg.from===net.room?.hostId){
       returnToRoom();
       return;
@@ -445,6 +485,7 @@ export function startGame(crew: CrewLink) {
     cfg.pacificMap=readPacificMap(world.extra?.map);
     cfg.duel=mode==='dogfight' && world.extra?.duelist===net.playerId;
     if(world.extra?.duelist && !cfg.duel)return;
+    pendingRescue=undefined;
     joined=id;
     cfg.series=cfg.duel && Array.isArray(world.extra?.series);
     const skill=world.extra?.difficulty;
