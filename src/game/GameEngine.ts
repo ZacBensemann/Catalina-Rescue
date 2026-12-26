@@ -1245,7 +1245,7 @@ export class GameEngine {
       if(msg.from && msg.data && (msg.kind==='wingShot'||msg.kind==='flightShot') && this.canResume() && !this.paused)
         this.formation?.receiveShot(msg.from,msg.kind,msg.data,this.entities);
       if (!multiplayer.playerId || !this.tasman || this.alpine || this.config.tasmanArena || msg.kind!=='waypoint' || !msg.from ||
-          !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
+          !!this.config.wanaka!==(msg.data?.wanaka===true) || !!this.config.queenstown!==(msg.data?.queenstown===true)) return;
       const seats=multiplayer.crewSeats(multiplayer.playerId);
       if (msg.from!==seats?.ops && msg.from!==seats?.gunner) return;
       const value=msg.data?.index;
@@ -1393,7 +1393,7 @@ export class GameEngine {
     // The Tasman airfield simulator has its own control loop. Competitive
     // flights share the terrain but keep their normal referee and aircraft.
     const nz = config.region === 'tasman';
-    const alpineFlight=nz && !!config.queenstown && config.sortie==='free' && multiplayer.inRoom;
+    const alpineFlight=nz && !!(config.queenstown || config.wanaka) && config.sortie==='free' && multiplayer.inRoom;
     const useTasman=nz || !!config.tasmanArena;
     this.camera.fov=64;
     this.camera.far = 50000;
@@ -1490,7 +1490,7 @@ export class GameEngine {
       const spawn=abel ? new THREE.Vector3(7200,650,-18500) : mapua ? new THREE.Vector3(11200,530,14200)
         : start==='air' ? runwayPosition(0,-3100,230) : runwayPosition(0,-374,12.5);
       if(config.wanaka){
-        const entry=wanakaStart(start,config.airSpawn);
+        const entry=alpineFlight && start!=='air'?alpineLeadStart(true):wanakaStart(start,config.airSpawn);
         this.flight.configureLand(model,start,entry.position,entry.heading,!config.airSpawn);
       }else if(config.queenstown && config.alpineRescue && this.tasman){
         const {route,practice}=config.alpineRescue;
@@ -1599,11 +1599,13 @@ export class GameEngine {
       : undefined;
     if(this.formation){
       if(alpineFlight){
-        this.formation.alpineFlight=this.formation.queenstown=true;
+        this.formation.alpineFlight=true;
+        this.formation.queenstown=!!config.queenstown;
+        this.formation.wanaka=!!config.wanaka;
         this.formation.alpineRescue=this.alpine;
         this.formation.alpineModel=config.model??'cessna';
         this.formation.alpineStart=config.start??'runway';
-        this.formation.alpineSpawn=config.airSpawn==='bay'||config.airSpawn==='peaks'?config.airSpawn:undefined;
+        this.formation.alpineSpawn=config.airSpawn==='bay'||config.airSpawn==='peaks'||config.airSpawn==='hawea'?config.airSpawn:undefined;
       }
       if(config.duel && config.series)this.formation.series=continuing??new DuelSeries();
       this.formation.carrierStart=!!this.carrier;
@@ -1927,13 +1929,14 @@ export class GameEngine {
       const world=multiplayer.getLatestSnapshot();
       const id=world?.extra?.flightId;
       if(world && typeof id==='number' && world.extra?.sortie===this.config.sortie && !!world.extra?.tasmanArena===!!this.config.tasmanArena &&
-          !!world.extra?.queenstown===!!this.config.queenstown && !!world.extra?.alpineFlight===this.formation.alpineFlight){
+          !!world.extra?.queenstown===!!this.config.queenstown && !!world.extra?.wanaka===!!this.config.wanaka &&
+          !!world.extra?.alpineFlight===this.formation.alpineFlight){
         if(this.formation.joinedId!==undefined && this.formation.joinedId!==id){
           // Recreate objectives, damage state and enemies on a same-mode host retry.
           this.startMission(this.config);
         }
         if(this.formation?.joinedId===undefined){
-          const start=this.formation?.join(this.flight,world,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height);
+          const start=this.formation?.join(this.flight,world,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height,this.world.elevatedWater);
           if(start)this.enterAlpineFormation(start);
           this.cameraRig.reset();
         }
@@ -2042,7 +2045,7 @@ export class GameEngine {
   private recoverWing(){
     if(this.aircraft.hull>0 || this.missionState!=='defeat')return;
     this.service.interrupt();
-    const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height);
+    const recovery=this.formation?.recoverWing(this.flight,(x,z)=>this.world.getIslandCollisionHeight(x,z),this.tasman?.height,this.world.elevatedWater);
     if(!recovery)return;
     const {result,mission}=recovery;
     this.score=mission.score;

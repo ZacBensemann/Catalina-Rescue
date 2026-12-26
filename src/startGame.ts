@@ -11,7 +11,7 @@ import { GameEngine } from './game/GameEngine';
 import { LobbyUI } from './ui/LobbyUI';
 import { HudUI } from './ui/HudUI';
 
-import {loadWanaka} from './world/Wanaka';
+import {loadWanaka,wanakaReady} from './world/Wanaka';
 import {loadQueenstown,queenstownReady} from './world/Queenstown';
 import { loadTerrain, terrainReady } from './world/Tasman';
 import type { CrewLink } from './ui/CrewLink';
@@ -70,14 +70,14 @@ function prepareFlight(cfg:MissionConfig,settings:FlightSettings){
 
 function formationAllowed(cfg:MissionConfig){
   if(cfg.tasmanDrill)return true;
-  if(cfg.region==='tasman' && cfg.queenstown && cfg.sortie==='free')return true;
+  if(cfg.region==='tasman' && (cfg.queenstown || cfg.wanaka) && cfg.sortie==='free')return true;
   if(cfg.nature)return cfg.nature==='fire' || cfg.nature==='tag' || (cfg.nature==='canyon' && net.inRoom);
   return cfg.region!=='tasman' && (cfg.sortie==='dogfight'||cfg.sortie==='free');
 }
 
 export function startGame(crew: CrewLink) {
   function canLaunch(cfg:MissionConfig){
-    if(cfg.wanaka && (net.inRoom || net.joiningRoom))return false;
+    if(cfg.wanaka && (net.joiningRoom || net.room?.wanakaBlocked || cfg.queenstown || cfg.region!=='tasman' || cfg.sortie!=='free'))return false;
     if(cfg.queenstown && net.room?.queenstownBlocked)return false;
     if(cfg.queenstown && cfg.region==='tasman' && net.room?.alpineFlightBlocked)return false;
     if(cfg.alpineRescue && net.room?.alpineRescueBlocked)return false;
@@ -434,22 +434,26 @@ export function startGame(crew: CrewLink) {
   }
   // The relay sends continuous snapshots. During the first download only the
   // next current packet may start a flight, so leaving never replays a stale launch.
-  const retryTerrainAt={queenstown:0,tasman:0};
+  const terrainSources={
+    wanaka:{ready:wanakaReady,load:loadWanaka,label:'Wānaka',retryAt:0},
+    queenstown:{ready:queenstownReady,load:loadQueenstown,label:'Queenstown',retryAt:0},
+    tasman:{ready:terrainReady,load:loadTerrain,label:'Motueka',retryAt:0}
+  };
   let loadingTerrain='';
   const waiting=document.createElement('output');
   waiting.className='terrain-loading';
   waiting.style.cssText='position:fixed;bottom:12%;left:50%;transform:translateX(-50%);padding:12px 18px;background:#071e2f;color:white;z-index:1000;pointer-events:none';
-  function readyForRegion(alpine:boolean){
-    if(alpine?queenstownReady():terrainReady())return true;
-    const region=alpine?'queenstown':'tasman';
-    if(loadingTerrain!==region && performance.now()>=retryTerrainAt[region]){
+  function readyForRegion(region:keyof typeof terrainSources){
+    const source=terrainSources[region];
+    if(source.ready())return true;
+    if(loadingTerrain!==region && performance.now()>=source.retryAt){
       loadingTerrain=region;
-      waiting.textContent=alpine?'Loading Queenstown terrain…':'Loading Motueka terrain…';
+      waiting.textContent='Loading '+source.label+' terrain…';
       document.body.append(waiting);
-      void (alpine?loadQueenstown():loadTerrain()).then(()=>{
+      void source.load().then(()=>{
         if(loadingTerrain===region)waiting.remove();
       },()=>{
-        retryTerrainAt[region]=performance.now()+3000;
+        source.retryAt=performance.now()+3000;
         if(loadingTerrain===region)waiting.textContent='Terrain download failed · Retrying…';
       }).finally(()=>{if(loadingTerrain===region)loadingTerrain='';});
     }
@@ -527,7 +531,7 @@ export function startGame(crew: CrewLink) {
       return;
     }
     const cfg=structuredClone(defaultConfig);
-    if(state.tasmanArena && !readyForRegion(!!state.queenstown))return;
+    if(state.tasmanArena && !readyForRegion(state.queenstown?'queenstown':'tasman'))return;
     cfg.queenstown=state.tasmanArena && state.queenstown;
     waiting.remove();
     cfg.tasmanArena=state.tasmanArena;
@@ -579,13 +583,17 @@ export function startGame(crew: CrewLink) {
     if(alpine){
       if(world.mission.state!=='playing'){waiting.remove();return;}
       const {alpineModel:model,alpineStart:start,alpineSpawn:spawn}=world.extra!;
-      if(mode!=='free' || nature!==undefined || !world.extra?.queenstown || world.extra.tasmanArena ||
+      const wanaka=world.extra?.wanaka===true;
+      if(mode!=='free' || nature!==undefined || !world.extra || wanaka===(world.extra.queenstown===true) ||
+          (wanaka && world.extra.alpineRescue!==undefined) || world.extra.tasmanArena ||
           world.extra.map!=='lagoon' || cfg.carrierStart || world.extra.volcano || world.extra.duelist ||
           (model!=='cessna' && model!=='catalina' && !isFighter(model)) ||
           (start!=='air' && start!=='cold' && start!=='runway') ||
-          (spawn!==undefined && spawn!=='bay' && spawn!=='peaks') || !readyForRegion(true))return;
+          (spawn!==undefined && (start!=='air' || (spawn!=='bay' && spawn!=='peaks' && !(wanaka && spawn==='hawea')))) ||
+          !readyForRegion(wanaka?'wanaka':'queenstown'))return;
       cfg.region='tasman';
-      cfg.queenstown=true;
+      cfg.wanaka=wanaka || undefined;
+      cfg.queenstown=!wanaka || undefined;
       cfg.model=model;
       cfg.start=start;
       cfg.airSpawn=spawn;
@@ -598,13 +606,13 @@ export function startGame(crew: CrewLink) {
            rescue.routeIndex<0 || rescue.routeIndex>=3 || typeof rescue.practice!=='boolean')return;
         cfg.alpineRescue={route:rescue.routeIndex,practice:rescue.practice};
       }
-    }else if(world.extra?.queenstown && nature!=='tag')return;
+    }else if(world.extra?.wanaka || (world.extra?.queenstown && nature!=='tag'))return;
     if(nature!==undefined){
       if(mode!=='free' || (nature!=='fire' && nature!=='tag' && nature!=='canyon'))return;
       cfg.nature=nature;
       if(nature==='tag' && world.extra?.tasmanArena===true){
         cfg.queenstown=world.extra.queenstown===true;
-        if(!readyForRegion(cfg.queenstown))return;
+        if(!readyForRegion(cfg.queenstown?'queenstown':'tasman'))return;
         cfg.tasmanArena=true;
       }
       const seed=world.extra?.natureSeed,base=world.extra?.cloudBase;

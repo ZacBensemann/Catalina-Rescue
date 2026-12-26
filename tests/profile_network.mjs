@@ -59,6 +59,18 @@ test('Alpine formation retains Cessna gear and chart-scale poses across interpol
     assert.deepEqual(fresh.ship.pos,pos);
     assert.deepEqual(net.getInterpolatedWingmen(clock)[0].pose,fresh.ship);
   }
+  // Switching between alpine maps must replace the old world label and
+  // position together. Keep the unnamed runway approach sparse on the wire.
+  for(const alpineSpawn of ['hawea','bay','peaks',undefined]){
+    const launch={sortie:'free',flightId:++flightId,wanaka:true,alpineFlight:true,
+      map:'lagoon',alpineModel:'catalina',alpineStart:'air',...(alpineSpawn && {alpineSpawn})};
+    const pos={x:1800,y:510,z:-15800};
+    send(clock-600+50,launch,pos,1);
+    const fresh=net.getInterpolatedSnapshot(clock);
+    assert.deepEqual(fresh.extra,launch);
+    assert.deepEqual(fresh.ship.pos,pos);
+    assert.deepEqual(net.getInterpolatedWingmen(clock)[0].pose,fresh.ship);
+  }
 });
 
 test('Two local pilots sharing a room code and callsign keep separate scores across renames', async () => {
@@ -81,9 +93,10 @@ test('Two local pilots sharing a room code and callsign keep separate scores acr
     assert.equal(sent.scoreTicket,expected);
     assert.equal(sent.arenaCodec,2);
     assert.equal(sent.queenstown,true);
+    assert.equal(sent.wanaka,true);
     assert.equal(sent.alpineFlight,true);
     assert.equal(sent.alpineRescue,true);
-    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['alpineFlight','alpineRescue','arenaCodec','code','name','queenstown','t','v']);
+    assert.deepEqual(Object.keys(sent).filter(k => k !== 'scoreTicket').sort(),['alpineFlight','alpineRescue','arenaCodec','code','name','queenstown','t','v','wanaka']);
     assert.equal(sent.name,'Crew');
     net.leaveRoom();
   }

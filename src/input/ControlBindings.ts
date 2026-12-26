@@ -253,7 +253,7 @@ export const ACTION_META: readonly KeyActionMeta[] = [
   { action: 'coolingOpen', label: 'Open cooling', description: 'Manual engine · Hold to increase cooling', supportsButton: true },
   { action: 'coolingClose', label: 'Close cooling', description: 'Manual engine · Hold to reduce cooling', supportsButton: true },
   { action: 'parking', label: 'Parking brake', description: 'Tasman', supportsButton: true },
-  { action: 'destination', label: 'Next destination', description: 'Tasman and Queenstown · NAV on touch', supportsButton: true },
+  { action: 'destination', label: 'Next destination', description: 'Tasman, Queenstown and Wānaka · NAV on touch', supportsButton: true },
   { action: 'pilotSeat', label: 'Pilot seat', description: 'Crew & aircraft', supportsButton: true },
   { action: 'gunnerSeat', label: 'Gunner seat', description: 'Crew & aircraft', supportsButton: true },
   { action: 'opsSeat', label: 'Operations seat', description: 'Crew & aircraft', supportsButton: true },

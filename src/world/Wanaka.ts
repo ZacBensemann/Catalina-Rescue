@@ -1,4 +1,4 @@
-import {paintAlpineChart} from './AlpineChart.ts';
+import {loadAlpineGrid,paintAlpineChart} from './AlpineChart.ts';
 import * as T from 'three';
 import {prepareTasmanCoast} from '../graphics/TasmanCoast.ts';
 import {createWanakaAirport,updateWanakaWindsocks} from '../graphics/WanakaAirport.ts';
@@ -7,18 +7,16 @@ import {createHaweaLake} from '../graphics/HaweaLake.ts';
 import {alpineSurface} from '../graphics/AlpineSurface.ts';
 import {createAlpineTiles} from './AlpineTiles.ts';
 import {SceneryContacts} from './SceneryContacts.ts';
-import {wanakaGrid,wanakaHeight,haweaLevel,hasHaweaVertex} from './WanakaGrid.ts';
+import {wanakaHeight,haweaLevel,hasHaweaVertex} from './WanakaGrid.ts';
 
 let grid:Float32Array;
 let loading:Promise<void>|undefined;
 export let wanakaShore:Uint8Array|undefined;
 
+export const wanakaReady=()=>!!grid;
 export function loadWanaka(){
   if(grid)return Promise.resolve();
-  return loading??=fetch(new URL('wanaka.bin',document.baseURI)).then(async response=>{
-    if(!response.ok)throw Error('Wānaka terrain unavailable');
-    const raw=new Int16Array(await response.arrayBuffer());
-    const next=wanakaGrid(raw);
+  return loading??=loadAlpineGrid(true).then(next=>{
     wanakaShore=prepareTasmanCoast(Int16Array.from(next,h=>h>0?Math.max(1,h):0),false);
     grid=next;
   }).finally(()=>{loading=undefined;});
@@ -26,14 +24,15 @@ export function loadWanaka(){
 
 export class Wanaka {
   readonly contacts=new SceneryContacts();
-  readonly chart=document.createElement('canvas');
+  readonly chart:HTMLCanvasElement;
   private readonly lights:T.Group;
   private readonly updateTiles:(x:number,z:number)=>void;
   private readonly updateLake:ReturnType<typeof createHaweaLake>;
   readonly height=(x:number,z:number)=>wanakaHeight(grid,x,z);
   readonly waterLevel=(x:number,z:number)=>haweaLevel(grid,x,z);
   constructor(scene:T.Scene,detailed:boolean){
-    const rgb=paintAlpineChart(this.chart,grid,wanakaColor,hasHaweaVertex);
+    const {chart,rgb}=paintAlpineChart(grid,true,wanakaColor);
+    this.chart=chart;
     this.lights=createWanakaAirport(scene,this.contacts,detailed);
     const district=createWanakaLandscape(scene,this.height,detailed);
     this.updateTiles=createAlpineTiles(scene,grid,rgb,alpineSurface(detailed,district),detailed,hasHaweaVertex);

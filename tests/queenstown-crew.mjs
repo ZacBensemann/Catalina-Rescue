@@ -15,14 +15,17 @@ const hooks=registerHooks({
   }
 });
 const {CrewLink}=await import('../src/ui/CrewLink.ts');
+const {PublicFlights}=await import('../src/ui/PublicFlights.ts');
 const {multiplayer:net}=await import('../src/net/MultiplayerClient.ts');
 hooks.deregister();
 
 function station(t,id){
   function element(){
     const attrs=new Map();
-    return {dataset:{},children:[],append(child){this.children.push(child)},
-      replaceChildren(){this.children=[]},querySelectorAll(){return this.children},
+    return {dataset:{},children:[],append(...children){this.children.push(...children)},
+      get childElementCount(){return this.children.length},
+      replaceChildren(...children){this.children=children},querySelectorAll(){return this.children},
+      removeAttribute:k=>attrs.delete(k),
       getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
   }
   const players=[{id:'lead',host:true,seat:'pilot'},{id:'wing',seat:'wingman'},
@@ -32,7 +35,7 @@ function station(t,id){
   t.after(()=>Object.assign(net,before));
   const events=[];
   t.mock.method(net,'sendGameEvent',(...msg)=>events.push(msg));
-  globalThis.document={createElement:element};
+  globalThis.document={createElement:element,createDocumentFragment:element};
   t.after(()=>{delete globalThis.document});
   const fields=new Map();
   const field=selector=>{
@@ -100,4 +103,57 @@ test('Ops navigates the selected wing, preserves focus, and clears alpine destin
   assert.equal(grid.children[0].textContent,'NZMK');
   grid.children[1].onclick();
   assert.deepEqual(events[1],['waypoint',{index:1},'lead']);
+});
+
+test('Wānaka wing follows the host aircraft and shares NZWF instruments without Queenstown waypoints',t=>{
+  const {link,field,events}=station(t,'wing');
+  link.preview({choice:'coop-wanaka',brief:'Wānaka',map:'wanaka',wanaka:true,wingMode:'locked',leadKit:'Cessna 172'});
+  assert.equal(field('#link-briefing').dataset.map,'wanaka');
+  assert.match(field('#link-wingman p').textContent,/Cessna 172 over Wānaka/);
+  for(const selector of ['#link-kit','#link-arena-loadout','#link-ballot'])assert.equal(field(selector).hidden,true);
+  link.update({missionState:'playing',objectives:[],speedKnots:102,altitudeMeters:510,hullRatio:1,
+    shipX:1800.24,shipZ:-15800.2,headingDeg:8.4,
+    airfield:{wanaka:true,model:'Cessna 172',clock:'11:00',hint:'Lake Hāwea',destination:6,asl:787}});
+  const [[kind,msg,to]]=events;
+  assert.equal(kind,'instruments');
+  assert.equal(to,'navigator');
+  assert.equal(msg.wanaka,true);
+  assert.equal(msg.queenstown,undefined);
+  assert.equal(msg.navigation,true);
+  assert.equal(msg.destination,6);
+  assert.deepEqual(msg.chartFix,[1800,-15800,8]);
+  assert.match(msg.flight,/787 m ASL/);
+  assert.match(msg.sortie,/Wānaka · NZWF/);
+  assert.match(msg.goal,/Lake Hāwea/);
+});
+
+test('Ops sends Wānaka landmark selections only while the NZWF chart is active',t=>{
+  const {link,field,events}=station(t,'navigator');
+  link.destinations(false,6,true);
+  const grid=field('#link-destinations');
+  assert.equal(grid.children[0].textContent,'NZWF');
+  const lake=grid.children[6];
+  assert.equal(lake.textContent,'Lake Hāwea');
+  assert.equal(lake.getAttribute('aria-pressed'),'true');
+  lake.onclick();
+  link.destinations(true,8);
+  lake.onclick();
+  assert.equal(grid.children[0].textContent,'NZQN');
+  assert.deepEqual(events,[['waypoint',{index:6,wanaka:true},'wing']]);
+});
+
+test('public directory labels live Wānaka flights and routes the join to the selected listing',async t=>{
+  const {field}=station(t,'wing');
+  const joined=[];
+  const directory=Object.assign(Object.create(PublicFlights.prototype),{
+    results:field('results'),refresh:field('refresh'),status:field('status'),list:field('list'),revision:0,
+    browse:async()=>[{map:'wanaka',mode:'free',active:true,players:2,capacity:16,listing:'opaque'}],
+    join:id=>joined.push(id)
+  });
+  await directory.load();
+  const [title,info,button]=directory.list.children[0].children[0].children;
+  assert.equal(title.textContent,'Free flight · Live');
+  assert.equal(info.textContent,'Wānaka · NZWF · 2 / 16 pilots');
+  button.onclick();
+  assert.deepEqual(joined,['opaque']);
 });

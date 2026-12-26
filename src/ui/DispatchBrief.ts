@@ -3,6 +3,17 @@ import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
+export function wanakaBrief(start:string,touch:boolean,shared:boolean):Brief{
+  const key=briefingKeys();
+  const crew=shared?'Choose Wingman to fly the same aircraft type as the host. ':'';
+  const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
+  const cold=touch?'Tap Start engine, then Release brake. Add power to roll.'
+    : `Start the engine with ${key('engine')}, then release the parking brake with ${key('parking')}.`;
+  const route=start==='air'?'Follow the glide cues to Runway 11. ':start==='hawea'?'Explore Lake Hāwea. '
+    :'Follow the shore of Glendhu Bay or climb past Roys Peak. ';
+  return ['Wānaka · NZWF',crew+(start==='cold'?cold:route+nav),'Fly NZWF'];
+}
+
 export function alpineBrief(practice:boolean,shared:boolean):Brief{
   const search=practice?'Start on final approach. ':
     'Spend 2 s within 400 m of the ridge marker, 70–460 m above it. ';
@@ -130,11 +141,7 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return ['Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
-    case 'wanaka': {
-      const key=briefingKeys();
-      const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
-      return ['Wānaka · NZWF','Follow the shore of Glendhu Bay or climb past Roys Peak. '+nav,'Fly NZWF'];
-    }
+    case 'wanaka': return wanakaBrief('runway',touch,false);
     case 'tasman': {
       const key=briefingKeys();
       return ['Tasman Bay',

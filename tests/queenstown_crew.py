@@ -1,8 +1,9 @@
-"""Check paired NZQN free flight via hosted.py --only queenstown_crew.
+"""Check paired NZQN or NZWF free flight via hosted.py --only queenstown_crew or wanaka_crew.
 
 Run directly with --live for the public build. Add --late for a third pilot
 joining the cold-start flight after the original two have loaded.
 Use --ops instead for a touch navigator on the airborne C172 flight.
+Add --wanaka to fly over Lake Hāwea, then return to NZWF.
 """
 import json
 from math import dist
@@ -11,6 +12,11 @@ from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 from queenstown_battle import live, lobby, pair, shots, url
+
+wanaka = '--wanaka' in sys.argv
+region, airport, spawn, destination = (
+    ('wanaka', 'NZWF', 'hawea', 'Lake Hāwea') if wanaka
+    else ('queenstown', 'NZQN', 'bay', 'Lake Wakatipu'))
 
 
 class WatchLead:
@@ -37,17 +43,17 @@ class WatchLead:
 
 def capture(page, label):
     suffix = '-live' if live else ''
-    page.screenshot(path=shots/f'queenstown-crew-{label}{suffix}.jpg', quality=94, scale='css',
+    page.screenshot(path=shots/f'{region}-crew-{label}{suffix}.jpg', quality=94, scale='css',
                     mask=[page.locator('#link-room-code:visible, #link-invite:visible, '
                                        '#crew-link-open:visible, #link-code:visible')])
 
 
 def verify_hud(page, model):
     pill = page.locator('#hud-mission-pill')
-    expect(pill).to_contain_text('NZQN', timeout=60000)
+    expect(pill).to_contain_text(airport, timeout=60000)
     expect(pill).to_contain_text(model)
     expect(pill).to_contain_text('ASL')
-    expect(page.locator('.flight-map-bar span').first).to_have_text('NZQN')
+    expect(page.locator('.flight-map-bar span').first).to_have_text(airport)
     expect(page.locator('#hud-end-modal')).to_be_hidden()
     expect(page.locator('#crew-link')).to_be_hidden()
 
@@ -69,28 +75,59 @@ def wait_for_poses(page, watch, flights, index, count=1):
 
 def navigate(ops, host, wing):
     ops.bring_to_front()
-    grid = ops.locator('#link-destinations[data-map=queenstown]')
+    grid = ops.locator(f'#link-destinations[data-map={region}]')
     expect(grid).to_be_visible(timeout=60000)
-    expect(grid.locator('button')).to_have_count(9)
-    airport = grid.locator('button').first
-    expect(airport).to_have_text('NZQN')
-    expect(airport).to_have_attribute('aria-pressed', 'true')
-    lake = grid.locator('button:nth-child(9)')
-    expect(lake).to_have_text('Lake Wakatipu')
+    view = ops.locator('#link-view')
+    chart = ops.locator('canvas#link-alpine-chart')
+    video = ops.locator('#link-video')
+    expect(view).to_be_visible()
+    expect(view.locator('option[value=chart]')).to_have_count(1)
+    expect(view).to_have_value('chart')
+    expect(chart).to_be_visible()
+    expect(chart).to_have_attribute('data-map', region)
+    expect(chart).to_have_attribute('data-destination', airport)
+    expect(video).to_be_hidden()
+    buttons = grid.locator('button')
+    expect(buttons).to_have_count(9)
+    for button in buttons.all():
+        button.scroll_into_view_if_needed()
+        expect(button).to_be_in_viewport(ratio=.95)
+        button.tap(trial=True)
+    runway = buttons.first
+    expect(runway).to_have_text(airport)
+    expect(runway).to_have_attribute('aria-pressed', 'true')
+    lake = grid.get_by_role('button', name=destination, exact=True)
+    expect(lake).to_have_text(destination)
     expect(lake).to_have_attribute('aria-pressed', 'false')
     lake.scroll_into_view_if_needed()
     expect(lake).to_be_in_viewport(ratio=.95)
     lake.tap()
-    expect(host.locator('#run-guide')).to_contain_text('Lake Wakatipu')
+    expect(host.locator('#run-guide')).to_contain_text(destination)
+    expect(chart).to_have_attribute('data-destination', destination)
     expect(lake).to_have_attribute('aria-pressed', 'true')
-    expect(airport).to_have_attribute('aria-pressed', 'false')
+    expect(runway).to_have_attribute('aria-pressed', 'false')
     expect(grid.locator('button[aria-pressed=true]')).to_have_count(1)
-    expect(wing.locator('#run-guide')).to_contain_text('NZQN')
-    expect(wing.locator('#run-guide')).not_to_contain_text('Lake Wakatipu')
+    expect(wing.locator('#run-guide')).to_contain_text(airport)
+    expect(wing.locator('#run-guide')).not_to_contain_text(destination)
     grid.evaluate("element=>element.scrollIntoView({block:'center'})")
-    capture(ops, 'bay-ops')
-    capture(host, 'bay-waypoint')
-    print('Touch Ops selected Lake Wakatipu on the lead C172. Wing remained on NZQN.', flush=True)
+    capture(ops, spawn+'-ops')
+    for element in [chart,view,buttons.first,buttons.last]:
+        expect(element).to_be_in_viewport(ratio=.97,timeout=2500)
+    capture(host, spawn+'-waypoint')
+    view.select_option('nose')
+    expect(chart).to_be_hidden()
+    expect(video).to_be_visible()
+    view.select_option('chart')
+    expect(view).to_have_value('chart')
+    expect(video).to_be_hidden()
+    expect(chart).to_be_visible()
+    expect(chart).to_have_attribute('data-map', region)
+    expect(chart).to_have_attribute('data-destination', destination)
+    expect(grid.locator('button[aria-pressed=true]')).to_have_text(destination)
+    expect(host.locator('#run-guide')).to_contain_text(destination)
+    chart.scroll_into_view_if_needed()
+    capture(ops, spawn+'-chart')
+    print(f'Touch Ops selected {destination} on the lead C172. Wing remained on {airport}.', flush=True)
 
 
 def return_three(host, wing, third, room):
@@ -113,12 +150,13 @@ def check(browser):
             extra = msg.get('x') or {}
             if extra.get('flightId') is not None:
                 launch.setdefault(extra['flightId'], set()).add((
-                    extra.get('queenstown'), extra.get('alpineFlight'), bool(extra.get('tasmanArena')),
+                    bool(extra.get('queenstown')), bool(extra.get('wanaka')),
+                    extra.get('alpineFlight'), bool(extra.get('tasmanArena')),
                     extra.get('alpineModel'), extra.get('alpineStart'), extra.get('alpineSpawn')))
                 flights.setdefault(extra['flightId'], []).append(msg['s'][:3])
 
     watch = WatchLead(browser)
-    host, wing, room, errors = pair(watch, 'coop-queenstown', snapshots)
+    host, wing, room, errors = pair(watch, 'coop-'+region, snapshots)
     ops = None
     if '--ops' in sys.argv:
         ops = browser.new_page(viewport=dict(width=915, height=412), is_mobile=True, has_touch=True)
@@ -127,12 +165,12 @@ def check(browser):
         ops.tap('[data-station=ops]')
         expect(host.locator('#link-count')).to_have_text('3 / 3 READY')
         host.bring_to_front()
-    for index, (start, plane, model) in enumerate([('bay', 'cessna', 'C172'), ('cold', 'catalina', 'PBY')]):
+    for index, (start, plane, model) in enumerate([(spawn, 'cessna', 'C172'), ('cold', 'catalina', 'PBY')]):
         if index:
             host.click('#link-back')
         host.select_option('#nz-plane', plane)
         host.select_option('#nz-start', start)
-        expect(wing.locator('#link-briefing')).to_have_attribute('data-map', 'queenstown')
+        expect(wing.locator('#link-briefing')).to_have_attribute('data-map', region)
         wing.click('#link-back')
         for selector, value in [('#nz-plane', plane), ('#nz-start', start)]:
             field = wing.locator(selector)
@@ -144,9 +182,9 @@ def check(browser):
         host.click('#btn-run')
         for page in (host, wing):
             verify_hud(page, model)
-            expect(page.locator('#run-guide')).to_contain_text('ENGINE OFF' if index else 'NZQN')
+            expect(page.locator('#run-guide')).to_contain_text('ENGINE OFF' if index else airport)
         lead, wings = wait_for_poses(host, watch, flights, index)
-        expected = (True, True, False, plane, 'cold' if index else 'air', None if index else 'bay')
+        expected = (not wanaka, wanaka, True, False, plane, 'cold' if index else 'air', None if index else spawn)
         assert list(launch.values())[-1] == {expected}, list(launch.values())[-1]
         guide = wing.locator('.formation-guide')
         expect(guide).to_contain_text('Lead ·')
@@ -159,7 +197,14 @@ def check(browser):
         remote = wings[0][-1]
         separation = dist(lead, remote)
         if index:
-            assert 43 < separation < 49 and abs(lead[1]-remote[1]) < 2, (lead, remote)
+            assert abs(separation-(28 if wanaka else 46)) < (1 if wanaka else 3), (lead, remote)
+            assert abs(lead[1]-remote[1]) < 2, (lead, remote)
+            if wanaka:
+                assert all(70 < p[1] < 76 for p in (lead, remote)), (lead, remote)
+        elif wanaka:
+            # NZWF Hāwea start is at (1800, 510, -15800) over the upper lake.
+            assert all(500 < p[0] < 3300 and p[2] < -14900 and p[1] > 350
+                       for p in (lead, remote)), (lead, remote)
         else:
             assert lead[0] < -6000 and remote[0] < -6000 and min(lead[1], remote[1]) > 250, (lead, remote)
         print(start, model, 'lead and wing metres apart', round(separation, 1), flush=True)
@@ -188,7 +233,12 @@ def check(browser):
             verify_hud(late, model)
             expect(late.locator('#run-guide')).to_contain_text('ENGINE OFF')
             lead, wings = wait_for_poses(host, watch, flights, index, count=2)
-            assert dist(wings[0][-1], wings[1][-1]) > 32, wings[1][-1]
+            gap = dist(wings[0][-1], wings[1][-1])
+            if wanaka:
+                assert abs(gap-28) < 1, (wings[0][-1], wings[1][-1])
+                assert all(70 < w[-1][1] < 76 for w in wings), wings[-1][-1]
+            else:
+                assert gap > 32, wings[1][-1]
             capture(late, 'cold-late')
             return_three(host, wing, late, room)
         else:

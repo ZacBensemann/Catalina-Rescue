@@ -19,7 +19,8 @@ views={
     'reach': [[-115,580,170],[80,260,-1080],17.6],
     'fjord': [[-1580,880,-2570],[-3600,650,-4650],15.2],
     'rift': [[2690,920,-1550],[4540,560,-3210],9.4],
-    'tasman': [[650,295,800],[-450,115,-1100],14]
+    'tasman': [[650,295,800],[-450,115,-1100],14],
+    'wanaka': [[-18480,570,-6280],[-12780,-350,-16500],15.5]
 }
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('maps',nargs='*')
@@ -71,9 +72,12 @@ with vite() as url, sync_playwright() as p:
           const scene=new T.Scene(), camera=new T.PerspectiveCamera(56,16/9,.22,50000);
           camera.position.set(...eye);
           camera.lookAt(...target);
-          const nz=name==='tasman';
-          const world=new PacificWorld(scene,nz,nz?'lagoon':name);
-          if(nz){await loadTerrain();new Tasman(scene);}
+          const nz=name==='tasman'||name==='wanaka';
+          const lakes=name==='wanaka'?await import('/src/world/Wanaka.ts'):undefined;
+          if(lakes)await lakes.loadWanaka();
+          const world=new PacificWorld(scene,nz,nz?'lagoon':name,lakes?.wanakaShore);
+          if(lakes)new lakes.Wanaka(scene,true).update(false,0,0,2,camera.position);
+          else if(nz){await loadTerrain();new Tasman(scene);}
           world.setHour(hour);
           const weather=new WeatherSystem('golden_clear');
           world.update(2,1/60,false,camera.position,undefined,false,weather.update(1/60,2,camera.position));

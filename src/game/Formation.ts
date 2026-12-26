@@ -24,6 +24,7 @@ import type {Difficulty,HudSnapshot,MissionConfig} from '../types';
 const idle = {yaw:0,pitch:0,firing:false};
 type Mode = 'dogfight'|'free';
 type AlpineTerrain=(x:number,z:number)=>number|null;
+type AlpineWater=(x:number,z:number)=>number;
 
 // Each browser integrates its own aircraft. Only the lead owns the encounter.
 export class Formation {
@@ -43,12 +44,13 @@ export class Formation {
   race?:import('./CanyonRound').RaceFrame & {hostPing:number};
   tasmanArena=false;
   queenstown=false;
+  wanaka=false;
   alpineFlight=false;
   alpineRescue?:AlpineRescue;
   private lastWet=-Infinity;
   alpineModel:NonNullable<MissionConfig['model']>='cessna';
   alpineStart:NonNullable<MissionConfig['start']>='air';
-  alpineSpawn?:'peaks'|'bay';
+  alpineSpawn?:'peaks'|'bay'|'hawea';
   get radialCombat():boolean{
     return !this.fighter && !this.tasmanArena && !this.nature && !this.evacCoop &&
       (!!this.duel || this.mode==='dogfight' || this.boats>0 || !!this.breakwater);
@@ -94,7 +96,7 @@ export class Formation {
   readonly scores?:FlightScores;
   readonly recovery=new WingRecovery();
 
-  recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain){
+  recoverWing(f:FlightDynamics,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain,water?:AlpineWater){
     if((!this.alpineFlight && !this.scores && !this.breakwater && !this.fireCoop && !this.evacCoop && this.nature!=='tag') || this.joinedId===undefined || net.mySeat!=='wingman')return;
     const world=net.getLatestSnapshot();
     if(!world || world.extra?.flightId!==this.joinedId || world.extra.sortie!==this.mode)return;
@@ -113,7 +115,7 @@ export class Formation {
     let alpineStart;
     if(result==='rejoin'){
       this.joinedId=undefined;
-      alpineStart=this.join(f,world,terrain,alpineTerrain);
+      alpineStart=this.join(f,world,terrain,alpineTerrain,water);
     }else if(result==='waiting'){
       // Retire the old pose immediately so it cannot attract fire or collide.
       net.sendWingmanState({flightId:this.joinedId,name:this.mode,airframe:this.airframe,livery:this.pilotPaint,pose:this.pose(f,0),turret:idle});
@@ -151,10 +153,10 @@ export class Formation {
   public carrierStart=false;
   joinedId?:number;
 
-  join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain){
+  join(f:FlightDynamics,world:WorldSnapshot,terrain:(x:number,z:number)=>number,alpineTerrain?:AlpineTerrain,water?:AlpineWater){
     const id=world.extra?.flightId;
     if(this.joinedId!==undefined || typeof id!=='number' || world.extra?.sortie!==this.mode)return;
-    if(!!world.extra.alpineFlight!==this.alpineFlight)return;
+    if(!!world.extra.alpineFlight!==this.alpineFlight || (!!world.extra.wanaka && !this.alpineFlight))return;
     if(this.nature==='tag' && !!world.extra?.queenstown!==this.queenstown)return;
     if(this.nature==='canyon'){this.joinedId=id;return;}
     if(this.duel){
@@ -171,7 +173,7 @@ export class Formation {
       .filter(w=>w.flightId===id && w.pose.hull>0).map(w=>w.pose.pos);
     if(this.alpineFlight){
       if(!this.matchesAlpine(world))return;
-      const start=alpineJoin(f,world,slot,alpineTerrain??terrain,traffic);
+      const start=alpineJoin(f,world,slot,alpineTerrain??terrain,traffic,this.wanaka?water:undefined);
       this.joinedId=id;
       return start;
     }
@@ -293,9 +295,19 @@ export class Formation {
     contact.lead=pilot.host;
   }
 
+  private validAlpineRegion(){
+    return this.queenstown!==this.wanaka && !this.tasmanArena && this.mode==='free' &&
+      !this.nature && !this.evacCoop && !this.duel && !this.carrierStart &&
+      (this.wanaka?!this.alpineRescue:this.alpineSpawn!=='hawea');
+  }
+
   private matchesAlpine(world:WorldSnapshot){
     const x=world.extra;
-    return x?.alpineFlight===true && x.queenstown===true && !x.tasmanArena && x.sortie==='free' &&
+    return this.validAlpineRegion() && x?.alpineFlight===true && x.map==='lagoon' && x.sortie==='free' &&
+      !x.tasmanArena && !x.nature && !x.volcano && !x.duelist && !x.carrierStart &&
+      (x.alpineSpawn===undefined || x.alpineSpawn==='bay' || x.alpineSpawn==='peaks' || x.alpineSpawn==='hawea') &&
+      (this.wanaka ? x.wanaka===true && !x.queenstown && x.alpineRescue===undefined :
+        x.queenstown===true && !x.wanaka && x.alpineSpawn!=='hawea') &&
       x.alpineModel===this.alpineModel && !!x.alpineRescue===!!this.alpineRescue;
   }
 
@@ -303,7 +315,7 @@ export class Formation {
    * pulling alongside also requires a wet hull at lake level. */
   rescuePilots(terrain?:AlpineTerrain):AlpinePilot[]{
     const crew:AlpinePilot[]=[];
-    if(!this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
+    if(this.wanaka || !this.alpineRescue || !net.isHost || this.alpineModel!=='catalina')return crew;
     for(const w of net.getInterpolatedWingmen(undefined,500)){
       if(w.flightId!==this.flightId || w.name!==this.mode || !(w.pose.hull>0) ||
         !net.players.some(p=>p.id===w.id && !p.host && p.seat==='wingman' && p.ready))continue;
@@ -486,9 +498,11 @@ export class Formation {
   publish(f:FlightDynamics,hull:number,entities:MissionEntities,mission:MissionSnapshot,weather:WeatherSystem){
     if(!net.isHost || this.duelInterruption() || this.duel?.interruption || (!this.alpineFlight && !net.players.some(p=>p.seat==='wingman')))return;
     if(this.alpineFlight){
+      if(!this.validAlpineRegion())return;
       net.broadcastWorldSnapshot({
         ship:this.pose(f,hull),turret:idle,mission,objectives:[],enemies:[],
-        extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:true,alpineFlight:true,
+        extra:{flightId:this.flightId,sortie:'free',map:'lagoon',queenstown:this.queenstown||undefined,
+          wanaka:this.wanaka||undefined,alpineFlight:true,
           alpineModel:this.alpineModel,alpineStart:this.alpineStart,alpineSpawn:this.alpineSpawn,
           alpineRescue:this.alpineRescue?.snapshot(),
           alpineRunning:f.engineRunning,livery:this.pilotPaint,difficulty:this.difficulty,

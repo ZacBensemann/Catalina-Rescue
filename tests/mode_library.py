@@ -38,7 +38,7 @@ def check(browser, mobile):
         selector = f'[data-mode-group="{group}"]'
         press(selector)
         expect(page.locator(selector)).to_have_attribute('aria-expanded', 'true')
-        expect(choices).to_have_count({'solo': 32, 'multi': 20}[group])
+        expect(choices).to_have_count({'solo': 32, 'multi': 21}[group])
         if group == 'multi':
             expect(solo).to_have_count(0)
             expect(page.locator('#list-solo')).to_be_hidden()
@@ -135,7 +135,7 @@ def check(browser, mobile):
             preview('tasman', start=start)
         page.screenshot(path=shots / f'mode-queenstown-{name}.png')
         choose('solo', 'wanaka', 'wanaka', nz_plane='cessna', nz_start='runway')
-        expect(page.locator('#list-multi [data-sortie=wanaka]')).to_have_count(0)
+        expect(page.locator('#list-multi [data-mode-choice=coop-wanaka]')).to_have_count(1)
         expect(page.locator('#nz-raft-entry')).to_be_hidden()
         expect(page.locator('.dispatch h2')).to_have_text('Wānaka · NZWF')
         expect(launch).to_have_text('Fly NZWF')
@@ -145,6 +145,19 @@ def check(browser, mobile):
             starts.select_option(start)
             preview('tasman', map='wanaka', model='cessna', start=start)
         page.screenshot(path=shots / f'mode-wanaka-{name}.png')
+        choose('multi','coop-wanaka','wanaka',nz_start='hawea',nz_plane='cessna')
+        expect(page.locator('[data-mode-choice=coop-wanaka]')).to_have_attribute('aria-pressed','true')
+        expect(page.locator('#match-fields > p').first).to_contain_text('Wingman')
+        for control in ('pacific-map','nz-raft-entry','arena-weapon','alpine-options','battle-options'):
+            expect(page.locator('#'+control)).to_be_hidden()
+        assert starts.evaluate('s => Array.from(s.options, o => o.value)') == wanaka
+        for start in wanaka:
+            starts.select_option(start)
+            preview('tasman',map='wanaka',model='cessna',start=start)
+        choose('multi','coop-queenstown','queenstown',nz_start='peaks')
+        expect(starts.locator('[value=hawea]')).to_have_count(0)
+        choose('solo','wanaka','wanaka',nz_start='hawea')
+        expect(page.locator('#match-fields > p').first).not_to_contain_text('Wingman')
         choose('solo','queenstown','queenstown',nz_start='peaks')
         expect(starts.locator('[value=hawea]')).to_have_count(0)
         preview('tasman',map='queenstown',start='peaks')

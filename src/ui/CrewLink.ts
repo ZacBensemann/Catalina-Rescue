@@ -17,6 +17,7 @@ import './crew-link.css';
 import './room-dock.css';
 import { landmarks } from '../world/landmarks';
 import {queenstownLandmarks} from '../world/QueenstownGrid';
+import {wanakaLandmarks} from '../world/WanakaGrid';
 import { multiplayer as net } from '../net/MultiplayerClient';
 import { hostedRelay, normalizeRoomCode } from '../net/MultiplayerProtocol';
 import { computeAircraftStats, type HudSnapshot } from '../types';
@@ -84,6 +85,7 @@ export class CrewLink {
   private raceWaiting=false;
   private raftDrill=false;
   private alpineFlight=false;
+  private wanakaFlight=false;
   private mountainRescue=false;
   private guestDraft?:LaunchKit & {pilot:string,timeout?:number};
   private hostKit?:LaunchKit;
@@ -116,6 +118,10 @@ export class CrewLink {
   private resultVisible=false;
   // A wingman's final camera packets can arrive after the host ends a match.
   private returnedToRoom=false;
+  private chartRegion?:'queenstown'|'wanaka';
+  private chartSource?:Promise<{paint:typeof import('./AlpineOpsChart').drawAlpineOpsChart,relief:HTMLCanvasElement}>;
+  private chartSequence=0;
+  private chartRetry=0;
   private resultKey='';
   private bumpers=0;
   private releaseTrigger=false;
@@ -228,7 +234,7 @@ export class CrewLink {
           </section>
           <div id="link-view-row">
             <select id="link-view" aria-label="Crew camera">
-              <option value="nose">Live · Nose</option><option value="rear">Live · Tail</option>
+              <option value="chart" hidden disabled>Flight chart</option><option value="nose">Live · Nose</option><option value="rear">Live · Tail</option>
               <option value="below">Live · Downward</option><option value="off">Controls only</option>
             </select>
             <button id="link-mark" hidden aria-keyshortcuts="C" title="Mark for the crew (C)">MARK · C</button>
@@ -257,6 +263,7 @@ export class CrewLink {
             <div id="link-pad" role="group" aria-label="Aircraft camera">
               <img id="link-video" hidden alt="Aircraft camera" draggable="false">
               <span>Waiting for pilot</span>
+              <canvas id="link-alpine-chart" width="1000" height="565" hidden role="img" aria-label="Flight chart"></canvas>
               <div id="gun-limit" hidden aria-hidden="true"></div>
               <output id="gun-status" hidden></output>
               <i hidden aria-hidden="true">
@@ -647,9 +654,17 @@ export class CrewLink {
         const detail=this.field('#link-rescue-target');
         detail.hidden=!target;
         if(target)detail.textContent=target;
-        else this.destinations(msg.data.queenstown===true,msg.data.destination);
+        else this.destinations(msg.data.queenstown===true,msg.data.destination,msg.data.wanaka===true);
       }
       this.field('#link-navigation').hidden=!navigation;
+      const fix=msg.data.chartFix;
+      if(navigation && net.mySeat==='ops' && !msg.data.rescueTarget &&
+          (msg.data.wanaka===true || msg.data.queenstown===true) &&
+          Array.isArray(fix) && fix.length===3 && fix.every(Number.isFinite) &&
+          Math.abs(fix[0])<=24000 && fix[1]>=-40000 && fix[1]<=24000 &&
+          typeof msg.data.destination==='number' && Number.isInteger(msg.data.destination)){
+        this.showChart(msg.data.wanaka===true,fix[0],fix[1],fix[2],msg.data.destination);
+      }else this.clearChart();
       if(navigation)this.field('#link-mouse').hidden=true;
       // Share the read-only navigation layout without displaying the waypoint
       // picker during bailout. Camera requests continue independently.
@@ -686,6 +701,7 @@ export class CrewLink {
         if(this.floodPhase || this.raftPhase)this.showFlood(undefined,true);
         if(this.rack)this.clearRack();
         this.gunHit.update(undefined);
+        if(this.chartRegion)this.hideChart();
         this.field('#link-instruments').textContent = 'Waiting for flight data';
         this.field('#link-objective').textContent = '';
       }
@@ -718,22 +734,22 @@ export class CrewLink {
 
   // The active pilot's telemetry is authoritative, including on a late
   // station transfer that never saw the pre-flight map selection.
-  private destinations(alpine:boolean,destination:unknown){
+  private destinations(alpine:boolean,destination:unknown,wanaka=false){
     const grid=this.field('#link-destinations');
-    const map=alpine?'queenstown':'tasman';
+    const map=wanaka?'wanaka':alpine?'queenstown':'tasman';
     if(grid.dataset.map!==map){
       grid.dataset.map=map;
       grid.replaceChildren();
-      for(const [index,[name]] of (alpine?queenstownLandmarks:landmarks).entries()){
+      for(const [index,[name]] of (wanaka?wanakaLandmarks:alpine?queenstownLandmarks:landmarks).entries()){
         const button=document.createElement('button');
         button.type='button';
         button.textContent=name;
         button.onclick=()=>{
           const pilot=this.pilot();
-          if(!pilot || !this.received || performance.now()-this.received>2500 ||
+          if(grid.dataset.map!==map || !pilot || !this.received || performance.now()-this.received>2500 ||
              this.returnedToRoom || this.field('#link-navigation').hidden ||
              (net.mySeat!=='ops' && net.mySeat!=='gunner'))return;
-          net.sendGameEvent('waypoint',alpine?{index,queenstown:true}:{index},pilot);
+          net.sendGameEvent('waypoint',wanaka?{index,wanaka:true}:alpine?{index,queenstown:true}:{index},pilot);
         };
         grid.append(button);
       }
@@ -943,6 +959,67 @@ export class CrewLink {
     if(show && changed)this.field('#link-result').scrollIntoView({block:'start'});
   }
 
+  private hideChart(){
+    this.chartSequence++;
+    this.field('#link-alpine-chart').hidden=true;
+    this.field('#link-remote').classList.remove('chart-open');
+  }
+
+  private clearChart(){
+    if(!this.chartRegion)return;
+    this.hideChart();
+    this.chartRegion=undefined;
+    this.chartSource=undefined;
+    this.chartRetry=0;
+    const view=this.field<HTMLSelectElement>('#link-view');
+    const option=view.querySelector<HTMLOptionElement>('option[value=chart]')!;
+    option.hidden=option.disabled=true;
+    if(view.value==='chart')view.value='below';
+    if(this.savedSeat?.view==='chart')this.savedSeat.view='below';
+  }
+
+  private showChart(wanaka:boolean,x:number,z:number,heading:number,destination:number){
+    const name=(wanaka?wanakaLandmarks:queenstownLandmarks)[destination]?.[0];
+    if(!name)return;
+    const region=wanaka?'wanaka':'queenstown';
+    const view=this.field<HTMLSelectElement>('#link-view');
+    if(this.chartRegion!==region){
+      this.clearChart();
+      this.chartRegion=region;
+      const option=view.querySelector<HTMLOptionElement>('option[value=chart]')!;
+      option.hidden=option.disabled=false;
+      if(view.value==='below')view.value='chart';
+      // A chart-only navigator never receives the camera frame which normally
+      // expands the station. Enter once and respect subsequent Crew & seats taps.
+      if(view.value==='chart')this.focusView(true);
+      this.requestView(true);
+    }
+    if(view.value!=='chart' || document.hidden || !this.panel.open || this.resultVisible || performance.now()<this.chartRetry)return;
+    const sequence=++this.chartSequence;
+    const canvas=this.field<HTMLCanvasElement>('#link-alpine-chart');
+    // Navigation updates ride on the flight instruments. The crew device
+    // renders its own relief so the pilot can stop streaming camera frames.
+    this.chartSource??=Promise.all([import('./AlpineOpsChart'),import('../world/AlpineRelief')])
+      .then(async ([renderer,terrain])=>({paint:renderer.drawAlpineOpsChart,relief:await terrain.loadAlpineRelief(wanaka)}));
+    void this.chartSource.then(({paint,relief})=>{
+      if(sequence!==this.chartSequence || view.value!=='chart')return;
+      paint(canvas,relief,wanaka,x,z,heading,destination);
+      canvas.dataset.map=region;
+      if(canvas.dataset.destination!==name){
+        canvas.dataset.destination=name;
+        canvas.setAttribute('aria-label','Flight chart · Course to '+name);
+      }
+      canvas.hidden=false;
+      this.field('#link-remote').classList.add('chart-open');
+    }).catch(()=>{
+      if(sequence!==this.chartSequence)return;
+      this.chartSource=undefined;
+      this.chartRetry=performance.now()+5000;
+      this.hideChart();
+      this.field('#link-pad span').textContent='Chart unavailable · Retrying…';
+    });
+  }
+
   private requestView(reset=false){
     if(this.restoring)return;
     const role=net.mySeat;
@@ -971,8 +1048,10 @@ export class CrewLink {
       :observer?'Observer · Guns safe':role!=='gunner'?'Hold Assist for hoist or defusal'
       :matchMedia('(pointer:coarse)').matches?'Drag to aim · Hold Fire':'Mouse or arrows to aim · Hold left click or Space to fire';
     if(!active)this.focusView(false);
-    const live=active && !this.resultVisible && view.value!=='off';
-    this.field('#link-monitor').hidden=!active || (!this.resultVisible && !live && role==='ops');
+    const chart=active && !this.resultVisible && role==='ops' && !!this.chartRegion && view.value==='chart';
+    if(!chart && this.chartRegion)this.hideChart();
+    const live=active && !this.resultVisible && view.value!=='off' && view.value!=='chart';
+    this.field('#link-monitor').hidden=!active || (!this.resultVisible && !live && !chart && role==='ops');
     if(reset || !live || performance.now()-this.lastFrame>2200)this.field('#link-video').hidden=true;
     // Send neutral input before the host changes camera or station.
     if(reset)this.release();
@@ -985,7 +1064,7 @@ export class CrewLink {
       this.field('#gun-limit').hidden=true;
       delete this.field('#link-pad').dataset.gun;
     }
-    this.field('#link-pad span').textContent=live?'Waiting for live view':observer?'Observer · Guns safe':fixed?'Fixed guns · Pilot aims':'Nose view · Drag to aim';
+    this.field('#link-pad span').textContent=chart?(performance.now()<this.chartRetry?'Chart unavailable · Retrying…':'Loading flight chart…'):live?'Waiting for live view':observer?'Observer · Guns safe':fixed?'Fixed guns · Pilot aims':'Nose view · Drag to aim';
     this.field('#link-saver-row').hidden=!live;
     if(reset || !live){
       this.displayedFrames=0;
@@ -1038,7 +1117,7 @@ export class CrewLink {
       this.field('#link-wingman p').textContent=this.raftDrill
         ? 'Catalina rescuer · Fly to the SOS. After the flare, hold on water within 60 m at 23 kt or less for 3 s.'
         : this.mountainRescue?'Mountain Rescue · Search together in Catalinas. Any pilot can land on the lake and pick up the survivors.'
-        : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over Queenstown. The host chooses the aircraft type.'
+        : this.alpineFlight && this.leadKit?'Wingman '+number+' · Fly your own '+this.leadKit+' over '+(this.wanakaFlight?'Wānaka':'Queenstown')+'. The host chooses the aircraft type.'
         : 'Wingman '+number+' · You fly your own aircraft when the host launches.';
     }
     const selectable=this.wingMode==='choice';
@@ -1094,7 +1173,7 @@ export class CrewLink {
     this.render();
   }
 
-  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,queenstown?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
+  private preview(data:{choice?:unknown,brief?:unknown,map?:unknown,tasmanArena?:unknown,queenstown?:unknown,wanaka?:unknown,selectable?:unknown,leadKit?:unknown,wingMode?:unknown,loadout?:LaunchKit}){
     const wasRace=this.canyonRace,wasWaiting=this.raceWaiting;
     // An empty brief marks launch. Keep racing seats locked until a fresh
     // setup arrives or the guest leaves the room.
@@ -1107,7 +1186,8 @@ export class CrewLink {
     this.leadKit=typeof data.leadKit==='string'?data.leadKit.slice(0,90):'';
     this.wingMode=typeof data.wingMode==='string'?data.wingMode:'none';
     this.mountainRescue=data.choice==='coop-alpine' && data.map==='queenstown' && this.wingMode==='locked';
-    this.alpineFlight=this.mountainRescue || (data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked');
+    this.wanakaFlight=data.choice==='coop-wanaka' && data.map==='wanaka' && this.wingMode==='locked';
+    this.alpineFlight=this.wanakaFlight || this.mountainRescue || (data.choice==='coop-queenstown' && data.map==='queenstown' && this.wingMode==='locked');
     this.raftDrill=data.map==='tasman' && this.wingMode==='locked';
     // A host can change flight type without a room or seat update.
     if(net.room && (wasRace!==this.canyonRace || wasWaiting!==this.raceWaiting))this.render();
@@ -1118,7 +1198,7 @@ export class CrewLink {
     // New Zealand battles retain a fallback Pacific map for launch compatibility.
     // They aren't a liferaft drill, even with Air Tag's locked Corsair kit.
     const map=data.tasmanArena===true?(data.queenstown===true?'queenstown':'tasman'):String(data.map);
-    const nz=map==='tasman'||map==='queenstown';
+    const nz=map==='tasman'||map==='queenstown'||map==='wanaka';
     this.field('#link-briefing').dataset.map=nz||Object.prototype.hasOwnProperty.call(pacificMaps,map)?map:'lagoon';
     this.mapSelectable=!nz && data.selectable===true;
     this.field('#link-ballot').hidden=nz;
@@ -1264,6 +1344,7 @@ export class CrewLink {
 
   returnToLobby(){
     if(!net.inRoom)return;
+    this.clearChart();
     this.returnedToRoom=true;
     this.bailing=false;
     this.clearRack();
@@ -1599,6 +1680,7 @@ export class CrewLink {
       this.centerAim();
       this.lastFrame=0;
       this.aircraft=this.pilot()??room.hostId;
+      this.clearChart();
       const previous=this.savedSeat;
       const sameSeat=previous && previous.role===net.mySeat && previous.pilot===this.pilot();
       this.field<HTMLSelectElement>('#link-view').value=sameSeat?previous.view:net.mySeat==='ops'?'below':'nose';
@@ -1882,13 +1964,14 @@ export class CrewLink {
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'
       : target ? target.label + ' · ' + Math.round(target.distance) + ' m · ' + Math.round(target.progress*100) + '%'
       : snap.totalEnemies ? 'Aircraft and vessels remaining · ' + (snap.totalEnemies - snap.enemiesDestroyed) : 'Free flight';
-    const alpine=snap.airfield?.queenstown===true;
+    const wanaka=snap.airfield?.wanaka===true;
+    const alpine=wanaka || snap.airfield?.queenstown===true;
     const altitude=alpine && snap.airfield?.asl!==undefined?Math.round(snap.airfield.asl)+' m ASL':Math.round(snap.altitudeMeters)+' m';
     const flight = bail ? (bail.descending?'Parachute':bail.ready?'Bailout ready':'Stand by')+' · '+Math.max(0,Math.round(bail.altitude))+' m'+(bail.descending?' · Watch for SOS':'')
       : rescue ? 'Life raft · '+raftRange(rescue)+(rescue.human?'':' to pickup') : Math.round(snap.speedKnots) + ' kt   /   ' + altitude + '   /   Hull ' + Math.round(100*snap.hullRatio) + '%' +
         (snap.formationEngineHint?' · '+snap.formationEngineHint:'');
     const mode = mountain?'Mountain Rescue · '+mountain.name:
-      bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
+      bail?'Tasman Bay · Bailout':rescue?'Tasman Bay · Raft rescue':snap.volcano?'Volcanic Evacuation':snap.nature==='canyon'?'Canyon Racing':snap.nature?natureNames[snap.nature]:patrol?navalMode:wanaka?'Wānaka · NZWF':alpine?'Queenstown · NZQN':snap.airfield ? 'Tasman Bay' : snap.sortie === 'dogfight' ? 'Dogfight'
       : snap.sortie === 'free' ? 'Free Flight' : snap.sortie === 'circuit' ? 'Circuit'
       : snap.rescueRun ? 'Rescue' : 'Custom Mission';
     const act=snap.director;
@@ -1903,7 +1986,7 @@ export class CrewLink {
         (cue?.lead?.aligned?'On target':cue?.lead?Math.round(cue.lead.miss)+' m miss':'Manual aim')):'';
     const result=(mountain || alpine || snap.sortie==='dogfight' || snap.breakwater || snap.tasmanRescue) && snap.missionState!=='playing'
       ? {title:mountain&&!snap.standings?.rejoin?(mountain.phase==='saved'?'Mountain Rescue · '+mountain.rescued+' rescued':'Mountain Rescue · Rescue missed'):
-          alpine?(snap.standings?.rejoin?'Queenstown · Rejoining':'Queenstown · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
+          alpine?(wanaka?'Wānaka':'Queenstown')+(snap.standings?.rejoin?' · Rejoining':' · Flight ended'):snap.tasmanRescue?(snap.missionState==='victory'?'Crew rescued':'Rescue missed'):
           patrol?navalMode+(snap.missionState==='victory'?' complete':' lost'):dogfightTitle(snap),
           points:mountain?.score??snap.score,rows:snap.standings?.rows,rejoin:snap.standings?.rejoin || (series && !series.complete ? series.seconds : undefined)} : undefined;
     const frame=snap.missionState==='playing'?this.signals:undefined;
@@ -1935,7 +2018,9 @@ export class CrewLink {
           sortie,navigation:!!snap.airfield && !stationResult && !bail,
           rescueTarget:mountain && !stationResult?mountain.hint+
             (mountain.progress>0?' · '+Math.round(mountain.progress*100)+'%':''):undefined,
-          queenstown:alpine||undefined,destination:snap.airfield?.destination,
+          chartFix:alpine && !mountain && p.id===seats.ops && !stationResult && !bail
+            ? [Math.round(snap.shipX),Math.round(snap.shipZ),Math.round(snap.headingDeg)] : undefined,
+          wanaka:wanaka||undefined,queenstown:(!wanaka && alpine)||undefined,destination:snap.airfield?.destination,
           result:p.seat==='wingman' && !snap.tasmanRescue?undefined:stationResult
         },p.id);
       }

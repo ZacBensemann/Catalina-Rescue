@@ -160,7 +160,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-last-mark { color:#85efd0; font-weight:700; font-variant-numeric:tabular-nums; }
 #link-radio { color:#ffda84; }
 #link-pad { width:100%; aspect-ratio:16/9; height:auto; }
-#link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#link-alpine-chart, #link-video { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #link-gunner { grid-template-columns:1fr; }
 :is(#link-flood,#link-rescue) {
   grid-column:1/-1; min-width:0; padding:7px 10px; border-left:3px solid currentColor;
@@ -306,6 +306,7 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-briefing[data-map=spires]{--scenery:url('../assets/maps/spires.jpg')}
 #link-briefing[data-map=tasman]{--scenery:url('../assets/maps/tasman.jpg')}
 #link-briefing[data-map=queenstown]{--scenery:url('../assets/maps/queenstown.jpg')}
+#link-briefing[data-map=wanaka]{--scenery:url('../assets/maps/wanaka.jpg')}
 #link-briefing #link-plan{grid-column:1/-1;margin:0;background:none;border:0;padding:0;color:white;font-size:16px;line-height:1.3}
 #link-ballot { margin:8px 0; min-width:0; border:1px solid #355369; border-radius:7px; background:#0b2638 }
 #link-ballot summary { padding:11px; color:#d8edf8; cursor:pointer }
@@ -409,3 +410,29 @@ body:has(#lobby-root:not(.hidden)) #crew-link-open { display: block; }
 #link-access-actions button {flex:1;min-width:0}
 #crew-link #link-publish-help {font:400 12px/1.35 system-ui;color:#bbd0dc;text-align:left;margin:7px 0 10px}
 #crew-link #link-publish[aria-pressed=true] {background:#133c3d;border-color:#68d8b6;color:#94f6d6}
+
+/* Keep the course, chart and nine waypoints in view together on a crew phone. */
+@media (orientation:landscape) and (min-width:660px) {
+  #crew-link.viewing #link-remote.chart-open {
+    grid-template-columns:clamp(240px,31vw,328px) minmax(0,1fr);
+    grid-template-rows:auto auto 1fr auto auto;
+    align-items:center;
+    row-gap:5px;
+  }
+  #crew-link.viewing #link-remote.chart-open #link-tools {
+    grid-column:2; grid-row:1; align-self:start;
+  }
+  #crew-link.viewing #link-remote.chart-open #link-tools #voice-chat {flex:1}
+  #crew-link.viewing #link-remote.chart-open #link-view-row {grid-row:1}
+  #crew-link.viewing #link-remote.chart-open #link-instruments {grid-row:2}
+  #crew-link.viewing #link-remote.chart-open #link-navigation {grid-row:3}
+  #crew-link.viewing #link-remote.chart-open #link-objective {grid-row:5}
+  #crew-link.viewing #link-remote.chart-open #link-monitor {grid-row:2/6}
+  #crew-link.viewing #link-remote.chart-open #link-pad {max-width:calc(172dvh - 130px)}
+  #crew-link.viewing #link-remote.chart-open #link-destinations {gap:5px}
+  #crew-link.viewing #link-remote.chart-open #link-destinations button {min-height:clamp(36px,10dvh,48px)}
+  #crew-link.viewing #link-remote.chart-open #link-destinations button[aria-pressed=true] {background:#ffbe57;color:#102532}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  #crew-link.viewing #link-remote.chart-open #link-navigation-prompt {display:none}
+}
