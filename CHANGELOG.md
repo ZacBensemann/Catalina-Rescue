@@ -16,6 +16,8 @@
 
 ## 2026-12-27
 
+- Codex `b6bbc25` on Fly v113. Verified Singapore health, terrain downloads and a live Lake Hāwea flight. The offline gallery now covers 62 milestones, 100 views and 191 captures. Preserved earlier checksums and verified navigation, zoom and the comparison slider at 1440 and 390 pixels. See HANDOFF.md.
+
 - Codex `b6bbc25` — Wānaka solo free flight. See GAME_DESIGN.md. Added public/wanaka.bin and credits, tools/{wanaka,queenstown}.py, hosting and Docker packaging. Changed world/{Wanaka,WanakaGrid,AlpineChart,AlpineTiles,PacificWorld,Queenstown,QueenstownGrid}, graphics/{WanakaAirport,WanakaLandscape,HaweaLake,AlpineSurface,DispatchLandscape,DispatchProps,DispatchScene}, types, startGame, GameEngine, FlightLabels, LobbyUI, ModeLibrary, DispatchBrief, FlightMap and HudUI. Updated package.json, tests/{hosted,mode_library,queenstown}.py and tests/{wanaka-*,hawea-lake}.mjs. All 1,730 tests and the public build passed. Edge checked six starts, NZWF final in the cockpit, cold start, navigation on emulated touch, both menu sizes and the Queenstown touch regression.
 
 - Codex `5412916` on Fly v112. Singapore health and terrain assets verified. Two concurrent private Fly rooms with two fresh Edge profiles each verified the ridge search and return to the original lobby in one room and assisted approach, pickup and shared rescue credit in the other. The offline archive now has 61 milestones and 185 captures. Compared all earlier hashes, desktop and narrow layouts, old and new scenes, zoom and the comparison slider. See HANDOFF.md.
