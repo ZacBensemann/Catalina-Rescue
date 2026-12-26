@@ -8,6 +8,8 @@
 
 ## Resume prompt for a new chat
 
+Test Catalina damage control (`e1fa4f9`) with `python tests/hosted.py --only flood_outcomes flood_pair flood_drill`. See ROADMAP.md for the water start and Ops procedure.
+
 Test Carrier qualification (90d65cf) and Pacific Strike (a5f7f3e) with `python tests/hosted.py --only deck_landing deck_check naval_sight naval_pair`. Check the low flight passes the tender and that Ops sees the pilot switch back to bombs.
 
 Test Guardian Angel (`4822a5f`) with `python tests/hosted.py --only rescue_pair nearby_voice` and `node tests/full-room-soak.mjs 1 --packed`. See ROADMAP.md for flight instructions.
@@ -16,7 +18,7 @@ Fly v76 introduced `2fb063e`. Try Solo Play → Relief operations → Fireline. 
 
 ### Gameplay evolution
 
-Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 17 milestones and 47 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
+Open [VISUAL_HISTORY.html](VISUAL_HISTORY.html) locally. This portable archive stays out of Git and the production image. It contains 18 milestones and 51 original captures. The first two are replays of 62396c9 and 8dccca0 at 1440×900, 2 s after the untouched default rescue HUD appeared, without a fixed seed. Legacy stages use local file modification dates, with timing and camera differences noted. Compare Island Fury reef or Deck approach for paired views. Naval sight compares two different approaches within one build.
 
 For future visible changes use the vis-dev-hist skill. With a local build running, set `$env:GAME_URL='http://127.0.0.1:4187'` to the actual local origin and run `python tests/history_capture.py`. The baseline is Rescue, seed 4711, 1440×900, chase camera and two seconds after ignition. Inspect the new folder in screenshots. Append only verified milestones with stable scene IDs (rescue, menu, cockpit, circuit, touch, fighter, reef, carrier, bailout, disaster, weather, gates, contracts, raft, formation) using the skill writer and run its --check. Preserve the original HTML and check the slider offline.
 

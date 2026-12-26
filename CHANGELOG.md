@@ -16,6 +16,12 @@
 
 ## 2026-12-26
 
+### Catalina damage control · Codex · `e1fa4f9`
+
+- See GAME_DESIGN.md → Game Feel. Added recoverable flooding to Pacific crew sorties, a dedicated water drill, above-water Ops view, visible discharge and a sinking sequence. The initial takeoff run encountered an island, so the drill now uses the clear lanes tested for carrier recovery.
+- Changed GameEngine, CrewFlood, CrewCamera, BilgeDischarge, InputManager, startGame, types, CrewLink, LobbyUI, HudUI, crew styles, test registration and six test files.
+- Public build and 1,275 tests passed. Hosted Edge checks covered keyboard sinking, restart, repair, takeoff and climb to 55 m, desktop and touch pump controls, and independent Ops input with two browser clients. Physical hardware and internet crew timing remain unverified.
+
 ### Carrier qualification and Pacific Strike · Codex · `90d65cf` and `a5f7f3e` · Fly v78
 
 - Fly health passed. Live desktop and emulated phone checks opened the carrier approach, returned to the menu and released a torpedo in Operation Breakwater. Offline archive verified at 1440 and 390 px with 17 milestones, 18 views and 47 captures.

@@ -16,6 +16,13 @@
 
 ---
 
+## Catalina damage control · 2026-12-26
+
+- [x] ~~Extend flooding, water drag, repair and sinking to Pacific Catalina crew flights.~~
+- [x] ~~Add a solo and hosted drill with a clear takeoff lane, visible discharge and pilot or Ops pumping.~~
+- [x] ~~Move the submerged downward Ops camera above the leaking hull.~~
+- [ ] Test a damaged seaplane and a reconnecting Ops player on separate networks in rough seas.
+
 ## Pacific Strike · 2026-12-26
 
 - [x] ~~Land a Corsair on a moving carrier, catch a wire, service and launch again across six maps.~~

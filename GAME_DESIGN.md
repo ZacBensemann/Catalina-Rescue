@@ -370,6 +370,8 @@
 
 ## Game Feel
 
+- [x] ~~Give the Catalina crew a chance to save a breached hull.~~ *(Implemented 2026-12-26 by Codex — `e1fa4f9`: Hold level at idle below 15 kt. The pilot or Ops starts the eight-second pump. Watch twin jets through the hull camera or see an unattended aircraft roll and sink.)*
+
 - [x] ~~Recover on CV-47 and launch again.~~ *(Implemented 2026-12-26 by Codex — `90d65cf`: Glide guidance, arrest, service and launch on a moving deck. Distant island reflections fade on final.)*
 - [x] ~~Fly a low naval strike with a shared bombardier sight.~~ *(Implemented 2026-12-26 by Codex — `a5f7f3e`: A circle and diamond compare course and intercept. Allow 60 m to arm. Reload takes six seconds. Switch to bombs for the radar.)*
 
