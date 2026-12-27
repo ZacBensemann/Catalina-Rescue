@@ -19,6 +19,10 @@
 
 ## Existing flights · December 2026
 
+- [x] ~~A jumper who can look and steer independently~~ *(Implemented 2026-12-27 by Codex — `70a4ff3`: articulated Blender rig, nine ram-air cells, control lines at the gloves, first-person and chase views, live binding hints, swipe and independent stick look.)*
+- [x] ~~Felt speed in freefall and under canopy~~ *(Implemented 2026-12-27 by Codex — `70a4ff3`: air pressure and stereo wind follow descent. Cool peripheral blur recedes as the chute fills. Sustained bank develops into a spiral. Drive and hard steering can produce a roll above 75 m at 21 m/s. Brake trades speed for lift, then a stall. The game assists a slow final flare below 12 m.)*
+- [x] ~~Recognisable people and richer land cover~~ *(Implemented 2026-12-27 by Codex — `70a4ff3`: civilian and period pilots, bomber and gun crews, deck officers, evacuees and hikers. Keep distant people inexpensive and cockpit views clear. Use batched vegetation, mipmapped foliage and local tree groups.)*
+
 - [x] ~~Blender fittings for local aircraft and cockpit~~ *(Implemented 2026-12-27 by Codex — `ad20597`: F4U and Catalina radial engines, exhausts and inspection hardware, plus a stitched coaming, bezels and switches around the live Corsair instruments. Animated parts and flight contacts stay on the base aircraft.)*
 - [x] ~~Carrier and wreckage detail~~ *(Implemented 2026-12-27 by Codex — `ad20597`: ship rigging, signal flags, watch cabin and boats, aligned preview wires, and exposed wreck interiors with separate distance cutoffs.)*
 - [x] ~~Blender coastal assets and arch crests~~ *(Implemented 2026-12-27 by Codex — `ad20597`: instanced palms and basalt, summit crags and trees. Keep the surveyed passage and surf contacts independent of the decorative geometry.)*

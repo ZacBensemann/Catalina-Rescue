@@ -10,7 +10,7 @@
 
 Do not add game modes. Milford Rescue is deferred. Keep the unfinished local `SoundRescueScene.ts.draft` and the independent `AlpineRescueScene.ts` edits separate.
 
-The first Blender pass is local at `ad20597`. Use the [Blender handoff](BLENDER.md) and [Corsair comparison](VISUAL_HISTORY.html#f4uclose). Seven exports cover local hero aircraft, cockpit, carrier, coastline, arch tops and settled wreckage. Open Hangar → F4U Corsair → Cockpit, then inspect the Catalina engines and try a carrier approach. Keep the stock models as fallbacks. Use a fresh gallery label for subsequent passes.
+The first Blender pass shipped in Fly v120. The next batch at `70a4ff3` updates people, foliage, canopy control, cameras, controller prompts and Solo menu entry. See [Blender handoff](BLENDER.md) and [Corsair comparison](VISUAL_HISTORY.html#f4uclose). Use Motueka for local pilot review and as the reference for richer terrain. The current airport and town are game approximations.
 
 The production build and 1,958 tests passed. The matched 15-bot recordings are in `screenshots/blender/{old1,new1,oldfree,newfree}.json`. Edge also limited a blank page to about 30 Hz with its normal settings. See CHANGELOG.md for the uncapped comparison. Check longer runs on a 60 Hz desktop and a physical mobile device next.
 

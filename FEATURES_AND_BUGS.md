@@ -16,6 +16,15 @@
 
 ---
 
+## People, canopy flight and landscapes · 2026-12-27
+
+- [x] ~~Expand Solo Play on entry and when returning from a solo flight. Preserve room links, pause and custom setup.~~ Codex `70a4ff3`.
+- [x] ~~Show connected controller actions, remaps, chords and fallback keyboard labels. Allow free look and a chase camera while jumping.~~ Codex `70a4ff3`.
+- [x] ~~Model canopy energy, spirals, rolls, stalls, recovery and flare. Add a speed-sensitive stereo slipstream and a cool peripheral rush.~~ Codex `70a4ff3`.
+- [x] ~~Upgrade the jumper, flight and gun crews, signal officer, rescuers, passengers, hikers and bailout models. Thicken Pacific and New Zealand vegetation.~~ Codex `70a4ff3`.
+- [ ] Compare the Motueka approach, hangars, drop zone, river and shoreline with local pilot observations. Keep measured scenery distinct from game adjustments.
+- [ ] Confirm the new jump actions on physical sticks, including circular thumbstick gates, and listen to canopy opening in the full mix.
+
 ## Art tools · 2026-12-27
 
 - [x] ~~Integrate Blender exterior and cockpit fittings, carrier hardware, coastal palms, arch crests and settled wreckage. Keep existing flight mechanics and save matched captures.~~ Codex `ad20597`. [Compare the flights](VISUAL_HISTORY.html#f4uclose).
