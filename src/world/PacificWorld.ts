@@ -2,6 +2,7 @@ import {Cascades} from './Cascades.ts';
 import {dressCave} from '../graphics/CaveSurface.ts';
 import {makeRange} from './MissionRange.ts';
 import {shapeCanopy} from './CanopySites.ts';
+import {distantCrown,openGroveSite} from './PacificGroves.ts';
 import type {CoastDetail} from './CoastDetail.ts';
 import * as THREE from 'three';
 import {bindTasmanCoast} from '../graphics/TasmanCoast.ts';
@@ -1037,8 +1038,23 @@ export class PacificWorld {
     const crownColors: THREE.Color[] = [];
     const boulderMatrices: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
+    const plantPalm=(x:number,h:number,z:number,scale:number,leanX:number,leanZ:number,yaw:number,seed:number)=>{
+      dummy.position.set(x,h-.6,z);
+      dummy.rotation.set(leanX,yaw,leanZ);
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      palmTrunkMatrices.push(dummy.matrix.clone());
+      const tip=new THREE.Vector3(0,8.92,0).applyMatrix4(dummy.matrix);
+      for(let f=0;f<8;f++){
+        dummy.position.copy(tip);
+        dummy.rotation.set(-.48+.8*hash2(f,seed),yaw+f*Math.PI/4,0,'YXZ');
+        dummy.updateMatrix();
+        palmFrondMatrices.push(dummy.matrix.clone());
+      }
+    };
 
     for (const d of pacificMaps[this.map].islands) {
+      const firstPalm=palmTrunkMatrices.length;
       const segs = highland ? (d.r>2100 ? 128 : 96) : 88;
       const geo = new THREE.PlaneGeometry(d.r * 2.15, d.r * 2.15, segs, segs);
       geo.rotateX(-Math.PI / 2);
@@ -1109,26 +1125,27 @@ export class PacificWorld {
           const leanZ = (hash2(lz, lx + 7) - 0.5) * 0.36;
           const baseYaw = hash2(lx, lz) * Math.PI * 2;
 
-          dummy.position.set(d.x + lx, h - 0.6, d.z + lz);
-          dummy.rotation.set(leanX, baseYaw, leanZ);
-          dummy.scale.set(scale, scale, scale);
-          dummy.updateMatrix();
-          palmTrunkMatrices.push(dummy.matrix.clone());
-
-          // Anchor the crown to the transformed trunk tip, including lean and yaw.
-          const tip = new THREE.Vector3(0, 8.92, 0).applyMatrix4(dummy.matrix);
-          for (let f = 0; f < 8; f++) {
-            dummy.position.copy(tip);
-            dummy.rotation.set(-0.48 + 0.8*hash2(f,lx), baseYaw + f*Math.PI/4, 0, 'YXZ');
-            dummy.scale.set(scale, scale, scale);
-            dummy.updateMatrix();
-            palmFrondMatrices.push(dummy.matrix.clone());
-          }
+          plantPalm(d.x+lx,h,d.z+lz,scale,leanX,leanZ,baseYaw,lx);
         }
       }
 
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       const peak=primeIsland(this.map,d.seed,pos.array);
+      const peakX=d.x+(peak===undefined?0:pos.getX(peak)),peakZ=d.z+(peak===undefined?0:pos.getZ(peak));
+      // Younger palms cluster around mature ones in sheltered pockets. Sample
+      // the complete island first so offsets never land over an unfinished row.
+      const mature=palmTrunkMatrices.length;
+      for(let p=firstPalm;p<mature;p++){
+        const e=palmTrunkMatrices[p].elements;
+        const x=e[12],z=e[14],h=e[13]+.6;
+        if(hash2(x+d.seed,z+4)>.4)continue;
+        const angle=hash2(z,x)*Math.PI*2,step=8+hash2(x,z)*6;
+        const tx=x+step*Math.cos(angle),tz=z+step*Math.sin(angle);
+        if(!openGroveSite(tx,tz,peakX,peakZ))continue;
+        const height=this.getIslandCollisionHeight(tx,tz);
+        if(height<4.5 || height>25 || Math.abs(height-h)>.48*step)continue;
+        plantPalm(tx,height,tz,.72+.42*hash2(tx,tz),.24*hash2(x,z-3),-.18,angle,tx);
+      }
       const info=this.islands?.[this.terrainGrids.length-1];
       if(info && peak!==undefined)info.summit={
         x:d.x+pos.getX(peak),z:d.z+pos.getZ(peak),metres:Math.ceil(pos.getY(peak))
@@ -1177,13 +1194,24 @@ export class PacificWorld {
         // Leave steep cliff faces bare. Group forest by moisture and aspect,
         // with smaller wind-pruned trees near exposed ridges.
         const moisture = fbm2((lx+d.seed)*0.037, lz*0.037);
-        const cover = THREE.MathUtils.smoothstep(moisture,0.16,0.66)
-          * (1 - THREE.MathUtils.smoothstep(slope,0.13,0.43));
-        if (h < 6.5 || h > d.h*(0.4 + 0.45*moisture) || hash2(lx+7,lz+d.seed)>cover*(this.map==='coral' ? .36 : highland ? .38 : .89)) continue;
+        const cover=fade(moisture,.12,.63)*(1-fade(slope,.15,.48));
+        const density=this.map==='coral' ? .46 : highland ? .43 : 1;
+        if(h<6 || h>d.h*(.46+.46*moisture) || hash2(lx+7,lz+d.seed)>cover*density)continue;
+        // Break the grid into small irregular stands. A shared drift pulls
+        // neighbouring crowns together, with lower scrub between taller fans.
+        const step=d.r*2.15/segs;
+        const driftX=.18*Math.sin(lz/step*.71+d.seed);
+        const driftZ=.18*Math.cos(lx/step*.58+d.seed);
+        const x=d.x+lx+step*(driftX+.48*(hash2(i,d.seed+4)-.5));
+        const z=d.z+lz+step*(driftZ+.48*(hash2(i,d.seed+7)-.5));
+        if(!openGroveSite(x,z,peakX,peakZ))continue;
+        const ground=this.getIslandCollisionHeight(x,z);
+        if(ground<5.5)continue;
         const cs = (highland?2.25:1)*(2.35 + hash2(lx,lz+9)*3.9) * (1 - 0.32*slope);
-        dummy.position.set(d.x+lx, h+cs*(.22-.68*slope), d.z+lz);
+        const spread=highland?1.7:this.map==='reach'?1.46:1.12;
+        dummy.position.set(x,ground+cs*(.22-.68*slope),z);
         dummy.rotation.set(0, hash2(lx,lz)*6,0);
-        dummy.scale.set(cs*1.14,cs*(0.65+hash2(lx+3,lz)*0.65),cs);
+        dummy.scale.set(cs*1.14*spread,cs*(.62+hash2(lx+3,lz)*.82),cs*spread);
         dummy.updateMatrix();
         bushMatrices.push(dummy.matrix.clone());
         const warmth = THREE.MathUtils.clamp(0.72 - moisture + hash2(lz,lx)*0.52,0,1);
@@ -1229,16 +1257,7 @@ export class PacificWorld {
 
     // Instanced tropical jungle canopy clusters
     if (bushMatrices.length > 0) {
-      const bushGeo = new THREE.IcosahedronGeometry(1, 0);
-      const crown = bushGeo.attributes.position;
-      const tint = new Float32Array(crown.count*3);
-      for (let i=0;i<crown.count;i++) {
-        const y = crown.getY(i);
-        const s = 0.19 + (y+1)*0.72;
-        tint.set([s*1.18,s,s*0.84],i*3);
-        bushGeo.attributes.normal.setXYZ(i,crown.getX(i),y,crown.getZ(i));
-      }
-      bushGeo.setAttribute('color',new THREE.BufferAttribute(tint,3));
+      const bushGeo=distantCrown();
       const bushMat = new THREE.MeshStandardMaterial({
         map: this.textures.canopyMap,
         color: 0xffefbe,
@@ -1270,11 +1289,11 @@ export class PacificWorld {
       trunkInst.name='coast-trunk';
       this.group.add(trunkInst);
 
-      // Six spans retain the curved midrib and staggered leaf edges. Each end
+      // Four spans retain the curved midrib and staggered leaf edges. Each end
       // converges to one vertex, avoiding the collapsed quads of a plane.
       const frondGeo = new THREE.BufferGeometry();
       const positions:number[]=[], tint:number[]=[], indices:number[]=[];
-      const spans=6;
+      const spans=4;
       let prev=0;
       for(let row=0;row<=spans;row++){
         const t=1-row/spans, arch=Math.sin(t*Math.PI);

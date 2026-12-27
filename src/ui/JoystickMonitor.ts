@@ -1,5 +1,6 @@
 import {identifyController,sampleBravoLevers,sampleFlightStick,sampleRudderPedals,type ControllerProfile} from '../input/ControllerDrivers';
 import './joystick-monitor.css';
+import {buttonLabel} from '../input/ActionLabels.ts';
 
 const signed=(n:number)=>(n>=.005?'+':'')+(Math.abs(n)<.005?0:n).toFixed(2);
 const clamp=(n:number)=>Math.max(-1,Math.min(1,n));
@@ -68,7 +69,8 @@ export class JoystickMonitor {
     this.lights=Array.from(pad.buttons,(_,i)=>{
       const lamp=document.createElement('span');
       lamp.dataset.button=String(i);
-      lamp.textContent=String(i);
+      lamp.title=buttonLabel(pad,i);
+      lamp.textContent=lamp.title.replace(/^Btn /,'');
       buttons.append(lamp);
       return lamp;
     });
@@ -99,7 +101,7 @@ export class JoystickMonitor {
     write(this.rudder,yaw===undefined?'':'Rudder '+signed(yaw));
     let throttle='';
     if(role==='gamepad' && pad.buttons.length>7){
-      throttle='LT '+percent(pad.buttons[6].value)+'   RT '+percent(pad.buttons[7].value);
+      throttle=buttonLabel(pad,6)+' '+percent(pad.buttons[6].value)+'   '+buttonLabel(pad,7)+' '+percent(pad.buttons[7].value);
     }else if(profile.id==='honeycomb_bravo'){
       const {lever2,lever3}=sampleBravoLevers(pad);
       throttle='Power '+[lever2,lever3].map(v=>v===null?'—':percent(v)).join(' / ');
@@ -121,7 +123,7 @@ export class JoystickMonitor {
     for(let i=0;i<this.lights.length;i++){
       const b=pad.buttons[i];
       this.lights[i].classList.toggle('pressed',b.pressed);
-      if(b.pressed || b.value>.02)held+=(held?' · ':'')+i+' ('+percent(b.value)+')';
+      if(b.pressed || b.value>.02)held+=(held?' · ':'')+this.lights[i].title+' ('+percent(b.value)+')';
     }
     write(this.held,held?'Buttons  '+held:'No buttons pressed');
   }

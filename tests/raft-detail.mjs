@@ -7,6 +7,37 @@ const world={getWaveHeight:()=>.75,getIslandCollisionHeight:()=>-4};
 const sunk={x:4,y:0,z:0,signal:0,progress:0};
 const pose=[4,0,0,0,0,0,1,0,0,0];
 
+test('Aircrew grip both cord bundles, meet the landing datum and share one pilot batch',()=>{
+  const scene=new Scene(),first=new Bailout(scene,pose),second=new Bailout(scene,pose);
+  const pilot=first.root.getObjectByName('Parachute pilot');
+  const other=second.root.getObjectByName('Parachute pilot');
+  assert.equal(first.root.children.length,3);
+  assert.equal(pilot.geometry,other.geometry);
+  assert.equal(pilot.material,other.material);
+  assert.equal(pilot.children.length,0);
+  assert.ok(pilot.geometry.index.count/3<=1440);
+  pilot.geometry.computeBoundingBox();
+  assert.ok(Math.abs(pilot.geometry.boundingBox.min.y+1.1)<1e-6);
+  const cords=first.root.children.find(child=>child.isLineSegments).geometry.attributes.position;
+  const {position,color}=pilot.geometry.attributes;
+  const hand=new Vector3(),vertex=new Vector3(),paint=new Color();
+  for(let n=0;n<cords.count;n+=2){
+    hand.fromBufferAttribute(cords,n);
+    let glove=false;
+    for(let i=0;i<position.count && !glove;i++){
+      glove=vertex.fromBufferAttribute(position,i).distanceTo(hand)<.08 &&
+        paint.fromBufferAttribute(color,i).getHex()===0x5b3926;
+    }
+    assert.ok(glove);
+  }
+  let disposed=0;
+  for(const asset of [pilot.geometry,pilot.material])asset.addEventListener('dispose',()=>disposed++);
+  first.dispose();
+  assert.equal(disposed,0);
+  second.dispose();
+  assert.equal(disposed,2);
+});
+
 test('A water survivor appears immediately with a single detailed raft and a flare at the raised hand',()=>{
   const scene=new Scene(),rig=new Bailout(scene,pose);
   rig.update(0,world,0,1,undefined,sunk);

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type {PacificWorld} from '../world/PacificWorld';
 import {rescueFlare} from '../graphics/RescueFlare.ts';
-import {survivalRaft,releaseRaft} from '../graphics/SurvivalRaft.ts';
+import {descendingPilot,releasePilot,survivalRaft,releaseRaft} from '../graphics/SurvivalRaft.ts';
 
 type RescueState = {x:number,y:number,z:number,signal:number,progress:number,by?:string,savedBy?:string,onLand?:boolean};
 
@@ -40,44 +40,10 @@ function silk(){
   return mesh(v,c,idx);
 }
 
-// Batch the helmet, goggles, flight suit, life vest and boots in one draw.
-function pilot(){
-  const v:number[]=[],c:number[]=[],idx:number[]=[];
-  const unit=new T.SphereGeometry(1,8,6);
-  const p=unit.attributes.position,color=new T.Color();
-  function part(hex:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0,lean=0){
-    const base=v.length/3;
-    color.setHex(hex);
-    for(let i=0;i<p.count;i++){
-      const dy=p.getY(i)*h;
-      v.push(x+p.getX(i)*w+dy*lean,y+dy,z+p.getZ(i)*d+dy*tilt);
-      c.push(color.r,color.g,color.b);
-    }
-    for(const n of unit.index!.array)idx.push(base+n);
-  }
-  const leather=0x39281d,suit=0x566443;
-  part(suit,0,0,0,.26,.43,.17);
-  part(leather,0,.09,.17,.24,.28,.11);
-  part(0xffbb26,0,.27,0,.28,.16,.21);
-  part(leather,0,.47,0,.15,.18,.16);
-  part(0xfee1a6,0,.54,0,.16,.13,.17);
-  part(0x1a3040,0,.48,-.1,.16,.07,.1);
-  for(const s of [-1,1]){
-    part(suit,s*.31,.39,0,.09,.24,.08,.15,.4*s);
-    part(leather,s*.39,.59,0,.08,.095,.08);
-    part(0x242927,s*.14,.03,-.14,.035,.28,.045);
-    part(suit,s*.13,-.43,-.12,.115,.26,.12,.68);
-    part(suit,s*.14,-.77,-.2,.09,.23,.09,-.27);
-    part(leather,s*.14,-.99,-.2,.1,.11,.16);
-  }
-  unit.dispose();
-  return mesh(v,c,idx);
-}
-
 export class Bailout {
   readonly root=new T.Group();
   private readonly canopy=silk();
-  private readonly jumper=pilot();
+  private readonly jumper=descendingPilot();
   private readonly lines=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x585043}));
   private readonly cords=new T.BufferAttribute(new Float32Array(gores*6),3);
   private readonly velocity=new T.Vector3();
@@ -261,7 +227,8 @@ export class Bailout {
   dispose(){
     this.root.removeFromParent();
     if(this.raft)releaseRaft(this.raft);
-    for(const part of [this.jumper,this.lines,this.canopy,this.flare]){
+    releasePilot(this.jumper);
+    for(const part of [this.lines,this.canopy,this.flare]){
       if(!part)continue;
       part.geometry.dispose();
       part.material.dispose();

@@ -19,11 +19,17 @@ function guidance(s:Skydive,turn:number){
     return s.distance>300?'Open early for range · Auto at 240 m':'Auto chute at 240 m AGL';
   }
   if(s.agl<=12)return 'Hold ▼ to flare now';
+  if(s.manoeuvre==='roll')return 'Centre steering and release drive';
+  if(s.manoeuvre==='spiral')return 'Release the turn to level out';
+  if(s.manoeuvre==='stall')return 'Ease off the brake to regain lift';
+  if(s.manoeuvre==='recovery')return 'Centre controls to regain glide';
+  if(s.manoeuvre==='dive'&&s.agl>150&&s.drive>.9)
+    return s.airspeed>=21?'Keep driving + turn fully to roll':'Build to 21 m/s to roll';
   // Leave room to coast while braking. Only recommend a precision pass
   // when facing the centre with enough clearance to stop and flare.
   if(inside){
     if(s.agl>24 && Math.abs(turn)<15 && s.distance>6+.8*s.speed)return 'Ease off drive · Aim for centre';
-    return s.speed>1?'Over the DZ · Hold ▼ to brake':'Hold ▼ to stay over the DZ';
+    return s.speed>1?'Over the DZ · Tap ▼ to brake':'Over the DZ · Ease off the brake';
   }
   if(s.agl<26)return 'Ease off drive · Flare at 12 m';
   if(Math.abs(turn)>12)return 'Turn toward the DZ before driving';
@@ -34,6 +40,11 @@ function guidance(s:Skydive,turn:number){
   return 'Glide toward the DZ · Flare at 12 m';
 }
 
+const canopyTitle={
+  glide:'Under canopy',dive:'Dive',spiral:'Spiral',roll:'Roll',
+  flare:'Braking',stall:'Stall',recovery:'Recovering',
+};
+
 export class SkydivePanel {
   private readonly root=document.createElement('section');
   private readonly title:HTMLElement;
@@ -42,16 +53,27 @@ export class SkydivePanel {
   private readonly distance:HTMLElement;
   private readonly bearing:HTMLElement;
   private readonly sink:HTMLElement;
+  private readonly airspeed:HTMLElement;
+  private readonly leftKey:HTMLElement;
+  private readonly rightKey:HTMLElement;
+  private readonly driveKey:HTMLElement;
+  private readonly brakeKey:HTMLElement;
   private readonly button:HTMLButtonElement;
   private readonly actionText:HTMLElement;
   private readonly keyHint:HTMLElement;
+  private readonly camera:HTMLButtonElement;
+  private readonly nextView:HTMLElement;
+  private readonly cameraKey:HTMLElement;
+  private readonly look:HTMLElement;
   private readonly brake:HTMLElement;
   private readonly held=new Map<number,[number,number]>();
   turn=0;
   drive=0;
+  toggleRequested=false;
   readonly reset=()=>{
     this.held.clear();
     this.turn=this.drive=0;
+    this.toggleRequested=false;
   };
   private readonly pauseWatch:MutationObserver;
 
@@ -65,31 +87,50 @@ export class SkydivePanel {
         <div class="jump-line"><strong></strong><span id="jump-bearing"></span></div>
         <div class="jump-stats">
           <div>Height AGL<b id="jump-agl"></b></div>
-          <div>Descent<b id="jump-sink"></b></div>
+          <div>Airspeed<b id="jump-airspeed"><span></span> <small>m/s</small></b></div>
+          <div>Descent<b id="jump-sink"><span></span> <small>m/s</small></b></div>
           <div>Drop zone<b id="jump-distance"></b></div>
         </div>
         <div id="jump-hint" role="status"></div>
       </div>
+      <div class="jump-view">
+        <button type="button" id="jump-camera">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>Change view</span><kbd hidden></kbd>
+        </button>
+        <span id="jump-look" hidden></span>
+      </div>
       <div class="jump-controls">
         <div class="jump-steer">
-          <button type="button" id="jump-left" aria-label="Turn left">◀</button>
-          <button type="button" id="jump-right" aria-label="Turn right">▶</button>
+          <button type="button" id="jump-left" aria-label="Turn left" aria-describedby="jump-left-key">◀<small>Left</small><kbd id="jump-left-key" hidden></kbd></button>
+          <button type="button" id="jump-right" aria-label="Turn right" aria-describedby="jump-right-key">▶<small>Right</small><kbd id="jump-right-key" hidden></kbd></button>
         </div>
         <button type="button" id="jump-action"><span></span><kbd>Space</kbd></button>
         <div class="jump-steer">
-          <button type="button" id="jump-forward" aria-label="Forward">▲<small>Drive</small></button>
-          <button type="button" id="jump-flare">▼<small>Brake</small></button>
+          <button type="button" id="jump-forward">▲<small>Drive</small><kbd hidden></kbd></button>
+          <button type="button" id="jump-flare">▼<small>Brake</small><kbd hidden></kbd></button>
         </div>
       </div>`;
     const q=(selector:string)=>root.querySelector<HTMLElement>(selector)!;
     this.title=q('strong');
     this.agl=q('#jump-agl');
-    this.sink=q('#jump-sink');
+    this.sink=q('#jump-sink span');
+    this.airspeed=q('#jump-airspeed span');
+    this.leftKey=q('#jump-left-key');
+    this.rightKey=q('#jump-right-key');
+    this.driveKey=q('#jump-forward kbd');
+    this.brakeKey=q('#jump-flare kbd');
     this.bearing=q('#jump-bearing');
     this.distance=q('#jump-distance');
     this.hint=q('#jump-hint');
     this.button=root.querySelector<HTMLButtonElement>('#jump-action')!;
-    this.keyHint=q('kbd');
+    this.keyHint=q('#jump-action kbd');
+    this.camera=root.querySelector<HTMLButtonElement>('#jump-camera')!;
+    this.nextView=q('#jump-camera span');
+    this.cameraKey=q('#jump-camera kbd');
+    this.look=q('#jump-look');
     this.actionText=q('#jump-action span');
     this.brake=q('#jump-flare small');
     root.onpointerdown=e=>e.stopPropagation();
@@ -104,6 +145,23 @@ export class SkydivePanel {
         if(e.repeat)e.preventDefault();
       }
     };
+    // A second finger can switch views while the first holds a steering
+    // button. Ignore the compatibility click generated by the same tap.
+    let touched=false;
+    this.camera.onpointerdown=e=>{
+      touched=e.pointerType==='touch';
+      if(touched){
+        e.preventDefault();
+        this.toggleRequested=true;
+      }
+    };
+    this.camera.onmousedown=e=>e.preventDefault();
+    this.camera.onclick=e=>{
+      const source=(e as PointerEvent).pointerType;
+      if(source==='touch'||(!source&&touched&&e.detail>0))return;
+      this.toggleRequested=true;
+    };
+    this.camera.onkeydown=this.button.onkeydown;
     this.bind('#jump-left',-1,0);
     this.bind('#jump-right',1,0);
     this.bind('#jump-forward',0,1);
@@ -149,7 +207,35 @@ export class SkydivePanel {
   }
 
   key(label:string){
-    write(this.keyHint,label);
+    this.shortcut(this.keyHint,label);
+  }
+
+  steering(left:string,right:string,drive:string,brake:string){
+    this.shortcut(this.leftKey,left);
+    this.shortcut(this.rightKey,right);
+    this.shortcut(this.driveKey,drive);
+    this.shortcut(this.brakeKey,brake);
+  }
+
+  private shortcut(node:HTMLElement,label:string){
+    const hidden=!label||label==='Unbound';
+    if(node.hidden!==hidden)node.hidden=hidden;
+    write(node,hidden?'':label);
+  }
+
+  controls(cameraLabel:string,lookLabel:string,chase:boolean){
+    const view=chase?'chase':'first-person';
+    if(this.root.dataset.view!==view){
+      this.root.dataset.view=view;
+      const destination=chase?'First person':'Chase view';
+      write(this.nextView,destination);
+      this.camera.setAttribute('aria-label','Switch to '+destination.toLowerCase()+', current view '+view);
+    }
+    this.shortcut(this.cameraKey,cameraLabel);
+    // Auto input can report keyboard bindings even while the touch HUD is active.
+    const drag=document.documentElement.classList.contains('touch-flight')||lookLabel==='Drag';
+    this.shortcut(this.look,drag?'Drag to look around':
+      lookLabel && lookLabel!=='Unbound'?'Look around · '+lookLabel:'');
   }
 
   briefing(hint:string,ready:boolean,agl?:number,distance?:number){
@@ -182,6 +268,9 @@ export class SkydivePanel {
       if(phase==='landed')this.reset();
     }
     const angle=Math.atan2(s.zone.x-s.x,s.z-s.zone.z)-s.yaw;
+    if(phase==='canopy'){
+      write(this.title,agl<=12?'Final approach':canopyTitle[s.manoeuvre]);
+    }
     const turn=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*180/Math.PI);
     const metres=String(Math.ceil(distance)),height=String(Math.max(0,Math.ceil(agl)));
     if(data.agl!==height)data.agl=height;
@@ -189,7 +278,9 @@ export class SkydivePanel {
     if(data.bearing!==String(turn))data.bearing=String(turn);
     write(this.agl,height+' m');
     write(this.distance,metres+' m');
-    write(this.sink,Math.max(0,-s.vy).toFixed(1)+' m/s');
+    // Never round up to the 21 m/s roll threshold while still below it.
+    write(this.airspeed,(Math.floor(s.airspeed*10)/10).toFixed(1));
+    write(this.sink,Math.max(0,-s.vy).toFixed(1));
     const inside=distance<=DZ_RADIUS;
     this.root.classList.toggle('jump-inside',inside);
     write(this.bearing,phase==='landed'?(inside?'Inside DZ':'Outside DZ'):

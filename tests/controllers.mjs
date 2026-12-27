@@ -523,7 +523,8 @@ test('Bailout tracks keyboard holds, conflicts, focus loss and both buttons of a
   input.setBindings({version:1,keys:{bail:'Digit6'},axes:{},buttons:{
     bail:{deviceKey:deviceKeyForGamepad(xbox),deviceName:'Xbox',buttonIndex:3,modifier:4}
   }});
-  assert.equal(input.bailKeyLabel(),'6');
+  assert.equal(input.bailKeyLabel(),'LB + Y');
+  assert.equal(input.keyboardLabel('bail'),'6');
   down('Digit6');
   assert.equal(input.bailHeld(),true);
   up('Digit6');
@@ -601,7 +602,8 @@ test('Live remap consumes held inputs until release and preserves engine binding
   delete globalThis.document;
   assert.equal(input.pilotFireKey(),false);
   input.suppressMenuButtons();
-  assert.equal(input.keyLabel('engine'),'N');
+  assert.equal(input.keyLabel('engine'),'Y');
+  assert.equal(input.keyboardLabel('engine'),'N');
   down('KeyN',true);
   down('KeyK');
   up('KeyK');

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {buildEvacPassengers} from '../entities/EvacPassengers.ts';
+import {alpineParty} from './AlpineParty.ts';
 import {alpineRoutes} from '../game/AlpineRoutes.ts';
 
 type XYZ=[number,number,number];
@@ -34,11 +34,12 @@ function fittings(){
     mesh.name=name;
     return mesh;
   }
-  return {add,box,rod,finish,count:()=>parts.reduce((sum,g)=>sum+g.index!.count,0)};
+  return {add,box,rod,finish,painted:(g:T.BufferGeometry)=>parts.push(g),
+    count:()=>parts.reduce((sum,g)=>sum+g.index!.count,0)};
 }
 
 function camp(x:number,z:number,y:number,height:Height){
-  const {add,rod,box,finish,count}=fittings();
+  const {add,rod,box,finish,count,painted}=fittings();
   const ground=(u:number,v:number)=>(height(x+u,z+v)??y)-y;
   // Two-tone tunnel tent with a recessed vestibule, guy ropes and sewn pole sleeves.
   const cx=-3,cz=-1;
@@ -67,31 +68,11 @@ function camp(x:number,z:number,y:number,height:Height){
   add(skirt,0x575756);
   box(dark,cx,floor-.04,cz,3.29,.1,4.2);
 
-  function climber(u:number,v:number,jacket:number,signal:boolean){
-    const a=ground(u,v);
-    for(const s of [-1,1]){
-      box(dark,u+s*.19,a+.08,v+.05,.19,.2,.36);
-      rod(0x27384e,[u+s*.19,a+.15,v],[u+s*.1,a+.9,v],.102);
-      const elbow:XYZ=[u+s*.44,a+(signal?1.64:1.06),v+.05];
-      rod(jacket,[u+s*.19,a+1.32,v],elbow,.106);
-      rod(jacket,elbow,[u+s*.51,a+(signal?1.94:.83),v+.22],.09);
-      box(dark,u+s*.51,a+(signal?2:.8),v+.22,.14,.17,.15);
-    }
-    box(dark,u,a+1.2,v-.26,.47,.76,.29);
-    add(new T.SphereGeometry(1,8,6).scale(.32,.46,.23).translate(u,a+1.13,v),jacket);
-    box(dark,u,a+.96,v,.55,.078,.44);
-    box(tape,u,a+1.24,v+.21,.36,.06,.04);
-    add(new T.SphereGeometry(.18,8,6).translate(u,a+1.6,v),0xc98158);
-    box(dark,u,a+1.62,v+.12,.29,.09,.13);
-    add(new T.SphereGeometry(.209,8,4,0,Math.PI*2,0,Math.PI/2).translate(u,a+1.665,v),tape);
-  }
   rod(dark,[0,-.2,0],[0,5,0],.058);
   for(let i=0;i<5;i++)rod(tape,[0,i,0],[0,i+.48,0],.062);
   box(orange,0,5,0,.33,.26,.33);
   const empty=count();
-  climber(-1,2.5,orange,true);
-  climber(1.45,1.16,0x14aac8,false);
-  climber(3.1,2.49,gold,true);
+  painted(alpineParty(ground));
   const mesh=finish('Alpine bivouac');
   mesh.position.set(x,y,z);
   return {mesh,empty};
@@ -118,12 +99,10 @@ function liferaft(){
   rod(dark,[0,.2,-1.81],[0,2.05,-1.81],.042);
   box(orange,0,2.06,-1.81,.26,.26,.26);
   const raft=finish('Wakatipu rescue raft');
-  const party=buildEvacPassengers(raft.material);
-  party.show(3);
-  party.mesh.position.y=-.31;
-  party.mesh.scale.setScalar(.86);
-  raft.add(party.mesh);
-  return {raft,people:party.mesh};
+  const people=new T.Mesh(alpineParty(),raft.material);
+  people.name='Evacuation passengers';
+  raft.add(people);
+  return {raft,people};
 }
 
 // The ground light, rising smoke, and a drifting parachute flare share one

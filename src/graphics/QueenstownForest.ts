@@ -58,6 +58,29 @@ function tree(pine:boolean){
 const needles=[0x25443d,0x27483a,0x315344,0x26463d];
 const beech=[0x485b34,0x435a3d,0x365342,0x586938];
 const autumn=[0xc8892e,0xe9ae3b,0xadb044,0xe8bb50];
+type Height=(x:number,z:number)=>number|null;
+type Ground={grid:Float32Array,rgb:Float32Array};
+
+// Stain the four surrounding terrain vertices with the understorey at
+// build time. Repeated stands converge on a common deep green rather than
+// multiplying down to black. Keep charts, height samples and streets intact.
+function understorey({grid,rgb}:Ground,x:number,z:number,strength:number){
+  const u=(x+24000)/80,v=(z+40000)/80,i=Math.floor(u),j=Math.floor(v);
+  for(let a=i;a<=i+1;a++)for(let b=j;b<=j+1;b++){
+    const k=b*601+a;
+    if(grid[k]<24 || inTown(a*80-24000,b*80-40000,grid[k]))continue;
+    const weight=strength*(1-Math.abs(u-a))*(1-Math.abs(v-b));
+    rgb[3*k]+=(.021-rgb[3*k])*weight;
+    rgb[3*k+1]+=(.051-rgb[3*k+1])*weight;
+    rgb[3*k+2]+=(.026-rgb[3*k+2])*weight;
+  }
+}
+
+// QueenstownDistrict builds up to 128 m above Wakatipu. Reserve a further
+// hillside margin around the lots and the roads linking the two shores.
+function inTown(x:number,z:number,h:number){
+  return h<165 && x> -7450 && x<420 && z> -1900 && z<1950;
+}
 
 // Layer uneven evergreen silhouettes from back to front. Darken the lower
 // boughs and leave gaps between crowns so a distant belt has a ragged skyline.
@@ -81,6 +104,20 @@ function canopyTexture(rand:()=>number){
       }
     }
   }
+  // Scalloped beech and smaller crowns in front of the dark pines. Derive
+  // leaf flecks from pixel coordinates to preserve the grove random stream.
+  for(const [cx,cy,r] of [[18,35,12],[40,25,16],[59,39,11],[112,32,15],[133,26,11],[161,42,13]]){
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      const k=((cy+dy)*192+cx+dx)*4;
+      const grain=(Math.imul(k,0x9e3779b1)>>>24)/255;
+      if(dx*dx+dy*dy>r*r*(.7+.22*grain+.13*Math.sin(dx+dy*.5)))continue;
+      const l=.51+.36*dy/r+.13*dx/r+.33*grain;
+      pixels[k]=Math.min(255,223*l);
+      pixels[k+1]=Math.min(255,245*l);
+      pixels[k+2]=155*l;
+      pixels[k+3]=255;
+    }
+  }
   const tex=new DataTexture(pixels,192,96);
   tex.generateMipmaps=true;
   tex.minFilter=LinearMipmapLinearFilter;
@@ -98,14 +135,25 @@ const belts=[
   [2270,2050,2330,510,1.41],[3330,-590,1660,390,-.61],[610,-2130,1660,480,-.43],
   [-12400,1940,2050,620,.25],[-760,4320,1990,610,1.12],[4890,-5320,1960,640,-.93]
 ];
+const outskirts=[
+  // Lower, broken foothill woods linking the larger stands on the bay
+  // approach, the Kelvin Heights peninsula and the Remarkables foothills.
+  [-11360,3380,1150,280,-.25],[-9440,2410,1180,280,-.53],[-7720,1300,960,310,-.4],
+  [-5480,2380,470,175,-.13],[-3440,2520,880,250,-.76],[-2580,3160,820,245,.33],
+  [-640,1750,870,270,.9],[1140,2890,1360,320,1.18],[1590,5070,1660,310,1.36],
+  [1540,7780,1680,370,1.41],[-8200,6890,1440,395,-.45],
+  // Along the Shotover valley and east of the airfield.
+  [-1920,-2890,1320,320,-.42],[1900,-3130,1250,410,-.34],
+  [3280,-2140,1020,260,.28],[5580,-170,1480,305,.11],[7230,-2860,1380,340,-.42]
+];
 
-function canopy(scene:Scene,height:(x:number,z:number)=>number|null,detailed:boolean,rand:()=>number){
-  // Two opposed pairs of slanting panels put foliage across the top as
-  // well as along the margins. From above they overlap instead of vanishing.
+function canopy(scene:Scene,height:Height,detailed:boolean,rand:()=>number,ground?:Ground){
+  // Three slanted fans overlap at the crown when seen from above. A third
+  // more stands now fit in the same triangle budget as four-panel crosses.
   const positions:number[]=[],uv:number[]=[],indices:number[]=[];
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2,c=Math.cos(a),s=Math.sin(a),k=4*i;
-    for(const [x,y,z] of [[-36,-9,23],[36,-9,23],[-36,34,-6],[36,34,-6]]){
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a),k=4*i;
+    for(const [x,y,z] of [[-36,-9,23],[36,-9,23],[-36,34,-9],[36,34,-9]]){
       positions.push(x*c-z*s,y,x*s+z*c);
     }
     uv.push(0,0,1,0,0,1,1,1);
@@ -117,37 +165,48 @@ function canopy(scene:Scene,height:(x:number,z:number)=>number|null,detailed:boo
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mat=new MeshLambertMaterial({map:canopyTexture(rand),side:DoubleSide,alphaTest:.44});
-  const capacity=detailed?6600:2900;
+  const capacity=detailed?8340:3636;
   const forest=new InstancedMesh(geo,mat,capacity);
   forest.count=0;
   forest.name='Queenstown · Mountainside stands';
   const matrix=new Matrix4(),color=new Color();
-  const spacing=detailed?58:88;
-  for(const [cx,cz,length,depth,axis] of belts){
+  function plant([cx,cz,length,depth,axis]:number[],spacing:number,fringeWood:boolean){
     const c=Math.cos(axis),s=Math.sin(axis);
     for(let i=-length;i<length;i+=spacing)for(let j=-depth;j<depth;j+=spacing){
-      if(forest.count===capacity)break;
+      if(forest.count===capacity)return;
       const u=i+(rand()-.5)*spacing*.8,v=j+(rand()-.5)*spacing*.8;
       const x=cx+u*c-v*s,z=cz+u*s+v*c;
       const noise=Math.sin(x*.009+z*.006)*.21+Math.cos(z*.017-x*.008)*.16+rand()*.22;
       if((u/length)**2+(v/depth)**2+noise>.86 || (Math.abs(x)<1380 && Math.abs(z)<680))continue;
       if(Math.abs(.207912*x+.978148*z)<300)continue;
       const y=height(x,z);
-      if(y===null || y<55 || y>760-95*rand())continue;
+      if(y===null || y<(fringeWood && z>1900?12:55) || y>760-95*rand())continue;
       if(y<165 && x> -6900 && x<0 && Math.abs(z)<1500)continue;
       const dx=((height(x+30,z)??0)-(height(x-30,z)??0))/60;
       const dz=((height(x,z+30)??0)-(height(x,z-30)??0))/60;
       if(dx*dx+dz*dz>.64)continue;
       const a=rand()*Math.PI,scale=(detailed?1.16:1.58)*(.84+.36*rand());
       const e=Math.cos(a)*scale,n=Math.sin(a)*scale;
+      const size=.77+.5*rand(),tint=rand()+.42*Math.sin(x*.007+z*.014);
+      const light=.85+.43*rand();
+      // Consume the same samples even where the town or lake trims a row.
+      if(inTown(x,z,y))continue;
+      const radius=43*scale;
+      if(y<110 && (!height(x+radius,z) || !height(x-radius,z) ||
+        !height(x,z+radius) || !height(x,z-radius)))continue;
+      const fringe=Math.min(1,(u/length)**2+(v/depth)**2);
+      const growth=size*(1.08-.39*fringe)*(y<55?.65:1);
       // Shear the stand's footprint along the ground, keeping trunks vertical.
-      matrix.set(e,0,-n,x, dx*e+dz*n,.77+.5*rand(),dz*e-dx*n,y, n,0,e,z, 0,0,0,1);
+      matrix.set(e,0,-n,x, dx*e+dz*n,growth,dz*e-dx*n,y, n,0,e,z, 0,0,0,1);
       forest.setMatrixAt(forest.count,matrix);
-      const tint=rand()+.42*Math.sin(x*.007+z*.014);
-      color.setHex(tint<.2?0x486547:tint<.86?0x3d634a:0x62753d).multiplyScalar(.85+.43*rand());
+      const broadleaf=y<240 && tint>.82;
+      color.setHex(broadleaf?0x868841:tint<.2?0x507249:tint<.86?0x3d634a:0x637c43).multiplyScalar(light);
       forest.setColorAt(forest.count++,color);
+      if(ground)understorey(ground,x,z,(detailed?.37:.65)*growth);
     }
   }
+  for(const row of belts)plant(row,detailed?58:88,false);
+  for(const row of outskirts)plant(row,detailed?72:109,true);
   if(forest.count)scene.add(forest);
   else {forest.dispose();geo.dispose();mat.map!.dispose();mat.dispose();}
 }
@@ -155,7 +214,7 @@ function canopy(scene:Scene,height:(x:number,z:number)=>number|null,detailed:boo
 /** Fixed stands, in metres relative to Queenstown airport and lake level.
  * The tree line falls on exposed slopes. Ribbons follow local contours,
  * with taller golden poplars interspersed along the water's edge. */
-export function createQueenstownForest(scene:Scene,height:(x:number,z:number)=>number|null,detailed:boolean):void{
+export function createQueenstownForest(scene:Scene,height:Height,detailed:boolean,ground?:Ground):void{
   let seed=0x539cf26a;
   function rand(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -214,5 +273,5 @@ export function createQueenstownForest(scene:Scene,height:(x:number,z:number)=>n
     else {mesh.geometry.dispose();mesh.dispose();}
   }
   if(!conifers.count && !deciduous.count)material.dispose();
-  canopy(scene,height,detailed,rand);
+  canopy(scene,height,detailed,rand,ground);
 }

@@ -43,6 +43,9 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
   const toe=clear+Math.SQRT2*size/segs;
   const wet=new T.Color(fjord?0x15473e:jungle?0x184928:0x465329);
   const sun=new T.Color(fjord?0x83a269:jungle?0x84ad3e:0xb1a952);
+  const understory=new T.Color(fjord?0x185637:jungle?0x186633:0x387230);
+  const newGrowth=new T.Color(fjord?0x57854b:jungle?0x74a738:0x89a73f);
+  const leaves=new T.Color();
   const basalt=new T.Color(fjord?0x3c495a:jungle?0x474333:0x513e37);
   const seam=new T.Color(fjord?0x919fa6:jungle?0x998365:0xb3805f);
   const frost=new T.Color(0xf1f7ff),color=new T.Color(),rock=new T.Color();
@@ -110,12 +113,25 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
       const aspect=geo.attributes.normal.getX(i)*.54-geo.attributes.normal.getZ(i)*.78;
       color.lerp(rock,exposure).multiplyScalar(1+exposure*(.21*aspect-.14*layer));
     }
+    // Connected patches beneath the individual crowns keep distant slopes
+    // green. Follow local hollows and stream banks, leaving bare cliffs,
+    // snow and the wet rock at the waterline exposed.
+    let grove=0;
+    const col=i%stride,row=Math.floor(i/stride);
+    const wooded=h>=9 && up>=.48 && (!fjord||h<=720) && col>0 && row>0 && col<segs && row<segs;
+    if(wooded){
+      const hollow=(pos.getY(i-1)+pos.getY(i+1)+pos.getY(i-stride)+pos.getY(i+stride))*.25-h;
+      const bank=1-smooth(h,36,165);
+      const shelter=smooth(hollow,-6,26);
+      const patch=.5+.26*Math.sin(x*.014+z*.007+phase)+.24*Math.cos(z*.021-x*.005+grain*3);
+      grove=smooth(moss,.31,.74)*(.22+.38*patch+.21*shelter+.19*bank);
+      leaves.copy(understory).lerp(newGrowth,smooth(grain+.23*patch-.2*shelter,.28,.9));
+      color.lerp(leaves,grove).multiplyScalar(1-.27*grove*shelter);
+    }
     if(fjord)color.lerp(frost,smooth(h+grain*340+up*220,1040,1400));
     color.multiplyScalar(.69+grain*.64);
     colors.setXYZ(i,color.r,color.g,color.b);
-    if(h<9||up<.48||moss<.48||grain<.31||(fjord&&h>720))continue;
-    const col=i%stride,row=Math.floor(i/stride);
-    if(!col||!row||col===segs||row===segs)continue;
+    if(!wooded||moss<.48||grain<.31)continue;
     // Vary the centre of each small stand. Pull neighbouring trees together
     // but keep a single sample within ±.45 cells of each original vertex.
     // A 360 m LOD diameter then spans <8 grid intervals even with jitter.
@@ -130,12 +146,18 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
       ?pos.getY(a)*(1-u-v)+pos.getY(a+1)*u+pos.getY(b)*v
       :pos.getY(b+1)*(u+v-1)+pos.getY(b)*(1-u)+pos.getY(a+1)*(1-v);
     if(base<9||(fjord&&base>720))continue;
-    const radius=(10+grain*18)*(.69+.53*scatter(i+19));
+    // One broad, irregular stand per eligible site. Spread the foliage along
+    // the contour instead of spawning more instances or raising the skyline.
+    const sizeAtSite=(10+grain*18)*(.69+.53*scatter(i+19));
+    const radius=Math.min(41,sizeAtSite*(1+.92*grove));
     const tx=x+dx*step,tz=z+dz*step;
     if(channelDistance(tx,tz)<clear+1.8*radius)continue;
     dummy.position.set(tx,base-radius*.12,tz);
-    dummy.scale.set(radius,fjord?radius*1.65:radius*.88,radius*.91);
-    dummy.rotation.y=scatter(i+7)*Math.PI*2;dummy.updateMatrix();
+    dummy.scale.set(radius,sizeAtSite*(fjord?1.65:.88),radius*(.91-.19*grove));
+    const turn=scatter(i+7);
+    dummy.rotation.y=up>.96?turn*Math.PI*2:
+      Math.atan2(geo.attributes.normal.getX(i),geo.attributes.normal.getZ(i))+.82*(turn-.5);
+    dummy.updateMatrix();
     crowns.push(dummy.matrix.clone());
   }
   const index=geo.index!,faces:number[]=[];

@@ -1,10 +1,69 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCarrier} from '../world/Carrier.ts';
 import {waveSetGLSL} from '../world/WaveSets.ts';
 
 type Approach={phase:string,shipX:number,shipZ:number,wire:number,glide:number,distance:number};
 type Point={x:number,y:number,z:number};
 const traps=[90,78,66],lane=-4;
+
+// The officer stands on the port gallery facing astern. Bake the fixed pose
+// into the hull's vertex colours. Only the sleeves, hands and paddles move.
+function signalOfficer(hull:T.Mesh){
+  const parts=[hull.geometry];
+  const suit=0x334960,navy=0x182b37,boot=0x27231f,skin=0xb86f44;
+  const vest=0xffbc16,ivory=0xfff2d5;
+  function add(g:T.BufferGeometry,color:number,x:number,y:number,z:number){
+    g.translate(-18.6+x,18+y,112+z);
+    g.deleteAttribute('uv');
+    const c=new T.Color(color),rgb=new Float32Array(g.attributes.position.count*3);
+    for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
+    g.setAttribute('color',new T.BufferAttribute(rgb,3));
+    parts.push(g);
+  }
+  function oval(c:number,x:number,y:number,z:number,w:number,h:number,d:number){
+    add(new T.SphereGeometry(1,8,5).scale(w,h,d),c,x,y,z);
+  }
+  function box(c:number,x:number,y:number,z:number,w:number,h:number,d:number){
+    add(new T.BoxGeometry(w,h,d),c,x,y,z);
+  }
+  for(const side of [-1,1]){
+    // Feet apart, one boot slightly forward, knees bent into the wind.
+    const x=side*.19,z=side*.075;
+    add(new T.BoxGeometry(.166,.061,.32).rotateY(side*.16),boot,x,.03,z+.05);
+    oval(boot,x,.101,z+.053,.092,.084,.172);
+    add(new T.CylinderGeometry(.096,.081,.405,8).rotateX(.12).rotateZ(side*.07),
+      navy,x*.93,.31,z+.02);
+    oval(suit,x*.85,.496,z+.044,.103,.112,.103);
+    add(new T.CylinderGeometry(.128,.095,.41,8).rotateX(-.18-z).rotateZ(side*.14),
+      navy,x*.72,.675,z*.65+.006);
+    box(0x425368,x*.72,.67,z*.65+.111,.145,.126,.032);
+    oval(suit,side*.233,1.338,0,.094,.096,.097);
+  }
+  oval(navy,0,.86,-.026,.223,.149,.156);
+  add(new T.CylinderGeometry(.265,.196,.47,10).scale(1,1,.69),suit,0,1.113,0);
+  add(new T.CylinderGeometry(.219,.227,.082,10).scale(1,1,.75),boot,0,.94,0);
+  box(0xa6a997,0,.94,.168,.084,.063,.023);
+  oval(vest,0,1.278,-.061,.262,.155,.147);
+  for(const s of [-1,1]){
+    oval(vest,s*.118,1.205,.099,.123,.245,.11);
+    box(ivory,s*.118,1.248,.208,.137,.049,.014);
+    box(navy,s*.118,1.124,.199,.19,.038,.012);
+  }
+  box(0x8c4932,0,1.419,.012,.135,.14,.123);
+  oval(skin,0,1.55,.039,.122,.153,.127);
+  oval(skin,0,1.549,.16,.032,.04,.033);
+  oval(0x162638,0,1.593,.12,.134,.054,.069);
+  for(const s of [-1,1]){
+    oval(navy,s*.13,1.565,.014,.052,.084,.078);
+    oval(0xff6422,s*.156,1.565,.014,.036,.066,.059);
+  }
+  oval(ivory,0,1.685,.024,.165,.129,.171);
+  oval(0xff561a,0,1.692,.024,.042,.128,.173);
+  box(ivory,0,1.655,.138,.282,.026,.126);
+  hull.geometry=mergeGeometries(parts);
+  for(const part of parts)part.dispose();
+}
 
 // The normal chart is centred on the catapult. Overpaint the aft landing
 // area in the same atlas so the painted lane lines up with the hook physics.
@@ -176,17 +235,7 @@ export class RecoveryDeck {
     for(let i=-3;i<=3;i++)this.box(steel,-19.7,20.8+i*.65,107.12,.6,.41,.05);
     for(let z=104;z<=114;z+=2)this.box(steel,-21.9,18.52,z,.075,1.04,.075);
     this.box(white,-21.9,19.04,109,.08,.08,10);
-    for(const side of [-1,1]){
-      this.box(dark,-18.6+side*.17,18.46,112,.21,.84,.28);
-      this.box(0x201e18,-18.6+side*.17,18.08,112.08,.235,.15,.43);
-    }
-    this.box(0x365166,-18.6,19.07,112,.52,.65,.35);
-    this.box(0xffca1c,-18.6,19.14,112,.55,.47,.38);
-    this.box(white,-18.6,19.05,112,.57,.085,.4);
-    this.box(0x995736,-18.6,19.57,112,.27,.32,.28);
-    this.box(dark,-18.6,19.61,112.145,.29,.085,.05);
-    this.box(white,-18.6,19.77,112,.36,.17,.36);
-    this.box(0xf85922,-18.6,19.78,112,.07,.19,.37);
+    signalOfficer(this.root.children[0] as T.Mesh);
     this.box(steel,18,39,-28,.12,7,.12);
     this.fixed=this.rig.count;
   }
@@ -241,7 +290,12 @@ export class RecoveryDeck {
     this.armAngle+=(angle-this.armAngle)*(1-Math.exp(-dt*9));
     const c=Math.cos(this.armAngle),s=Math.sin(this.armAngle);
     for(const side of [-1,1]){
-      this.box(0x334960,-18.6+side*(.24+c*.33),19.34+s*.33,112,.68,.15,.18,side*this.armAngle);
+      // Bend the elbow just below the signal axis, keeping the original
+      // paddle centres and the wave-off arc clear of the optical reference.
+      this.box(0x334960,-18.6+side*(.24+c*.155+s*.018),19.34+s*.155-c*.018,112,.34,.142,.156,side*(this.armAngle-.116));
+      this.box(0x415c70,-18.6+side*(.24+c*.43+s*.018),19.34+s*.43-c*.018,112,.277,.117,.131,side*(this.armAngle+.15));
+      this.box(0xffedca,-18.6+side*(.24+c*.517),19.34+s*.517,112,.05,.121,.138,side*this.armAngle);
+      this.box(0x38281e,-18.6+side*(.24+c*.609),19.34+s*.609,112,.145,.108,.119,side*this.armAngle);
       this.box(0xfd6525,-18.6+side*(.24+c*.83),19.34+s*.83,112,.38,.34,.048,side*this.armAngle);
       this.box(0xffd75a,-18.6+side*(.24+c*.83),19.34+s*.83,112.026,.26,.22,.012,side*this.armAngle);
     }

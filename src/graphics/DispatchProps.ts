@@ -110,6 +110,52 @@ function transport(p:Paint,x:number,z:number){
   }
 }
 
+// At dispatch distance the whole raft is about as wide as a menu icon.
+// Keep the chamber bands, dark floor and raised glove legible at that size.
+function rescueDinghy(p:Paint,x:number,z:number){
+  const orange=0xff5910,yellow=0xffbd14,web=0x1d2d35,ivory=0xfff4d6;
+  const suit=0x4e5d43,leather=0x432d22,heading=Math.atan2(-x,-z);
+  const part=(g:T.BufferGeometry,color:number)=>p.shape(g,color,x,0,z,0,heading);
+  const box=(color:number,u:number,y:number,v:number,w:number,h:number,d:number,roll=0)=>
+    part(new T.BoxGeometry(w,h,d).rotateZ(roll).translate(u,y,v),color);
+  const arc=Math.PI/4;
+  for(let i=0;i<8;i++){
+    // Split the bands into the tube itself so they never flicker in motion.
+    for(const band of [false,true]){
+      const g=new T.TorusGeometry(4.56,1.28,6,band?1:3,arc*(band?.17:.83));
+      part(g.rotateZ(arc*(i+(band?.83:0))).rotateX(Math.PI/2)
+        .scale(1.34,.86,.89).translate(0,.90,0),
+        band?(i%2?ivory:web):(i%4===0?orange:yellow));
+    }
+  }
+  part(new T.CylinderGeometry(4.12,4.12,.52,16).scale(1.34,1,.89).translate(0,.74,0),web);
+  box(orange,2.65,1.49,-.2,1.37,.98,2.1);
+  for(const v of [-.84,.44])box(web,2.65,1.51,v,1.43,1.04,.2);
+  // Seated pilot in the same olive suit and gold vest as the rescue pods.
+  for(const side of [-1,1]){
+    box(suit,-.94+side*.42,1.49,1.01,.68,.73,1.74);
+    box(leather,-.94+side*.42,1.36,1.98,.61,.61,.82);
+  }
+  part(new T.CylinderGeometry(.98,.72,1.93,7).scale(1,1,.73).translate(-.94,2.62,0),suit);
+  for(const side of [-1,1]){
+    box(orange,-.94+side*.4,2.89,.56,.69,1.51,.46,side*.12);
+    box(ivory,-.94+side*.43,3.24,.8,.55,.17,.04);
+  }
+  box(web,-.94,2.45,.82,1.66,.2,.08);
+  box(suit,.2,2.81,.19,.5,1.44,.55,.34);
+  part(new T.SphereGeometry(.63,7,5).scale(.9,1.13,1).translate(-.94,4.04,.12),0xe9a26b);
+  part(new T.SphereGeometry(.65,7,3,0,Math.PI*2,0,Math.PI/2).translate(-.94,4.17,.08),ivory);
+  box(web,-.94,4.15,.66,1.1,.29,.17);
+  box(suit,-2.15,3.95,0,.59,1.89,.61,.79);
+  box(suit,-2.94,5.17,0,.49,1.48,.53,.22);
+  box(ivory,-3.06,5.74,0,.56,.31,.56,.22);
+  box(leather,-3.16,6.21,0,.55,.76,.48,.15);
+  // Burn the signal off the opposite gunwale, clear of the raised arm.
+  box(orange,5.94,2.19,0,1.22,.67,.81);
+  return new T.Vector3(5.94,2.53,0).applyAxisAngle(T.Object3D.DEFAULT_UP,heading)
+    .add(new T.Vector3(x,0,z));
+}
+
 function airfield(queenstown=false){
   const p=new Paint(),white=0xf2eee0;
   const length=queenstown?1891:1020;
@@ -591,6 +637,17 @@ function recoveryDeck(root:T.Group){
     [1.22,6.92,1.78,.44,0],[1.43,5.4,.45,3.24,-.34]]){
     paint.box(0xb7c4bd,x,y,127.26,w,h,.12,roll);
   }
+  // The stern approach also shows the signal officer at the same station
+  // as RecoveryDeck. Keep the paddles level for the lined-up preview.
+  for(const s of [-1,1]){
+    paint.box(iron,-18.6+s*.17,18.46,112,.22,.92,.29);
+    paint.box(0x334960,-18.6+s*.57,19.34,112,.68,.16,.18);
+    paint.box(0xff5818,-18.6+s*1.07,19.34,112,.38,.34,.05);
+    paint.box(0xffdd58,-18.6+s*1.07,19.34,112.03,.24,.2,.02);
+  }
+  paint.box(0xffca1c,-18.6,19.12,112,.56,.65,.39);
+  paint.box(0x8c5432,-18.6,19.57,112,.28,.32,.28);
+  paint.box(0xfff5d8,-18.6,19.77,112,.36,.17,.36);
   ship.add(paint.finish('Arresting wires and landing lights',true));
   const data=new Uint8Array(128*128);
   let seed=31;
@@ -742,11 +799,9 @@ export class DispatchProps {
       if(opts.sortie!=='search')transport(p,-395,-241);
       if(opts.sortie==='run' || opts.sortie==='custom'||opts.sortie==='search'){
         const [x,z]=opts.sortie==='search'?[-185,-63]:[-350,-286];
-        p.oval(0xf38612,x,1,z,6,1.5,8);
-        p.oval(0x824521,x,2,z,4,1,6);
-        p.oval(0xffb728,x,3,z,3.2,2,4);
+        const signal=rescueDinghy(p,x,z);
         this.flare=smoke();
-        this.flare.position.set(x,2,z);
+        this.flare.position.copy(signal);
         if(opts.sortie==='search')this.flare.scale.set(35,65,1);
         this.root.add(this.flare);
       }else if(opts.sortie==='emergency'){

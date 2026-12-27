@@ -1,10 +1,12 @@
 import {viewport} from './Viewport';
-import {connectedDrivers,modes,views,standardPad,touchDevice,type PilotMode,type StartView} from '../input/Devices';
+import {modes,views,pads,touchDevice,type PilotMode,type StartView} from '../input/Devices';
+import {pilotPad} from '../input/ActionLabels.ts';
+import {identifyController} from '../input/ControllerDrivers.ts';
 import {defaultGraphics, presets as graphicsPresets, readGraphics, type Graphics} from '../graphics/Graphics';
 ﻿import './flight-settings.css';
 import type { CameraMode, Conditions, SeatConfig } from '../types';
 import {CONTROL_BINDINGS_EVENT,loadControlBindings} from '../input/ControlBindings';
-import {briefingKeys} from './ControlHints';
+import {briefingKeys,controllerHints,flightKeys} from './ControlHints';
 import {openControlRemapper} from './ControlRemapper';
 import {editTouchLayout} from '../input/TouchEditor';
 import {engineSettings,setEngineSettings} from '../game/EngineControls';
@@ -479,15 +481,17 @@ export class FlightSettings {
   }
 
   private deviceHint(){
-    const choice=this.panel.querySelector<HTMLSelectElement>('[name=controls]')!.value;
-    const drivers=connectedDrivers();
-    const flight=drivers.find(d=>d.profile.role==='yoke'||d.profile.role==='stick') ?? drivers.find(d=>d.profile.isFlightHardware);
-    const pad=standardPad();
+    const choice=this.panel.querySelector<HTMLSelectElement>('[name=controls]')!.value as PilotMode;
+    const devices=pads(),pad=pilotPad(devices);
+    const name=pad && (identifyController(pad).isFlightHardware?identifyController(pad).shortName:pad.id.slice(0,38));
+    const key=flightKeys(choice,undefined,false,devices);
+    const engine=this.panel.querySelector('#fs-engine-keys')!;
+    const lever=this.engineKeyHint(key);
+    if(engine.textContent!==lever)engine.textContent=lever;
     const touch='Drag the stick to bank. Pull down to climb. Use + / − for power.';
     const keys=this.keyboardHint;
-    const status=choice==='touch'?touch:choice==='keyboard'?keys:flight?
-      'Connected · '+flight.profile.shortName+' · '+flight.profile.controlsHint:pad?
-      'Connected · '+pad.id.slice(0,38)+' · Left stick pitch/roll · right stick rudder · triggers power · Y camera · A ground · B assist · D-pad flaps/trim.':
+    const status=choice==='touch'?touch:choice==='keyboard'?keys:pad?
+      'Connected · '+name+' · '+controllerHints(key):
       (touchDevice()?touch:keys)+' '+(!navigator.getGamepads?'Gamepads unavailable here. Try HTTPS or localhost.':'Pair a controller, then press a button to connect.');
     const label=this.panel.querySelector('#fs-pad')!;
     if(label.textContent!==status)label.textContent=status;

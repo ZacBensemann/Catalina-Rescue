@@ -6,9 +6,17 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 // Names as seen by GLTFLoader, which replaces spaces in Blender object names.
 // Arches have preview offsets. The wreck pieces have individual attachment
-// points. Other kits and the forest primitives share the runtime origin.
+// points. The jumper starts in a neutral stance with each joint at its pivot.
 const origin=[0,0,0];
 const models={
+  jumper:{nodes:{
+    Rig:[0,1,0],Helmet:[0,1.555,0],
+    ArmL:[-.211,1.443,0],ArmR:[.211,1.443,0],
+    GloveL:[-.211,1.14,0],GloveR:[.211,1.14,0],
+    ThighL:[-.098,1,0],ThighR:[.098,1,0],
+    ShinL:[-.098,.57,0],ShinR:[.098,.57,0],
+    BootL:[-.098,.13,0],BootR:[.098,.13,0]
+  },triangles:10000,materials:1},
   corsair:{nodes:{CorsairExterior:origin},triangles:5200,materials:1},
   cockpit:{nodes:{CockpitKit:origin},triangles:5000,materials:2,draws:2},
   catalina:{nodes:{CatalinaFittings:origin},triangles:8500,materials:1},

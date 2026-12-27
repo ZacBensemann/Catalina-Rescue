@@ -13,11 +13,25 @@
 }
 #skydive-panel[hidden],#skydive-panel [hidden],
 body:has(#lobby-root:not(.hidden),#photo-mode[open],#flight-settings[open],#control-remapper[open],#hud-end-modal:not(.hidden)) #skydive-panel,
-#skydive-panel[data-phase=briefing] :is(.jump-stats,#jump-bearing,.jump-steer),
-#skydive-panel[data-phase=landed] .jump-controls,
-html.touch-flight #jump-action kbd {display:none}
+#skydive-panel[data-phase=briefing] :is(.jump-stats,#jump-bearing,.jump-steer,.jump-view),
+#skydive-panel[data-phase=landed] :is(.jump-controls,.jump-view),
+#skydive-panel.jump-flare-now #jump-look,
+html.touch-flight #skydive-panel kbd {display:none}
 body:has(#skydive-panel:not([hidden],[data-phase=briefing])) #hud-root { visibility:hidden }
 body:has(#skydive-panel:not([hidden],[data-phase=briefing])) #hud-root :is(#btn-hud-lobby,#hud-end-modal) { visibility:visible }
+/* The shared menu button has one text node including its keyboard shortcut.
+   Keep its handler and underlying label intact when touch controls are active. */
+html.touch-flight body:has(#skydive-panel:not([hidden],[data-phase=briefing])) #hud-root #btn-hud-lobby {
+  min-height:44px;
+  min-width:58px;
+  font-size:0;
+  letter-spacing:0;
+}
+html.touch-flight body:has(#skydive-panel:not([hidden],[data-phase=briefing])) #hud-root #btn-hud-lobby::after {
+  content:"MENU" / "";
+  font-size:11px;
+  letter-spacing:.5px;
+}
 body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {display:none!important}
 #skydive-panel:not([data-phase=briefing]) .jump-card,
 #skydive-panel[data-phase=briefing] {
@@ -52,7 +66,7 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
 }
 #skydive-panel .jump-stats {
   display:grid;
-  grid-template-columns:repeat(3,1fr);
+  grid-template-columns:repeat(4,minmax(0,1fr));
   margin:6px 0;
   font-size:11px;
   color:#b7d8e9;
@@ -64,6 +78,7 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
   font-size:18px;
   white-space:nowrap;
 }
+#skydive-panel .jump-stats small {font-size:.68em; font-weight:650}
 #skydive-panel.jump-flare-now {--jump-tone:#ffc16d}
 #skydive-panel.jump-flare-now :is(#jump-agl,#jump-hint) {color:var(--jump-tone)}
 #skydive-panel:not([data-phase=briefing],[data-phase=landed]) .jump-controls {
@@ -73,7 +88,7 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
   align-items:center;
   justify-content:space-between;
 }
-#skydive-panel .jump-steer { display:flex; gap:8px }
+#skydive-panel .jump-steer {display:flex; gap:8px; max-width:32%}
 #skydive-panel button {
   pointer-events:auto;
   touch-action:none;
@@ -98,12 +113,56 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
   color:#062031;
 }
 #skydive-panel button:disabled {cursor:default; color:#afc6d2}
-#jump-action kbd {
+#skydive-panel kbd {
   padding:2px 4px;
   margin-left:8px;
   border:1px solid currentColor;
   border-radius:3px;
   font:650 12px/1 system-ui;
+}
+#skydive-panel .jump-steer button {
+  display:grid;
+  place-items:center;
+  align-content:center;
+  min-width:clamp(48px,8vw,64px);
+}
+#skydive-panel .jump-steer kbd {
+  min-width:0;
+  max-width:108px;
+  margin:3px 0 0;
+  color:#aee4f9;
+  border-color:#acd5e566;
+  overflow-wrap:anywhere;
+}
+#skydive-panel .jump-steer button:active kbd,
+#skydive-panel.jump-flare-now #jump-flare kbd {color:inherit; border-color:currentColor}
+#skydive-panel .jump-view {
+  position:fixed;
+  inset:calc(15px + env(safe-area-inset-top)) auto auto max(15px,var(--jump-inset));
+  display:grid;
+  justify-items:start;
+  gap:4px;
+  max-width:min(245px,calc(50vw - 175px));
+}
+#skydive-panel #jump-camera {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  max-width:100%;
+  gap:6px;
+  font-size:13px;
+}
+#jump-camera svg {flex:none}
+#skydive-panel #jump-camera kbd {margin:0; overflow-wrap:anywhere}
+#jump-look {
+  padding:4px 7px;
+  border-radius:5px;
+  font-size:12px;
+  color:#d5e9f5;
+  background:#041826d9;
+  text-align:left;
+  text-wrap:balance;
 }
 #skydive-panel[data-phase=briefing]:not([hidden]) {
   top:calc(80px + env(safe-area-inset-top));
@@ -131,14 +190,34 @@ body:has(#skydive-panel:not([hidden],[data-phase=briefing])) .flight-map {displa
   #skydive-panel .jump-stats b {font-size:15px}
   #skydive-panel button {min-height:46px; min-width:48px; font-size:14px; padding:3px 5px}
   #skydive-panel .jump-steer {gap:5px}
+  #skydive-panel .jump-steer kbd {font-size:11px; max-width:78px}
+  #skydive-panel .jump-view {top:calc(6px + env(safe-area-inset-top));left:var(--jump-inset)}
+  #skydive-panel #jump-camera,#jump-look {font-size:12px}
+}
+@media(max-width:640px) {
+  #skydive-panel:not([data-phase=briefing]) .jump-card {top:calc(56px + env(safe-area-inset-top))}
+  #skydive-panel .jump-view {
+    display:flex;
+    align-items:center;
+    max-width:calc(100vw - 2 * var(--jump-inset) - 76px);
+  }
+  #jump-look {font-size:11px; line-height:1.2}
+  #jump-camera span {white-space:nowrap}
 }
 @media(max-width:540px) {
-  #skydive-panel:not([data-phase=briefing]) .jump-card {top:calc(56px + env(safe-area-inset-top))}
   #skydive-panel[data-phase=briefing]:not([hidden]) {top:calc(114px + env(safe-area-inset-top))}
+  #skydive-panel .jump-steer {max-width:48%}
   #skydive-panel:not([data-phase=briefing]) #jump-action {
     position:absolute;
     left:50%;
     transform:translateX(-50%);
-    bottom:56px;
+    bottom:calc(100% + 8px);
   }
+}
+@media(max-width:375px) {
+  #skydive-panel .jump-stats b {font-size:14px}
+  #jump-camera svg {display:none}
+  #skydive-panel #jump-camera {flex:none; font-size:11px; gap:3px}
+  #skydive-panel #jump-camera kbd {font-size:10px; padding:2px}
+  #jump-look {padding:2px 4px}
 }

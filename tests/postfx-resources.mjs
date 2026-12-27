@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera, Scene} from 'three';
 import {PostFX} from '../src/graphics/PostFX.ts';
+import {Skydive} from '../src/game/Skydive.ts';
 
 // These are real Three.js render targets and shader materials. Only the
 // renderer's size queries are stubbed, so the tests need no graphics context.
@@ -56,6 +57,29 @@ test('Spray and negative G recover in the existing grade pass without extra rend
     for(let frame=120;frame<720;frame++)fx.updateEffects(1/60,1,0,frame/60);
     assert.ok(uWetness.value<.01 && uGForce.value>.99);
     assert.deepEqual(fx.composer.passes,passes);
+    assert.deepEqual(targets(),initial);
+  }finally{fx.dispose();}
+});
+
+test('Freefall surges at exit, builds with speed and fades as the canopy fills',()=>{
+  const {fx,targets}=setup(),initial=targets();
+  const jumper=new Skydive(0,1600,0,0);
+  const fly=(time,deploy=false)=>{
+    jumper.step(time,0,0,deploy,()=>0);
+    fx.updateEffects(time,1,0,0,jumper.rush);
+    return fx.gradePass.uniforms.uFreefall.value;
+  };
+  try{
+    const exit=fly(.22),settled=fly(1),terminal=fly(10);
+    assert.ok(exit>.65 && settled<exit && terminal>.97);
+    assert.ok(fly(.45,true)<.5);
+    assert.equal(fly(1.55),0);
+    assert.equal(jumper.phase,'canopy');
+    jumper.step(6,1,1,false,()=>0);
+    assert.equal(jumper.rush,0);
+    fx.updateEffects(.03,1,0,0,1);
+    fx.updateEffects(.03,1,0,0);
+    assert.equal(fx.gradePass.uniforms.uFreefall.value,0);
     assert.deepEqual(targets(),initial);
   }finally{fx.dispose();}
 });

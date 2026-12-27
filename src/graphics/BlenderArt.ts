@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // Keep the URL list static for Vite. Nothing is fetched until a matching
 // local aircraft, ship, rock or wreck is constructed.
 const files={
+  jumper:new URL('./art/jumper.glb',import.meta.url),
   corsair:new URL('./art/corsair.glb',import.meta.url),
   cockpit:new URL('./art/cockpit.glb',import.meta.url),
   catalina:new URL('./art/catalina.glb',import.meta.url),

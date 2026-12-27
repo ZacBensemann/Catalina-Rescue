@@ -8,6 +8,7 @@ import { spitfireExterior } from './SpitfireExterior.ts';
 import { deflectAirfoil, hingeAirfoil } from './FighterControls.ts';
 import { FlightPanel } from './FlightPanel.ts';
 import { addCockpitDetails } from './CockpitDetails.ts';
+import {aviator} from './Aviator.ts';
 import { propellerBlades, propellerTexture } from '../graphics/Propeller.ts';
 import type { Livery } from '../game/Livery';
 
@@ -983,15 +984,7 @@ export class LandPlane {
   private exterior(model:Model,paint:THREE.Material){
     const {trim,alloy,rubber}=this;
     const c=this.cessna,f=this.corsair,m=this.mustang;
-    const {x,y,z}=this.eye;
     for(const side of [-1,1]){
-      // Headset, chin strap, webbing and buckle. Keep these on the pilot
-      // object so changing to first person never puts them across the lens.
-      this.rod([x+side*.119,y,z],[x+side*.169,y,z],.067,rubber,this.pilot);
-      this.rod([x+side*.165,y,z],[x+side*.18,y,z],.047,trim,this.pilot);
-      this.rod([x+side*.139,y-.041,z],[x+side*.063,y-.143,z-.062],.012,rubber,this.pilot);
-      this.rod([x+side*.109,y-.12,z+.087],[x+side*.104,.69,z+.15],.031,alloy,this.pilot);
-      this.box([.071,.047,.028],[x+side*.104,.71,z+.15],trim,this.pilot);
       if(c){
         // Cabin access tread and its two brackets, sill latch and cowling vents.
         this.box([.18,.027,.45],[side*.747,-.665,.31],trim);
@@ -1251,8 +1244,9 @@ export class LandPlane {
       new THREE.SphereGeometry(1,24,14,0,tau,0,Math.PI/2);
     const canopy = this.part(shell,glass,[0,c?.86:.61,c?.19:1.25],this.pilot);
     if (!c) canopy.scale.set(.50,.72,1.22);
-    const upholstery = finish(c?0x825c43:0x4d4230,0.04,.82);
-    const cap = finish(0x584b38,.14,.78);
+    // Remote models share the helmet finish with the seat back. Keep the
+    // civilian navy and period leather readable through the tinted glass.
+    const upholstery = finish(this.dash?(c?0x825c43:0x4d4230):(c?0x243952:0x644334),0.04,.82);
     for (const s of [-1,1]) {
       if(c) {
         this.rod([s*.54,.51,-1.02],[s*.52,1.24,-.58],.035,paint,cabin);
@@ -1292,11 +1286,18 @@ export class LandPlane {
       }
       this.box([.47,.58,.118],[0,.68,1.6],upholstery,cabin);
     }
-    const jacket = this.part(new THREE.SphereGeometry(.245,16,10),cap,[this.eye.x,.651,this.eye.z],this.pilot);
-    jacket.scale.set(.88,1.35,.67);
-    const helmet = this.part(new THREE.SphereGeometry(.149,18,12),upholstery,[this.eye.x,this.eye.y,this.eye.z],this.pilot);
-    helmet.scale.y = 1.11;
-    this.box([.244,.063,.119],[this.eye.x,this.eye.y+.014,this.eye.z-.078],this.rubber,this.pilot);
+    if(this.dash){
+      const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.81});
+      const crew=this.part(aviator(c?'civilian':'period'),cloth,this.eye.toArray(),this.pilot);
+      crew.name='Seated aviator';
+    }else{
+      // Remote aircraft use the original lightweight silhouette batches.
+      const jacket=this.part(new THREE.SphereGeometry(.245,16,10),finish(c?0x254e6b:0x676846,.04,.81),
+        [this.eye.x,.651,this.eye.z],this.pilot);
+      jacket.scale.set(.88,1.35,.67);
+      this.part(new THREE.SphereGeometry(.149,18,12),upholstery,this.eye.toArray(),this.pilot).scale.y=1.11;
+      this.box([.244,.063,.119],[this.eye.x,this.eye.y+.014,this.eye.z-.078],this.rubber,this.pilot);
+    }
     // The cockpit panel is wider than the tapered front of the Corsair's
     // windscreen. Use a rounded shroud under the glass for the exterior.
     const panel=this.corsair && this.dash ? this.cockpitGroup : cabin;

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {pacificMaps,readPacificMap} from '../world/PacificMaps';
 import {highlandHeight} from '../../server/highlands.mjs';
 import {alpineColor} from './AlpineSurface';
+import {groveCards} from './DispatchGroves.ts';
 
 type Island = {x:number,z:number,r:number,h:number,seed:number};
 
@@ -170,6 +171,62 @@ function beech(grid:T.PlaneGeometry,yaw:number){
   }
   wood.count=count;
   wood.name='Piopiotahi · beech canopy';
+  return wood;
+}
+
+// One static grove batch for all the land in a preview. The grids already
+// include the lake-view rotations, so sample the rendered triangles directly.
+function previewGroves(land:T.Group,map:string,alpine:boolean,mist:number){
+  const limit=2400,perGrid=Math.floor(limit/land.children.length);
+  const pine=map==='fjord'||map==='rift',reef=map==='coral';
+  const scale=alpine?18:map==='reach'?9:reef?3.7:4.85;
+  const palette=pine?[0x2f624c,0x417657,0x648551]:
+    alpine?[0x486346,0x677845,0x8b9559]:
+    reef?[0x628937,0x8eae46,0xa9bc5f]:[0x397946,0x54853c,0x79a344];
+  const wood=groveCards(limit,pine,!alpine);
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3();
+  const matrix=new T.Matrix4(),size=new T.Vector3(),tint=new T.Color();
+  const haze=new T.Color().setRGB(.28,.43,.56);
+  let seed=7141,count=0;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(const grid of land.children as T.Mesh<T.PlaneGeometry>[]){
+    const g=grid.geometry,p=g.attributes.position,idx=g.index!.array;
+    const {widthSegments:n,heightSegments:m}=g.parameters;
+    const end=count+perGrid;
+    // A common centre, colour and age for each thicket, with gaps between
+    // stands. Offsets in grid space keep the group together on rotated hills.
+    for(let j=0;j<perGrid*3 && count<end;j++){
+      const cx=random()*n,cz=random()*m,age=.74+.58*random(),tone=random();
+      const stems=3+Math.floor(random()*6);
+      for(let k=0;k<stems && count<end;k++){
+        const u=cx+(random()-.5)*2.4,v=cz+(random()-.5)*2.4;
+        if(u<0||u>=n||v<0||v>=m)continue;
+        const x=Math.floor(u),z=Math.floor(v),dx=u-x,dz=v-z;
+        const second=dx+dz>1;
+        const i=6*(z*n+x)+(second?3:0);
+        // PlaneGeometry splits each quad as (NW,SW,NE) and (SW,SE,NE).
+        a.fromBufferAttribute(p,idx[i]);
+        if(a.y<0||a.y>850)continue;
+        b.fromBufferAttribute(p,idx[i+1]).sub(a);
+        c.fromBufferAttribute(p,idx[i+2]).sub(a);
+        const area=Math.abs(b.x*c.z-b.z*c.x);
+        if(Math.hypot(b.y*c.z-b.z*c.y,b.x*c.y-b.y*c.x)>area*(alpine?.86:1.08))continue;
+        q.copy(a).addScaledVector(b,second?dx+dz-1:dz).addScaledVector(c,second?1-dz:dx);
+        q.add(grid.position);
+        const distance=Math.hypot(q.x,q.z);
+        if(q.y<(alpine?9:4)||q.y>575+random()*200||distance>7200)continue;
+        const r=scale*age*(.63+.66*random());
+        size.set(r,r*(pine?1.48:reef?.75:1.04)*(.79+random()*.51),r*(.71+.43*random()));
+        matrix.makeRotationY(random()*Math.PI*2).scale(size).setPosition(q);
+        wood.setMatrixAt(count,matrix);
+        const shade=Math.floor(3*(tone*.72+.28*random()));
+        tint.setHex(palette[shade]).multiplyScalar(.76+.59*random());
+        wood.setColorAt(count++,tint.lerp(haze,1-Math.exp(-mist*distance)));
+      }
+    }
+  }
+  wood.count=count;
+  wood.name='Preview hillside groves';
   return wood;
 }
 
@@ -469,6 +526,7 @@ export class DispatchLandscape {
       island.position.set(d.x,0,d.z);
       this.group.add(island);
     }
+    if(!fiord)this.group.add(previewGroves(this.group,map,alpine,uniforms.mist.value));
     const surface=material(water);
     if(lake)surface.defines={LAKE:1};
     this.ocean=new T.Mesh(new T.PlaneGeometry(26000,26000).rotateX(-Math.PI/2),surface);

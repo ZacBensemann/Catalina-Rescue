@@ -1,6 +1,8 @@
 import {
   CONTROL_BINDINGS_EVENT, formatKeyCode, getEffectiveKey, loadControlBindings, type KeyAction,
 } from '../input/ControlBindings.ts';
+import {actionLabel} from '../input/ActionLabels.ts';
+import {pads,type PilotMode} from '../input/Devices.ts';
 
 // InputManager also accepts these keys unless another action claims them.
 const alternatives: Partial<Record<KeyAction, string[]>> = {
@@ -15,8 +17,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener(CONTROL_BINDINGS_EVENT, () => { hints = ''; });
 }
 
-export function briefingKeys() {
-  const bindings = loadControlBindings();
+export function briefingKeys(bindings=loadControlBindings()) {
   const claimed = new Set(Object.values(bindings.keys));
   return function key(action: KeyAction) {
     const code = getEffectiveKey(bindings, action) ||
@@ -29,6 +30,37 @@ export function briefingKeys() {
     }
     return label;
   };
+}
+
+/** Take one consistent snapshot for a complete set of pilot instructions.
+ * A seat selection only overrides the automatic device in Auto mode. */
+export function flightKeys(mode:PilotMode='auto',seat?:number,inverted=false,devices:readonly (Gamepad|null)[]=pads()){
+  const bindings=loadControlBindings();
+  const keyboard=briefingKeys(bindings);
+  const primary=mode==='auto' && seat!==undefined?devices[seat]??undefined:undefined;
+  if(mode==='keyboard' || mode==='touch' || !devices.some(p=>p?.connected))return keyboard;
+  return (action:KeyAction)=>{
+    const label=actionLabel(action,bindings,mode,devices,primary,inverted);
+    return label==='Unbound'?keyboard(action):label;
+  };
+}
+
+export function directions(first:string,second:string){
+  if(first===second)return first;
+  if(first.slice(0,-1)===second.slice(0,-1) && / [←→↑↓]$/.test(first) && / [←→↑↓]$/.test(second))
+    return first+second.slice(-1);
+  return first+' / '+second;
+}
+
+export function controllerHints(key:ReturnType<typeof flightKeys>){
+  return [
+    directions(key('pitchDown'),key('pitchUp'))+' pitch',
+    directions(key('rollLeft'),key('rollRight'))+' roll',
+    directions(key('yawLeft'),key('yawRight'))+' rudder',
+    directions(key('throttleUp'),key('throttleDown'))+' power',
+    key('fire')+' fire',key('camera')+' camera',key('groundBrake')+' brake',key('assist')+' assist',
+    directions(key('flapsUp'),key('flapsDown'))+' flaps',directions(key('trimUp'),key('trimDown'))+' trim'
+  ].join(' · ');
 }
 
 export function keyboardHints(): string {

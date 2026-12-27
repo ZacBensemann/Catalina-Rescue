@@ -1,4 +1,5 @@
 type Pen=CanvasRenderingContext2D;
+export type HedgeSpan=(x:number,start:number,end:number)=>void;
 
 const orchard=['#526949','#678053','#7b794c','#496344'];
 const pasture=['#8c9260','#ad9d69','#73885c','#977453','#a4a874','#809562','#b5a475','#826851'];
@@ -182,7 +183,8 @@ function waterwaysAndRoads(p:Pen){
 }
 
 function plot(p:Pen,x:number,y:number,w:number,h:number,rows:boolean,across:boolean,
-  colour:string,hedge:boolean,ditch:boolean,plants:HTMLCanvasElement[],belts:HTMLCanvasElement,detail:()=>number){
+  colour:string,hedge:boolean,ditch:boolean,plants:HTMLCanvasElement[],belts:HTMLCanvasElement,detail:()=>number,
+  boundary?:HedgeSpan){
   p.save();
   p.translate(x,y);
   p.fillStyle=colour;
@@ -212,7 +214,12 @@ function plot(p:Pen,x:number,y:number,w:number,h:number,rows:boolean,across:bool
   if(gate>0)farmTrack(p,w,h,gate,detail);
   if(hedge){
     const sx=12*Math.floor(detail()*8),sy=detail()*44;
-    const strip=(a:number,b:number)=>p.drawImage(belts,sx,sy+2*a,8,2*(b-a),-.26,a,4,b-a);
+    const strip=(a:number,b:number)=>{
+      p.drawImage(belts,sx,sy+2*a,8,2*(b-a),-.26,a,4,b-a);
+      // The strip's left edge is the pivot for the field skew. Its path
+      // stays north-south, with the same openings as the painted farm gates.
+      boundary?.((x-512)/.128,(y+a-512)/.128,(y+b-512)/.128);
+    };
     if(gate>0)strip(0,gate-1.2);
     strip(gate>0?gate+1.2:0,h-2);
   }
@@ -225,7 +232,7 @@ function plot(p:Pen,x:number,y:number,w:number,h:number,rows:boolean,across:bool
 
 /** Bake the existing 8 km ground tile. Preserve the caller's scale so
  * terrain UVs and later tree shadows share the same logical 1024 square. */
-export function paintTasmanFields(pen:Pen){
+export function paintTasmanFields(pen:Pen,boundary?:HedgeSpan){
   // Original plot generator immediately after the 601 x 801 terrain samples.
   // Additional paint never consumes a plot, scenery or collision RNG sample.
   const rand=sequence(1361430743),detail=sequence(84211);
@@ -250,7 +257,7 @@ export function paintTasmanFields(pen:Pen){
       const ditch=rand()<.28;
       if(y<996){
         const seed=Math.imul(x*1080+y+29,0x9e3779b1);
-        plot(pen,x,y,w,h,rows,across,colour,hedge,ditch,plants,belts,sequence(seed));
+        plot(pen,x,y,w,h,rows,across,colour,hedge,ditch,plants,belts,sequence(seed),boundary);
         // Repeat only the first headlands under the lower edge of each
         // skewed strip, so the same rows continue across the tile seam.
         if(y<25){

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {aviator} from '../entities/Aviator.ts';
 import type {LoadoutConfig} from '../types';
 
 // Station along the hull, half-beam, sill, crown and inner deck, in local metres.
@@ -29,7 +30,7 @@ function shell(rows:T.Vector3[][]) {
 /** Chase-only hardware. Two batches, both hidden with the rest of the hull in FPV. */
 export function addCatalinaCanopy(parent:T.Group,glass:T.Material,turret:LoadoutConfig['turret'],paint=0x8395a1) {
   const opaque:T.BufferGeometry[]=[];
-  const dark=0x17232a, steel=0x76858a, rubber=0x101921, bronze=0x89613f;
+  const dark=0x17232a, steel=0x76858a, rubber=0x101921;
   const up=new T.Vector3(0,1,0);
   function add(g:T.BufferGeometry,tint:number) {
     g.deleteAttribute('uv');
@@ -56,21 +57,15 @@ export function addCatalinaCanopy(parent:T.Group,glass:T.Material,turret:Loadout
     for(const i of [0,2,4,6,8])strut(panes[j-1][i],row[i],(i===0||i===8) ? .043 : .023,paint);
   }
   // The solid flying-boat hull runs beneath the glass. A dark coaming just
-  // above its curved skin provides contrast for the two headset silhouettes.
+  // above its curved skin provides contrast for the two flight crew.
   const liner=stations.map(([z,w,y,,deck],i)=>i===0 || i===stations.length-1 ? panes[i] :
     arch.map(([x])=>new T.Vector3(w*x,y+(deck-y)*(1-x*x),z)));
   add(shell(liner),dark);
-  for(const x of [-.39,.39]){
-    add(new T.SphereGeometry(.23,10,6).scale(1,.68,.72).translate(x,1.707,-4.80),0x474532);
-    add(new T.SphereGeometry(.17,12,8).scale(.95,1.13,1).translate(x,1.956,-4.81),bronze);
-    add(new T.BoxGeometry(.27,.062,.064).translate(x,1.978,-4.955),rubber);
-    for(const sign of [-1,1]){
-      add(new T.CylinderGeometry(.075,.075,.044,10).rotateZ(Math.PI/2)
-        .translate(x+sign*.15,1.949,-4.80),rubber);
-    }
-    add(new T.TorusGeometry(.159,.018,5,12,Math.PI).scale(1,1.25,1)
-      .translate(x,1.95,-4.8),rubber);
-  }
+  // Bake both stations into the existing chase-only frame draw. The
+  // copilot looks slightly to starboard while the pilot faces forward.
+  const crew=aviator('period',true);
+  opaque.push(crew.clone().translate(-.39,1.956,-4.81),
+    crew.rotateY(-.17).translate(.39,1.947,-4.81));
 
   // Glazed bow cupola around a recessed dark cradle. The existing muzzle
   // centres, weapon lengths and diameters stay on their original axes.

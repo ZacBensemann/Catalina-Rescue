@@ -829,6 +829,7 @@ export class GameEngine {
   private jump?:JumpFlight;
   private jumpResult?:HudSnapshot['jumpResult'];
   private clearJump(){
+    if(this.jump)this.input.jumpMode=false;
     this.jump?.dispose();
     this.jump=undefined;
     this.jumpResult=undefined;
@@ -840,6 +841,7 @@ export class GameEngine {
     if(!jump.state)return false;
     const plane=this.landPlane??this.aircraft;
     if(leaving){
+      this.input.jumpMode=true;
       this.stopRadio();
       this.endInspection();
       this.touch?.reset();
@@ -848,11 +850,11 @@ export class GameEngine {
     }
     this.simTime+=dt;
     const control=this.input.getPilotInput(this.config.seats.pilot,true);
-    const done=jump.step(dt,control?.roll??0,(control?.pitch??0)*(this.config.invertPitch?1:-1),deploy,plane.root,f);
+    const done=jump.step(dt,control?.roll??0,(control?.pitch??0)*(this.input.invertPitch?1:-1),deploy,plane.root,f);
     const weather=this.weatherSystem.update(dt,this.simTime,f.position);
     this.tasman!.update(this.weatherSystem.night,weather.windX,weather.windZ,this.simTime,f.position);
     this.world.update(this.simTime,dt,false,f.position,undefined,false,weather);
-    this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
+    this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime,jump.rush);
     if(done){
       const {score,distance,safe}=jump.state;
       this.jumpResult={score,distance,safe};
@@ -860,6 +862,7 @@ export class GameEngine {
       this.impactReason=jump.obstacle;
       this.missionState=safe && distance<=DZ_RADIUS?'victory':'defeat';
       jump.dispose();
+      this.input.jumpMode=false;
       this.jump=undefined;
       this.emitHud(weather);
     }
@@ -898,7 +901,7 @@ export class GameEngine {
       this.stopRadio();
     }
     this.bailTap=false;
-    this.bailPanel!.update(p.y,ready,!!this.chute,this.input.bailKeyLabel());
+    this.bailPanel!.update(p.y,ready,!!this.chute,this.input.keyLabel('bail'));
     if(!this.chute)return false;
     this.simTime+=dt;
     const weather=this.weatherSystem.update(dt,this.simTime,p);
@@ -989,7 +992,7 @@ export class GameEngine {
     r.scene.update(dt,status,this.camera);
     this.world.update(this.simTime,dt,false,this.camera.position,undefined,false,weather);
     this.postFX.updateEffects(dt,1,weather.rainIntensity,this.simTime);
-    r.panel.update(status,this.input.bailKeyLabel());
+    r.panel.update(status,this.input.keyLabel('bail'));
     if(status.phase==='lost'||status.phase==='saved'){
       r.end+=dt;
       if(r.end>=1.5){
@@ -1869,6 +1872,7 @@ export class GameEngine {
 
   public toggleCameraMode(): void {
     if(this.vr.busy)return;
+    if(this.jump?.state){this.jump.toggleCamera();return;}
     this.endInspection();
     if (this.landPlane) {
       const mode=this.cameraRig.getMode();
@@ -2200,7 +2204,7 @@ export class GameEngine {
         if(state.bailed && survivor.y>0)this.arena.steerBail(this.canopyTurn || canopy?.roll || 0);
       }else this.canopyTurn=0;
       this.beaconHeld=bailHeld;
-      this.arena.holdBail(dt,bailHeld,this.input.bailKeyLabel());
+      this.arena.holdBail(dt,bailHeld,this.input.keyLabel('bail'));
       const hull=state.hp*this.aircraft.maxHull/100;
       if(state.spawn){
         this.sound.stopSinking();

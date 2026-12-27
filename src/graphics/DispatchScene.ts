@@ -3,7 +3,7 @@ import type {Livery} from '../game/Livery';
 import type {MissionConfig,WeatherPreset} from '../types';
 import {HangarModel} from './HangarModel';
 import {DispatchLandscape,wanakaViews,milfordViews} from './DispatchLandscape';
-import {dispatchJumper} from './DispatchJumper';
+import {DispatchJumper} from './DispatchJumper';
 import {DispatchProps} from './DispatchProps';
 
 export type DispatchOptions={
@@ -63,7 +63,7 @@ export class DispatchScene {
   private plane?:HangarModel;
   private world?:DispatchLandscape;
   private props?:DispatchProps;
-  private jumper?:ReturnType<typeof dispatchJumper>;
+  private jumper?:DispatchJumper;
   private current?:DispatchOptions;
   private visible=true;
   private disposed=false;
@@ -129,7 +129,7 @@ export class DispatchScene {
       this.props=new DispatchProps(this.scene,options.fjord?{...options,start:sceneryStart(options)}:options);
     }
     if(options.skydive && !this.jumper){
-      this.jumper=dispatchJumper();
+      this.jumper=new DispatchJumper();
       this.scene.add(this.jumper);
     }else if(!options.skydive)this.releaseJumper();
     this.current={...options};
@@ -311,9 +311,7 @@ export class DispatchScene {
 
   private releaseJumper(){
     if(!this.jumper)return;
-    this.jumper.removeFromParent();
-    this.jumper.geometry.dispose();
-    this.jumper.material.dispose();
+    this.jumper.dispose();
     this.jumper=undefined;
   }
 

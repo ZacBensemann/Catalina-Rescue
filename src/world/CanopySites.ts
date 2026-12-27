@@ -23,11 +23,15 @@ export function shapeCanopy(map:PacificMap,matrix:Matrix4,tint:Color){
   const grove=.55*Math.sin((x+.47*z)*frequency+y*.012)
     +.45*Math.cos((z-.31*x)*frequency*1.52);
   const variation=Math.sin(2.17*x+1.76*z+5.98*y);
+  // Local flushes of coppery new growth interrupt the blue-green stands.
+  // Keep pigment independent of tree shape so siblings of the same height
+  // don't all change colour together. Apply to both detail levels.
+  const flush=Math.sin(.218*x-.173*z+.041*y);
   const rise=MathUtils.smoothstep(variation+.38*grove,.91,1.36);
   const exposure=MathUtils.smoothstep(y,150,800);
   const growth=1+.20*grove+.085*variation+.24*rise-.14*exposure;
   matrix.scale(scale.set(spread*(1+.14*variation),height*growth,spread*(1-.13*variation)));
-  tint.r*=red*(1-.23*grove+.1*exposure);
-  tint.g*=1+.09*variation-.065*grove;
-  tint.b*=blue*(1+.19*grove);
+  tint.r*=red*(.91-.21*grove+.1*exposure+.17*flush);
+  tint.g*=.96+.08*variation-.065*grove+.04*flush;
+  tint.b*=blue*(1.13+.19*grove-.21*flush);
 }

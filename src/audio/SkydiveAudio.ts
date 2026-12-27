@@ -2,7 +2,7 @@ import type {Skydive} from '../game/Skydive.ts';
 
 // Reuse SoundEngine's noise and output. This layer owns neither the audio
 // context nor the user's volume, so a mute also silences scheduled sounds.
-function wind(ctx:AudioContext,noise:AudioBuffer,output:GainNode,rate:number,low:boolean){
+function wind(ctx:AudioContext,noise:AudioBuffer,output:GainNode,rate:number,low:boolean,side=0){
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
   source.buffer=noise;
   source.loop=true;
@@ -10,15 +10,21 @@ function wind(ctx:AudioContext,noise:AudioBuffer,output:GainNode,rate:number,low
   filter.type=low?'lowpass':'bandpass';
   filter.Q.value=low?1.8:.65;
   gain.gain.value=0;
-  source.connect(filter).connect(gain).connect(output);
-  source.start(ctx.currentTime,low?0:noise.duration*.41);
-  return {source,filter,gain};
+  const pan=side && ctx.createStereoPanner?.();
+  source.connect(filter).connect(gain);
+  if(pan){
+    pan.pan.value=side;
+    gain.connect(pan).connect(output);
+  }else gain.connect(output);
+  source.start(ctx.currentTime,low?0:noise.duration*(side>0?.73:.41));
+  return {source,filter,gain,pan};
 }
 
 function layers(ctx:AudioContext,output:AudioNode,noise:AudioBuffer){
   const bus=ctx.createGain();
   bus.connect(output);
-  return {ctx,noise,bus,pressure:wind(ctx,noise,bus,.57,true),rush:wind(ctx,noise,bus,1.03,false)};
+  return {ctx,noise,bus,pressure:wind(ctx,noise,bus,.57,true),
+    rush:wind(ctx,noise,bus,1.03,false,-.66),wake:wind(ctx,noise,bus,.91,false,.66)};
 }
 
 export class SkydiveAudio {
@@ -68,7 +74,7 @@ export class SkydiveAudio {
   update(s:Skydive,dt:number){
     const bed=this.bed;
     if(!bed || this.paused || !Number.isFinite(dt) || dt<=0)return;
-    const {ctx,pressure,rush}=bed;
+    const {ctx,pressure,rush,wake}=bed;
     const changed=this.phase!==s.phase;
     const canPlay=ctx.state==='running';
     const turning=this.phase?Math.min(1,Math.abs(s.yaw-this.lastYaw)/dt*.6):0;
@@ -77,7 +83,11 @@ export class SkydiveAudio {
     this.time+=dt;
     if(s.phase==='freefall')this.flared=false;
     if(changed && canPlay){
-      if(s.phase==='opening'){
+      if(s.phase==='freefall'){
+        // A short gust at the door, then a low pulse as the slipstream hits.
+        this.burst(0,.72,760,2750,.35,.09);
+        this.burst(.09,.64,260,75,.72,.04);
+      }else if(s.phase==='opening'){
         // Lines running out, followed by the two sides of the canopy filling.
         this.burst(0,.36,4200,850,.52);
         this.burst(.11,.47,970,260,.56,.025);
@@ -102,22 +112,28 @@ export class SkydiveAudio {
       }
     }
     if(!canPlay || (!changed && this.time<this.next))return;
-    // Smooth the two persistent layers at 25 Hz. No per-frame audio nodes.
+    // Smooth the persistent layers at 25 Hz. No per-frame audio nodes.
     this.next=this.time+.04;
     const now=ctx.currentTime;
     if(s.phase==='landed'){
       pressure.gain.gain.setTargetAtTime(0,now,.075);
       rush.gain.gain.setTargetAtTime(0,now,.05);
+      wake.gain.gain.setTargetAtTime(0,now,.05);
       this.next=Infinity;
       return;
     }
-    const speed=Math.min(1,Math.hypot(s.speed,s.vy)/50);
+    const speed=Math.min(1,s.airspeed/50);
     const flutter=1+.11*Math.sin(this.time*6.2)+.055*Math.sin(this.time*13.7);
     const turbulence=flutter+.18*turning;
     pressure.filter.frequency.setTargetAtTime(90+185*speed*turbulence,now,.09);
-    pressure.gain.gain.setTargetAtTime((.08+.94*speed)*flutter,now,.075);
-    rush.filter.frequency.setTargetAtTime(470+1250*speed+300*turning,now,.06);
-    rush.gain.gain.setTargetAtTime((.04+.32*speed)*turbulence,now,.065);
+    const blast=s.rush,swirl=.17*Math.sin(this.time*3.73)+.09*Math.sin(this.time*8.44);
+    pressure.gain.gain.setTargetAtTime((.08+.75*speed+.26*blast)*flutter,now,.075);
+    const hiss=(.02+.16*speed+.15*blast)*turbulence;
+    const frequency=470+1100*speed+280*turning+610*blast;
+    rush.filter.frequency.setTargetAtTime(frequency*(1+swirl*.5),now,.06);
+    wake.filter.frequency.setTargetAtTime(frequency*(1-swirl*.6),now,.06);
+    rush.gain.gain.setTargetAtTime(hiss*(1+swirl),now,.065);
+    wake.gain.gain.setTargetAtTime(hiss*(1-swirl),now,.065);
   }
 
   pause(paused:boolean){
@@ -135,11 +151,12 @@ export class SkydiveAudio {
     this.bed=undefined;
     for(const event of this.events)event.stop();
     this.events.clear();
-    for(const voice of [bed.pressure,bed.rush]){
+    for(const voice of [bed.pressure,bed.rush,bed.wake]){
       voice.source.stop();
       voice.source.disconnect();
       voice.filter.disconnect();
       voice.gain.disconnect();
+      if(voice.pan)voice.pan.disconnect();
     }
     bed.bus.disconnect();
     this.phase=undefined;

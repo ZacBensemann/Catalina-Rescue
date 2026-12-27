@@ -32,7 +32,7 @@ export class Queenstown {
     const {chart,rgb}=paintAlpineChart(grid,false,alpineColor);
     this.chart=chart;
     this.lights=createQueenstownAirport(scene,this.contacts,detailed);
-    createQueenstownForest(scene,this.height,detailed);
+    createQueenstownForest(scene,this.height,detailed,{grid,rgb});
     const district=createQueenstownDistrict(scene,this.height,detailed);
     this.updateTiles=createAlpineTiles(scene,grid,rgb,alpineSurface(detailed,district),detailed);
   }

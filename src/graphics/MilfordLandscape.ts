@@ -50,7 +50,9 @@ function canopy(detailed:boolean){
 }
 
 function forest(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],random:()=>number){
-  const capacity=detailed?3000:1810;
+  // Reserve solid crowns for low passes. Spend the remaining triangle budget
+  // on contiguous stands up the valley walls, where trunks are subpixel.
+  const capacity=detailed?1820:1200;
   const trees=new T.InstancedMesh(canopy(detailed),new T.MeshLambertMaterial({vertexColors:true,emissive:0x183323}),capacity);
   const matrix=new T.Matrix4(),size=new T.Vector3(),tint=new T.Color();
   const hues=[0x608d45,0x8caa54,0x458457,0x42734b,0x659745,0x95ae60,0x487553];
@@ -60,14 +62,14 @@ function forest(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],random
     const radius=i%3===0?1650:i%3===1?4900:10700;
     const cx=(random()*1.8-1.28)*radius,cz=(random()*1.9-1.4)*radius;
     const centre=height(cx,cz);
-    if(centre===null || centre>875)continue;
+    if(centre===null || centre>420)continue;
     const spread=29+random()*47;
     const base=hues[Math.floor(random()*hues.length)];
-    for(let j=0;j<23 && count<capacity;j++){
+    for(let j=0;j<15 && count<capacity;j++){
       const angle=j*2.4,dist=spread*Math.sqrt(random());
       const x=cx+sin(angle)*dist,z=cz+cos(angle)*dist;
       const h=height(x,z);
-      if(!h || h<2 || h>810+95*sin(x*.014+cos(z*.01)))continue;
+      if(!h || h<2 || h>440)continue;
       const {cross,along}=milfordStrip(x,z);
       if(Math.abs(cross)<185 && Math.abs(along)<2100 || Math.abs(cross)<345 && Math.abs(along)<735)continue;
       if(falls.some(f=>onChannel(f,x,z,12)))continue;
@@ -97,18 +99,33 @@ const baseGlow=new T.Color(0x183323);
 function woodlandAtlas(random:()=>number){
   const size=128,data=new Uint8Array(4*size*size*4);
   for(let variant=0;variant<4;variant++){
-    for(let tier=0;tier<5;tier++)for(let n=0;n<21;n++){
-      const x=16+random()*96;
-      const y=102-tier*17+random()*14-Math.abs(x-64)*.52;
-      const r=4+random()*8,light=(1-tier*.14)*(.54+random()*.46);
-      for(let j=Math.max(1,Math.floor(y-r));j<=Math.min(126,y+r);j++){
-        for(let i=Math.floor(x-r);i<=x+r;i++){
-          const a=(i-x)/r,b=(j-y)/r,q=a*a+b*b;
-          if(q>.83+.17*random())continue;
+    // Paint the high crowns first, then let the next tier overlap their
+    // shaded lower branches. The two-pixel gutters keep adjacent stands apart.
+    function foliage(x:number,y:number,w:number,h:number,light:number){
+      for(let j=Math.max(2,Math.ceil(y-h));j<=Math.min(125,y+h);j++){
+        for(let i=Math.max(2,Math.ceil(x-w));i<=Math.min(125,x+w);i++){
+          const a=(i-x)/w,b=(j-y)/h,q=a*a+b*b;
+          if(q>.78+.22*random())continue;
           const k=4*(variant*size+i+j*size*4);
-          const l=light*(.47+.24*b+.11*a+.24*random())*(1-.32*q);
-          data[k]=l*176;data[k+1]=l*219;data[k+2]=l*164+18;data[k+3]=255;
+          const l=light*(.48+.29*b+.14*a+.23*random())*(1-.27*q);
+          data[k]=l*202;data[k+1]=l*228+7;data[k+2]=l*142+23;data[k+3]=255;
         }
+      }
+    }
+    // Occasional taller emergents interrupt the rounded beech skyline.
+    for(let i=0;i<variant;i++){
+      const x=27+random()*74,top=104+random()*16;
+      for(let j=0;j<6;j++)foliage(x,top-j*6,3+j*1.46,8,.95-j*.058);
+    }
+    for(let tier=0;tier<5;tier++)for(let n=0;n<10;n++){
+      const x=12+11.55*n+(random()-.5)*7;
+      const y=91-tier*18+random()*14-Math.abs(x-64)*(.42-tier*.092);
+      const w=7+random()*5,h=w*(1.1+random()*.53);
+      const light=(1-tier*.113)*(.66+random()*.34);
+      foliage(x,y,w,h,light*.85);
+      for(let j=0;j<4;j++){
+        const a=j*1.8+random();
+        foliage(x+w*.63*sin(a),y+h*.59*cos(a),w*.52,h*.49,light*(.88+.18*cos(a)));
       }
     }
   }
@@ -121,7 +138,7 @@ function woodlandAtlas(random:()=>number){
 }
 
 function woodland(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],random:()=>number){
-  const capacity=detailed?31500:19500;
+  const capacity=detailed?50900:25300;
   const atlas=woodlandAtlas(random);
   const mat=new T.MeshBasicMaterial({map:atlas,alphaTest:.47});
   mat.addEventListener('dispose',()=>atlas.dispose());
@@ -139,24 +156,35 @@ function woodland(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],rand
   const stands=new T.InstancedMesh(new T.PlaneGeometry(),mat,capacity);
   const matrix=new T.Matrix4(),tint=new T.Color();
   let count=0;
-  // Follow the entire sound rather than a circular scatter near the airport.
+  // A low-discrepancy sequence spreads roots over both banks without the
+  // large holes of random scatter. Jitter keeps rows off the steep faces.
   for(let i=0;i<capacity*6 && count<capacity;i++){
-    const z=2500-random()*16400;
-    const x=.78*z+Math.sin(z*.00091)*510+(random()-.5)*5940;
+    const z=2500-(i*.569840291%1)*16400+(random()-.5)*17;
+    const x=.78*z+sin(z*.00091)*510+(i*.754877666%1-.5)*5940+(random()-.5)*17;
     const h=height(x,z);
-    if(h===null || h<5 || h>850+sin(z*.008+x*.005)*96)continue;
+    if(h===null || h<6 || h>850+sin(z*.008+x*.005)*96)continue;
     const {cross,along}=milfordStrip(x,z);
     if(Math.abs(cross)<185 && Math.abs(along)<2100 || Math.abs(cross)<355 && Math.abs(along)<750)continue;
     const sx=(height(x+16,z)??0)-(height(x-16,z)??0);
     const sz=(height(x,z+16)??0)-(height(x,z-16)??0);
     const slope=Math.hypot(sx,sz)/32;
     const grove=.5+.25*sin(x*.009+z*.013)+.25*sin(x*.019-z*.005);
-    if(slope>1+grove*.65 || falls.some(f=>onChannel(f,x,z,36)))continue;
-    const stature=(1-.27*slope)*(1-.2*h/900);
-    const w=(53+random()*46)*(detailed?1:1.21)*stature;
-    matrix.makeScale(w,(27+random()*26)*stature,1).setPosition(x,h,z);
+    if(slope>1.04+grove*.68 || falls.some(f=>onChannel(f,x,z,53)))continue;
+    // Break up rocky outcrops near the bush line. Sheltered terraces
+    // support taller, warmer foliage than the exposed high ground.
+    const exposed=T.MathUtils.smoothstep(h,340,910);
+    if(exposed*(.64-.38*grove)>random())continue;
+    const stature=(1-.21*slope)*(1-.17*exposed);
+    // The billboard drops .23 of its height below the root. Shorten it
+    // along the tide line and taper the sides to avoid overhanging the sea.
+    const bank=T.MathUtils.smoothstep(h,6,29);
+    const w=(51+random()*39)*(detailed?1:1.17)*stature*(.58+.42*bank);
+    const tall=Math.min((30+random()*22)*stature,h*4);
+    matrix.makeScale(w,tall,1).setPosition(x,h,z);
     stands.setMatrixAt(count,matrix);
-    tint.setRGB(.085+.12*grove,.164+.116*grove,.13-.03*grove).multiplyScalar(.69+random()*.58);
+    const warmth=.34*grove+.38*random()+.28*(1-exposed);
+    tint.setRGB(.059+.16*warmth,.176+.151*warmth,.135-.06*warmth)
+      .multiplyScalar(.72+random()*.47+.1*grove);
     stands.setColorAt(count++,tint);
   }
   stands.count=count;

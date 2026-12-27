@@ -1,6 +1,6 @@
 # MAYDAY Pacific · Blender handoff
 
-The first pass ships seven Blender exports. The Corsair, cockpit, Catalina, carrier, arches and wreckage use optional vertex-painted fittings over the original models. The coast export replaces three near-detail meshes. Keep the animated airframes, physics, live instruments and fallback geometry intact. This pass changes art in existing modes only.
+The project ships eight Blender exports. The Corsair, cockpit, Catalina, carrier, arches and wreckage use optional vertex-painted fittings over the original models. The coast export replaces three near-detail meshes. The skydiver replaces a temporary articulated body. Keep the animated airframes, physics, live instruments and fallback geometry intact.
 
 ## Check the workstation
 
@@ -15,7 +15,7 @@ The first command exports the skill's beacon in a fresh Blender background sessi
 
 ## Parallel work
 
-One integrator owns shared loaders, runtime edits, builds, profiling, promotion into `src/` and release. The seven independent owners below can prepare source and test candidates concurrently. Use the lane name for `tools/blender/<lane>/` (editable generators or source) and `screenshots/blender/<lane>/<revision>/` (unpublished output). Choose fresh paths for every export. Avoid concurrent GPU bakes and benchmarks.
+One integrator owns shared loaders, runtime edits, builds, profiling, promotion into `src/` and release. Independent owners can prepare source and test candidates concurrently. Use the lane name for `tools/blender/<lane>/` (editable generators or source) and `screenshots/blender/<lane>/<revision>/` (unpublished output). Choose fresh paths for every export. Avoid concurrent GPU bakes and benchmarks.
 
 Model in metres with Blender +X starboard, +Y forward and +Z up. Export Y-up once. All coordinates below use game-local +X right, +Y up, −Z forward. Leave the flight origin intact. Confirm pivots, include only intended objects, pack textures inside GLB and bake unsupported materials. Keep weather, water, gameplay collision and flight dynamics in the existing runtime.
 
@@ -28,6 +28,7 @@ Model in metres with Blender +X starboard, +Y forward and +Z up. Export Y-up onc
 | `forest` | Preserve `CoastModels.ts` single meshes `trunk`, `frond`, `rock`, identity transforms, vertex colours and unit normals. Trunk ends at +9 m Y. Frond extends to +6.2 m Z for wind. Keep the combined file under 256 KiB and retain instancing. |
 | `arches` | Author basalt and karst outcrops outside the surveyed passages. Preserve the `NatureArch.ts` vault profile, sea-level intersections and outward winding for spray. Merge into the indexed rock shell before contact sampling. Keep each route under 120,000 triangles and verify `tests/arch-art.mjs`. |
 | `damage` | `CrashFragments.ts` splits triangle centres into seven regions. Keep seams around 20% and 48% of half-span and 56% of nose and tail extents. Supply colour or tint for fragments and check decal placement against `ScarMounts.ts`. Formation planes and wrecks have separate models. |
+| `jumper` | `JumpBody.ts` binds 12 neutral, vertex-painted meshes into a hierarchy at runtime. Keep the pivots in `tests/blender-models.mjs`, one shared material and at most 10,000 triangles. Both soles meet Y 0. The harness meets the open risers at (±0.21, 1.47, 0). |
 
 For a new Corsair revision, use a fresh output path. The animated propeller remains on the runtime aircraft.
 
@@ -40,7 +41,20 @@ if ($LASTEXITCODE -eq 0) { python tests/blender_asset.py $out --require CorsairE
 
 Each owner returns the source, staged GLB, node and material mapping, review folder, known issues and suggested LOD. The integrator promotes approved exports to `src/graphics/art/<lane>.glb` or, for forest, `src/world/coast.glb`. Run `node --test tests/blender-models.mjs tests/art-loading.mjs tests/coast-detail.mjs`. The loading tests cover stale, failed and overlapping loads and independent disposal. The legacy procedural coast generator writes only a comparison file under screenshots.
 
-Keep new fittings texture-free unless their loader and disposal policy change. The six optional kits cache decoded templates and give each owner its own disposable buffers. Arch tops hide beyond 2.6 km, ship fittings beyond 1.4 km and wreck details beyond 360 m. Coral and Lagoon palms and rocks switch in at 85 m and out at 105 m. Other coastal meshes retain the 150/180 m thresholds.
+Keep new fittings texture-free unless their loader and disposal policy change. The seven optional kits cache decoded templates and give each owner its own disposable buffers. Arch tops hide beyond 2.6 km, ship fittings beyond 1.4 km and wreck details beyond 360 m. Coral and Lagoon palms and rocks switch in at 85 m and out at 105 m. Other coastal meshes retain the 150/180 m thresholds.
+
+## Rebuild the skydiver
+
+Run from the project root. The generator refuses to overwrite an existing candidate. Change the revision folder on each run.
+
+```powershell
+$scripts = Join-Path $HOME '.codex/skills/blender-web-games/scripts'
+$out = 'screenshots/blender/jumper/v02/jumper.glb'
+python "$scripts/run_blender.py" tools/blender/jumper/build.py $out
+if ($LASTEXITCODE -eq 0) { python tests/blender_asset.py $out --require Rig --require Helmet --require GloveL --require BootR }
+```
+
+The preview shows a neutral stance. After promoting the candidate to `src/graphics/art/jumper.glb`, run `node --test tests/blender-models.mjs tests/art-loading.mjs`. These checks use the shipped file and cover the mid-turn model swap, joint lengths, grip positions, steering, flare and boot contact. In chase view, check line attachment at opening and both hands during turns. Keep the body update before the canopy update so the toggles follow the current frame.
 
 ## Compare in flight
 

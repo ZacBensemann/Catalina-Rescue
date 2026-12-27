@@ -1,10 +1,9 @@
-import {briefingKeys} from './ControlHints.ts';
+import {briefingKeys,directions} from './ControlHints.ts';
 import { MAX_ROOM_PLAYERS } from '../net/MultiplayerProtocol.ts';
 
 type Brief = [title: string, orders: string, action: string];
 
-export function milfordBrief(start:string,touch:boolean,shared=false):Brief{
-  const key=briefingKeys();
+export function milfordBrief(start:string,touch:boolean,shared=false,key=briefingKeys()):Brief{
   const crew=shared?'Choose Wingman to fly the same aircraft type as the host. ':'';
   const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
   if(start==='cold'||start==='runway'){
@@ -22,8 +21,7 @@ export function milfordBrief(start:string,touch:boolean,shared=false):Brief{
   return ['Milford Sound · NZMF',crew+route+' '+nav,'Fly NZMF'];
 }
 
-export function wanakaBrief(start:string,touch:boolean,shared:boolean):Brief{
-  const key=briefingKeys();
+export function wanakaBrief(start:string,touch:boolean,shared:boolean,key=briefingKeys()):Brief{
   const crew=shared?'Choose Wingman to fly the same aircraft type as the host. ':'';
   const nav=touch?'Tap NAV to cycle destinations.':`${key('destination')} cycles destinations on the chart.`;
   const cold=touch?'Tap Start engine, then Release brake. Add power to roll.'
@@ -102,7 +100,8 @@ function battleOrders(teams: boolean, contact: boolean, limit: string, minutes: 
 
 // A tab change and a rule change must give the pilot the same orders.
 export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisions = 'off',
-                              limit = '0', minutes = '0', touch = false, offline = false, beta = false, low = false): Brief {
+                              limit = '0', minutes = '0', touch = false, offline = false, beta = false, low = false,
+                              key=briefingKeys()): Brief {
   switch (mode) {
     case 'dogfight': {
       if(rule==='quick')return ['Quick Play',
@@ -141,20 +140,19 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
         +'On strike, up to 6 fighters launch in pairs. Bomb the radar to stop reinforcements and earn 350 points. '
         +'Overfly the tender at 60–450 m to escape.';
       if(low && naval!=='0'){
-        const attack=touch?'Tap Torpedo, then TORP to release.':'Select torpedoes with '+briefingKeys()('ordnance')+' and release with '+briefingKeys()('dropBomb')+'.';
+        const attack=touch?'Tap Torpedo, then TORP to release.':'Select torpedoes with '+key('ordnance')+' and release with '+key('dropBomb')+'.';
         const strike=naval==='breakwater';
         return [strike?'Operation Breakwater':'Naval patrol',
           'Start at 43 m. '+attack+' Stay level at 8–85 m. '+(strike?breakwater:'Lead the gunboats and allow 60 m to arm.'),
           strike?'Launch Breakwater':'Launch patrol'];
       }
       if (naval === 'breakwater') return ['Operation Breakwater',breakwater,'Launch Breakwater'];
-      const key=briefingKeys();
       const practice = naval === '3'
         ? (touch ? ' Three gunboats on patrol. Tap Bomb to attack.'
           : ` Three gunboats on patrol. Press ${key('dropBomb')} or tap Bomb to attack.`) : '';
       return [naval === '3' ? 'Naval patrol' : 'Open Pacific',
         (touch ? 'Start at 320 m. Drag the right stick to turn or climb. Hold Fire for a burst.'
-          : `Start at 320 m. ${key('rollLeft')} / ${key('rollRight')} to roll, ${key('pitchUp')} to loop, ${key('yawLeft')} / ${key('yawRight')} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
+          : `Start at 320 m. ${directions(key('rollLeft'),key('rollRight'))} to roll, ${key('pitchUp')} to loop, ${directions(key('yawLeft'),key('yawRight'))} for rudder. Fire with the mouse, ${key('fire')} or touch Fire.`) + practice,
         'Start free flight'];
     }
     case 'volcano':
@@ -165,11 +163,10 @@ export function dispatchBrief(mode?: string, rule = 'coop', naval = '0', collisi
       return ['Lagoon Circuit',
         'Fly through gold, then follow the pale ring. Centre passes earn extra points. Use half flaps and hold about 82 kt in the turns.',
         'Race the circuit'];
-    case 'wanaka': return wanakaBrief('runway',touch,false);
-    case 'milford': return milfordBrief('bay',touch);
+    case 'wanaka': return wanakaBrief('runway',touch,false,key);
+    case 'milford': return milfordBrief('bay',touch,false,key);
     case 'fjord': return fjordBrief(false);
     case 'tasman': {
-      const key=briefingKeys();
       return ['Tasman Bay',
         touch ? 'Fly from Motueka to Abel Tasman or Māpua. Start airborne to practise the approach or choose the runway for takeoff.'
           : `Fly from Motueka to Abel Tasman or Māpua. ${key('engine')} engine · ${key('parking')} parking brake · ${key('groundBrake')} wheel brakes · ${key('throttleUp')} power · ${key('pitchUp')} rotate · ${key('destination')} destination.`,

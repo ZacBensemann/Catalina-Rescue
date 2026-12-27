@@ -2,7 +2,7 @@ import {loadAlpineGrid,paintAlpineChart} from './AlpineChart.ts';
 import * as T from 'three';
 import {prepareTasmanCoast} from '../graphics/TasmanCoast.ts';
 import {createWanakaAirport,updateWanakaWindsocks} from '../graphics/WanakaAirport.ts';
-import {createWanakaLandscape,wanakaColor} from '../graphics/WanakaLandscape.ts';
+import {createWanakaLandscape,createWanakaGroves,wanakaColor} from '../graphics/WanakaLandscape.ts';
 import {createHaweaLake} from '../graphics/HaweaLake.ts';
 import {alpineSurface} from '../graphics/AlpineSurface.ts';
 import {createAlpineTiles} from './AlpineTiles.ts';
@@ -31,6 +31,7 @@ export class Wanaka {
   readonly chart:HTMLCanvasElement;
   private readonly lights:T.Group;
   private readonly updateTiles:(x:number,z:number)=>void;
+  private readonly updateGroves:ReturnType<typeof createWanakaGroves>;
   private readonly updateLake:ReturnType<typeof createHaweaLake>;
   readonly height=(x:number,z:number)=>wanakaHeight(grid,x,z);
   readonly waterLevel=(x:number,z:number)=>haweaLevel(grid,x,z);
@@ -38,7 +39,9 @@ export class Wanaka {
     const {chart,rgb}=paintAlpineChart(grid,true,wanakaColor);
     this.chart=chart;
     this.lights=createWanakaAirport(scene,this.contacts,detailed);
-    const district=createWanakaLandscape(scene,this.height,detailed);
+    const developed=new Set<number>();
+    const district=createWanakaLandscape(scene,this.height,detailed,developed);
+    this.updateGroves=createWanakaGroves(scene,this.height,detailed,developed);
     this.updateTiles=createAlpineTiles(scene,grid,rgb,alpineSurface(detailed,district),detailed,hasHaweaVertex);
     this.updateLake=createHaweaLake(scene,grid,detailed);
   }
@@ -46,6 +49,7 @@ export class Wanaka {
     this.lights.visible=night;
     updateWanakaWindsocks(this.lights,windX,windZ,time);
     this.updateTiles(pilot.x,pilot.z);
+    this.updateGroves(pilot.x,pilot.z);
     this.updateLake(time,night);
   }
 }

@@ -1,4 +1,6 @@
 import './menu-hints.css';
+import {buttonLabel} from '../input/ActionLabels.ts';
+import {pads} from '../input/Devices.ts';
 
 /** A fixed overlay so entering edit mode never moves the focused control. */
 export class MenuHints {
@@ -12,7 +14,7 @@ export class MenuHints {
     this.hint.setAttribute('aria-atomic','true');
   }
 
-  show(root:HTMLElement,kind:'pad'|'stick',editing:boolean):void {
+  show(root:HTMLElement,kind:'pad'|'stick',editing:boolean,device?:number):void {
     if(!this.root){
       window.addEventListener('resize',this.queue);
       document.addEventListener('scroll',this.queue,true);
@@ -24,10 +26,15 @@ export class MenuHints {
     const host=root.closest('dialog')??document.body;
     if(this.hint.parentNode!==host)host.append(this.hint);
     const editable=document.activeElement?.matches('select,input[type=range],input[type=number]');
+    // MenuPad always samples physical buttons 0/1, regardless of the
+    // pilot's flight bindings. Use the pad which produced this menu event.
+    const pad=device===undefined?undefined:pads()[device];
+    const button=(index:number)=>pad?.connected?buttonLabel(pad,index)
+      :kind==='pad'?['A','B'][index]:['Trigger','Button 2'][index];
     const actions=[
       [editing?'← →':kind==='pad'?'D-pad':'Stick',editing?'Change':'Move'],
-      [kind==='pad'?'A':'Trigger',editing?'Done':editable?'Edit':'Select'],
-      [kind==='pad'?'B':'Button 2',editing?'Cancel':'Back'],
+      [button(0),editing?'Done':editable?'Edit':'Select'],
+      [button(1),editing?'Cancel':'Back'],
     ];
     const content=actions.map(([key,label])=>`<span><kbd>${key}</kbd> ${label}</span>`).join('');
     if(this.hint.innerHTML!==content)this.hint.innerHTML=content;

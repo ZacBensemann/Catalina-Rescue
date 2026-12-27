@@ -204,7 +204,7 @@ export function installMenuNavigation(){
       }
     }
     last=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    if(keyboard.active)hints.hide();else hints.show(next,kind,!!edit.active);
+    if(keyboard.active)hints.hide();else hints.show(next,kind,!!edit.active,index);
   }
   function frame(time:number){
     requestAnimationFrame(frame);
@@ -226,7 +226,7 @@ export function installMenuNavigation(){
         const target=first(menuTargets(next));
         if(target)focusMenuTarget(target);
         last=target??null;
-        hints.show(next,entry,false);
+        hints.show(next,entry,false,device);
       }else clear();
       sampler.reset();
       root=next;

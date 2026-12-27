@@ -1,6 +1,6 @@
 import {carrierSite,teamCarrierSites} from '../game/CarrierLaunch';
 import {CONTROL_BINDINGS_EVENT} from '../input/ControlBindings';
-import {briefingKeys,keyboardHints} from './ControlHints';
+import {briefingKeys,controllerHints,flightKeys,keyboardHints} from './ControlHints';
 import {squadronMark} from './SquadronMark';
 import {alpineBrief, arenaTimePlan, dispatchBrief, fjordBrief, incidentBriefs, milfordBrief, wanakaBrief} from './DispatchBrief';
 import {alpineRoutes} from '../game/AlpineRoutes';
@@ -29,7 +29,7 @@ const natureOrders={
   tag:'Stay free for points. If tagged, stay within 150 m of another pilot for 2 seconds. Stay inside the 2 km arena. Highest score after 3 minutes wins.'
 };
 import './pause.css';
-import { canyonPilotLimit, canyonRaceIssue, closeModes, installModeLibrary, markMode, modeLibrary, natureMode } from './ModeLibrary';
+import { canyonPilotLimit, canyonRaceIssue, closeModes, installModeLibrary, markMode, modeLibrary, natureMode, openSolo } from './ModeLibrary';
 import {multiplayer as net} from '../net/MultiplayerClient';
 import {openPilotLog} from './PilotLogUI';
 import {activeProfile} from '../game/Profiles';
@@ -63,6 +63,9 @@ import {
 function nzFlight(mode?:string){
   return mode==='tasman'||mode==='queenstown'||mode==='wanaka'||mode==='milford';
 }
+function hintText(text:string){
+  return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
 // Shared variants have a distinct coop- choice. Never mirror the solo choice in a room.
 function soloChoice(id=''){
   return ['milford','fjord','wanaka','alpine','queenstown','qualification','skydive','operation','volcano'].includes(id)
@@ -87,6 +90,12 @@ export class LobbyUI {
   private config: MissionConfig;
   private onLaunch: (config: MissionConfig) => void;
   private lastGamepadSig = '';
+  private lastHintSig = '';
+  private refreshHints=()=>{};
+  private pilotKeys(){
+    const seat=this.config.seats.pilot;
+    return flightKeys(FlightSettings.shared().controls,seat.control==='gamepad'?seat.gamepadIndex:undefined,this.config.invertPitch);
+  }
   private userOverrodePilotSeat = false;
   private currentGamepads: ConnectedGamepadInfo[] = [];
   private remapper = sharedControlRemapper();
@@ -122,6 +131,7 @@ export class LobbyUI {
   private syncDogfight: (status:HTMLElement)=>void = ()=>{};
   private syncPilotKit=()=>{};
   private finishBattle=false;
+  private returnToSolo=false;
   private betaClock?:HTMLElement;
   private betaWarning?:HTMLElement;
 
@@ -134,7 +144,7 @@ export class LobbyUI {
       invertPitch: initialConfig.invertPitch ?? false,
     };
     this.onLaunch = onLaunch;
-    // First paint only. Room links own the initial screen and focus.
+    // Room links own the initial screen and focus, including on reload.
     const entry = new URLSearchParams(location.search);
     this.container.classList.toggle('solo-browse', entry.get('crew') !== '1' && entry.get('host') !== '1');
     this.render([]);
@@ -152,10 +162,9 @@ export class LobbyUI {
       this.refreshOperation();
       this.showProfile();
     });
-    window.addEventListener(CONTROL_BINDINGS_EVENT,()=>{
-      const current=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]');
-      if(current && (current.dataset.sortie==='free'||current.dataset.sortie==='skydive'||nzFlight(current.dataset.sortie)))current.dispatchEvent(new Event('refreshBrief'));
-    });
+    for(const event of [CONTROL_BINDINGS_EVENT,'settings-close']){
+      window.addEventListener(event,()=>this.refreshHints());
+    }
     document.addEventListener('apply-map-vote',event=>{
       const id=(event as CustomEvent).detail;
       if(!net.isHost || !this.isVisible() || this.container.classList.contains('custom')
@@ -241,12 +250,19 @@ export class LobbyUI {
     if(paused){
       this.container.scrollTop=0;
       this.container.querySelector<HTMLButtonElement>('.resume-note')?.focus({preventScroll:true});
+    }else if(this.returnToSolo){
+      this.returnToSolo=false;
+      if(!net.inRoom && !net.joiningRoom && !this.container.matches('.multi-browse,.custom')
+        && this.container.querySelector('#list-solo [aria-pressed=true]'))openSolo(this.container);
     }
     this.updatePlan();
     this.showProfile();
   }
 
   public hide(): void {
+    // Record the flight type before leaving a room can clear the network
+    // state. A pause or controller change must not consume this return.
+    this.returnToSolo=!net.inRoom && !net.joiningRoom;
     closeModes(this.container);
     document.querySelector<HTMLDialogElement>('#photo-mode[open]')?.close();
     document.querySelector<HTMLDialogElement>('#hangar[open]')?.close();
@@ -537,7 +553,12 @@ export class LobbyUI {
       }
     }
 
-    const sig = gamepads.map((g) => `${g.index}:${g.shortName}`).join('|');
+    const sig = gamepads.map((g) => `${g.index}:${g.id}:${g.standard}`).join('|');
+    const hintSig=sig+':'+document.documentElement.classList.contains('touch-flight');
+    if(hintSig!==this.lastHintSig){
+      this.lastHintSig=hintSig;
+      this.refreshHints();
+    }
     // Keep the live room form and keyboard focus intact until the browser closes.
     if(this.container.querySelector('#crew-link.room-docked'))return;
     if (sig !== this.lastGamepadSig) {
@@ -551,27 +572,23 @@ export class LobbyUI {
     if (telemetryEl) {
       telemetryEl.innerHTML = this.buildGamepadTelemetryHtml(gamepads);
     }
-    const dispatchStickEl = this.container.querySelector('#dispatch-stick-status');
-    if (dispatchStickEl) {
-      const hints=this.buildDispatchStickHtml(gamepads);
-      if(dispatchStickEl.innerHTML!==hints)dispatchStickEl.innerHTML=hints;
-    }
+    const live=this.container.querySelector('#dispatch-rig');
+    if(live)live.textContent=this.rigTelemetry(gamepads);
   }
 
-  private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[]): string {
+  private rigTelemetry(gamepads:ConnectedGamepadInfo[]){
+    const rig=summarizeFlightRig(gamepads);
+    return [rig.primary,rig.throttle,rig.pedals].filter(d=>d && !d.standard)
+      .map(d=>d!.shortName+' · '+(d!.telemetryText??'')).join(' / ');
+  }
+
+  private buildDispatchStickHtml(gamepads: ConnectedGamepadInfo[],labels:string): string {
     if(document.documentElement.classList.contains('touch-flight')) return 'Drag the stick to bank and pull down to climb. Use + / − for power. Tap the camera to change view.';
-    if (gamepads.length === 0) {
+    if (gamepads.length === 0 || FlightSettings.shared().controls==='keyboard') {
       return keyboardHints();
     }
-    const rig = summarizeFlightRig(gamepads);
-    if (rig.primary?.standard && !rig.throttle && !rig.pedals) {
-      return 'Gamepad connected · Left stick pitch/roll · Right stick rudder · RT/LT power · X fire · Y camera · A ground · B assist · D-pad flaps/trim';
-    }
-    const liveLines = [rig.primary, rig.throttle, rig.pedals]
-      .filter((d): d is ConnectedGamepadInfo => Boolean(d))
-      .map((d) => `${d.shortName}: ${d.telemetryText ?? ''}`)
-      .join('<br>');
-    return `<strong style="color:#6ee7b7">● ${rig.label}</strong><br>${liveLines}<br><span style="opacity:0.85">${rig.hint}</span>`;
+    const telemetry=this.rigTelemetry(gamepads);
+    return (telemetry?'<span id="dispatch-rig">'+hintText(telemetry)+'</span><br>':'')+hintText(labels);
   }
 
   private buildGamepadTelemetryHtml(gamepads: ConnectedGamepadInfo[]): string {
@@ -619,16 +636,9 @@ export class LobbyUI {
             )}] ${g.shortName} (#${g.index})</option>`
         )
         .join('');
-      const kbLabel =
-        role === 'pilot'
-          ? 'Keyboard (WASD / Arrows + Shift/Ctrl)'
-          : role === 'gunner'
-          ? 'Mouse Aim + Click / Space'
-          : 'Keyboard (F Winch/Defuse · R Repair)';
-
       return `
         <select class="seat-select" data-role="${role}">
-          <option value="keyboard" ${currentVal === 'keyboard' ? 'selected' : ''}>${kbLabel}</option>
+          <option value="keyboard" ${currentVal === 'keyboard' ? 'selected' : ''}>Keyboard</option>
           ${gpOptions}
           <option value="ai" ${currentVal === 'ai' ? 'selected' : ''}>AI Crewmate (Auto Backfill)</option>
         </select>
@@ -661,7 +671,7 @@ export class LobbyUI {
           <details id="flight-squad" ${matchMedia('(min-width:961px) and (min-height:601px)').matches?'open':''}>
             <summary>Squadron <span></span></summary><ul></ul>
           </details>
-          ${modeLibrary()}
+          ${modeLibrary(this.container.classList)}
           <section id="solo-setup" aria-label="Flight setup">
           <header class="setup-heading">
             <span>Flight setup</span>
@@ -811,7 +821,7 @@ export class LobbyUI {
             <label>Starting position<select id="nz-start"><option value="runway">Runway 02 &middot; Running</option><option value="cold">Runway 02 &middot; Engine off</option><option value="air">Airborne &middot; Final approach</option><option value="abel">Airborne &middot; Abel Tasman</option><option value="mapua">Airborne &middot; Māpua</option><option value="rescue">Liferaft drill · Catalina</option></select></label>
             <label hidden>Raft entry<select id="nz-raft-entry"><option value="sinking">Sinking Catalina</option><option value="bailout">Bailout · 140 m</option></select></label>
             <label hidden>Rescue wingmen<select id="nz-rescue-start"><option value="taxi">Taxi practice · 145 m</option><option value="air">Airborne glide · 2 km</option><option value="mixed">Taxi + airborne cover</option></select></label>
-            <span id="nz-gear-hint">Fighter gear · G / right stick click / tap GEAR</span>
+            <span id="nz-gear-hint"></span>
             <span><a href="/terrain-credits.txt" target="_blank" rel="noopener" style="color:inherit">Mapzen Terrain Tiles</a> &middot; Scenery for simulation only</span>
           </div>
           </fieldset>
@@ -830,7 +840,7 @@ export class LobbyUI {
           </section>
         </div>
         <div class="dispatch-footer">
-          <small id="dispatch-stick-status">${this.buildDispatchStickHtml(gamepads)}</small>
+          <small id="dispatch-stick-status"></small>
           <div id="dispatch-airframe"></div>
         </div>
       </section>
@@ -978,10 +988,9 @@ export class LobbyUI {
 
             <div class="controls-card">
               <div class="controls-title">FLIGHT &amp; CREW CONTROLS (IL-2 STYLE)</div>
-              <div><code>W/S</code> Pitch · <code>A/D</code> Roll · <code>Q/E</code> Rudder · <code>Shift/Ctrl</code> Throttle</div>
-              <div><code>[</code> / <code>]</code> Flaps · <code>U</code>/<code>J</code>/<code>H</code> Trim (Up/Dn/Reset) · <code>I</code> Invert Pitch</div>
-              <div><code>V</code> Chase/FPV · <code>F1–F3</code> Hot-Swap · <code>Mouse</code> Fire · <code>F</code> Winch · <code>R</code> Repair</div>
-              <div class="controls-tip">Aerobatics &amp; Seaplane Tip: Deploy landing flaps (<code>]</code>) for slow wave touchdowns; watch AoA &amp; buffet rumble in tight turns—full loops &amp; rolls supported!</div>
+              <div id="pilot-shortcuts"></div>
+              <div id="crew-shortcuts"></div>
+              <div class="controls-tip">Use landing flaps for slow wave touchdowns. Watch the angle of attack and feel for buffet in tight turns.</div>
             </div>
           </section>
         </div>
@@ -1013,11 +1022,13 @@ export class LobbyUI {
             label: gp ? gp.shortName.slice(0, 12).toUpperCase() : `PAD #${idx}`,
           };
         }
+        if(role==='pilot')this.refreshHints();
       });
     });
 
     this.container.querySelector<HTMLInputElement>('#chk-invert-pitch')?.addEventListener('change', (e) => {
       this.config.invertPitch = (e.target as HTMLInputElement).checked;
+      this.refreshHints();
     });
 
     this.container.querySelector<HTMLSelectElement>('#sel-weather')?.addEventListener('change', (e) => {
@@ -1108,13 +1119,6 @@ export class LobbyUI {
     const run = this.container.querySelector<HTMLButtonElement>('#btn-run')!;
     const title = this.container.querySelector<HTMLElement>('.dispatch h2')!;
     const briefing = this.container.querySelector<HTMLElement>('.dispatch p')!;
-    if(this.container.classList.contains('multi-browse')){
-      this.container.querySelector('#group-multi')!.setAttribute('aria-expanded','true');
-      this.container.querySelector<HTMLElement>('#list-multi')!.hidden=false;
-    }else if(this.container.classList.contains('solo-browse')){
-      this.container.querySelector('#group-solo')!.setAttribute('aria-expanded','true');
-      this.container.querySelector<HTMLElement>('#list-solo')!.hidden=false;
-    }
     bindSortieKeys(this.container);
     const plate=this.container.querySelector<HTMLElement>('#dispatch-airframe')!;
     const selectedPlane=()=>{
@@ -1339,6 +1343,12 @@ export class LobbyUI {
     const canDrill=(mode?:string)=>mode==='free' && plane.value==='catalina' && launch.value==='air' && naval.value==='0';
     const drilling=(mode?:string)=>canDrill(mode) && drill.value==='on';
     const shoreMission=()=>naval.value==='breakwater' || naval.value==='coastal' || naval.value==='blackout';
+    const deckBrief=()=>{
+      const power=this.pilotKeys()('throttleUp');
+      const control=document.documentElement.classList.contains('touch-flight')?'Hold + to increase power.'
+        :power==='Throttle'||power==='Unbound'?'Use your throttle.':`Hold ${power} or use your throttle.`;
+      return 'Advance to 90% power to launch. '+control;
+    };
     const syncStart=(mode?:string)=>{
       const teams=mode==='dogfight' && rules.value==='teams';
       const free=mode==='free' && !shoreMission();
@@ -1364,7 +1374,7 @@ export class LobbyUI {
       if(free){
         const [heading,description]=brief('free');
         title.textContent=heading;
-        briefing.textContent=deck?'Advance to 90% power to launch. Hold Shift or use your throttle.':description;
+        briefing.textContent=deck?deckBrief():description;
       }
       if(!nzMapSelected())drawDispatchMap(maps.querySelector('svg')!,this.map,mode==='circuit',
         deck && free?carrierSite(this.map):undefined,deck && teams?teamCarrierSites(this.map,goal()==='flags'):undefined);
@@ -1470,12 +1480,12 @@ export class LobbyUI {
     const goal=()=>quick() || roundEnd.value==='time'?'0':target().value;
     const minutes=()=>quick() || goal()==='flags'?'5':roundEnd.value==='time'?teamMinutes.value:'0';
     const brief=(mode?:string)=>{
+      const key=this.pilotKeys();
       if(mode==='alpine')return alpineBrief(rescuePlan().practice,net.inRoom || multiplayer);
       if(mode==='fjord')return fjordBrief(net.inRoom || multiplayer);
-      if(mode==='milford')return milfordBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer);
-      if(mode==='wanaka')return wanakaBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer);
+      if(mode==='milford')return milfordBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer,key);
+      if(mode==='wanaka')return wanakaBrief(nzStart.value,document.documentElement.classList.contains('touch-flight'),net.inRoom || multiplayer,key);
       if(mode==='queenstown'){
-        const key=briefingKeys();
         const hint=nzStart.value==='cold' && !document.documentElement.classList.contains('touch-flight')
           ? `Start the engine with ${key('engine')} and release the parking brake with ${key('parking')}.`
           : nzStart.value==='air'?'Follow the alignment and glide cues to Runway 05.'
@@ -1494,13 +1504,13 @@ export class LobbyUI {
         const pilots=net.inRoom && net.players.some(p=>p.seat==='wingman');
         let entry='The Catalina sinks. ';
         if(raftEntry.value==='bailout'){
-          const key=briefingKeys()('bail');
-          const action=key==='Unbound'?'tap Bail':`press ${key} or tap Bail`;
+          const bail=key('bail');
+          const action=bail==='Unbound'?'tap Bail':`press ${bail} or tap Bail`;
           entry=guest()?'The pilot starts at 140 m and parachutes into open water. ':
             `Start at 140 m. Over open water, ${action} to parachute to the raft. `;
         }
         const orders=pilots
-          ?raftPickup(rescueStart.value,net.mySeat==='wingman'?briefingKeys()('assist'):undefined)
+          ?raftPickup(rescueStart.value,net.mySeat==='wingman'?key('assist'):undefined)
           :crew?raftBrief+' '+raftCrew+' Add a wingman for a Catalina pickup.':raftBrief;
         return ['Tasman · Liferaft drill',entry+orders,'Start liferaft drill'];
       }
@@ -1511,7 +1521,7 @@ export class LobbyUI {
       if(mode==='coop-canyon')return ['Canyon Racing','2–12 pilots. Guests choose Wingman. Race through gold gates in matching Catalinas. Banks are optional.','Launch race'];
       const nature=natureMode(mode);
       return nature?[natureNames[nature],natureOrders[nature],nature==='fire'?'Launch water bomber':nature==='tag'?'Play Air Tag':'Launch flight']:dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
-      document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low');
+      document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low',key);
     };
     const showFightBrief=()=>{
       if(sortie==='dogfight' && syncMaps(sortie))syncAircraft(sortie);
@@ -1679,10 +1689,6 @@ export class LobbyUI {
       maps.hidden=nz || mode==='skydive' || mode==='alpine' || mode==='fjord';
       syncMaps(mode);
       jumpOrders.hidden=mode!=='skydive';
-      if(!jumpOrders.hidden){
-        const fire=briefingKeys()('fire');
-        jumpOrders.querySelector('#jump-key-hint')!.textContent=fire==='Unbound'?'':`, or press ${fire} for each`;
-      }
       operationHost.hidden=mode!=='operation';
       picker.disabled=mode==='operation';
       if(!operationHost.hidden){
@@ -1724,6 +1730,31 @@ export class LobbyUI {
     entry.onchange=()=>{briefing.textContent=brief('free')[1];};
     drill.onchange=()=>syncStart(sortie);
     choices.forEach(button=>button.addEventListener('refreshBrief',()=>choose(button)));
+    // Refresh text only. A pad can arrive during a pending lobby edit or
+    // while the room form owns focus. Never replay mode selection here.
+    this.refreshHints=()=>{
+      const key=this.pilotKeys(),touch=document.documentElement.classList.contains('touch-flight');
+      const fire=key('fire');
+      jumpOrders.querySelector('#jump-key-hint')!.textContent=touch||fire==='Unbound'?'':`, or press ${fire} for each`;
+      this.container.querySelector('#nz-gear-hint')!.textContent='Fighter gear · '+(touch?'Tap GEAR':key('gear'));
+      const labels=controllerHints(key),kb=briefingKeys();
+      this.container.querySelector('#dispatch-stick-status')!.innerHTML=this.buildDispatchStickHtml(this.currentGamepads,labels);
+      this.container.querySelector('#pilot-shortcuts')!.textContent=labels;
+      this.container.querySelectorAll<HTMLSelectElement>('.seat-select').forEach(select=>{
+        const name=select.dataset.role==='pilot'
+          ?`Keyboard (${kb('pitchDown')}/${kb('pitchUp')} · ${kb('rollLeft')}/${kb('rollRight')} · ${kb('throttleUp')}/${kb('throttleDown')})`
+          :select.dataset.role==='gunner'?`Mouse Aim + Click / ${kb('fire')}`
+          :`Keyboard (${kb('interact')} Winch/Defuse · ${kb('repair')} Repair)`;
+        select.querySelector('option[value="keyboard"]')!.textContent=name;
+      });
+      this.container.querySelector('#crew-shortcuts')!.textContent=
+        `${key('trimReset')} reset trim · ${key('invertPitch')} invert pitch · ${key('pilotSeat')} / ${key('gunnerSeat')} / ${key('opsSeat')} switch seats · ${key('interact')} winch · ${key('repair')} repair`;
+      const mode=this.container.querySelector<HTMLElement>('[data-sortie][aria-pressed=true]')?.dataset.sortie;
+      if(mode==='free' || nzFlight(mode)){
+        briefing.textContent=mode==='free' && launch.value==='carrier' && !shoreMission()?deckBrief():brief(mode)[1];
+      }
+    };
+    this.refreshHints();
     if(previousMode){
       selectRegion(previousMode);
       for(const {id,value} of previousOptions){

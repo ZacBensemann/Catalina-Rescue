@@ -1,7 +1,7 @@
 import {CombatPlumes, type CombatPlumeOptions, type CombatEffect} from '../graphics/CombatPlumes.ts';
 import {TracerBatch} from '../graphics/TracerBatch.ts';
 import {wreckHull} from './WreckHull';
-import {buildEvacPassengers} from './EvacPassengers';
+import {buildEvacPassengers,survivorFace} from './EvacPassengers';
 import {wreckSlick} from './WreckSlick';
 import {wreckMotion} from '../game/WreckMotion';
 import {CoastalGun,shoreSpeed} from '../game/CoastalGun.ts';
@@ -545,7 +545,11 @@ export class MissionEntities {
       paint(new THREE.BoxGeometry(w,h,d).rotateZ(roll).translate(x,y,z),tint);
     };
     const oval=(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,roll=0)=>{
-      paint(new THREE.SphereGeometry(1,7,h<.18 ? 4 : 5).scale(w,h,d).rotateZ(roll).translate(x,y,z),tint);
+      paint(new THREE.SphereGeometry(1,w<.08?5:7,w<.08?3:h<.18?4:5)
+        .scale(w,h,d).rotateZ(roll).translate(x,y,z),tint);
+    };
+    const taper=(x:number,y:number,z:number,top:number,base:number,h:number,tint:number,roll=0,pitch=0)=>{
+      paint(new THREE.CylinderGeometry(top,base,h,8).rotateZ(roll).rotateX(pitch).translate(x,y,z),tint);
     };
     const bake=()=>{
       const mesh=new THREE.Mesh(mergeGeometries(parts),material);
@@ -583,37 +587,77 @@ export class MissionEntities {
     for(const side of [-1,1]){
       const x=.16+side*.23;
       oval(x,1.23,.24,.2,.18,.54,suit);
-      box(x,.99,.67,.31,.5,.3,suit);
-      box(x,.77,.79,.33,.25,.5,leather);
+      taper(x,1.02,.655,.141,.13,.462,suit,0,-.16);
+      oval(x,1.22,.657,.193,.174,.194,0x48513d);
+      box(x,.708,.79,.333,.095,.514,0x26201b);
+      oval(x,.797,.783,.172,.144,.266,leather);
+      taper(x,.892,.697,.151,.145,.149,leather);
     }
     oval(.16,1.79,0,.46,.73,.35,suit);
+    oval(.16,2.16,-.116,.49,.215,.307,vest);
+    box(.16,2.155,-.416,.347,.081,.024,reflector);
+    taper(.16,2.307,.089,.138,.168,.224,skin);
     for(const side of [-1,1]){
       oval(.16+side*.22,1.94,.23,.21,.49,.2,vest,side*.11);
       box(.16+side*.22,2.08,.425,.19,.085,.025,reflector);
+      box(.16+side*.2,1.893,.428,.259,.067,.033,webbing);
     }
     box(.16,1.71,.368,.85,.104,.11,webbing);
     box(.16,1.71,.435,.135,.115,.035,0xafb8b4);
+    box(.16,1.895,.446,.125,.074,.035,0x9cacaa);
+    // Marine radio clipped to the left shoulder strap.
+    box(-.182,1.94,.401,.149,.225,.091,webbing);
+    box(-.202,2.12,.391,.025,.19,.024,webbing);
+    box(-.18,1.999,.452,.107,.044,.014,0x98bd9f);
+    for(let i=0;i<3;i++)box(-.18,1.897+i*.026,.45,.083,.009,.012,0x758886);
     oval(-.38,1.88,.02,.165,.42,.17,suit,-.26);
     oval(-.48,1.52,.27,.15,.16,.37,suit);
-    oval(-.43,1.48,.63,.135,.13,.17,leather);
-    // Leather flying cap, ear pads and goggles pushed above the eyes.
-    oval(.16,2.56,.04,.285,.35,.28,leather);
-    oval(.16,2.52,.168,.242,.28,.216,skin);
+    taper(-.47,1.52,.503,.133,.149,.1,webbing,0,Math.PI/2);
+    oval(-.406,1.48,.63,.124,.099,.17,leather);
+    oval(-.3,1.517,.616,.062,.061,.108,leather);
+    // Face tilts towards the approaching aircraft. The cap, polished lenses
+    // and buckled chinstrap share that pose in the single static raft mesh.
+    const head=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-.244,.12,.08,'YXZ'))
+      .scale(new THREE.Vector3(1.1,1.1,1.1)).setPosition(.16,2.562,.133);
+    const face=(g:THREE.BufferGeometry,colour:number)=>paint(g.applyMatrix4(head),colour);
+    survivorFace(face,skin,leather,true);
+    const cap=(x:number,y:number,z:number,w:number,h:number,d:number,colour:number)=>
+      face(new THREE.SphereGeometry(1,8,h<.15?4:5).scale(w,h,d).translate(x,y,z),colour);
+    cap(0,.033,-.094,.237,.28,.212,leather);
+    cap(0,.157,-.01,.245,.163,.224,leather);
+    face(new THREE.CylinderGeometry(.229,.246,.052,12).translate(0,.142,-.024),webbing);
+    face(new THREE.BoxGeometry(.111,.036,.039).translate(0,.16,.205),webbing);
     for(const side of [-1,1]){
-      oval(.16+side*.26,2.54,.064,.075,.144,.116,webbing);
-      oval(.16+side*.12,2.73,.289,.127,.088,.061,0x324958);
-      box(.16+side*.12,2.756,.345,.092,.023,.018,0xb2dfec);
-      box(.16+side*.09,2.56,.366,.051,.034,.024,leather);
+      cap(side*.222,.005,-.044,.069,.12,.104,webbing);
+      face(new THREE.CylinderGeometry(.067,.073,.025,9).rotateZ(Math.PI/2)
+        .translate(side*.285,.007,-.044),0x655448);
+      face(new THREE.BoxGeometry(.04,.203,.038).rotateZ(-side*.32).rotateX(-.66)
+        .translate(side*.174,-.132,.058),leather);
+      cap(side*.111,.156,.176,.114,.078,.055,webbing);
+      cap(side*.111,.156,.195,.098,.062,.049,0x345365);
+      face(new THREE.BoxGeometry(.078,.014,.016).rotateZ(.15)
+        .translate(side*.111,.177,.241),0xc2eef4);
     }
-    oval(.16,2.49,.375,.049,.058,.05,skin);
+    face(new THREE.BoxGeometry(.285,.035,.049).translate(0,-.226,.117),leather);
+    face(new THREE.BoxGeometry(.053,.043,.055).translate(.06,-.226,.12),0xa9b8b7);
     const hull=bake();
 
     // Local shoulder coordinates keep the glove and cuff on the existing wave.
-    oval(.06,.27,0,.156,.43,.17,suit,-.22);
-    oval(.114,.79,0,.135,.36,.14,suit,.04);
-    box(.11,1.02,0,.253,.1,.245,reflector);
-    oval(.1,1.22,0,.143,.209,.105,leather);
-    oval(-.03,1.18,.01,.064,.133,.075,leather,.58);
+    oval(0,0,0,.179,.179,.169,suit);
+    taper(.059,.264,0,.126,.164,.538,suit,-.22);
+    taper(.057,.239,0,.168,.17,.11,signal,-.22);
+    oval(.116,.535,0,.154,.162,.154,suit);
+    taper(.106,.78,0,.108,.128,.477,suit,.04);
+    taper(.099,.945,0,.12,.125,.071,reflector,.04);
+    taper(.097,1.024,0,.111,.114,.077,webbing);
+    oval(.101,1.16,0,.131,.148,.074,leather);
+    // Left palm facing the viewer. Round the fingertips and bury the roots
+    // inside the glove so the fingers stay connected throughout the wave.
+    oval(.235,1.161,.026,.055,.112,.055,leather,-.67);
+    for(const [x,length,angle] of [[.007,.135,.22],[.071,.174,.075],[.139,.197,-.084],[.205,.17,-.24]]){
+      paint(new THREE.CapsuleGeometry(.031,length-.062,1,6).rotateZ(angle)
+        .translate(x,1.217+length*.5,.008),leather);
+    }
     return {hull,arm:bake()};
   }
 

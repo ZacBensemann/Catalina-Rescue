@@ -27,7 +27,7 @@ def capture(url, browser, subject):
       }
     }""")
     page.clock.run_for(512)
-    mode = dict(arches='canyon', carrier='qualification').get(subject, 'free')
+    mode = dict(arches='canyon', carrier='qualification', survivors='run').get(subject, 'free')
     choose_sortie(page, mode)
     if mode == 'free':
         page.select_option('#pacific-map', 'lagoon')
@@ -64,7 +64,13 @@ def capture(url, browser, subject):
           sites.update(0,e.world,e.entities,e.simTime,e.weatherSystem.getState().seaState,p);
           window.anchor=sites.sites.get(1).mesh;
         }""")
-    if not args.source and subject != 'coast':
+    if subject == 'survivors':
+        page.evaluate("""()=>{
+          const e=engine,raft=e.entities.objectives.find(o=>o.type==='rescue');
+          if(!raft)throw Error('No survivors');
+          window.anchor=raft.mesh;
+        }""")
+    if not args.source and subject in ('corsair','catalina','carrier','wreck','arches'):
         for kit in (['corsair','cockpit'] if subject == 'corsair' else ['damage' if subject=='wreck' else subject]):
             page.wait_for_function('name=>!!engine.scene.getObjectByName("Blender "+name)', arg=kit, polling=75, timeout=12000)
     # The clock is paused. Frame the actual local object in the running scene
@@ -88,9 +94,11 @@ def capture(url, browser, subject):
         print(label, verify_image(page,frame), errors, flush=True)
         assert not errors, errors
     if subject == 'corsair':
+        photo('aviator',[-1.52,1.47,-.48],[0,.96,1.14],26)
         photo('corsair', [-6.8,2.85,-8.1],[0,.06,-.9],36)
         photo('hood', [3.5,2,-5.3],[0,.12,-1.8],33)
     if subject == 'catalina':
+        photo('pilots',[-.65,2.06,-8.5],[0,1.85,-4.8],21)
         photo('catalina', [-14,9,-17],[0,1.6,-2],39)
         photo('radial', [-7.6,5.5,-6.3],[-3.9,3.3,-2.6],36)
     if subject == 'carrier':
@@ -102,6 +110,16 @@ def capture(url, browser, subject):
         photo('coast',[9,17,24],[0,12,0],42)
     if subject == 'wreck':
         photo('wreck',[11,6,-11],[4,1,-2],36)
+    if subject == 'mitchell':
+        photo('bombercrew',[-.65,1.46,-6.9],[0,1.25,-3.2],21)
+    if subject == 'survivors':
+        photo('survivor',[2.5,3.25,7],[0,1.7,0],37)
+        page.evaluate("""async()=>{
+          const {buildEvacPassengers}=await import('/src/entities/EvacPassengers.ts');
+          const group=buildEvacPassengers(engine.entities.rescueModel.hull.material);
+          window.anchor.add(group.mesh);group.show(5);
+        }""")
+        photo('party',[-2,7,6],[0,1,0],40)
     page.close()
 
 

@@ -1,4 +1,5 @@
 import {createBlisterGuns} from '../graphics/BlisterGuns.ts';
+import {aviator} from './Aviator.ts';
 import {attachArt} from '../graphics/BlenderArt.ts';
 import {propRpmScale} from '../game/EngineControls.ts';
 import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
@@ -160,15 +161,17 @@ export class CatalinaAircraft {
       roughness: 0.42,
       metalness: 0.28,
     });
+    // Keep a sharp sky glint over the glass without washing out the
+    // helmet leather and goggles against the dark coaming below it.
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xa2dcf2,
-      roughness: 0.06,
+      color: 0x64899d,
+      roughness: 0.1,
       metalness: 0.1,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
-      reflectivity: 0.96,
+      reflectivity: 0.67,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.215,
     });
     const darkMetal = new THREE.MeshStandardMaterial({
       color: 0x1e2429,
@@ -179,11 +182,6 @@ export class CatalinaAircraft {
       color: 0x16181a,
       roughness: 0.88,
       metalness: 0.08,
-    });
-    const crewSilhouetteMat = new THREE.MeshStandardMaterial({
-      color: 0x3b352a,
-      roughness: 0.85,
-      metalness: 0.1,
     });
 
     // =========================================================================
@@ -507,6 +505,14 @@ export class CatalinaAircraft {
     // =========================================================================
     // 8. ICONIC FRAMED WAIST BLISTER GUN BUBBLES + TWIN .50-CAL MGs & GUNNERS
     // =========================================================================
+    // Fit the gunners between the hull and the fixed receivers, looking
+    // out and slightly aft. Hide both with the hull in cockpit views.
+    const gunner=aviator('period',true);
+    const waist=new THREE.Mesh(mergeGeometries([-1,1].map(side=>
+      gunner.clone().rotateY(-side*(Math.PI/2+.22)).translate(side*1.56,.79,2.64)
+    )),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.81}));
+    waist.name='Catalina waist crew';
+    this.fuselageOnlyGroup.add(waist);
     for (const side of [-1, 1]) {
       const blisterGroup = new THREE.Group();
       blisterGroup.position.set(side * 1.44, 0.46, 2.75);
@@ -524,15 +530,6 @@ export class CatalinaAircraft {
       const blisterRib = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.032, 6, 16, Math.PI), hullMat);
       blisterRib.rotation.z = side * (-Math.PI / 2);
       blisterGroup.add(blisterRib);
-
-      // Waist gunner silhouette inside blister
-      const gunnerHead = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 8), crewSilhouetteMat);
-      gunnerHead.position.set(-side * 0.15, 0.22, -0.18);
-      blisterGroup.add(gunnerHead);
-
-      const gunnerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.52, 8), crewSilhouetteMat);
-      gunnerTorso.position.set(-side * 0.15, -0.15, -0.18);
-      blisterGroup.add(gunnerTorso);
 
       const guns=createBlisterGuns(side);
       if(side===1)this.starboard=guns;

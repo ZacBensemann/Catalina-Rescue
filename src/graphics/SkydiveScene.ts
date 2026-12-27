@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {MOTUEKA,type DropZone,type Skydive} from '../game/Skydive.ts';
+import type {JumpLook} from '../game/JumpLook.ts';
+import {JumpBody} from './JumpBody.ts';
+import {JumpWing} from './JumpWing.ts';
 
 const ink=0x142331, leather=0x283033, seam=0x64777c, tape=0xffefc3;
 const blaze=0xff5512, gold=0xffbd22, metal=0xc6d5d7, tau=Math.PI*2;
@@ -211,6 +214,10 @@ export class SkydiveScene{
   private readonly camera:T.PerspectiveCamera;
   private readonly zone:ReturnType<typeof landingZone>;
   private readonly rig=new T.Group();
+  private readonly jumper=new T.Group();
+  private body?:JumpBody;
+  private wing?:JumpWing;
+  private readonly focus=new T.Vector3();
   private readonly hands=[-1,1].map(side=>{
     const hand=new T.Group(),open=glove(false),closed=glove(true),strap=riser();
     hand.add(sleeve(side<0),open,closed);
@@ -232,14 +239,20 @@ export class SkydiveScene{
     this.hands[0].hand.add(this.needle);
     for(const {hand,strap} of this.hands)this.rig.add(hand,strap);
     this.rig.visible=false;
-    scene.add(this.zone.ground,this.rig);
+    scene.add(this.zone.ground,this.rig,this.jumper);
   }
 
-  update(s:Skydive|undefined,dt:number){
+  update(s:Skydive|undefined,dt:number,look?:JumpLook,chase=false,surface?:(x:number,z:number)=>number){
     const t=this.time+=dt;
     this.zone.sleeve.rotation.set(-.91+.08*Math.sin(t*3.7),.94+.14*Math.sin(t*1.6),0,'YXZ');
-    this.rig.visible=!!s;
+    this.rig.visible=!!s && !chase;
+    this.jumper.visible=!!s;
     if(!s)return;
+    if(!this.body || !this.wing){
+      this.body=new JumpBody();
+      this.wing=new JumpWing();
+      this.jumper.add(this.body.root,this.wing.root);
+    }
     const age=this.elapsed+=dt;
     const speed=T.MathUtils.clamp(-s.vy/50,0,1);
     const exit=T.MathUtils.smoothstep(age,0,1.55);
@@ -250,11 +263,24 @@ export class SkydiveScene{
     const open=T.MathUtils.smoothstep(this.deployment,0,1.75);
     const shock=Math.sin(Math.PI*open);
     const sink=T.MathUtils.smoothstep(this.touchdown,0,.55);
-    this.rig.visible=sink<1;
+    this.rig.visible=!chase && sink<1;
     const delta=s.yaw-(this.lastYaw??s.yaw);
     this.lastYaw=s.yaw;
     const steering=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(.001,dt),-1,1);
-    this.bank=T.MathUtils.damp(this.bank,steering,5,dt);
+    this.bank=T.MathUtils.damp(this.bank,open===1?s.steering:steering,5,dt);
+    const bank=this.bank,brake=Math.max(s.flare,s.brake*open);
+    const pitch=s.pitch*open*(1-sink);
+    const roll=T.MathUtils.lerp(.32*bank,s.bank,open);
+    // Rotate around the harness, keeping the fabric, hands and suspension
+    // lines in the same local frame throughout a full rotation.
+    this.jumper.rotation.set(pitch,-s.yaw,-roll,'YXZ');
+    this.jumper.position.set(0,-1,0).applyQuaternion(this.jumper.quaternion);
+    this.jumper.position.x+=s.x;
+    this.jumper.position.y+=s.y+1;
+    this.jumper.position.z+=s.z;
+    this.body.root.visible=chase;
+    this.body.update(open,bank,brake,age,landed);
+    this.wing.update(open,bank,brake,age,landed,this.body.gripLeft,this.body.gripRight);
 
     // Look into the fall, then pitch up as the lines take the opening load.
     // Preserve the pilot's own heading even when the target is behind them.
@@ -266,26 +292,50 @@ export class SkydiveScene{
     const bounce=Math.sin(this.touchdown*14)*Math.exp(-this.touchdown*5);
     const stumble=s.safe?0:sink;
     const shake=speed*.006;
-    cam.position.set(s.x,s.y+1.52-.9*(1-open)-.27*bounce-.88*stumble,s.z);
-    cam.rotation.set(-T.MathUtils.lerp(view,.32,sink)+shake*Math.sin(t*21)-.11*bounce,
-      -s.yaw+.37*(1-exit),.14*(1-exit)-.155*this.bank+shake*Math.sin(t*17)+.68*stumble,'YXZ');
-    const fov=70+speed*13-5*shock+Math.max(0,1-cam.aspect)*18;
+    const fov=(chase?58+6*speed:70+speed*13-5*shock)+Math.max(0,1-cam.aspect)*18;
     if(Math.abs(cam.fov-fov)>.02){cam.fov=fov;cam.updateProjectionMatrix();}
-    cam.updateMatrixWorld();
+    if(chase){
+      // Follow the midpoint of the lines. Keep a stable horizon while the
+      // athlete rolls and pull out early enough for the opening shock.
+      const compact=T.MathUtils.smoothstep(cam.aspect,1.7,2.1);
+      this.focus.set(0,1+(2.98+.35*compact)*T.MathUtils.smoothstep(open,0,.52)*(1-sink),0);
+      this.jumper.localToWorld(this.focus);
+      const range=(3.45+(7.25+compact)*T.MathUtils.smoothstep(open,0,.62)) /
+        Math.min(1,Math.max(.45,cam.aspect*1.06));
+      const heading=s.yaw+(look?.yaw??0);
+      const base=-.36-.28*(1-open);
+      const elevation=-(look?.pitch(base)??base);
+      const horizontal=range*Math.cos(elevation);
+      cam.position.set(-Math.sin(heading)*horizontal,range*Math.sin(elevation),
+        Math.cos(heading)*horizontal).add(this.focus);
+      if(surface && s.agl<range+12)cam.position.y=Math.max(cam.position.y,
+        surface(cam.position.x,cam.position.z)+.55);
+      cam.lookAt(this.focus);
+      cam.updateMatrixWorld();
+      return;
+    }
+    cam.position.set(0,1.52-.9*(1-open)-.27*bounce-.88*stumble,0);
+    this.jumper.localToWorld(cam.position);
+    const base=-T.MathUtils.lerp(view,.32,sink)+shake*Math.sin(t*21)-.11*bounce+.55*pitch;
+    const yaw=-s.yaw+.37*(1-exit);
+    const tilt=.14*(1-exit)-roll+shake*Math.sin(t*17)+.68*stumble;
+    cam.rotation.set(base,yaw,tilt,'YXZ');
     this.rig.position.copy(cam.position);
     this.rig.quaternion.copy(cam.quaternion);
+    if(look)cam.rotation.set(look.pitch(base),yaw-look.yaw,tilt,'YXZ');
+    cam.updateMatrixWorld();
 
     // Compose in the camera's local frustum so portrait and wide screens
     // both leave the ground and the touch steering controls unobstructed.
     const height=.55*Math.tan(T.MathUtils.degToRad(cam.fov*.5));
     const width=height*cam.aspect,scale=Math.min(height*1.86,width*1.2);
     const reach=T.MathUtils.smoothstep(open,.06,.54);
-    const brake=Math.max(s.flare,open*T.MathUtils.clamp(1-s.speed/7,0,1));
+    const liftWrist=.19*(1-reach)*T.MathUtils.smoothstep(cam.aspect,1.77,2.08);
     for(const {side,hand,open:spread,closed,strap} of this.hands){
       const pull=Math.max(0,side*this.bank)*reach;
       const wobble=Math.sin(t*4.3+side)*.015+speed*.016*Math.sin(t*13+side);
       hand.position.set(side*width*(.565+.12*reach+wobble),
-        height*(-.39+.25*reach+.08*shock-.23*pull-.17*brake-1.4*sink+wobble),-.55);
+        height*(-.39+liftWrist+.25*reach+.08*shock-.23*pull-.17*brake-1.4*sink+wobble),-.55);
       hand.scale.set(side*scale,scale,scale);
       hand.rotation.set(-.27+.2*reach,.09*side,side*(.36-.22*reach+.055*Math.sin(3*t+side)));
       spread.visible=reach<.53;
@@ -300,6 +350,9 @@ export class SkydiveScene{
   }
 
   dispose(){
+    this.body?.dispose();
+    this.wing?.dispose();
+    this.jumper.removeFromParent();
     for(const root of [this.zone.ground,this.rig]){
       root.removeFromParent();
       root.traverse(o=>{

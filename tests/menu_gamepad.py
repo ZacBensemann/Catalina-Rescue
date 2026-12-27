@@ -50,8 +50,25 @@ with sync_playwright() as driver:
         page.select_option('#naval-count', '0')
         finish = page.locator('#btn-finish-flight')
         change_inventory(page, True)
+        orders = page.locator('#match-fields > p').first
+        expect(orders).to_contain_text('mouse, X or touch Fire')
+        # Same slot, different button legends. Wait for the real inventory
+        # poll, then use a fresh D-pad press to reveal the navigation hints.
+        page.evaluate("window.fakePad.id='DualSense Wireless Controller (Vendor: 054c Product: 0ce6)'")
+        expect(orders).to_contain_text('mouse, Square or touch Fire')
+        page.evaluate('''async () => {
+            const frame = () => new Promise(requestAnimationFrame);
+            await frame(); await frame();
+            window.fakePad.buttons[13].pressed = true;
+            await frame(); await frame();
+            window.fakePad.buttons[13].pressed = false;
+        }''')
+        expect(page.locator('#menu-hints')).to_contain_text('Cross')
+        expect(page.locator('#menu-hints')).to_contain_text('Circle')
         expect(finish).to_be_hidden()
         change_inventory(page, False)
+        expect(orders).to_contain_text('mouse, Space or touch Fire')
+        expect(page.locator('#menu-hints')).to_be_hidden()
         expect(finish).to_be_hidden()
         print('Landing selections survived a controller connection and disconnection')
 

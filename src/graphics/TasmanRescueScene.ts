@@ -73,6 +73,109 @@ function dinghy(){
   return {raft,passengers:passengers.mesh};
 }
 
+// A deckhand calling the bridge, with a coil of floating line in the free
+// hand. Work in metres from the boot soles and face aft towards the pickup.
+// Bake directly into the launch so the crew inherits its pitch and heave.
+function deckhand(add:ReturnType<typeof kit>['add']){
+  const suit=0xd84b15,vest=0xffad16,tape=0xe4ecdc,seal=0x222e34;
+  const face=0xb8754e,helmet=0xe44618,lens=0x142731,rope=0xf5c140;
+  function part(g:T.BufferGeometry,color:number){
+    add(g.rotateY(-.62).translate(0,1.31,4.76),color);
+  }
+  // Elliptical cross-sections shape the jacket, jaw, helmet and boots.
+  function profile(color:number,x:number,z:number,rows:[number,number,number,number][],n=10){
+    const pos:number[]=[],indices:number[]=[];
+    for(const [y,w,d,offset] of rows){
+      const start=pos.length/3;
+      for(let i=0;i<n;i++){
+        const angle=2*Math.PI*i/n;
+        pos.push(x+w*Math.sin(angle),y,z+offset+d*Math.cos(angle));
+        if(start){
+          const a=start+i,b=start+(i+1)%n;
+          indices.push(a-n,b-n,b,b,a,a-n);
+        }
+      }
+    }
+    const k=pos.length/3-n;
+    for(let i=1;i<n-1;i++)indices.push(0,i+1,i,k,k+i,k+i+1);
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    part(g,color);
+  }
+  function joint(color:number,x:number,y:number,z:number,w:number,h:number,d:number){
+    part(new T.SphereGeometry(1,8,5).scale(w,h,d).translate(x,y,z),color);
+  }
+  function panel(color:number,x:number,y:number,z:number,w:number,h:number,d:number,roll=0){
+    part(new T.BoxGeometry(w,h,d).rotateZ(roll).translate(x,y,z),color);
+  }
+  function link(color:number,a:XYZ,b:XYZ,r:number,end=r){
+    const start=new T.Vector3(...a),dir=new T.Vector3(...b).sub(start);
+    const mid=start.addScaledVector(dir,.5);
+    const g=new T.CylinderGeometry(end,r,dir.length(),8);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
+    part(g.translate(mid.x,mid.y,mid.z),color);
+  }
+  // Offset the feet and soften the knees for a braced stance on a wet deck.
+  for(const side of [-1,1]){
+    const x=side*.177,z=-side*.095;
+    const knee:XYZ=[side*.143,.52,z+.067];
+    profile(seal,x,z,[[0,.073,.141,.048],[.042,.077,.148,.048],
+      [.102,.072,.129,.038],[.148,.068,.08,0],[.25,.076,.078,0]],8);
+    link(suit,[x,.19,z],knee,.081,.095);
+    link(tape,[x,.232,z+.009],[x,.273,z+.017],.084);
+    link(suit,knee,[side*.099,.93,0],.093,.12);
+    joint(navy,knee[0],knee[1],knee[2]+.048,.083,.119,.062);
+    panel(navy,side*.191,.793,.017,.057,.158,.168,side*.09);
+  }
+  profile(suit,0,0,[[.835,.202,.131,-.019],[.956,.222,.15,0],
+    [1.066,.181,.128,.011],[1.321,.218,.153,.034],[1.448,.249,.124,.052],
+    [1.495,.099,.076,.052]]);
+  profile(navy,0,.037,[[1.009,.214,.152,0],[1.27,.233,.184,0],
+    [1.426,.249,.162,.018],[1.507,.146,.105,.019]]);
+  for(const side of [-1,1]){
+    profile(vest,.105*side,.114,[[1.052,.079,.102,0],[1.18,.103,.121,.004],
+      [1.39,.117,.126,.016],[1.476,.078,.093,-.02]],8);
+    panel(tape,side*.111,1.358,.247,.138,.057,.016,side*.088);
+    panel(tape,side*.112,1.339,-.109,.108,.14,.024,side*.13);
+  }
+  profile(seal,0,.049,[[1.099,.234,.205,0],[1.152,.23,.207,0]]);
+  panel(silver,0,1.126,.253,.079,.047,.021);
+  panel(rubber,0,1.279,.222,.024,.224,.024);
+  link(seal,[0,1.45,.049],[0,1.584,.071],.097,.079);
+  profile(face,0,.075,[[1.511,.044,.054,.048],[1.546,.077,.088,.029],
+    [1.606,.093,.107,.013],[1.697,.095,.109,0],[1.747,.06,.071,0]]);
+  joint(face,0,1.582,.192,.021,.034,.028);
+  panel(0x663e30,0,1.551,.191,.049,.007,.009);
+  for(const s of [-1,1]){
+    joint(lens,s*.044,1.621,.178,.05,.032,.022);
+    panel(0x729bac,s*.044,1.633,.199,.047,.006,.003,s*.11);
+    joint(seal,s*.098,1.612,.063,.029,.063,.051);
+    link(seal,[s*.096,1.603,.098],[s*.04,1.513,.124],.011);
+  }
+  panel(seal,0,1.627,.194,.032,.01,.009);
+  profile(helmet,0,.066,[[1.637,.119,.131,0],[1.703,.121,.136,0],
+    [1.762,.099,.115,0],[1.79,.05,.071,0]],12);
+  profile(tape,0,.066,[[1.678,.123,.138,0],[1.698,.124,.139,0]],12);
+  panel(helmet,0,1.653,.174,.205,.018,.104);
+  // Bent elbow, radio against the cheek, aerial clear of the visor.
+  link(suit,[-.202,1.407,.049],[-.308,1.169,.205],.091,.072);
+  link(suit,[-.308,1.169,.205],[-.176,1.411,.269],.079,.057);
+  link(tape,[-.216,1.333,.251],[-.195,1.373,.26],.068);
+  joint(seal,-.151,1.437,.262,.056,.084,.047);
+  panel(navy,-.105,1.477,.24,.075,.167,.048,-.17);
+  link(seal,[-.115,1.538,.24],[-.147,1.718,.24],.008);
+  panel(silver,-.093,1.518,.266,.044,.024,.009);
+  link(suit,[.206,1.41,.046],[.296,1.132,.005],.096,.074);
+  link(suit,[.296,1.132,.005],[.37,1.048,.262],.076,.055);
+  link(tape,[.348,1.076,.172],[.359,1.064,.215],.069);
+  joint(seal,.373,1.037,.298,.059,.055,.072);
+  for(let i=0;i<4;i++)part(new T.TorusGeometry(.14+i*.005,.012,5,16)
+    .scale(.72,1.41,1).rotateY(.47+i*.06).translate(.37,.842,.263+i*.023),i%2?rope:0xe89815);
+  link(rope,[.392,.958,.361],[.496,.614,.341],.012);
+}
+
 function coastguard(){
   const {add,box,rod,finish}=kit();
   // Flared topsides and raised bow. Local -Z is forward.
@@ -125,6 +228,7 @@ function coastguard(){
   rod(silver,[0,3.6,.6],[0,5.25,.6],.082);
   box(cream,0,4.78,.6,1.67,.21,.32);
   box(navy,0,3.81,-1.15,1.4,.2,.4);
+  deckhand(add);
   return finish('Coastguard rescue launch');
 }
 
@@ -309,9 +413,10 @@ export class TasmanRescueScene{
       // Cut to the two survivors seated on the launch's aft lockers.
       const people=this.dinghy.boat.passengers;
       this.launch.add(people);
-      people.rotation.y=.59;
-      people.position.set(0,1.43,3.6);
-      people.scale.setScalar(.72);
+      // Flatten the diagonal seating row onto the pair of aft locker lids.
+      people.rotation.y=-.59;
+      people.scale.setScalar(.68);
+      people.position.set(0,2.01-.64*people.scale.y,3.6);
     }
     this.phase=phase;
     const near=1-T.MathUtils.smoothstep(distance,0,35);

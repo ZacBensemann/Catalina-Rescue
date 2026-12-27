@@ -230,6 +230,20 @@ def check(browser, name, width, height, mobile):
             if not mobile:
                 expect(trigger).to_be_focused()
         expect(page.locator('[data-sortie=run]')).to_have_attribute('aria-pressed', 'true')
+        if name in ('desktop', 'portrait'):
+            # A collapsed drawer and a returning pilot's kit must not
+            # displace Solo on reload or compete with an invitation.
+            page.evaluate("""localStorage.setItem('mayday.dogfightKit.v1',
+                JSON.stringify({model:'corsair',weapon:'autocannon'}))""")
+            page.reload()
+            check_solo('reload with saved kit')
+            expect(page.locator('#mode-library :focus')).to_have_count(0)
+            press('#list-solo [data-mode-choice=bots]')
+            expect(page.locator('#pacific-plane')).to_have_value('corsair')
+            page.goto(os.environ['GAME_URL'].rstrip('/') + '/?crew=1')
+            expect(page.locator('#crew-link[open]')).to_be_visible()
+            expect(groups.first).to_have_attribute('aria-expanded', 'false')
+            expect(page.locator('#list-solo')).to_be_hidden()
         assert not errors, (name, errors)
         print(name, 'passed five sorties, launch button, custom mission and five dialogs')
     except Exception:

@@ -7,7 +7,7 @@ import {createAirfieldBuildings} from '../graphics/AirfieldBuildings.ts';
 import {paintTurf,createApronTexture,createRunwayTexture} from '../graphics/RunwayPaint.ts';
 import {createAirfieldVerge} from '../graphics/AirfieldVerge.ts';
 import {createTasmanHomes,siteTasmanHomes} from '../graphics/TasmanHomes.ts';
-import {tasmanPine,tasmanTreeColor} from '../graphics/TasmanTrees.ts';
+import {tasmanGroves,tasmanPine,tasmanTreeColor} from '../graphics/TasmanTrees.ts';
 import { createRunwayLights } from '../graphics/RunwayLights.ts';
 import { tasmanWindows } from '../graphics/TasmanWindows.ts';
 import { SceneryContacts } from './SceneryContacts.ts';
@@ -131,7 +131,8 @@ export class Tasman {
     plots.width=plots.height=detailed?2048:1024;
     const pen=plots.getContext('2d')!;
     if(detailed)pen.scale(2,2);
-    paintTasmanFields(pen);
+    const hedges:[number,number,number][]=[];
+    paintTasmanFields(pen,(x,start,end)=>hedges.push([x,start,end]));
     // Keep the obstacle stream independent of the number of painted fields.
     // This is the original LCG state at the start of the airport build.
     seed=1161528252;
@@ -261,6 +262,9 @@ export class Tasman {
       trees.setMatrixAt(n++,dummy.matrix);
     }
     trees.count=n;scene.add(trees);
+    const scrub=tasmanGroves(trees,hedges,(x,z)=>this.height(x,z),strip);
+    this.wind.bind(scrub.geometry,scrub.material,y=>.24*Math.max(0,y)**2);
+    scene.add(scrub);
     siteTasmanHomes(houses,trees,(x,z)=>this.height(x,z),strip,this.contacts);
     paintMotuekaTown(district.pen,houses);
     // One chart pixel spans 80 m. Use the district sheet as a settlement tint.

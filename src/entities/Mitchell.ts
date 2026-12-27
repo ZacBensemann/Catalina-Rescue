@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {aviator} from './Aviator.ts';
 import {propRpmScale} from '../game/EngineControls.ts';
 import type {Livery} from '../game/Livery';
 import type {FlightTelemetry} from '../types';
@@ -310,7 +311,7 @@ export class Mitchell {
     this.cockpitGroup.userData.interior=true;
     const skin=new Parts(), windows=new Parts(), pilots=new Parts();
     skin.mapped=detailed;
-    const glass=0x77b4d3;
+    const glass=0x5c8296;
     skin.add(weatherSkin(loft([[-6.47,.78,.68,-.13],[-5.35,.9,.8,-.1],[-4.45,.94,.88,-.1],[-4.21,.96,.67,-.31],[-2.72,.98,.68,-.32],
       [-2.1,1,1.08,.03],[.9,1,1.08,.03],[3.8,.79,.82,.23],[6.7,.47,.54,.44],[7.76,.32,.35,.49],[8.06,.02,.03,.5]],primary,belly),'body',1,detailed,mask));
     windows.add(loft([[-8.18,.03,.03,-.18],[-8,.4,.38,-.18],[-7.4,.67,.59,-.15],[-6.47,.78,.68,-.13]],glass));
@@ -332,6 +333,10 @@ export class Mitchell {
     windows.add(new T.SphereGeometry(.64,20,12),glass,[0,1.49,-1.3]);
     const guns=new Parts();
     guns.box([0,-.08,0],[.53,.29,.64],black);
+    // One exterior-only crew batch. Keep the remote formation mesh cheap
+    // and leave the traversing dorsal gun and cockpit cameras unobstructed.
+    const crew=detailed?aviator('period',true):undefined;
+    if(crew)pilots.add(crew.clone().scale(.87,.81,.87).rotateX(-.12),undefined,[0,.237,-6.97]);
     this.blur.forceSinglePass=true;
     const blades=propellerBlades(1.81,3), disc=new T.CircleGeometry(1.81,48);
     for(const s of [-1,1]){
@@ -370,13 +375,6 @@ export class Mitchell {
           skin.box([x+s*.02,.45,z],[.028,.36,.396],0x34556a);
           skin.box([x+s*.038,.555,z],[.008,.035,.392],0x6595a6);
         }
-        // Webbing, headsets and oxygen lines belong to the exterior pilots
-        // group so there is no pilot head inside the cockpit camera.
-        for(const t of [-1,1]){
-          pilots.rod([s*.4+t*.14,1.17,-3.307],[s*.4+t*.064,.81,-3.319],.028,0xab9566,6);
-          pilots.rod([s*.4+t*.14,1.323,-3.2],[s*.4+t*.193,1.323,-3.2],.076,black,10);
-        }
-        pilots.rod([s*.4,1.253,-3.371],[s*.485,.927,-3.45],.029,black);
         // Recoil sleeves, worn collars and dark bores on the existing axes.
         guns.rod([s*.18,0,-.49],[s*.18,0,-.82],.061,0x394345);
         guns.rod([s*.18,0,-.8],[s*.18,0,-.84],.065,alloy);
@@ -389,9 +387,20 @@ export class Mitchell {
       skin.rod([s*.88,.68,-4.58],[s*.68,1.61,-3.76],.054,black);
       skin.rod([s*.68,1.61,-3.76],[s*.68,1.62,-2.46],.047,moss);
       for(const z of [-3.7,-2.5])skin.rod([s*.94,.68,z],[s*.68,1.61,z],.045,moss);
-      pilots.box([s*.4,.91,-3.09],[.43,.58,.42],0x51432c);
-      pilots.add(new T.SphereGeometry(.178,12,8),0x876538,[s*.4,1.32,-3.22]);
-      pilots.box([s*.4,1.32,-3.36],[.3,.085,.09],black);
+      if(crew)pilots.add(crew.clone().rotateY(s>0?-.14:0),undefined,[s*.4,1.32,-3.22]);
+      else{
+        // Keep the distant pilot's leather hood, headset, oxygen mask and
+        // webbing readable at the original 192 triangles per station.
+        const x=s*.4;
+        pilots.add(new T.CylinderGeometry(.24,.165,.53,6).scale(1,1,.73),0x676846,[x,.933,-3.17]);
+        pilots.add(new T.SphereGeometry(.137,8,5),0xb87754,[x,1.32,-3.22]);
+        pilots.add(new T.SphereGeometry(.15,8,3,0,tau,0,1.68),0x644334,[x,1.32,-3.22]);
+        pilots.rod([x-.167,1.31,-3.21],[x+.167,1.31,-3.21],.068,black,4);
+        pilots.box([x,1.33,-3.35],[.242,.079,.062],0x203e4c);
+        pilots.box([x,1.249,-3.345],[.13,.104,.097],0x50553e);
+        for(const t of [-1,1])pilots.add(new T.BoxGeometry(.046,.435,.044)
+          .rotateX(-.09).rotateZ(-t*.18),0xd4b472,[x+t*.096,.961,-3.296]);
+      }
       for(const z of [1.8,2.53,3.26])skin.box([s*(1.09-z*.079),.45,z],[.035,.39,.43],navy);
 
       // Cranked wing panels with shallow outboard anhedral.
@@ -444,10 +453,12 @@ export class Mitchell {
     const outerPaint=detailed?this.paint.clone():this.paint;
     if(detailed)outerPaint.map=panelPaint();
     skin.flush(this.root,outerPaint,remote).name='Mitchell airframe';
-    pilots.flush(this.pilots,this.paint);
+    pilots.flush(this.pilots,this.paint).name='Mitchell crew';
     this.root.add(this.pilots);
     guns.flush(this.guns,this.paint);
-    windows.flush(this.pilots,new T.MeshStandardMaterial({vertexColors:true,roughness:.18,transparent:true,opacity:.39,depthWrite:false,side:T.DoubleSide}));
+    // These lofts face outwards. The far panes otherwise add a second
+    // layer of sky tint behind the crew and cost another transparency pass.
+    windows.flush(this.pilots,new T.MeshStandardMaterial({vertexColors:true,roughness:.15,transparent:true,opacity:.23,depthWrite:false}));
     if(detailed){
       this.instruments=new FlightPanel('mitchell');
       this.buildCabin(this.instruments.texture,outerPaint.map!);

@@ -1,6 +1,7 @@
 import {viewport} from '../ui/Viewport.ts';
 import {TALK_HOLD_MS,voicePad} from './VoicePad.ts';
 import {menuButtonDown, menuDeviceRole} from './MenuPad.ts';
+import {actionLabel,defaultButton,pilotPad} from './ActionLabels.ts';
 import {
   connectedDrivers,
   pads as availablePads,
@@ -175,6 +176,8 @@ export class InputManager {
   private pilotFreeLookX = 0;
   private pilotFreeLookY = 0;
   public mode:PilotMode='auto';
+  public jumpMode=false;
+  private pilotPadIndex=-1;
   public padGround=false;
   private activeStickLabel: string | null = null;
 
@@ -371,6 +374,45 @@ export class InputManager {
     return { x: this.pilotFreeLookX, y: this.pilotFreeLookY };
   }
 
+  private lookPad(){
+    if(this.mode==='keyboard'||this.mode==='touch')return;
+    const devices=availablePads();
+    return pilotPad(devices,devices[this.pilotPadIndex]??undefined);
+  }
+
+  public jumpLookLabel():string{
+    const pad=this.lookPad();
+    if(pad){
+      const profile=identifyController(pad);
+      if(profile.role==='gamepad' && pad.axes.length>=4)return 'Right stick';
+      if(povHatAxisIndex(pad,profile)!==undefined)return 'Hat';
+    }
+    if(this.mode==='touch')return 'Drag';
+    return this.keyboardLabel('yawLeft')+'/'+this.keyboardLabel('yawRight')+' '+
+      this.keyboardLabel('trimUp')+'/'+this.keyboardLabel('trimDown');
+  }
+
+  public getJumpLook(){
+    const held=(action:KeyAction)=>Number(this.keys.has(this.keyCode(action)) ||
+      (this.mode!=='keyboard' && this.isCustomButtonPressed(action)));
+    let x=held('yawRight')-held('yawLeft'),y=held('trimUp')-held('trimDown');
+    const pad=this.lookPad();
+    if(pad){
+      const profile=identifyController(pad);
+      if(profile.role==='gamepad'){
+        x+=applyDeadzone(pad.axes[2]??0,.18);
+        y-=applyDeadzone(pad.axes[3]??0,.18);
+      }else if(this.menuButtons.get(pad.index)?.povAxis===undefined){
+        const axis=povHatAxisIndex(pad,profile);
+        const raw=axis===undefined?undefined:pad.axes[axis];
+        const hat=decodePovHat(raw||undefined);
+        x+=hat.x;
+        y+=hat.y;
+      }
+    }
+    return {x:clamp(x,-1,1),y:clamp(y,-1,1),rear:this.rearPeekHeld()};
+  }
+
   public getActiveStickLabel(): string | null {
     return this.activeStickLabel;
   }
@@ -390,6 +432,7 @@ export class InputManager {
 
   public resetControls(onFinal = false): void {
     this.releaseControls();
+    this.pilotPadIndex=-1;
     // Always start in true manual 6-DOF flight; Flight Assist is strictly opt-in (B or Joystick Btn 5)
     this.approachAssist = false;
     this.flapStageIndex = onFinal ? 2 : 0;
@@ -470,6 +513,7 @@ export class InputManager {
       if (e.code === 'Digit3' && !this.isKeyReassignedElsewhere('Digit3', 'flapsUp')) this.flapStageIndex = 2;
 
       // Elevator Trim reset & quick nudge on tap
+      if(this.jumpMode)return;
       if (e.code === this.keyCode('trimReset')) this.trimPitch = 0;
       if (e.code === this.keyCode('trimUp') || (e.code === 'PageUp' && !this.isKeyReassignedElsewhere('PageUp', 'trimUp'))) {
         e.preventDefault();
@@ -838,8 +882,14 @@ export class InputManager {
     return this.keys.has(this.keyCode('bail')) || this.pilotStickBail || this.isCustomButtonPressed('bail');
   }
 
-  public keyLabel(action:KeyAction):string {
+  public keyboardLabel(action:KeyAction):string {
     return formatKeyCode(this.keyCode(action));
+  }
+
+  public keyLabel(action:KeyAction,invertPitch=!this.jumpMode && this.invertPitch):string{
+    if(this.mode==='keyboard'||this.mode==='touch')return this.keyboardLabel(action);
+    const devices=availablePads();
+    return actionLabel(action,this.bindings,this.mode,devices,devices[this.pilotPadIndex]??undefined,invertPitch);
   }
 
   // Called by the pilot only in manual engine mode. Neither lever has a
@@ -949,7 +999,7 @@ export class InputManager {
         case 'camera': if (rising) this.onToggleCamera?.(); break;
         case 'flapsDown': if (rising) this.stepFlaps(1); break;
         case 'flapsUp': if (rising) this.stepFlaps(-1); break;
-        case 'trimReset': if (rising) this.trimPitch = 0; break;
+        case 'trimReset': if (rising && !this.jumpMode) this.trimPitch = 0; break;
         case 'invertPitch': if (rising) this.invertPitch = !this.invertPitch; break;
         case 'pause': if (rising) this.onPauseToggle?.(); break;
         case 'mute': if (rising) this.onMuteToggle?.(); break;
@@ -959,6 +1009,7 @@ export class InputManager {
   }
 
   private updateContinuousTrim(dt: number, extraTrimDir = 0): void {
+    if(this.jumpMode)return;
     let trimDir = extraTrimDir;
     if (this.keys.has(this.keyCode('trimUp')) || (this.keys.has('PageUp') && !this.isKeyReassignedElsewhere('PageUp', 'trimUp'))) {
       trimDir += 1;
@@ -980,21 +1031,22 @@ export class InputManager {
       k('pitchUp', 'ArrowDown') ||
       k('rollLeft', 'ArrowLeft') ||
       k('rollRight', 'ArrowRight') ||
-      this.keys.has(this.keyCode('yawLeft')) ||
-      this.keys.has(this.keyCode('yawRight'))
+      (!this.jumpMode && (this.keys.has(this.keyCode('yawLeft')) ||
+        this.keys.has(this.keyCode('yawRight'))))
     );
   }
 
-  private pollCameraButton(gp: Gamepad, role: ControllerProfile['role']): void {
-    const index = role === 'stick' ? 5 : role === 'yoke' ? 2 : role === 'gamepad' ? 3 : -1;
-    const pressed = index >= 0 && this.isAutoBtn('camera') && this.autoPressed(gp,index);
+  private pollCameraButton(gp: Gamepad, profile: ControllerProfile): void {
+    this.pilotPadIndex=gp.index;
+    const index=defaultButton(profile,'camera');
+    const pressed = index!==undefined && this.isAutoBtn('camera') && this.autoPressed(gp,index);
     if (pressed && !this.prevStickCam) this.onToggleCamera?.();
     this.prevStickCam = pressed;
   }
 
   private readGamepadPilotInput(gp: Gamepad, dt: number): PilotInput {
     const profile = identifyController(gp);
-    this.pollCameraButton(gp,profile.role);
+    this.pollCameraButton(gp,profile);
     const isXboxStyle = profile.role === 'gamepad';
     const isYoke = profile.role === 'yoke';
     const isStick = profile.role === 'stick';
@@ -1045,7 +1097,7 @@ export class InputManager {
       if (this.isAutoBtn('repair')) this.pilotStickRepair = this.autoPressed(gp,6);
 
       const trimResetBtn = this.isAutoBtn('trimReset') && this.autoPressed(gp,7);
-      if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
+      if (trimResetBtn && !this.prevStickTrimReset && !this.jumpMode) this.trimPitch = 0;
       this.prevStickTrimReset = trimResetBtn;
 
       const invertBtn = this.isAutoBtn('invertPitch') && this.autoPressed(gp,8);
@@ -1105,7 +1157,7 @@ export class InputManager {
         if (this.isAutoBtn('trimDown') && (this.autoPressed(gp,4) || this.autoPressed(gp,6))) gpTrimDir -= 1;
         if (this.isAutoBtn('trimUp') && (this.autoPressed(gp,5) || this.autoPressed(gp,7))) gpTrimDir += 1;
         const trimResetBtn = this.isAutoBtn('trimReset') && this.autoPressed(gp,8);
-        if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
+        if (trimResetBtn && !this.prevStickTrimReset && !this.jumpMode) this.trimPitch = 0;
         this.prevStickTrimReset = trimResetBtn;
         if (this.isAutoBtn('flapsUp')) gpFlapUp = this.autoPressed(gp,9);
         if (this.isAutoBtn('flapsDown')) gpFlapDown = this.autoPressed(gp,10);
@@ -1117,8 +1169,14 @@ export class InputManager {
       }
     } else if (isXboxStyle) {
       // Xbox / PlayStation / Standard Gamepad (never run on throttle or pedal hardware!)
-      roll = applyFlightExpo(applyDeadzone(gp.axes[0] ?? 0, 0.06));
-      pitch = applyFlightExpo(applyDeadzone(gp.axes[1] ?? 0, 0.06)) * pitchSign;
+      const x=gp.axes[0]??0,y=gp.axes[1]??0;
+      // On a circular thumbstick the forward corners only reach ~0.71
+      // on each axis. Expand those corners before applying the flight
+      // curve so the full drive + turn command is reachable on a pad.
+      const corner=this.jumpMode && y<0 && !this.bindings.axes.pitch && !this.bindings.axes.roll
+        ? Math.max(1,Math.min(1.59,(Math.hypot(x,y)-.64)/.22)):1;
+      roll = applyFlightExpo(applyDeadzone(x*corner, 0.06));
+      pitch = applyFlightExpo(applyDeadzone(y*corner, 0.06)) * pitchSign;
       yaw = applyFlightExpo(applyDeadzone(gp.axes[2] ?? 0, 0.12));
       if (this.isAutoBtn('yawLeft') && this.autoPressed(gp,4)) yaw -= 0.72;
       if (this.isAutoBtn('yawRight') && this.autoPressed(gp,5)) yaw += 0.72;
@@ -1153,7 +1211,7 @@ export class InputManager {
       this.prevGearBtn = gearBtn;
 
       const trimResetBtn = this.isAutoBtn('trimReset') && this.autoPressed(gp,10);
-      if (trimResetBtn && !this.prevStickTrimReset) this.trimPitch = 0;
+      if (trimResetBtn && !this.prevStickTrimReset && !this.jumpMode) this.trimPitch = 0;
       this.prevStickTrimReset = trimResetBtn;
 
       if (this.isAutoBtn('trimUp') && this.autoPressed(gp,12)) gpTrimDir += 1;
@@ -1405,7 +1463,7 @@ export class InputManager {
     this.activeStickLabel = null;
 
     // Holding a keyboard flight axis overrides steering, not the camera button.
-    if (autoStick) this.pollCameraButton(autoStick,identifyController(autoStick).role);
+    if (autoStick) this.pollCameraButton(autoStick,identifyController(autoStick));
     else this.prevStickCam = false;
     this.prevStickAssist = this.prevGpFlapUp = this.prevGpFlapDown = false;
     // Keyboard control with IL-2 style smooth ramp-in / ramp-out so flight feels weighty & precise

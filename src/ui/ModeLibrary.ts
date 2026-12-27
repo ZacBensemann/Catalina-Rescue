@@ -118,18 +118,28 @@ function sectionTitle(id:string){
   return names[id]?`<div class="mode-section">${names[id]}</div>`:'';
 }
 
-export function modeLibrary(){
+export function modeLibrary(state:DOMTokenList){
+  const expanded=(group:Category)=>state.contains(group.id+'-browse');
   return `<nav id="mode-library" class="sorties" aria-label="Flight modes">
-    ${groups.map(group=>`<button type="button" id="group-${group.id}" data-mode-group="${group.id}" aria-expanded="false" aria-controls="list-${group.id}">
+    ${groups.map(group=>`<button type="button" id="group-${group.id}" data-mode-group="${group.id}" aria-expanded="${expanded(group)}" aria-controls="list-${group.id}">
       ${icon(group.symbol)}<span>${group.title}</span><i aria-hidden="true"></i>
     </button>`).join('')}
-    ${groups.map(group=>`<div class="mode-list" id="list-${group.id}" role="group" aria-labelledby="group-${group.id}" hidden>
+    ${groups.map(group=>`<div class="mode-list" id="list-${group.id}" role="group" aria-labelledby="group-${group.id}" ${expanded(group)?'':'hidden'}>
       ${group.modes.map(([id,title,detail,symbol])=>`${sectionTitle(id)}<button type="button" data-mode-choice="${id}"
           ${sortie(id)?`data-sortie="${sortie(id)}" aria-pressed="${id==='run'}"`:''}>
         ${icon(symbol)}<span><strong>${title}</strong><small>${detail}</small></span>
       </button>`).join('')}
     </div>`).join('')}
   </nav>`;
+}
+
+/** Reopen the existing setup without synthesising a click, moving focus
+ * or choosing a new sortie. The list retains its own scroll position. */
+export function openSolo(root:HTMLElement){
+  root.classList.add('solo-browse');
+  root.querySelector('#group-solo')!.setAttribute('aria-expanded','true');
+  root.querySelector<HTMLElement>('#list-solo')!.hidden=false;
+  root.scrollTop=root.querySelector<HTMLElement>('#solo-setup')!.scrollTop=0;
 }
 
 export function closeModes(root:HTMLElement){
@@ -177,12 +187,12 @@ export function installModeLibrary(root:HTMLElement,select:(id:string)=>void){
     closeModes(root);
     if(group && !opened){
       const list=nav.querySelector<HTMLElement>('#list-'+group)!;
-      button.setAttribute('aria-expanded','true');
-      list.hidden=false;
-      if(group==='multi')root.dispatchEvent(new Event('room-browse'));
-      else{
-        root.classList.add('solo-browse');
-        root.scrollTop=setup.scrollTop=0;
+      if(group==='multi'){
+        button.setAttribute('aria-expanded','true');
+        list.hidden=false;
+        root.dispatchEvent(new Event('room-browse'));
+      }else{
+        openSolo(root);
         // A multiplayer-only preset has no matching solo controls.
         if(!list.querySelector('[aria-pressed=true]'))select('run');
       }

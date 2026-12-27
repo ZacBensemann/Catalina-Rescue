@@ -24,6 +24,7 @@ export const CinematicGradeShader = {
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1920, 1080) },
     uGForce: { value: 1 },
+    uFreefall: { value: 0 },
     uDamageFlash: { value: 0 },
     uWetness: { value: 0 },
     uGlassLine: { value: -1 },
@@ -43,6 +44,7 @@ export const CinematicGradeShader = {
     uniform float uTime;
     uniform vec2 uResolution;
     uniform float uGForce;
+    uniform float uFreefall;
     uniform float uDamageFlash;
     uniform float uWetness;
     uniform float uGlassLine;
@@ -143,6 +145,17 @@ export const CinematicGradeShader = {
       }
 
       vec3 col = sceneColor(uv + duv);
+      // Only sample the outer field in freefall. The centre and all HUD
+      // elements remain sharp, with no second scene pass or history buffer.
+      float rush = 0.;
+      if (uFreefall > .001 && r > .38) {
+        rush = uFreefall * smoothstep(.38,.92,r);
+        vec2 trail = p * (.0028 * rush);
+        vec3 air = texture2D(tDiffuse,uv + duv - trail).rgb * .50
+                 + texture2D(tDiffuse,uv + duv - 2. * trail).rgb * .32
+                 + texture2D(tDiffuse,uv + duv - 3. * trail).rgb * .18;
+        col = mix(col, air, .67 * rush);
+      }
 
       // ---------- Filmic colour grade (display space) ----------
       vec3 graded = col;
@@ -198,6 +211,7 @@ export const CinematicGradeShader = {
       // ---------- Photographic vignette ----------
       float vig = smoothstep(0.50, 1.12, r);
       col *= 1.0 - 0.24 * vig;
+      col = mix(col, vec3(.68,.88,1.), rush * .23);
 
       // ---------- Anti-banding triangular film dither ----------
       float n1 = hash21(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0);
@@ -294,7 +308,7 @@ export class PostFX {
    * @param wetness 0..1 (skimming waves / squall / rain intensity)
    * @param time elapsed seconds (drives droplet motion + dither)
    */
-  public updateEffects(dt: number, gForce: number, wetness: number, time: number): void {
+  public updateEffects(dt: number, gForce: number, wetness: number, time: number, freefall=0): void {
     const d = Math.min(Math.max(dt, 0), 0.1);
     // G effects creep in quickly and recover slowly (physiological lag)
     const rate = Math.abs(gForce - 1) > Math.abs(this.smoothG - 1) ? 2.4 : 1.1;
@@ -306,6 +320,7 @@ export class PostFX {
 
     const u = this.gradePass.uniforms;
     u.uGForce.value = this.smoothG;
+    u.uFreefall.value = THREE.MathUtils.clamp(freefall,0,1);
     u.uWetness.value = this.smoothWet;
     u.uDamageFlash.value = this.damageFlash;
     u.uTime.value = time;

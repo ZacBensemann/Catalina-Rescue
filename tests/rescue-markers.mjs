@@ -47,8 +47,46 @@ function mission(t){
     sim.update(1/60,time,position,velocity,'cadet',()=>{},()=>{},{seaState:1.5,windX:0,windZ:0});
     scene.updateMatrixWorld(true);
   }
-  return {winch,raft,mine,fly,wave};
+  return {winch,raft,mine,fly,wave,sim};
 }
+
+test('rescue pilot keeps the shoulder wave and changing passenger groups use a single extra draw',t=>{
+  const {raft,sim,fly}=mission(t);
+  raft.id='evac-test';
+  const [hull,arm]=raft.mesh.children;
+  assert.equal(arm,raft.survivorArm);
+  assert.deepEqual(arm.position.toArray(),[.58,2.17,.02]);
+  assert.equal(arm.material,hull.material);
+  assert.ok((arm.geometry.index.count+hull.geometry.index.count)/3<4000);
+  fly(.15,60,true);
+  const phase=arm.rotation.z;
+  fly(.4,60,true);
+  assert.notEqual(arm.rotation.z,phase);
+  sim.setEvacPassengers(6);
+  const people=raft.mesh.getObjectByName('Evacuation passengers');
+  assert.equal(people.material,hull.material);
+  const g=people.geometry;
+  assert.ok(g.index.count/3<=6000);
+  let last=0;
+  for(let size=1;size<=6;size++){
+    sim.setEvacPassengers(size);
+    assert.equal(people.visible,size>1);
+    assert.equal(g.drawRange.count%3,0);
+    if(size>1)assert.ok(g.drawRange.count>last);
+    last=g.drawRange.count;
+  }
+  assert.equal(last,g.index.count);
+  sim.setEvacPassengers(1);
+  assert.equal(people.visible,false);
+  assert.equal(raft.mesh.children.filter(c=>c.name===people.name).length,1);
+  const normal=new Vector3();
+  for(const mesh of [hull,arm,people]){
+    const {position,color,normal:n}=mesh.geometry.attributes;
+    assert.equal(color.count,position.count);
+    assert.ok(position.array.every(Number.isFinite) && color.array.every(Number.isFinite));
+    for(let i=0;i<n.count;i++)assert.ok(Math.abs(normal.fromBufferAttribute(n,i).length()-1)<.001);
+  }
+});
 
 function dashed(mesh){
   const {geometry,material}=mesh;

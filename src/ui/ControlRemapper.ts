@@ -22,6 +22,7 @@ import {
 import { identifyController } from '../input/ControllerDrivers';
 import { JoystickMonitor } from './JoystickMonitor';
 import { pads as availablePads } from '../input/Devices';
+import {buttonLabel as deviceButton} from '../input/ActionLabels.ts';
 
 type CaptureMode =
   | { kind: 'axis'; action: AxisAction; baseline: GamepadCaptureSnapshot }
@@ -34,12 +35,13 @@ let shared:ControlRemapper|undefined;
 export function sharedControlRemapper(){return shared??=new ControlRemapper();}
 export function openControlRemapper(){sharedControlRemapper().open();}
 
-const standardButtons=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
-function buttonName(device:string,index:number){
-  return /xbox/i.test(device) && standardButtons[index] || 'Btn '+index;
+function buttonName(key:string,name:string,index:number){
+  const pad=availablePads().find(p=>p?.connected && deviceKeyForGamepad(p)===key);
+  return deviceButton(pad??{id:name,mapping:'',axes:[],buttons:[]},index);
 }
 function buttonLabel(b:ControllerButtonBinding){
-  return (b.modifier===undefined?'':buttonName(b.deviceName,b.modifier)+' + ')+buttonName(b.deviceName,b.buttonIndex);
+  const label=(i:number)=>buttonName(b.deviceKey,b.deviceName,i);
+  return (b.modifier===undefined?'':label(b.modifier)+' + ')+label(b.buttonIndex);
 }
 const actionName=(action:ButtonAction)=>ACTION_META.find(m=>m.action===action)?.label??action;
 const textOnly=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -382,7 +384,7 @@ export class ControlRemapper {
         const down=pad.buttons[i].pressed;
         if(down && !prev.buttons[i]){
           moved=pad.index;
-          label='Btn '+i;
+          label=deviceButton(pad,i);
           strength=Infinity;
         }
         prev.buttons[i]=down;
@@ -462,7 +464,7 @@ export class ControlRemapper {
           banner.hidden=true;
           this.panel.querySelector<HTMLElement>('#remap-review-text')!.textContent=buttonLabel(review.binding)+' for '+label+' will clear '+review.conflicts.map(actionName).join(', ')+'. Replace these bindings?';
         }else if(first){
-          bannerText.textContent='2 of 2 · '+first.name+' · Keep '+buttonName(first.name,first.buttonIndex)+' held and press a second button for '+label+'.';
+          bannerText.textContent='2 of 2 · '+first.name+' · Keep '+buttonName(first.deviceKey,first.name,first.buttonIndex)+' held and press a second button for '+label+'.';
         }else if(combo){
           bannerText.textContent=(retry?'Modifier released. ':'')+'1 of 2 · Hold a modifier for '+label+'.';
         }else bannerText.textContent='Press a button or flip a switch for '+label+'.';

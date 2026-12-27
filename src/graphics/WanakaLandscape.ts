@@ -165,7 +165,10 @@ function willow(scene:T.Scene,x:number,z:number){
   pieces.forEach(g=>g.dispose());
 }
 
-export function createWanakaLandscape(scene:T.Scene,height:Height,detailed:boolean):T.CanvasTexture{
+// Use the same 20 m plots for the district streets and the nearby woodland.
+const plot=(x:number,z:number)=>Math.floor(x/20)+Math.floor(z/20)*4096;
+
+export function createWanakaLandscape(scene:T.Scene,height:Height,detailed:boolean,developed?:Set<number>):T.CanvasTexture{
   // A single decal covers town and the approach through the Cardrona
   // valley. Transparent outside the plots, no second terrain or road pass.
   const canvas=document.createElement('canvas');
@@ -240,6 +243,7 @@ export function createWanakaLandscape(scene:T.Scene,height:Height,detailed:boole
       for(let j=0;j<=steps;j++){
         const a=x+dx*j/steps,b=z+dz*j/steps;
         if((height(a,b)??0)<1){drawing=false;continue;}
+        developed?.add(plot(a,b));
         if(path===trunk)reserved.add(Math.floor(a/20)+Math.floor(b/20)*1024);
         if(drawing)path.lineTo(a,b);else path.moveTo(a,b);
         drawing=true;
@@ -358,8 +362,140 @@ export function createWanakaLandscape(scene:T.Scene,height:Height,detailed:boole
   batch(scene,'Shelter belts',tree(false,detailed),gold.filter(offRoad));
   batch(scene,'Evergreen stands',tree(true,detailed),pines.filter(offRoad));
   batch(scene,'Lake houses and farmsteads',cottage(),homes.filter(offRoad));
+  if(developed)for(const [x,,z] of homes)developed.add(plot(x,z));
   batch(scene,'Marina',new T.BoxGeometry(),boats);
   const texture=new T.CanvasTexture(canvas);
   texture.name='Wanaka';texture.colorSpace=T.SRGBColorSpace;
   return texture;
+}
+
+// Broken beech crowns and low scrub share one silhouette. The darkest ring
+// is below the canopy so taller stands have a shaded interior from the air.
+function beechCrown(){
+  const {point,quad,index,finish}=shape();
+  for(let i=0;i<3;i++){
+    const a=i*2*Math.PI/3;
+    point(.42*Math.sin(a),-1,.42*Math.cos(a),.18);
+    point(.28*Math.sin(a),6,.28*Math.cos(a),.27);
+    quad(i*2,(i*2+2)%6,(i*2+3)%6,i*2+1);
+  }
+  const top=point(.8,16,-.8,1.56);
+  for(let i=0;i<5;i++){
+    const a=i*2*Math.PI/5,b=a+.32;
+    point(5.7*Math.sin(a),3+i%2,5.7*Math.cos(a),.33);
+    point(4.8*Math.sin(b),10+(i*2)%5,4.8*Math.cos(b),i%2?1.23:.84);
+    const j=7+i*2,k=7+(i*2+2)%10;
+    quad(j,k,k+1,j+1);
+    index.push(j+1,k+1,top);
+  }
+  return finish();
+}
+
+/** Keep only the cells around the pilot. Each cell has its own random
+ * sequence, so circling back never relocates individual trees. */
+export function createWanakaGroves(scene:T.Scene,height:Height,detailed:boolean,developed:Set<number>){
+  const width=640,radius=4,perStand=detailed?23:11;
+  const capacity=(2*radius+1)**2*3*perStand;
+  const mat=new T.MeshLambertMaterial({vertexColors:true});
+  // Shrink the outermost band before the next cell swap. Even the outer
+  // branches of a stand disappear inside the full-resolution terrain.
+  const limit=detailed?2350:2150;
+  mat.customProgramCacheKey=()=>'wanaka-beech-'+limit;
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float rangeXZ=length(instanceMatrix[3].xz-cameraPosition.xz);
+      transformed*=1.-smoothstep(${limit-550}.0,${limit}.0,rangeXZ);
+    `);
+  };
+  const trees=new T.InstancedMesh(beechCrown(),mat,capacity);
+  trees.count=0;
+  trees.name='Wānaka · Beech and scrub';
+  trees.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // This moving batch always straddles the camera. Avoid a stale sphere
+  // after a long flight or a spawn on the far side of the lakes.
+  trees.frustumCulled=false;
+  scene.add(trees);
+  const leaves=[0x264637,0x365c3e,0x476735,0x597040,0x5e793c];
+  const scrub=[0x71783c,0x7b7336,0x8a843d,0x635e31];
+  const tint=new T.Color(),pose=new T.Matrix4(),size=new T.Vector3();
+  trees.setColorAt(0,tint);
+  trees.instanceColor!.setUsage(T.DynamicDrawUsage);
+  type Grove={matrices:Float32Array,colors:Float32Array};
+  function populate(cx:number,cz:number){
+    let seed=Math.imul(cx,73856093)^Math.imul(cz,19349663)^0x95c719;
+    function random(){return ((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;}
+    // Pack once on entry. A crossing reuses the neighbouring cell buffers.
+    const matrices=new Float32Array(perStand*3*16),colors=new Float32Array(perStand*3*3);
+    let count=0;
+    for(let i=0;i<3;i++){
+      const x=(cx+random())*width,z=(cz+random())*width;
+      const y=height(x,z);
+      if(y===null||y>775)continue;
+      const dx=(height(x+40,z)??y)-(height(x-40,z)??y);
+      const dz=(height(x,z+40)??y)-(height(x,z-40)??y);
+      const angle=(dx||dz?Math.atan2(dx,-dz):random()*Math.PI)+random()*.8-.4;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const dry=y>625||dz>20||random()<.18;
+      const spread=50+random()*95,depth=19+random()*38;
+      for(let j=0;j<perStand;j++){
+        const u=random()*2-1,v=(random()*2-1)*depth*(1-u*u);
+        const a=x+c*u*spread-s*v,b=z+s*u*spread+c*v;
+        const h=height(a,b);
+        if(h===null||h<4||h>788)continue;
+        const {cross,along}=wanakaStrip(a,b);
+        if(Math.abs(cross)<390&&Math.abs(along)<850||Math.abs(cross)<190&&Math.abs(along)<2600)continue;
+        const cell=plot(a,b);
+        let occupied=false;
+        for(let n=-1;n<=1;n++)for(let m=-1;m<=1;m++)
+          if(developed.has(cell+n+4096*m))occupied=true;
+        if(occupied)continue;
+        // Both lakes return null. Reject shore overhangs and steep bluffs.
+        if(Math.abs((height(a+9,b)??-100)-h)>6||Math.abs((height(a-9,b)??-100)-h)>6||
+           Math.abs((height(a,b+9)??-100)-h)>6||Math.abs((height(a,b-9)??-100)-h)>6)continue;
+        const low=dry||random()<.14+.44*u*u;
+        const palette=low?scrub:leaves;
+        const w=(low?.5:.87)+random()*.62;
+        const tall=low?.19+random()*.28:.72+random()*.74;
+        const d=w*(.81+random()*.34);
+        pose.makeRotationY(random()*Math.PI*2).scale(size.set(w,tall,d)).setPosition(a,h,b)
+          .toArray(matrices,count*16);
+        tint.setHex(palette[Math.floor(random()*palette.length)]).toArray(colors,count*3);
+        count++;
+      }
+    }
+    return {matrices:matrices.subarray(0,count*16),colors:colors.subarray(0,count*3)};
+  }
+  let lastX=NaN,lastZ=NaN,cells=new Map<number,Grove>();
+  // Half-cell steps bound the distance travelled before the next upload.
+  const movement=Math.SQRT2*width/4;
+  const poses=trees.instanceMatrix.array,tints=trees.instanceColor!.array;
+  return (x:number,z:number)=>{
+    const cx=Math.floor(2*x/width),cz=Math.floor(2*z/width);
+    if(cx===lastX&&cz===lastZ)return;
+    lastX=cx;lastZ=cz;
+    const next=new Map<number,Grove>();
+    const ox=(cx+.5)*width/2,oz=(cz+.5)*width/2;
+    const col=Math.floor(cx/2),row=Math.floor(cz/2);
+    let count=0;
+    for(let j=row-radius;j<=row+radius;j++)for(let i=col-radius;i<=col+radius;i++){
+      const dx=Math.max(0,Math.abs((i+.5)*width-ox)-width/2);
+      const dz=Math.max(0,Math.abs((j+.5)*width-oz)-width/2);
+      if(dx*dx+dz*dz>(limit+movement+160)**2)continue;
+      const key=j*4096+i;
+      const grove=cells.get(key)??populate(i,j);
+      next.set(key,grove);
+      const {matrices,colors}=grove;
+      for(let p=0,q=0;p<matrices.length;p+=16,q+=3){
+        if((matrices[p+12]-ox)**2+(matrices[p+14]-oz)**2>(limit+movement)**2)continue;
+        for(let k=0;k<16;k++)poses[count*16+k]=matrices[p+k];
+        for(let k=0;k<3;k++)tints[count*3+k]=colors[q+k];
+        count++;
+      }
+    }
+    cells=next;
+    trees.count=count;
+    trees.instanceMatrix.needsUpdate=true;
+    trees.instanceColor!.needsUpdate=true;
+  };
 }
