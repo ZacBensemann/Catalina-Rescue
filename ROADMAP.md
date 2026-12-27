@@ -1,10 +1,25 @@
 # MAYDAY Pacific • Development roadmap
 
+## Current goal · 27 December 2026
+
+**Polish every existing solo and multiplayer mode to AAA visual standards and make each one more fun to replay. Do not add new game modes.** This goal takes precedence over every earlier ranking and milestone below. Defer all unbuilt modes, including Milford Rescue.
+
+1. **Aircraft and vehicles.** Use the Catalina as the minimum detail benchmark. Refine silhouettes, cockpit instruments, crew, working control surfaces and damage. Use physically based materials, varied liveries and wear that follows how each aircraft is used. Check the result from the cockpit, chase camera and close formation.
+2. **Living environments.** Give each location a distinctive skyline, geology, vegetation and weather. Break up repeated arches and cloned scenery with terrain-shaped formations, varied canopy heights and recognisable landmarks. Use atmospheric depth, cloud shadows, surface reflections, spray and wildlife to convey scale and motion. Keep hazards legible at flight speed.
+3. **Fun and replay value.** Play each mode through twice. Identify where decisions become repetitive, objectives become unclear or failure feels unfair. Improve route choices, AI counterplay, pacing, controls and audiovisual feedback within the existing rules. For example, let pilots read a gap in the mist and choose between a risky shortcut and cover along a ridge.
+4. **Smooth flight.** Target 60 FPS on desktop. Use distance-based detail, instancing and culling to spend rendering time where pilots can see the difference. Scale effects for phones and preserve visibility, responsive controls and multiplayer timing.
+
+**Where to start.** Review the current modes in actual flight. Prioritise the most visible unfinished scenes and the most repetitive stretches of play. Compare before and after on the same route, camera and weather. Record what changed for the pilot, frame times including slow frames, and any remaining gaps. Distinguish phone emulation from hardware checks.
+
+### First polish pass · 27 December 2026
+
+The local build varies the sea across ocean flights and mixes rock passages with open climbs, dives and bank reversals in Canyon Run. Compare the coastal terrain, cockpit, fire and Milford views in the [offline flight history](VISUAL_HISTORY.html). Next, check whether pilots can read the next turn while rolling out of the previous one and measure sustained low-altitude performance in Rift Valley.
+
 ## What should it feel like?
 
 A newcomer joins a friend by code, picks a seat and flies. An experienced pilot can set up pedals, a throttle quadrant, a cold start and instrument navigation without leaving the room. In the air, the canopy, instruments, engine sound, radio and other players should tell the story. Make the HUD optional where feasible. The signature mission is to bail out over Tasman Bay, signal from a raft and be picked up by a human Catalina crew while friends fly cover.
 
-**Delivery order** follows the ranked list. Start with the first unmet playable outcome. Dependencies can ship earlier. Themed phases group related work. Scores are design judgments, not telemetry. Player counts, aircraft, settings and places below are targets. Existing partial implementations count toward an outcome but do not close it. Track verified slices in [Features and bugs](FEATURES_AND_BUGS.md), [Game design](GAME_DESIGN.md) and [Changelog](CHANGELOG.md). Preserve history and record the release and test evidence for each milestone.
+**Delivery order** follows the current goal above. Older scores and proposals remain for reference. Use them only where they improve an existing mode. Track verified changes in [Features and bugs](FEATURES_AND_BUGS.md), [Game design](GAME_DESIGN.md) and [Changelog](CHANGELOG.md). Preserve history and record the release and test evidence for each milestone.
 
 **Every release** should work from a clean browser with useful defaults. Keep advanced options discoverable, grouped by task, with persistent preferences, live device feedback, conflict warnings and reset. Avoid hidden controller requirements. Test keyboard, touch, controller, reconnect, a short phone viewport with browser bars and a desktop. Keep readable contrast, scalable type, reduced camera motion and customizable audio. Reject regressions in solo or existing crew flows.
 
@@ -22,7 +37,7 @@ A newcomer joins a friend by code, picks a seat and flies. An experienced pilot 
 | 4 · Pacific Strike | Six combat aircraft across the game, B-25 crew, bombs, naval patrols and destructible coastal radar | Changing shore objectives and cross-network torpedo trials |
 | 5 · Living Skies | Moving cloud cells, wind, fog, icing, lightning, hurricane transects and time of day | Test formation tactics in poor visibility |
 | 6 · Squadron | Match standings, separate local pilots, portable backups, eight ranks, lifetime totals, four badges and solo paint previews | Verify desktop-to-phone transfers and share earned paint in co-op with consistent teammate markings |
-| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights, Air Tag and solo skydiving playable. Milford Sound solo and shared Free Flight, live Ops charts and three pursuit courses playable. Add fiord rescues and Taupō |
+| 7 · New Zealand | Tasman flying, airfields, ground starts, live cockpit instruments, Motueka town and tidal coastline | Queenstown Mountain Rescue, shared and solo flying, NZQN approaches, team battles, free-for-all and Air Tag playable. Wānaka solo and shared free flight, alpine Ops charts and lake landings playable. Wānaka dogfights, Air Tag and solo skydiving playable. Milford Sound solo and shared Free Flight, live Ops charts and three pursuit courses playable. Refine cliff faces, waterfalls, mist and route readability on existing flights. Defer fiord rescues and Taupō |
 | 8 · Open War | A battle survives a host change while the relay runs | Persistent territory and contested airfields |
 | 9 · Mayday | Arena parachutes, steerable descent and human Catalina retrieval on Pacific maps | Sinking hulls and Tasman rescue launch playable. Tasman bailout and human Catalina pickup playable. Full assisted approach and mixed cover verified. Test coastal crash landings |
 | 10 · World of Flight | Free flight, circuits and optional Pacific fighter launches from CV-47 | Motueka and Wānaka solo skydiving playable. Add civilian routes, group jumps and a mission editor |
@@ -159,6 +174,8 @@ Show penetration sparks, fragments, flutter under load, separation, rolling desc
 Each aircraft needs working gauges, animated pedals, column and surfaces, correct gear, startup sequence, distinctive engine and exhaust, navigation lights, variant ammunition, mass, inertia, stall and damage response, period-inspired liveries and interior/exterior inspection.
 
 ## Game modes
+
+Reference list only. Improve the modes already playable. All proposed additions are deferred.
 
 | Rank | Mode | Target players | Score |
 |---:|---|---:|---:|

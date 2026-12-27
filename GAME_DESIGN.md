@@ -1,5 +1,7 @@
 # Game Design Prompt Checklist — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
+**[Current design goal](ROADMAP.md) · Existing modes only.** Apply AAA art and rendering techniques to aircraft and environments. Prioritise realism, variety, engaging decisions and smooth flight. Defer checklist items that introduce new modes.
+
 > ## MANDATORY MULTI-AGENT DESIGN PROMPT REFERENCE (ALL PROVIDERS)
 >
 > Every agent across **Neon**, **Astra**, **Claude**, **Codex**, **Gemini**, and
@@ -14,6 +16,12 @@
 > - **Deferred / Inapplicable:** `- [ ] Item *(N/A — brief reason)*`
 
 ---
+
+## Existing flights · December 2026
+
+- [x] ~~Mixed Canyon Run courses~~ *(Implemented 2026-12-27 by Codex — `1b632c0`: six rock passages, two climb and dive pairs and four bank gates per course. Each map and direction has its own sequence. A matching 30–90° bank earns 100 solo points. Race standings use time and penalties.)*
+- [x] ~~Cliff and vegetation variety~~ *(Implemented 2026-12-27 by Codex — `ba085c4`: sculpted cave surfaces, clustered coastal canopies, mist and terrain lighting in Milford Sound.)*
+- [x] ~~Working fighter controls~~ *(Implemented 2026-12-27 by Codex — `ba085c4`: moving painted surfaces follow the local pilot’s inputs.)*
 
 ## Target Platform & Rendering Profile
 
@@ -247,7 +255,8 @@
 - [ ] Underwater Fog
 - [ ] Refraction
 - [x] ~~Foam~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: shoreline surf & ocean wave foam in PacificWorld.ts)*
-- [ ] Shoreline Waves
+- [x] ~~Shoreline Waves~~ *(Implemented 2026-12-27 by Codex — `1b632c0`: foam and backwash follow the waterline, with spray at submerged arch feet and exposed headlands.)*
+- [x] ~~Variable swell across ocean flights~~ *(Implemented 2026-12-27 by Codex — `1b632c0`: two overlapping wave sets modulate the weather-driven sea. Surface lighting, floating craft and wakes respond to passing crests.)*
 - [ ] Flow Maps
 - [x] ~~Depth-Based Water Color~~ *(Implemented 2026-12-13 by Neon — `8dccca0`: shallow turquoise island lagoons vs deep Pacific in PacificWorld.ts)*
 - [ ] Water Reflections
@@ -359,7 +368,7 @@
 - [ ] Flipbook Textures
 - [ ] Soft Particles
 - [ ] Fluid Simulation
-- [ ] Smoke / Fire Simulation
+- [x] ~~Smoke / Fire Simulation~~ *(Implemented 2026-12-27 by Codex — `ba085c4`: aerial firefighting smoke and steam follow the active burn and repeated water drops.)*
 - [ ] Destruction
 - [ ] Fracture
 - [ ] Rigid Body Physics

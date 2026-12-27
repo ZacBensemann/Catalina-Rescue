@@ -1,6 +1,6 @@
 # Features & Bugs Backlog — MAYDAY: PACIFIC (`Catalina-Rescue`)
 
-[Ranked development roadmap](ROADMAP.md) · Playable goals, immersion, advanced controls and hardware performance targets.
+[Current development goal](ROADMAP.md) · Improve visual realism, variety, detail and replay value in existing modes. Defer every backlog item that would add another game mode.
 
 > ## MANDATORY AGENT ORCHESTRATION RULE (READ FIRST — ASTRA / NEON / ALL AGENTS)
 >
@@ -15,6 +15,14 @@
 > 3. **Keep newly requested features/bugs added to the open sections below** before ending a session so the next agent has an accurate queue.
 
 ---
+
+## Ocean flights and Canyon Run · 2026-12-27
+
+- [x] ~~Make variable swell standard in every ocean mode. Drive whitecaps, shallow water, wakes and floating props from the changing sea.~~ Codex `1b632c0`.
+- [x] ~~Show breakers and receding foam against actual arch feet and spray on exposed Pacific headlands.~~ Codex `ba085c4`, `1b632c0`.
+- [x] ~~Break up repeated arches with climbs, dives and quick reversing banks. Keep personal records separate from the original courses.~~ Codex `1b632c0`.
+- [x] ~~Improve cave surfaces, coastal vegetation, Milford lighting and mist, wildfire smoke, drop feedback and moving fighter controls.~~ Codex `ba085c4`.
+- [ ] Profile sustained low passes through Rift Valley on desktop and a physical phone. The short desktop sample reached 57.5 FPS. Check bank cue readability with human pilots and repeat the race over the internet.
 
 ## Public flights · 2026-12-26
 
@@ -105,7 +113,8 @@
 - [x] ~~Explore Milford Sound / Piopiotahi in solo Free Flight.~~ *(2026-12-27 by Codex — `6c6decb`. Six starts, terrain-aware approach, local harbour, waterfalls and live menu views.)*
 - [x] ~~Share Milford Sound Free Flight with other pilots and an Operations navigator.~~ *(2026-12-27 by Codex — `787f0d6`. Public and private crews, six starts, terrain preloading, live navigation, coordinated runway queues and late arrivals.)*
 - [x] ~~Add fjord pursuits to Milford Sound.~~ *(2026-12-27 by Codex — `d96281c`. Solo and shared low-level Corsair reconnaissance with two pursuing fighters, three courses and terrain-aware sight lines.)*
-- [ ] Add rescue routes to Milford Sound. Check sustained frame times on a physical phone. Measure full-room performance on separate networks with mixed devices and a busy runway.
+- [ ] Check sustained Milford Sound frame times on a physical phone. Measure full-room performance on separate networks with mixed devices and a busy runway.
+- [ ] **Deferred** · Add rescue routes to Milford Sound.
 - [x] ~~Extend skydiving to Wānaka.~~ *(2026-12-27 by Codex — `0c1847a`. Fly the climb, start close to the exit or jump from solo Free Flight. Both fields have steering cues and a scored grass landing.)*
 - [x] ~~Run team battles, free-for-all and Air Tag over Lake Wānaka alone or in a room.~~ *(2026-12-27 by Codex — `00fce79`. Ridge cover, safe bot turns, Glendhu Bay starts, raised lake flooding, upper lake rescue and guest map checks.)*
 - [x] ~~Share Wānaka Free Flight, including public flights, runway starts, late joins and crew navigation.~~ *(2026-12-27 by Codex — `dd3207b`. Both alpine regions now give Ops a terrain chart with a live course.)*
