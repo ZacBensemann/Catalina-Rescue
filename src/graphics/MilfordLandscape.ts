@@ -6,6 +6,12 @@ type Fall={x:number,z:number,dx:number,dz:number,rise:number,length:number,width
 const tau=Math.PI*2;
 const {sin,cos}=Math;
 
+// Keep the channels open, but let the forest come right up to both banks.
+function onChannel(f:Fall,x:number,z:number,margin:number){
+  const along=Math.max(0,Math.min(f.length,(x-f.x)*f.dx+(z-f.z)*f.dz));
+  return (x-f.x-along*f.dx)**2+(z-f.z-along*f.dz)**2<(f.width+margin)**2;
+}
+
 // Broken crowns in unevenly lit tiers. A shaded buttress runs into the
 // ground so a trunk stays rooted even on a steep, triangulated hillside.
 function canopy(detailed:boolean){
@@ -64,7 +70,7 @@ function forest(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],random
       if(!h || h<2 || h>810+95*sin(x*.014+cos(z*.01)))continue;
       const {cross,along}=milfordStrip(x,z);
       if(Math.abs(cross)<185 && Math.abs(along)<2100 || Math.abs(cross)<345 && Math.abs(along)<735)continue;
-      if(falls.some(f=>Math.hypot(x-f.x-f.dx*f.length*.5,z-f.z-f.dz*f.length*.5)<f.length*.5+24))continue;
+      if(falls.some(f=>onChannel(f,x,z,12)))continue;
       const sx=(height(x+8,z)??0)-(height(x-8,z)??0);
       const sz=(height(x,z+8)??0)-(height(x,z-8)??0);
       const slope=Math.hypot(sx,sz)/16;
@@ -91,17 +97,17 @@ const baseGlow=new T.Color(0x183323);
 function woodlandAtlas(random:()=>number){
   const size=128,data=new Uint8Array(4*size*size*4);
   for(let variant=0;variant<4;variant++){
-    for(let tier=0;tier<5;tier++)for(let n=0;n<12;n++){
+    for(let tier=0;tier<5;tier++)for(let n=0;n<21;n++){
       const x=16+random()*96;
       const y=102-tier*17+random()*14-Math.abs(x-64)*.52;
-      const r=7+random()*9,light=(1-tier*.14)*(.6+random()*.4);
+      const r=4+random()*8,light=(1-tier*.14)*(.54+random()*.46);
       for(let j=Math.max(1,Math.floor(y-r));j<=Math.min(126,y+r);j++){
         for(let i=Math.floor(x-r);i<=x+r;i++){
           const a=(i-x)/r,b=(j-y)/r,q=a*a+b*b;
           if(q>.83+.17*random())continue;
           const k=4*(variant*size+i+j*size*4);
-          const l=light*(.49+.29*b+.12*a+.2*random())*(1-.4*q);
-          data[k]=l*210;data[k+1]=l*255;data[k+2]=l*146+21;data[k+3]=255;
+          const l=light*(.47+.24*b+.11*a+.24*random())*(1-.32*q);
+          data[k]=l*176;data[k+1]=l*219;data[k+2]=l*164+18;data[k+3]=255;
         }
       }
     }
@@ -145,11 +151,12 @@ function woodland(scene:T.Scene,height:Height,detailed:boolean,falls:Fall[],rand
     const sz=(height(x,z+16)??0)-(height(x,z-16)??0);
     const slope=Math.hypot(sx,sz)/32;
     const grove=.5+.25*sin(x*.009+z*.013)+.25*sin(x*.019-z*.005);
-    if(slope>1+grove*.65 || falls.some(f=>Math.hypot(x-f.x-f.dx*f.length*.5,z-f.z-f.dz*f.length*.5)<f.length*.5+65))continue;
-    const w=(55+random()*45)*(detailed?1:1.21);
-    matrix.makeScale(w,32+random()*26,1).setPosition(x,h,z);
+    if(slope>1+grove*.65 || falls.some(f=>onChannel(f,x,z,36)))continue;
+    const stature=(1-.27*slope)*(1-.2*h/900);
+    const w=(53+random()*46)*(detailed?1:1.21)*stature;
+    matrix.makeScale(w,(27+random()*26)*stature,1).setPosition(x,h,z);
     stands.setMatrixAt(count,matrix);
-    tint.setRGB(.105+.15*grove,.235+.135*grove,.13-.03*grove).multiplyScalar(.69+random()*.58);
+    tint.setRGB(.085+.12*grove,.164+.116*grove,.13-.03*grove).multiplyScalar(.69+random()*.58);
     stands.setColorAt(count++,tint);
   }
   stands.count=count;
@@ -266,22 +273,34 @@ function cascades(scene:T.Scene,height:Height,falls:Fall[],detailed:boolean,rand
   for(const f of falls){
     const {x,z,dx,dz,width,rise,length}=f;
     const rows=detailed?64:36,columns=detailed?10:6;
-    for(let j=0;j<=rows;j++){
-      const t=j/rows,d=t*length;
-      const turn=width*(.085*sin(11*t)+.14*sin(5*t))*sin(t*Math.PI);
-      const span=width*(.56+.44*(1-t)**2+.13*sin(t*7.2));
+    // Carry a narrowing feeder up into the gully. Keep the lip at its
+    // surveyed elevation and let the water pull away from the face below.
+    const feeder=detailed?8:4;
+    for(let j=0;j<=rows+feeder;j++){
+      const inlet=Math.max(0,(j-rows)/feeder);
+      const t=Math.min(1,j/rows),d=t*length+inlet*61;
+      const turn=width*((.085*sin(11*t)+.14*sin(5*t))*sin(t*Math.PI)+.38*inlet*sin(4*inlet));
+      const span=width*(.49+.51*(1-t)**2+.11*sin(t*7.2))*(1-.73*inlet);
       for(let i=0;i<=columns;i++){
         const side=i*2/columns-1;
-        const lateral=side*span+turn;
+        const lateral=side*span*1.39+turn;
         const px=x+dx*d+dz*lateral,pz=z+dz*d-dx*lateral;
         const ground=height(px,pz)??0;
-        const widthLift=Math.min(1,ground/45);
-        const y=ground+.62+widthLift*(2.2+(1-side*side)*(3.8+rise*.065*sin(t*Math.PI)));
-        const k=vertex(px,y,pz,side,t);
+        const core=Math.max(0,1-2*side*side);
+        const lift=rise*.095*Math.sin(Math.PI*t**2)*T.MathUtils.smoothstep(ground,12,49);
+        const y=ground+.68+core*(lift+1.2*(1-inlet));
+        const k=vertex(px,y,pz,side*1.39,t+.24*inlet);
         if(i && j)index.push(k-columns-2,k-columns-1,k,k-columns-2,k,k-1);
       }
     }
-    // One draw for waterfall sheets and translucent view-facing spray.
+    // An elliptical wash extends past the last row into open water.
+    // Negative size marks a flat water footprint in the same draw.
+    const wash=points.length/3;
+    for(const side of [-1,1])for(const out of [-1,1]){
+      const d=-width*(.46+out*1.52),lateral=width*side*1.48;
+      vertex(x+dx*d+dz*lateral,.63,z+dz*d-dx*lateral,side,out,-1);
+    }
+    index.push(wash,wash+1,wash+2,wash+1,wash+2,wash+3);
     // At Bowen the plunge pool feeds a shallow stream. Emit mist at the
     // foot of the steep drop, with lighter spray at the river mouth.
     let pool=0;
@@ -290,7 +309,7 @@ function cascades(scene:T.Scene,height:Height,falls:Fall[],detailed:boolean,rand
       const side=(random()-.5)*width*1.8,off=random()*28;
       const d=(i%4?pool:0)-off;
       const px=x+dx*d+dz*side,pz=z+dz*d-dx*side;
-      const size=(14+random()*27)*(i%4?1:.55),phase=random(),py=(height(px,pz)??0)+3;
+      const size=(13+random()*33)*(i%4?1:.72),phase=random(),py=(height(px,pz)??0)+3;
       const k=vertex(px,py,pz,-1,-1,size,phase);
       vertex(px,py,pz,1,-1,size,phase);
       vertex(px,py,pz,1,1,size,phase);
@@ -304,32 +323,35 @@ function cascades(scene:T.Scene,height:Height,falls:Fall[],detailed:boolean,rand
   geo.setAttribute('mist',new T.Float32BufferAttribute(mist,2));
   geo.setIndex(index);
   geo.computeBoundingSphere();
-  geo.boundingSphere!.radius+=90;
-  const uniforms={...T.UniformsUtils.clone(T.UniformsLib.fog),clock:{value:0},light:{value:1}};
+  geo.boundingSphere!.radius+=160;
+  const uniforms={...T.UniformsUtils.clone(T.UniformsLib.fog),clock:{value:0},light:{value:1},
+    wind:{value:new T.Vector2()},cover:{value:0}};
   const mat=new T.ShaderMaterial({
     uniforms,side:T.DoubleSide,fog:true,depthWrite:false,transparent:true,forceSinglePass:true,
     vertexShader:`
       attribute vec2 mist;
       uniform float clock;
+      uniform vec2 wind;
       varying vec2 vSheet;
       varying float vSpray;
       #include <fog_pars_vertex>
       void main(){
         vSheet=uv;
-        vSpray=-1.;
+        vSpray=mist.x<0.?-2.:-1.;
         vec4 mvPosition=modelViewMatrix*vec4(position,1.);
         if(mist.x>0.){
-          float t=fract(mist.y+.29*clock);
-          vSpray=sin(3.14159*t);
-          mvPosition+=viewMatrix*vec4(-t*33.,t*(21.+mist.x*.64),t*12.,0.);
-          mvPosition.xy+=uv*mist.x*(.47+.74*t);
+          float t=fract(mist.y+(.23+.13*mist.y)*clock);
+          vSpray=max(0.,sin(3.14159*t))*smoothstep(12.,80.,-mvPosition.z);
+          vec2 drift=t*(vec2(-15.,7.)+wind*(1.7+t));
+          mvPosition+=viewMatrix*vec4(drift.x,t*(12.+mist.x*.69),drift.y,0.);
+          mvPosition.xy+=uv*mist.x*(.52+.8*t);
         }
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }
     `,
     fragmentShader:`
-      uniform float clock,light;
+      uniform float clock,light,cover;
       varying vec2 vSheet;
       varying float vSpray;
       #include <fog_pars_fragment>
@@ -345,23 +367,37 @@ function cascades(scene:T.Scene,height:Height,falls:Fall[],detailed:boolean,rand
                    mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
       }
       void main(){
-        float alpha,tone;
+        float alpha;
+        vec3 water;
         if(vSpray>=0.){
           float wisps=drift(vSheet*3.-vec2(clock*.48,clock*.69));
-          alpha=(1.-smoothstep(.0,.84,dot(vSheet,vSheet)))*vSpray*(.1+.25*wisps);
-          tone=.88;
+          float edge=dot(vSheet,vSheet)+.32*(.5-wisps);
+          alpha=(1.-smoothstep(.0,.84,edge))*vSpray*(.09+.29*wisps);
+          water=vec3(.68,.82,.91);
+        }else if(vSpray< -1.5){
+          float wash=drift(vSheet*5.-vec2(.1,.39)*clock);
+          float radius=length(vSheet)+.28*(wash-.5);
+          float crest=sin(radius*27.-clock*2.9+wash*3.);
+          float froth=drift(vSheet*21.+vec2(wash,-clock*.64));
+          float foam=smoothstep(.39,.82,froth+.21*crest+.52*(1.-radius));
+          alpha=(1.-smoothstep(.32,1.,radius))*(.28+.57*foam);
+          water=mix(vec3(.034,.36,.35),vec3(.75,.92,1.),foam);
         }else{
           float v=vSheet.y;
-          float down=1.-sqrt(max(.001,1.-v));
-          float u=vSheet.x+.082*sin(v*11.+clock*.77)*(1.-v);
-          float stream=drift(vec2(u*5.,down*8.+clock*1.75));
-          float lace=drift(vec2(u*19.+stream,down*17.+clock*3.7));
-          float veil=.48*stream+.52*lace;
-          float edge=1.-smoothstep(.46,1.,abs(u)+.41*(.46-veil));
-          alpha=edge*smoothstep(.0,.08,v)*(1.-smoothstep(.94,1.,v))*(.32+.64*smoothstep(.19,.68,veil));
-          tone=.38+.81*veil;
+          float down=1.-sqrt(max(.01,1.04-v))+2.*max(0.,v-1.03);
+          float channel=drift(vec2(vSheet.x*3.4,v*6.));
+          float u=vSheet.x+.24*(channel-.5)+.06*sin(v*11.+clock*.77)*(1.-v);
+          float stream=drift(vec2(u*4.,down*10.+clock*1.75));
+          float lace=drift(vec2(u*16.+stream,down*26.+clock*4.55));
+          float veil=.35*stream+.42*lace+.23*channel;
+          float edge=1.-smoothstep(.39,1.02,abs(u)+.73*(.48-veil));
+          float flow=edge*smoothstep(.13,.63,veil);
+          float wet=1.-smoothstep(.67,1.38,abs(u)+.31*(.5-channel));
+          float fade=smoothstep(.0,.09,v)*(1.-smoothstep(.97,1.24,v));
+          alpha=fade*max(.52*wet,flow);
+          water=mix(vec3(.009,.03,.033),vec3(.79,.92,1.)*(.43+.98*veil),smoothstep(.02,.58,flow));
         }
-        gl_FragColor=vec4(vec3(.78,.93,1.)*tone*light,alpha);
+        gl_FragColor=vec4(water*light*(1.-.34*cover),alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -372,9 +408,11 @@ function cascades(scene:T.Scene,height:Height,falls:Fall[],detailed:boolean,rand
   water.name='Milford · waterfall veils and spray';
   water.userData.falls=falls;
   scene.add(water);
-  return (time:number,night:boolean)=>{
+  return (time:number,night:boolean,x:number,z:number,cloud:number)=>{
     uniforms.clock.value=time;
     uniforms.light.value=night?.045:.94;
+    uniforms.wind.value.set(x,z).clampLength(0,12);
+    uniforms.cover.value=T.MathUtils.smoothstep(cloud,.15,.92);
   };
 }
 
@@ -389,8 +427,8 @@ export function createMilfordLandscape(scene:T.Scene,height:Height,detailed:bool
   const near=forest(scene,height,detailed,falls,random);
   const far=woodland(scene,height,detailed,falls,random);
   const birds=gulls(scene,height,detailed,random);
-  return (time:number,night:boolean,pilot:T.Vector3)=>{
-    waterfall?.(time,night);
+  return (time:number,night:boolean,pilot:T.Vector3,windX=0,windZ=0,cover=.25)=>{
+    waterfall?.(time,night,windX,windZ,cover);
     near(night);
     far(night);
     birds?.(time,night,pilot);

@@ -1,11 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ShaderMaterial,Vector3} from 'three';
+import {RGFormat,ShaderLib,ShaderMaterial,Vector3} from 'three';
 import {loadMilford,milfordShore,milfordRelief} from '../src/world/Milford.ts';
 import {bindTasmanCoast} from '../src/graphics/TasmanCoast.ts';
 import {milfordSurface} from '../src/graphics/MilfordSurface.ts';
 import {modeLabel} from '../src/game/FlightLabels.ts';
+
+test('Milford keeps sun heights intact and separates gullies from ridges on both terrain settings',()=>{
+  const heights=new Uint8Array(601*801).fill(100);
+  const wall=601*300+300,peak=wall+12,gully=wall-12;
+  heights[wall-2]=74;
+  heights[wall+2]=126;
+  heights[peak]=120;
+  heights[gully]=80;
+  heights[599]=230; // Two steps left from column zero must not wrap to the previous row.
+  const original=heights.slice();
+  for(const detailed of [false,true]){
+    const material=milfordSurface(detailed,heights,new Vector3(0,1,0));
+    const shader={...ShaderLib.standard,uniforms:{}};
+    material.onBeforeCompile(shader);
+    const map=shader.uniforms.fjordHeights.value;
+    assert.equal(map.format,RGFormat);
+    assert.equal(map.unpackAlignment,1);
+    const data=map.image.data;
+    assert.equal(data.length,2*heights.length);
+    assert.equal(data[2*peak],120);
+    assert.equal(data[2*gully],80);
+    assert.equal(data[2*peak+1],255);
+    assert.equal(data[2*gully+1],0);
+    assert.equal(data[2*wall+1],128);
+    assert.equal(data[2*601+1],128);
+    assert.deepEqual(heights,original);
+    assert.equal(shader.fragmentShader.match(/texture2D\(fjordMap,/g).length,detailed?4:3);
+    material.dispose();
+  }
+});
 
 test('Piopiotahi retries interrupted terrain and reuses the valid elevation data on restart',async t=>{
   const data=readFileSync(new URL('../public/milford.bin',import.meta.url));

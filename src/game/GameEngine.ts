@@ -210,10 +210,10 @@ export class GameEngine {
 
   private fjordHud(){
     if(!this.fjord)return;
-    const v=this.fjord.view(this.alpinePilot());
-    const targetName=v.lockTarget===undefined?undefined:
-      v.lockTarget==='solo'||v.lockTarget===multiplayer.playerId?'You':
-      multiplayer.players.find(p=>p.id===v.lockTarget)?.name;
+    const pilot=this.alpinePilot();
+    const v=this.fjord.view(pilot);
+    const targetName=v.lockTarget && v.lockTarget!==pilot.id?
+      multiplayer.players.find(p=>p.id===v.lockTarget)?.name:undefined;
     const contacts:{x:number,y:number,distance:number}[]=[];
     const terrain=this.tasman?.height;
     if(this.peeking && terrain){
@@ -227,7 +227,8 @@ export class GameEngine {
           contacts.push({x:s.x,y:s.y,distance});
       });
     }
-    return {...v,targetName,contacts,screen:this.projectToScreen(this.alpineTarget.set(v.x,v.y,v.z))};
+    return {...v,pilotId:pilot.id,pilotAsl:pilot.y,targetName,contacts,
+      screen:this.projectToScreen(this.alpineTarget.set(v.x,v.y,v.z))};
   }
 
   private alpineHud(){
@@ -652,7 +653,7 @@ export class GameEngine {
       this.natureFlight=mode==='precision'?new FormationChallenge(map,seed,config.difficulty,ground)
         :new NatureMission(mode,map,seed,config.difficulty,ground);
       if((mode==='canyon'||mode==='hurricane') && this.natureFlight instanceof NatureMission){
-        this.world.addMissionRange([this.natureFlight.spawn,...this.natureFlight.gates],mode==='hurricane',this.natureFlight.group);
+        this.world.addMissionRange([this.natureFlight.spawn,...this.natureFlight.gates],mode==='hurricane');
       }
       this.scene.add(this.natureFlight.group);
     }

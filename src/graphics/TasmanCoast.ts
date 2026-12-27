@@ -86,15 +86,27 @@ const water=/* glsl */ `
     lagoonAqua=mix(vec3(.01,.092,.108),vec3(.048,.18,.153),flats);
     float reach=max(120.,range+70.);
     float rise=max(.0,R.y*invHorizontal+.025*(h0-.5));
+    // Accumulate the nearest covered portion of the reflected ray. A
+    // snowfield behind a low forest must not brighten the whole hillside.
+    // Use the existing seven relief taps, including partial skyline hits.
+    vec2 reflectedProfile=vec2(0.);
     for(int k=0;k<7;k++){
       vec2 sampleGrid=grid+viewDir*(reach/80.);
       vec2 uv=(sampleGrid+.5)/vec2(601.,801.);
       float wall=texture2D(uFiordRelief,uv).r*2550.;
       float softness=32.+.048*reach;
       float hit=smoothstep(0.,softness,wall-reach*rise);
-      reflectedLand=max(reflectedLand,hit*margin);
+      float coverage=max(0.,hit*margin-reflectedLand);
+      reflectedProfile+=coverage*vec2(reach*rise,reach);
+      reflectedLand+=coverage;
       reach=reach*1.46+124.;
     }
+    reflectedProfile/=max(.01,reflectedLand);
+    float height=reflectedProfile.x;
+    vec3 reflectedSlope=mix(vec3(.018,.054,.036),vec3(.086,.108,.124),
+      smoothstep(120.,900.,height+110.*scatter));
+    reflectedSlope=mix(reflectedSlope,vec3(.39,.49,.56),smoothstep(1160.,1510.,height));
+    reflectedSlope*=.93+.24*scatter+.15*(reef-.5);
   #endif
   float resolve=1.-smoothstep(3.,15.,fwidth(range));
   if(range<100. && margin*resolve>0.){

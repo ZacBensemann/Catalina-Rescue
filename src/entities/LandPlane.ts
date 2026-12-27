@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ExteriorKit } from './ExteriorKit.ts';
 import { cessnaExterior } from './CessnaExterior.ts';
 import { spitfireExterior } from './SpitfireExterior.ts';
+import { deflectAirfoil, hingeAirfoil } from './FighterControls.ts';
 import { FlightPanel } from './FlightPanel.ts';
 import { addCockpitDetails } from './CockpitDetails.ts';
 import { propellerBlades, propellerTexture } from '../graphics/Propeller.ts';
@@ -45,6 +46,15 @@ function loft(count: number, segments: number, point: (i:number,a:number) => XYZ
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(index);
   geo.computeVertexNormals();
+  // The UV split crosses the most exposed part of the wing. Give both
+  // copies of each seam vertex one continuous specular response.
+  const n=geo.attributes.normal,average=new THREE.Vector3(),other=new THREE.Vector3();
+  for(let i=0;i<count;i++){
+    const a=i*(segments+1),b=a+segments;
+    average.fromBufferAttribute(n,a).add(other.fromBufferAttribute(n,b)).normalize();
+    n.setXYZ(a,average.x,average.y,average.z);
+    n.setXYZ(b,average.x,average.y,average.z);
+  }
   return geo;
 }
 
@@ -72,8 +82,8 @@ function wing(span:number, chord:number, elliptical:boolean, rise:number) {
 
 // Split at the undercarriage station so the inner anhedral and outer
 // dihedral meet at the same ring, without a seam in the skin.
-function gull(){
-  return loft(51,22,(i,a)=>{
+function gull(detailed:boolean){
+  return loft(51,detailed?24:22,(i,a)=>{
     const x=i*.125;
     const outer=Math.max(0,(x-2)/4.25);
     const chord=(2.61-1.38*outer)*Math.sqrt(1-.998*Math.max(0,(x-5.7)/.55)**2);
@@ -165,6 +175,29 @@ function weatherSkin(c:CanvasRenderingContext2D,isWing:boolean,model:Exclude<Mod
     for(let i=0;i<115;i++){
       c.fillStyle='#e8e2ce87';
       c.fillRect(97+random()*844,119+random()*18,2+random()*8,1+random());
+    }
+    // Powder deposits concentrate at the actual gun mouths and disperse
+    // aft over the upper skin. Keep the insignia and team bands over them.
+    const guns={corsair:[446,487,528],mustang:[428,473,519],zero:[423],spitfire:[426]}[model];
+    for(const x of guns){
+      smudge(x,108,12,48,'#151618b3');
+      smudge(x,75,21,74,'#241d1866');
+      for(let j=0;j<8;j++){
+        c.fillStyle='#211b1633';
+        c.fillRect(x+random()*13-7,118,1+random(),-30-random()*56);
+      }
+    }
+    if(model==='corsair'){
+      // Oil dragged downstream from the fold locks and bare alloy around
+      // the release catches, wrapped over the wing crown.
+      for(const y of [0,512]){
+        smudge(329,y,30,134,'#111a2490');
+        smudge(202,y-14,72,84,'#bea47542');
+      }
+      for(let j=0;j<86;j++){
+        c.fillStyle=j%3?'#d8dac68c':'#091826b3';
+        c.fillRect(327+(random()+random()-1)*19,random()*512,1+random()*5,1+random()*4);
+      }
     }
   }else{
     // Radials vent lower than the inline stacks. Mirror each plume onto
@@ -384,12 +417,24 @@ function servicePaint(ctx:CanvasRenderingContext2D,model:Model,wing:boolean,coat
       shade.addColorStop(y,tone);
     }
     ctx.fillStyle=shade;ctx.fillRect(0,0,1024,512);
+    const hinge=trainer?448:469;
     for(let x=100;x<960;x+=28){
-      rect('#15293739',x,391,2,56);
-      rect('#fff1d339',x+2,391,3,56);
+      rect('#15293739',x,391,2,hinge-392);
+      rect('#fff1d339',x+2,391,3,hinge-392);
     }
     for(const x of [164,318,486,602,823,927]){
-      rect(seam,x,441,17,13);rect(edge,x+2,443,13,3);
+      rect(seam,x,hinge-7,17,13);rect(edge,x+2,hinge-5,13,3);
+    }
+    if(!trainer){
+      for(const x of [151,563,961]){
+        rect('#06111caa',x,299,4,171);
+        rect('#f4ead85e',x+4,299,2,171);
+      }
+      // Paired inspection covers beside the aileron linkage.
+      for(const x of [634,881]){
+        disc(seam,x,482,10);disc(edge,x,482,8);
+        disc('#273746',x,482,6);rect(edge,x-3,481,6,2);
+      }
     }
     // A narrow non-slip walkway, with a broken border and fasteners.
     const walk=naval?136:105;
@@ -400,12 +445,12 @@ function servicePaint(ctx:CanvasRenderingContext2D,model:Model,wing:boolean,coat
       for(let dy=1;dy<(y?59:43);dy+=11)rect('#eee6ba',walk+46,y+dy,3,7);
     }
     // Split access lids at the shared UV seam, over the actual armament.
-    const station=naval?476:model==='zero'?423:aluminium?470:426;
+    const station=naval?446:model==='zero'?423:aluminium?428:426;
     if(!trainer){
       for(const y of [0,512]){
         for(let i=0;i<(model==='zero'?1:3);i++){
-          const x=station-19+i*39;
           const w=model==='zero'?52:37;
+          const x=station-Math.round(w/2)+i*(naval?41:aluminium?45:39);
           rect(seam,x,y-37,w,74);
           rect(edge,x+1,y-36,w-2,72);
           ctx.fillStyle=coat?.primary??(aluminium?'#bdc6cd':naval?'#254462':model==='zero'?'#274d41':'#546456');
@@ -426,8 +471,8 @@ function servicePaint(ctx:CanvasRenderingContext2D,model:Model,wing:boolean,coat
         rect(edge,235,y+18,12,2);
       }
       if(naval){
-        for(const x of [341,345])rect(seam,x,0,2,512);
-        for(const y of [16,154,257,467])hatch(331,y,25,16);
+        for(const x of [326,330])rect(seam,x,0,2,512);
+        for(const y of [16,154,257,467])hatch(316,y,25,16);
       }
     }else{
       for(let x=343;x<837;x+=128)hatch(x,241,21,30);
@@ -545,12 +590,17 @@ function paint(cessna:boolean, isWing:boolean,corsair=false,zero=false,mustang=f
     c.fillRect(0,y,1024,1.4);
   }
   if(isWing) {
+    const hinge=detail && !cessna?469:448;
     c.fillStyle = '#16212bbb';
-    c.fillRect(80,448,910,3);
-    c.fillRect(80,61,910,3);
+    c.fillRect(80,hinge,910,3);
+    // Detailed fighter hinges sit on sections 2 and 10 of the 24-point
+    // airfoil. CanvasTexture flips V, so the underside sits at 14/24.
+    c.fillRect(80,detail && !cessna?298:509-hinge,910,3);
   }
   if(detail)servicePaint(c,detail,isWing,coat);
-  const material=new THREE.MeshStandardMaterial({map:texture,roughness:mustang?.32:.45,metalness:mustang?.39:.28});
+  const bareAlloy=mustang && !coat;
+  const material=new THREE.MeshStandardMaterial({map:texture,roughness:bareAlloy?.32:corsair?.49:.45,
+    metalness:bareAlloy?.47:cessna?.28:.16});
   material.userData.airframePanel=isWing?'wing':'body';
   return material;
 }
@@ -627,6 +677,23 @@ function tailPaint(model:Model,base:THREE.Color,trim:THREE.Color,tail:THREE.Buff
   rect('#12202c52',277,256,2,256);
   rect('#071420b3',329,256,12,256);
   rect('#fff4db72',341,256,2,256);
+  if(model!=='cessna'){
+    // Trim tab and recessed hinge knuckles sit entirely on the rudder.
+    rect('#091a2a99',392,369,6,68);
+    for(const y of [369,434])rect('#091a2a99',392,y,41,3);
+    rect('#f9f5d98c',398,371,2,63);
+    for(const y of [328,395,453]){
+      rect('#101927cb',329,y,14,13);
+      rect('#bec7c4',332,y+2,8,8);
+    }
+    if(model==='corsair'){
+      // Tie the stabilizer tips into the two recognition bands on the fin.
+      for(const [x,w] of [[433,8],[451,24]]){
+        rect(accent,x,0,w,256);
+        rect('#16263850',x,0,2,256);
+      }
+    }
+  }
   const foot=g.createLinearGradient(0,415,0,485);
   foot.addColorStop(0,'#111b2d00');
   foot.addColorStop(1,'#07111f96');
@@ -655,6 +722,7 @@ export class LandPlane {
   private readonly pedals:THREE.Group[]=[];
   private readonly rudder = new THREE.Group();
   private readonly controls: THREE.Group[] = [];
+  private readonly airfoils: {wing:THREE.Mesh,tail:THREE.Mesh,side:number}[]=[];
   private readonly dash?:FlightPanel;
   private readonly throttle = new THREE.Group();
   private readonly gearLamp = new THREE.MeshBasicMaterial();
@@ -757,17 +825,23 @@ export class LandPlane {
     }
     const span = m?5.65:zero?6:f?6.25:c ? 5.5 : 5.62;
     const wingY = f?0:c ? 1.27 : -0.23, wingZ = m?-.5:f?0:c ? 0.14 : -0.45;
-    const main = m?mustangWing():zero?zeroWing():f?gull():wing(span,c?1.68:2.45,!c,c?0.11:0.47);
+    const main = m?mustangWing():zero?zeroWing():f?gull(detailed):wing(span,c?1.68:2.45,!c,c?0.11:0.47);
     const tail = m?wing(2.01,1.19,false,.04):wing(zero?1.87:f?2.13:c?1.7:1.78,f?1.44:1.08,!c&&!f,0.03);
     const tailSkin=detailed?tailPaint(model,color.color,accent.color,tail):undefined;
+    if(detailed && !c){
+      hingeAirfoil(main);
+      hingeAirfoil(tail,true);
+    }
     if(c && !tailSkin){
       // Share only the outer wing panels and tip paint, excluding the tank.
       const uv=tail.attributes.uv;
       for(let i=0;i<uv.count;i++)uv.setX(i,.375+.625*uv.getX(i));
     }
     for(const side of [-1,1]) {
-      this.part(main,foil,[0,wingY,wingZ]).scale.x = side;
-      this.part(tail,tailSkin??(c?foil:color),[0,0.39,m?4.47:f?4.75:4.17]).scale.x = side;
+      const wingMesh=this.part(main,foil,[0,wingY,wingZ]);
+      const tailMesh=this.part(tail,tailSkin??(c?foil:color),[0,0.39,m?4.47:f?4.75:4.17]);
+      wingMesh.scale.x=tailMesh.scale.x=side;
+      if(detailed && !c)this.airfoils.push({wing:wingMesh,tail:tailMesh,side});
       if(f){
         // Leading-edge intakes, three gun ports per panel, and flap lines.
         for(let j=0;j<3;j++){
@@ -821,6 +895,8 @@ export class LandPlane {
       const tip = this.part(new THREE.SphereGeometry(.059,10,8),
         new THREE.MeshBasicMaterial({color:side<0?0xff3624:0x4aff90}),[side*(span-.045),f?.265:wingY+(c?.11:.47),f?-.2:wingZ+.13]);
       tip.scale.z=1.48;
+      this.landingGear(side);
+      if(detailed && !c)continue;
       const control = new THREE.Group();
       if(m) control.position.set(side*4.23,.135,-.052);
       else if(zero) control.position.set(side*4.08,.108,.472);
@@ -834,7 +910,6 @@ export class LandPlane {
       else if(f)control.rotation.set(0,side*.092,side*.205,'YZX');
       else if(!c) control.rotation.y = side*.22;
       flap.scale.y=.85;
-      this.landingGear(side);
     }
     const fin = new THREE.Shape();
     fin.moveTo(0,0);
@@ -1026,7 +1101,7 @@ export class LandPlane {
   private batch(group:THREE.Group) {
     const sets = new Map<THREE.Material,THREE.Mesh[]>();
     for(const child of group.children) {
-      if(!(child instanceof THREE.Mesh) || child.material.transparent || child.scale.x < 0) continue;
+      if(!(child instanceof THREE.Mesh) || child.material.transparent || child.scale.x < 0 || child.morphTargetInfluences) continue;
       const list = sets.get(child.material) ?? [];
       list.push(child);
       sets.set(child.material,list);
@@ -1492,7 +1567,7 @@ export class LandPlane {
 
   sync(position:THREE.Vector3, quaternion:THREE.Quaternion, dt:number, power:number, running:boolean,
        cockpit:boolean, night:boolean, speed:number, altitude:number, gearExtension:number,
-       input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number},propFine?:number):void {
+       input?:{aileronDeflection:number,elevatorDeflection:number,rudderDeflection:number,flaps?:number},propFine?:number):void {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
     this.pilot.visible=!cockpit;
@@ -1549,9 +1624,23 @@ export class LandPlane {
         this.yoke.rotation.z += (roll*.38-this.yoke.rotation.z)*alpha;
         this.yoke.rotation.x += (THREE.MathUtils.clamp(delta.x*scale,-1,1)*.28-this.yoke.rotation.x)*alpha;
       }
-      this.rudder.rotation.y += (yaw*.48-this.rudder.rotation.y)*alpha;
-      this.controls[0].rotation.x += (-roll*.37-this.controls[0].rotation.x)*alpha;
-      this.controls[1].rotation.x = -this.controls[0].rotation.x;
+      if(!input || !this.airfoils.length)this.rudder.rotation.y += (yaw*.48-this.rudder.rotation.y)*alpha;
+      if(this.controls.length){
+        this.controls[0].rotation.x += (-roll*.37-this.controls[0].rotation.x)*alpha;
+        this.controls[1].rotation.x = -this.controls[0].rotation.x;
+      }
+    }
+    if(input && this.airfoils.length){
+      const roll=THREE.MathUtils.clamp(input.aileronDeflection,-1,1)*.37;
+      const pitch=THREE.MathUtils.clamp(input.elevatorDeflection,-1,1)*.44;
+      const flaps=THREE.MathUtils.clamp(input.flaps??0,0,1)*.68;
+      // The trailing edge extends aft (+Z). Positive rudder moves it right (+X).
+      this.rudder.rotation.y=THREE.MathUtils.clamp(input.rudderDeflection,-1,1)*.46;
+      for(const {wing,tail,side} of this.airfoils){
+        deflectAirfoil(wing,-side*roll);
+        deflectAirfoil(wing,flaps,2);
+        deflectAirfoil(tail,-pitch);
+      }
     }
     this.previous.copy(quaternion);
     this.previousValid=true;

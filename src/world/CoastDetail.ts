@@ -11,14 +11,18 @@ export class CoastDetail {
   private readonly colors?:Float32Array;
   private readonly positions:Float64Array;
   private readonly close:Uint8Array;
+  private readonly replaced?:Uint32Array;
+  private replacementCount=0;
   private readonly last=new THREE.Vector3(Infinity,Infinity,Infinity);
   private disposed=false;
 
-  constructor(base:THREE.InstancedMesh, detail:THREE.Mesh){
+  constructor(base:THREE.InstancedMesh, detail:THREE.Mesh,nearLimit?:number){
     this.base=base;
     const count=base.count;
-    const near=this.near=new THREE.InstancedMesh(detail.geometry,detail.material,count);
-    near.name='near-'+detail.name;
+    const capacity=Math.min(count,nearLimit??count);
+    if(capacity<count)this.replaced=new Uint32Array(capacity);
+    const near=this.near=new THREE.InstancedMesh(detail.geometry,detail.material,capacity);
+    near.name=base.name==='range-canopy'?'near-range-canopy':'near-'+detail.name;
     near.layers.mask=base.layers.mask;
     near.castShadow=base.castShadow;
     near.receiveShadow=base.receiveShadow;
@@ -29,7 +33,7 @@ export class CoastDetail {
     near.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if(base.instanceColor){
       this.colors=new Float32Array(base.instanceColor.array);
-      near.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(count*3),3);
+      near.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);
       near.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
     this.matrices=new Float32Array(base.instanceMatrix.array);
@@ -55,10 +59,12 @@ export class CoastDetail {
     near.visible=base.visible && near.count>0;
     if(!base.visible || this.last.distanceToSquared(camera)<refreshSq)return;
     this.last.copy(camera);
-    let changed=false;
+    let changed=false,nearCount=0;
+    const capacity=near.instanceMatrix.count;
     for(let i=0,j=0;i<close.length;i++,j+=3){
       const x=positions[j]-camera.x,y=positions[j+1]-camera.y,z=positions[j+2]-camera.z;
-      const next=x*x+y*y+z*z<=(close[i]?leaveSq:enterSq)?1:0;
+      const next=nearCount<capacity && x*x+y*y+z*z<=(close[i]?leaveSq:enterSq)?1:0;
+      nearCount+=next;
       if(next!==close[i]){
         close[i]=next;
         changed=true;
@@ -66,8 +72,26 @@ export class CoastDetail {
     }
     if(!changed)return;
 
-    base.count=near.count=0;
+    // On a large ridgeline only a handful of trees are close. Restore the
+    // previous holes and fill the new ones from the far batch's hidden tail.
+    // This avoids copying and uploading the whole range on each crossing.
+    const sparse=this.replaced;
+    base.count=sparse?close.length-nearCount:0;
+    near.count=0;
+    let end=close.length;
+    if(sparse){
+      for(let k=0;k<this.replacementCount;k++)this.writeFar(sparse[k],sparse[k]);
+      this.replacementCount=0;
+    }
     for(let i=0;i<close.length;i++){
+      if(sparse){
+        if(!close[i])continue;
+        if(i<base.count){
+          do {end--;} while(close[end]);
+          this.writeFar(i,end);
+          sparse[this.replacementCount++]=i;
+        }
+      }
       const target=close[i]?near:base;
       const slot=target.count++;
       const out=target.instanceMatrix.array;
@@ -77,7 +101,7 @@ export class CoastDetail {
         for(let k=0;k<3;k++)tint[slot*3+k]=colors[i*3+k];
       }
     }
-    if(base.count){
+    if(base.count && !sparse){
       base.instanceMatrix.needsUpdate=true;
       if(base.instanceColor)base.instanceColor.needsUpdate=true;
     }
@@ -89,15 +113,29 @@ export class CoastDetail {
     near.visible=near.count>0;
   }
 
+  private writeFar(slot:number,source:number){
+    const {instanceMatrix,instanceColor}=this.base;
+    for(let k=0;k<16;k++)instanceMatrix.array[slot*16+k]=this.matrices[source*16+k];
+    instanceMatrix.addUpdateRange(slot*16,16);
+    instanceMatrix.needsUpdate=true;
+    if(this.colors && instanceColor){
+      for(let k=0;k<3;k++)instanceColor.array[slot*3+k]=this.colors[source*3+k];
+      instanceColor.addUpdateRange(slot*3,3);
+      instanceColor.needsUpdate=true;
+    }
+  }
+
   dispose():void {
     if(this.disposed)return;
     this.disposed=true;
     const {base,near}=this;
     base.count=this.close.length;
     base.instanceMatrix.array.set(this.matrices);
+    base.instanceMatrix.clearUpdateRanges();
     base.instanceMatrix.needsUpdate=true;
     if(this.colors && base.instanceColor){
       base.instanceColor.array.set(this.colors);
+      base.instanceColor.clearUpdateRanges();
       base.instanceColor.needsUpdate=true;
     }
     near.removeFromParent();

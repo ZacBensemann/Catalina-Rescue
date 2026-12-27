@@ -48,7 +48,7 @@ export class Milford {
     this.lights.visible=night;
     updateMilfordWindsocks(this.lights,windX,windZ,time);
     this.updateTiles(pilot.x,pilot.z);
-    this.updateValley(time,night,pilot);
+    this.updateValley(time,night,pilot,windX,windZ,cover);
     this.updateBoats(time,night);
     this.updateMist(time,windX,windZ,cover,night);
   }

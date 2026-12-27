@@ -5,6 +5,22 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CoastDetail} from './CoastDetail.ts';
 import type {FoliageWind} from './Tasman';
 
+// Both forests are built before the first camera update. Bind the wind and
+// allocate the detailed crown just once, even for a mission with two batches.
+export function addCanopyLayers(group:Group,wind:FoliageWind,map:PacificMap,layers:CoastDetail[]){
+  const island=group.getObjectByName('coast-canopy');
+  if(!(island instanceof InstancedMesh))return;
+  const model=canopyDetail(map,island);
+  wind.bind(model.geometry,model.material as MeshStandardMaterial,y=>.64*((y+1)*.5)**2);
+  layers.push(new CoastDetail(island,model));
+  const range=group.getObjectByName('range-canopy');
+  if(range instanceof InstancedMesh){
+    // MissionRange places at most one tree per 50.78 m grid vertex. At
+    // 180 m retention distance the camera spans at most 8x8 vertices.
+    layers.push(new CoastDetail(range,model,64));
+  }
+}
+
 export async function loadCoastModels(group:Group,wind:FoliageWind,map:PacificMap) {
   const url=new URL('./coast.glb',import.meta.url);
   const {scene}=await new GLTFLoader().loadAsync(url.href);
@@ -22,12 +38,7 @@ export async function loadCoastModels(group:Group,wind:FoliageWind,map:PacificMa
       if(key==='frond')wind.bind(template.geometry,template.material,(_,z)=>1.95*(z/6.2)**1.5);
       layers.push(new CoastDetail(base,template));
     }
-    const canopy=group.getObjectByName('coast-canopy');
-    if(canopy instanceof InstancedMesh){
-      const model=canopyDetail(map,canopy);
-      wind.bind(model.geometry,model.material as MeshStandardMaterial,y=>.64*((y+1)*.5)**2);
-      layers.push(new CoastDetail(canopy,model));
-    }
+    addCanopyLayers(group,wind,map,layers);
     return layers;
   } catch(error) {
     layers.forEach(layer=>layer.dispose());

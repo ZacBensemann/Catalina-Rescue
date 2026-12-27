@@ -336,6 +336,8 @@ export interface HudSnapshot {
   tasmanBail?:{altitude:number,ready:boolean,descending:boolean};
   fjord?:import('./game/FjordPursuit').FjordView & {
     screen:{x:number,y:number,inFront:boolean};
+    pilotId:string;
+    pilotAsl:number;
     targetName?:string;
     contacts?:{x:number,y:number,distance:number}[];
   };

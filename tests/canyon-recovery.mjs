@@ -13,7 +13,7 @@ for(const map of Object.keys(pacificMaps))test(map+' · race recovery clearance,
   const ground=(x,z)=>world.getIslandCollisionHeight(x,z);
   for(const seed of [0,1]){
     const m=new NatureMission('canyon',map,seed,'ace',ground);
-    world.addMissionRange([m.spawn,...m.gates],false,m.group);
+    world.addMissionRange([m.spawn,...m.gates],false);
     m.setRace();
     const h=m.hud,events=[];
     m.onCross=(...args)=>events.push(args);

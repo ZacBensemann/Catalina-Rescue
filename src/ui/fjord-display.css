@@ -35,17 +35,21 @@
 #fjord-lock::-webkit-progress-value{background:var(--accent)}
 #fjord-lock::-moz-progress-bar{background:var(--accent)}
 #fjord-beacon:not([hidden]){
+  --signal:#ffcd79;
   position:absolute;
   pointer-events:none;
   transform:translate(-50%,calc(-100% - 11px));
   background:#031b29e6;
-  border:1px solid #ffcd79;
+  border:1px solid var(--signal);
   border-radius:4px;
   color:#ffde9a;
   font:800 10px/1 system-ui;
   letter-spacing:.1em;
   padding:4px 7px;
+  white-space:nowrap;
 }
+#fjord-beacon.approach:not([hidden]){--signal:#84f2d0;color:#c4ffed;background:#03282eed}
+#fjord-beacon.warning:not([hidden]){--signal:#ff9a84;color:#ffe1d8;background:#4b1516f5}
 #fjord-beacon::after{
   content:'';
   position:absolute;
@@ -53,10 +57,10 @@
   top:100%;
   transform:translateX(-50%);
   border:5px solid transparent;
-  border-top-color:#ffcd79;
+  border-top-color:var(--signal);
 }
 #fjord-beacon.raised{transform:translate(-50%,calc(-100% - 11vh))}
-#fjord-beacon.raised::before{content:'';position:absolute;top:100%;height:11vh;left:50%;border-left:1px dashed #ffda82b3}
+#fjord-beacon.raised::before{content:'';position:absolute;top:100%;height:11vh;left:50%;border-left:1px dashed var(--signal);opacity:.7}
 .fjord-contact:not([hidden]){
   position:absolute;
   pointer-events:none;

@@ -126,7 +126,7 @@ function fly(world,mode,seed){
   const m=new NatureMission(mode,world.map,seed,'veteran',(x,z)=>world.getIslandCollisionHeight(x,z));
   if(!emergency){
     const count=world.terrainGrids.length;
-    world.addMissionRange([m.spawn,...m.gates],hurricane,m.group);
+    world.addMissionRange([m.spawn,...m.gates],hurricane);
     assert.equal(world.terrainGrids.length,count+1);
   }
   const f=new FlightDynamics(),p=f.position,v=f.velocity,r=f.angularVelocity;

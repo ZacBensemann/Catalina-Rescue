@@ -1,5 +1,7 @@
 import {Cascades} from './Cascades.ts';
+import {dressCave} from '../graphics/CaveSurface.ts';
 import {makeRange} from './MissionRange.ts';
+import {shapeCanopy} from './CanopySites.ts';
 import type {CoastDetail} from './CoastDetail.ts';
 import * as THREE from 'three';
 import {bindTasmanCoast} from '../graphics/TasmanCoast.ts';
@@ -728,7 +730,10 @@ export class PacificWorld {
             reflectedLand *= 1.0-0.59*blur+0.24*scatter;
           #endif
           #ifdef FJORD
-            skyRefl = mix(skyRefl,vec3(.034,.075,.068)*mix(.045,1.,uDay),reflectedLand*.91);
+            // The opposite ridge fades into the same sky as the real peak.
+            float veil=.33*smoothstep(1100.,5800.,reflectedProfile.y);
+            vec3 slopeLight=mix(reflectedSlope*mix(.045,1.,uDay),uSkyHorizon,veil);
+            skyRefl = mix(skyRefl,slopeLight,reflectedLand*.94);
           #else
             skyRefl = mix(skyRefl,vec3(0.045,0.105,0.085),reflectedLand*0.83);
           #endif
@@ -1157,6 +1162,7 @@ export class PacificWorld {
       this.foliageWind.bind(bushGeo,bushMat,y=>.64*((y+1)*.5)**2);
       const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushMatrices.length);
       bushMatrices.forEach((m, idx) => {
+        shapeCanopy(this.map,m,crownColors[idx]);
         bushInst.setMatrixAt(idx, m);
         bushInst.setColorAt(idx, crownColors[idx]);
       });
@@ -1363,18 +1369,13 @@ export class PacificWorld {
   regionalTerrain?:{height(x:number,z:number):number|null};
   get hasTender(){return !this.tasman;}
   public rangeChart?:HTMLCanvasElement;
-  public addMissionRange(route:{x:number,z:number}[],storm:boolean,landmarks:THREE.Group){
-    landmarks.traverse(node=>{
-      if(node instanceof THREE.Mesh && node.name.startsWith('Basalt arch ')){
-        node.material.roughnessMap=this.textures.roughnessMap;
-        node.material.onBeforeCompile=applyStrata;
-        node.material.customProgramCacheKey=()=> 'cave-strata';
-      }
-    });
+  public addMissionRange(route:{x:number,z:number}[],storm:boolean){
     const terrain=this.group.getObjectByName('island-terrain');
     if(!(terrain instanceof THREE.Mesh))return;
     const {geo,grid,crowns}=makeRange(this.map,route,storm,fbm2);
-    const cliffs=new THREE.Mesh(geo,terrain.material);
+    const ridgeMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93});
+    dressCave(ridgeMaterial,true);
+    const cliffs=new THREE.Mesh(geo,ridgeMaterial);
     cliffs.name='Mission ridgelines';
     cliffs.receiveShadow=true;
     this.group.add(cliffs);
@@ -1398,7 +1399,13 @@ export class PacificWorld {
     const forest=this.group.getObjectByName('coast-canopy');
     if(forest instanceof THREE.InstancedMesh && crowns.length){
       const trees=new THREE.InstancedMesh(forest.geometry,forest.material,crowns.length);
-      crowns.forEach((matrix,i)=>trees.setMatrixAt(i,matrix));
+      trees.name='range-canopy';
+      const tint=new THREE.Color();
+      crowns.forEach((matrix,i)=>{
+        shapeCanopy(this.map,matrix,tint.setRGB(1,1,1));
+        trees.setMatrixAt(i,matrix);
+        trees.setColorAt(i,tint);
+      });
       this.group.add(trees);
     }
   }

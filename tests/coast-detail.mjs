@@ -4,6 +4,7 @@ import test from 'node:test';
 import {BoxGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {CoastDetail} from '../src/world/CoastDetail.ts';
+import {addCanopyLayers} from '../src/world/CoastModels.ts';
 
 function instances(mesh){
   const rows=[];
@@ -65,6 +66,52 @@ test('coastal detail preserves every rotated and scaled instance across distance
   assert.equal(base.count,original.length);
   assert.deepEqual(base.instanceMatrix.array,data);
   assert.deepEqual(base.instanceColor.array,colors);
+});
+
+test('mission crowns reuse island detail and retain each tree and tint across sparse swaps',()=>{
+  const group=new Group(),layers=[];
+  const island=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),1);
+  island.name='coast-canopy';
+  island.setMatrixAt(0,new Matrix4());
+  const range=new InstancedMesh(island.geometry,island.material,1024);
+  range.name='range-canopy';
+  group.add(island,range);
+  for(let i=0;i<range.count;i++){
+    range.setMatrixAt(i,new Matrix4().makeRotationY(i*.3).setPosition(i%32*51,0,Math.floor(i/32)*51));
+    range.setColorAt(i,new Color(i/1024,.67,.9));
+  }
+  const original=instances(range),colors=range.instanceColor.array.slice();
+  let bindings=0;
+  addCanopyLayers(group,{bind(){bindings++;}},'fjord',layers);
+  const near=group.getObjectByName('near-range-canopy'),local=group.getObjectByName('near-canopy');
+  assert.equal(bindings,1);
+  assert.equal(layers.length,2);
+  assert.equal(near.geometry,local.geometry);
+  assert.equal(near.material,local.material);
+  assert.equal(near.instanceMatrix.count,64);
+  for(const [x,y,z] of [[0,0,0],[850,0,910],[1581,0,1581],[1570,0,1410],[700,300,800],[0,0,0]]){
+    const eye=new Vector3(x,y,z);
+    for(const layer of layers)layer.update(eye);
+    assert.equal(near.visible,y===0);
+    assert.equal(range.count+near.count,1024);
+    const seen=new Set();
+    for(const mesh of [range,near])for(const [slot,row] of instances(mesh).entries()){
+      const id=(row[12]+32*row[14])/51;
+      assert.deepEqual(row,original[id]);
+      assert.equal(mesh.instanceColor.array[3*slot],colors[3*id]);
+      const d=Math.hypot(row[12]-x,y,row[14]-z);
+      assert.ok(mesh===near?d<=180:d>150);
+      seen.add(id);
+    }
+    assert.equal(seen.size,1024);
+    assert.ok(range.instanceMatrix.updateRanges.length<=128);
+    range.instanceMatrix.clearUpdateRanges();
+    range.instanceColor.clearUpdateRanges();
+  }
+  for(const layer of layers)layer.dispose();
+  assert.deepEqual(group.children,[island,range]);
+  assert.deepEqual(instances(range),original);
+  assert.deepEqual(range.instanceColor.array,colors);
 });
 
 test('bundled coastline GLB loads with untransformed geometry in PacificWorld units',async()=>{

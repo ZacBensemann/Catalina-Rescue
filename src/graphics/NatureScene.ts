@@ -4,6 +4,8 @@ import type {FieldMode,Fix,Passage} from '../game/NatureRoutes.ts';
 import {ArchContacts} from '../game/NatureContacts.ts';
 import {freightPier} from './FreightDepot.ts';
 import {arch, stoneAt} from './NatureArch.ts';
+import {archWater} from './ArchWater.ts';
+import {dressCave} from './CaveSurface.ts';
 export {arch};
 
 const tau=2*Math.PI;
@@ -26,6 +28,7 @@ export class NatureScene{
   private gates:Passage[];
   private current=-1;
   private docks?:ReturnType<typeof freightPier>;
+  private wash?:ReturnType<typeof archWater>;
   readonly obstacles:ArchContacts[]=[];
 
   constructor(mode:FieldMode,gates:Passage[],zone:number,band:number){
@@ -40,14 +43,20 @@ export class NatureScene{
     if(mode==='emergency')this.buildLane(gates[0],zone);
     if(mode==='canyon' || mode==='hurricane'){
       if(mode==='canyon'){
-        const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide,roughness:.95});
-        gates.forEach((g,i)=>{
+        const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95});
+        if(gates.length)dressCave(material);
+        const rocks=gates.map((g,i)=>{
           const rock=new T.Mesh(arch(g,i),material);
           this.obstacles.push(new ArchContacts(g,rock.geometry));
           rock.name='Basalt arch '+(i+1);
           orient(rock,g);
           this.group.add(rock);
+          return rock.geometry;
         });
+        if(rocks.length){
+          this.wash=archWater(gates,rocks);
+          this.group.add(this.wash);
+        }
       }
       for(const root of [this.marker,this.preview]){
         const material=light(root===this.marker?0xffbd36:0x8ef7ed);
@@ -218,6 +227,8 @@ export class NatureScene{
 
   dispose(){
     this.group.removeFromParent();
+    this.wash?.material.map?.dispose();
+    this.wash=undefined;
     const assets=new Set<T.BufferGeometry|T.Material>();
     this.group.traverse(o=>{
       if(o instanceof T.Mesh || o instanceof T.Line){

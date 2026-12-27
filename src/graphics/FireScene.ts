@@ -120,6 +120,7 @@ function layer(name:string,geometry:T.BufferGeometry,uniforms:Uniforms,vertex:st
       #include <fog_pars_vertex>
       uniform float time,spacing;
       uniform vec2 wind;
+      uniform vec3 sun;
       uniform vec3 front[FRONTS];
       `+vertex+`
         gl_Position=projectionMatrix*mvPosition;
@@ -183,7 +184,10 @@ function ground(hud:FireView,height:Height,uniforms:Uniforms){
       float edge=1.-smoothstep(.49,1.08,length(p)+.64*(n.r-.5));
       float wet=levels.y, ember=levels.x*(1.-wet);
       vec3 colour=mix(vec3(.031,.018,.009),vec3(.01,.084,.097),wet);
-      colour+=vec3(3.5,.31,.008)*ember*smoothstep(.51,.85,n.g+n.b*.25);
+      float fuel=n.g+.25*n.b;
+      float seam=1.-smoothstep(.01,.08,abs(fuel-.67));
+      float pulse=.8+.2*sin(time*4.+n.r*14.);
+      colour+=vec3(2.3,.235,.008)*ember*pulse*(.18+seam+smoothstep(.58,.88,fuel));
       float alpha=edge*.86*max(wet,levels.z);
   `);
   mesh.material.polygonOffset=true;
@@ -200,51 +204,83 @@ function quads(){
   return geo;
 }
 
+const plumeSeconds=14;
+const puffsPerCell=16;
+
+// Each puff keeps the heat and moisture it had when it left the hillside.
+// Only update recycled slots, so a drop can't bleach the airborne column.
+function emitSmoke(geo:T.BufferGeometry,hud:FireView,steam:number[],time:number,previous?:number){
+  const {emission,seed}=geo.attributes;
+  let changed=false;
+  for(let i=0;i<emission.count;i++){
+    const phase=seed.getX(i);
+    if(previous!==undefined && Math.floor(phase+time/plumeSeconds)===Math.floor(phase+previous/plumeSeconds))continue;
+    const id=Math.floor(i/puffsPerCell);
+    const heat=Math.fround(hud.cells[id].heat),vapour=Math.fround(steam[id]);
+    if(emission.getX(i)===heat && emission.getY(i)===vapour)continue;
+    emission.setXY(i,heat,vapour);
+    changed=true;
+  }
+  if(changed)emission.needsUpdate=true;
+}
+
 function fire(hud:FireView,height:Height,uniforms:Uniforms,random:()=>number,smoke:boolean){
   const geo=quads(),base:number[]=[],seeds:number[]=[];
-  const count=smoke?14:30;
+  const count=smoke?puffsPerCell:30;
   for(const [i,c] of hud.cells.entries()){
     for(let j=0;j<count;j++){
       const theta=2.39996*j+i;
       const dist=hud.radius*.54*Math.sqrt((j%9)/9);
       const x=c.x+dist*Math.cos(theta),z=c.z+dist*Math.sin(theta);
       base.push(x,Math.max(.15,height(x,z)),z,i);
-      seeds.push(j/count,random(),random(),random());
+      seeds.push(smoke?(j/count+i*.381966)%1:j/count,random(),random(),random());
     }
   }
   geo.instanceCount=base.length/4;
   geo.setAttribute('base',new T.InstancedBufferAttribute(new Float32Array(base),4));
   geo.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seeds),4));
+  if(smoke)geo.setAttribute('emission',
+    new T.InstancedBufferAttribute(new Float32Array(geo.instanceCount*2),2).setUsage(T.DynamicDrawUsage));
   const mesh=layer(smoke?'Windblown smoke and steam':'Flame fronts and embers',geo,uniforms, /* glsl */ `
     attribute vec4 base,seed;
+    #ifdef SMOKE
+      attribute vec2 emission;
+      varying vec3 lightDir;
+    #endif
     varying vec2 p,field;
     varying vec3 data;
     void main(){
-      vec3 level=front[int(base.w)];
-      float heat=level.x;
       float sizeM=min(45.,spacing);
       float turn=seed.y*6.283+time*.15;
       vec2 dir=vec2(cos(turn),sin(turn));
       p=position.xy;
       vec3 origin=base.xyz;
       vec2 radius;
+      // Keep fire upright and the illuminated edge sunward when banking.
+      vec2 up=vec2(viewMatrix[1][0],viewMatrix[1][1]);
+      up=length(up)>.001?normalize(up):vec2(0.,1.);
+      vec2 right=vec2(up.y,-up.x);
       #ifdef SMOKE
-        float age=fract(seed.x+time*.066);
-        float steam=level.y*level.z;
+        float age=fract(seed.x+time/${plumeSeconds}.);
+        float heat=emission.x, steam=emission.y;
         float lift=age*(1.2-.2*age);
-        float f=max(heat,.37*steam);
-        float size=sizeM*(.42+1.36*age)*(.68+seed.z*.6)*sqrt(f);
-        origin.y+=sizeM*(.36+lift*(2.4+2.85*heat+seed.w));
-        origin.xz+=wind*(age*age*10.+age*1.8)+dir*sizeM*(.1+age*.85);
-        radius=vec2(size,size*1.07);
-        float alpha=smoothstep(0.,.08,age)*(1.-smoothstep(.64,1.,age))*
-          max(heat,.66*steam)*smoothstep(.23,.98,distance(cameraPosition,origin)/max(size,.1));
+        float f=max(heat,.62*steam);
+        float size=sizeM*(.47+1.42*age)*(.81+seed.z*.42)*sqrt(f);
+        origin.y+=sizeM*(.29+lift*(1.35+4.15*heat+seed.w*.6));
+        origin.xz+=wind*(age*age*10.+age*2.6)+dir*sizeM*(.06+age*.48);
+        radius=vec2(size,size*(1.13-.32*age));
+        float alpha=smoothstep(0.,.065,age)*(1.-smoothstep(.59,1.,age+steam*.31))*
+          max(heat,.75*steam)*smoothstep(.45,1.22,distance(cameraPosition,origin)/max(size,.1));
+        if(alpha<.006)radius=vec2(0.);
         data=vec3(age,alpha,steam);
-        field=mat2(dir.x,-dir.y,dir.y,dir.x)*p*.22+seed.zw;
+        field=mat2(dir.x,-dir.y,dir.y,dir.x)*p*.16+seed.zw;
+        vec3 light=mat3(viewMatrix)*sun;
+        lightDir=vec3(dot(light.xy,right),dot(light.xy,up),light.z);
       #else
+        float heat=front[int(base.w)].x;
         float phase=time*2.9+seed.y*17.;
         float lengthM=sizeM*sqrt(heat)*(.74+.4*seed.w+.14*sin(phase));
-        bool spark=seed.x>.29;
+        bool spark=seed.x>.39;
         if(spark){
           float age=fract(seed.z+time*(.35+seed.y*.5));
           origin.xz+=wind*age*1.4+dir*sizeM*.19*age;
@@ -253,40 +289,43 @@ function fire(hud:FireView,height:Height,uniforms:Uniforms,random:()=>number,smo
           data=vec3(0.,heat,-1.);
         }else{
           origin.y+=lengthM*.4;
-          origin.xz+=wind*.29*(1.+p.y);
-          radius=vec2(lengthM*(.31+.11*seed.z),lengthM*.63);
+          origin.xz+=wind*.39*(1.+p.y)*sqrt(heat);
+          radius=vec2(lengthM*(.24+.12*seed.z),lengthM*.63);
           data=vec3(phase,heat,seed.w);
         }
         field=vec2(.21*p.x,.26*p.y-time*.52)+seed.yz*3.;
       #endif
       vec4 mvPosition=viewMatrix*vec4(origin,1.);
-      // Remain upright when the pilot rolls, even in a steep bank.
-      vec2 up=vec2(viewMatrix[1][0],viewMatrix[1][1]);
-      up=length(up)>.001?normalize(up):vec2(0.,1.);
-      mvPosition.xy+=vec2(up.y,-up.x)*p.x*radius.x+up*p.y*radius.y;
+      mvPosition.xy+=right*p.x*radius.x+up*p.y*radius.y;
   `, /* glsl */ `
     varying vec2 p,field;
     varying vec3 data;
+    #ifdef SMOKE
+      varying vec3 lightDir;
+    #endif
     void main(){
       vec3 n=texture2D(turbulence,field).rgb;
       float r=dot(p,p);
       #ifdef SMOKE
-        float billow=n.x*.68+n.z*.32;
-        float density=1.-r+(billow-.5)*1.41;
-        float alpha=.8*data.y*smoothstep(.0,.9,density)*(1.-smoothstep(.76,1.,r));
-        vec3 normal=normalize(vec3(p,sqrt(max(0.,1.-r)))+(n-.5)*1.1);
-        float lit=dot(normal,mat3(viewMatrix)*sun)*.45+.5;
-        vec3 dark=mix(vec3(.023,.019,.021),vec3(.23,.26,.27),data.z);
-        vec3 bright=mix(vec3(.39,.315,.26),vec3(.94,.96,1.),data.z);
-        vec3 colour=mix(dark,bright,lit*lit*(.53+.47*data.x))*(.6+billow);
-        colour+=vec3(1.3,.128,.009)*(1.-data.z)*pow(1.-data.x,5.)*max(.0,-p.y+.22);
+        vec3 detail=texture2D(turbulence,field*2.7+vec2(.04,-.14)*data.x).rgb;
+        float billow=dot(n,vec3(.74,.26,0.))+.42*(detail.g-.5);
+        float density=.77-r+(billow-.5)*1.74;
+        float alpha=.87*data.y*smoothstep(-.05,.69,density)*(1.-smoothstep(.63,1.,r));
+        vec3 normal=normalize(vec3(p,sqrt(max(0.,1.-r)))+(n-.5)*1.35+(detail-.5)*.53);
+        float lit=dot(normal,lightDir)*.48+.5;
+        float rim=(1.-smoothstep(.05,.64,density))*lit;
+        vec3 dark=mix(vec3(.022,.018,.017),vec3(.31,.36,.42),data.z);
+        vec3 bright=mix(vec3(.53,.438,.34),vec3(1.25,1.28,1.31),data.z);
+        vec3 colour=mix(dark,bright,lit*lit*(.36+.61*data.x)+.39*rim)*(.58+billow);
+        colour+=vec3(1.46,.181,.012)*(1.-data.z)*pow(1.-data.x,7.)*max(.0,-p.y+.32);
       #else
         float h=p.y*.5+.5;
         float x=p.x+(n.g-.5)*(.58+.4*h)+sin(data.x+3.*h)*h*.18;
         float core=.91-h-abs(x)*.84+(n.x-.5)*.94+(n.z-.5)*.66;
         float alpha=smoothstep(-.13,.24,core)*smoothstep(0.,.19,h)*(1.-smoothstep(.78,1.,r));
-        float hot=smoothstep(.03,.85,core);
-        vec3 colour=vec3(3.45,.058,.003)+vec3(5.8,1.41,.033)*hot*hot;
+        float hot=smoothstep(.03,.74,core);
+        vec3 colour=vec3(1.76,.022,.002)+vec3(6.8,1.53,.051)*hot*hot;
+        colour+=vec3(1.4,1.22,.48)*smoothstep(.74,1.02,core);
         if(data.z<0.){colour=vec3(6.,1.3,.14);alpha=1.-smoothstep(.01,1.,r);}
         alpha*=min(1.,data.y*2.4);
       #endif
@@ -374,13 +413,19 @@ export class FireScene{
   private readonly clock={value:0};
   private readonly wind=new T.Vector2();
   private readonly front:T.Vector3[]=[];
+  private readonly previousHeat:number[]=[];
+  private readonly steam:number[]=[];
   private readonly noise:T.DataTexture;
   private readonly random:()=>number;
+  private readonly height:Height;
+  private readonly sun:T.Vector3;
   private wake=0;
   private water?:ReturnType<typeof spray>;
+  private smoke?:ReturnType<typeof fire>;
 
-  constructor(scene:T.Object3D,private readonly height:Height,
-    private readonly sun=new T.Vector3(.54,.32,-.78).normalize()){
+  constructor(scene:T.Object3D,height:Height,sun=new T.Vector3(.54,.32,-.78).normalize()){
+    this.height=height;
+    this.sun=sun;
     let state=145561;
     this.random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
     this.noise=turbulence(this.random);
@@ -389,16 +434,22 @@ export class FireScene{
   }
 
   private initialize(hud:FireView){
-    for(const cell of hud.cells)this.front.push(new T.Vector3(cell.heat,cell.wet,cell.heat>0?1:0));
+    for(const cell of hud.cells){
+      this.front.push(new T.Vector3(cell.heat,cell.wet,cell.heat>0?1:0));
+      this.previousHeat.push(cell.heat);
+      this.steam.push(0);
+    }
     const uniforms={time:this.clock,wind:{value:this.wind},front:{value:this.front},
       sun:{value:this.sun},spacing:{value:hud.radius},turbulence:{value:this.noise}};
     this.water=spray(uniforms,this.random);
-    this.root.add(village(hud.village,this.height,this.random),ground(hud,this.height,uniforms),
-      fire(hud,this.height,uniforms,this.random,true),fire(hud,this.height,uniforms,this.random,false),this.water);
+    this.root.add(village(hud.village,this.height,this.random),ground(hud,this.height,uniforms));
+    this.smoke=fire(hud,this.height,uniforms,this.random,true);
+    this.root.add(this.smoke,fire(hud,this.height,uniforms,this.random,false),this.water);
   }
 
   update(time:number,hud:FireView,position:Point,velocity:Point){
     if(!hud.cells.length)return;
+    const previous=this.smoke?this.clock.value:undefined;
     if(!this.water)this.initialize(hud);
     const dt=Math.max(0,time-this.clock.value);
     this.clock.value=time;
@@ -406,10 +457,17 @@ export class FireScene{
     for(let i=0;i<hud.cells.length;i++){
       const c=hud.cells[i],level=this.front[i];
       const heat=c.heat>0 ? .29+.71*c.heat : 0;
+      // Wetness retains the strongest dose. A weaker overlapping drop
+      // can still cool the fire, so compare heat before flame smoothing.
+      const cooling=c.wet>0?this.previousHeat[i]-c.heat:0;
+      const dose=Math.max(0,c.wet-level.y,cooling);
+      this.previousHeat[i]=c.heat;
+      this.steam[i]=Math.max(0,this.steam[i]-dt/8,Math.sqrt(dose*level.x));
       level.x+=(heat-level.x)*(1-Math.exp(-dt*5));
       level.y=c.wet;
       if(c.heat>0)level.z=1;
     }
+    emitSmoke(this.smoke!.geometry,hud,this.steam,time,previous);
     this.wake=hud.scooping?1:Math.max(0,this.wake-dt*2.5);
     const geo=this.water!.geometry;
     const {launch,landing,timing}=geo.attributes;
