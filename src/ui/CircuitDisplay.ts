@@ -55,7 +55,7 @@ export class CircuitDisplay {
     // display below the course guidance instead of stacking two overlays.
     const host=canyonPanel??this.brand;
     if(this.panel.parentElement!==host)host.append(this.panel);
-    const gate=canyonPanel?'Arch':'Gate';
+    const gate='Gate';
     this.panel.hidden=state!=='playing';
     this.report.hidden=state!=='victory';
     if(state==='victory'){

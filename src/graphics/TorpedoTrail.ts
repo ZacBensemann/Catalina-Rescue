@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {TorpedoShot} from '../game/TorpedoRack.ts';
+import {waveSetGLSL} from '../world/WaveSets.ts';
 
 // A single opaque draw for the air-dropped body, inspection bands,
 // stabilisers and bronze tail. Nose faces down the local negative Z axis.
@@ -74,11 +75,13 @@ function wash(){
       uniform float clock,sea,run;
       varying vec2 local;
       varying float spray;
+      ${waveSetGLSL}
       float swell(float x,float z,float t){
         float a=x*.036-z*.028+t*2.1,b=-x*.024-z*.031+t*1.72;
-        return sea*(.9*sin(x*.017+z*.008+t*1.45)+.72*cos(-x*.009+z*.021+t*1.18)
+        float h=.9*sin(x*.017+z*.008+t*1.45)+.72*cos(-x*.009+z*.021+t*1.18)
           +.48*sin((x+z)*.013-t*.92)+.22*sin(a)+.18*cos(b)+.1*sin(x*.052+z*.015-t*2.45)
-          +.25*sin(x*.109+z*.237-t*1.6+1.45*sin(a))+.15*cos(x*.308-z*.142+t*1.82+1.27*cos(b)));
+          +.25*sin(x*.109+z*.237-t*1.6+1.45*sin(a))+.15*cos(x*.308-z*.142+t*1.82+1.27*cos(b));
+        return sea*setHeight(h,waveSet(x,z,t).x);
       }
       void main(){
         float age=fract(seed.x+clock*1.7);

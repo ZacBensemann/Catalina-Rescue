@@ -1,7 +1,8 @@
 import * as T from 'three';
 import type {PacificMap} from './PacificMaps';
+import type {Passage} from '../game/NatureRoutes.ts';
 
-type Point={x:number,z:number};
+type Point=Pick<Passage,'x'|'z'|'maneuver'>;
 const smooth=T.MathUtils.smoothstep;
 
 /** Islands along a mission corridor. Cut the navigation channel first, so
@@ -27,6 +28,19 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
     return Math.sqrt(d2);
   }
   const clear=storm?940:224;
+  // Frame open manoeuvres with broken spurs. Follow the local track in
+  // either direction so the outside wall rises on the far side of a turn.
+  const passes=storm?[]:route.flatMap((g,i)=>{
+    if(!g.maneuver)return [];
+    const a=route[i-1]??g,b=route[i+1]??g;
+    const length=Math.max(1,Math.hypot(b.x-a.x,b.z-a.z));
+    const turn=g.maneuver==='left'?1:g.maneuver==='right'?-1:0;
+    const pitch=g.maneuver==='climb'?1:g.maneuver==='dive'?-1:0;
+    return [{x:g.x,z:g.z,nx:(b.x-a.x)/length,nz:(b.z-a.z)/length,turn,pitch}];
+  });
+  const relief=passes.length?new Float32Array(pos.count):null;
+  // Keep even the nearest corner of a raised triangle outside the channel.
+  const toe=clear+Math.SQRT2*size/segs;
   const wet=new T.Color(fjord?0x15473e:jungle?0x184928:0x465329);
   const sun=new T.Color(fjord?0x83a269:jungle?0x84ad3e:0xb1a952);
   const basalt=new T.Color(fjord?0x3c495a:jungle?0x474333:0x513e37);
@@ -47,7 +61,28 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
     const spine=1-Math.abs(cut-.48)*1.9;
     const range=smooth(mass,.21,.77)*(.6+.4*spine);
     const ledges=jungle?.18*smooth(range,.4,.49)+.17*smooth(range,.62,.68)+.65*range:range;
-    const h=peak*fade*bank*(ledges*(.65+.72*stone)+.045)-14;
+    let h=peak*fade*bank*(ledges*(.65+.72*stone)+.045)-14;
+    if(relief && distance>toe && distance<960){
+      const original=h;
+      for(const p of passes){
+        const dx=x-p.x,dz=z-p.z,along=dx*p.nx+dz*p.nz;
+        const right=dz*p.nx-dx*p.nz,side=Math.sign(right);
+        if(Math.abs(along)>610||Math.abs(right)>980)continue;
+        // Climbing passes rise ahead of the pilot. A dive begins between
+        // high crags and runs out onto low terraces, exposing the next gate.
+        const summit=115*p.pitch+side*(92+160*(cut-.5));
+        const shoulder=1-smooth(Math.abs(along-summit),0,420);
+        const end=(1-smooth(Math.abs(along),265,610))*(1-smooth(Math.abs(right),730,980));
+        const lip=toe+22+105*(stone-.42)+46*Math.abs(Math.sin(along*.018+phase+side));
+        const cliff=smooth(distance,Math.max(toe,lip),lip+138+92*cut);
+        const shelf=.76*cliff+.24*smooth(cliff,.58,.68);
+        const fins=1-Math.abs(Math.sin(along*.021+side*phase+stone*4+distance*.004));
+        const crown=(.48+.52*shoulder)*(.69+.44*stone+.23*fins);
+        const ridge=(250+peak*.39)*(1+.31*side*p.turn+.16*p.pitch*along/350)*crown;
+        h=Math.max(h,ridge*end*shelf*(1-smooth(distance,510,960))*fade-14);
+      }
+      relief[i]=smooth(h-original,0,85);
+    }
     pos.setY(i,h);
   }
   geo.computeVertexNormals();
@@ -66,6 +101,15 @@ export function makeRange(map:PacificMap,route:Point[],storm:boolean,noise:(x:nu
     const band=Math.sin(h*.05+grain*5+x*.009);
     rock.copy(basalt).lerp(seam,.24+.18*band+.19*grain);
     color.copy(wet).lerp(sun,grain**2).lerp(rock,1-moss);
+    if(relief?.[i]){
+      // Sloping strata and cool recessed gullies on the new cliff faces.
+      // Use the same normals as the rendered triangles for aspect shading.
+      const exposure=relief[i]*(1-smooth(up,.24,.76));
+      const layer=Math.sin(h*.029+x*.008-z*.012+grain*3);
+      rock.copy(basalt).lerp(seam,.14+.49*smooth(layer,.2,1));
+      const aspect=geo.attributes.normal.getX(i)*.54-geo.attributes.normal.getZ(i)*.78;
+      color.lerp(rock,exposure).multiplyScalar(1+exposure*(.21*aspect-.14*layer));
+    }
     if(fjord)color.lerp(frost,smooth(h+grain*340+up*220,1040,1400));
     color.multiplyScalar(.69+grain*.64);
     colors.setXYZ(i,color.r,color.g,color.b);

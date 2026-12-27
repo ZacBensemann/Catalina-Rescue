@@ -1,4 +1,4 @@
-import {stoneAt} from '../graphics/NatureArch.ts';
+import {inCanyonGate} from './CanyonGate.ts';
 import {blend, type Fix, type Passage} from './NatureRoutes.ts';
 
 export type RaceRow={
@@ -91,7 +91,7 @@ export class CanyonRound{
     const t=a/(a-b);
     const hit={x:blend(before.x,after.x,t),y:blend(before.y,after.y,t),z:blend(before.z,after.z,t)};
     const dx=(hit.x-g.x)*g.nz-(hit.z-g.z)*g.nx;
-    if(!(hit.y>3 && hit.y<stoneAt(g,dx,index)))return false;
+    if(!inCanyonGate(g,index,dx,hit.y))return false;
     // The spawn varies by seat. Once the first gate fixes a position, even a
     // straight dive between two valid crossings must stay below 150 m/s.
     const row=p.row;

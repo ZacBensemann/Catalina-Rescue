@@ -5,7 +5,7 @@ import './lap-replay.css';
 
 export function lapReplay(replay:NonNullable<TrialHud['replay']>,names?:string[]){
   const canyon=!!names;
-  const landmark=canyon?'Arch':'Gate',kind=canyon?'run':'lap';
+  const landmark='Gate',kind=canyon?'run':'lap';
   const {best,run}=replay;
   const gates=best.times;
   const finish=gates[gates.length-1];
@@ -15,7 +15,7 @@ export function lapReplay(replay:NonNullable<TrialHud['replay']>,names?:string[]
   root.innerHTML=`
     <summary>Replay personal best · ${raceTime(finish)}</summary>
     <div class="lap-key"><span class="best">Best ${kind}</span>${best===run?'':`<span class="run">This ${kind}</span>`}</div>
-    <canvas role="img" aria-label="Flight path viewed from above with numbered ${canyon?'arches':'gates'}"></canvas>
+    <canvas role="img" aria-label="Flight path viewed from above with numbered gates"></canvas>
     <div class="lap-readout"><span></span><span></span><span></span></div>
     <input type="range" aria-label="Replay time" min="0" max="${duration}" step="1" data-pad-step="1000" value="0">
     <div class="lap-buttons">
@@ -67,7 +67,7 @@ export function lapReplay(replay:NonNullable<TrialHud['replay']>,names?:string[]
     const jump=document.createElement('button');
     jump.type='button';
     jump.className='lap-review';
-    jump.textContent='Review arch '+(review.index+1)+' · '+names[review.index]+' · '+
+    jump.textContent='Review gate '+(review.index+1)+' · '+names[review.index]+' · '+
       (review.lost/1000).toFixed(2)+' s lost';
     jump.onclick=()=>{
       seek(review.from);

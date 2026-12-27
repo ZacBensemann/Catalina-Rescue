@@ -13,6 +13,7 @@ test('Tidal shader follows dry land and sea across the full Tasman raster and re
   const ocean=new ShaderMaterial({fragmentShader:source.match(/vec3 lagoonAqua = [^;]+;/)[0]});
   bindTasmanCoast(ocean);
   const texture=ocean.uniforms.uTasmanCoast.value;
+  assert.equal(ocean.defines.TIDAL_COAST,1);
   bindTasmanCoast(ocean);
   assert.equal(ocean.uniforms.uTasmanCoast.value,texture);
   const {data,width,height}=texture.image;
@@ -30,6 +31,26 @@ test('Tidal shader follows dry land and sea across the full Tasman raster and re
   texture.addEventListener('dispose',()=>disposed++);
   ocean.dispose();
   assert.equal(disposed,1);
+});
+
+test('Tidal breakers use the existing coastal lookup only for Tasman and Milford',()=>{
+  const shore=prepareTasmanCoast(new Int16Array(601*801),false);
+  const relief=new Uint8Array(601*801);
+  const shader=()=>new ShaderMaterial({fragmentShader:'vec3 lagoonAqua = mix(a,b,t);'});
+  const lake=shader(),fjord=shader();
+  bindTasmanCoast(lake,shore);
+  bindTasmanCoast(fjord,shore,relief);
+  assert.equal(lake.defines.TIDAL_COAST,undefined);
+  assert.equal(fjord.defines.TIDAL_COAST,1);
+  assert.equal(fjord.defines.FJORD,1);
+  assert.deepEqual(Object.keys(fjord.uniforms).sort(),['uFiordRelief','uTasmanCoast']);
+  assert.equal(fjord.fragmentShader.match(/texture2D\(uTasmanCoast,/g).length,1);
+  assert.equal(fjord.uniforms.uTasmanCoast.value.image.data,shore);
+  // A subsequent inland flight can reuse shore bytes without retaining
+  // Milford's tide or terrain bindings.
+  fjord.dispose();
+  assert.equal(lake.uniforms.uFiordRelief,undefined);
+  lake.dispose();
 });
 
 test('District is centred on the populated lots and its world-space textures are released',t=>{

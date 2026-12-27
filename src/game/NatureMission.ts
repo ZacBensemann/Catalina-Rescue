@@ -22,7 +22,8 @@ export type NatureHud=Fix & {
   seconds:number;
   rescued:number;
 };
-type Sample={position:Fix,velocity:Fix,onWater:boolean,bankDeg:number,wave?:number,quaternion?:Quaternion};
+type Sample={position:Fix,velocity:Fix,onWater:boolean,bankDeg:number,wave?:number,
+  waveAt?:(x:number,z:number)=>number,quaternion?:Quaternion};
 const titles={canyon:'Canyon Run',hurricane:'Hurricane Hunter',search:'Search and Rescue',emergency:'Emergency Landing',cargo:'Island Freight'};
 const limits={canyon:215,hurricane:260,search:285,emergency:95,cargo:0};
 const rules={
@@ -32,6 +33,16 @@ const rules={
 };
 const ratio=(v:number)=>Math.max(0,Math.min(1,v));
 const knots=(v:Fix)=>Math.hypot(v.x,v.z)*1.94384;
+const bankBonus=100;
+
+// FlightDynamics measures positive bank with the right wing down. Sample
+// at the same plane crossing as the timer, taking the short arc past ±180°.
+function bankMatch(g:Passage,before:number,after:number,fraction:number){
+  if(g.maneuver!=='left' && g.maneuver!=='right')return false;
+  const delta=(after-before+540)%360-180;
+  const angle=((before+delta*fraction+540)%360-180)*(g.maneuver==='right'?1:-1);
+  return angle>=30 && angle<=90;
+}
 
 /** Mission-specific objectives use aircraft samples only. No changes to thrust,
  * position or the pilot's controls. Each route can be retried from its seed. */
@@ -49,6 +60,8 @@ export class NatureMission{
   private readonly cargo?:CargoContract;
   private readonly previous:Fix;
   private readonly priorRotation=new Quaternion();
+  private priorBank=0;
+  private bankNoticeUntil=0;
   private readonly rule:typeof rules[Difficulty];
   private elapsed=0;
   private index=0;
@@ -94,6 +107,10 @@ export class NatureMission{
 
   dispose(){this.art.dispose();}
 
+  waves(time:number,seaState:number,windX=0,windZ=0,daylight=1){
+    if(this.hud.mode==='canyon')this.art.waves(time,seaState,windX,windZ,daylight);
+  }
+
   get checkpoint(){return this.index;}
 
   /** The referee owns race time, placings and the finish. Race laps never
@@ -122,6 +139,7 @@ export class NatureMission{
     const {x,y,z}=start;
     Object.assign(this.previous,{x,y,z});
     this.priorRotation.setFromAxisAngle(new Vector3(0,1,0),start.heading);
+    this.priorBank=this.bankNoticeUntil=0;
     this.crossing=undefined;
     const h=this.hud;
     h.phase='playing';
@@ -148,7 +166,7 @@ export class NatureMission{
     // A constrained current keeps the raft within the surveyed water margin.
     q.x=g.x+18*Math.sin(this.elapsed*.035);
     q.z=g.z+14*Math.cos(this.elapsed*.048);
-    q.y=s.wave??(.5*Math.sin(this.elapsed*1.6));
+    q.y=s.waveAt?.(q.x,q.z)??s.wave??(.5*Math.sin(this.elapsed*1.6));
     const d=metres(p,q), speed=knots(s.velocity);
     if(!this.found && d<=this.rule.spot && p.y<=180){
       this.found=true;
@@ -177,7 +195,7 @@ export class NatureMission{
         this.end(true,'Three survivors aboard');
       }
     }
-    this.art.raft(q,this.elapsed,this.found);
+    this.art.raft(q,this.elapsed,this.found,s.waveAt);
   }
 
   private emergency(dt:number,s:Sample){
@@ -211,7 +229,7 @@ export class NatureMission{
       h.progress=.7+.3*ratio(this.held);
       if(this.held>=1-1e-7)this.end(true,'Single-engine landing complete');
     }
-    this.art.buoys(this.elapsed);
+    this.art.buoys(this.elapsed,s.waveAt);
   }
 
   private pass(s:Sample){
@@ -250,6 +268,12 @@ export class NatureMission{
     }
     if(cleared){
       if(!this.racing)h.score+=Math.round(150+150*precision);
+      // Style points are solo-only. The race referee and ghost recorder
+      // receive the same validated crossing irrespective of the bank.
+      if(canyon && !this.racing && bankMatch(g,this.priorBank,s.bankDeg,this.crossing!)){
+        h.score+=bankBonus;
+        this.bankNoticeUntil=this.elapsed+1.5;
+      }
       h.progress=++this.index/this.gates.length;
       if(canyon && this.onCross){
         const {x,y,z}=p;
@@ -257,12 +281,13 @@ export class NatureMission{
       }
       if(this.index===this.gates.length){
         if(this.racing){
-          h.objective='All arches cleared';
+          h.objective='All gates cleared';
           h.detail='Awaiting results';
           this.art.pass(this.index,this.elapsed);
           return;
         }
-        this.end(true,canyon?'All arches cleared':'Both storm transects complete');
+        this.end(true,canyon?'All gates cleared':'Both storm transects complete');
+        if(canyon && this.bankNoticeUntil>this.elapsed)h.detail='Bank +'+bankBonus+' · '+h.detail;
         return;
       }
     }
@@ -273,7 +298,11 @@ export class NatureMission{
       const past=(p.x-next.x)*next.nx+(p.z-next.z)*next.nz>0;
       h.objective=(past?'Missed · Turn back':next.name)+suffix;
       const correction=p.y>next.y+9?'Descend to':p.y<next.y-9?'Climb to':'Hold';
-      h.detail=correction+' '+next.y+' m · '+Math.round(knots(s.velocity))+' kt ground';
+      const roll=next.maneuver==='left' || next.maneuver==='right';
+      const cue=!this.racing && !past && this.bankNoticeUntil>this.elapsed?'Bank +'+bankBonus:
+        !this.racing && !past && roll?'Bank '+next.maneuver+' 30–90° +'+bankBonus:
+        Math.round(knots(s.velocity))+' kt ground';
+      h.detail=correction+' '+next.y+' m · '+cue;
     }else{
       h.objective=next.name+suffix;
       const action=p.y<next.y-this.rule.band?'Climb':p.y>next.y+this.rule.band?'Descend':'Hold';
@@ -293,7 +322,7 @@ export class NatureMission{
     if(this.cargo){
       const summary=this.cargo.step(dt,s);
       if(summary)this.end(true,summary);
-      this.art.cargo(this.elapsed,h.progress>=.5,!!h.diversion);
+      this.art.cargo(this.elapsed,h.progress>=.5,!!h.diversion,s.waveAt);
     }else if(h.mode==='search')this.search(dt,s);
     else if(h.mode==='emergency')this.emergency(dt,s);
     else this.pass(s);
@@ -308,6 +337,7 @@ export class NatureMission{
     this.previous.x=s.position.x;
     this.previous.y=s.position.y;
     this.previous.z=s.position.z;
+    this.priorBank=s.bankDeg;
     return h;
   }
 }

@@ -109,6 +109,33 @@ const water=/* glsl */ `
     reflectedSlope*=.93+.24*scatter+.15*(reef-.5);
   #endif
   float resolve=1.-smoothstep(3.,15.,fwidth(range));
+  #ifdef TIDAL_COAST
+  if(range<155. && margin*resolve>0.){
+    // Low tidal flats absorb the swell. In Milford the entrance beyond
+    // Dale Point takes the full sea while the inner sound stays protected.
+    float exposure=mix(1.,.32,estuary);
+    #ifdef FJORD
+      exposure*=mix(.22,1.,smoothstep(15600.,22200.,-p.x-p.y));
+    #endif
+    float sea=smoothstep(.1,1.65,uSeaState);
+    float surge=exposure*(.28+.72*sea);
+    float setWave=mix(.68,1.18,vSetStrength);
+    float runup=range+9.*(reef-.5)+4.*(h0-.5);
+    float surfWidth=23.+96.*surge*setWave;
+    float shoal=smoothstep(-22.,-3.,runup)*(1.-smoothstep(.22*surfWidth,surfWidth,runup));
+    // Increasing phase advances towards smaller signed distances. Break
+    // first over the shoal, leaving a wider aerated trail behind each lip.
+    float phase=runup*.139+uTime*1.42+reef*2.7+h0*1.4;
+    float lip=smoothstep(.51,.97,sin(phase)+.26*(h0-.5));
+    float trailing=smoothstep(.1,.91,sin(phase-1.24));
+    float splash=1.-smoothstep(2.,12.+15.*surge,abs(runup-3.));
+    float fragments=smoothstep(.11,.82,reef*.62+h0*.61+.16*crest);
+    float wash=shoal*(.78*lip+.28*trailing)+splash*(.16+.49*crest);
+    shoreSurf=margin*resolve*fragments*wash*(.13+.84*surge);
+    // Briefly lighten the water just outside the lip before it breaks.
+    lagoonAqua+=vec3(.018,.078,.061)*margin*resolve*shoal*lip*surge;
+  }
+  #else
   if(range<100. && margin*resolve>0.){
     // Thin broken crests travel towards shore. Sheltered lowland inlets
     // retain only a faint wash, especially in calm conditions.
@@ -118,6 +145,7 @@ const water=/* glsl */ `
     shoreSurf=wash*margin*resolve*mix(.46,.17,estuary)*smoothstep(.06,.56,reef+.35*h0)
       *(.12+.88*lip)*(.52+.48*smoothstep(.12,1.05,uSeaState));
   }
+  #endif
 `;
 
 /** Bind before the first render. Only CPU bytes persist between missions. */
@@ -130,6 +158,9 @@ export function bindTasmanCoast(material:ShaderMaterial,shore=coast,relief?:Uint
   map.minFilter=map.magFilter=LinearFilter;
   map.needsUpdate=true;
   material.uniforms.uTasmanCoast={value:map};
+  // Only the cached Tasman field and Milford's relief describe sea coasts.
+  // Wānaka and Queenstown supply their own freshwater fields.
+  if(shore===coast || relief)material.defines.TIDAL_COAST=1;
   material.fragmentShader='uniform sampler2D uTasmanCoast;\n'+material.fragmentShader.replace(anchor,water);
   if(relief){
     // A filtered elevation lookup approximates the silhouette along the

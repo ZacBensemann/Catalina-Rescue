@@ -1,4 +1,4 @@
-"""Check canyon splits and a real saved ghost using scripted arch approaches."""
+"""Check canyon splits and a real saved ghost using scripted gate approaches."""
 from pathlib import Path
 import re
 
@@ -18,10 +18,10 @@ script = """async () => {
     window.engine=this;
     return start.apply(this,args);
   };
-  window.flyArches=(count)=>{
+  window.flyGates=(count)=>{
     const m=engine.natureFlight,f=engine.flight,up=f.position.clone().set(0,1,0);
     const h=m.trial.hud;
-    if(m.gates.length!==14 || m.gates[0].z>=0)throw Error('Expected reverse lagoon');
+    if(m.gates.length!==14 || m.gates.filter(g=>g.maneuver).length!==8)throw Error('Expected mixed course');
     const speed=count===1?45:55;
     const position=f.position.clone(),velocity=f.velocity.clone(),quaternion=f.quaternion.clone();
     for(const g of m.gates.slice(h.times.length,count)){
@@ -72,7 +72,8 @@ def check(page, url):
     live = page.locator('#nature-hud #circuit-live')
     expect(live).to_be_visible()
     page.wait_for_function('engine.natureFlight.trial.hud.elapsed > 0')
-    result = page.evaluate('flyArches(14)')
+    assert page.evaluate('engine.natureFlight.gates[0].z<0')
+    result = page.evaluate('flyGates(14)')
     print('Reverse finish', result, flush=True)
     times = result['times']
     assert result['phase'] == 'success' and len(times) == 14, result
@@ -89,25 +90,25 @@ def check(page, url):
     splits.click()
     report.locator('.lap-replay summary').click()
     expect(report.locator('.lap-replay canvas')).to_be_visible()
-    report.get_by_role('button',name='Next arch').click()
+    report.get_by_role('button',name='Next gate').click()
     page.screenshot(path=shots/'canyon-trial-replay.jpg',quality=94)
     report.locator('.lap-replay summary').click()
     page.click('#btn-end-restart')
     expect(report).to_be_hidden()
     expect(live).to_contain_text(re.compile('ghost', re.I))
-    retry = page.evaluate('flyArches(1)')
+    retry = page.evaluate('flyGates(1)')
     print('Retry split', retry, flush=True)
     assert retry['previous'] == times and retry['ghost'] and retry['visible'], retry
     assert len(retry['times']) == 1 and retry['times'][0] > times[0], retry
-    expect(live.locator('strong')).to_contain_text('Arch 1 ·')
+    expect(live.locator('strong')).to_contain_text('Gate 1 ·')
     expect(live).to_contain_text(re.compile('behind', re.I))
     page.screenshot(path=shots/'canyon-trial-ghost.jpg', quality=94)
-    slower=page.evaluate('flyArches(14)')
+    slower=page.evaluate('flyGates(14)')
     assert slower['phase']=='success' and slower['times'][-1]>times[-1],slower
     expect(report).to_be_visible()
     report.locator('.lap-replay summary').click()
     jump=report.locator('.lap-review')
-    expect(jump).to_contain_text('Review arch 5')
+    expect(jump).to_contain_text('Review gate 5')
     jump.click()
     expect(report.locator('.lap-buttons button').nth(1)).to_have_text('Pause')
     expect(report.locator('.lap-buttons button').nth(1)).to_be_in_viewport(ratio=.95)

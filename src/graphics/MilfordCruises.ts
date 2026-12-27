@@ -1,6 +1,25 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+export type WaveAt=(x:number,z:number)=>number;
+
+// Use paired waterline samples at the bow, beam and stern. Averaging over
+// the hull filters short chop while keeping the same phase as the sea.
+// Both vessel models face local -Z, with starboard along local +X.
+export function floatMilfordHull(boat:T.Object3D,waveAt:WaveAt,halfLength:number,halfBeam:number){
+  const {x,z}=boat.position,heading=boat.rotation.y;
+  const s=Math.sin(heading),c=Math.cos(heading);
+  const rx=c*halfBeam,rz=-s*halfBeam,fx=-s*halfLength,fz=-c*halfLength;
+  const bowL=waveAt(x+fx-rx,z+fz-rz),bowR=waveAt(x+fx+rx,z+fz+rz);
+  const midL=waveAt(x-rx,z-rz),midR=waveAt(x+rx,z+rz);
+  const aftL=waveAt(x-fx-rx,z-fz-rz),aftR=waveAt(x-fx+rx,z-fz+rz);
+  const port=bowL+2*midL+aftL,starboard=bowR+2*midR+aftR;
+  boat.position.y=(port+starboard)/8;
+  const pitch=Math.atan2(bowL+bowR-aftL-aftR,4*halfLength);
+  const roll=Math.atan2(starboard-port,8*halfBeam);
+  boat.rotation.set(pitch,heading,roll,'YXZ');
+}
+
 // Independent outbound and inbound lanes, in metres from NZMF. Bake arc
 // length once so the boats cruise at a steady speed even around the turns.
 function loop(points:number[][]){
@@ -146,15 +165,15 @@ export function createMilfordCruises(scene:T.Scene,detailed:boolean){
   };
   scene.add(wake);
   const p=new T.Vector3(),direction=new T.Vector3();
-  function update(time:number,night:boolean){
+  function update(time:number,night:boolean,waveAt?:WaveAt){
     let k=0;
     material.uniforms.night.value=Number(night);
     for(const {boat,size,route,speed} of fleet){
       const d=time*speed;
       route.at(d,boat.position);
       route.at(d+8,direction).sub(route.at(d-8,p));
-      boat.rotation.set(.009*Math.sin(time*1.7),Math.atan2(-direction.x,-direction.z),.013*Math.cos(time*1.3),'YXZ');
-      boat.position.y=.12*Math.sin(time*1.41);
+      boat.rotation.set(0,Math.atan2(-direction.x,-direction.z),0,'YXZ');
+      if(waveAt)floatMilfordHull(boat,waveAt,12*size,4*size);
       boat.updateMatrix();
       for(let i=0;i<count;i++){
         const t=(time*.062+i/count)%1;
@@ -163,7 +182,8 @@ export function createMilfordCruises(scene:T.Scene,detailed:boolean){
         route.at(distance+4,direction).sub(p).normalize();
         const offset=side[i]*(4.5*size+23*t)+Math.sin(i*9+t*18)*(1+3*t);
         radius.setX(k,widths[i]*(1-t*t*t));
-        position.setXYZ(k++,p.x+direction.z*offset,.34+.16*Math.sin(i+time*3),p.z-direction.x*offset);
+        const x=p.x+direction.z*offset,z=p.z-direction.x*offset;
+        position.setXYZ(k++,x,(waveAt?.(x,z)??0)+.34+.16*Math.sin(i+time*3),z);
       }
       for(let j=0;j<3;j++){
         radius.setX(k,-1-j);

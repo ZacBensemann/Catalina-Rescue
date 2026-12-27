@@ -14,6 +14,8 @@ import {primeIsland} from '../../server/rescue-ground.mjs';
 import {highlandHeight} from '../../server/highlands.mjs';
 import {pacificMaps,type PacificMap} from './PacificMaps';
 import {oceanSegments,oceanIndices,oceanRanges,oceanLevel} from './OceanGrid';
+import {setHeight,waveSet,waveSetGLSL} from './WaveSets.ts';
+import {headlandSpray} from '../graphics/HeadlandSpray.ts';
 import { IslandInfo, WeatherState } from '../types';
 import { createEnvironmentTextures, EnvironmentTextureBundle } from '../graphics/EnvironmentTextures';
 
@@ -93,6 +95,45 @@ const probeBearing=Math.atan2(.54,-.78);
 const photoBearing=Math.PI/2-(.60049-.5)*Math.PI*2;
 const whiteMist=new THREE.Color(0xf4f9fc);
 
+// Four by two 129-vertex tiles, one metre per byte. Propagate distance
+// from dry terrain, so breakers curl into bays instead of drawing circles
+// around nominal island radii. This is built once, only on Pacific maps.
+function surfAtlas(grids:{size:number,segs:number,pos:THREE.BufferAttribute}[]){
+  const side=129,width=side*4,data=new Uint8ClampedArray(width*side*2);
+  grids.forEach(({size,segs,pos},tile)=>{
+    const n=segs+1,cell=size/segs,diag=cell*Math.SQRT2;
+    const ranges=new Float32Array(n*n);
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const k=j*n+i;
+      let d=pos.getY(k)>=0?0:255;
+      if(i)d=Math.min(d,ranges[k-1]+cell);
+      if(j){
+        d=Math.min(d,ranges[k-n]+cell);
+        if(i)d=Math.min(d,ranges[k-n-1]+diag);
+        if(i<segs)d=Math.min(d,ranges[k-n+1]+diag);
+      }
+      ranges[k]=d;
+    }
+    const offset=(tile%4)*side+Math.floor(tile/4)*side*width;
+    for(let j=segs;j>=0;j--)for(let i=segs;i>=0;i--){
+      const k=j*n+i;
+      let d=ranges[k];
+      if(i<segs)d=Math.min(d,ranges[k+1]+cell);
+      if(j<segs){
+        d=Math.min(d,ranges[k+n]+cell);
+        if(i)d=Math.min(d,ranges[k+n-1]+diag);
+        if(i<segs)d=Math.min(d,ranges[k+n+1]+diag);
+      }
+      ranges[k]=d;
+      data[offset+i+j*width]=Math.max(0,d-cell*.5);
+    }
+  });
+  const map=new THREE.DataTexture(new Uint8Array(data.buffer),width,side*2,THREE.RedFormat);
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+
 export class PacificWorld {
   public readonly group = new THREE.Group();
   public readonly islands: IslandInfo[] = [];
@@ -125,6 +166,7 @@ export class PacificWorld {
   private hour?: number;
   private bounce!: THREE.DirectionalLight;
   private readonly lightLevel = {value: 1};
+  get daylight(){return this.lightLevel.value;}
   private readonly horizonFog = {value: new THREE.Color(0xb8dce8)};
   private readonly outputFog = {value: new THREE.Color(0xb8dce8)};
   private readonly mist = {value:0};
@@ -146,6 +188,7 @@ export class PacificWorld {
   private oceanUniforms!: {
     uTime: { value: number };
     uSeaState: { value: number };
+    uWindward: { value: THREE.Vector2 };
     uSunDir: { value: THREE.Vector3 };
     uSunColor: { value: THREE.Color };
     uSkyHorizon: { value: THREE.Color };
@@ -165,6 +208,7 @@ export class PacificWorld {
   private readonly rain:RainField;
   private readonly cascades?:Cascades;
   private readonly seabirds?:Seabirds;
+  private readonly breakers?:ReturnType<typeof headlandSpray>;
 
   constructor(scene: THREE.Scene, private readonly tasman = false, private readonly map:PacificMap='lagoon',private readonly lakeShore?:Uint8Array,
     private readonly fjordRelief?:Uint8Array) {
@@ -175,9 +219,12 @@ export class PacificWorld {
       this.islands.push({ x: d.x, z: d.z, radius: d.r, peakHeight: d.h });
     }
     this.setupTropicalAtmosphere(scene);
+    if(!tasman)this.buildVolcanicIslands();
     this.buildAAAOcean();
     if (!tasman) {
-      this.buildVolcanicIslands();
+      const height=(x:number,z:number)=>this.getIslandCollisionHeight(x,z);
+      this.breakers=headlandSpray(this.terrainGrids,height);
+      if(this.breakers)this.group.add(this.breakers.points);
       this.buildSeaplaneTender();
       if(this.map==='rift'||this.map==='fjord'){
         this.cascades=new Cascades(this.group,this.map,pacificMaps[this.map].islands,(x,z)=>this.getIslandCollisionHeight(x,z));
@@ -489,6 +536,7 @@ export class PacificWorld {
     this.oceanUniforms = {
       uTime: { value: 0 },
       uSeaState: { value: 1.0 },
+      uWindward: { value:new THREE.Vector2() },
       uSunDir: { value: this.sunDirection.clone() },
       uSunColor: { value: new THREE.Color(0xfff0d2) },
       uSkyHorizon: { value: new THREE.Color(0xc8e6f0) },
@@ -516,6 +564,8 @@ export class PacificWorld {
         varying vec3 vWorldPos;
         varying vec3 vNormal;
         varying float vWaveCrest;
+        varying float vSetStrength;
+        ${waveSetGLSL}
 
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -538,14 +588,17 @@ export class PacificWorld {
           float p7 = x*0.109 + z*0.237 - uTime*1.60 + 1.45*sin(p4);
           float p8 = x*0.308 - z*0.142 + uTime*1.82 + 1.27*cos(p5);
           float chopHeight = weight*(0.25*sin(p7) + 0.15*cos(p8));
-          float h = (
+          float rawHeight = (
             sin(p1) * 0.90 +
             cos(p2) * 0.72 +
             sin(p3) * 0.48 +
             sin(p4) * 0.22 +
             cos(p5) * 0.18 +
             sin(p6) * 0.10 + chopHeight
-          ) * ss;
+          );
+          vec3 packet=waveSet(x,z,uTime);
+          vSetStrength=packet.x;
+          float h=setHeight(rawHeight,packet.x)*ss;
           wp.y += h;
 
           float dhdx = (
@@ -569,8 +622,12 @@ export class PacificWorld {
               0.15*sin(p8)*(-0.142 + 0.03937*sin(p5)))
           ) * ss;
 
-          vNormal = normalize(vec3(-dhdx * 1.85, 1.0, -dhdz * 1.85));
-          vWaveCrest = clamp(0.47 + h / max(ss,0.5)*0.12 + chopHeight*0.67,0.0,1.0);
+          // Chain rule for setHeight, including the moving envelope slope.
+          float ratio=rawHeight*rawHeight/9.;
+          vec2 slope=vec2(dhdx,dhdz)*(1.+(.56*packet.x-.34)*(1.-3.*ratio))
+            +packet.yz*(ss*.56*rawHeight*(1.-ratio));
+          vNormal = normalize(vec3(-slope.x * 1.85, 1.0, -slope.y * 1.85));
+          vWaveCrest = clamp(0.47 + h / max(ss,0.5)*0.12 + chopHeight*(.43+.48*packet.x),0.0,1.0);
           vWorldPos = wp.xyz;
 
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -591,12 +648,15 @@ export class PacificWorld {
         uniform vec4 uWake[19];
         uniform vec4 uWakeBounds;
         uniform vec4 uIslands[8];
+        uniform vec2 uWindward;
+        uniform sampler2D uSurfDistance;
         uniform vec3 uTender;
         uniform float uDay;
 
         varying vec3 vWorldPos;
         varying vec3 vNormal;
         varying float vWaveCrest;
+        varying float vSetStrength;
 
         uniform sampler2D uLattice;
         float vnoise(vec2 p) {
@@ -644,7 +704,8 @@ export class PacificWorld {
           // lines. Fade sooner for those rays, keeping the overhead view.
           float foreshortening = mix(0.39,1.0,smoothstep(0.015,0.24,abs(V.y)));
           float swell = 1.0-smoothstep(680.0,2100.0,dist/foreshortening);
-          vec3 N = normalize(mix(vec3(0.,1.,0.),vNormal,swell) - vec3(chop.x,0.0,chop.y)*detailFade*sqrt(uSeaState));
+          float localSea=uSeaState*(.68+.64*vSetStrength);
+          vec3 N = normalize(mix(vec3(0.,1.,0.),vNormal,swell) - vec3(chop.x,0.0,chop.y)*detailFade*sqrt(localSea));
           float crest = mix(0.47,vWaveCrest,swell);
           vec3 R = reflect(-V, N);
           float invHorizontal=1.0/max(length(R.xz),0.001);
@@ -672,6 +733,7 @@ export class PacificWorld {
           #ifndef TASMAN
           float shore = 1e6;
           float coastalDistance = 1e6;
+          vec4 nearest=vec4(0.);
           for (int i = 0; i < 8; i++) {
             vec2 delta = p - uIslands[i].xy;
             float dIsl = length(delta);
@@ -686,7 +748,10 @@ export class PacificWorld {
             float reflected = smoothstep(0.0,softness,ridge-rayY);
             reflectedLand = max(reflectedLand,step(0.0,along)*reflected*silhouette);
             float edge=dIsl-rad;
-            shore=min(shore,edge);
+            if(edge<shore){
+              nearest=vec4(delta,rad,float(i));
+              shore=edge;
+            }
             // Two islands can have different radii. Compare relative depth
             // independently so adjacent reef shelves blend continuously.
             coastalDistance=min(coastalDistance,edge/rad);
@@ -698,12 +763,30 @@ export class PacificWorld {
           #endif
           float bank = coastalDistance + (reef-0.5)*0.18;
           shallow=max(shallow,1.0-smoothstep(-0.12,0.68,bank));
-          float surfBand=smoothstep(-0.25,-0.10,bank)*(1.0-smoothstep(-0.04,0.17,bank));
-          #ifdef HIGHLAND
-          surfBand*=.58*(1.0-smoothstep(2.0,9.0,fwidth(shore)));
-          #endif
-          float wave=sin(shore*0.31 + uTime*2.25 + reef*5.5 + h0*2.0);
-          shoreSurf=max(shoreSurf,surfBand*smoothstep(0.07,0.88,wave+(h0-0.5)*0.75));
+          float surfDetail=1.-smoothstep(3.,15.,fwidth(shore));
+          if(shore<100.+.08*nearest.z && surfDetail>0.){
+            float segments=88.;
+            #ifdef HIGHLAND
+              segments=nearest.z>2100.?128.:96.;
+            #endif
+            vec2 tile=vec2(mod(nearest.w,4.),floor(nearest.w*.25));
+            float size=nearest.z*2.15;
+            vec2 uv=clamp(nearest.xy/size+.5,0.,1.);
+            float range=255.*texture2D(uSurfDistance,(tile*129.+uv*segments+.5)/vec2(516.,258.)).r;
+            range+=length(nearest.xy-(uv-.5)*size);
+            vec2 face=nearest.xy/max(1.,length(nearest.xy));
+            float exposure=.69+.31*dot(face,uWindward);
+            float power=exposure*smoothstep(.25,1.58,localSea);
+            float wash=1.-smoothstep(4.,27.+44.*power,range);
+            // Swell shoals on its approach, then runs seaward in broken
+            // streams. Windward beaches take a wider, stronger impact.
+            float ripple=range+(reef-.5)*8.+(h0-.5)*3.;
+            float lip=sin(ripple*.235+uTime*1.45);
+            float back=sin(ripple*.31-uTime*1.18);
+            float runup=smoothstep(.42,.94,lip+.31*(crest-.47));
+            float retreat=smoothstep(.1,.93,back)*(.16+.36*h0)*(1.-runup);
+            shoreSurf=max(shoreSurf,surfDetail*wash*(.31+.82*power)*(runup+retreat));
+          }
           #endif
           vec3 deepOcean = vec3(0.004, 0.034, 0.096);
           vec3 midTurquoise = vec3(0.008, 0.097, 0.174);
@@ -751,17 +834,17 @@ export class PacificWorld {
           // Wind-streaked whitecaps + breaking shore surf
           float foamNoise = vnoise(p * 0.30 + vec2(uTime * 0.35, -uTime * 0.22));
           float foamStreak = vnoise(vec2(p.x * 0.14, p.y * 0.45) + vec2(uTime * 0.25, 0.0));
-          float whitecap = smoothstep(0.68 - (uSeaState - 1.0) * 0.10, 0.89, crest + (foamNoise - 0.42) * 0.34 + (foamStreak - 0.5) * 0.18) * detailFade;
+          float whitecap = smoothstep(0.68 - (localSea - 1.0) * 0.10, 0.89, crest + (foamNoise - 0.42) * 0.34 + (foamStreak - 0.5) * 0.18) * detailFade;
           float lace = smoothstep(0.76,0.91,h0 + 0.28*foamStreak);
           whitecap = max(whitecap,lace*detailFade*smoothstep(0.5,0.85,foamNoise));
           vec2 shear = fronts*vec2(0.37,1.75)+vec2(uTime*0.23, h0*3.0-uTime*0.64);
           float bubbles = vnoise(shear) * 0.7 + vnoise(shear*2.85)*0.3;
           float filaments = smoothstep(0.39,0.72,bubbles + (foamStreak-0.5)*0.36);
           float spindrift = smoothstep(0.64,0.84,crest+0.27*(bubbles-0.5));
-          float breaker = shoreSurf * (0.38+0.64*filaments);
+          float breaker = shoreSurf * (0.38+0.64*filaments)*(.55+.84*vSetStrength);
           // White water breaks into streaks instead of painting a continuous
           // sheet over every calm crest. Squalls retain full foam coverage.
-          float windFoam = smoothstep(0.65,1.65,uSeaState);
+          float windFoam = smoothstep(0.65,1.65,localSea);
           float caps=(whitecap*(0.08+filaments)+0.20*spindrift*detailFade)
             * mix(0.41,1.05,windFoam);
           float totalFoam = clamp(caps*(0.28+0.72*fine)*swell+breaker,0.0,0.94);
@@ -855,6 +938,11 @@ export class PacificWorld {
     });
 
     if(this.tasman)bindTasmanCoast(oceanMat,this.lakeShore,this.fjordRelief);
+    else{
+      const surf=surfAtlas(this.terrainGrids);
+      oceanMat.uniforms.uSurfDistance={value:surf};
+      oceanMat.addEventListener('dispose',()=>surf.dispose());
+    }
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.oceanMesh.onBeforeRender=renderer=>this.setFogOutput(renderer);
     // Let opaque terrain and cockpit depth reject hidden water before shading.
@@ -881,17 +969,15 @@ export class PacificWorld {
     const p4 = x * 0.036 - z * 0.028 + time * 2.1;
     const p5 = -x * 0.024 - z * 0.031 + time * 1.72;
     const p6 = x * 0.052 + z * 0.015 - time * 2.45;
-    return (
-      (Math.sin(p1) * 0.9 +
+    const rawHeight = Math.sin(p1) * 0.9 +
         Math.cos(p2) * 0.72 +
         Math.sin(p3) * 0.48 +
         Math.sin(p4) * 0.22 +
         Math.cos(p5) * 0.18 +
         Math.sin(p6) * 0.1 +
         0.25*Math.sin(x*0.109 + z*0.237 - time*1.60 + 1.45*Math.sin(p4)) +
-        0.15*Math.cos(x*0.308 - z*0.142 + time*1.82 + 1.27*Math.cos(p5))) *
-      seaState
-    );
+        0.15*Math.cos(x*0.308 - z*0.142 + time*1.82 + 1.27*Math.cos(p5));
+    return seaState*setHeight(rawHeight,waveSet(x,z,time));
   }
 
   public getWaveNormal(
@@ -1572,6 +1658,9 @@ export class PacificWorld {
     // Drift downwind in squalls, keeping each wisp anchored near its ridge.
     const squall=THREE.MathUtils.smoothstep(storminess,.18,.83);
     const windX=weather?.windX??0,windZ=weather?.windZ??0;
+    // Fade directionality in light airs, avoiding a flicker through zero.
+    this.oceanUniforms.uWindward.value.set(-windX,-windZ).divideScalar(Math.max(6,Math.hypot(windX,windZ)));
+    this.breakers?.update(time,seaState,windX,windZ,this.lightLevel.value);
     const drift=squall/Math.max(12,Math.hypot(windX,windZ));
     for (const m of this.valleyMists) {
       m.sprite.material.color.copy(this.horizonFog.value).lerp(whiteMist,0.65*this.lightLevel.value);

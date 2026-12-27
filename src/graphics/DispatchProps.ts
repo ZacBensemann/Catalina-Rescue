@@ -9,6 +9,9 @@ import {fjordInterceptor} from './FjordScene';
 import {freightPier} from './FreightDepot';
 import {FormationShow} from './FormationShow';
 import {arch,stoneAt} from './NatureArch';
+import {guideMesh,setGuide} from './NatureScene';
+import {gateHalfHeight} from '../game/CanyonGate';
+import {dressCave} from './CaveSurface';
 import {itinerary} from '../game/NatureRoutes';
 import {readPacificMap} from '../world/PacificMaps';
 import {NatureWeather} from './NatureWeather';
@@ -503,10 +506,21 @@ function canyon(root:T.Group,map:string,reverse=false){
   const {origin,gates}=itinerary('canyon',readPacificMap(map),reverse?1:0,()=>0);
   const first=gates[0];
   const yaw=Math.atan2(origin.x-first.x,origin.z-first.z);
-  const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true});
+  const material=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.95});
+  dressCave(material);
   let height=0;
   for(let i=0;i<2;i++){
     const gate=gates[i];
+    if(gate.maneuver){
+      const cue=guideMesh(new T.Color(0x8ef7ed));
+      setGuide(cue,gate);
+      cue.position.set(gate.x,gate.y,gate.z);
+      cue.scale.set(gate.radius,gateHalfHeight(gate),1);
+      cue.rotation.y=Math.atan2(gate.nx,gate.nz);
+      cue.visible=true;
+      root.add(cue);
+      continue;
+    }
     const stone=new T.Mesh(arch(gate,i),material);
     stone.name=gate.name;
     stone.position.set(gate.x,0,gate.z);

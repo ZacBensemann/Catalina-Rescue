@@ -49,5 +49,32 @@ for(const detailed of [false,true]){
     for(let i=0;i<vertices.count;i++){
       assert.equal(milfordHeight(grid,vertices.getX(i),vertices.getZ(i)),null);
     }
+    // A tilted water plane gives an exact reference independent of heading.
+    // Keep the height bounded around each of the three widely separated hulls.
+    const slope=(x,z)=>{
+      const origin=before.find(p=>Math.hypot(x-p.x,z-p.z)<500);
+      assert.ok(origin);
+      return 1.2+.03*(x-origin.x)-.02*(z-origin.z);
+    };
+    update(0,true,slope);
+    const n=vertices.count/boats.length;
+    boats.forEach((boat,i)=>{
+      const {x,y,z}=boat.position,c=Math.cos(boat.rotation.y),s=Math.sin(boat.rotation.y);
+      assert.ok(Math.abs(y-slope(x,z))<1e-8);
+      assert.ok(Math.abs(Math.tan(boat.rotation.x)-(-.03*s+.02*c))<1e-8);
+      assert.ok(Math.abs(Math.tan(boat.rotation.z)-(.03*c+.02*s))<1e-8);
+      for(let j=i*n;j<(i+1)*n-3;j++){
+        const gap=vertices.getY(j)-slope(vertices.getX(j),vertices.getZ(j));
+        assert.ok(gap>.17&&gap<.51);
+      }
+      const lamp=new Vector3(0,12.7,-2.4).applyMatrix4(boat.matrix);
+      assert.ok(lamp.distanceTo(new Vector3().fromBufferAttribute(vertices,(i+1)*n-3))<.001);
+    });
+    update(0,false,()=>0);
+    for(const boat of boats){
+      assert.equal(boat.position.y,0);
+      assert.equal(boat.rotation.x,0);
+      assert.equal(boat.rotation.z,0);
+    }
   });
 }

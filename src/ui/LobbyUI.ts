@@ -25,7 +25,7 @@ const natureOrders={
   hurricane:'Fly through the eyewall, sample the eye and escape through the far side. Match each altitude band.',
   search:'Sweep the search area below 180 m. Follow the flare and taxi up to the raft at 25 kt or less.',
   emergency:'Left engine out. Land between the orange buoys and slow below 25 kt.',
-  canyon:'Thread the gold arches low. Fast, centred passes score best. Try the Fjord or Rift Valley.',
+  canyon:'Follow the gold gates. Bank 30° or more with the tilted guides for bonus points. Fastest time wins.',
   tag:'Stay free for points. If tagged, stay within 150 m of another pilot for 2 seconds. Stay inside the 2 km arena. Highest score after 3 minutes wins.'
 };
 import './pause.css';
@@ -1301,7 +1301,8 @@ export class LobbyUI {
         const first=gates[0];
         const start=direction.value==='random'?'Direction drawn at launch':
           'First arch · '+first.name+' at '+first.y+' m';
-        maps.querySelector('#map-brief')!.textContent=(length/1000).toFixed(1)+' km · '+gates.length+' arches · '+start;
+        const arches=gates.filter(g=>!g.maneuver).length;
+        maps.querySelector('#map-brief')!.textContent=(length/1000).toFixed(1)+' km · '+arches+' arches · '+(gates.length-arches)+' open gates · '+start;
       }
     };
     direction.onchange=preview;
@@ -1507,7 +1508,7 @@ export class LobbyUI {
       if(mode==='qualification')return ['Carrier qualification','Line up the Corsair at 100 kt with gear down. Catch a wire, then take full power after service and climb to 55 m.','Fly approach'];
       if(mode==='operation')return ['Relief operations','Three flights. Each result changes your next assignment.',operation.started?'Continue operation':operation.completed?'Start new operation':'Start operation'];
       if(mode==='coop-volcano')return ['Volcanic Evacuation','Share three pickups. Taxi within 80 m at 35 kt or less. Every loaded plane must pass over the tender below 100 m.','Launch rescue'];
-      if(mode==='coop-canyon')return ['Canyon Racing','2–12 pilots. Guests choose Wingman. Fly through the gold arches in order in matching Catalinas.','Launch race'];
+      if(mode==='coop-canyon')return ['Canyon Racing','2–12 pilots. Guests choose Wingman. Race through gold gates in matching Catalinas. Banks are optional.','Launch race'];
       const nature=natureMode(mode);
       return nature?[natureNames[nature],natureOrders[nature],nature==='fire'?'Launch water bomber':nature==='tag'?'Play Air Tag':'Launch flight']:dispatchBrief(mode,soloBots()?'solo':rules.value,naval.value,collisions.value,goal(),minutes(),
       document.documentElement.classList.contains('touch-flight'),!net.inRoom,net.betaSeconds!==undefined,entry.value==='low');

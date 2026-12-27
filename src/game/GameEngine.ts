@@ -575,9 +575,11 @@ export class GameEngine {
   private showCrash(collision=false){
     if(this.crashReplay || this.formation?.duel || this.impactReason.startsWith('Outside the '))return;
     const {position,quaternion,velocity}=this.flight;
-    const sea=this.weatherSystem.getState().seaState;
+    const sky=this.sharedSky;
+    const sea=(sky??this.weatherSystem).getState().seaState;
+    const waterTime=sky?this.skyTime:this.simTime;
     const ground=(x:number,z:number)=>this.tasman ? this.tasman.height(x,z)??-10 : this.world.getIslandCollisionHeight(x,z);
-    const wave=(x:number,z:number)=>this.world.getWaveHeight(x,z,this.simTime,sea);
+    const wave=(x:number,z:number)=>this.world.getWaveHeight(x,z,waterTime,sea);
     const {x,z}=position;
     this.crashReplay=new CrashReplay(this.scene,this.landPlane?.root??this.aircraft.exteriorGroup,
       position,quaternion,velocity,(x,z)=>Math.max(ground(x,z),wave(x,z)),wave(x,z)>=ground(x,z));
@@ -700,7 +702,7 @@ export class GameEngine {
     this.postFX.triggerDamageFlash(.6);
   }
 
-  private stepNature(dt:number,wind:THREE.Vector3,drop:boolean){
+  private stepNature(dt:number,wind:THREE.Vector3,drop:boolean,waveAt?:(x:number,z:number)=>number){
     if(this.race?.held)return;
     const f=this.flight;
     if(this.tag){
@@ -716,7 +718,7 @@ export class GameEngine {
       f.passengerKg=this.wildfire.hud.litres;
       this.fireScene?.update(this.simTime,this.wildfire.hud,position,velocity);
     }else if(this.natureFlight instanceof NatureMission){
-      this.natureFlight.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion},
+      this.natureFlight.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion,waveAt},
         this.input.approachAssist,this.config.conditions);
     }else this.natureFlight?.update(dt,{position,velocity,onWater,bankDeg,quaternion:f.quaternion});
     if(this.natureFlight)f.passengerKg=this.natureFlight.hud.payloadKg??0;
@@ -2273,8 +2275,9 @@ export class GameEngine {
     }
     if(!this.race && this.missionState==='defeat')this.recoverWing();
     if (this.missionState !== 'playing') {
-      const wState = this.weatherSystem.update(dt, this.simTime);
-      this.world.update(this.simTime, dt, false, this.flight.position, undefined, false, wState);
+      const sky=this.sharedSky;
+      const wState = sky?.getState()??this.weatherSystem.update(dt, this.simTime);
+      this.world.update(sky?this.skyTime:this.simTime, dt, false, this.flight.position, undefined, false, wState);
       this.sound.stopContinuous();
       this.emitHud(wState);
       return;
@@ -2316,6 +2319,9 @@ export class GameEngine {
       windAtCraft.x+=this.ash*(4*Math.sin(t*2)+1.3*Math.sin(t*5.3));
       windAtCraft.y+=this.ash*Math.min(1,Math.max(0,this.flight.position.y)/35)*2.2*Math.cos(t*1.6);
     }
+    const waveAt=this.tasman instanceof Milford || this.natureFlight instanceof NatureMission
+      ? (x:number,z:number)=>this.world.getWaveHeight(x,z,environmentTime,weather.seaState)
+      : undefined;
     const waveH = this.world.getWaveHeight(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const waveN = this.world.getWaveNormal(this.flight.position.x, this.flight.position.z, environmentTime, weather.seaState);
     const wasGrounded=this.flight.grounded;
@@ -2641,7 +2647,7 @@ export class GameEngine {
         const visibility=THREE.MathUtils.clamp((.00062-weather.visibilityFog)/.00036,0,1);
         const state=multiplayer.mySeat==='wingman'?this.fjord.snapshot():
           this.fjord.update(dt,[this.alpinePilot(),...this.formation?.pursuitPilots()??[]],visibility);
-        this.fjordScene?.update(dt,state,f.position);
+        this.fjordScene?.update(dt,state,f.position,waveAt);
         this.score=state.score;
         if(state.phase==='safe'||state.phase==='lost'){
           this.missionState=state.phase==='safe'?'victory':'defeat';
@@ -2663,7 +2669,7 @@ export class GameEngine {
       }
       const rescue=this.tasmanFlight;
       if(rescue?.order){
-        rescue.fly(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.world.getWaveHeight(rescue.x,rescue.z,this.simTime,weather.seaState),this.input.approachAssist,this.input.keyLabel('assist'));
+        rescue.fly(dt,f,this.aircraft.hull/this.aircraft.maxHull,this.world.getWaveHeight(rescue.x,rescue.z,environmentTime,weather.seaState),this.input.approachAssist,this.input.keyLabel('assist'));
         const phase=rescue.order.status.phase;
         if(rescue.finished){
           rescue.dispose();
@@ -2673,7 +2679,7 @@ export class GameEngine {
         }
       }
       this.gearContact?.update(this.config.model??'cessna',f.position,f.quaternion,f.gearExtension);
-      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position,weather.cloudCover);
+      this.tasman.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position,weather.cloudCover,waveAt);
       this.world.update(environmentTime,dt,false,f.position,f.quaternion,f.telemetry.isOnWater,weather,this.config.model);
       this.postFX.updateEffects(dt,f.telemetry.gForce,weather.rainIntensity,this.simTime);
       if(f.engineRunning && this.missionState==='playing') this.sound.updateContinuous(f.throttle,f.telemetry.isOnWater,f.telemetry.airspeedMs/this.stats.maxSpeed,0,false,f.telemetry.isStalling,weather.rainIntensity,f.telemetry.gForce,f.leftEngineDamage,f.rightEngineDamage,f.preStall,f.engineControls?.pitch);
@@ -2907,8 +2913,10 @@ export class GameEngine {
       }
     }
 
-    this.tasman?.update(atmosphere.night,weather.windX,weather.windZ,this.simTime,this.flight.position);
+    this.tasman?.update(atmosphere.night,weather.windX,weather.windZ,environmentTime,this.flight.position,weather.cloudCover,waveAt);
     // 6. Update World, Enemies & VFX
+    if(this.natureFlight instanceof NatureMission)
+      this.natureFlight.waves(environmentTime,weather.seaState,weather.windX,weather.windZ,this.world.daylight);
     this.world.update(
       environmentTime,
       dt,
@@ -2935,7 +2943,7 @@ export class GameEngine {
     this.entities.coastalAuthority=multiplayer.mySeat!=='wingman';
     this.entities.update(
       dt,
-      this.simTime,
+      environmentTime,
       this.flight.position,
       this.flight.velocity,
       this.config.difficulty,
@@ -3048,7 +3056,7 @@ export class GameEngine {
     }
 
     if(this.config.nature && this.missionState==='playing' && this.aircraft.hull>0){
-      this.stepNature(dt,windAtCraft,!!(forwardFire || this.input.pilotFireKey() || this.input.dropBombPressed()));
+      this.stepNature(dt,windAtCraft,!!(forwardFire || this.input.pilotFireKey() || this.input.dropBombPressed()),waveAt);
     }
     if(this.evacuation && this.missionState==='playing' && this.aircraft.hull>0)this.updateEvacuation(dt);
 

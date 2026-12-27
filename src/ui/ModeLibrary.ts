@@ -60,7 +60,7 @@ const natureCards:Category['modes']=[
   ['hurricane',natureNames.hurricane,'Sample the eyewall and escape','M21 3C10 3 3 7 6 15S20 18 18 10S4 4 6 14M3 21Q15 21 18 13M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
   ['search',natureNames.search,'Find the flare and recover survivors','M15 15L22 22M2 10a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M5 11l3 -2 3 2 3 -2'],
   ['emergency',natureNames.emergency,'Land on one engine','M2 20h20M3 6l14 7h4M13 11l-3 -7M3 6V2'],
-  ['canyon',natureNames.canyon,'Race through narrow passes','M1 18L7 4l5 12 5 -12 6 14M8 21l4 -3 4 3'],
+  ['canyon',natureNames.canyon,'Bank through ridges and rock arches','M1 18L7 4l5 12 5 -12 6 14M8 21l4 -3 4 3'],
   ['tag',natureNames.tag,'Stay free or pass the tag','M4 3h9l9 9 -10 10 -9 -9V3ZM7 8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']
 ];
 const alpineIcon='M2 17 9 4l5 9 3-5 5 9M6 10l3 2 3-2M2 20q3-2 5 0t5 0t5 0t5 0';
@@ -78,7 +78,7 @@ multi.modes.push(['coop-custom','Rescue crew','Share one Catalina · Pilot, Gunn
 multi.modes.push(['coop-coastal','Coastal Strike','Split the gunboat and shore targets',solo.modes.find(m=>m[0]==='coastal')![3]]);
 multi.modes.push(['coop-blackout','Operation Blackout','Choose a target together and cover the return',solo.modes.find(m=>m[0]==='blackout')![3]]);
 for(const [id,name,detail,path] of natureCards){
-  if(id==='canyon')multi.modes.push(['coop-canyon','Canyon Racing','Race through the arches · 2–12 pilots',path]);
+  if(id==='canyon')multi.modes.push(['coop-canyon','Canyon Racing','Ridge and arch race · 2–12 pilots',path]);
   if(id==='fire'||id==='tag')multi.modes.push(['coop-'+id,name,id==='fire'?'Fight one wildfire together':detail,path]);
 }
 multi.modes.push(['coop-volcano','Volcanic Evacuation','Share pickups and fly survivors home',solo.modes.find(m=>m[0]==='volcano')![3]]);

@@ -79,6 +79,7 @@ export type SoftEffect = CombatEffect;
 // segment, rewind to the first contact with the moving collision sphere.
 const impact=new THREE.Vector3(),relative=new THREE.Vector3(),drift=new THREE.Vector3();
 const sprayVelocity=new THREE.Vector3();
+const flareBase=new THREE.Vector3();
 function hullImpact(shot:Projectile,dt:number,centre:THREE.Vector3,motion:THREE.Vector3,radius:number){
   relative.subVectors(shot.velocity,motion);
   impact.subVectors(centre,shot.position);
@@ -287,8 +288,9 @@ export class MissionEntities {
       const surface=this.sampleWaveHeight(p.x,p.z,time,sea);
       p.y=surface-motion.depth;
       w.slick.position.y=surface+.12;
-      w.hull.rotation.x=motion.pitch;
-      w.hull.rotation.z=motion.roll;
+      this.followSwell(w.slick,w.phase,time,sea,11,8);
+      w.hull.rotation.x=w.slick.rotation.x+motion.pitch;
+      w.hull.rotation.z=w.slick.rotation.z+motion.roll;
       if(motion.smoke>.01 && age>=w.next){
         w.next=age+.16+.38*(1-motion.smoke);
         const origin=new THREE.Vector3(p.x,p.y+2.6,p.z);
@@ -320,6 +322,19 @@ export class MissionEntities {
   private sampleWaveHeight(x: number, z: number, time: number, seaState?: number): number {
     const fn = this.world.getWaveHeight as (x: number, z: number, time: number, seaState?: number) => number;
     return fn.call(this.world, x, z, time, seaState);
+  }
+
+  // Measure along the hull's heading and beam. A long keel bridges the
+  // short chop that rocks a raft. Heading and collision poses stay untouched.
+  private followSwell(mesh:THREE.Object3D,yaw:number,time:number,sea:number,halfLength:number,halfBeam:number){
+    const {x,z}=mesh.position,c=Math.cos(yaw),s=Math.sin(yaw);
+    const bow=this.sampleWaveHeight(x-s*halfLength,z-c*halfLength,time,sea);
+    const stern=this.sampleWaveHeight(x+s*halfLength,z+c*halfLength,time,sea);
+    const right=this.sampleWaveHeight(x+c*halfBeam,z-s*halfBeam,time,sea);
+    const left=this.sampleWaveHeight(x-c*halfBeam,z+s*halfBeam,time,sea);
+    const pitch=Math.atan2(bow-stern,2*halfLength);
+    const roll=Math.atan2(right-left,2*halfBeam);
+    mesh.rotation.set(THREE.MathUtils.clamp(pitch,-.2,.2),yaw,THREE.MathUtils.clamp(roll,-.24,.24),'YXZ');
   }
 
   public spawnMission(
@@ -867,8 +882,9 @@ export class MissionEntities {
     const deckMat = new THREE.MeshStandardMaterial({ color: 0x525d63, roughness: 0.72 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0xb8372b, roughness: 0.48 });
 
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 25), hullMat);
-    hull.position.y = 1.4;
+    // A submerged keel keeps the hull in the water between short crests.
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.5, 25), hullMat);
+    hull.position.y = .75;
     group.add(hull);
 
     const deck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 23.5), deckMat);
@@ -1217,8 +1233,7 @@ export class MissionEntities {
       const wy = this.sampleWaveHeight(obj.position.x, obj.position.z, time, seaState);
       obj.position.y = wy;
       obj.mesh.position.y = wy;
-      obj.mesh.rotation.z = Math.sin(time * 2.1 + obj.position.x) * 0.09;
-      obj.mesh.rotation.x = Math.cos(time * 1.7 + obj.position.z) * 0.07;
+      this.followSwell(obj.mesh,0,time,seaState,3,obj.type==='rescue'?4:3);
 
       // A small tilt at the raft would lift the far side of an 80 m circle
       // through the aircraft. Cancel that tilt and follow the local swell
@@ -1248,25 +1263,22 @@ export class MissionEntities {
         if (obj.survivorArm) {
           obj.survivorArm.rotation.z = -0.35 + Math.sin(time * 6.5 + obj.position.x) * 0.45;
         }
-        if (obj.flareCanister) {
-          obj.flareCanister.position.y = 0.35 + Math.sin(time * 3.4 + obj.position.z) * 0.28;
-          obj.flareCanister.rotation.z = Math.sin(time * 2.8) * 0.18;
+        const flare=obj.flareCanister;
+        if (flare) {
+          flareBase.set(flare.position.x,0,flare.position.z).applyQuaternion(obj.mesh.quaternion).add(obj.mesh.position);
+          flare.position.y=this.sampleWaveHeight(flareBase.x,flareBase.z,time,seaState)+.19-flareBase.y;
         }
 
-        // Seed with the live wind so the plume never splits when the mission starts.
-        if (!this.plumeReady) {
-          const origin = obj.position.clone().add(new THREE.Vector3(-4.3, 1.25, 1.2));
-          for (let age = 0; age < 6.1; age += 0.14) this.emitSignal(origin, windX, windZ, age);
-        }
         obj.smokeTimer += dt;
+        if(this.plumeReady && obj.smokeTimer<.14)continue;
+        // Seed and emit from the moving nozzle, even on a steep cross-swell.
+        const emitPos=flare?new THREE.Vector3(.15,.55,0).add(flare.position)
+          .applyQuaternion(obj.mesh.quaternion).add(obj.mesh.position):obj.position.clone();
+        if(!this.plumeReady){
+          for(let age=0;age<6.1;age+=.14)this.emitSignal(emitPos,windX,windZ,age);
+        }
         if (obj.smokeTimer >= 0.14) {
           obj.smokeTimer -= 0.14;
-          // Emit directly from floating orange flare canister beside the raft
-          const emitPos = new THREE.Vector3(
-            obj.position.x - 4.3 + (Math.random() - 0.5) * 0.7,
-            obj.position.y + 1.25,
-            obj.position.z + 1.2 + (Math.random() - 0.5) * 0.7
-          );
 
           // Inner glowing sunlit tangerine core puff
           this.spawnEffect({
@@ -1315,7 +1327,12 @@ export class MissionEntities {
       enemy.bank=snap.bank??0;
       enemy.hp=Math.max(.001,enemy.maxHp*snap.hpRatio);
       enemy.mesh.position.copy(enemy.position);
-      enemy.mesh.rotation.set(enemy.pitch,enemy.yaw,enemy.bank,'YXZ');
+      if(enemy.kind==='gunboat'){
+        // Keep network positions authoritative for hits while fitting the
+        // rendered boat to the local water between incoming snapshots.
+        enemy.mesh.position.y=this.sampleWaveHeight(enemy.position.x,enemy.position.z,time,seaState);
+        this.followSwell(enemy.mesh,enemy.yaw,time,seaState,11,3.4);
+      }else enemy.mesh.rotation.set(enemy.pitch,enemy.yaw,enemy.bank,'YXZ');
     }
     for (let i=this.enemies.length-1;i>=0;i--) {
       const lost=this.enemies[i];
@@ -1425,7 +1442,7 @@ export class MissionEntities {
         enemy.position.addScaledVector(enemy.velocity, dt);
         enemy.position.y = this.sampleWaveHeight(enemy.position.x, enemy.position.z, time, seaState);
         enemy.mesh.position.copy(enemy.position);
-        enemy.mesh.rotation.set(0, enemy.yaw, Math.sin(time * 1.8 + enemy.orbitOffset) * 0.05);
+        this.followSwell(enemy.mesh,enemy.yaw,time,seaState,11,3.4);
 
         enemy.fireCooldown -= dt;
         if (enemy.fireCooldown <= 0 && dist < (this.world.coastalDefence?.gunRange??430)) {

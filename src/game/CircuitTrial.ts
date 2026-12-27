@@ -144,11 +144,13 @@ export class CircuitTrial {
     this.initial=config.conditions && {...config.conditions};
     const sky=this.initial;
     const kit=config.loadout;
-    const division=[config.model??'catalina',kit.airframe,kit.engines,kit.opsGear,config.difficulty,
+    const division:(string|number|undefined)[]=[config.model??'catalina',kit.airframe,kit.engines,kit.opsGear,config.difficulty,
       sky?.weather??config.weather,sky?.windFrom,sky?.windSpeed,sky?.hour,sky?.timeRate];
     // Preserve the original circuit division exactly. Canyon courses reverse
     // on odd seeds and use the same cloud-base limits as CloudField.
-    if(this.canyon)division.push((config.natureSeed??0)&1,Math.min(1900,Math.max(75,config.cloudBase??350)));
+    // Keep earlier records on disk but never chase a ghost through a
+    // different course layout just because it also had fourteen splits.
+    if(this.canyon)division.push('mixed-1',(config.natureSeed??0)&1,Math.min(1900,Math.max(75,config.cloudBase??350)));
     this.prefix=JSON.stringify(division);
     this.key=(this.canyon?'mayday.canyon.v1.':'mayday.trial.v1.')+region;
     this.records=load(profileKey(this.key,this.owner),count);

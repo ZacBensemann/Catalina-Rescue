@@ -44,12 +44,12 @@ export class Milford {
     this.updateValley=createMilfordLandscape(scene,this.height,detailed);
     this.updateTiles=createAlpineTiles(scene,grid,rgb,milfordSurface(detailed,milfordRelief!,sun),detailed);
   }
-  update(night:boolean,windX:number,windZ:number,time:number,pilot:T.Vector3,cover=.25){
+  update(night:boolean,windX:number,windZ:number,time:number,pilot:T.Vector3,cover=.25,waveAt?:(x:number,z:number)=>number){
     this.lights.visible=night;
     updateMilfordWindsocks(this.lights,windX,windZ,time);
     this.updateTiles(pilot.x,pilot.z);
     this.updateValley(time,night,pilot,windX,windZ,cover);
-    this.updateBoats(time,night);
+    this.updateBoats(time,night,waveAt);
     this.updateMist(time,windX,windZ,cover,night);
   }
 }

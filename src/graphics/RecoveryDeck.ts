@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createCarrier} from '../world/Carrier.ts';
+import {waveSetGLSL} from '../world/WaveSets.ts';
 
 type Approach={phase:string,shipX:number,shipZ:number,wire:number,glide:number,distance:number};
 type Point={x:number,y:number,z:number};
@@ -58,13 +59,15 @@ function wake(){
     vertexShader:`
       uniform float clock,sea;
       varying vec2 local;
+      ${waveSetGLSL}
       void main(){
         local=position.xz;
         vec4 p=modelMatrix*vec4(position,1.);
         float x=p.x,z=p.z,t=clock;
-        p.y+=.29+sea*(.9*sin(x*.017+z*.008+t*1.45)+.72*cos(-x*.009+z*.021+t*1.18)
+        float h=.9*sin(x*.017+z*.008+t*1.45)+.72*cos(-x*.009+z*.021+t*1.18)
           +.48*sin((x+z)*.013-t*.92)+.22*sin(x*.036-z*.028+t*2.1)
-          +.18*cos(-x*.024-z*.031+t*1.72)+.1*sin(x*.052+z*.015-t*2.45));
+          +.18*cos(-x*.024-z*.031+t*1.72)+.1*sin(x*.052+z*.015-t*2.45);
+        p.y+=.29+sea*setHeight(h,waveSet(x,z,t).x);
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`

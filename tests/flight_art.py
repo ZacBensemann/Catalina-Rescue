@@ -16,7 +16,7 @@ from history_capture import START, SEED
 from queenstown import graphics_error, verify_image
 
 
-def capture(browser, url, folder, region):
+def capture(browser, url, folder, region, mixed=False):
     fire = region == 'coral'
     page = browser.new_page(viewport=dict(width=1440, height=900), device_scale_factor=1)
     errors = []
@@ -88,6 +88,29 @@ def capture(browser, url, folder, region):
             }""")
             assert abs(forward-210)<5 and abs(side)<5,(forward,side)
         record(region)
+        if mixed and region=='lagoon':
+            # Approach the first open gates in order using the same physical
+            # crossing sweeps as the ghost replay test. Never set a split.
+            from canyon_trial import script
+            page.evaluate(script)
+            for index in range(1,6):
+                result=page.evaluate('i=>flyGates(i)',index)
+                assert len(result['times'])==index and result['phase']=='playing',result
+                move=page.evaluate("""i=>{
+                  const {flight:f,natureFlight:m}=engine,g=m.gates[i];
+                  const yaw=Math.atan2(-g.nx,-g.nz);
+                  f.position.set(g.x-320*g.nx, g.y+(g.maneuver==='climb'?-24:g.maneuver==='dive'?32:0),g.z-320*g.nz);
+                  f.velocity.set(g.nx*52,0,g.nz*52);
+                  f.angularVelocity.set(0,0,0);
+                  f.quaternion.setFromAxisAngle(f.position.clone().set(0,1,0),yaw);
+                  engine.cameraRig.reset();
+                  return g.maneuver||'arch';
+                }""", index)
+                page.clock.run_for(1056)
+                assert page.evaluate('engine.natureFlight.checkpoint')==index
+                if move in ('right','left'):
+                    expect(page.locator('#nature-hud')).to_contain_text('Bank '+move)
+                record('gate-'+str(index+1)+'-'+move)
     except Exception:
         print(region,errors,flush=True)
         page.screenshot(path=folder/(region+'-failure.jpg'))
@@ -100,6 +123,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder',type=Path)
     parser.add_argument('--source',type=Path)
+    parser.add_argument('--mixed',action='store_true',help='Also sample the first five transitions on Island Fury')
     parser.add_argument('--maps',nargs='+',choices=['lagoon','rift','fjord','coral'],default=['lagoon','rift','fjord','coral'])
     args=parser.parse_args()
     if args.source:
@@ -110,6 +134,6 @@ if __name__=='__main__':
         browser=driver.chromium.launch(channel='msedge',args=['--mute-audio','--enable-gpu','--use-angle=d3d11'])
         try:
             for region in args.maps:
-                capture(browser,url,args.folder,region)
+                capture(browser,url,args.folder,region,args.mixed)
         finally:
             browser.close()

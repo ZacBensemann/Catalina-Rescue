@@ -3,7 +3,8 @@ import {evacRoute} from './EvacRoutes.ts';
 
 export type FieldMode='hurricane'|'search'|'emergency'|'canyon'|'cargo';
 export type Fix={x:number,y:number,z:number};
-export type Passage=Fix & {nx:number,nz:number,radius:number,name:string,formation?:number};
+export type Passage=Fix & {nx:number,nz:number,radius:number,name:string,formation?:number,
+  maneuver?:'left'|'right'|'climb'|'dive'};
 type Point={x:number,z:number};
 export const metres=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const heading=(a:Point,b:Point)=>Math.atan2(a.x-b.x,a.z-b.z);
@@ -14,32 +15,32 @@ export const blend=(a:number,b:number,f:number)=>a+(b-a)*f;
 const channels:Record<PacificMap,number[][]>={
   fjord:[
     [620,68,4530],[810,61,3760],[530,46,3050],[20,39,2420],[-505,58,1830],
-    [-840,87,1170],[-630,65,530],[-80,44,-140],[520,68,-770],[740,94,-1440],
+    [-840,87,1170],[-630,65,530],[-144,44,-196],[592,68,-725],[740,94,-1440],
     [420,74,-2050],[-130,51,-2650],[-710,38,-3240],[-820,60,-3900],[-405,77,-4600]
   ],
   rift:[
     [-4650,64,350],[-3960,59,695],[-3250,42,780],[-2590,38,490],[-1980,55,-60],
-    [-1310,78,-570],[-650,96,-850],[40,71,-640],[650,47,-120],[1240,39,390],
+    [-1310,78,-570],[-650,96,-850],[40,71,-640],[705,47,-184],[1193,39,461],
     [1910,61,710],[2590,86,560],[3250,62,60],[3910,41,-535],[4600,53,-760]
   ],
   reach:[
-    [-4150,60,2020],[-3480,58,1640],[-2850,52,1480],[-2150,49,1540],
-    [-1510,39,1670],[-820,49,1610],[-275,55,1240],[140,62,690],[245,51,25],
+    [-4150,60,2020],[-3480,58,1640],[-2850,52,1480],[-2143,49,1490],
+    [-1513,39,1720],[-820,49,1610],[-275,55,1240],[140,62,690],[245,51,25],
     [43,44,-615],[-185,39,-1270],[-192,55,-1980],[55,60,-2580],[560,46,-3090],[1270,50,-3300]
   ],
   lagoon:[
     [-2900,58,1200],[-2330,55,1320],[-1650,51,1170],[-1090,42,870],[-550,39,670],
-    [55,55,655],[710,60,800],[1320,48,750],[1770,41,270],[1760,47,-340],
+    [58,55,625],[708,60,830],[1320,48,750],[1770,41,270],[1760,47,-340],
     [1530,58,-905],[1100,60,-1380],[480,53,-1590],[-165,46,-1570],[-800,41,-1360]
   ],
   coral:[
-    [-2680,55,-890],[-2110,55,-1200],[-1430,43,-1190],[-990,40,-1480],[-490,55,-1630],
+    [-2680,55,-890],[-2110,55,-1200],[-1430,43,-1190],[-1000,40,-1502],[-489,55,-1606],
     [200,63,-1510],[850,47,-1380],[1390,43,-1130],[1710,59,-535],[1650,60,65],
     [1340,49,630],[870,39,1140],[325,46,1390],[-320,59,1460],[-965,55,1300]
   ],
   spires:[
     [-1930,62,1510],[-1300,61,1620],[-750,52,1460],[-222,43,1050],[90,40,540],
-    [90,55,-100],[62,61,-600],[64,52,-1190],[341,42,-1720],[912,45,-1900],
+    [25,55,-98],[127,61,-602],[64,52,-1190],[341,42,-1720],[912,45,-1900],
     [1510,55,-1650],[1840,64,-1060],[1680,49,-425],[1490,40,240],[1590,53,905]
   ]
 };
@@ -56,10 +57,55 @@ const formations=[
   ['Crown Arch',87],["Giant's Causeway",97],
 ] as const;
 
+// One flight card per direction. Stone openings stay at their surveyed
+// heights. Open gates give the Catalina room to roll and reverse bank.
+type Stage={kind:'bank'|'climb'|'dive',y:number};
+const rock=null;
+const bank=(y:number):Stage=>({kind:'bank',y});
+const climb=(y:number):Stage=>({kind:'climb',y});
+const dive=(y:number):Stage=>({kind:'dive',y});
+const runs:Record<PacificMap,(Stage|null)[][]>={
+  lagoon:[
+    [rock,climb(106),dive(51),rock,bank(63),bank(71),bank(61),rock,climb(104),dive(47),rock,rock,bank(65),rock],
+    [rock,bank(70),climb(111),dive(52),rock,bank(58),rock,bank(69),bank(61),rock,climb(104),dive(46),rock,rock]
+  ],
+  coral:[
+    [rock,bank(68),bank(60),rock,climb(112),dive(49),rock,bank(66),bank(71),rock,rock,climb(104),dive(54),rock],
+    [rock,climb(110),dive(53),rock,bank(74),bank(63),rock,climb(105),dive(45),rock,bank(65),bank(57),rock,rock]
+  ],
+  reach:[
+    [rock,rock,bank(65),bank(72),rock,climb(106),dive(49),bank(64),rock,bank(67),climb(116),dive(52),rock,rock],
+    [rock,rock,climb(113),dive(51),rock,bank(57),rock,climb(108),dive(48),bank(64),bank(75),bank(68),rock,rock]
+  ],
+  spires:[
+    [rock,rock,climb(107),dive(51),bank(63),bank(68),rock,bank(64),rock,climb(104),dive(50),rock,bank(65),rock],
+    [rock,climb(104),dive(50),rock,bank(70),bank(58),rock,bank(65),bank(74),rock,climb(106),dive(48),rock,rock]
+  ],
+  fjord:[
+    [rock,climb(116),dive(46),rock,bank(77),rock,bank(63),bank(70),climb(121),dive(54),rock,bank(59),rock,rock],
+    [rock,bank(61),climb(122),dive(48),rock,bank(70),bank(64),rock,climb(126),dive(52),rock,bank(69),rock,rock]
+  ],
+  rift:[
+    [rock,bank(66),rock,climb(111),dive(47),bank(76),rock,bank(69),bank(62),rock,rock,climb(126),dive(51),rock],
+    [rock,climb(114),dive(44),rock,bank(63),bank(75),rock,climb(123),dive(51),rock,bank(64),bank(58),rock,rock]
+  ]
+};
+
 function arches(map:PacificMap,seed:number){
   const points=channels[map].map(([x,y,z])=>({x,y,z}));
   if(seed&1)points.reverse();
-  return {origin:points[0],gates:points.slice(1).map((p,i)=>{
+  const card=runs[map][seed&1];
+  const names={bank:['Knife Edge','Switchback','Hook Bend','Wingtip Bend'],
+    climb:['High Saddle','Summit Pass'],dive:['Low Channel','Waterline']};
+  return {origin:points[0],gates:points.slice(1).map((p,i):Passage=>{
+    const stage=card[i];
+    if(stage){
+      const {kind,y}=stage,a=points[i],b=points[i+2];
+      const turn=(p.x-a.x)*(b.z-p.z)-(p.z-a.z)*(b.x-p.x);
+      const maneuver=kind==='bank'?(turn<0?'left':'right'):kind;
+      const radius=kind==='bank'?115:kind==='climb'?120:105;
+      return {...passage({...p,y},a,b,radius,names[kind].shift()!),maneuver};
+    }
     const offset={lagoon:6,coral:5,spires:10,reach:3,fjord:0,rift:4}[map];
     const formation=(offset+i*(map==='rift'?5:map==='fjord'?3:1))%formations.length;
     const [name,radius]=formations[formation];

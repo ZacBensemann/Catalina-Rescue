@@ -8,6 +8,35 @@ import {milfordGrid,milfordHeight} from '../src/world/MilfordGrid.ts';
 
 const raw=readFileSync(new URL('../public/milford.bin',import.meta.url));
 const grid=milfordGrid(new Int16Array(raw.buffer,raw.byteOffset,raw.length/2));
+test('cutter, wake and independent exit buoy heights follow the sampled sea',()=>{
+  const scene=new Scene(),visuals=new FjordScene(scene,0,true);
+  const route=fjordRoutes[0].points,first=route[0],last=route.at(-1);
+  const boat=scene.getObjectByName('Pursuit · survey cutter');
+  const exit=scene.getObjectByName('Pursuit · safe channel');
+  const foam=scene.getObjectByName('Pursuit · signal and vapour').geometry.attributes.position;
+  const state={phase:'recon',point:0,hunters:[]};
+  const slope=(x,z)=>1+.025*(x-first.x)+.015*(z-first.z);
+  visuals.update(.05,state,new Vector3().copy(first),slope);
+  assert.ok(Math.abs(boat.position.y-1)<1e-8);
+  const s=Math.sin(boat.rotation.y),c=Math.cos(boat.rotation.y);
+  assert.ok(Math.abs(Math.tan(boat.rotation.x)+.025*s+.015*c)<1e-8);
+  assert.ok(Math.abs(Math.tan(boat.rotation.z)-(.025*c-.015*s))<1e-8);
+  for(let i=0;i<72;i++){
+    const gap=foam.getY(i)-slope(foam.getX(i),foam.getZ(i));
+    assert.ok(gap>.17&&gap<.55);
+  }
+  state.phase='escape';
+  state.point=route.length-1;
+  const yaw=exit.rotation.y;
+  const swell=(x,z)=>.5+((x-last.x)*Math.cos(yaw)-(z-last.z)*Math.sin(yaw))/79;
+  visuals.update(.05,state,new Vector3().copy(last),swell);
+  for(const side of [-1,1]){
+    const buoy=new Vector3(side*79,0,0).applyMatrix4(exit.matrix);
+    assert.ok(Math.abs(buoy.y-(.5+side))<1e-7);
+  }
+  visuals.dispose();
+});
+
 for(const [routeIndex,route] of fjordRoutes.entries()){
   for(const detailed of [false,true]){
     test(route.name+' · survey, pursuit, egress and cleanup · detailed '+detailed,()=>{

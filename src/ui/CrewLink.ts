@@ -1972,7 +1972,7 @@ export class CrewLink {
       : snap.wildfire ? Math.round(snap.wildfire.litres)+' L · '+snap.wildfire.burning+' burning · Village '+Math.round(100*snap.wildfire.integrity)+'%'
       : snap.volcano ? snap.volcano.name+' · '+snap.volcano.aboard+'/'+snap.volcano.total+' rescued'
       : snap.nature==='tag' ? 'Stay within 150 m for 2 seconds to tag a pilot.'
-      : snap.nature==='canyon' ? 'Fly through the gold arches in order.'
+      : snap.nature==='canyon' ? 'Follow the gold gates through arches and ridge turns.'
       : patrol ? patrol.order + (patrol.target?' · '+Math.round(patrol.target.bearing)%360+'° / '+Math.round(patrol.target.distance)+' m':'') + site
       : snap.airfield ? snap.airfield.model + ' / ' + snap.airfield.clock + ' / ' + snap.airfield.hint
       : snap.gate ? 'Gate ' + snap.gate.number + ' / ' + snap.gate.total + ' / ' + Math.round(snap.gate.distance) + ' m'

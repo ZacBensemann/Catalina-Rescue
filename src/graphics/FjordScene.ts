@@ -3,11 +3,13 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {silhouette} from '../game/FighterLOD.ts';
 import {fjordRoutes} from '../game/FjordRoutes.ts';
 import type {FjordState} from '../game/FjordPursuit.ts';
+import {floatMilfordHull,type WaveAt} from './MilfordCruises.ts';
 
 type XYZ=[number,number,number];
 const navy=0x182f40,steel=0x6f8995,white=0xf5f3d9,glass=0x244453,orange=0xff6815;
 const mint=0x46ffbe,red=0xd52b21;
 const yAxis=new T.Vector3(0,1,0);
+const calm:WaveAt=()=>0;
 
 // One opaque draw per craft. The two interceptors share all GPU resources.
 function parts(){
@@ -248,7 +250,7 @@ export class FjordScene{
     for(const plane of this.craft)if(plane.visible)visit(plane.position);
   }
 
-  update(dt:number,state:FjordState,pilot:T.Vector3){
+  update(dt:number,state:FjordState,pilot:T.Vector3,waveAt:WaveAt=calm){
     const t=this.time+=dt;
     const route=this.route.points,point=route[state.point];
     const escaping=state.phase==='escape',final=escaping && state.point===route.length-1;
@@ -256,15 +258,14 @@ export class FjordScene{
     this.smoke=state.phase==='recon'?1:Math.max(0,this.smoke-dt*.75);
     boat.visible=boat.position.distanceToSquared(pilot)<4800**2;
     if(boat.visible){
-      boat.position.y=.16*Math.sin(1.6*t);
-      boat.rotation.z=.027*Math.cos(1.2*t);
-      boat.rotation.x=.012*Math.cos(1.6*t);
+      floatMilfordHull(boat,waveAt,16,4.4);
       boat.updateMatrix();
       for(let i=0;i<this.count;i++){
         const age=(t*.14+i/this.count)%1;
         const side=i%3===0?0:(i%2?1:-1);
         p.set(side*(4.8+age*13)+Math.sin(i*44+age*8)*(1.5+age*2),0,(side?-11:22)+age*87);
-        p.applyMatrix4(boat.matrix).y=.36+.18*Math.cos(i+t*3);
+        p.applyMatrix4(boat.matrix);
+        p.y=waveAt(p.x,p.z)+.36+.18*Math.cos(i+t*3);
         fog.dot(p,3.7+3*age,.72*(1-age));
       }
       if(this.smoke>0){
@@ -275,6 +276,13 @@ export class FjordScene{
     }
     exit.visible=final || state.phase==='safe';
     if(exit.visible){
+      // Tilt the existing single batch about its centre so each buoy
+      // and its signal lamp ride the local water, 158 metres apart.
+      const {x,z}=exit.position,yaw=exit.rotation.y;
+      const dx=79*Math.cos(yaw),dz=-79*Math.sin(yaw);
+      const left=waveAt(x-dx,z-dz),right=waveAt(x+dx,z+dz);
+      exit.position.y=(left+right)*.5;
+      exit.rotation.set(0,yaw,Math.asin(T.MathUtils.clamp((right-left)/158,-1,1)),'YXZ');
       exit.updateMatrix();
       for(const side of [-1,1]){
         p.set(side*79,9,0).applyMatrix4(exit.matrix);

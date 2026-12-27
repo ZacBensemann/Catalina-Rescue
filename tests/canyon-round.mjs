@@ -83,7 +83,23 @@ test('Rank by progress then distance to the next opening, and retire a missing p
   assert.equal(pilot(step(33001),'p2').gates,2);
 });
 
-test('Twelve pilots finish all fourteen arches, ordered by time plus crash penalties, independent of delivery order',()=>{
+test('Referee requires the open gate height band and rejects a pass outside either post',()=>{
+  const {step,gates,pass,round}=race(2);
+  const index=gates.findIndex(g=>g.maneuver);
+  assert.ok(index>0);
+  for(let i=0;i<index;i++){
+    step((i+1)*12000);
+    assert.ok(pass('p0',i,(i+1)*12000));
+  }
+  const g=gates[index],ms=(index+1)*12000;
+  step(ms);
+  for(const [dx,y] of [[g.radius+1,g.y],[-g.radius-1,g.y],[0,g.y+43],[0,4]]){
+    assert.equal(round.cross('p0',index,point(g,-4,dx,y),point(g,4,dx,y),ms),false);
+  }
+  assert.ok(pass('p0',index,ms));
+});
+
+test('Twelve pilots finish all fourteen gates, ordered by time plus crash penalties, independent of delivery order',()=>{
   const {step,gates,pass,round}=race(12);
   assert.equal(gates.length,14);
   step(5000);
