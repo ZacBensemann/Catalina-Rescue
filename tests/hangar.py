@@ -89,6 +89,12 @@ def check(browser, url, prefix, phone):
 
     def open_hangar(pad=False):
         if pad:
+            # While Solo is expanded, the pad is scoped to the mode list and
+            # setup. Back returns input to the lobby tools above that list.
+            controller(1, False)
+            controller(1, True)
+            controller(1, False)
+            expect(page.locator('#group-solo')).to_have_attribute('aria-expanded', 'false')
             page.focus('#btn-hangar')
             controller(0, False)
             # Hold the lazy import while pressing Start, including on fast loopback.

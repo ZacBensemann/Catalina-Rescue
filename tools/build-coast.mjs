@@ -1,6 +1,6 @@
-// Run with node tools/build-coast.mjs. The GLB is the runtime asset, so
-// the shape generators and Three's exporter stay out of the browser build.
-import {writeFile} from 'node:fs/promises';
+// Legacy procedural reference only. The shipped coast now comes from
+// tools/blender/forest/build.py. Keep comparisons outside the runtime tree.
+import {mkdir,writeFile} from 'node:fs/promises';
 import {DoubleSide,Mesh,MeshStandardMaterial,Scene} from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {rock} from './coast-rock.mjs';
@@ -38,5 +38,7 @@ const exporter=new GLTFExporter();
 // tools reading the raw geometry table can select the same three parts.
 exporter.register(()=>({writeMesh(mesh,definition){definition.name=mesh.name;}}));
 const glb=await exporter.parseAsync(scene,{binary:true});
-await writeFile(new URL('../src/world/coast.glb',import.meta.url),new Uint8Array(glb));
-console.log('src/world/coast.glb',glb.byteLength,'bytes');
+const directory=new URL('../screenshots/blender/',import.meta.url);
+await mkdir(directory,{recursive:true});
+await writeFile(new URL('reference-coast.glb',directory),new Uint8Array(glb));
+console.log('screenshots/blender/reference-coast.glb',glb.byteLength,'bytes');

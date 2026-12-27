@@ -1,4 +1,5 @@
 import {createBlisterGuns} from '../graphics/BlisterGuns.ts';
+import {attachArt} from '../graphics/BlenderArt.ts';
 import {propRpmScale} from '../game/EngineControls.ts';
 import {addCatalinaCanopy} from '../graphics/CatalinaCanopy.ts';
 import {createCatalinaDeck} from '../graphics/CatalinaTrim.ts';
@@ -93,6 +94,7 @@ export class CatalinaAircraft {
   private readonly plumeUp = new THREE.Vector3();
   private sprayPhase = 0;
   private vortexTimer = 0;
+  private fittingsRequested = false;
   private eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(scene: THREE.Scene, loadout: LoadoutConfig, stats: AircraftStats, livery?: Livery) {
@@ -1028,6 +1030,11 @@ export class CatalinaAircraft {
     radarBlips: CockpitRadarBlip[] | (()=>CockpitRadarBlip[]) = [],
     propFine?:number
   ): void {
+    // GameEngine also constructs a hidden Catalina for land-plane flights.
+    if(!this.fittingsRequested && this.root.visible && this.fuselageOnlyGroup.visible){
+      this.fittingsRequested=true;
+      attachArt(this.fuselageOnlyGroup,'catalina');
+    }
     this.position.copy(pos);
     this.velocity.copy(vel);
     this.root.position.copy(pos);

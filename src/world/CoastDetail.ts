@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const enterSq=150**2, leaveSq=180**2, refreshSq=20**2;
+type DetailOptions={nearLimit?:number;enter?:number;leave?:number;refresh?:number};
 
 /** Partition one static coastal batch. Source order is immutable, including
  * the matching instance tints, so a camera reversal never loses an instance. */
@@ -12,12 +12,19 @@ export class CoastDetail {
   private readonly positions:Float64Array;
   private readonly close:Uint8Array;
   private readonly replaced?:Uint32Array;
+  private readonly enterSq:number;
+  private readonly leaveSq:number;
+  private readonly refreshSq:number;
   private replacementCount=0;
   private readonly last=new THREE.Vector3(Infinity,Infinity,Infinity);
   private disposed=false;
 
-  constructor(base:THREE.InstancedMesh, detail:THREE.Mesh,nearLimit?:number){
+  constructor(base:THREE.InstancedMesh, detail:THREE.Mesh,
+    {nearLimit,enter=150,leave=180,refresh=20}:DetailOptions={}){
     this.base=base;
+    this.enterSq=enter**2;
+    this.leaveSq=leave**2;
+    this.refreshSq=refresh**2;
     const count=base.count;
     const capacity=Math.min(count,nearLimit??count);
     if(capacity<count)this.replaced=new Uint32Array(capacity);
@@ -55,7 +62,7 @@ export class CoastDetail {
 
   update(camera:THREE.Vector3):void {
     if(this.disposed)return;
-    const {base,near,positions,close,matrices,colors}=this;
+    const {base,near,positions,close,matrices,colors,enterSq,leaveSq,refreshSq}=this;
     near.visible=base.visible && near.count>0;
     if(!base.visible || this.last.distanceToSquared(camera)<refreshSq)return;
     this.last.copy(camera);

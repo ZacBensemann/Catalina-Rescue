@@ -561,13 +561,13 @@ function canyon(root:T.Group,map:string,reverse=false){
 function recoveryDeck(root:T.Group){
   const ship=createCarrier();
   const paint=new Paint();
-  for(let i=0;i<4;i++){
-    const z=111-i*12;
-    paint.box(0x262627,0,18.18,z,30,.22,.32);
-    for(const s of [-1,1])paint.box(0xffaf33,15*s,18.2,z,1,.35,.8);
+  // Match the three traps and offset landing lane in RecoveryDeck.
+  for(const z of [90,78,66]){
+    paint.box(0x262627,-2,18.18,z,29,.22,.32);
+    for(const x of [-16.5,12.5])paint.box(0xffaf33,x,18.2,z,1,.35,.8);
   }
   for(const side of [-1,1]){
-    for(let i=0;i<15;i++)paint.box(0xffe8a0,side*9,18.19,130-i*9,.44,.3,1.6);
+    for(let i=0;i<11;i++)paint.box(0xffe8a0,-4+side*11,18.19,130-i*9,.44,.3,1.6);
     for(let i=0;i<7;i++)paint.box(0xff4c22,side*(11+i*1.2),18.15,135,.9,.42,.72);
   }
   // The recovery camera sees straight into the aft hangar. Add its

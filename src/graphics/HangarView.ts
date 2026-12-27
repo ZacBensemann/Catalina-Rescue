@@ -29,6 +29,7 @@ export class HangarView {
 
   constructor(mount:HTMLElement) {
     this.mount = mount;
+    this.scene.userData.artReady=this.invalidate;
     const renderer = this.renderer = new WebGLRenderer({antialias:true, powerPreference:'high-performance'});
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;

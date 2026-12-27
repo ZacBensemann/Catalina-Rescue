@@ -17,7 +17,7 @@ export function addCanopyLayers(group:Group,wind:FoliageWind,map:PacificMap,laye
   if(range instanceof InstancedMesh){
     // MissionRange places at most one tree per 50.78 m grid vertex. At
     // 180 m retention distance the camera spans at most 8x8 vertices.
-    layers.push(new CoastDetail(range,model,64));
+    layers.push(new CoastDetail(range,model,{nearLimit:64}));
   }
 }
 
@@ -28,6 +28,9 @@ export async function loadCoastModels(group:Group,wind:FoliageWind,map:PacificMa
   // detached and its GPU resources have already been released in that case.
   if(!group.parent)return [];
   const layers:CoastDetail[]=[];
+  // Dense shores can put over 140 eight-frond palms in the near batch.
+  // Recheck twice as often by distance to soften the shorter approach.
+  const distances=map==='coral'||map==='lagoon'?{enter:85,leave:105,refresh:10}:undefined;
   try {
     for(const key of ['trunk','frond','rock']){
       const base=group.getObjectByName('coast-'+key);
@@ -36,7 +39,7 @@ export async function loadCoastModels(group:Group,wind:FoliageWind,map:PacificMa
       if(!(template instanceof Mesh) || !(template.material instanceof MeshStandardMaterial))
         throw Error('Invalid coastal mesh '+key);
       if(key==='frond')wind.bind(template.geometry,template.material,(_,z)=>1.95*(z/6.2)**1.5);
-      layers.push(new CoastDetail(base,template));
+      layers.push(new CoastDetail(base,template,distances));
     }
     addCanopyLayers(group,wind,map,layers);
     return layers;

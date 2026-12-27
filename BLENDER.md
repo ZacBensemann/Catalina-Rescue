@@ -1,6 +1,6 @@
 # MAYDAY Pacific · Blender handoff
 
-Start with the Corsair in chase view. Preserve its inverted gull silhouette, gear, readable cockpit and moving control surfaces. Compare it against the current model on the same flight before promoting other assets. This pass changes art in existing modes only.
+The first pass ships seven Blender exports. The Corsair, cockpit, Catalina, carrier, arches and wreckage use optional vertex-painted fittings over the original models. The coast export replaces three near-detail meshes. Keep the animated airframes, physics, live instruments and fallback geometry intact. This pass changes art in existing modes only.
 
 ## Check the workstation
 
@@ -29,24 +29,27 @@ Model in metres with Blender +X starboard, +Y forward and +Z up. Export Y-up onc
 | `arches` | Author basalt and karst outcrops outside the surveyed passages. Preserve the `NatureArch.ts` vault profile, sea-level intersections and outward winding for spray. Merge into the indexed rock shell before contact sampling. Keep each route under 120,000 triangles and verify `tests/arch-art.mjs`. |
 | `damage` | `CrashFragments.ts` splits triangle centres into seven regions. Keep seams around 20% and 48% of half-span and 56% of nose and tail extents. Supply colour or tint for fragments and check decal placement against `ScarMounts.ts`. Formation planes and wrecks have separate models. |
 
-Example for a trusted generator accepting a GLB output path, once the Corsair owner supplies it and names the prop pivot `Prop`:
+For a new Corsair revision, use a fresh output path. The animated propeller remains on the runtime aircraft.
 
 ```powershell
 $scripts = Join-Path $HOME '.codex/skills/blender-web-games/scripts'
-$out = 'screenshots/blender/corsair/v01/corsair.glb'
+$out = 'screenshots/blender/corsair/v03/corsair.glb'
 python "$scripts/run_blender.py" tools/blender/corsair/build.py $out
-if ($LASTEXITCODE -eq 0) { python tests/blender_asset.py $out --require Prop }
+if ($LASTEXITCODE -eq 0) { python tests/blender_asset.py $out --require CorsairExterior }
 ```
 
-Each owner returns the source, staged GLB, node and material mapping, review folder, known issues and suggested LOD. Share textures and geometry across copies. Keep the current procedural model usable until the real asset loads. Discard stale results on restart. Confirm the loaded variant explicitly so a successful fallback cannot mask an import failure.
+Each owner returns the source, staged GLB, node and material mapping, review folder, known issues and suggested LOD. The integrator promotes approved exports to `src/graphics/art/<lane>.glb` or, for forest, `src/world/coast.glb`. Run `node --test tests/blender-models.mjs tests/art-loading.mjs tests/coast-detail.mjs`. The loading tests cover stale, failed and overlapping loads and independent disposal. The legacy procedural coast generator writes only a comparison file under screenshots.
+
+Keep new fittings texture-free unless their loader and disposal policy change. The six optional kits cache decoded templates and give each owner its own disposable buffers. Arch tops hide beyond 2.6 km, ship fittings beyond 1.4 km and wreck details beyond 360 m. Coral and Lagoon palms and rocks switch in at 85 m and out at 105 m. Other coastal meshes retain the 150/180 m thresholds.
 
 ## Compare in flight
 
-Use a unique gallery label for each build. Run captures and measurements sequentially on the same hardware, graphics backend and power profile. Repeat with the candidate.
+Use a unique gallery label for each build. Run captures and measurements sequentially on the same hardware, graphics backend and power profile. Repeat with the candidate. `tests/art_views.py` runs from source and asserts kit presence. Use `--source <pre-Blender-checkout>` for a baseline without those nodes. It uses the in-game photo renderer and a scripted crash record for the wreck view.
 
 ```powershell
 npm run build
-$env:GALLERY_LABEL = 'blender-before'
+$env:GALLERY_LABEL = 'art-candidate'
+python tests/art_views.py screenshots/blender/art-candidate
 python tests/hosted.py --only inspect_aircraft corsair
 python tests/hangar.py
 python tests/combat_frames.py

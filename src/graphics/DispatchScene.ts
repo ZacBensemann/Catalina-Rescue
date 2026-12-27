@@ -77,6 +77,7 @@ export class DispatchScene {
 
   constructor(canvas:HTMLCanvasElement){
     this.canvas=canvas;
+    this.scene.userData.artReady=this.invalidate;
     this.small=matchMedia('(pointer: coarse)').matches || innerWidth<760;
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
     const renderer=this.renderer;

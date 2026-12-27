@@ -1,6 +1,7 @@
 // One hand-painted chart of the flight deck, in ship coordinates. Positive z
 // is aft, so that the launch numbers read correctly from the pilot's seat.
 import * as THREE from 'three';
+import {attachArt} from '../graphics/BlenderArt.ts';
 
 function deckPaint(number:number) {
   if(typeof document==='undefined')return null;
@@ -173,5 +174,6 @@ export function createCarrier(number=47):THREE.Group {
   deck.name='Flight deck';
   hull.receiveShadow=deck.receiveShadow=true;
   ship.add(hull,deck);
+  attachArt(ship,'carrier');
   return ship;
 }

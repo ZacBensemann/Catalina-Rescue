@@ -1,9 +1,10 @@
-import {Scene,Vector3} from 'three';
+import {Mesh,Scene,Vector3} from 'three';
 import type {MissionEntities} from '../entities/MissionEntities';
 import type {PacificWorld} from '../world/PacificWorld';
 import {createCatalinaWreck} from '../entities/CatalinaWreck.ts';
 import {createFighterWreck} from '../entities/FighterWreck.ts';
 import {locateWreck} from './WreckSite.ts';
+import {attachWreckDetail} from '../graphics/WreckDetail.ts';
 
 const sinkDuration=8;
 const splashInterval=1.2;
@@ -28,8 +29,12 @@ export class SettledWrecks {
   private releaseMesh(site:Site){
     if(site.mesh){
       site.mesh.removeFromParent();
-      site.mesh.geometry.dispose();
-      site.mesh.material.dispose();
+      site.mesh.traverse(node=>{
+        if(node instanceof Mesh){
+          node.geometry.dispose();
+          node.material.dispose();
+        }
+      });
       site.mesh=undefined;
     }
   }
@@ -91,6 +96,7 @@ export class SettledWrecks {
           site.mesh.rotateY(yaw);
         }
         this.scene.add(site.mesh);
+        attachWreckDetail(site.mesh,site.section,site.fighter);
       }
       const mesh=site.mesh;
       mesh.visible=true;

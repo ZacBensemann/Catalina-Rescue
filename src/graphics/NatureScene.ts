@@ -7,6 +7,7 @@ import {freightPier} from './FreightDepot.ts';
 import {arch, stoneAt} from './NatureArch.ts';
 import {archWater,updateArchWater} from './ArchWater.ts';
 import {archSpray} from './ArchSpray.ts';
+import {attachArchCrown} from './ArchCrown.ts';
 import {dressCave} from './CaveSurface.ts';
 export {arch};
 
@@ -112,6 +113,7 @@ export class NatureScene{
           rock.name='Basalt arch '+(i+1);
           orient(rock,g);
           this.group.add(rock);
+          attachArchCrown(rock,g);
           arches.push(g);
           rocks.push(rock.geometry);
         });

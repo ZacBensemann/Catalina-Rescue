@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {attachArt} from '../graphics/BlenderArt.ts';
 import {propRpmScale} from '../game/EngineControls.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ExteriorKit } from './ExteriorKit.ts';
@@ -971,6 +972,10 @@ export class LandPlane {
     for (const group of [this.root,this.gear,this.cabin,this.blades,this.pilot,this.yoke,this.cockpitGroup]) this.batch(group);
     if(detailed && !c)this.shadeCanopy(frame);
     scene.add(this.root);
+    if(detailed && f){
+      attachArt(this.pilot,'corsair');
+      attachArt(this.cockpitGroup,'cockpit');
+    }
   }
 
   // Local model only. Reuse existing finishes so fittings are merged with
@@ -1292,8 +1297,15 @@ export class LandPlane {
     const helmet = this.part(new THREE.SphereGeometry(.149,18,12),upholstery,[this.eye.x,this.eye.y,this.eye.z],this.pilot);
     helmet.scale.y = 1.11;
     this.box([.244,.063,.119],[this.eye.x,this.eye.y+.014,this.eye.z-.078],this.rubber,this.pilot);
-    this.box([width+.055,.47,.12],[0,dashY-.04,dashZ-.078],this.trim,cabin);
-    this.box([width+.047,.038,.181],[0,dashY+height/2+.019,dashZ-.042],this.rubber,cabin);
+    // The cockpit panel is wider than the tapered front of the Corsair's
+    // windscreen. Use a rounded shroud under the glass for the exterior.
+    const panel=this.corsair && this.dash ? this.cockpitGroup : cabin;
+    if(panel!==cabin){
+      this.part(new THREE.SphereGeometry(1,20,8,0,tau,0,Math.PI/2),
+        this.rubber,[0,.61,.49],this.pilot).scale.set(.305,.262,.306);
+    }
+    this.box([width+.055,.47,.12],[0,dashY-.04,dashZ-.078],this.trim,panel);
+    this.box([width+.047,.038,.181],[0,dashY+height/2+.019,dashZ-.042],this.rubber,panel);
     if(!this.dash)return;
     const pit=this.cockpitGroup;
     this.part(new THREE.PlaneGeometry(width,height),

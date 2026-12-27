@@ -4,7 +4,7 @@ import test from 'node:test';
 import {BoxGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {CoastDetail} from '../src/world/CoastDetail.ts';
-import {addCanopyLayers} from '../src/world/CoastModels.ts';
+import {addCanopyLayers,loadCoastModels} from '../src/world/CoastModels.ts';
 
 function instances(mesh){
   const rows=[];
@@ -66,6 +66,33 @@ test('coastal detail preserves every rotated and scaled instance across distance
   assert.equal(base.count,original.length);
   assert.deepEqual(base.instanceMatrix.array,data);
   assert.deepEqual(base.instanceColor.array,colors);
+});
+
+test('only dense island palms and rocks switch at 85 m and stay detailed through 105 m',async t=>{
+  const file=await readFile(new URL('../src/world/coast.glb',import.meta.url));
+  const buffer=file.buffer.slice(file.byteOffset,file.byteOffset+file.length);
+  t.mock.method(GLTFLoader.prototype,'loadAsync',function(){return this.parseAsync(buffer,'');});
+  for(const map of ['coral','lagoon','spires','reach','fjord','rift']){
+    const group=new Group();
+    new Group().add(group);
+    const keys=['trunk','frond','rock','canopy'];
+    for(const key of keys){
+      const base=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),1);
+      base.name='coast-'+key;
+      group.add(base);
+    }
+    const layers=await loadCoastModels(group,{bind(){}},map);
+    const dense=map==='coral'||map==='lagoon';
+    for(const [x,close] of [[95,false],[85,true],[95,true],[105,true],[115,false],[95,false]]){
+      for(const layer of layers)layer.update(new Vector3(x,0,0));
+      for(const key of keys){
+        const expected=dense && key!=='canopy'?Number(close):1;
+        assert.equal(group.getObjectByName('near-'+key).count,expected,map+' '+key+' at '+x);
+        assert.equal(group.getObjectByName('coast-'+key).count,1-expected);
+      }
+    }
+    for(const layer of layers)layer.dispose();
+  }
 });
 
 test('mission crowns reuse island detail and retain each tree and tint across sparse swaps',()=>{
