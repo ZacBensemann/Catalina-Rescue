@@ -10,6 +10,8 @@
 
 Do not add game modes. Milford Rescue is deferred. Keep the unfinished local `SoundRescueScene.ts.draft` and the independent `AlpineRescueScene.ts` edits separate.
 
+For Blender art work, use the [Blender handoff](BLENDER.md) with the default game-development and blender-web-games skills. Blender 5.3.1 passed the export and Edge preview checks locally. The first model to compare is the Corsair. The current combat baseline is `screenshots/blender-before-combat.json` on this machine. Use a different label on future runs. No replacement model has entered the game.
+
 Local changes `ba085c4` and `1b632c0` are awaiting publication. See the [offline flight history](VISUAL_HISTORY.html) for the matched views and new course. Try Solo Play → Canyon Run → Island Fury → Forward. Climb at gate 2, dive at 3, cross Knife Bridge and bank right then left at 5 and 6. Variable wave sets are part of the shared ocean. Existing records remain stored in their original course division.
 
 The production build and 1,947 tests passed. Scripted solo and two-client runs checked all 14 gates, ghost playback on retry and return to the same room after racing. See CHANGELOG.md for performance results. Repeat with human pilots and a physical phone before drawing conclusions about sustained smoothness or turn difficulty.

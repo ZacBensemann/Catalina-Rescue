@@ -16,6 +16,10 @@
 
 ---
 
+## Art tools · 2026-12-27
+
+- [x] ~~Prepare parallel Blender work and verify a staged export with the game's Three.js loader.~~ Codex `5e67e38`. See [Blender handoff](BLENDER.md) for project dimensions, source ownership and comparison commands.
+
 ## Ocean flights and Canyon Run · 2026-12-27
 
 - [x] ~~Make variable swell standard in every ocean mode. Drive whitecaps, shallow water, wakes and floating props from the changing sea.~~ Codex `1b632c0`.
