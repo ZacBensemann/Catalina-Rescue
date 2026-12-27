@@ -19,6 +19,10 @@
 
 ## Existing flights · December 2026
 
+- [x] ~~Blender fittings for local aircraft and cockpit~~ *(Implemented 2026-12-27 by Codex — `ad20597`: F4U and Catalina radial engines, exhausts and inspection hardware, plus a stitched coaming, bezels and switches around the live Corsair instruments. Animated parts and flight contacts stay on the base aircraft.)*
+- [x] ~~Carrier and wreckage detail~~ *(Implemented 2026-12-27 by Codex — `ad20597`: ship rigging, signal flags, watch cabin and boats, aligned preview wires, and exposed wreck interiors with separate distance cutoffs.)*
+- [x] ~~Blender coastal assets and arch crests~~ *(Implemented 2026-12-27 by Codex — `ad20597`: instanced palms and basalt, summit crags and trees. Keep the surveyed passage and surf contacts independent of the decorative geometry.)*
+
 - [x] ~~Mixed Canyon Run courses~~ *(Implemented 2026-12-27 by Codex — `1b632c0`: six rock passages, two climb and dive pairs and four bank gates per course. Each map and direction has its own sequence. A matching 30–90° bank earns 100 solo points. Race standings use time and penalties.)*
 - [x] ~~Cliff and vegetation variety~~ *(Implemented 2026-12-27 by Codex — `ba085c4`: sculpted cave surfaces, clustered coastal canopies, mist and terrain lighting in Milford Sound.)*
 - [x] ~~Working fighter controls~~ *(Implemented 2026-12-27 by Codex — `ba085c4`: moving painted surfaces follow the local pilot’s inputs.)*

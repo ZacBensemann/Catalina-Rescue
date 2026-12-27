@@ -10,11 +10,13 @@
 
 Do not add game modes. Milford Rescue is deferred. Keep the unfinished local `SoundRescueScene.ts.draft` and the independent `AlpineRescueScene.ts` edits separate.
 
-For Blender art work, use the [Blender handoff](BLENDER.md) with the default game-development and blender-web-games skills. Blender 5.3.1 passed the export and Edge preview checks locally. The first model to compare is the Corsair. The current combat baseline is `screenshots/blender-before-combat.json` on this machine. Use a different label on future runs. No replacement model has entered the game.
+The first Blender pass is local at `ad20597`. Use the [Blender handoff](BLENDER.md) and [Corsair comparison](VISUAL_HISTORY.html#f4uclose). Seven exports cover local hero aircraft, cockpit, carrier, coastline, arch tops and settled wreckage. Open Hangar → F4U Corsair → Cockpit, then inspect the Catalina engines and try a carrier approach. Keep the stock models as fallbacks. Use a fresh gallery label for subsequent passes.
+
+The production build and 1,958 tests passed. The matched 15-bot recordings are in `screenshots/blender/{old1,new1,oldfree,newfree}.json`. Edge also limited a blank page to about 30 Hz with its normal settings. See CHANGELOG.md for the uncapped comparison. Check longer runs on a 60 Hz desktop and a physical mobile device next.
 
 Local changes `ba085c4` and `1b632c0` are awaiting publication. See the [offline flight history](VISUAL_HISTORY.html) for the matched views and new course. Try Solo Play → Canyon Run → Island Fury → Forward. Climb at gate 2, dive at 3, cross Knife Bridge and bank right then left at 5 and 6. Variable wave sets are part of the shared ocean. Existing records remain stored in their original course division.
 
-The production build and 1,947 tests passed. Scripted solo and two-client runs checked all 14 gates, ghost playback on retry and return to the same room after racing. See CHANGELOG.md for performance results. Repeat with human pilots and a physical phone before drawing conclusions about sustained smoothness or turn difficulty.
+The earlier ocean build passed 1,947 tests. Scripted solo and two-client runs checked all 14 gates, ghost playback on retry and return to the same room after racing. Repeat with human pilots before drawing conclusions about turn difficulty.
 
 Solo Play or Multiplayer → Fjord Pursuit. Sound to Sea gives a four-second lock window, Homeward Run gives three and Stirling Switchback gives 2.5. Cross the boat and successive landmarks below 300 m ASL in a Corsair. Get closer to the indicated altitude for bonus points. Bank as the warning starts. A clearing ridge breaks contact, and mist reduces range. Press and hold the rear-view binding (period by default) to check pursuit. Pilots share progress and a continuous lock on any of them costs the flight. Runway-style starts, shooting and pilot-selected waypoints are disabled for this challenge.
 

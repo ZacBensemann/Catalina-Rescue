@@ -18,6 +18,9 @@
 
 ## Art tools · 2026-12-27
 
+- [x] ~~Integrate Blender exterior and cockpit fittings, carrier hardware, coastal palms, arch crests and settled wreckage. Keep existing flight mechanics and save matched captures.~~ Codex `ad20597`. [Compare the flights](VISUAL_HISTORY.html#f4uclose).
+- [ ] Check the heavier shoreline and cockpit views during sustained flight on a physical phone and a desktop running at 60 Hz or higher. Check idle browser cadence alongside the combat sample.
+
 - [x] ~~Prepare parallel Blender work and verify a staged export with the game's Three.js loader.~~ Codex `5e67e38`. See [Blender handoff](BLENDER.md) for project dimensions, source ownership and comparison commands.
 
 ## Ocean flights and Canyon Run · 2026-12-27
